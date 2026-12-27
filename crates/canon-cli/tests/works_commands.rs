@@ -2231,6 +2231,11 @@ fn a_work_goes_through_its_life_in_batches() {
         "works look",
         &json!([{"id": separate, "verdict": "separate"}]),
     );
+    shop.batch(
+        "cy",
+        "works searched",
+        &json!([{"id": separate, "closest": ["code=src/session.rs"]}]),
+    );
     shop.batch("cy", "works-index", &json!([{}]));
     shop.batch("cy", "works-backup", &json!([{"output": ".home/copy.db"}]));
 }
@@ -2525,4 +2530,265 @@ fn works_list_02_a_list_picks_the_works_opened_without_a_search_record() {
     server.read_only = Some("acme/shop");
     let unseen = server.run("acme/shop", "bo", &picked);
     assert_eq!(unseen["data"]["works"], json!([]), "{unseen:#}");
+}
+
+/// The works `--already-done` picks, each with what did it.
+fn leftovers(shop: &Shop) -> Vec<(String, Value)> {
+    let picked = shop.ok("nobody", &["works", "list", "--already-done"]);
+    let works = picked["works"].as_array().unwrap();
+    works
+        .iter()
+        .map(|row| {
+            (
+                row["id"].as_str().unwrap().to_string(),
+                row["alreadyDone"].clone(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn works_list_03_and_05_a_work_done_by_another_since_it_was_opened_is_named_and_picked() {
+    let shop = shop();
+    let waiting = shop.opened("ada", &["design#login"]);
+    write(shop.repo(), ".home/brief.md", "## Next\n\nGo on.\n");
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "hand",
+            &waiting,
+            "--receiver",
+            "bo",
+            "--file",
+            ".home/brief.md",
+        ],
+    );
+    let answer = format!("separately:{waiting}");
+    let other = shop.opened(
+        "cy",
+        &["design#login", "--answer", &answer, "--reason", "urgent"],
+    );
+    assert_eq!(leftovers(&shop), [], "the other one has delivered nothing");
+    shop.ok(
+        "cy",
+        &[
+            "works",
+            "close",
+            &other,
+            "--delivered",
+            "code=docs/design.md",
+        ],
+    );
+
+    let done = json!({"answer": "yes", "by": [other]});
+    assert_eq!(leftovers(&shop), [(waiting.clone(), done.clone())]);
+    let shown = shop.ok("bo", &["works", "get", &waiting]);
+    assert_eq!(
+        (&shown["alreadyDone"], &shown["state"]),
+        (&done, &json!("open")),
+        "canon closes nothing: {shown:#}"
+    );
+    let text = works_shop::said(&shop.run("bo", &["works", "list"]));
+    assert_eq!(text.matches("already done by").count(), 1, "{text}");
+
+    // whoever is at it is at work, until it is silent
+    shop.ok("bo", &["works", "claim", &waiting]);
+    assert_eq!(leftovers(&shop), []);
+    let shown = shop.ok("bo", &["works", "get", &waiting]);
+    assert_eq!(shown["alreadyDone"], Value::Null, "{shown:#}");
+    shop.silence(25);
+    assert_eq!(leftovers(&shop), [(waiting, done)]);
+}
+
+#[test]
+fn works_list_04_and_06_a_work_that_is_not_done_is_not_named() {
+    let shop = shop();
+    let close = |who: &str, id: &str| {
+        shop.ok(
+            who,
+            &["works", "close", id, "--delivered", "code=docs/design.md"],
+        );
+    };
+    // a fix of what was built before it was opened
+    let built = shop.opened("ada", &["design#login"]);
+    close("ada", &built);
+    let reason = format!("wrong:{built}");
+    shop.opened("bo", &["design#login", "--because", &reason, "--no-claim"]);
+    // nothing built the item of this one
+    shop.opened("bo", &["design#payment", "--no-claim"]);
+    // this one does another part than the one that is finished
+    let first = shop.opened("ada", &["design#lockout"]);
+    let part = format!("split:{first}");
+    shop.opened("bo", &["design#lockout", "--answer", &part, "--no-claim"]);
+    close("ada", &first);
+    assert_eq!(leftovers(&shop), []);
+    // that the item was built says nothing of a release: that takes the release
+    let release = [
+        "design#shop",
+        "--work-kind=build",
+        "--deliver=text=none",
+        "--deliver=code=none",
+        "--deliver=tests=none",
+        "--deliver=measurement=none",
+        "--deliver=review=none",
+        "--deliver=release=bo",
+        "--closest=release=docs/design.md",
+        "--no-claim",
+    ];
+    let owes = shop.opened("bo", &release);
+    let answer = format!("separately:{owes}");
+    let code = shop.opened(
+        "cy",
+        &["design#shop", "--answer", &answer, "--reason", "urgent"],
+    );
+    close("cy", &code);
+    assert_eq!(leftovers(&shop), []);
+
+    // what a private work delivered counts for whoever may read it, and is named to nobody else; an item of another repository
+    // cannot be looked at
+    let mut server = Server::of(["acme/records", "acme/shop"].map(String::from));
+    server.private = true;
+    let ok = |repository: &str, who: &str, args: &[&str]| {
+        let answer = server.run(repository, who, args);
+        assert_eq!(answer["ok"], true, "{args:?}: {answer:#}");
+        answer["data"].clone()
+    };
+    let far = [
+        "works",
+        "open",
+        "acme/shop:design#login",
+        "--title",
+        "Far",
+        "--no-claim",
+    ];
+    let far = ok("acme/records", "ada", &far)["id"].clone();
+    let far = far.as_str().unwrap();
+    let unknown = json!({"answer": "unknown", "items": ["acme/shop:design#login"]});
+    let get = ["works", "get", far];
+    assert_eq!(ok("acme/records", "ada", &get)["alreadyDone"], unknown);
+    let answer = format!("separately:{far}");
+    let open = [
+        "works",
+        "open",
+        "design#login",
+        "--private",
+        "--answer",
+        &answer,
+        "--reason",
+        "urgent",
+    ];
+    let hidden = ok("acme/shop", "ada", &open)["id"].clone();
+    let hidden = hidden.as_str().unwrap();
+    let delivered = [
+        "works",
+        "close",
+        hidden,
+        "--delivered",
+        "code=docs/design.md",
+    ];
+    ok("acme/shop", "ada", &delivered);
+    let seen = ok("acme/records", "ada", &get);
+    assert_eq!(
+        seen["alreadyDone"],
+        json!({"answer": "yes", "by": [format!("acme/shop:{hidden}")]}),
+        "{seen:#}"
+    );
+    let mut server = server;
+    server.read_only = Some("acme/shop");
+    let unseen = server.run("acme/records", "bo", &["works", "list"]);
+    assert_eq!(
+        unseen["data"]["works"][0]["alreadyDone"], unknown,
+        "{unseen:#}"
+    );
+    assert!(!unseen.to_string().contains(hidden), "{unseen:#}");
+    let picked = server.run("acme/records", "bo", &["works", "list", "--already-done"]);
+    assert_eq!(picked["data"]["works"], json!([]), "{picked:#}");
+}
+
+#[test]
+fn works_open_30_what_was_looked_for_is_said_after_the_opening() {
+    let shop = shop();
+    let opened = shop.answer(
+        "ada",
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--deliver",
+            "code=ada",
+            "--deliver",
+            "tests=ada",
+        ],
+    );
+    let id = opened["data"]["id"].as_str().unwrap();
+    let warning = unsearched_warning(&opened).unwrap();
+    assert!(
+        warning.contains(&format!("canon works searched {id}")),
+        "{warning}"
+    );
+
+    // by another than the holder
+    let first = [
+        "works",
+        "searched",
+        id,
+        "--looked",
+        "tests=tests",
+        "--words",
+        "tests=lockout",
+        "--idempotency-key",
+        "k1",
+    ];
+    let answer = shop.answer("bo", &first);
+    let left = unsearched_warning(&answer).unwrap_or_else(|| panic!("{answer:#}"));
+    assert!(
+        left.contains("`code`") && !left.contains("`tests`"),
+        "{left}"
+    );
+    let again = shop.ok("bo", &first);
+    assert_eq!(again["event"], answer["data"]["event"], "a repeat");
+
+    let code = ["works", "searched", id, "--closest", "code=src/session.rs"];
+    let answer = shop.answer("bo", &code);
+    assert_eq!(unsearched_warning(&answer), None, "{answer:#}");
+
+    let shown = shop.ok("ada", &["works", "get", id]);
+    assert_eq!(shown["searchNotGiven"], Value::Null, "{shown:#}");
+    assert_eq!(
+        shown["search"],
+        json!([
+            {"row": "tests", "places": ["tests"], "words": ["lockout"]},
+            {"row": "code", "closest": "src/session.rs"}
+        ]),
+        "{shown:#}"
+    );
+    let picked = shop.ok("ada", &["works", "list", "--search-not-given"]);
+    assert_eq!(picked["works"], json!([]), "{picked:#}");
+}
+
+#[test]
+fn works_open_31_a_search_record_that_is_not_whole_or_late_for_the_work_is_refused() {
+    let shop = shop();
+    let id = shop.opened("ada", &["design#login"]);
+    let searched = ["works", "searched", &id];
+    for given in [
+        &[][..],
+        &["--looked", "code=src"],
+        &["--words", "code=login"],
+        // one row is whole and another is not: neither is recorded
+        &[
+            "--closest",
+            "code=src/session.rs",
+            "--looked",
+            "tests=tests",
+        ],
+        &["--closest", "tests=tests"],
+    ] {
+        let call = [&searched[..], given].concat();
+        shop.refused("ada", &call, "INPUT_INVALID");
+    }
+    shop.ok("ada", &["works", "withdraw", &id, "--reason", "not needed"]);
+    let call = [&searched[..], &["--closest", "code=src/session.rs"]].concat();
+    shop.refused("ada", &call, "WORK_STATE_CONFLICT");
 }

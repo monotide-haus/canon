@@ -145,7 +145,7 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
 }
 
 /// The names of `rows` as a list in a sentence.
-fn names(rows: &[Deliverable]) -> String {
+pub(super) fn names(rows: &[Deliverable]) -> String {
     rows.iter()
         .map(|row| format!("`{}`", row.as_str()))
         .collect::<Vec<_>>()
@@ -232,12 +232,12 @@ fn assignments(
         .collect())
 }
 
-/// What was looked for before, for each deliverable somebody delivers. A fix needs none, and keeps what it was given.
-fn searches(
-    args: &WorkOpenArgs,
-    kind: WorkKind,
+/// The search notes that `--closest`, `--looked` with `--words`, and `--able` give for the rows somebody delivers, and the
+/// rows of which they say nothing.
+pub(super) fn notes(
+    [closest, able, looked, words]: [&[String]; 4],
     assignments: &[Assignment],
-) -> Result<Vec<SearchNote>, CliError> {
+) -> (Vec<SearchNote>, Vec<Deliverable>) {
     let group = |given: &[String]| {
         let mut by_row: BTreeMap<Deliverable, Vec<String>> = BTreeMap::new();
         for (row, value) in pairs(given) {
@@ -247,10 +247,10 @@ fn searches(
         }
         by_row
     };
-    let closest = group(&args.closest);
-    let able = group(&args.able);
-    let mut looked = group(&args.looked);
-    let mut words = group(&args.searched);
+    let closest = group(closest);
+    let able = group(able);
+    let mut looked = group(looked);
+    let mut words = group(words);
     let mut notes = Vec::new();
     let mut missing = Vec::new();
     for assignment in assignments.iter().filter(|held| held.performer.is_some()) {
@@ -275,11 +275,21 @@ fn searches(
                 row,
                 found: SearchFound::Nothing { places, words },
             }),
-            _ if kind == WorkKind::Fix => {}
             _ => missing.push(row),
         }
     }
-    let Some(first) = missing.first() else {
+    (notes, missing)
+}
+
+/// What was looked for before, for each deliverable somebody delivers. A fix needs none, and keeps what it was given.
+fn searches(
+    args: &WorkOpenArgs,
+    kind: WorkKind,
+    assignments: &[Assignment],
+) -> Result<Vec<SearchNote>, CliError> {
+    let given = [&args.closest, &args.able, &args.looked, &args.searched].map(Vec::as_slice);
+    let (notes, missing) = notes(given, assignments);
+    let Some(first) = missing.first().filter(|_| kind != WorkKind::Fix) else {
         return Ok(notes);
     };
     let row = first.as_str();
@@ -1092,7 +1102,7 @@ pub(crate) fn open(
     drop(moment);
     if repeat {
         place.answered()?;
-        warn_unsearched(&unsearched, report.same_words.as_ref());
+        warn_unsearched(&unsearched, &report.id, report.same_words.as_ref());
         return Ok((report, false));
     }
     record::require_writable(&place, id.as_str(), args.private)?;
@@ -1166,18 +1176,18 @@ pub(crate) fn open(
         let _ = forget_opening(place.db.conn(), &place.here, id.as_str());
         return Err(error);
     }
-    warn_unsearched(&unsearched, report.same_words.as_ref());
+    warn_unsearched(&unsearched, &report.id, report.same_words.as_ref());
     Ok((report, true))
 }
 
 /// Says of which rows an opening has no search record, and how an opening says it.
-fn warn_unsearched(rows: &[Deliverable], same_words: Option<&SameWords>) {
+pub(super) fn warn_unsearched(rows: &[Deliverable], id: &str, same_words: Option<&SameWords>) {
     let Some(first) = rows.first() else {
         return;
     };
     let row = first.as_str();
     let mut message = format!(
-        "the work is opened without saying what there is already for {}; an open work takes no search record. When you open a work, say it with `--closest {row}=<place>` for the closest thing there is, or `--looked {row}=<place>` with `--words {row}='<words>'` where you found nothing",
+        "nothing says what there is already for {}; say it with `canon works searched {id}` and `--closest {row}=<place>` for the closest thing there is, or `--looked {row}=<place>` with `--words {row}='<words>'` where you found nothing",
         names(rows)
     );
     if let Some(same) = same_words {

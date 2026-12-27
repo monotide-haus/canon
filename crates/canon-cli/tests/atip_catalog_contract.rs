@@ -148,6 +148,11 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         operations.insert("works.describe"),
         "duplicate works.describe"
     );
+    // 0.69 added `works searched` (`canon-0-69-leftover-works`).
+    assert!(
+        operations.insert("works.searched"),
+        "duplicate works.searched"
+    );
     // 0.68 added `items replace`, `items defer` and `items mark` (`canon-0-66-milestones`).
     for id in ["items.replace", "items.defer", "items.mark"] {
         assert!(operations.insert(id), "duplicate {id}");
@@ -168,7 +173,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (142, 26, 5)
+        (143, 26, 5)
     );
     assert_eq!(
         tree["data"]["operations"]

@@ -96,6 +96,7 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkCommand::Search(_) => "works search",
             WorkCommand::Open(_) => "works open",
             WorkCommand::Describe(_) => "works describe",
+            WorkCommand::Searched(_) => "works searched",
             WorkCommand::Get(_) => "works get",
             WorkCommand::List(_) => "works list",
             WorkCommand::Claim(_) => "works claim",

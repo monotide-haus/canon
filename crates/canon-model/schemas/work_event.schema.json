@@ -121,6 +121,26 @@
       ]
     },
     {
+      "description": "What was looked for, said after the opening (0.69): more notes of the search record.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "search"
+        },
+        "search": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchNote"
+          }
+        }
+      },
+      "required": [
+        "event",
+        "search"
+      ]
+    },
+    {
       "type": "object",
       "properties": {
         "event": {

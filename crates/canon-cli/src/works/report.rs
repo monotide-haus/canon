@@ -1,7 +1,7 @@
 //! The reports of `canon works`. A member that would be empty is left out, since an agent reads these answers often. An id is
 //! long in every one; the text beside it shows its short number.
 
-use canon_model::work_event::{NotCompared, WorkKind, WorkState};
+use canon_model::work_event::{NotCompared, SearchNote, WorkKind, WorkState};
 use canon_model::WorkEvent;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,20 @@ pub struct WorkLine {
     pub current: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub private: bool,
+}
+
+/// Of an open work that nobody holds: whether what it is about is done. Computed from the records each time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "answer", rename_all = "snake_case")]
+pub enum AlreadyDone {
+    /// Since the work was opened, other works delivered each row it owes for each item; for text, code and tests it is
+    /// enough that the item was built since. canon closes nothing: withdraw the work, or claim it.
+    Yes {
+        /// The finished works, and the scenarios, that did it.
+        by: Vec<String>,
+    },
+    /// Not known to be done, and canon cannot look at these items.
+    Unknown { items: Vec<String> },
 }
 
 /// The `works search` report.
@@ -236,9 +250,15 @@ pub struct WorkReport {
     /// The deliverables that are needed, as `<row>=<actor>`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deliverables: Vec<String>,
-    /// Of those, the ones opened without saying what there is already. None of a brought-in work.
+    /// Of those, the ones opened without saying what there is already, and not said since. None of a brought-in work.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub search_not_given: Vec<String>,
+    /// The search record: what was said at the opening and added later with `works searched`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub search: Vec<SearchNote>,
+    /// Of an open work that nobody holds: whether it is done already. Absent when nothing says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub already_done: Option<AlreadyDone>,
     /// How the last hold ended, when nobody holds the work.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hold_ended: Option<String>,
@@ -289,8 +309,8 @@ pub struct WorkReport {
 
 impl Report for WorkReport {
     /// 1.1: `notLookedAtSince`. 1.2: `milestones`, `milestonesUnknown`, `offRoadmap` and the `at` of a wait. 1.3:
-    /// `searchNotGiven`.
-    const SCHEMA_VERSION: &'static str = "1.3";
+    /// `searchNotGiven`. 1.4: `search` and `alreadyDone`.
+    const SCHEMA_VERSION: &'static str = "1.4";
 }
 
 /// The brief of the last hand-over.
@@ -414,9 +434,12 @@ pub struct WorkListed {
     /// The questions, waits and blocks that stand, as `works get` shows them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub waits: Vec<Wait>,
-    /// The rows somebody delivers of which the opening does not say what there was already, as `<row>=<actor>`.
+    /// The rows somebody delivers of which nothing says what there was already, as `<row>=<actor>`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub search_not_given: Vec<String>,
+    /// Of an open work that nobody holds: whether it is done already. Absent when nothing says so.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub already_done: Option<AlreadyDone>,
     #[serde(flatten)]
     pub membership: Membership,
 }
@@ -432,8 +455,9 @@ pub struct WorkListReport {
 }
 
 impl Report for WorkListReport {
-    /// 1.1: `milestones`, `milestonesUnknown`, `movedAt` and `waits` of each work. 1.2: `searchNotGiven`.
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// 1.1: `milestones`, `milestonesUnknown`, `movedAt` and `waits` of each work. 1.2: `searchNotGiven`. 1.3:
+    /// `alreadyDone`.
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// An opening or a draft that this machine keeps.

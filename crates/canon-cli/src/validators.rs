@@ -160,6 +160,7 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         WorkCommand::Block(args) => ("canon works block", &args.author),
         WorkCommand::Settle(args) => ("canon works settle", &args.author),
         WorkCommand::Look(args) => ("canon works look", &args.author),
+        WorkCommand::Searched(args) => ("canon works searched", &args.author),
         WorkCommand::Close(args) => ("canon works close", &args.author),
         WorkCommand::Withdraw(args) => ("canon works withdraw", &args.author),
         WorkCommand::Open(_)

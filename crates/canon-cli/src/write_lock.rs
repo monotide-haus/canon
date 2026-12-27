@@ -150,6 +150,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("directives mark", Holds::Always, RECORD_WRITER),
     ("works open", Holds::Always, RECORD_WRITER),
     ("works describe", Holds::Always, RECORD_WRITER),
+    ("works searched", Holds::Always, RECORD_WRITER),
     ("works claim", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),
     ("works take-over", Holds::Always, RECORD_WRITER),
     ("works save", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),

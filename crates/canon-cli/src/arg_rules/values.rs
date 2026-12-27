@@ -166,6 +166,7 @@ pub(crate) static TABLES: Tables = Tables {
                     "works open",
                     "works release",
                     "works save",
+                    "works searched",
                     "works settle",
                     "works take-over",
                     "works wait",

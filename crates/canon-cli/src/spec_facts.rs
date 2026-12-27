@@ -146,6 +146,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("works search").out(&[report("WorkSearchReport")]),
     leaf("works open").idem(Appends).out(&[report("WorkOpenReport")]),
     leaf("works describe").idem(Once).out(&[report("WorkDescribeReport")]),
+    leaf("works searched").idem(Appends).out(&[report("WorkSearchedReport")]),
     leaf("works get").out(&[report("WorkGetReport")]),
     leaf("works list").out(&[report("WorkListReport")]),
     leaf("works claim").idem(ReplaySafe).out(&[report("WorkClaimReport")]),

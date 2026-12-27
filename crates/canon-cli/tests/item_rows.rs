@@ -16,7 +16,7 @@ use canon_store::store::Store;
 use chrono::SecondsFormat;
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
-use works_shop::{envelope, git, review, said, ship, ship_changes, shop, write, Shop};
+use works_shop::{envelope, git, review, said, ship, ship_at, ship_changes, shop, write, Shop};
 
 const SETTINGS: &str = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/*.md\"}\n    - {id: research, json: research.json, list: /items, item: id, title: title, built_by: scenarios, scenarios: scenarios, open_while: lacks}\n";
 
@@ -724,4 +724,19 @@ fn works_items_13_milestones_the_list_and_a_work_follow_without_a_rule_of_their_
     assert_eq!(milestone(), "done");
     assert_eq!(state(&shop, "research#1"), "built");
     assert_eq!(shop.ok("ada", &["works", "get", "w1"]), work);
+}
+
+#[test]
+fn works_list_03_an_entry_built_by_the_scenarios_that_shipped_since_is_done() {
+    let shop = unshipped(&json!([entry(1, &["auth.login.01"])]));
+    let id = shop.ok("ada", &["works", "open", "research#1", "--no-claim"])["id"].clone();
+    let id = id.as_str().unwrap();
+    proven(&shop, 1);
+    ship_at(&shop, "2099-01-01T00:00:00Z");
+    let shown = shop.ok("ada", &["works", "get", id]);
+    assert_eq!(
+        shown["alreadyDone"],
+        json!({"answer": "yes", "by": [scenario(1)]}),
+        "{shown:#}"
+    );
 }

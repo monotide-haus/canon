@@ -6,7 +6,7 @@ use crate::cli::works::{WorksBackupArgs, WorksImportArgs, WorksIndexArgs};
 use crate::cli::WorkCommand;
 use crate::works::{
     claim, close, describe, get, hand, import, list, look, machine, open, release, save, search,
-    settle, stops, take_over, withdraw,
+    searched, settle, stops, take_over, withdraw,
 };
 
 pub fn run(cmd: WorkCommand) -> ExitCode {
@@ -17,6 +17,7 @@ pub fn run(cmd: WorkCommand) -> ExitCode {
             let (id, args) = args.opening();
             describe::run(id, &args)
         }
+        WorkCommand::Searched(args) => searched::run(&args),
         WorkCommand::Get(args) => get::run(&args),
         WorkCommand::List(args) => list::run(&args),
         WorkCommand::Claim(args) => claim::run(&args),

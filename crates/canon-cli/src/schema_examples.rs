@@ -40,6 +40,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("works search", "canon works search login"),
     ("works open", "canon works open design#login --actor ada --session s-1"),
     ("works describe", "canon works describe 5ad569a6 design#login --actor ada --session s-1"),
+    ("works searched", "canon works searched 5ad569a6 --closest code=src/session.rs --actor ada --session s-1"),
     ("works get", "canon works get 5ad569a6"),
     ("works list", "canon works list --work-state open"),
     ("works claim", "canon works claim 5ad569a6 --actor ada --session s-1"),

@@ -230,6 +230,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::works::report::WorkSearchReport>("works search", "WorkSearchReport"),
         entry::<crate::works::report::WorkOpenReport>("works open", "WorkOpenReport"),
         entry::<crate::works::report::WorkOpenReport>("works describe", "WorkDescribeReport"),
+        entry::<crate::works::report::WorkEventReport>("works searched", "WorkSearchedReport"),
         entry::<crate::works::report::WorkReport>("works get", "WorkGetReport"),
         entry::<crate::works::report::WorkListReport>("works list", "WorkListReport"),
         entry::<crate::works::report::WorkHoldReport>("works claim", "WorkClaimReport"),
@@ -476,6 +477,10 @@ fn build_rows() -> Vec<ReportRow> {
             "BatchWorkSettleReport",
         ),
         batch_entry::<crate::works::report::WorkEventReport>("works look", "BatchWorkLookReport"),
+        batch_entry::<crate::works::report::WorkEventReport>(
+            "works searched",
+            "BatchWorkSearchedReport",
+        ),
         batch_entry::<crate::works::report::WorkCloseReport>("works close", "BatchWorkCloseReport"),
         batch_entry::<crate::works::report::WorkWithdrawReport>(
             "works withdraw",

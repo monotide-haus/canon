@@ -39,6 +39,7 @@ pub const SITES: &[Site] = &[
     site("works/open.rs:check:INPUT_INVALID#4", Kind::Validator { command: "works open", arguments: &["off-roadmap"] }),
     site("works/open.rs:open:INPUT_INVALID#1", Kind::Domain { command: "works open", argument: "work" }),
     site("works/open.rs:open:INPUT_INVALID#2", Kind::Precondition("whether a work has the id that --work gives is read from the records")),
+    site("works/searched.rs:said:INPUT_INVALID#1", Kind::Precondition("whether a row is delivered and its record whole is judged against the rows the work delivers, which are read from the records")),
     site("works/list.rs:listed:INPUT_INVALID#1", Kind::Precondition("--mine asks who calls: the environment says it, which no catalog example carries")),
     site("works/target.rs:whose:INPUT_INVALID#1", Kind::Precondition("whether --for-repository is taken depends on the repository: only one without code records works for others, and the server says which that is")),
     site("works/target.rs:malformed:INPUT_INVALID#1", Kind::Precondition("what an item may be depends on whose work it is: the repositories come from --for-repository, from the work that was brought in, or are the one it is recorded in")),

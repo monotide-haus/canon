@@ -353,16 +353,24 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works look",
             "works close",
             "works withdraw",
+            "works searched",
         ],
     ),
-    ("works/arguments.rs", &["works open", "works describe"]),
+    (
+        "works/arguments.rs",
+        &["works open", "works describe", "works searched"],
+    ),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
     ("works/describe.rs", &["works describe"]),
-    ("works/described.rs", &["works hand", "works close"]),
+    (
+        "works/described.rs",
+        &["works hand", "works close", "works searched"],
+    ),
     ("works/hand.rs", &["works hand"]),
     ("works/look.rs", &["works look"]),
     ("works/search.rs", &["works search"]),
+    ("works/searched.rs", &["works searched"]),
     ("works/settle.rs", &["works settle"]),
     (
         "works/stops.rs",
@@ -388,6 +396,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works look",
             "works close",
             "works withdraw",
+            "works searched",
         ],
     ),
     (
@@ -418,6 +427,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works block",
             "works close",
             "works withdraw",
+            "works searched",
         ],
     ),
     (
@@ -443,6 +453,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works look",
             "works close",
             "works withdraw",
+            "works searched",
         ],
     ),
     (

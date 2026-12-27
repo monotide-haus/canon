@@ -241,7 +241,23 @@ impl Work {
         moved.max()
     }
 
-    /// [`without_search`] of the opening. A description of a brought-in work is asked for no search, so it has none to miss.
+    /// What was looked for: the search record of the opening, then the notes added later, in order.
+    pub(crate) fn searches(&self) -> impl Iterator<Item = &SearchNote> {
+        let opened = self.opening().into_iter();
+        let opened = opened.flat_map(|(_, opening)| &opening.search);
+        opened.chain(self.later_searches())
+    }
+
+    fn later_searches(&self) -> impl Iterator<Item = &SearchNote> {
+        let later = self.events.iter().filter_map(|event| match &event.content {
+            WorkContent::Search { search } => Some(search),
+            _ => None,
+        });
+        later.flatten()
+    }
+
+    /// [`without_search`] of the opening, less the rows a later search says something of. A description of a brought-in work
+    /// is asked for no search, so it has none to miss.
     pub(crate) fn unsearched(&self) -> impl Iterator<Item = (Deliverable, &str)> {
         let opened = self.events.iter().find_map(|event| match &event.content {
             WorkContent::Open(opening) => Some(opening.as_ref()),
@@ -250,6 +266,7 @@ impl Work {
         opened
             .into_iter()
             .flat_map(|opening| without_search(&opening.deliverables, &opening.search))
+            .filter(|(row, _)| self.later_searches().all(|note| note.row != *row))
     }
 
     pub fn branches(&self) -> &[String] {
@@ -452,7 +469,8 @@ impl Work {
                     }
                 }
                 WorkContent::Withdraw { reason } => said.push(reason),
-                WorkContent::Private { .. } => {}
+                // the words of a search name what was looked for, as in an opening
+                WorkContent::Search { .. } | WorkContent::Private { .. } => {}
             }
         }
         said.join("\n")

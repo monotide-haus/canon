@@ -35,6 +35,10 @@ pub enum WorkContent {
     Import(Box<WorkImport>),
     /// What a work that was brought in is about and delivers, which its import cannot say.
     Describe(Box<WorkOpening>),
+    /// What was looked for, said after the opening (0.69): more notes of the search record.
+    Search {
+        search: Vec<SearchNote>,
+    },
     Answer(WorkAnswer),
     Look(WorkLook),
     HandOver(WorkHandOver),
@@ -63,6 +67,7 @@ impl WorkContent {
             WorkContent::Open(_) => "open",
             WorkContent::Import(_) => "import",
             WorkContent::Describe(_) => "describe",
+            WorkContent::Search { .. } => "search",
             WorkContent::Answer(_) => "answer",
             WorkContent::Look(_) => "look",
             WorkContent::HandOver(_) => "hand_over",
@@ -592,6 +597,7 @@ mod tests {
         let id = "01M9ZZN98KG7C8RR2WP9J5VPK9";
         for content in [
             json!({"event": "answer", "other": "w1", "answer": "separately", "reference": "w1", "reason": "another list"}),
+            json!({"event": "search", "search": [{"row": "code", "closest": "src/session.rs"}, {"row": "tests", "places": ["tests"], "words": ["lockout"]}]}),
             json!({"event": "look", "answer_event": id, "verdict": "same"}),
             json!({"event": "hand_over", "to": "bo", "brief": "go on", "rows": ["r1"]}),
             json!({"event": "hand_over", "to": "bo", "taken_from": {"agent_id": "ada", "session_id": "s1"}, "reason": "gone"}),
