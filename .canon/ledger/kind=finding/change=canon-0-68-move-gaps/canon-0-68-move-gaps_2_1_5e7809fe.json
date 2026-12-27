@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T07:15:03.703562824Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-move-gaps",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:056345e90297cf4d83a78ad9e76ac719044365f88735049de0a26975a24cde82",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 이름이 내용과 맞지 않는 파일은 `migrate`와 `import`가, 같은 내용이 제 이름으로 원장에 있을 때만 지우고, 그 기록은 남는다. 지운 것은 다른 겹친 기록과 함께 센다.",
+    "prefix": " 쓰지 않는다.\n\n### F4 이름만 다른 똑같은 기록\n\n",
+    "suffix": "\n- ==**그 내용을 가진 것이 하나뿐인 기록은 지우지 "
+  },
+  "file_ref": ".canon/changes/canon-0-68-move-gaps/brief.md:68",
+  "kind": "finding",
+  "review_id": "01MAV5MEJXB6S23DPZGNG3BA3N",
+  "reviewed_sha": "1d096386b9eb543a8743f9cc636237d46801db6f",
+  "reviewer": "plan-reviewer-068",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "23, 36, 68, 69, 74, 75, 80, 82: These lines do not newly delete or end a person's data or credential: 23 and 36 tell of a lost volume that the server fills again; 68 removes only a misnamed copy of a record that stays in the ledger under its right name; 69 keeps the only copy of a content; 74 is about an empty folder the server fills; 75 refuses an import while the git host has records; 80 counts removed copies of records that stay; 82 removes nothing, both misnamed files stay.",
+  "worktree_dirty": false
+}
