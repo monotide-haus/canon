@@ -67,3 +67,5 @@ User names: `changes link`, `changes unlink`, `--replaced-by`, `--reason`, `repl
 
 - 새 브리프를 승인하는 사람에게 앞의 변경을 닫을지 함께 묻는 일. 이슈가 낸 생각이지만 승인은 브리프 하나에 묶인다.
 - `changes drop`, `defer`, `reopen`의 동작과 사람만 할 수 있다는 규칙.
+
+Approved: journey 2026-12-27T21:46:16Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAWQ5VWWA3AF8CH02D38YG8Q)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAWQ5VWWA3AF8CH02D38YG8Q) (code tree 1bb865bb81205d0875de792c7f049907930d3cff) (brief sha256:a3daa0cf4ef8437eef9d6fba8760e2dd3b49f2185353efa58d8dd39479c0f7cc)

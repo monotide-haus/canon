@@ -123,3 +123,5 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 ## Out of scope
 
 뜻을 읽어 지움인지 가리는 것. 돈과 사람의 손을 낱말로 묻는 것. 정책의 `briefs.risk_words`를 낱말 하나로 찾는 것. 계획의 경로를 `plans.sources`의 폴더 안으로 좁히는 것. 채택 말고 보류나 폐기의 `CHANGE_NOT_FOUND` 힌트를 바꾸는 것. 지금 없는 변경 기록을 대신 만들어 두는 것.
+
+Approved: journey 2026-12-27T21:46:24Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAWQE6467T6Y7DFN8QHSFTQ7)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAWQE6467T6Y7DFN8QHSFTQ7) (code tree 1bb865bb81205d0875de792c7f049907930d3cff) (brief sha256:b794c7a560a2406ec15cc32514640e1ab7dc6fb1e00a23aa893aba5260a88d54)
