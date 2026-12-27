@@ -696,9 +696,15 @@ fn atip_optionforms_03_evidence_add_records_the_approval_signed_over_the_time_wr
 
 #[test]
 fn atip_optionforms_04_evidence_add_with_another_instant_or_a_refused_spelling_records_nothing() {
+    // Every call may write the cache in `.canon/index` anew: it takes a file in once that file is two seconds old.
+    let tree = |repo: &Path| {
+        let mut held = harness::tree(repo);
+        held.retain(|path, _| !path.starts_with(".canon/index"));
+        held
+    };
     let signed = Signed::new();
     let signature = signed.signature("2030-01-01T10:00:00Z");
-    let before = harness::tree(&signed.repo);
+    let before = tree(&signed.repo);
     // Another instant: the signature does not verify over it.
     for at in [
         "2030-01-01T10:00:01Z",
@@ -722,7 +728,7 @@ fn atip_optionforms_04_evidence_add_with_another_instant_or_a_refused_spelling_r
             "`{at}`: {document}"
         );
         assert_eq!(
-            harness::changed(&before, &harness::tree(&signed.repo)),
+            harness::changed(&before, &tree(&signed.repo)),
             Vec::<PathBuf>::new(),
             "`{at}` recorded something"
         );
@@ -750,7 +756,7 @@ fn atip_optionforms_04_evidence_add_with_another_instant_or_a_refused_spelling_r
             "`{at}`: {document}"
         );
         assert_eq!(
-            harness::changed(&before, &harness::tree(&signed.repo)),
+            harness::changed(&before, &tree(&signed.repo)),
             Vec::<PathBuf>::new(),
             "`{at}` recorded something"
         );
@@ -794,7 +800,7 @@ fn atip_optionforms_04_evidence_add_with_another_instant_or_a_refused_spelling_r
     );
     assert!(signed.approvals().is_empty());
     assert_eq!(
-        harness::changed(&before, &harness::tree(&signed.repo)),
+        harness::changed(&before, &tree(&signed.repo)),
         Vec::<PathBuf>::new()
     );
 }
