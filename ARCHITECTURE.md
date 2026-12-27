@@ -84,7 +84,7 @@ are code contracts, not merely labels:
 - [`atip`](https://crates.io/crates/atip) is not a crate of this
   workspace: it lives in the atip repository, and `canon-cli` takes `atip`
   `0.8.0` from crates.io (pinned in `Cargo.lock`, with the `validate`
-  feature enabled). It holds the pieces of the ATIP 2.0 (`atip/2`) CLI
+  feature enabled). It holds the pieces of the ATIP 2.1 (`atip/2`) CLI
   contract a command-line tool shares: the error value and its redaction,
   the error-code row type, JSON-mode detection and the one-line envelope
   output, the shell quoting and splitting of next-step commands, and the

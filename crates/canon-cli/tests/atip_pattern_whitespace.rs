@@ -1038,5 +1038,5 @@ fn atip_claim15_10_the_tree_says_the_minor_canon_declares() {
         document["meta"]["contractVersion"], DECLARED_MINOR,
         "the tree declares it"
     );
-    assert_eq!(DECLARED_MINOR, "2.0");
+    assert_eq!(DECLARED_MINOR, "2.1");
 }

@@ -8,6 +8,8 @@ A fix is read once by somebody who did not write it before its blocker ships, an
 
 Evidence knows the text it was recorded for: a scenario whose steps changed has to be tested again before it ships (`canon-0-68-seen-before-shipping`, #439).
 
+canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`, `canon-0-63-atip-check-018`).
+
 ### Before you upgrade
 
 - **Upgrade every checkout and every CI before the first `fixed` close or evidence with 0.68.** An older canon reads the new records and ignores what they add, so an older CI passes what 0.68 refuses: it asks for no look at a fix and does not see that evidence is of other steps. Evidence it records has no digest and is not judged, a finding it closes again is judged by the old rule, and a review it records is no look at a fix.
@@ -31,6 +33,39 @@ Evidence knows the text it was recorded for: a scenario whose steps changed has 
 - An evidence record holds `steps_digest`, a digest of the steps of its scenario: the inherited `Background`, `Given`, `When`, `Then`, tables, doc strings and `Examples`. The title, description, tags, comments and layout are no part of it. With `--rev <commit>` it is taken from the text at that commit, and evidence about a commit that has no readable text of its scenario is refused (`SCENARIO_NOT_FOUND`).
 - The newest verification evidence of a scenario with another digest than the text has now is `stale-evidence`, `reason` `steps_changed`: `canon gate check` fails on it where `spec_coverage` requires evidence (its `scope` and `exclude_lanes`), `subjects move --to shipped` refuses it and `--override-reason` does not waive it, and `canon status` names the `evidence add` to run. `staleness.mode` does not switch it off. Setting the text back makes it hold again.
 - `canon reviews scenario` on such a scenario records the review and warns with `EVIDENCE_STALE` that the evidence is older than the text.
+- A session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`). A preview notes its plan for the session (`CANON_SESSION`, else the harness's own), and `--commit` without `--plan-digest` carries it out, once. Applies to `purge`, `ledger compact`, `artifacts prune`, `migrate`, `migrate-revert`, `workflows retire` and `findings settle`.
+
+  | | 0.67 | Now |
+  |---|---|---|
+  | `meta.contractVersion` | `2.0` | `2.1` |
+  | `--commit` without `--plan-digest` | always `INPUT_INVALID` `CONSTRAINT` at `/planDigest` | that only where this session was shown no plan of the request |
+  | the commit step printed after a preview | names `--plan-digest` | leaves it out where the plan is noted; keeps it without a session, outside git and on a canon server. `data.planDigest` stays |
+  | the plan changed after a `--commit` without digest was previewed | — | `PLAN_STALE` at `/commit` |
+  | effect of `workflows retire` and `findings settle`, which cannot be undone | `write` | `destructive`; a harness that confirms destructive operations may now ask |
+  | their stale `--plan-digest` | `WORKFLOW_RETIRE_CONFLICT` or `FINDING_CONFLICT`, reason `PLAN_STALE` | `PLAN_STALE` |
+  | `meta.next` of their preview | empty | the commit step, also when `findings settle` has nothing to settle |
+  | the schema of these commands | `commit` requires `planDigest` | `planMemory`; `commit` does not require it |
+
+- Where only the words of a decision (`--reason`, `--rationale`, `--approver`, the relay options) are added at the commit, the refusal gives the finished call, with the digest the preview showed.
+
+- A malformed command line has one refusal (`canon-0-63-atip-check-018`): `INPUT_INVALID`, reason `SYNTAX`, `field` `""`, a hint at the operation's schema, and no value the caller sent. All exit 2 as before. Write a value that starts with `-`, a negative number included, joined to its option: `--option=value`.
+
+  | Command line | 0.67 | Now |
+  |---|---|---|
+  | an option that takes a value is given none | `INVALID_VALUE` at the option | `SYNTAX` at `""` |
+  | an option that takes one value is given twice | `CONSTRAINT` at the option | `SYNTAX` at `""` |
+  | a value is joined to a switch | `SYNTAX` at the switch | `SYNTAX` at `""` |
+  | a value given apart starts with `-` | refused at `""` or at the option | `SYNTAX` at `""` |
+
+- An option and no command (`canon changes --bogus`, `canon findings --repo`) is `OPERATION_REQUIRED`, not `INPUT_INVALID` `UNKNOWN_ARGUMENT`.
+- A switch given twice is accepted and means what it means once.
+- An unknown option, a short one (`-z`) too, is `INPUT_INVALID` `UNKNOWN_ARGUMENT` at the option.
+- A `canon roadmap check` that finds violations answers `ok: false` with `ROADMAP_CHECK_FAILED` and the report in `data` (exit 1 as before; it answered `ok: true`).
+- `canon findings settle --commit` with nothing left to settle is `PLAN_STALE` for a digest that is not that empty plan's, so a repeat of the commit that settled them is refused; it answered ok.
+- `--plan-digest ""` is `INPUT_INVALID` at `/planDigest`; it committed the plan the session was shown.
+- The preview of `artifacts prune` with nothing to delete leads `meta.next` with the commit of the empty plan, as every preview does.
+- The commit step after a preview of `workflows retire` and `findings settle` no longer carries an actor or session that only the environment gave.
+- `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
 
 ## 0.67.0 (2026-12-29)
 
