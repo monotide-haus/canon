@@ -287,4 +287,4 @@ Feature: evidence storage
     Given a record under a wrong name whose content differs from every ledger record, and two wrongly named copies of one record
     When canon migrate runs
     Then the record that differs stays and the warning RECORD_MISNAMED names it
-    And one of the two copies stays, so no content is lost
+    And both copies stay and are named, so no content is lost

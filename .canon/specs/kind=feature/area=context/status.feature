@@ -390,7 +390,7 @@ Feature: context status
   Scenario: A step that waits for its verification is named as canon workflows verify, after a write too
     Given a verifying subject whose one open step is done and not verified
     When a write of its change ends and canon status runs
-    Then each names canon workflows verify of that step from another session and no command that ships
+    Then each names canon workflows verify of that step with the role that verifies it, and no command that ships
 
   # canon: {"schema":1,"at":"2026-12-27T02:20:03Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
   @subject:seen-before-shipping
