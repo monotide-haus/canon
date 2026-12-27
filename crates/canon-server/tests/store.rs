@@ -1931,3 +1931,196 @@ fn server_store_28_an_import_names_the_files_in_git_lfs_that_are_nowhere() {
     fs::write(held.join(lost), &shot).unwrap();
     import(&store, &code, &widget(), &plain()).unwrap();
 }
+
+/// The records of the page with a vocabulary of their own in `dir`: the domains `auth` and `billing`.
+fn vocabulary(work: &Path, dir: &str) {
+    let plugin = work.join(dir).join("acme.vocab");
+    fs::create_dir_all(&plugin).unwrap();
+    fs::write(
+        plugin.join("plugin.yaml"),
+        "id: acme.vocab\nversion: \"0.1.0\"\nkind: project\nexports:\n  enums: enums.yaml\n",
+    )
+    .unwrap();
+    fs::write(
+        plugin.join("enums.yaml"),
+        "enums:\n  domain:\n    - auth\n    - billing\n",
+    )
+    .unwrap();
+}
+
+/// A `canon.project.yaml` that activates the vocabulary of [`vocabulary`].
+const PROFILE: &str =
+    "defaultProfile: default\nprofiles:\n  default:\n    plugins:\n      acme.vocab: true\n";
+
+impl Moved {
+    /// The fixture with `records` in place of the plain ones, imported.
+    fn with(records: impl FnOnce(&Path, &str)) -> Moved {
+        let fixture = Fixture::with(|work, reviewed| {
+            fixture::records(work, reviewed);
+            records(work, reviewed);
+        });
+        let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+        let code = Code::new(Arc::clone(&store), local(&fixture, false));
+        let report = import(&store, &code, &widget(), &plain()).unwrap();
+        Moved {
+            fixture: Arc::new(fixture),
+            store,
+            code,
+            report,
+        }
+    }
+
+    /// A write of the planner's as the server runs it, committed when canon ends well: its answer.
+    fn planned(&self, operation: &str, input: &Value) -> Value {
+        let mut answer = Value::Null;
+        self.store
+            .write(
+                &widget(),
+                &self.fixture.main,
+                &WRITER,
+                operation,
+                &[],
+                &mut |folder| {
+                    let env = [
+                        ("CANON_CODE_COMMIT", folder.commit),
+                        ("CANON_RECORDS_REF", folder.history),
+                        ("CANON_SERVED", "1"),
+                    ];
+                    let (code, said) =
+                        canon(folder.path, &env, operation, "planner", "plan", input);
+                    answer = said;
+                    code == 0
+                },
+            )
+            .unwrap();
+        answer
+    }
+
+    /// The code `subjects.create` refuses a domain outside the vocabulary with; null when it takes it.
+    fn foreign_domain(&self, id: &str) -> Value {
+        let input = json!({"id": id, "domain": "nosuchteam", "title": "Elsewhere"});
+        self.planned("subjects.create", &input)["error"]["code"].clone()
+    }
+}
+
+#[test]
+fn server_store_31_an_import_takes_the_vocabulary_profile_and_an_export_gives_it_back() {
+    let moved = Moved::with(|work, _| {
+        vocabulary(work, ".canon/vocab");
+        fs::write(work.join("canon.project.yaml"), PROFILE).unwrap();
+    });
+    let fixture = &moved.fixture;
+    let mut records = committed(&fixture.work(), &fixture.main);
+    records.insert("canon.project.yaml".to_string(), PROFILE.into());
+    assert_eq!(moved.report["files"], records.len(), "{}", moved.report);
+    assert_eq!(moved.report["leftInProduct"], json!([]));
+    assert_eq!(moved.foreign_domain("elsewhere"), "SUBJECT_ARGUMENT_INVALID");
+
+    let out = fixture.scratch("out");
+    export(&moved.store, &widget(), &out).unwrap();
+    assert_eq!(
+        fs::read(out.join("canon.project.yaml")).unwrap(),
+        PROFILE.as_bytes()
+    );
+
+    let sent = fixture.scratch("sent").join("file");
+    fs::write(&sent, "x").unwrap();
+    let placed = [Placed {
+        path: "canon.project.yaml".to_string(),
+        source: sent,
+    }];
+    let refused = moved.store.write(
+        &widget(),
+        &fixture.main,
+        &WRITER,
+        "evidence.add",
+        &placed,
+        &mut |_| true,
+    );
+    assert!(
+        matches!(refused, Err(StoreError::Invalid { .. })),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn server_store_32_a_vocabulary_folder_outside_canon_is_taken_and_a_plan_folder_is_named() {
+    let profile = format!("vocabDir: tools/vocab\n{PROFILE}");
+    let moved = Moved::with(|work, _| {
+        vocabulary(work, "tools/vocab");
+        fs::write(work.join("canon.project.yaml"), &profile).unwrap();
+        fs::create_dir_all(work.join("docs/plans")).unwrap();
+        fs::write(work.join("docs/plans/first.md"), "# The first plan\n").unwrap();
+        let settings = work.join("canon.yaml");
+        let mut yaml: serde_yaml::Value =
+            serde_yaml::from_str(&fs::read_to_string(&settings).unwrap()).unwrap();
+        yaml["plans"]["sources"] =
+            serde_yaml::from_str("[{dialect: superpowers, root: docs/plans}]").unwrap();
+        fs::write(&settings, serde_yaml::to_string(&yaml).unwrap()).unwrap();
+    });
+    assert_eq!(
+        moved.report["leftInProduct"],
+        json!([{"setting": "plans.sources[].root", "path": "docs/plans", "files": 1}])
+    );
+    assert!(moved.records().contains_key("tools/vocab/acme.vocab/enums.yaml"));
+    assert!(!moved.records().contains_key("docs/plans/first.md"));
+    assert_eq!(moved.foreign_domain("elsewhere"), "SUBJECT_ARGUMENT_INVALID");
+}
+
+#[test]
+fn server_store_33_an_import_refuses_a_vocabulary_folder_outside_the_repository() {
+    for dir in ["../vocab", "/etc", "."] {
+        let fixture = Fixture::with(|work, reviewed| {
+            fixture::records(work, reviewed);
+            let profile = format!("vocabDir: {dir}\n{PROFILE}");
+            fs::write(work.join("canon.project.yaml"), profile).unwrap();
+        });
+        let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+        let code = Code::new(Arc::clone(&store), local(&fixture, false));
+        let refused = import(&store, &code, &widget(), &plain());
+        assert!(
+            matches!(&refused, Err(StoreError::Invalid { what, .. }) if what.contains("vocabDir")),
+            "{dir}: {refused:?}"
+        );
+        assert!(store.repositories().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn server_store_34_a_repository_imported_without_its_profile_is_put_right_with_texts_put() {
+    let moved = Moved::with(|work, _| vocabulary(work, ".canon/vocab"));
+    assert_eq!(moved.foreign_domain("before"), Value::Null);
+    let saved = moved.planned(
+        "texts.put",
+        &json!({"id": "canon.project.yaml", "expected": "none", "content": PROFILE}),
+    );
+    assert_eq!(saved["ok"], true, "{saved}");
+    assert_eq!(moved.foreign_domain("after"), "SUBJECT_ARGUMENT_INVALID");
+    let listed = moved.planned("texts.list", &json!({}));
+    assert!(
+        listed["data"]["texts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|text| text["path"] == "canon.project.yaml" && text["kind"] == "settings"),
+        "{listed}"
+    );
+}
+
+#[test]
+fn server_store_35_a_profile_that_does_not_pass_the_check_is_refused_and_taken_back() {
+    let moved = Moved::with(|work, _| vocabulary(work, ".canon/vocab"));
+    let records = moved.records();
+    for profile in [
+        "profiles:\n  default:\n    plugins:\n      acme.other: true\n",
+        "profiles: [\n",
+        "vocabDir: ../../elsewhere\n",
+    ] {
+        let refused = moved.planned(
+            "texts.put",
+            &json!({"id": "canon.project.yaml", "expected": "none", "content": profile}),
+        );
+        assert_eq!(refused["error"]["code"], "TEXT_INVALID", "{profile}: {refused}");
+        assert_eq!(moved.records(), records, "{profile}");
+    }
+}
