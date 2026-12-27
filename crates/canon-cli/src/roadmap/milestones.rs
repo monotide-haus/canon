@@ -721,11 +721,7 @@ pub(crate) fn missing(
         .collect();
     let is_there = |id: &str| here.contains(id) || matches!(lines.fate(id), Fate::Dropped { .. });
     // an issue of the git host is not missing: nobody can look it up
-    let is_of_host = |id: &str| {
-        is_issue(id)
-            && !named.items.has_issue_source()
-            && !named.left_out.iter().any(|held| held.source == "issues")
-    };
+    let is_of_host = |id: &str| is_issue(id) && !named.items.has_issue_source();
     let none = |id: &str| {
         let source = id.split('#').next().unwrap_or_default();
         match named.left_out.iter().find(|held| held.source == source) {

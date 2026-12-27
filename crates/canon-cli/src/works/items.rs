@@ -180,6 +180,8 @@ pub struct Items {
     /// The plain values of a retired id that name no item and no retired id of its source: a line may know one as an id,
     /// and else it is a reason.
     pub(crate) retired_words: BTreeMap<String, Vec<String>>,
+    /// Whether `canon.yaml` names a source `issues`, one that did not read too.
+    names_issues: bool,
     /// The changes the flow tags of a scenario name, by the id of its item.
     pub(crate) changes: HashMap<String, Vec<String>>,
     /// The places the brief of a change links where nothing is now, by the change.
@@ -1363,9 +1365,9 @@ impl Reading<'_> {
 }
 
 impl Items {
-    /// Whether `canon.yaml` has a source `issues` that was read: an item of it is then looked up like any other.
+    /// Whether `canon.yaml` names a source `issues`: an `issues#<number>` is then looked up like any other item.
     pub(crate) fn has_issue_source(&self) -> bool {
-        self.sources.iter().any(|source| source.id == "issues")
+        self.names_issues
     }
 
     /// The items of the repository at `repo`.
@@ -1429,6 +1431,7 @@ impl Items {
             reading.leave_out(SCENARIOS, error, &mut left_out);
         }
         reading.standing();
+        reading.found.names_issues = configured.iter().any(|source| source.id == "issues");
         while let Err((source, error)) = reading.found.check(&left_out) {
             reading.leave_out(&source, error, &mut left_out);
         }
