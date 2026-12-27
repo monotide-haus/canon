@@ -44,32 +44,46 @@ pub fn migrate(store: &Store, canon: &Path, repository: &Repository) -> Result<V
         &[],
         &mut |folder| {
             let moved = move_files(canon, folder);
-            let keep = matches!(moved, Ok(Some(_)));
+            let keep = matches!(&moved, Ok(moved) if moved.effects.is_some());
             done = Some(moved);
             keep
         },
     )?;
-    let effects = done.ok_or_else(|| unavailable("canon did not run"))??;
+    let moved = done.ok_or_else(|| unavailable("canon did not run"))??;
     Ok(json!({
         "repository": repository.to_string(),
-        "changed": effects.is_some(),
-        "effects": effects.unwrap_or_default(),
+        "changed": moved.effects.is_some(),
+        "effects": moved.effects.unwrap_or_default(),
+        "warnings": moved.warnings,
         "revision": revision,
     }))
 }
 
-/// Run `canon migrate` in `folder`, preview and commit, until it has nothing left to do: what it says it did, `None` when
-/// nothing had to move.
-pub(crate) fn move_files(
-    canon: &Path,
-    folder: &Folder<'_>,
-) -> Result<Option<Vec<Value>>, StoreError> {
+/// What [`move_files`] did.
+pub(crate) struct Moved {
+    /// What `canon migrate` says it did, `None` when nothing had to move.
+    pub(crate) effects: Option<Vec<Value>>,
+    /// Its `RECORD_MISNAMED` warnings: the files it leaves as they are.
+    pub(crate) warnings: Vec<Value>,
+}
+
+/// Run `canon migrate` in `folder`, preview and commit, until it has nothing left to do.
+pub(crate) fn move_files(canon: &Path, folder: &Folder<'_>) -> Result<Moved, StoreError> {
     let mut effects: Option<Vec<Value>> = None;
     let mut last = Value::Null;
     loop {
-        let mut preview = run(canon, folder, &[])?;
+        let mut answer = run(canon, folder, &[])?;
+        let preview = &mut answer["data"];
         let Some(plan) = preview["planDigest"].as_str() else {
-            return Ok(effects);
+            // the last preview sees the records as they stay
+            let warnings = match answer["meta"]["warnings"].take() {
+                Value::Array(warnings) => warnings
+                    .into_iter()
+                    .filter(|warning| warning["code"] == "RECORD_MISNAMED")
+                    .collect(),
+                _ => Vec::new(),
+            };
+            return Ok(Moved { effects, warnings });
         };
         if last == *plan {
             return Err(unavailable(
@@ -82,13 +96,16 @@ pub(crate) fn move_files(
         if at("read", &journal, journal.try_exists())? {
             at("remove", &journal, std::fs::remove_file(&journal))?;
         }
-        let did = done["effects"].as_array().cloned().unwrap_or_default();
+        let did = done["data"]["effects"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         effects.get_or_insert_default().extend(did);
         last = preview["planDigest"].take();
     }
 }
 
-/// The `data` of one `canon migrate --json`.
+/// The answer of one `canon migrate --json` that succeeded.
 fn run(canon: &Path, folder: &Folder<'_>, options: &[&str]) -> Result<Value, StoreError> {
     let broken = |why: &dyn std::fmt::Display| unavailable(format!("`canon migrate`: {why}"));
     let mut child = canon_command(canon, &own_environment())
@@ -105,18 +122,22 @@ fn run(canon: &Path, folder: &Folder<'_>, options: &[&str]) -> Result<Value, Sto
     let (stdout, _, _) = finish(&mut child, Instant::now() + TIMEOUT)
         .map_err(|problem| broken(&problem))?
         .ok_or_else(|| broken(&"did not end in time"))?;
-    let mut answer: Value =
+    let answer: Value =
         serde_json::from_slice(&stdout).map_err(|_not_json| broken(&"gave no answer"))?;
     if answer["ok"] == true {
-        return Ok(answer["data"].take());
+        return Ok(answer);
     }
     let error = &answer["error"];
+    let mut problem = format!(
+        "cannot be migrated: {}: {}",
+        error["code"].as_str().unwrap_or("INTERNAL"),
+        error["message"].as_str().unwrap_or_default()
+    );
+    if let Some(hint) = error["hint"]["text"].as_str() {
+        problem = format!("{problem}; {hint}");
+    }
     Err(StoreError::Invalid {
         what: "repository".to_string(),
-        problem: format!(
-            "cannot be migrated: {}: {}",
-            error["code"].as_str().unwrap_or("INTERNAL"),
-            error["message"].as_str().unwrap_or_default()
-        ),
+        problem,
     })
 }

@@ -14,6 +14,8 @@ canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` a
 
 A machine signs in to a canon server with the identity its platform gives it, without a stored token (`canon-0-68-machine-sign-in`).
 
+Four gaps of the way to a server are closed (`canon-0-68-move-gaps`, #446, #447, #448, #449).
+
 ### Before you upgrade
 
 - **A repository that a server imported before 0.68 has no `canon.project.yaml` there**, and takes any domain. Save it with `canon texts put canon.project.yaml` ([how](docs/remote/connect.md#a-repository-imported-without-its-vocabulary)).
@@ -39,6 +41,10 @@ A machine signs in to a canon server with the identity its platform gives it, wi
 ### Changed
 
 - A vocabulary plugin's `exports` name files and folders below the plugin's folder, links followed (`E-PLUGIN-EXPORT-OUTSIDE`), in local mode too. On a server the loader reads no `vocabDir` outside the repository's folder or in `.git`.
+- **A server that fetches a repository's records back from the git host says so** (#446): every call to it answers a retryable `UPSTREAM_UNAVAILABLE` with the reason `RECORDS_FETCHING`, or `RECORDS_FETCH_FAILED` after a fetch that failed, where it answered `REPOSITORY_NOT_FOUND` with the hint to import. The hint of `REPOSITORY_NOT_FOUND` names `canon-server restore` beside `import`.
+- **`texts get` reads many texts in one call** (#447): ids as arguments, or `--input` with an array or NDJSON of them, which is one request also to a server. `data.texts` has one entry for each in the order asked, the text or its `error` (`TEXT_NOT_FOUND`, `TEXT_INVALID`); a page holds up to 8 MiB of text, and `--limit` and `--cursor` page as other reads do. One id answers as before. It answered `BATCH_UNSUPPORTED`.
+- The canon block `canon init` writes in `AGENTS.md` has a blank line after its opening marker, as Prettier and oxfmt leave it (#448). `init` writes a block of an earlier canon again once.
+- `canon migrate` and `canon-server import` remove a record file whose name is not that of its content when a file of the right name is byte-equal to it, count it among the doubled records and name it (#449); it failed the gate after the import. One no file of the right name equals stays and is named by the warning `RECORD_MISNAMED`; an evidence file of that sort stops the migration with `MIGRATION_INVALID` as before.
 - `canon-server import` takes `canon.project.yaml` and a `vocabDir` outside `.canon/`, `files` counts them and `export` gives them back. It refuses a `vocabDir` that is not a folder inside the repository. The pull request that connects a repository deletes both from the product.
 - **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer never recorded evidence of that scenario, superseded evidence included, and did not close the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself, with the role declared, has looked already. Evidence and review count in either order, and one review settles several blockers. A look is decided when it is recorded, written on the record and stands: none is asked a second time, whatever is recorded, edited, moved or deleted later. So whoever looked does not record the first new evidence the blocker waits for: `canon evidence add` refuses it (`EVIDENCE_DENIED`, reason `SELF_REVIEW`), and `evidence add-all` skips that scenario (`data.lookSkipped`, `EVIDENCE_SCENARIO_SKIPPED`), until somebody else or CI has recorded it. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
 - A blocker of a brief review is settled by a later approving brief review, as before. New evidence settles it only together with that look.

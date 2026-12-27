@@ -2210,3 +2210,82 @@ fn server_store_35_a_profile_that_does_not_pass_the_check_is_refused_and_taken_b
         ));
     }
 }
+
+#[test]
+fn server_store_36_an_import_keeps_a_doubled_record_under_another_name_once_and_names_one_that_differs(
+) {
+    let mut names = Vec::new();
+    let fixture = Fixture::with(|work, reviewed| {
+        fixture::records(work, reviewed);
+        let below = |dir: &str| {
+            let found = files(&work.join(dir), |_| true);
+            format!("{dir}/{}", found.keys().next().expect("a record"))
+        };
+        // a copy of the subject in the archive, and a finding under another name that nothing else holds
+        let original = below(".canon/ledger/kind=subject");
+        let copy = ".canon/archive/kind=subject/sign-in_00000000.json".to_string();
+        fs::create_dir_all(work.join(".canon/archive/kind=subject")).unwrap();
+        fs::copy(work.join(&original), work.join(&copy)).unwrap();
+        let finding = below(".canon/ledger/kind=finding");
+        let renamed = Path::new(&finding)
+            .with_file_name("finding_00000000.json")
+            .display()
+            .to_string();
+        fs::rename(work.join(&finding), work.join(&renamed)).unwrap();
+        names = vec![original, copy, renamed];
+    });
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let report = import(&store, &code, &widget(), &plain()).unwrap();
+    let [original, copy, renamed] = &*names else {
+        panic!("{names:?}")
+    };
+
+    let taken = files(&store.folder(&widget()).unwrap(), |path| !is_left_out(path));
+    assert!(taken.contains_key(original), "{report:#}");
+    assert!(taken.contains_key(renamed), "{report:#}");
+    assert!(!taken.contains_key(copy), "{report:#}");
+    let effects = report["migrated"].as_array().expect("what was moved");
+    assert!(
+        effects.iter().any(|effect| {
+            let effect = effect.as_str().unwrap_or_default();
+            effect.contains("1 record(s) that stand in two places")
+                && effect.contains(copy.as_str())
+        }),
+        "{report:#}"
+    );
+    let warnings = report["warnings"].as_array().expect("warnings");
+    assert_eq!(warnings.len(), 1, "{report:#}");
+    assert_eq!(warnings[0]["code"], "RECORD_MISNAMED", "{report:#}");
+    assert!(
+        warnings[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains(renamed.as_str()),
+        "{report:#}"
+    );
+}
+
+#[test]
+fn server_store_36_an_import_stops_at_a_renamed_evidence_file_and_says_how_to_put_it_right() {
+    let name = "20261012T000000000Z_00000000.jsonl";
+    let fixture = Fixture::with(|work, reviewed| {
+        fixture::records(work, reviewed);
+        let evidence = work.join(".canon/ledger/kind=evidence");
+        let found = files(&evidence, |_| true);
+        let file = evidence.join(found.keys().next().expect("an evidence file"));
+        fs::rename(&file, file.with_file_name(name)).unwrap();
+    });
+    let store = Arc::new(Store::open(&fixture.scratch("data")).unwrap());
+    let code = Code::new(Arc::clone(&store), local(&fixture, false));
+    let refused = import(&store, &code, &widget(), &plain())
+        .unwrap_err()
+        .to_string();
+    for said in [
+        "MIGRATION_INVALID",
+        name,
+        "restore the file in the product repository under its right name",
+    ] {
+        assert!(refused.contains(said), "{said}: {refused}");
+    }
+}

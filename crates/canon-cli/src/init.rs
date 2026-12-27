@@ -318,9 +318,11 @@ pub(crate) const AGENTS_END: &str = "<!-- canon:end -->";
 
 /// The canon block, markers included, no trailing newline (0.14 D2):
 /// harness-neutral, short, and pointing at `canon status` and the skill
-/// for everything else.
+/// for everything else. It is written as Markdown formatters leave it
+/// (Prettier, oxfmt), so their check passes on the file `init` wrote.
 pub const AGENTS_BLOCK: &str = "\
 <!-- canon:begin -->
+
 ## Canon
 
 Features in this repo are managed with canon. Start with `canon status`,

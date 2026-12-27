@@ -193,8 +193,11 @@ pub fn import(
             "commits": commits,
             "missingCommits": missing,
         });
-        if let Some(effects) = moved {
+        if let Some(effects) = moved.effects {
             report["migrated"] = json!(effects);
+        }
+        if !moved.warnings.is_empty() {
+            report["warnings"] = json!(moved.warnings);
         }
         if let Some(warning) = warning(&others) {
             report["warning"] = json!(warning);

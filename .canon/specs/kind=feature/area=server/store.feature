@@ -377,3 +377,13 @@ Feature: server store
     When texts put saves a canon.project.yaml that activates a plugin the records do not have, or names a folder outside the repository
     Then the save is refused with TEXT_INVALID
     And the records are as before
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:23Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-move-gaps.F4
+  @server.store.36
+  Scenario: An import keeps a doubled record under another name once and names one that differs
+    Given a product repository with a doubled record under another name, and a wrongly named record that differs
+    When it is imported
+    Then the doubled one is kept once and counted, and the answer names the one that differs

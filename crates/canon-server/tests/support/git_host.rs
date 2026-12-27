@@ -58,6 +58,12 @@ pub struct Manner {
     pub next: Mutex<VecDeque<Push>>,
     /// Whether every request fails.
     pub down: AtomicBool,
+    /// Whether a request waits for its answer until this is false again.
+    pub stalled: AtomicBool,
+    /// Whether the answer that brings objects waits until this is false again; what only says which refs there are does not.
+    pub held_fetch: AtomicBool,
+    /// How many such answers have waited.
+    pub held: AtomicUsize,
     /// Whether the host goes down when the next push begins, before it has said which refs it has.
     pub shuts: AtomicBool,
     /// The pushes that arrived.
@@ -122,6 +128,9 @@ impl Host {
         let broken = |request: tiny_http::Request, status: u16| {
             drop(request.respond(tiny_http::Response::empty(status)));
         };
+        while manner.stalled.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         if manner.down.load(Ordering::SeqCst) {
             return broken(request, 503);
         }
@@ -209,6 +218,12 @@ impl Host {
         let mut child = cgi.spawn().unwrap();
         child.stdin.take().unwrap().write_all(&body).unwrap();
         let out = child.wait_with_output().unwrap().stdout;
+        if manner.held_fetch.load(Ordering::SeqCst) && out.windows(4).any(|at| at == b"PACK") {
+            manner.held.fetch_add(1, Ordering::SeqCst);
+            while manner.held_fetch.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
         if refuses {
             std::fs::remove_file(&hook).unwrap();
         }

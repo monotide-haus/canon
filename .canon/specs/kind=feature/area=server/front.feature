@@ -322,3 +322,24 @@ Feature: server front
     When a finding names lines of a file outside the repository, in git's own folder, or behind a link that leads there
     Then it is refused as unreadable and nothing is recorded
     And a finding that names a line of the change's brief holds that line
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:18Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-move-gaps.F2
+  @server.front.31
+  Scenario: texts get reads many texts in one call
+    Given a repository on a server
+    When texts get is given several ids, as arguments or as an --input array
+    Then one request answers the texts in the order asked, each as a single read answers it
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:19Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-68-move-gaps.F2
+  @server.front.32
+  Scenario: A missing id is that entry's error, and a large answer is paged
+    Given several ids, one of which names no text
+    When texts get reads them
+    Then the call succeeds and that entry alone holds TEXT_NOT_FOUND
+    And texts that do not fit one page come in the fewest pages, continued with a cursor

@@ -333,6 +333,60 @@ fn server_front_23_the_client_pages_a_list_and_commits_a_previewed_command() {
     assert_eq!(committed["data"]["committed"], true, "{committed}");
 }
 
+/// The feature file of the surface `many-<n>`, about 6 KiB: 420 of them are more than 2 MB.
+fn many(n: usize) -> String {
+    let by = r#"# canon: {"schema":1,"at":"2026-10-12T00:00:00Z","actor":{"agent_id":"canon"}}"#;
+    format!(
+        "Feature: many {n}\n  {by}\n\n  {by}\n  @auth.many-{n:03}.01\n  Scenario: One\n    When it is read\n    Then it is whole\n{}",
+        "  # a line of a feature\n".repeat(230)
+    )
+}
+
+#[test]
+fn server_front_31_the_client_reads_420_texts_in_one_request() {
+    let server = serve(Fixture::with(|work, reviewed| {
+        fixture::records(work, reviewed);
+        let area = work.join(".canon/specs/kind=feature/area=auth");
+        for n in 0..420 {
+            fs::write(area.join(format!("many-{n:03}.feature")), many(n)).unwrap();
+        }
+    }));
+    let dir = server.folder("many");
+    server.login(&dir);
+    let answered = |args: &[&str]| -> Value {
+        let out = server.canon(&dir, LEAD, args);
+        assert!(out.status.success(), "{args:?}: {}", said(&out));
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let listed = answered(&["texts", "list", "--all", "--json"]);
+    let ids: Vec<&str> = listed["data"]["texts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|text| text["id"].as_str())
+        .filter(|id| id.contains("many-"))
+        .rev()
+        .collect();
+    assert_eq!(ids.len(), 420);
+    let asked: Vec<Value> = ids.iter().map(|id| json!({"id": id})).collect();
+    fs::write(dir.join("ids.json"), json!(asked).to_string()).unwrap();
+
+    let read = answered(&["texts", "get", "--input", "ids.json", "--json"]);
+    let texts = read["data"]["texts"].as_array().unwrap();
+    assert_eq!(texts.len(), ids.len());
+    // asked from the last file to the first
+    for ((text, id), n) in texts.iter().zip(&ids).zip((0..420).rev()) {
+        assert_eq!((&text["id"], &text["body"]), (&json!(id), &json!(many(n))));
+    }
+    let requests = |log: &str| log.matches("\"operation\":\"texts.get\"").count();
+    let since = std::time::Instant::now();
+    while requests(&server.log.lock().unwrap()) == 0 {
+        assert!(since.elapsed() < std::time::Duration::from_secs(10));
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(requests(&server.log.lock().unwrap()), 1);
+}
+
 /// The change whose delegated approval is tried in every way, and one more for the reviewer's own session.
 const DELEGATED: &str = "sign-out-page";
 const BY_REVIEWER: &str = "sign-out-link";

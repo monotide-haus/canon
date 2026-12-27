@@ -641,12 +641,24 @@ const SUBJECT_INVALID_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "REVIEW_ROUND_CAP", meaning: "a change the subject answers for holds a review round past the policy's `reviews.max_rounds` that no escalated record covers (`review-round-cap`); a status override does not waive it", fix: "Escalate the open blockers to the human, record the next round of that stage with `--escalation <ref>` naming the decision (`canon reviews brief` or `canon findings create`), then run `canon subjects move` again." },
 ];
 
-const UPSTREAM_UNAVAILABLE_REASONS: &[ReasonInfo] = &[ReasonInfo {
-    reason: "MOVING_IN",
-    meaning:
-        "the repository is closed while its records are brought in: nothing is read or written",
-    fix: "Wait until the server's operator opens it, then run the same command again.",
-}];
+const UPSTREAM_UNAVAILABLE_REASONS: &[ReasonInfo] = &[
+    ReasonInfo {
+        reason: "MOVING_IN",
+        meaning:
+            "the repository is closed while its records are brought in: nothing is read or written",
+        fix: "Wait until the server's operator opens it, then run the same command again.",
+    },
+    ReasonInfo {
+        reason: "RECORDS_FETCHING",
+        meaning: "the canon server is fetching the records of the repository from the git host: nothing is read or written until all of them are there",
+        fix: "Wait a moment, then run the same command again.",
+    },
+    ReasonInfo {
+        reason: "RECORDS_FETCH_FAILED",
+        meaning: "the canon server could not fetch the records of the repository from the git host and tries again by itself: nothing is read or written",
+        fix: "Run the same command again later; whoever runs the server finds the cause in its log.",
+    },
+];
 
 const REPORT_CHECK_FAILED_REASONS: &[ReasonInfo] = &[ReasonInfo {
     reason: "STALE",
@@ -877,7 +889,7 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("REMOTE_UNAVAILABLE", Condition::Unavailable, "the canon server did not answer; the message says whether the request was sent", "Run the same command again once the server answers: a write it already recorded is answered, not repeated.", &[]),
     CodeInfo::of("REPORT_CHECK_FAILED", Condition::Failed, "`report check` ran and its answer is that the report is not what it should be; the result is in data", "Read data, then run `canon report build` or `canon report snapshot` to refresh the report.", REPORT_CHECK_FAILED_REASONS).verdict(),
     CodeInfo::of("REPORT_FAILED", Condition::Failed, "the report could not be built or checked", "Read the error message, fix its cause, then run `canon report build` or `canon report check` again.", &[]),
-    CodeInfo::of("REPOSITORY_NOT_FOUND", Condition::NotFound, "the canon server has no repository of that name; nothing was written", "Correct the name; whoever runs the server adds a repository with `canon-server import`.", &[]),
+    CodeInfo::of("REPOSITORY_NOT_FOUND", Condition::NotFound, "the canon server has no repository of that name; nothing was written", "Correct the name; whoever runs the server adds a repository with `canon-server import`, and brings one back that a lost volume took with `canon-server restore`.", &[]),
     CodeInfo::of("REPO_DENIED", Condition::Denied, "the repository or its ledger exists but this user may not read it", "Make the repository directory the error names readable by this user, or pass --repo <path> for another root.", &[]),
     CodeInfo::of("REPO_INVALID", Condition::Invalid, "the path given as the repository is not a repository canon can read (it is missing or not a directory)", "Check that --repo points at a directory that holds canon.yaml, then run the command again.", &[]),
     CodeInfo::of("REPO_LOCK_UNAVAILABLE", Condition::Unavailable, "another canon process held the repository write lock for the whole wait, so this command, which writes or commits, started nothing", "A canon command that writes or commits is still running in this repository: run the same command again in a moment.", &[]),
@@ -1070,6 +1082,7 @@ const WARNINGS: &[WarningInfo] = &[
     WarningInfo { code: "POLICY_SPEC_COVERAGE_INVALID", meaning: "the policy's `spec_coverage` section is unusable, so the gate refuses and the review guard cannot read whether review is required", fix: "Fix the `spec_coverage` section of `.canon/policy.yaml`; `canon gate check` reports what is wrong." },
     WarningInfo { code: "POLICY_UNREADABLE", meaning: "`.canon/policy.yaml` cannot be read and falls back to defaults, so the gate requires no evidence, failure cases or review", fix: "Fix `.canon/policy.yaml` so it parses, then have the human approve it." },
     WarningInfo { code: "QUERY_PLUGIN_DIAGNOSTIC", meaning: "a `query --plugin` projection reported a diagnostic; the records are listed without that projection where it failed", fix: "Read the diagnostic in the message and fix the plugin or the record it names." },
+    WarningInfo { code: "RECORD_MISNAMED", meaning: "a file of one record has a name that is not the one its content makes and no file of the right name holds the same; `canon migrate` leaves it and `canon gate check` reports it", fix: "Restore the file under its name from git history (`git log --follow -- <file>`), or remove it when the record is not wanted." },
     WarningInfo { code: "REFERENCES_UNCHECKED", meaning: "the sources that records refer to could not be read, so references to missing sources were not checked", fix: "Make the sources readable (the message names the cause), then run the command again." },
     WarningInfo { code: "REPORT_COPY_NAMES_MACHINE", meaning: "a `--report` file that is stored without the `hostname` attribute of its suites is bound as an `--artifact` too, whose copy is stored as it is and names the machine", fix: "Leave out the --artifact for that file, or keep it when the name may be published." },
     WarningInfo { code: "RETRIEVE_REGIME_FELL_BACK", meaning: "`retrieve` served guidance from a regime derived by fallback instead of the one asked for", fix: "Pass the regime that holds the guidance you want with --regime, or record guidance under the requested regime." },

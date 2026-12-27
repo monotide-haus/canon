@@ -289,6 +289,63 @@ fn init_appends_the_block_to_an_existing_agents_md_without_touching_its_text() {
     assert!(agents.ends_with("<!-- canon:end -->\n"), "{agents}");
 }
 
+/// The block an earlier canon wrote: no blank line after the opening marker, which every Markdown formatter puts back.
+fn old_block(block: &str) -> String {
+    block.replacen("<!-- canon:begin -->\n\n", "<!-- canon:begin -->\n", 1)
+}
+
+/// Prettier 3.10.3 and oxfmt 0.84.0, with their defaults, leave the block as `init` writes it: the one line they add to the
+/// block of an earlier canon is the blank line after the opening marker.
+#[test]
+fn authoring_init_105_the_block_init_writes_is_as_markdown_formatters_leave_it() {
+    let pointer = "remote:\n  url: https://canon.example.test\n  repository: acme/app\n";
+    for settings in [None, Some(pointer)] {
+        let dir = tempfile::tempdir().unwrap();
+        if let Some(settings) = settings {
+            write(dir.path(), "canon.yaml", settings);
+        }
+        let init = || {
+            let out = run_canon(&["init", "--repo", ".", "--no-harness"], dir.path());
+            assert!(out.status.success(), "{}", stderr(&out));
+            std::fs::read_to_string(dir.path().join("AGENTS.md")).unwrap()
+        };
+        let written = init();
+        assert_eq!(
+            written.contains(canon_cli::guide::on_a_server()),
+            settings.is_some(),
+            "{written}"
+        );
+        assert!(
+            written.starts_with("<!-- canon:begin -->\n\n## Canon\n"),
+            "{written}"
+        );
+        assert_eq!(init(), written);
+
+        let old = old_block(&written);
+        assert_ne!(old, written);
+        write(dir.path(), "AGENTS.md", &old);
+        assert_eq!(init(), written, "an old block is written again");
+        // what a formatter made of the old block is the block of today: nothing is written over it
+        assert_eq!(init(), written);
+    }
+}
+
+#[test]
+fn authoring_init_106_rewriting_an_old_block_leaves_every_byte_outside_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let before = "# Rules\n\n*  kept   as it is\n\n";
+    let after = "\n## After\ntrailing  spaces  \n\n\n";
+    let block = canon_cli::init::AGENTS_BLOCK;
+    let existing = format!("{before}{}{after}", old_block(block));
+    write(dir.path(), "AGENTS.md", &existing);
+    let out = run_canon(&["init", "--repo", ".", "--no-harness"], dir.path());
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("AGENTS.md")).unwrap(),
+        format!("{before}{block}{after}")
+    );
+}
+
 #[test]
 fn init_refuses_an_agents_md_with_an_unclosed_canon_block_and_writes_nothing() {
     let dir = tempfile::tempdir().unwrap();

@@ -34,6 +34,8 @@ const DELIVERS: &str =
 const OF_A_ROW: &str = "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$";
 const BECAUSE: &str = "^(after|omitted|wrong|changed|conflicts):[A-Za-z0-9._~:@-]{1,128}$";
 const WORK_ID: &str = "^[A-Za-z0-9._~:@-]{1,128}$";
+/// The id of a text, as the `id` of a route has it.
+const TEXT_ID: &str = "^[A-Za-z0-9._~:@-]+$";
 /// The number of a directive, never its text.
 const DIRECTIVE: &str = "^[^\\p{White_Space}\\p{Cc}]{1,64}$";
 const BRANCH: &str = "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$";
@@ -624,6 +626,7 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "because"), Domain::matching(BECAUSE)).inside(&["wrong:5ad569a6", "after:hof_1"]).outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),
         DomainRow::new(Scope::Arguments(&["works open"], "work"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),
         DomainRow::new(Scope::Arguments(&["directives mark", "works describe", "works list", "works open"], "directive"), Domain::matching(DIRECTIVE)).inside(&["41", "41/2", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["texts get"], "also"), Domain::matching(TEXT_ID)).inside(&["canon.yaml", ".canon~specs~kind:feature~a.feature"]).outside(&["", "a b", "a/b"]),
         DomainRow::new(Scope::Arguments(&["directives list"], "directives"), Domain::matching(DIRECTIVE)).inside(&["41", "41/2", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "branch"), Domain::matching(BRANCH)).inside(&["main", "feat/login-2"]).outside(&["", "-x", "a b"]),
         DomainRow::new(Scope::Arguments(&["works describe", "works list", "works open"], "for-repository"), Domain::matching(FOR_REPOSITORY)).inside(&["none", "acme/widget"]).outside(&["", "acme", "acme/", "acme/a b", "a/b/c"]),

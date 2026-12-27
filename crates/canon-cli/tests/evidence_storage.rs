@@ -1293,3 +1293,159 @@ fn evidence_storage_24_a_migration_leaves_summaries_alone() {
     assert_eq!(exit, Some(0), "the originals are here: {body}");
     assert_eq!(body["data"]["count"], 6);
 }
+
+/// The path of `record` under the root `under`, its file with the name `stem` in place of its own when one is given.
+fn path_of(repo: &Path, under: &str, record: &Value, stem: Option<&str>) -> PathBuf {
+    let kind: RecordKind = serde_json::from_value(record["kind"].clone()).unwrap();
+    let right = canon_store::partition::expected_relative_path(kind, record).unwrap();
+    let path = repo.join(under).join(right);
+    match stem {
+        Some(stem) => path.with_file_name(format!("{stem}.json")),
+        None => path,
+    }
+}
+
+fn put_at(path: &Path, bytes: &[u8]) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, bytes).unwrap();
+}
+
+/// The paths below the repository that the warnings `RECORD_MISNAMED` of `canon migrate` name.
+fn misnamed(repo: &Path, warnings: &Value) -> Vec<PathBuf> {
+    let warnings = warnings.as_array().map_or(&[][..], Vec::as_slice);
+    warnings
+        .iter()
+        .filter(|warning| warning["code"] == "RECORD_MISNAMED")
+        .map(|warning| {
+            let message = warning["message"].as_str().unwrap();
+            repo.join(message.split('`').nth(1).unwrap())
+        })
+        .collect()
+}
+
+#[test]
+fn evidence_storage_25_migrate_keeps_a_byte_equal_record_under_another_name_once() {
+    let dir = shop(3);
+    let repo = dir.path();
+    attest(repo, 1..=3);
+    let record = finding(1);
+    let finding_file = path_of(repo, ".canon/ledger", &record, None);
+    put_at(&finding_file, format!("{record}\n").as_bytes());
+    let evidence_file = evidence_files(repo).remove(0);
+    commit(repo, "records");
+    let said = answers(repo);
+
+    // a copy of each in the archive, under a name their content does not make
+    let month = evidence_file.parent().unwrap().file_name().unwrap();
+    let copies = [
+        (
+            &evidence_file,
+            repo.join(".canon/archive/kind=evidence")
+                .join(month)
+                .join("20261012T000000000Z_00000000.jsonl"),
+        ),
+        (
+            &finding_file,
+            path_of(repo, ".canon/archive", &record, Some("finding_00000000")),
+        ),
+    ];
+    for (original, copy) in &copies {
+        put_at(copy, &std::fs::read(original).unwrap());
+    }
+    commit(repo, "a merge left copies");
+    assert!(!unreadable(repo).is_empty(), "the gate refuses the copies");
+
+    let done = migrate(repo).expect("copies to remove");
+    let effects = done["effects"].as_array().unwrap();
+    let doubled = effects
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|effect| effect.contains("doubled records"))
+        .unwrap_or_else(|| panic!("{effects:?}"));
+    // three records of the evidence file and one finding
+    assert!(doubled.contains("4 record(s)"), "{doubled}");
+    for (original, copy) in &copies {
+        assert!(!copy.exists(), "{}", copy.display());
+        assert!(original.exists(), "{}", original.display());
+        let name = copy.strip_prefix(repo).unwrap().to_str().unwrap();
+        assert!(doubled.contains(name), "{doubled}");
+    }
+    assert_eq!(answers(repo), said);
+    commit(repo, "migrated");
+    assert!(migrate(repo).is_none(), "a second run has nothing to do");
+}
+
+#[test]
+fn evidence_storage_26_a_record_that_differs_or_is_the_only_one_of_its_content_stays_and_is_named()
+{
+    let dir = shop(2);
+    let repo = dir.path();
+    attest(repo, 1..=2);
+    let right = finding(1);
+    put_at(
+        &path_of(repo, ".canon/ledger", &right, None),
+        format!("{right}\n").as_bytes(),
+    );
+    // one record that no file of the right name has, and two copies of another, both misnamed
+    let (differs, twice) = (finding(2), finding(3));
+    let stay = [
+        (&differs, ".canon/ledger", "finding_00000000"),
+        (&twice, ".canon/ledger", "finding_11111111"),
+        (&twice, ".canon/archive", "finding_22222222"),
+    ]
+    .map(|(record, under, stem)| {
+        let path = path_of(repo, under, record, Some(stem));
+        put_at(&path, format!("{record}\n").as_bytes());
+        path
+    });
+    commit(repo, "misnamed records");
+    let before = tree(repo);
+
+    assert!(migrate(repo).is_none(), "nothing to move");
+    let (_, preview) = json_of(repo, &["migrate"]);
+    let mut named = misnamed(repo, &preview["meta"]["warnings"]);
+    named.sort();
+    let mut expected = stay.to_vec();
+    expected.sort();
+    assert_eq!(named, expected, "{preview}");
+    assert_eq!(tree(repo), before);
+
+    // a renamed evidence file is the only one of its records: it stays too, and stops the migration by name
+    let evidence = evidence_files(repo).remove(0);
+    let renamed = evidence.with_file_name("20261012T000000000Z_00000000.jsonl");
+    std::fs::rename(&evidence, &renamed).unwrap();
+    let (exit, refused) = json_of(repo, &["migrate"]);
+    assert_eq!(exit, Some(2), "{refused}");
+    assert_eq!(refused["error"]["code"], "MIGRATION_INVALID", "{refused}");
+    assert!(
+        refused["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("20261012T000000000Z_00000000.jsonl"),
+        "{refused}"
+    );
+    assert!(renamed.exists());
+}
+
+#[test]
+fn evidence_storage_26_a_refused_file_where_a_record_moves_is_named() {
+    let dir = shop(2);
+    let repo = dir.path();
+    attest(repo, 1..=2);
+    let record = review("rev-1", 0);
+    put_old(repo, &record);
+    // another record lies under the name the first one has in its folder
+    let taken = path_of(repo, ".canon/ledger", &record, None);
+    put_at(&taken, format!("{}\n", review("rev-2", 1)).as_bytes());
+    commit(repo, "a refused file at the place of a move");
+    let before = tree(repo);
+    let (exit, body) = json_of(repo, &["migrate"]);
+    assert_eq!(exit, Some(2), "{body}");
+    assert_eq!(body["error"]["code"], "MIGRATION_INVALID", "{body}");
+    let name = taken.strip_prefix(repo).unwrap().to_str().unwrap();
+    assert!(
+        body["error"]["message"].as_str().unwrap().contains(name),
+        "{body}"
+    );
+    assert_eq!(tree(repo), before);
+}

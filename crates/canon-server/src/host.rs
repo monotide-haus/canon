@@ -255,12 +255,21 @@ impl Hosting {
         change(contacts.entry(repository.clone()).or_default())
     }
 
-    /// Whether the server is about to have `repository`, which it does not have now.
-    pub(crate) fn expects(&self, repository: &Repository) -> bool {
+    /// Why the server does not have `repository` yet, when it is about to have it. `None` when it is not: the settings do not
+    /// name it, or the host said that it has no records of it.
+    pub(crate) fn awaited(&self, repository: &Repository) -> Option<StoreError> {
         self.host
             .as_ref()
-            .is_some_and(|host| host.named.contains(repository))
-            && !self.contact(repository, |contact| contact.absent)
+            .filter(|host| host.named.contains(repository))?;
+        self.contact(repository, |contact| {
+            if contact.absent {
+                None
+            } else if contact.trouble.is_some() && !contact.busy {
+                Some(StoreError::FetchFailed)
+            } else {
+                Some(StoreError::Awaited)
+            }
+        })
     }
 
     fn learned(&self, repository: &Repository, outcome: &Result<(), Trouble>) {
@@ -1629,6 +1638,9 @@ impl Store {
                     absent = true;
                     return Ok(());
                 }
+                // the host has the records: what asks while they are fetched is told so
+                self.hosting
+                    .contact(repository, |contact| contact.absent = false);
                 let mut args = vec![
                     "fetch".to_string(),
                     "-q".to_string(),

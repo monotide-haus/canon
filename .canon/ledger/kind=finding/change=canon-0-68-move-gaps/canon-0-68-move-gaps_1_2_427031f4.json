@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T07:11:29.966853817Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-move-gaps",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:ce98dda455f4a8abbbb2eb628255ded84e5caf602e0197766a209c8163cef5b9",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- F1 실패 경로: git host가 답하지 않으면 `RECORDS_FETCH_FAILED`이고 로그에 원인이 있다. 설정에 없는 이름은 `REPOSITORY_NOT_FOUND`다. 폴더가 빈 동안의 `import`는 거절된다.",
+    "prefix": "금은 `REPOSITORY_NOT_FOUND`다.**==\n",
+    "suffix": "\n- F2: 420개, 2.3 MB를 물으면 한 번에 모두"
+  },
+  "file_ref": ".canon/changes/canon-0-68-move-gaps/brief.md:75",
+  "introduced_by": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "kind": "finding",
+  "review_id": "01MAV5DPTH5QZ4MBJYMNAH034J",
+  "reviewed_sha": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "75: 'An import is refused while the folder is empty' is too wide. A repository named in records.repositories whose git host has no records has an empty folder and must still be imported, which is how docs/remote/records-host.md sets it up. Say: while the git host has records.",
+  "worktree_dirty": false
+}

@@ -6,6 +6,7 @@ pub const SITES: &[Site] = &[
     site("dashboard_briefs.rs:status_of:APPROVAL_INVALID#1", Kind::Other("the HTTP status the dashboard gives a refusal code (a table of codes to 400), not a check of an argument")),
     site("init.rs:run_init_in:INPUT_INVALID#1", Kind::Domain { command: "init", argument: "language" }),
     site("input.rs:run_batch:INPUT_INVALID#1", Kind::Other("`--fields` with a batch: the output of a batch declares no `fields` (spec 6.10, 10.9.1), which is where the contract says it; the paging change's")),
+    site("input.rs:gathered:INPUT_INVALID#1", Kind::Other("the elements of a `texts get` batch differ in something besides `id`: a rule across the elements of a batch, not one of the command's arguments")),
     site("query.rs:to_cli_error:QUERY_ARGUMENT_INVALID#1", Kind::Rule { command: "query", rule: "forbids", arguments: &["kind", "change"] }),
     site("query.rs:to_cli_error:QUERY_ARGUMENT_INVALID#2", Kind::Validator { command: "query", arguments: &["kind", "status"] }),
     site("query.rs:to_cli_error:INPUT_INVALID#1", Kind::Validator { command: "query", arguments: &["kind", "status"] }),
