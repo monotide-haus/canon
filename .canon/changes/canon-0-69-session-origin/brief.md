@@ -83,3 +83,5 @@ User names: `workflows done`, `workflows skip`, `workflows judge`, `workflows ve
 ## Out of scope
 
 `verify:`에 "하네스가 준 세션만" 고르는 설정. 넣지 않는 까닭은 셋이다. 거절을 새로 만드는 설정인데 그것을 쓰겠다는 팀의 말이나 사고가 아직 없고, 이번 표시가 쌓여야 말로만 한 검증이 얼마나 되는지 보인다. 지금 canon이 모르는 하네스(Claude Code 포함)는 모두 막힌다. 그리고 변수 하나를 두면 지나가므로 막는 힘이 없는데 잠긴 워크플로 형식에 칸이 늘어, 앞선 canon이 그 정의를 읽지 못한다. gate나 정책이 이 값을 보고 판정하는 것. 서브에이전트 id를 부른 이가 말하게 하는 새 옵션. 발견(`findings`)과 브리프 승인 기록에 이 칸을 채우는 것. 앞선 기록을 다시 쓰는 것.
+
+Approved: journey 2026-12-27T21:42:38Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAWQ5X2E1B5MS4KZP7R2XVJ1)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAWQ5X2E1B5MS4KZP7R2XVJ1) (code tree 1bb865bb81205d0875de792c7f049907930d3cff) (brief sha256:1a49d0a9b9698b1fa15b19fb463cb001434b87a540da54b924a66220b074bbae)
