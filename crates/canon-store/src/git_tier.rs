@@ -3,7 +3,7 @@
 //! network and no database.
 
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -1223,6 +1223,26 @@ impl GitTier {
             for answer in &mut answers {
                 let Ok(receipt) = answer else { continue };
                 if let Some(e) = failed.get(self.absolute(Path::new(&receipt.location)).as_path()) {
+                    *answer = Err(std::io::Error::new(e.kind(), e.to_string()).into());
+                }
+            }
+        }
+        // A record found written may be one whose call ended before its directories were synced.
+        let found: BTreeSet<PathBuf> = answers
+            .iter()
+            .flatten()
+            .filter(|receipt| receipt.deduped)
+            .flat_map(|receipt| Path::new(&receipt.location).ancestors().skip(1))
+            .map(|dir| self.root.join(dir))
+            .collect();
+        for dir in &found {
+            let Err(e) = crate::atomic::sync_dir(dir) else {
+                continue;
+            };
+            for answer in &mut answers {
+                if answer.as_ref().is_ok_and(|receipt| {
+                    receipt.deduped && self.absolute(Path::new(&receipt.location)).starts_with(dir)
+                }) {
                     *answer = Err(std::io::Error::new(e.kind(), e.to_string()).into());
                 }
             }
@@ -2660,6 +2680,34 @@ mod tests {
             "scenario_id": scenario_id,
             "covered": covered,
         }))
+    }
+
+    /// A call that ended between its renames and its directory syncs left names a power cut can still take: the next one
+    /// syncs the directories of what it finds written.
+    #[cfg(all(unix, debug_assertions))]
+    #[test]
+    fn a_resubmitted_record_has_its_directories_synced_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let tier = GitTier::new(dir.path());
+        let body = overlay_body("root", "world.hotdeal.01", true);
+        let key = ["root".to_string(), "world.hotdeal.01".to_string()];
+        tier.write_namespaced("porting.coverage", &key, body.clone())
+            .unwrap();
+        crate::atomic::trace::take();
+        let again = tier
+            .write_namespaced("porting.coverage", &key, body)
+            .unwrap();
+        assert!(again.deduped);
+        let synced = crate::atomic::trace::take();
+        for folder in [
+            dir.path().join("kind=porting.coverage"),
+            dir.path().to_path_buf(),
+        ] {
+            assert!(
+                synced.contains(&crate::atomic::trace::Event::DirSync(folder.clone())),
+                "{folder:?}: {synced:?}"
+            );
+        }
     }
 
     #[test]
