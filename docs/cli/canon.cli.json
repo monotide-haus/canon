@@ -56416,6 +56416,45 @@
             "name": "id",
             "required": true
           },
+          {
+            "cli": {
+              "position": 1,
+              "valueName": "ID",
+              "variadic": true
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "Further ids, read in the same call",
+            "name": "also",
+            "repeatable": true
+          },
+          {
+            "help": "Answer with `texts` also when one id is asked, as with several",
+            "name": "each",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--each"
+            }
+          },
+          {
+            "domain": {
+              "minimum": 1
+            },
+            "help": "At most this many texts in one page",
+            "name": "limit",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--limit"
+            }
+          },
+          {
+            "help": "Resume after the last text of the previous page (the `nextCursor` it reported)",
+            "name": "cursor",
+            "x-canon": {
+              "option": "--cursor"
+            }
+          },
           "repo",
           "as"
         ],
@@ -56465,7 +56504,12 @@
         "operation": "texts.get",
         "outputs": [
           {
-            "schemaRef": "#/schemas/TextGetReport"
+            "schemaRef": "#/schemas/TextGetReport",
+            "when": "one id is asked, without --each, --limit and --cursor"
+          },
+          {
+            "schemaRef": "#/schemas/TextGetManyReport",
+            "when": "several ids are asked, as arguments or as an --input batch, or --each, --limit or --cursor is given"
           }
         ],
         "summary": "Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256",
@@ -56490,6 +56534,14 @@
           "Input": {
             "additionalProperties": false,
             "properties": {
+              "also": {
+                "description": "Further ids, read in the same call",
+                "items": {
+                  "pattern": "^[A-Za-z0-9._~:@-]+$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "as": {
                 "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
                 "enum": [
@@ -56500,10 +56552,24 @@
                 ],
                 "type": "string"
               },
+              "cursor": {
+                "description": "Resume after the last text of the previous page (the `nextCursor` it reported)",
+                "type": "string"
+              },
+              "each": {
+                "description": "Answer with `texts` also when one id is asked, as with several",
+                "type": "boolean"
+              },
               "id": {
                 "description": "The text's id as `texts list` prints it: its path in the repository with `/` written `~` and `=` written `:`",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
+              },
+              "limit": {
+                "description": "At most this many texts in one page",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
               },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
@@ -56513,6 +56579,23 @@
             "required": [
               "id"
             ],
+            "type": "object"
+          },
+          "TextGetManyReport": {
+            "description": "The `texts get` report of several ids.",
+            "properties": {
+              "texts": {
+                "description": "One entry for each id of the page, in the order asked.",
+                "items": {
+                  "$ref": "#/schemas/TextResult"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "texts"
+            ],
+            "title": "TextManyReport",
             "type": "object"
           },
           "TextGetReport": {
@@ -56559,6 +56642,57 @@
               "settings"
             ],
             "type": "string"
+          },
+          "TextResult": {
+            "description": "One entry of the answer for several ids: the text as a single read gives it, or why it was not read.",
+            "properties": {
+              "body": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bytes": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/TextKind"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
           }
         }
       }
@@ -83497,6 +83631,11 @@
             "code": "QUERY_PLUGIN_DIAGNOSTIC",
             "fix": "Read the diagnostic in the message and fix the plugin or the record it names.",
             "meaning": "a `query --plugin` projection reported a diagnostic; the records are listed without that projection where it failed"
+          },
+          {
+            "code": "RECORD_MISNAMED",
+            "fix": "Restore the file under its name from git history (`git log --follow -- <file>`), or remove it when the record is not wanted.",
+            "meaning": "a file of one record has a name that is not the one its content makes and no file of the right name holds the same; `canon migrate` leaves it and `canon gate check` reports it"
           },
           {
             "code": "REFERENCES_UNCHECKED",

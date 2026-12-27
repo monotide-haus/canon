@@ -5,7 +5,8 @@
 //!   file, their lines the canonical text of each record. A file goes to the archive when all its records are superseded.
 //! - **Reviews and findings** move to their folder as one line of JSON. The record and its digest are the same; the text is
 //!   not, so that git, merging a branch that archived one of them with a branch that moved it, sees two files and no rename.
-//! - **Doubles.** A record that stands in two places is kept once, where the archive rule puts it.
+//! - **Doubles.** A record that stands in two places is kept once, where the archive rule puts it. A file whose name is not the
+//!   one its content makes goes when a file of the right name is byte-equal to it; otherwise it stays as it is and is named.
 //!
 //! What it does is a plan of files to write and files to remove for the journal of [`crate::migrate_058b`], which finishes or
 //! takes back a run that was cut off. The records of the tree are compared, digest by digest, before the plan is done.
@@ -13,10 +14,11 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
-use canon_model::evidence_file::is_summary;
+use canon_model::evidence_file::{self, is_summary};
 use canon_model::{paths, RawRecord, RecordKind};
 use canon_store::evidence_files;
 use canon_store::git_tier::GitTier;
+use canon_store::partition::{expected_relative_path, hive_object_key};
 use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
@@ -154,10 +156,109 @@ struct Line {
     archived: bool,
 }
 
-/// The plan for `repo`, `None` when nothing is laid out as before and no record is doubled.
+/// The record files whose name is not the one their content makes.
+#[derive(Default)]
+struct Misnamed {
+    /// Those a file of the right name is byte-equal to, with the number of records in each: they go.
+    copies: BTreeMap<PathBuf, usize>,
+    /// Those of one record whose bytes no file of the right name has: they stay as they are. An evidence file of that sort
+    /// is not one: it is refused like any other that is not the file its name says.
+    left: BTreeSet<PathBuf>,
+}
+
+/// Whether `below`, a record file of `kind`, has the name its content makes; `None` when the content says none, which is
+/// refused or reported as what it is.
+fn as_named(kind: RecordKind, below: &Path, bytes: &[u8]) -> Option<bool> {
+    if kind == RecordKind::Evidence
+        && below
+            .extension()
+            .is_some_and(|e| e == evidence_file::EXTENSION)
+    {
+        return Some(evidence_file::is_as_named(below, bytes));
+    }
+    let json: Value = serde_json::from_slice(bytes).ok()?;
+    if expected_relative_path(kind, &json).ok()? == below {
+        return Some(true);
+    }
+    // directly in the folder of the kind, as before 0.63.1
+    Some(hive_object_key(kind, &json, "json").ok()? == below)
+}
+
+/// The misnamed files of the ledger and its archive, and of staging: a record of staging is not in the ledger yet, so each side
+/// is held to its own files.
+fn misnamed(roots: &Roots) -> Result<Misnamed, CliError> {
+    let mut misnamed = Misnamed::default();
+    let committed: Vec<&Path> = std::iter::once(roots.ledger.as_path())
+        .chain(roots.archive.as_deref())
+        .collect();
+    for side in [committed, vec![roots.staging.as_path()]] {
+        let (mut right, mut wrong) = (Vec::new(), Vec::new());
+        for root in side {
+            for kind in RecordKind::ALL {
+                let extensions: &[&str] = if kind == RecordKind::Evidence {
+                    &["json", evidence_file::EXTENSION]
+                } else {
+                    &["json"]
+                };
+                let dir = root.join(format!("kind={}", kind.as_str()));
+                for path in record_files(&dir, extensions)? {
+                    let below = path.strip_prefix(root).unwrap_or(&path);
+                    if canon_store::partition::is_029_path(below) {
+                        continue;
+                    }
+                    let bytes = canon_store::eio::read(&path).map_err(|e| unreadable(&path, &e))?;
+                    match as_named(kind, below, &bytes) {
+                        Some(true) => right.push(path),
+                        Some(false) => wrong.push((path, kind, bytes)),
+                        None => {}
+                    }
+                }
+            }
+        }
+        if wrong.is_empty() {
+            continue;
+        }
+        let mut held = HashSet::with_capacity(right.len());
+        for path in right {
+            let bytes = canon_store::eio::read(&path).map_err(|e| unreadable(&path, &e))?;
+            held.insert(Sha256::digest(bytes));
+        }
+        for (path, kind, bytes) in wrong {
+            if !held.contains(&Sha256::digest(&bytes)) {
+                if kind != RecordKind::Evidence {
+                    misnamed.left.insert(path);
+                }
+                continue;
+            }
+            let records = if path
+                .extension()
+                .is_some_and(|e| e == evidence_file::EXTENSION)
+            {
+                bytes
+                    .split(|b| *b == b'\n')
+                    .filter(|l| !l.is_empty())
+                    .count()
+            } else {
+                1
+            };
+            misnamed.copies.insert(path, records);
+        }
+    }
+    Ok(misnamed)
+}
+
+/// The plan for `repo`, `None` when nothing is laid out as before and no record is doubled. Every misnamed file that stays is
+/// said as a warning.
 pub(crate) fn plan(repo: &Path) -> Result<Option<Planned>, CliError> {
     let roots = Roots::of(repo);
-    let records = fingerprint(repo)?;
+    let misnamed = misnamed(&roots)?;
+    for path in &misnamed.left {
+        crate::json_out::warn(
+            "RECORD_MISNAMED",
+            format!("`{}` has a name that is not the one its content makes, and no file of the right name holds the same: it stays as it is, and `canon gate check` reports it", relative(repo, path)),
+        );
+    }
+    let records = fingerprint_of(repo, &roots, &misnamed)?;
     let mut writes: BTreeMap<PathBuf, Vec<u8>> = BTreeMap::new();
     let mut removals: BTreeSet<PathBuf> = BTreeSet::new();
     let mut counts = Counts::default();
@@ -215,7 +316,9 @@ pub(crate) fn plan(repo: &Path) -> Result<Option<Planned>, CliError> {
             }
             // a file the gate refuses keeps its bytes and its name, so the gate still refuses it
             for (path, bytes) in records.unsound {
-                if !canon_store::partition::is_one_record_a_file(&path) {
+                if !canon_store::partition::is_one_record_a_file(&path)
+                    || misnamed.copies.contains_key(&root.join(&path))
+                {
                     continue;
                 }
                 let body: Value = serde_json::from_slice(&bytes)
@@ -234,9 +337,23 @@ pub(crate) fn plan(repo: &Path) -> Result<Option<Planned>, CliError> {
         }
     }
 
-    plan_evidence(repo, &roots, &mut writes, &mut removals, &mut counts)?;
+    plan_evidence(
+        repo,
+        &roots,
+        &misnamed,
+        &mut writes,
+        &mut removals,
+        &mut counts,
+    )?;
     // a file that stays the same is neither written nor removed
     writes.retain(|path, _| !removals.remove(path));
+    for (path, records) in &misnamed.copies {
+        counts.doubles += records;
+        counts.copies.push(relative(repo, path));
+        if !writes.contains_key(path) {
+            removals.insert(path.clone());
+        }
+    }
     if writes.is_empty() && removals.is_empty() {
         return Ok(None);
     }
@@ -258,6 +375,8 @@ struct Counts {
     evidence_records: usize,
     evidence_files: usize,
     doubles: usize,
+    /// The misnamed copies that go, as the plan names them.
+    copies: Vec<String>,
 }
 
 impl Counts {
@@ -276,10 +395,15 @@ impl Counts {
             )));
         }
         if self.doubles > 0 {
-            effects.push(Effect::record("delete", "doubled records").detail(format!(
+            let mut detail = format!(
                 "{} record(s) that stand in two places are kept once",
                 self.doubles
-            )));
+            );
+            if !self.copies.is_empty() {
+                detail.push_str("; removed for a name that is not that of their content, each equal to a file of the right name: ");
+                detail.push_str(&self.copies.join(", "));
+            }
+            effects.push(Effect::record("delete", "doubled records").detail(detail));
         }
         effects
     }
@@ -288,6 +412,7 @@ impl Counts {
 fn plan_evidence(
     repo: &Path,
     roots: &Roots,
+    misnamed: &Misnamed,
     writes: &mut BTreeMap<PathBuf, Vec<u8>>,
     removals: &mut BTreeSet<PathBuf>,
     counts: &mut Counts,
@@ -311,7 +436,10 @@ fn plan_evidence(
         for path in now.evidence_paths().map_err(|e| store(&e))? {
             let absolute = root.join(&path);
             // a summary stays as it is, whether or not its original came back
-            if canon_store::partition::is_one_record_a_file(&path) || is_summary(&path) {
+            if canon_store::partition::is_one_record_a_file(&path)
+                || is_summary(&path)
+                || misnamed.copies.contains_key(&absolute)
+            {
                 continue;
             }
             let read = now.read_at(kind, &path).map_err(|e| store(&e))?;
@@ -360,7 +488,7 @@ fn plan_evidence(
         };
         for (_, path) in old_files(root)?
             .into_iter()
-            .filter(|(found, _)| *found == kind)
+            .filter(|(found, path)| *found == kind && !misnamed.copies.contains_key(path))
         {
             add(read_evidence(repo, root, &path)?, counts);
             removals.insert(path);
@@ -497,7 +625,7 @@ struct OneFileRecords {
 impl OneFileRecords {
     fn below(kind: RecordKind, root: &Path) -> Result<Self, CliError> {
         let mut records = Self::default();
-        for path in record_files(&root.join(format!("kind={}", kind.as_str())))? {
+        for path in record_files(&root.join(format!("kind={}", kind.as_str())), &["json"])? {
             let below = path.strip_prefix(root).unwrap_or(&path).to_path_buf();
             let mut read = read_file(kind, root, &below)?;
             if let Some(raw) = read.records.pop().filter(|_| read.violations.is_empty()) {
@@ -511,8 +639,8 @@ impl OneFileRecords {
     }
 }
 
-/// Every `.json` file below `dir`, in path order.
-fn record_files(dir: &Path) -> Result<Vec<PathBuf>, CliError> {
+/// Every file below `dir` with one of `extensions`, in path order.
+fn record_files(dir: &Path, extensions: &[&str]) -> Result<Vec<PathBuf>, CliError> {
     let mut files = Vec::new();
     let mut folders = vec![dir.to_path_buf()];
     while let Some(folder) = folders.pop() {
@@ -530,7 +658,10 @@ fn record_files(dir: &Path) -> Result<Vec<PathBuf>, CliError> {
                 .is_dir()
             {
                 folders.push(path);
-            } else if path.extension().is_some_and(|e| e == "json") {
+            } else if path
+                .extension()
+                .is_some_and(|e| extensions.iter().any(|wanted| e == *wanted))
+            {
                 files.push(path);
             }
         }
@@ -542,10 +673,18 @@ fn record_files(dir: &Path) -> Result<Vec<PathBuf>, CliError> {
 /// The digests of all evidence, review and finding records of `repo`, in either layout, each once, as one hash.
 pub(crate) fn fingerprint(repo: &Path) -> Result<String, CliError> {
     let roots = Roots::of(repo);
+    fingerprint_of(repo, &roots, &misnamed(&roots)?)
+}
+
+/// [`fingerprint`]: the misnamed copies the stage removes do not count, so it is the same before and after.
+fn fingerprint_of(repo: &Path, roots: &Roots, misnamed: &Misnamed) -> Result<String, CliError> {
     let mut found: BTreeSet<(bool, &'static str, String)> = BTreeSet::new();
     for root in roots.all() {
         let staged = root == roots.staging;
-        for path in record_files(&root.join("kind=evidence"))? {
+        for path in record_files(&root.join("kind=evidence"), &["json"])? {
+            if misnamed.copies.contains_key(&path) {
+                continue;
+            }
             let body = read_evidence(repo, root, &path)?;
             let identity = evidence_files::identity(&body);
             found.insert((staged, RecordKind::Evidence.as_str(), identity));
@@ -556,21 +695,29 @@ pub(crate) fn fingerprint(repo: &Path) -> Result<String, CliError> {
                 let identity = evidence_files::identity(&raw.0);
                 (staged, kind.as_str(), identity)
             }));
-            found.extend(records.unsound.iter().map(|(_, bytes)| {
-                let bytes = format!("{:x}", Sha256::digest(bytes));
-                (staged, kind.as_str(), bytes)
-            }));
+            let unsound = records.unsound.iter();
+            found.extend(
+                unsound
+                    .filter(|(path, _)| !misnamed.copies.contains_key(&root.join(path)))
+                    .map(|(_, bytes)| {
+                        let bytes = format!("{:x}", Sha256::digest(bytes));
+                        (staged, kind.as_str(), bytes)
+                    }),
+            );
         }
         let tier = GitTier::new(root);
         for path in tier.evidence_paths().map_err(|e| store(&e))? {
-            if canon_store::partition::is_one_record_a_file(&path) {
+            let absolute = root.join(&path);
+            if canon_store::partition::is_one_record_a_file(&path)
+                || misnamed.copies.contains_key(&absolute)
+            {
                 continue;
             }
             let read = tier
                 .read_at(RecordKind::Evidence, &path)
                 .map_err(|e| store(&e))?;
             if let Some(violation) = read.violations.first() {
-                return Err(invalid(repo, &root.join(&path), &violation.detail));
+                return Err(invalid(repo, &absolute, &violation.detail));
             }
             found.extend(read.records.iter().map(|raw| {
                 let identity = evidence_files::identity(&raw.0);

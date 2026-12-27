@@ -385,3 +385,24 @@ Feature: authoring init
     When canon migrate is previewed on the first and canon init is run on the second
     Then the first file stays as it was
     And the lines outside the markers stay byte for byte in the second
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:20Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-move-gaps.F3
+  @authoring.init.105
+  Scenario: The block init writes is as Markdown formatters leave it
+    Given a repository with no canon block in AGENTS.md, or with the block of an earlier canon
+    When canon init writes the block
+    Then a blank line stands after the begin marker, where Prettier and oxfmt put one
+    And a second init changes nothing
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:21Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-68-move-gaps.F3
+  @authoring.init.106
+  Scenario: Rewriting an old block leaves every byte outside it
+    Given an AGENTS.md with text before and after an old canon block
+    When canon init rewrites the block
+    Then every byte outside the markers stays

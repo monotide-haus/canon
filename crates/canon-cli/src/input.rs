@@ -182,7 +182,7 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             Ok(operation) => operation,
             Err((_, error)) => return fail(error, &label),
         };
-    let Some(spec) = crate::spec::input_spec(&operation) else {
+    let Some(mut spec) = crate::spec::input_spec(&operation) else {
         return fail(
             crate::cli_error::failed(
                 "INTERNAL",
@@ -214,10 +214,20 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
         );
     };
     let wants_json = leaf.matches.get_flag("json");
+    // `texts get` reads many ids in one run: its `--input` takes a batch, which is one request
+    let gathers = operation == "texts.get";
+    if gathers {
+        spec.input.batch = true;
+        spec.input.max_items = Some(MAX_ELEMENTS as u64);
+    }
     let received = match crate::remote::client::Caller::of(&spec, first) {
         Some(caller) => caller.read(&spec, leaf.command, leaf.matches),
         None => atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process),
     };
+    let received = received.and_then(|received| match received {
+        atip::Received::Batch(requests) if gathers => gathered(requests).map(atip::Received::One),
+        other => Ok(other),
+    });
     match received {
         // ATIP-0002 4.3, ATIP-0047 1.2 (단두대 #210): a batch element that is not an object is `NOT_OBJECT` at `/<index>`; a document
         // that is neither an object nor an array keeps `""`. The reader of `--input` names the pointer.
@@ -291,6 +301,43 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             ))
         }
     }
+}
+
+/// The arguments of an element of a `texts get` batch that are not its ids.
+fn besides(arguments: &Map<String, Value>) -> impl Iterator<Item = (&String, &Value)> {
+    arguments
+        .iter()
+        .filter(|(name, _)| !matches!(name.as_str(), "id" | "also" | "each"))
+}
+
+/// The one request a batch of `texts get` is: the ids of its elements in their order, answered with `texts` even when there is
+/// one. Nothing but the ids may differ between the elements.
+fn gathered(mut requests: Vec<atip::input::Request>) -> Result<atip::input::Request, CliError> {
+    let mut ids = Vec::with_capacity(requests.len());
+    for (index, request) in requests.iter().enumerate() {
+        if !besides(&request.arguments).eq(besides(&requests[0].arguments)) {
+            return Err(crate::cli_error::refused(
+                "INPUT_INVALID",
+                "the elements of a `texts get` batch are the ids of one call: nothing but `id` may differ between them",
+            )
+            .reason("CONSTRAINT")
+            .field(format!("/{index}")));
+        }
+        ids.extend(request.arguments.get("id").cloned());
+        if let Some(Value::Array(also)) = request.arguments.get("also") {
+            ids.extend(also.iter().cloned());
+        }
+    }
+    // a batch that holds nothing is refused where it is framed
+    let mut first = requests.swap_remove(0);
+    let also = ids.split_off(1);
+    for arguments in [&mut first.arguments, &mut first.given] {
+        arguments.insert("each".to_string(), Value::Bool(true));
+        if !also.is_empty() {
+            arguments.insert("also".to_string(), Value::Array(also.clone()));
+        }
+    }
+    Ok(first)
 }
 
 /// The command line of the request `arguments` of the leaf `leaf` (whose words are `words`): every argument as the flag

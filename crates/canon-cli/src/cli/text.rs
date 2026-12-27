@@ -11,7 +11,7 @@ use crate::paging::PageFlags;
 pub enum TextCommand {
     /// Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256
     #[command(
-        after_help = "Examples:\n  canon texts get canon.yaml\n  canon texts get .canon~changes~add-login~brief.md --json"
+        after_help = "Examples:\n  canon texts get canon.yaml\n  canon texts get .canon~changes~add-login~brief.md --json\n  canon texts get canon.yaml .canon~policy.yaml --json\n  canon texts get --input ids.json --json    with [{\"id\": \"canon.yaml\"}, {\"id\": \".canon~policy.yaml\"}]\n\nSeveral ids are read in one call: `data.texts` has one entry for each, in the order asked, the text or its `error`. A page\nholds up to 8 MiB of text; `--cursor` continues."
     )]
     Get(TextGetArgs),
     /// List the texts that can be read and saved, each with its sha256
@@ -28,6 +28,18 @@ pub struct TextGetArgs {
     /// The text's id as `texts list` prints it: its path in the repository with `/` written `~` and `=` written `:`
     #[arg(id = "id", value_name = "ID")]
     pub id: String,
+    /// Further ids, read in the same call
+    #[arg(id = "also", value_name = "ID")]
+    pub also: Vec<String>,
+    /// Answer with `texts` also when one id is asked, as with several
+    #[arg(long)]
+    pub each: bool,
+    /// At most this many texts in one page
+    #[arg(long, value_name = "LIMIT", value_parser = crate::cli::safe_min1)]
+    pub limit: Option<u64>,
+    /// Resume after the last text of the previous page (the `nextCursor` it reported)
+    #[arg(long, value_name = "CURSOR")]
+    pub cursor: Option<String>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]

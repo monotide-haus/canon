@@ -580,6 +580,7 @@ static SHARED: Tables = Tables {
                     "findings list",
                     "divergences list",
                     "artifacts prune",
+                    "texts get",
                 ],
                 "limit",
             ),

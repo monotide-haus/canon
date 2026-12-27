@@ -125,7 +125,10 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("changes list").out(&[report("ChangeListReport")]),
     leaf("changes link").idem(ReplaySafe).out(&[report("ChangeLinkReport")]),
     leaf("changes unlink").idem(ReplaySafe).out(&[report("ChangeUnlinkReport")]),
-    leaf("texts get").out(&[report("TextGetReport")]),
+    leaf("texts get").out(&[
+        when(report("TextGetReport"), "one id is asked, without --each, --limit and --cursor"),
+        when(report("TextGetManyReport"), "several ids are asked, as arguments or as an --input batch, or --each, --limit or --cursor is given"),
+    ]),
     leaf("texts list").out(&[report("TextListReport")]),
     leaf("texts put").idem(ReplaySafe).out(&[report("TextPutReport")]),
     leaf("files get").out(&[report("FileGetReport")]),

@@ -22,6 +22,8 @@ The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflo
 | `notTaken` | files left out, such as local databases |
 | `leftInProduct` | folders that `canon.yaml` names (`plans.sources`, `learn.root`, `learn.demotion.strategies_root`) outside `.canon/`, with the number of their files that were not imported. They stay in the product and are not on the server: `tasks done` and `evidence add --task` find no task of a plan there |
 | `otherBranches` | branches with records (under `.canon/`, or in a spec or workflow root outside it) that the imported commit and its history lack: how many, and the changes they belong to |
+| `migrated` | what `canon migrate` did to the record files. A record kept once that stood in two places is counted, and a file removed because its name is not that of its content and a file of the right name is byte-equal to it is named |
+| `warnings` | `RECORD_MISNAMED` for each record file whose name is not that of its content and that no file of the right name equals: it is imported as it is, and `canon gate check` reports it. An evidence file of that sort stops the import |
 | `missingCommits` | commits a record names and the code host does not have; evidence for them keeps its verdict, and `canon gate check` warns that it could not be checked |
 
 Attached files that lie in git LFS are fetched from the git host the records come from, and each must have the hash its pointer names. A file that is not there stops the import, which names it: push it with `git lfs push --all <remote>` from a checkout that has it, and import again.

@@ -207,6 +207,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::links::LinkReport>("changes link", "ChangeLinkReport"),
         entry::<crate::links::UnlinkReport>("changes unlink", "ChangeUnlinkReport"),
         entry::<crate::texts::TextReport>("texts get", "TextGetReport"),
+        entry::<crate::texts::TextManyReport>("texts get", "TextGetManyReport"),
         entry::<crate::texts::TextListReport>("texts list", "TextListReport"),
         entry::<crate::texts::TextPutReport>("texts put", "TextPutReport"),
         entry::<crate::files::FileReport>("files get", "FileGetReport"),

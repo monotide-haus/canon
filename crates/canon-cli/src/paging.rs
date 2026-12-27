@@ -131,6 +131,13 @@ pub fn resume(scope: &str, page: &Page) -> Result<Option<String>, CliError> {
     atip::cursor::resume(cursor, &operation, &page.arguments, &context, None).map(Some)
 }
 
+/// The cursor of the page of `scope` that follows the record `key`: what a listing that cuts its own pages hands out.
+pub fn issue(scope: &str, page: &Page, key: &str) -> Result<String, CliError> {
+    let operation = crate::spec::op_id(scope);
+    let context = crate::json_out::context_map();
+    atip::cursor::issue(&operation, &page.arguments, &context, None, key)
+}
+
 /// Cuts one page out of `items`, which must already be in their final, deterministic order. `key` names one record
 /// uniquely (equal keys are told apart by their order of appearance). `scope` is the command (`findings list`), so a cursor
 /// of another operation is refused; `page.arguments` are the request's, so a cursor of this operation issued for other
@@ -141,8 +148,6 @@ pub fn paginate<T>(
     key: impl Fn(&T) -> String,
     page: &Page,
 ) -> Result<(Vec<T>, PageMeta), CliError> {
-    let operation = crate::spec::op_id(scope);
-    let context = crate::json_out::context_map();
     let total = items.len();
     // Keys are built in order and only as far as the page needs: up to the cursor's record (to find it), then up to the
     // page's last record.
@@ -177,13 +182,7 @@ pub fn paginate<T>(
         .map_or(total, |limit| start.saturating_add(limit).min(total));
     let next_cursor = if end < total {
         extend_to(end, &mut keys);
-        Some(atip::cursor::issue(
-            &operation,
-            &page.arguments,
-            &context,
-            None,
-            &keys[end - 1],
-        )?)
+        Some(issue(scope, page, &keys[end - 1])?)
     } else {
         None
     };
