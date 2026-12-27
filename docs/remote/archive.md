@@ -50,6 +50,8 @@ kubectl -n canon exec deploy/canon-server -- canon-server archive --config /etc/
 
 The answer has for each repository how many `files` and `records` went, and their `bytes` before and `summaryBytes` after. The log has the same line for the daily run: `{"event":"archive",...}`. Watch for `error` in it.
 
+**Keep `archive` in the settings once a run has sent something.** The records hold only summaries from then on, and without the setting the server cannot read the originals: `--history` for evidence answers `UPSTREAM_UNAVAILABLE` until you put it back. To send nothing more, set a large `archive.keepDays` instead.
+
 The image is larger for it whether you use it or not: 103 MB instead of 34 MB to download, 294 MB instead of 81 MB on the disk (amd64).
 
 DuckDB is a child process with a memory limit of 256 MB, one thread and the lowest priority. At most one runs at a time. The server reads the three files at each use and gives them to DuckDB on its standard input. They are in no argument, environment or log: an error names the step and the cause in the server's own words.
