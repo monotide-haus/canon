@@ -2,6 +2,46 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.69.0 (unreleased)
+
+An open work that is already done says so, and what was looked for before a work can be recorded after it was opened (`canon-0-69-leftover-works`, #452, #458).
+
+A record says how the session it names was known (`canon-0-69-session-origin`, #379, #454).
+
+A brief whose `Source:` line is a sentence is a change like any other (`canon-0-69-brief-reading`, #451, #434).
+
+canon records that one change replaced another, without closing it in a person's name (`canon-0-69-replaced-change`, #450).
+
+On a canon server a task of a plan document takes evidence (`canon-0-69-plan-tasks-on-server`, #444), and old evidence that could not be sent is sent soon after instead of a day later (`canon-0-69-archive-retry`, #460).
+
+`canon changes list` right after a write is about ten times as fast on a large ledger (#374).
+
+### Before you upgrade
+
+- **A script that reads the warning `BRIEF_APPROVAL_STALE` reads `BRIEF_APPROVAL_CARRIED` instead** (#450). The old code is now only the refusal of an approval that no longer holds. Records written past such an edit name the new code in `approval_carried`; older records stay as they are.
+- The next `canon ingest-plans` records the changes of the briefs whose `Source:` line is a sentence, which it left out until now. In canon's own repository that is 195 changes. `canon status` then counts fewer dangling references, and the gate says the same as before.
+- A canon older than 0.69 that writes the links of a change drops what `--replaced-by` recorded there. Upgrade every checkout first.
+
+### Added
+
+- `canon works list` and `canon works get` say `alreadyDone` of an open work nobody holds: `yes` with the works that did it, or `unknown` with the items canon could not look at. `canon works list --already-done` picks those that are. canon closes nothing (#452).
+- `canon works searched <id>` records what was looked for after a work was opened, with `--closest`, or `--looked` and `--words`; `searchNotGiven` then drops that row (#458).
+- `actor.session_origin` in verification, review and evidence records: `harness` when canon read the session id from the harness, `declared` when the caller gave it. A record without it reads as unknown, and nothing that passed before is refused. `canon workflows status` shows it beside each session, and a canon server records what its client says (#379, #454).
+- `canon changes link <change> --replaced-by <other> --reason <why>` records that another change replaced this one, and `canon changes unlink --replaced-by` takes it off. `changes get`, `changes list` and `status` show it on both. The approvals and `gate check` stay as they are, and closing the change stays a person's decision (#450).
+- `leftToExternalPlans` in the answer of `canon ingest-plans` names the briefs it leaves to an external plan, on every run, and says whether the plan is there (#451).
+
+### Changed
+
+- Only a `Source:` line that is one path of the repository points at an external plan. A refused `canon subjects adopt` says what to do for such a brief (#451).
+- `canon briefs check` asks about more forms of deleting and contacting, such as `제거한`, `탈퇴` and `sms`, and no longer about lines that only hold the letters of one, such as `대응이 끊긴다` or `design output`. No form of `remove` is asked about (#434).
+- `canon changes list` no longer works out the ledger again for each record it judges (#374).
+- In a partial clone, a record on a commit the clone does not have reads `unknown`, as in a full clone, and canon no longer asks the remote for that commit on every read (#374).
+
+### Fixed
+
+- `canon evidence add --task`, `canon runs create --task` and `canon tasks done` find the task of a plan document in the commit the call names. On a server they answered `TASK_NOT_FOUND` (#444).
+- A failed run of the evidence archive is tried again after 10 seconds, then after twice as long, up to an hour. It counted as the run of the day (#460).
+
 ## 0.68.0 (2026-12-28)
 
 0.66.0 and 0.67.0 were not published on their own; what was made for them is in here.
