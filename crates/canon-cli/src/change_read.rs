@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use canon_gate::staleness::Standing;
 use canon_gate::GateContext;
 use canon_model::layout::{split_stem, unescape};
 use canon_model::{
@@ -559,7 +560,7 @@ impl Freshly {
 
     /// Evidence that passes is judged as the gate judges it: other code need not make it stale when its declared surface
     /// stands.
-    fn of_evidence(&mut self, ledger: &mut GateContext, record: &EvidenceRecord) -> Freshness {
+    fn of_evidence(&mut self, ledger: &GateContext, record: &EvidenceRecord) -> Freshness {
         if !self.asked {
             return Freshness::Unknown;
         }
@@ -571,27 +572,11 @@ impl Freshly {
         {
             return by_code;
         }
-        // git is asked about the base commits of the records the context holds at once, the first time only, and keeps
-        // every answer for the records that follow
-        ledger.ask_about_all_bases();
-        let all = std::mem::replace(&mut ledger.evidence, vec![record.clone()]);
-        ledger.code_tree.clone_from(&self.now);
-        ledger.invalidate_derived();
-        // what git gave no answer about is not known to be stale
-        let stale = ledger
-            .staleness_violations()
-            .iter()
-            .any(|violation| !canon_gate::staleness::is_unanswered(violation));
-        let judged = if stale {
-            Freshness::Stale
-        } else if !ledger.staleness_unresolvable().is_empty() {
-            Freshness::Unknown
-        } else {
-            Freshness::Current
-        };
-        ledger.evidence = all;
-        ledger.invalidate_derived();
-        judged
+        match ledger.standing_alone(record, self.now.as_deref()) {
+            Standing::Current => Freshness::Current,
+            Standing::Stale => Freshness::Stale,
+            Standing::Unknown => Freshness::Unknown,
+        }
     }
 }
 
@@ -899,7 +884,7 @@ impl<'a> Reader<'a> {
                 .is_some_and(|id| owner.scenarios.contains(id.as_str()));
             if task || scenario {
                 let commit = record.evidence_sha.as_ref().map(canon_model::Sha::as_str);
-                let freshness = self.freshly.of_evidence(&mut self.ledger, record);
+                let freshness = self.freshly.of_evidence(&self.ledger, record);
                 evidence.push(stored.item(commit, Some(freshness)));
             }
         }

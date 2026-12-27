@@ -9,10 +9,11 @@ mod records;
 use std::path::Path;
 use std::process::Command;
 
+use canon_gate::derived::records_stamped;
 use canon_model::evidence::RawRecord;
 use canon_model::{
-    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, RoleId, ScenarioId,
-    TaskId,
+    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, RoleId, Scenario,
+    ScenarioId, Sha, SpecDigest, TaskId,
 };
 use canon_store::git_tier::{reads_under, FileStamp, GitTier};
 use canon_store::tier::{RawWrite, Tier as _};
@@ -792,6 +793,72 @@ fn a_warm_read_of_one_change_builds_no_tree() {
 #[test]
 fn a_warm_list_of_the_changes_builds_no_tree() {
     builds_no_tree_once_warm(&["changes", "list"]);
+}
+
+/// Evidence recorded on other code is judged against the code as it is, record by record. Each record more costs the reading
+/// of itself: what is derived from the whole ledger, its 20 scenarios here, is not derived again for it.
+#[test]
+fn a_list_of_the_changes_derives_the_ledger_once_for_all_the_evidence_it_judges() {
+    let stamped = |attested: usize| {
+        let dir = repo();
+        let r = dir.path();
+        let project = ProjectId::parse("root").unwrap();
+        let ids: Vec<ScenarioId> = (1..=20)
+            .map(|number| ScenarioId::parse(&format!("shop.cart.{number:02}")).unwrap())
+            .collect();
+        let tier = GitTier::new(r.join(".canon/ledger"));
+        let by = |kind| {
+            let actor = Actor::new("dev-2", RoleId::parse("implementer").unwrap());
+            Envelope::current(kind, "2026-01-01T00:00:00Z".parse().unwrap(), actor)
+        };
+        for id in &ids {
+            let scenario = Scenario::new(
+                by(RecordKind::Scenario),
+                project.clone(),
+                id.clone(),
+                "t",
+                "",
+                SpecDigest::of(id.as_str().as_bytes()),
+            );
+            tier.write(&scenario).unwrap();
+        }
+        let git = |args: &[&str]| {
+            let out = Command::new("git").args(args).current_dir(r).output();
+            let out = out.expect("spawn git");
+            assert!(out.status.success(), "git {args:?}");
+            String::from_utf8(out.stdout).unwrap().trim().to_string()
+        };
+        let base = git(&["rev-parse", "HEAD"]);
+        for id in &ids[..attested] {
+            let record = EvidenceRecord::new(
+                by(RecordKind::Evidence),
+                Some(TaskId::parse("cart-save#1").unwrap()),
+                Some(id.clone()),
+                None,
+                EvidenceVerdict::Faithful,
+            )
+            .with_project_id(project.clone())
+            .with_evidence_sha(Sha::parse(&base).unwrap());
+            tier.write(&record).unwrap();
+        }
+        std::fs::write(r.join("code.rs"), "fn main() {}\n").unwrap();
+        git(&["add", "code.rs"]);
+        git(&["commit", "-q", "-m", "code"]);
+        settle(r);
+
+        let answer = canon(r, &["changes", "list"]);
+        let changes = answer["data"]["changes"].as_array().unwrap();
+        let save = changes.iter().find(|view| view["change"] == SAVE).unwrap();
+        let judged = save["evidence"]["items"].as_array().unwrap();
+        assert_eq!(judged.len(), attested);
+        for item in judged {
+            assert_eq!(item["freshness"], "current", "{item}");
+        }
+        let before = records_stamped();
+        here(r, &["changes", "list"]);
+        records_stamped() - before
+    };
+    assert_eq!(stamped(6) - stamped(2), 4);
 }
 
 /// With a commit named for the code, as a server names one, that commit's tree is kept like any other.
