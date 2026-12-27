@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-27T17:11:52.263990778Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-staleness-off"
+  ],
+  "digest": "sha256:332e52f5ff6e0714ea0a7f0cf2ef512545684193908ac6254f6609aa82c32dd3",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "canon-ship",
+      "role": "orchestrator"
+    },
+    "reason": "released by v0.54.0"
+  },
+  "subject_id": "release-staleness-off",
+  "summary": "",
+  "title": "Commit-based staleness can be turned off"
+}

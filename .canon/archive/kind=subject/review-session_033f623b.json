@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-27T17:11:54.874059789Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-63-1-review-session"
+  ],
+  "digest": "sha256:0d94fbb1f13fb32a7576956c8e83e6ebb7e224af61196ea0b5088ff90dd4b702",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "verifying",
+  "status_reason": {
+    "actor": {
+      "agent_id": "canon-ship",
+      "role": "orchestrator"
+    },
+    "reason": "released by v0.63.1"
+  },
+  "subject_id": "review-session",
+  "summary": "",
+  "title": "A delegated approval and the session of the review it rests on"
+}
