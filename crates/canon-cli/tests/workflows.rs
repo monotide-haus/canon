@@ -5358,6 +5358,13 @@ fn context_status_90_an_unverified_step_is_named_after_a_write_too() {
     let status = status_text(r);
     assert!(status.contains(verify), "{status}");
     assert!(!status.contains(SHIP), "{status}");
+    let mine = hermetic::canon()
+        .args(["status", "--as", "reviewer"])
+        .current_dir(r)
+        .output()
+        .expect("spawn canon");
+    let mine = text(&mine);
+    assert!(mine.contains(verify), "it is the reviewer's step: {mine}");
     let write = hermetic::canon()
         .args([
             "findings", "create", "--change", "a", "--round", "1", "--seq", "1",
@@ -5395,6 +5402,28 @@ fn context_status_91_an_unreadable_workflow_definition_withholds_the_move() {
     );
     let refused = run(r, &["subjects", "move", "s", "--to", "shipped"]);
     assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
+}
+
+#[cfg(unix)]
+#[test]
+fn context_status_94_an_approval_that_cannot_be_read_is_not_asked_for_again() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = only_steps_left(TWO_STEPS);
+    let r = dir.path();
+    ok(r, &["policy", "approve", "--approver", "Ana"]);
+    let file = r.join(canon_model::paths::POLICY_APPROVAL_FILE);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&file).is_ok() {
+        return; // a user every file is open to
+    }
+    let status = status_text(r);
+    assert!(
+        status.contains("human: give this user read permission"),
+        "{status}"
+    );
+    assert!(!status.contains("human: canon policy approve"), "{status}");
+    assert!(!status.contains(SHIP), "{status}");
 }
 
 #[test]

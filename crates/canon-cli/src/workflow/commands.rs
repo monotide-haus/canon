@@ -1693,7 +1693,14 @@ fn change_completion_violations(
                 command + " --actor <unit> --session <session>"
             };
             let defined = effective.step(&step.step);
-            let (detail, command) = match step.status {
+            // A workflow names roles of its own; one that is canon's too says whose step it is.
+            let canons = |roles: &[String]| {
+                roles
+                    .iter()
+                    .find(|role| crate::role::Role::parse(role).is_some())
+                    .cloned()
+            };
+            let (detail, command, role) = match step.status {
                 StepStatus::AwaitingVerification => {
                     let pending_note = if step.pending_roles.is_empty() {
                         String::new()
@@ -1717,9 +1724,11 @@ fn change_completion_violations(
                             of_step("verify")
                         ),
                         asked("verify", roles, evidence),
+                        canons(roles),
                     )
                 }
                 status => {
+                    let roles = defined.map_or(&[][..], |step| step.role.as_slice());
                     let (state, verb) = if status == StepStatus::Reopened {
                         ("reopened", "settle it again")
                     } else {
@@ -1733,11 +1742,8 @@ fn change_completion_violations(
                             status.as_str(),
                             of_step("done")
                         ),
-                        asked(
-                            "done",
-                            defined.map_or(&[][..], |step| step.role.as_slice()),
-                            defined.map(|step| &step.evidence),
-                        ),
+                        asked("done", roles, defined.map(|step| &step.evidence)),
+                        canons(roles),
                     )
                 }
             };
@@ -1747,7 +1753,7 @@ fn change_completion_violations(
                     format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
                     format!("{detail}{}", notes.get(workflow).map_or("", String::as_str)),
                 )
-                .with_command(command)
+                .with_step(command, role)
                 .process(),
             );
         }

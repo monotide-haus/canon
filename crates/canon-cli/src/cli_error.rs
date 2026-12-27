@@ -675,6 +675,12 @@ const FINDING_ROLE_DENIED_REASONS: &[ReasonInfo] = &[ReasonInfo {
     fix: "Have an independent reviewer close it from its own session (`--as reviewer --session <the reviewer's session>`), or close it as `fixed` if you fixed it.",
 }];
 
+const EVIDENCE_DENIED_REASONS: &[ReasonInfo] = &[ReasonInfo {
+    reason: "SELF_REVIEW",
+    meaning: "the recorder, by actor or session, is on record as having looked at the fix of a blocker that still waits for its first evidence of this scenario since it was closed; that evidence would make them the author of what they read; nothing was written",
+    fix: "Whoever fixed it, or CI, records this run; after that the same recorder may record evidence of the scenario. A recorder that wrote the fix has another session look at it.",
+}];
+
 const REVIEW_DENIED_REASONS: &[ReasonInfo] = &[
     ReasonInfo {
         reason: "SELF_REVIEW",
@@ -778,6 +784,7 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("EVIDENCE_BINDING_STALE", Condition::Stale, "a bound file changed after it was bound, so its bytes no longer match the digest taken first", "Bind the file again so the digest is taken from its current bytes.", &[]),
     CodeInfo::of("EVIDENCE_BINDING_UNAVAILABLE", Condition::Unavailable, "a --report or --file to bind exists but the system failed the read in a way a repeat can pass (an I/O error, an interrupted or timed-out call); nothing was bound", "Wait a moment, then run the command again.", &[]),
     CodeInfo::of("EVIDENCE_CONTRACT_CONFLICT", Condition::Conflict, "the record's kind and ref differ from the task's typed evidence contract", "Record evidence whose kind and ref match the task's typed evidence contract.", &[]),
+    CodeInfo::of("EVIDENCE_DENIED", Condition::Denied, "the evidence was refused because its recorder may not be the one to record it: the reason says why; nothing was written", "Have somebody else, or CI, record the run, as the reason says.", EVIDENCE_DENIED_REASONS),
     CodeInfo::of("EVIDENCE_INCOMPLETE", Condition::Incomplete, "promotion stopped after evidence was staged; `evidence add-all` leaves earlier promotions committed and the remaining records staged, and `reason` names the error that stopped promotion", "Follow the first `meta.next` step, fix the named record or promotion error, then run `canon gate promote` to finish; do not add the evidence again.", EVIDENCE_INCOMPLETE_REASONS),
     CodeInfo::of("EVIDENCE_NOTE_INVALID", Condition::Invalid, "the note carries a fabrication marker or an unsupported verified claim", "Rewrite the note to state only what was actually run, without fabrication markers or unsupported verified claims.", &[]),
     CodeInfo::of("EVIDENCE_REPORT_CONFLICT", Condition::Conflict, "the bound report contradicts the verdict", "Re-run the check so the report supports the verdict, or change the verdict to match the report.", &[]),
@@ -1041,6 +1048,7 @@ const WARNINGS: &[WarningInfo] = &[
     WarningInfo { code: "DISPATCH_MANIFEST_UNREADABLE", meaning: "the dispatch manifest is not a readable run record", fix: "Restore the dispatch manifest as a readable run record." },
     WarningInfo { code: "DISPATCH_RUN_COPIES_DIVERGE", meaning: "a run's stored copy and its dispatch manifest differ; the stored copy is used", fix: "Run `canon runs end` to bring the two copies back together." },
     WarningInfo { code: "EVIDENCE_ARTIFACT_UNREADABLE", meaning: "a JUnit artifact bound to a subject's evidence cannot be read (or is no JUnit report), so its tests are not in the subject's `evidence` totals", fix: "Restore the artifact (`canon artifacts store`, or the file at its recorded path) or record the evidence again with `canon evidence add --report junit:<path>`." },
+    WarningInfo { code: "EVIDENCE_SCENARIO_SKIPPED", meaning: "a batch (`canon evidence add-all`) did not record a scenario because its recorder looked at the fix of a blocker that waits for the first evidence of it since the close; the others are recorded", fix: "Whoever fixed it, or CI, records that scenario; after that the same recorder may record it too." },
     WarningInfo { code: "EVIDENCE_STALE", meaning: "the evidence a review or an approval rests on is out of date: the spec, the code or the report changed since it was recorded; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it; `reviews scenario` warns with it that the review it records is of a scenario whose newest evidence is of other steps", fix: "Record the evidence again (`canon evidence add`); after the mode ends `canon gate check` fails on the subject until it is there." },
     WarningInfo { code: "LAYOUT_MIGRATION_REQUIRED", meaning: "the spec root uses a pre-0.17 layout, or a command that writes records was refused in a repo whose ledger is laid out by canon 0.29; nothing was written; `canon migrate` moves it", fix: "Run `canon migrate` to move the spec root to the current layout." },
     WarningInfo { code: "LEDGER_NO_SCENARIOS", meaning: "the ledger holds no scenario records, so every subject reads as owning none", fix: "Run `canon inventory sync` to index the scenarios the .feature files hold." },

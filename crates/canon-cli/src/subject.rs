@@ -1257,7 +1257,7 @@ fn preview_adoption(
 /// `canon subjects move <id> --to <state>` (module doc): apply a lifecycle
 /// transition. Refuses an off-chain step ([`is_valid_transition`], exit
 /// `2`); for `verifying → shipped` additionally runs
-/// [`ship_gate_violations`], the brief check ([`brief_violation`]) and
+/// [`ship_gate_violations`], the brief check ([`brief_gap`]) and
 /// the unrefreshable-index check ([`crate::inventory::unrefreshable_roots`],
 /// unwaivable),
 /// and for a target `require_review.scope` covers, the review guard
@@ -1424,25 +1424,7 @@ pub fn run_move(
     let code_tree = crate::reverify::CodeTreeMemo::lazy();
     // With several briefs to approve, the one call that answers them all.
     let mut approve_call: Option<String> = None;
-    let mut blocking = match (ships, &gate_context) {
-        (true, Some(ctx)) => {
-            let shared = ShipReads {
-                code_tree: &code_tree,
-                flow_changes: &flow_changes,
-                workflows: &crate::workflow::record::Workflows::lazy(
-                    &repo,
-                    ctx.records(),
-                    &flow_changes,
-                ),
-                flow_scenarios: &crate::brief_check::FlowScenarios::lazy(
-                    &repo,
-                    &ctx.scenario_states,
-                ),
-            };
-            ship_blocking(&repo, ctx, &shared, &subject, &judged)
-        }
-        _ => Vec::new(),
-    };
+    let mut blocking = Vec::new();
     if reopens {
         let gap = reopen_violation(&repo, states, &subject, &judged);
         approve_call = gap.as_ref().and_then(|gap| gap.call.clone());
@@ -1451,10 +1433,8 @@ pub fn run_move(
     let mut waivable = Vec::new();
     report_review_guard(&policy, current, target, adopted);
     if let (true, Some(ctx)) = (reviews, &gate_context) {
-        let (rr, exclude_lanes) =
-            active_require_review(ctx).expect("`reviews` implies an active require_review");
         if !ships {
-            // the ship guard has them already
+            // the ship guard's own list, below, holds the same for a ship
             blocking.extend(
                 canon_gate::ledger::unread_evidence(ctx).map(|mut violation| {
                     let from_to = format!("{} → {}: ", status_str(current), status_str(target));
@@ -1462,17 +1442,11 @@ pub fn run_move(
                     violation
                 }),
             );
-        }
-        let (unwaivable, gaps) = review_checks(ctx, rr, exclude_lanes, &subject);
-        blocking.extend(unwaivable);
-        waivable.extend(gaps);
-        for violation in &mut waivable {
-            violation.detail = format!(
-                "{} → {}: {}",
-                status_str(current),
-                status_str(target),
-                violation.detail
-            );
+            let (rr, exclude_lanes) =
+                active_require_review(ctx).expect("`reviews` implies an active require_review");
+            let (unwaivable, gaps) = review_checks(ctx, rr, exclude_lanes, &subject);
+            blocking.extend(unwaivable);
+            waivable.extend(gaps);
         }
         if let Some(note) =
             canon_gate::review_gate::unmigrated_review_note(ctx).map(crate::served::gate_said)
@@ -1483,11 +1457,31 @@ pub fn run_move(
             );
         }
     }
-    let brief_gap = if ships {
-        brief_violation(&repo, states, &subject, &judged)
-    } else {
-        None
-    };
+    let mut brief_gap = None;
+    if let (true, Some(ctx)) = (ships, &gate_context) {
+        let shared = ShipReads {
+            code_tree: &code_tree,
+            flow_changes: &flow_changes,
+            workflows: &crate::workflow::record::Workflows::lazy(
+                &repo,
+                ctx.records(),
+                &flow_changes,
+            ),
+            flow_scenarios: &crate::brief_check::FlowScenarios::lazy(&repo, &ctx.scenario_states),
+        };
+        let standing = ship_standing(&repo, ctx, &shared, &subject, &judged, true);
+        blocking.extend(standing.held);
+        waivable.extend(standing.reviews);
+        brief_gap = standing.brief;
+    }
+    for violation in &mut waivable {
+        violation.detail = format!(
+            "{} → {}: {}",
+            status_str(current),
+            status_str(target),
+            violation.detail
+        );
+    }
     approve_call = approve_call.or_else(|| brief_gap.as_ref().and_then(|gap| gap.call.clone()));
     let review_gaps = !waivable.is_empty();
     // Whether a scenario lacks its review or a blocker is still open: a blocker closed `fixed` names its own step.
@@ -1849,37 +1843,57 @@ pub(crate) fn shipped_under_advisory(
     out
 }
 
-/// What `verifying → shipped` holds against `subject`, which answers for the changes `judged`: what no override waives, and what
-/// `--override-reason` does.
+/// What `verifying → shipped` holds against a subject.
+struct ShipStanding {
+    /// What no override waives.
+    held: Vec<Violation>,
+    /// The review gaps `--override-reason` waives, without the transition.
+    reviews: Vec<Violation>,
+    /// The brief that is not approved, which it waives too.
+    brief: Option<BriefGap>,
+}
+
+impl ShipStanding {
+    /// What no override waives, and what one does.
+    fn split(self) -> (Vec<Violation>, Vec<Violation>) {
+        let mut waivable = self.reviews;
+        waivable.extend(self.brief.map(|gap| gap.violation));
+        (self.held, waivable)
+    }
+}
+
+/// [`ShipStanding`] of `subject`, which answers for the changes `judged`: the one list the move, `canon status` and the red flag of a
+/// shipped subject read. `announce` is false for a caller that moves nothing ([`brief_gap`]).
 fn ship_standing(
     repo: &Path,
     ctx: &GateContext,
     shared: &ShipReads<'_, '_>,
     subject: &Subject,
     judged: &[ChangeId],
-) -> (Vec<Violation>, Vec<Violation>) {
+    announce: bool,
+) -> ShipStanding {
     let mut held = ship_blocking(repo, ctx, shared, subject, judged);
-    let mut waivable = Vec::new();
+    let mut reviews = Vec::new();
     if let Some((rr, exclude_lanes)) =
         active_require_review(ctx).filter(|(rr, _)| rr.covers(SubjectStatus::Shipped))
     {
         let (unwaivable, gaps) = review_checks(ctx, rr, exclude_lanes, subject);
         held.extend(unwaivable);
-        waivable.extend(gaps);
+        reviews = gaps;
     }
-    waivable.extend(
-        brief_gap(
+    ShipStanding {
+        held,
+        reviews,
+        brief: brief_gap(
             repo,
             &ctx.change_states,
             subject,
             judged,
             "verifying → shipped",
             "shipping",
-            false,
-        )
-        .map(|gap| gap.violation),
-    );
-    (held, waivable)
+            announce,
+        ),
+    }
 }
 
 /// Why `canon subjects move <id> --to shipped` would refuse `subject` now, in the order the refusal lists it, each without the
@@ -1901,7 +1915,7 @@ pub(crate) fn ship_refusals(
         )
         .with_command("canon migrate --json")];
     }
-    let (mut held, waivable) = ship_standing(repo, ctx, shared, subject, &judged);
+    let (mut held, waivable) = ship_standing(repo, ctx, shared, subject, &judged, false).split();
     held.extend(waivable);
     if held.is_empty() {
         return held;
@@ -1930,7 +1944,7 @@ fn ship_guard(
     let changes = subject_change_ids(ctx, subject);
     let judged =
         crate::brief::governing(repo, ctx, shared.flow_changes, subject, &changes).judged();
-    let (mut held, waivable) = ship_standing(repo, ctx, shared, subject, &judged);
+    let (mut held, waivable) = ship_standing(repo, ctx, shared, subject, &judged, false).split();
     // The round cap judges open changes only, and this move closed the change: a round it was let past stays asked for.
     let passed = subject
         .envelope
@@ -2372,30 +2386,6 @@ fn brief_check_violations(
         .collect()
 }
 
-/// The `verifying → shipped` brief check (module doc): one
-/// `unreviewed-promotion` naming the subject and every brief of `judged`
-/// that [`crate::brief::brief_of`], the decision `canon status` reports,
-/// reads as enforced and not approved. An unapproved brief that is not
-/// enforced (nothing to answer) prints an advisory instead. `None` when
-/// every brief is approved or not enforced, or the subject needs none.
-/// `judged` is [`crate::brief::Governing::judged`].
-fn brief_violation(
-    repo: &Path,
-    states: &[canon_model::ChangeState],
-    subject: &Subject,
-    judged: &[ChangeId],
-) -> Option<BriefGap> {
-    brief_gap(
-        repo,
-        states,
-        subject,
-        judged,
-        "verifying → shipped",
-        "shipping",
-        true,
-    )
-}
-
 /// The reopen check (0.18 D3, 0.31): `shipped → verifying` needs every
 /// change the subject answers for to be approved now, or to have no brief to
 /// answer. Otherwise it refuses with the same `unreviewed-promotion` the
@@ -2425,8 +2415,14 @@ struct BriefGap {
     call: Option<String>,
 }
 
-/// The brief check of `transition` (`verb` is how its advisory names
-/// it): [`brief_violation`] and [`reopen_violation`]. `announce` is false for a caller that moves nothing.
+/// The brief check of `transition` (`verb` is how its advisory names it), the
+/// ship guard's and [`reopen_violation`]: one `unreviewed-promotion` naming the
+/// subject and every brief of `judged` that [`crate::brief::brief_of`], the
+/// decision `canon status` reports, reads as enforced and not approved. An
+/// unapproved brief that is not enforced (nothing to answer) prints an advisory
+/// instead, when `announce` is set: false for a caller that moves nothing. `None`
+/// when every brief is approved or not enforced, or the subject needs none.
+/// `judged` is [`crate::brief::Governing::judged`].
 fn brief_gap(
     repo: &Path,
     states: &[canon_model::ChangeState],

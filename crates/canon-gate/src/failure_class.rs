@@ -229,10 +229,16 @@ pub struct Violation {
     /// blocks until someone decides otherwise.
     #[serde(skip)]
     process: bool,
-    /// The one command that takes the step the violation asks for, a value only the caller knows as a `<placeholder>`; `None`
-    /// where `detail` says what to do instead. `canon status` names it as the next step (0.68).
+    /// The step the violation asks for, where the check can name it (0.68).
     #[serde(skip)]
-    command: Option<String>,
+    step: Option<Box<Step>>,
+}
+
+/// Boxed in a [`Violation`], which many functions return as their error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Step {
+    command: String,
+    role: Option<String>,
 }
 
 impl Violation {
@@ -243,19 +249,33 @@ impl Violation {
             detail: detail.into(),
             reason: None,
             process: false,
-            command: None,
+            step: None,
         }
     }
 
-    /// The violation with the command that takes its step.
-    pub fn with_command(mut self, command: impl Into<String>) -> Self {
-        self.command = Some(command.into());
+    /// The violation with the one command that takes its step, a value only the caller knows as a `<placeholder>`. Without one
+    /// `detail` says what to do instead. `canon status` names it as the next step.
+    pub fn with_command(self, command: impl Into<String>) -> Self {
+        self.with_step(command, None)
+    }
+
+    /// [`Self::with_command`], and the role of canon that takes the step where the check knows it.
+    pub fn with_step(mut self, command: impl Into<String>, role: Option<String>) -> Self {
+        self.step = Some(Box::new(Step {
+            command: command.into(),
+            role,
+        }));
         self
     }
 
-    /// [`Self::with_command`]'s command.
+    /// The command [`Self::with_command`] gave.
     pub fn command(&self) -> Option<&str> {
-        self.command.as_deref()
+        self.step.as_ref().map(|step| step.command.as_str())
+    }
+
+    /// The role [`Self::with_step`] gave.
+    pub fn role(&self) -> Option<&str> {
+        self.step.as_ref()?.role.as_deref()
     }
 
     /// The violation with its reason named.

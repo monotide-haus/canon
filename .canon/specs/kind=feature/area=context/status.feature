@@ -423,3 +423,13 @@ Feature: context status
     When canon status runs as the planner, as the implementer and as the reviewer
     Then the planner is shown the close of the first, and the implementer the close of the second
     And the reviewer is shown neither, and the two are counted for the roles that fix them
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:31Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F4
+  @context.status.94
+  Scenario: An approval of the policy that cannot be read is named with what to do about its cause
+    Given a verifying subject with nothing left and a policy approval file this user may not read
+    When canon status runs
+    Then the step asks for read permission on that file, not for a new approval, and no step moves the subject to shipped
