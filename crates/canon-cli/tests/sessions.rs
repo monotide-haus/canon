@@ -156,7 +156,7 @@ fn session_ids_land_on_evidence_and_review_actors() {
     assert_eq!(records.len(), 1);
     assert_eq!(
         records[0]["actor"],
-        serde_json::json!({"agent_id": "impl-unit-1", "role": "implementer", "session_id": "sess-impl"})
+        serde_json::json!({"agent_id": "impl-unit-1", "role": "implementer", "session_id": "sess-impl", "session_origin": "declared"})
     );
 
     let review = canon(

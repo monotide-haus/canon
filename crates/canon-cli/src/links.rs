@@ -470,20 +470,20 @@ fn replaced_through(repo: &Path, from: &ChangeId, change: &ChangeId) -> Result<b
 
 /// That `by` can be recorded as having replaced `change`: it is there, another change, and was not replaced by it.
 fn check_replacing(repo: &Path, change: &ChangeId, by: &ChangeId) -> Result<(), CliError> {
-    let refused = |reason, why: String| {
+    let conflict = |reason, why: String| {
         crate::cli_error::refused("CHANGE_CONFLICT", why)
             .reason(reason)
             .field("/replacedBy")
     };
     if by == change {
         return Err(
-            refused("SELF_REPLACE", format!("`{change}` cannot replace itself"))
+            conflict("SELF_REPLACE", format!("`{change}` cannot replace itself"))
                 .hint(atip::Hint::text("name the change that replaced it")),
         );
     }
     change_dir(repo, by).map_err(|e| e.field("/replacedBy"))?;
     if replaced_through(repo, by, change)? {
-        return Err(refused(
+        return Err(conflict(
             "CYCLE",
             format!("`{by}` was replaced by `{change}`, directly or through others, so `{by}` replacing `{change}` would close a circle"),
         )
