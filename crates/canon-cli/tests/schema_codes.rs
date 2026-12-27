@@ -768,8 +768,6 @@ const TEMPLATED: &[(&str, &[&str])] =
 const SPLICED: &[(&str, &str)] = &[
     // `remote/away.rs` reads it in the answer to an opening. `works describe` answers it too and lists it, which one row cannot say
     ("WORK_OPEN_CONFLICT", "works open"),
-    // a description of a brought-in work has no arguments for a search record and misses none
-    ("WORK_SEARCH_NOT_GIVEN", "works open"),
     // `works describe` runs through the handler of `works open` and has not the arguments these are about; a work that was brought in
     // says itself which repositories it is for.
     ("WORK_PRIVATE_DENIED", "works open"),
