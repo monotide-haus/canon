@@ -86,6 +86,7 @@
 //! condition — see [`TypedContractError`].
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use canon_gate::staleness::Unresolvable;
 use canon_gate::{
@@ -1658,8 +1659,8 @@ pub fn parse_task_number(s: &str) -> Result<String, String> {
 /// by S10 part2 task 4.4, made dialect-agnostic by s35 `gate-plan-
 /// dialect-seam`): resolves the task's plan document via the configured
 /// plan sources' [`PlanWriteBack::locate_task`] (first hit wins: canon's own
-/// `.canon/changes/`, then `plans.sources` — module doc), loads
-/// the repo's `GateContext` for its evidence, runs the pure dialect-free
+/// `.canon/changes/`, then `plans.sources` — module doc), reads
+/// the evidence records bound to the task, runs the pure dialect-free
 /// `canon_gate::gate_task` decision, and delegates the file mutation to
 /// the winning dialect's [`PlanWriteBack::flip_task`]. The row-state
 /// facts (already-`[x]`, no-such-row) come from `flip_task`, never from
@@ -1729,25 +1730,10 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
             return e.emit("canon tasks done", json);
         }
     };
-    let registry = SchemaRegistry::load();
-    // The ONE `Utc::now()` call for this invocation (s21
-    // `deterministic-gate-clock` D6) — mirrors `run_check`'s identical
-    // dispatch-boundary discipline.
-    let now = Utc::now();
-    let gate_context = match GateContext::load(ctx, &registry, now) {
-        Ok(gc) => gc,
-        Err(e) => {
-            return crate::read_cause::repo_error(e.to_string()).emit("canon tasks done", json);
-        }
-    };
-
-    // The row counts every record bound to the task and scans every note
-    // it carries, so this is a history read: the ledger's records and the
-    // archive's (`canon_gate::history`).
-    let raw_records = match GitTier::new(gate_context.ctx.ledger_root.clone())
-        .read_history(RecordKind::Evidence)
-    {
-        Ok(read) => read.records,
+    // The row counts every record bound to the task and scans every note it carries, so this is a history read: the
+    // ledger's records and the archive's, of this task alone.
+    let raw_records = match task_records(&repo, &ctx.ledger_root, &task_id) {
+        Ok(records) => records,
         Err(e) => {
             return crate::read_cause::repo_error(e.to_string()).emit("canon tasks done", json);
         }
@@ -1770,19 +1756,16 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
             }
         },
         Ok(None) => {
-            let same_task_id = raw_records.iter().filter(|raw| {
-                raw.0.get("task_id").and_then(|v| v.as_str()) == Some(task_id.as_str())
-            });
-            let notes = match notes_of(same_task_id, &task_id) {
+            let notes = match notes_of(raw_records.iter().map(AsRef::as_ref), &task_id) {
                 Ok(n) => n,
                 Err(e) => {
                     return crate::cli_error::failed("TASK_EVIDENCE_INVALID", e).hint(atip::Hint::text("fix the evidence row under the task in its plan document (the message names it), or re-record it with `canon evidence add`")).emit("canon tasks done", json);
                 }
             };
-            (
-                canon_gate::history::evidence_history(&gate_context).to_vec(),
-                notes,
-            )
+            // an audit record is not evidence of a task
+            let (mut evidence, _violations) = validate_evidence_batch(&raw_records);
+            evidence.retain(|record| !record.is_audit());
+            (evidence, notes)
         }
         Err(e) => {
             return crate::cli_error::refused("TYPED_ATOMS_INVALID", e).hint(atip::Hint::text("fix the typed evidence atom in the plan task (the message names it), then run the command again")).emit("canon tasks done", json);
@@ -1931,22 +1914,22 @@ fn task_refusal(violations: &[canon_gate::Violation]) -> CliError {
 /// the task's evidence circular; the artifact or report that shows the
 /// tasks done is what belongs bound. Read from the raw records, where
 /// `evidence.ref` and `attachments` live.
-fn canon_command_proof_warning(task_id: &TaskId, raw_records: &[RawRecord]) -> Option<String> {
-    let task_records: Vec<&serde_json::Value> = raw_records
-        .iter()
-        .map(|raw| &raw.0)
-        .filter(|body| body.get("task_id").and_then(|v| v.as_str()) == Some(task_id.as_str()))
-        .collect();
-    let binds_a_file = task_records.iter().any(|body| {
-        body.get("attachments")
+fn canon_command_proof_warning(
+    task_id: &TaskId,
+    task_records: &[Arc<RawRecord>],
+) -> Option<String> {
+    let binds_a_file = task_records.iter().any(|raw| {
+        raw.0
+            .get("attachments")
             .and_then(|v| v.as_array())
             .is_some_and(|files| !files.is_empty())
     });
     if binds_a_file {
         return None;
     }
-    let canon_ref = task_records.iter().find_map(|body| {
-        body.get("evidence")
+    let canon_ref = task_records.iter().find_map(|raw| {
+        raw.0
+            .get("evidence")
             .and_then(|e| e.get("ref"))
             .and_then(|r| r.as_str())
             .filter(|r| r.starts_with("canon "))
@@ -2011,6 +1994,32 @@ fn notes_of<'a>(
     }
     notes.sort_by_key(|(at, _)| *at);
     Ok(notes.into_iter().map(|(_, note)| note).collect())
+}
+
+/// The evidence records bound to `task_id`, the ledger's and then the archive's: the only ones its row counts. Of the
+/// ledger the records its change turns on are read, of the archive only a line that names the task is parsed (#374).
+fn task_records(
+    repo: &Path,
+    ledger: &Path,
+    task_id: &TaskId,
+) -> Result<Vec<Arc<RawRecord>>, canon_store::tier::StoreError> {
+    let bound = |raw: &Arc<RawRecord>| {
+        raw.0.get("task_id").and_then(|v| v.as_str()) == Some(task_id.as_str())
+    };
+    let scope = crate::record_scope::Scope::of(repo, ledger, &task_id.change_id());
+    let mut found: Vec<Arc<RawRecord>> = scope
+        .records
+        .ledger(RecordKind::Evidence)?
+        .records
+        .iter()
+        .filter(|raw| bound(raw))
+        .cloned()
+        .collect();
+    let named = canon_store::evidence_files::FieldText::new("task_id");
+    let (archived, _violations) = GitTier::new(ledger)
+        .evidence_with(&|line| named.values(line).any(|id| id == task_id.as_str()))?;
+    found.extend(archived.into_iter().map(|(_, raw)| raw).filter(bound));
+    Ok(found)
 }
 
 /// Look up `task_id` in the typed-atoms file the winning dialect
@@ -2186,7 +2195,7 @@ pub(crate) fn typed_evidence_contract_for_task(
 fn typed_path_evidence(
     repo: &Path,
     atom: &canon_vocab::AtomRecord,
-    raw_records: &[RawRecord],
+    task_records: &[Arc<RawRecord>],
     task_id: &TaskId,
 ) -> Result<(Vec<canon_model::EvidenceRecord>, Vec<EvidenceNote>), String> {
     let contract = typed_evidence_contract(repo, atom)?;
@@ -2195,15 +2204,14 @@ fn typed_path_evidence(
     // ledger row to answer one equality.
     let expected = (contract.kind, contract.evidence_ref);
 
-    let matching: Vec<RawRecord> = raw_records
+    let matching: Vec<&RawRecord> = task_records
         .iter()
-        .filter(|raw| raw.0.get("task_id").and_then(|v| v.as_str()) == Some(task_id.as_str()))
+        .map(AsRef::as_ref)
         .filter(|raw| raw_evidence_kind_ref(&raw.0).as_ref() == Some(&expected))
-        .cloned()
         .collect();
 
     let (records, _violations) = validate_evidence_batch(&matching);
-    let notes = notes_of(&matching, task_id)?;
+    let notes = notes_of(matching.iter().copied(), task_id)?;
     Ok((records, notes))
 }
 

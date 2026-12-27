@@ -497,25 +497,19 @@ impl Owner<'_> {
 
 /// How fresh a record is for the commit asked about.
 struct Freshly {
-    repo: PathBuf,
     /// The code tree of the commit asked about.
     now: Option<String>,
     trees: BTreeMap<String, Option<String>>,
-    /// The trees kept between calls, for a read of one change.
-    kept: Option<CodeTrees>,
+    /// The trees kept between calls.
+    kept: CodeTrees,
 }
 
 impl Freshly {
     fn tree_of(&mut self, commit: &str) -> Option<&str> {
-        let (repo, kept) = (&self.repo, &mut self.kept);
+        let kept = &mut self.kept;
         self.trees
             .entry(commit.to_string())
-            .or_insert_with(|| match kept {
-                Some(kept) => kept.commit(commit),
-                None => crate::git_rev::code_tree(repo, Some(commit))
-                    .ok()
-                    .map(|code| code.tree),
-            })
+            .or_insert_with(|| kept.commit(commit))
             .as_deref()
     }
 
@@ -596,13 +590,8 @@ impl<'a> Reader<'a> {
         let ledger = GateContext::load_over(ctx, scope.records, &registry, Utc::now())
             .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
         // The working tree, or the commit that stands for it ([`name_commit`]).
-        let mut kept = one.map(|_| CodeTrees::open(repo));
-        let now = match &mut kept {
-            Some(kept) => kept.worktree(),
-            None => crate::git_rev::code_tree(repo, None)
-                .ok()
-                .map(|code| code.tree),
-        };
+        let mut kept = CodeTrees::open(repo);
+        let now = kept.worktree();
         Ok(Reader {
             repo,
             ledger,
@@ -620,7 +609,6 @@ impl<'a> Reader<'a> {
             }),
             features: scope.features,
             freshly: Freshly {
-                repo: repo.to_path_buf(),
                 now,
                 trees: BTreeMap::new(),
                 kept,
@@ -1038,16 +1026,17 @@ fn views(repo: &Path, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError>
     if changes.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(view_all(&mut Reader::open(repo, None)?, changes))
+    let mut reader = Reader::open(repo, None)?;
+    let views = view_all(&mut reader, changes);
+    reader.freshly.kept.save();
+    Ok(views)
 }
 
 /// The view of `change` alone, from the records it turns on (#374).
 fn view_one(repo: &Path, change: &ChangeId) -> Result<Vec<ChangeView>, CliError> {
     let mut reader = Reader::open(repo, Some(change))?;
     let views = view_all(&mut reader, std::slice::from_ref(change));
-    if let Some(kept) = reader.freshly.kept.take() {
-        kept.save();
-    }
+    reader.freshly.kept.save();
     Ok(views)
 }
 
@@ -1229,6 +1218,7 @@ pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
                     row
                 })
                 .collect();
+            reader.freshly.kept.save();
             Ok((BriefListReport { complete, briefs }, page))
         });
     match listed {

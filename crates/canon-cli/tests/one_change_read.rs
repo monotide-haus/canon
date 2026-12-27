@@ -179,6 +179,52 @@ fn append(file: &Path, text: &str) {
     std::fs::write(file, held).unwrap();
 }
 
+/// A task's row counts the records bound to the task, the archived ones among them, and opens no other subject's records.
+#[test]
+fn flipping_a_task_counts_its_archived_evidence_and_opens_no_other_subjects_record() {
+    let dir = with_another_subject();
+    let r = dir.path();
+    let tasks = r.join(".canon/changes/cart-save/tasks.md");
+    std::fs::write(&tasks, "- [ ] 1 Do it\n").unwrap();
+    // no brief, so none waits for an approval
+    for change in [SAVE, PAY] {
+        std::fs::remove_file(r.join(format!(".canon/changes/{change}/brief.md"))).unwrap();
+    }
+    // the second attestation supersedes the first, which the archive then holds
+    for proof in ["first run", "second run"] {
+        canon(
+            r,
+            &[
+                "evidence",
+                "add",
+                "--task",
+                "cart-save#1",
+                "--class",
+                "test-run",
+                "--ref",
+                proof,
+                "--role",
+                "implementer",
+                "--promote",
+            ],
+        );
+    }
+    assert!(!records::files_below(&r.join(".canon/archive/kind=evidence")).is_empty());
+    settle(r);
+    canon(r, &["changes", "get", SAVE]);
+
+    here(r, &["tasks", "done", "1", "--parent", SAVE]);
+    assert_eq!(
+        reads_under(&r.join(".canon/ledger/kind=finding/change=cart-tax")).files,
+        0
+    );
+    let flipped = std::fs::read_to_string(&tasks).unwrap();
+    assert!(
+        flipped.contains("2 evidence records (2 faithful); latest: second run"),
+        "{flipped}"
+    );
+}
+
 /// What `briefs get` and `briefs check` open whatever the change, and [`reads_under`] does not count: the policy,
 /// `canon.yaml`, and every change's `brief.md`, which `briefs get` reads for the warning about briefs in an old format
 /// (they are no records, and few).
@@ -246,8 +292,7 @@ fn subcommand(line: &str) -> &str {
 /// A warm read asks git for where the repository stands, its settings, its status and `HEAD`'s commit, and builds no tree.
 /// Counted by a `git` on the path that notes each call in `$CALLS` and runs the real one.
 #[cfg(unix)]
-#[test]
-fn a_warm_read_of_one_change_builds_no_tree() {
+fn builds_no_tree_once_warm(args: &[&str]) {
     use std::os::unix::fs::PermissionsExt as _;
 
     let dir = repo();
@@ -268,7 +313,7 @@ fn a_warm_read_of_one_change_builds_no_tree() {
                 .unwrap();
         }
     }
-    let first = canon(r, &["changes", "get", SAVE]);
+    let first = canon(r, args);
 
     let tools = TempDir::new().unwrap();
     let path = std::env::var_os("PATH").unwrap();
@@ -289,7 +334,8 @@ fn a_warm_read_of_one_change_builds_no_tree() {
     )
     .unwrap();
     let out = hermetic::canon()
-        .args(["changes", "get", SAVE, "--json"])
+        .args(args)
+        .arg("--json")
         .env("PATH", shimmed)
         .env("CALLS", &calls)
         .current_dir(r)
@@ -304,6 +350,18 @@ fn a_warm_read_of_one_change_builds_no_tree() {
         ["rev-parse", "config", "status", "rev-parse"],
         "{calls}"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_warm_read_of_one_change_builds_no_tree() {
+    builds_no_tree_once_warm(&["changes", "get", SAVE]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_warm_list_of_the_changes_builds_no_tree() {
+    builds_no_tree_once_warm(&["changes", "list"]);
 }
 
 /// With a commit named for the code, as a server names one, that commit's tree is kept like any other.
