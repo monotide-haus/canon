@@ -369,5 +369,5 @@ Feature: server host
   Scenario: A fetch that fails says so, and a name the settings lack stays unknown
     Given a server whose git host does not answer, on an empty volume
     When a call comes
-    Then it is answered with a retryable 503, reason RECORDS_FETCH_FAILED, and the server's log says why
+    Then it is answered with a retryable 503, reason RECORDS_FETCH_FAILED, and the server's look at the git host fails with the cause
     And a name that records.repositories does not have is REPOSITORY_NOT_FOUND
