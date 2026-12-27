@@ -106,14 +106,11 @@ impl EvidenceOutline {
                     && line.unwaived().is_some_and(|at| at < before)
             });
             in_ledger
-                || archive
-                    .values()
-                    .flat_map(|facts| &facts.named)
-                    .any(|line| {
-                        line.project.as_deref() == Some(project)
-                            && line.scenario.as_deref() == Some(scenario)
-                            && line.unwaived.is_some_and(|at| at < before)
-                    })
+                || archive.values().flat_map(|facts| &facts.named).any(|line| {
+                    line.project.as_deref() == Some(project)
+                        && line.scenario.as_deref() == Some(scenario)
+                        && line.unwaived.is_some_and(|at| at < before)
+                })
         })
     }
 }
@@ -215,7 +212,7 @@ impl GitTier {
     }
 
     /// The history a write asks about some tasks and scenarios: without an outline [`Self::evidence_with`] of `line`; with
-    /// one, the ledger's lines that `named` takes and the archive's lines that `line` takes, of the files that hold a line
+    /// one, the ledger's lines in force that `named` takes and the archive's lines that `line` takes, of the files that hold a line
     /// `named` takes. A record may be given twice.
     pub fn evidence_named(
         &self,
@@ -227,20 +224,22 @@ impl GitTier {
         };
         let mut found = Vec::new();
         let mut violations: Vec<EvidenceViolation> = Vec::new();
-        for (file, facts) in self.known(outline)? {
-            let wanted: Vec<&evidence_files::LineFacts> = facts
-                .lines()
-                .filter(|line| {
-                    let (task, scenario) = line.subjects();
-                    named(task, scenario)
-                })
-                .collect();
-            if wanted.is_empty() {
-                continue;
-            }
-            for loaded in self.evidence_lines(&file.relative, &wanted)? {
+        // of the ledger the lines in force, as a read of it gives: a superseded one it still holds counts for nothing
+        let known = self.known(outline)?;
+        let facts: Vec<&FileFacts> = known.iter().map(|(_, facts)| facts.as_ref()).collect();
+        let mut wanted = evidence_files::in_force_of(&facts)?.lines;
+        wanted.retain(|(_, line)| {
+            let (task, scenario) = line.subjects();
+            named(task, scenario)
+        });
+        wanted.sort_by_key(|(file, _)| *file);
+        for of_file in wanted.chunk_by(|a, b| a.0 == b.0) {
+            let relative = &known[of_file[0].0].0.relative;
+            let lines: Vec<&evidence_files::LineFacts> =
+                of_file.iter().map(|(_, line)| *line).collect();
+            for loaded in self.evidence_lines(relative, &lines)? {
                 match loaded {
-                    Ok(raw) => found.push((file.relative.clone(), Arc::new(raw))),
+                    Ok(raw) => found.push((relative.clone(), Arc::new(raw))),
                     Err(violation) => violations.push(violation),
                 }
             }

@@ -38,7 +38,7 @@ use serde::{Deserialize, Serialize};
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 6");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 7");
 
 /// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
 const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
@@ -120,6 +120,9 @@ struct Keys {
     /// The subjects a change lists.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     subjects: Vec<String>,
+    /// The scenarios a finding names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    scenarios: Vec<String>,
     /// A scenario's tombstone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     removed: bool,
@@ -199,6 +202,7 @@ impl Keys {
             subject: text("subject_id"),
             changes,
             subjects,
+            scenarios: list("scenario_ids"),
             removed: raw.0["removed"] == true,
         }
     }
@@ -522,7 +526,8 @@ struct Picks {
     reviewed: BTreeSet<String>,
     /// The subjects that list the change, or that it lists.
     subjects: BTreeSet<String>,
-    /// Other subjects of [`Self::changes`]: whether one of those shipped is read off their versions too.
+    /// Every subject that holds one of [`Self::changes`]: whether one of those shipped is read off their versions, and
+    /// their scenarios are what a blocker of the change can ask about.
     history: BTreeSet<String>,
 }
 
@@ -550,7 +555,7 @@ impl Picks {
             Start::Scenarios(ids) => {
                 self.scenarios
                     .extend(ids.iter().map(|id| id.as_str().to_string()));
-                // the changes a flow tag or a finding ties to one of them, and the subjects that own them
+                // the changes a flow tag or a finding that names one ties to them, and the subjects that own them
                 first.extend(
                     flows
                         .iter()
@@ -563,14 +568,16 @@ impl Picks {
                         .map(|(change, _)| change.clone()),
                 );
                 for (kind, keys) in records.clone() {
-                    if !among(keys.scenario.as_ref(), &self.scenarios) {
-                        continue;
-                    }
                     match kind {
-                        RecordKind::Scenario => {
+                        RecordKind::Scenario if among(keys.scenario.as_ref(), &self.scenarios) => {
                             self.subjects.extend(keys.subject.iter().cloned());
                         }
-                        RecordKind::Finding => first.extend(keys.change.iter().cloned()),
+                        // a blocker of any change that names one asks about it
+                        RecordKind::Finding
+                            if keys.scenarios.iter().any(|id| self.scenarios.contains(id)) =>
+                        {
+                            first.extend(keys.change.iter().cloned());
+                        }
                         _ => {}
                     }
                 }
@@ -601,6 +608,31 @@ impl Picks {
                     }
                     RecordKind::Scenario if among(keys.subject.as_ref(), &self.subjects) => {
                         self.scenarios.extend(keys.scenario.iter().cloned());
+                    }
+                    _ => {}
+                }
+            }
+            for (kind, keys) in records.clone() {
+                match kind {
+                    RecordKind::Subject
+                        if keys.changes.iter().any(|id| self.changes.contains(id)) =>
+                    {
+                        self.history.extend(keys.subject.iter().cloned());
+                    }
+                    RecordKind::Change if among(keys.change.as_ref(), &self.changes) => {
+                        self.history.extend(keys.subjects.iter().cloned());
+                    }
+                    _ => {}
+                }
+            }
+            // What a blocker of a picked change asks about spans every subject that holds the change, and what it names.
+            for (kind, keys) in records {
+                match kind {
+                    RecordKind::Scenario if among(keys.subject.as_ref(), &self.history) => {
+                        self.scenarios.extend(keys.scenario.iter().cloned());
+                    }
+                    RecordKind::Finding if among(keys.change.as_ref(), &self.changes) => {
+                        self.scenarios.extend(keys.scenarios.iter().cloned());
                     }
                     _ => {}
                 }
@@ -636,19 +668,6 @@ impl Picks {
                 .filter_map(|tag| tag.rsplit_once('.'))
                 .map(|(change, _)| change.to_string())
                 .collect();
-            for (kind, keys) in records {
-                match kind {
-                    RecordKind::Subject
-                        if keys.changes.iter().any(|id| self.changes.contains(id)) =>
-                    {
-                        self.history.extend(keys.subject.iter().cloned());
-                    }
-                    RecordKind::Change if among(keys.change.as_ref(), &self.changes) => {
-                        self.history.extend(keys.subjects.iter().cloned());
-                    }
-                    _ => {}
-                }
-            }
         }
     }
 
@@ -846,6 +865,11 @@ impl Scope {
 
     /// The scope, and whether its records were picked.
     fn read(repo: &Path, ledger: &Path, from: Start<'_>, of: Of) -> (Scope, bool) {
+        // what a test compares a picked read with; a release build does not look
+        #[cfg(debug_assertions)]
+        if std::env::var_os("CANON_TEST_WHOLE_READ").is_some() {
+            return (Scope::whole(ledger), false);
+        }
         let tier = GitTier::new(ledger);
         let mut index = Index::open(repo);
         let mut scope = Scope::whole(ledger);
