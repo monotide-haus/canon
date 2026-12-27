@@ -178,6 +178,8 @@ canon의 모든 명령은 명세 하나(`docs/cli/canon.cli.json`)에서 생성�
    외부 plan(`plans.sources`에 나열한 superpowers plan 문서)에서 온 change도
    `.canon/changes/<change>/brief.md`에 brief를 두며, 그 파일의
    `Source: <path>` 줄이 plan을 가리킵니다. canon은 plan을 고치지 않습니다.
+   저장소의 경로 하나만 적은 줄이 plan을 가리킵니다. 그 밖의 `Source:` 줄은 change가
+   어디서 왔는지 적은 것이고, 그 brief는 여느 brief처럼 읽힙니다.
    수정과 후속 작업은 승인된 change 안에 머뭅니다. 새 `canon changes create`는 새
    범위이므로 사람의 승인이 필요합니다.
 

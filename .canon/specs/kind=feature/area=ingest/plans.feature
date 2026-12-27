@@ -145,3 +145,46 @@ Feature: ingest plans
     Then the text outputs of ingest-plans and runs create name the progress store path, and the --json document of ingest-plans carries it as `progressStore`
     And ingest-records, which writes no progress record, names no progress store
     And subjects create, whose record is a ledger file, names no progress store, in its text or in its --json `meta`
+
+  # canon: {"schema":1,"at":"2026-12-27T17:21:47Z","actor":{"agent_id":"BriefReading","role":"planner"}}
+  @subject:ingest-pipelines
+  @case:happy
+  @flow:canon-0-69-brief-reading.F1
+  @ingest.plans.15
+  Scenario: A brief whose Source line is a sentence is ingested and adopted
+    Given a brief whose Source line is a sentence
+    When canon ingest-plans runs, then canon subjects adopt for its change
+    Then the change has a record, the brief is not named as left to an external plan and the adoption succeeds
+
+  # canon: {"schema":1,"at":"2026-12-27T17:21:48Z","actor":{"agent_id":"BriefReading","role":"planner"}}
+  @subject:ingest-pipelines
+  @case:happy
+  @flow:canon-0-69-brief-reading.F2
+  @ingest.plans.16
+  Scenario: A brief that points at a plan is left to it and named on every pass
+    Given a brief whose Source line is the path of a plan that is there
+    When canon ingest-plans runs twice, the second time over an unchanged source
+    Then neither pass records the change and both name the brief and the plan in leftToExternalPlans, as the text answer does
+    And the refused adoption names the plan and plans.sources, and once the plan folder is a source the change is imported and adopted
+
+  # canon: {"schema":1,"at":"2026-12-27T17:21:49Z","actor":{"agent_id":"BriefReading","role":"planner"}}
+  @subject:ingest-pipelines
+  @case:failure
+  @flow:canon-0-69-brief-reading.F2
+  @ingest.plans.17
+  Scenario: A pointer to a missing plan is named, and the refused adoption says how on
+    Given a brief whose Source line is the path of a .md file that is not there
+    When canon ingest-plans and then canon subjects adopt run
+    Then no change of canon's own is recorded and the brief is named with planExists false
+    And the adoption is refused naming the path, and after the Source line is written as a sentence the change is imported and adopted
+
+  # canon: {"schema":1,"at":"2026-12-27T17:21:50Z","actor":{"agent_id":"BriefReading","role":"planner"}}
+  @subject:ingest-pipelines
+  @case:failure
+  @flow:canon-0-69-brief-reading.F1
+  @ingest.plans.18
+  Scenario: An adoption before the import is refused with a step that works
+    Given a brief whose Source line is a sentence and that was not imported yet
+    When canon subjects adopt runs for its change
+    Then it is refused with CHANGE_NOT_FOUND naming canon ingest-plans
+    And after canon ingest-plans the adoption succeeds

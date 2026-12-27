@@ -996,7 +996,7 @@ pub(crate) fn adopt_change(
         return Err(crate::cli_error::refused("SUBJECT_NOT_FOUND", format!("subject `{}` does not exist (author it with `canon subjects create` first)", subject_id.as_str())).hint(atip::Hint::text("author the subject with `canon subjects create --id <id> --domain <domain> --title <title>`, or check the id against the subjects `canon status` lists, then run `canon subjects adopt` again")));
     };
     let Some(change) = change else {
-        return Err(crate::cli_error::refused("CHANGE_NOT_FOUND", format!("change `{}` does not exist{}", change_id.as_str(), crate::served::or(" (import it with `canon ingest-plans` first)", ""))).hint(atip::Hint::text(format!("{}check the id against the changes `canon status` lists, then run `canon subjects adopt` again", crate::served::or("import the change with `canon ingest-plans`, or ", "")))));
+        return Err(change_not_found(repo, change_id));
     };
     let adopted = if dry_run {
         preview_adoption(repo, change, subject)
@@ -1025,6 +1025,29 @@ pub(crate) fn adopt_change(
     // refused.
     let owners = change_owners(repo, &change).unwrap_or_else(|_| change.subject_ids.clone());
     Ok((subject, owners, wrote))
+}
+
+/// `CHANGE_NOT_FOUND` of an adoption, with the step that gets the change a record. `canon ingest-plans` leaves a pointer
+/// brief's change to its plan (0.69, #451), so for one the answer names the plan instead.
+fn change_not_found(repo: &Path, change_id: &ChangeId) -> CliError {
+    let id = change_id.as_str();
+    let changes = resolve_repo_root(repo).join(canon_model::paths::CHANGES_DIR);
+    let (message, hint) = match canon_ingest::plan_adapters::canon::left_brief(&changes, change_id) {
+        Some(left) => {
+            let nothing = if left.plan_exists { "" } else { ", where nothing is" };
+            let restore = if left.plan_exists { "" } else { "put the plan back or correct the path; " };
+            let steps = format!("{restore}list the folder of the plan under `plans.sources` in canon.yaml (the plan's change takes the id of its file name) and run `canon ingest-plans`; or, if this brief is the change itself, write its `Source:` line as a sentence, not a path alone, and run `canon ingest-plans`; then run `canon subjects adopt` again");
+            (
+                format!("change `{id}` does not exist: the `Source:` line of {} points at {}{nothing}, so the change is left to that external plan", left.brief, left.plan),
+                crate::served::or(&steps, "whoever runs the server imports the change from that plan; then run `canon subjects adopt` again").to_string(),
+            )
+        }
+        None => (
+            format!("change `{id}` does not exist{}", crate::served::or(" (import it with `canon ingest-plans` first)", "")),
+            format!("{}check the id against the changes `canon status` lists, then run `canon subjects adopt` again", crate::served::or("import the change with `canon ingest-plans`, or ", "")),
+        ),
+    };
+    crate::cli_error::refused("CHANGE_NOT_FOUND", message).hint(atip::Hint::text(hint))
 }
 
 /// Every subject `change` belongs to, joined from both sides (0.18 D4):

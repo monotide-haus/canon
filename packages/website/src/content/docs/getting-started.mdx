@@ -162,7 +162,9 @@ is attributed, and is fresh — never on a self-report. See
    short brief and no new scenarios. A change from an external plan (a
    superpowers plan document listed under `plans.sources`) gets its brief in
    `.canon/changes/<change>/brief.md` too, with a `Source: <path>` line
-   pointing at the plan; canon never edits the plan. Fixes and follow-ups
+   pointing at the plan; canon never edits the plan. Only a line that is one
+   path of the repository points at a plan; any other `Source:` line says where
+   the change comes from, and the brief is read like every brief. Fixes and follow-ups
    stay in the approved change; a new `canon changes create` is a new scope
    that needs the human's approval.
 

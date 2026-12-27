@@ -545,6 +545,9 @@ points at the external document and, once the human answers, the
 `Approved:` line that `canon briefs approve` writes. Canon never edits the external document. Such a
 pointer `brief.md` is not a change of its own: the native reader skips
 it, so the external source keeps the change, its summary and its tasks.
+Only a `Source:` line that is one path of the repository points
+(`canon skills get canon-plan-import`); with any other line the brief is
+canon's own change.
 
 **Done when:** `canon subjects get <id>` lists the new change in its
 `change_ids`, and `canon briefs get <slug>` names the next step on its

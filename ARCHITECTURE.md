@@ -143,7 +143,9 @@ A durable unit of work starts as a `Subject` (title, summary, domain,
 accountable role, status) and connects to `Change`, `Scenario`, and `Task`
 through typed join IDs. A task's declared scenario/dependency references are
 intent declarations; they are not an implicit scheduler. Imported plans remain
-plan state until a canonical lifecycle adopts them. Evidence:
+plan state until a canonical lifecycle adopts them. A brief under
+`.canon/changes/` stands for such a plan only when its `Source:` line is the
+plan's path; with any other line it is a change of canon's own. Evidence:
 [`canon-model/src/records.rs`](crates/canon-model/src/records.rs),
 [`.canon/specs/`](.canon/specs), and the `subject`/plan commands in `canon-cli`.
 

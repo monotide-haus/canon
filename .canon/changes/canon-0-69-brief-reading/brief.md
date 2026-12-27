@@ -19,7 +19,7 @@ Source: 이 저장소의 이슈 #451(F1, F2)과 #434(F3). 설계: [Every work ha
 | 설계의 문장(자리) | 이 브리프 | 다른 점과 까닭 |
 |---|---|---|
 | "Imported plans remain plan state until a canonical lifecycle adopts them." ([설계](ARCHITECTURE.md#1-every-work-has-intent)) | F1, F2. 저장소의 경로를 가리키는 브리프만 외부 계획의 것이고, 나머지는 canon의 변경이다 | 맞춘다. 지금은 Source 줄에 무엇이 적혔든 외부 계획의 것으로 보아, canon의 변경이 기록을 얻지 못한다 |
-| "A change from an external plan … gets its brief there too: a `brief.md` whose `Source: <path>` line points at the plan" ([안내](canon/skills/reference/canon-subject.md)) | F1, F2. 줄 전체가 경로 하나일 때만 그렇게 읽는다 | 안내의 모양을 그대로 따른다. 문장은 경로가 아니다 |
+| "A change from an external plan (a superpowers plan document) gets its brief there too: a `brief.md` whose `Source: <path>` line points at the plan" ([AGENTS.md](AGENTS.md), 1단계) | F1, F2. 줄 전체가 경로 하나일 때만 그렇게 읽는다 | 안내의 모양을 그대로 따른다. 문장은 경로가 아니다 |
 | "A key that is there replaces the built-in list of its kind" ([0.63.1](.canon/changes/canon-0-63-1-delegated-words/brief.md)) | F3. 기본 낱말만 바꾼다. 정책의 낱말은 지금처럼 글자가 있는 곳 어디서나 찾는다 | 바꾸지 않는다 |
 | "Telling from the text whether a line really deletes or contacts." ([0.63.1](.canon/changes/canon-0-63-1-delegated-words/brief.md), Out of scope) | F3. 뜻을 읽지 않고 낱말의 모양만 좁히고 넓힌다 | 바꾸지 않는다 |
 | "a risky effect MUST have the policy-required accountable approval" ([설계](ARCHITECTURE.md#4-every-risky-action-has-accountable-approval)) | F3. 낱말은 묻기만 하고 아무 승인도 거두지 않는다 | 바꾸지 않는다 |
@@ -47,7 +47,7 @@ Source: 이 저장소의 이슈 #451(F1, F2)과 #434(F3). 설계: [Every work ha
 
 ## Step detail
 
-User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, `Source:`, `plans.sources`, `leftToExternalPlans`, `planExists`, `CHANGE_NOT_FOUND`, `brief.deletion-word`, `brief.contact-word`, `briefs.risk_words`, `.canon/changes`, `.md`
+User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, `Source:`, `plans.sources`, `leftToExternalPlans`, `planExists`, `CHANGE_NOT_FOUND`, `brief.deletion-word`, `brief.contact-word`, `briefs.risk_words`, `.canon/changes`, `.md`, `canon status`, `canon gate check`, `danglingReferences`
 
 ### F1 문장인 Source 줄
 
@@ -55,6 +55,8 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 - 그 경로에 파일이나 폴더가 있으면 가리키는 브리프다.
 - 그 밖의 줄이 든 브리프는 여느 브리프처럼 읽는다. 문장, 이슈 번호, 주소, 저장소 밖의 경로가 그렇다. 문장 속의 링크와 문서의 한 절을 가리키는 링크도 그렇다.
 - 기록은 지금의 규칙으로 만든다. 있는 기록은 고쳐 쓰지 않고, 채택해 둔 subject는 이어받는다.
+- 이 저장소의 브리프 209건으로 재면, 문장인 Source 줄의 195건이 canon의 변경이 된다. 기록은 올린 뒤 첫 `canon ingest-plans`에서 생긴다. 있던 변경 기록 13건은 그대로이고, 경로를 가리키는 1건은 계속 계획에 맡긴다.
+- `gate check`의 답은 같다. `status`는 올리기만 해도 달라진다. `danglingReferences`가 2360건에서 966건으로 준다. 그 변경을 가리키던 finding(1395에서 289)과 subject(302에서 14)의 참조가 풀리기 때문이다. `ok`는 같다.
 
 ### F2 가리키는 브리프
 
@@ -64,20 +66,20 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 
 ### F3 낱말
 
-- 흔한 말의 모양은 이 저장소의 브리프에서 센 뒤에 넣는다. 드문 말은 넣는다.
+- 흔한 말의 모양은 이 저장소의 브리프에서 센 뒤에, 걸린 줄이 대부분 지움이나 연락인 것만 넣는다. 의심스러우면 뺀다. 예외는 removes 하나다. 이슈의 영어 재현 문장이 이 모양이라, 소음이 더 많아도 넣는다.
 - 동사는 이름꼴이나 어간만으로는 다른 말이 많이 걸리므로 동사 모양으로 넣는다. `제거`, `해지`, `전화`, `공지`, `끊`, `끝내`가 그렇다.
-- 다른 낱말의 일부가 되는 영어 몇은 낱말 하나로만 찾는다. `remove`, `sms`, `wipe`, `sign out`, `log out`, `end all`, `end every`와 그 활용이다. 뒤에 조사가 붙는 것은 괜찮다.
+- 다른 낱말의 일부가 되는 영어 몇은 낱말 하나로만 찾는다. `sms`, `wipe`, `sign out`, `log out`, `end all`, `end every`와 그 활용이다. 뒤에 조사가 붙는 것은 괜찮다.
 - 센 표는 아래와 같다. 줄 수는 그 낱말이 걸린 줄이고, 새 줄은 지금 목록이 묻지 않던 줄이다. 소음은 새 줄을 읽고 지움이나 연락과 무관하다고 본 줄이다.
 
 | 낱말 | 걸린 줄 | 새 줄 (새 브리프) | 소음 | 정한 것 |
 |---|---|---|---|---|
 | 제거 | 49 | 46 (0) | 약 29: 이름 표, 중복을 뺌, 복제를 뺌 | 동사 모양만. 새 줄 5, 소음 1 |
 | 없앤 | 44 | 38 (3) | 지난 일을 가리키는 말이 많음 | `없앤다`, `없앴`, `없앨`, `없앱`만. `없앤다` 새 줄 31(2), 코드 정리가 약 3분의 1 |
-| remov | 142 | 111 (21) | 파일·표 이름, removed spellings | 아래 네 모양만 |
+| remov | 142 | 111 (21) | 파일·표 이름, removed spellings | removes만 |
 | removes | 16 | 15 (6) | 약 11 | 넣음. 재현의 문장이 이 모양이다 |
-| remove | 15 | 12 (3) | 약 6 | 넣음, 낱말 하나로 |
-| removing | 13 | 12 (5) | 약 5 | 넣음 |
-| are removed, be removed | 1 | 1 (0) | 0 | 넣음 |
+| remove | 15 | 12 (3) | 약 7: 설정 줄, 면제, 핀 | 뺌 |
+| removing | 13 | 12 (5) | 약 8: 지움이 아닌 뺌 | 뺌 |
+| are removed, be removed | 1 | 1 (0) | 0, 한 줄뿐 | 뺌 |
 | is removed | 6 | 6 (5) | 약 5: "No test is removed" | 뺌 |
 | removed, removal | 107 | 78 | 대부분: 지난 일, 변경 이름 | 뺌 |
 | destruct | 29 | 26 (4) | 거의 전부: 명령의 분류 이름 | 뺌 |
@@ -87,18 +89,19 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 | 푸시 | 34 | 34 (7) | 전부: git 푸시 | 뺌 |
 | sms, slack | 0 | 0 | 없음 | 넣음 |
 | contact | 24 | 21 (3) | 전부: 연락 종류의 이름, 네트워크 | 뺌. `contact the user`, `contacts the user`만 |
-| 끊 | 16 | (있던 말) | 거의 전부: 끊긴 줄, 끊긴 연결 | 세션·로그인·접속·연결·접근을 끊는 모양만 |
+| 끊 | 16 | (있던 말) | 거의 전부: 끊긴 줄, 끊긴 연결 | 세션·로그인·접속·연결·접근·구독·계정을 끊는 모양만 |
 | 끝내 | 21 | (있던 말) | 거의 전부: 일을 끝냄 | 세션·로그인을 끝내는 모양만 |
 | 해지 | 24 | 20 (2) | 전부: 정해지다, 더해지다 | 해지를 하는 모양만 |
 | 공지 | 2 | 2 (1) | 2. 다른 저장소의 `인공지능`도 걸린다 | 공지를 하는 모양만 |
-| announc | 2 | 2 (1) | 2: 화면 낭독 | 드문 말이라 넣음 |
+| announc | 2 | 2 (1) | 2: 화면 낭독 | 뺌 |
 | messages the | 0 | 0 | "error messages the user sees"가 걸린다 | 뺌 |
 
 - 드문 지움의 말로 더 넣은 것: 지울, 지웠, 지움, 말소, 탈퇴, 철회.
 - 영어는 erasing, erasure, wiping, purging, revoc, truncate table을 넣었다. log out, logs out, logout, signs out도 넣었다.
 - 드문 연락의 말로 더 넣은 것: 통지, 통보, 초대, 전화를 거는 모양, 문자 메시지.
-- 영어는 unsubscrib, invit, remind, announc, text message, direct message를 넣었다.
-- 이 저장소의 브리프 208건에서 묻는 브리프는 ==**112건에서 125건**==이 된다. 새로 묻는 것이 16건이고, 더 묻지 않는 것이 3건이다. 새로 묻는 16건 가운데 14건이 지움인데, 읽어 보면 대부분 removes, removing, remove가 지움이 아닌 말로 쓰인 것이다. 재현의 영어 문장을 묻는 값이다.
+- 영어는 unsubscrib, invit, remind, text message, direct message를 넣었다.
+- `끊`만으로는 이제 묻지 않는다. 구독이나 계정을 끊는 말은 `구독을 끊`, `계정을 끊`으로 계속 묻는다. 그 밖의 것을 끊는다는 말("멤버십을 끊는다", "구독 끊기")은 묻지 않는다.
+- 셀 때의 이 저장소 브리프 208건에서 묻는 브리프는 ==**112건에서 118건**==이 된다. 새로 묻는 것이 9건이고, 더 묻지 않는 것이 3건이다. 새로 묻는 9건 가운데 8건이 지움이고, 그중 6건은 removes다. 재현의 영어 문장을 묻는 값이다.
 
 ## Acceptance
 
@@ -114,7 +117,8 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 - Assumption: 없는 경로 가운데 `.md`만 가리키는 것으로 본다. 외부 계획의 방언이 읽는 것이 `.md` 문서이고, 이슈 번호 같은 `소유자/이름#번호`는 빗금이 있어도 경로가 아니다.
 - Assumption: 문서의 경로 하나만 적은 Source 줄은 지금처럼 맡긴다. 이 저장소에서는 1건이고, 이제 이름이 답에 나온다.
 - Assumption: `review_holds: later-edits`에서 앞 판의 canon이 남긴 심사는 새 낱말로 센 문단을 적지 않았다. 그 뒤 같은 절을 고치면 새 낱말이 든 문단 때문에 새 심사를 한 번 물을 수 있다. `Approved:` 줄은 바뀌지 않는다. 심사 기록에 낱말의 판을 더하는 것은 기록의 모양을 바꾸는 일이라 하지 않는다.
-- Assumption: 영어 `removes`는 소음이 많아도 넣는다. 이슈의 재현 문장이 이 모양이다.
+- Assumption: 영어 `removes`는 소음이 많아도 넣는다. 이슈의 재현 문장이 이 모양이다. remove, removing, removed는 넣지 않아 "Users can remove a saved address" 같은 줄은 묻지 않는다.
+- Assumption: 화면 낭독의 announce와 섞이는 announc는, 이슈가 드문 말로 적었어도 넣지 않는다.
 
 ## Out of scope
 

@@ -852,8 +852,8 @@ fn brief_contract_11_restored_text_leaves_no_warning() {
     assert_stands(repo);
 }
 
-/// brief.contract.12: a brief with a `Source:` line points at an external plan, so its own `tasks.md` is no longer read
-/// and `--task` names no task before any brief is judged. Status, which needs no task, is asked.
+/// brief.contract.12: a `Source:` line added in a section is contract text, so the edit is said as a warning there. Status,
+/// which needs no task, is asked.
 #[test]
 fn brief_contract_12_a_source_line_added_in_a_section_is_contract_text() {
     let dir = approved_repo(&en_brief(""));

@@ -1165,3 +1165,140 @@ fn ingest_removal_15_a_source_with_no_readable_change_is_refused_and_writes_no_r
     });
     assert_eq!(plan_cursors, 0, "no plan cursor file exists");
 }
+
+// ── a brief's Source line (0.69, #451) ──
+
+/// `canon.yaml` with no plan source, and the subject `s`.
+fn repo_with_subject() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    write_canon_yaml(dir.path(), "storage:\n  mode: local\n  attachments: git\n");
+    let out = run_canon(
+        &[
+            "subjects", "create", "--id", "s", "--domain", "d", "--title", "S",
+        ],
+        dir.path(),
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    dir
+}
+
+/// A feature brief of `change` with the line `Source: <source>`.
+fn write_sourced_brief(repo: &Path, change: &str, source: &str) {
+    let dir = changes_root(repo).join(change);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("brief.md"),
+        format!("# Drafts\n\nSource: {source}\n\n## Intent\n\nKeep drafts.\n"),
+    )
+    .unwrap();
+}
+
+fn adopt(repo: &Path, change: &str) -> Output {
+    run_canon(
+        &["subjects", "adopt", "s", "--change", change, "--json"],
+        repo,
+    )
+}
+
+/// The `error` of an adoption refused with `CHANGE_NOT_FOUND`.
+fn refused_adoption(repo: &Path, change: &str) -> Value {
+    let out = adopt(repo, change);
+    assert_eq!(out.status.code(), Some(2), "{}", stdout(&out));
+    let body: Value = serde_json::from_str(&stdout(&out)).unwrap();
+    assert_eq!(body["error"]["code"], "CHANGE_NOT_FOUND", "{body}");
+    body["error"].clone()
+}
+
+/// ingest.plans.15: a `Source:` line that is a sentence leaves the brief canon's own: it is ingested and adopted.
+#[test]
+fn ingest_plans_15_a_brief_with_a_prose_source_line_is_ingested_and_adopted() {
+    let dir = repo_with_subject();
+    write_sourced_brief(dir.path(), "demo", "a note in our tracker");
+
+    let payload = ingest_json(dir.path(), &[]);
+    assert_eq!(payload["changesPersisted"], 1, "{payload}");
+    assert!(payload.get("leftToExternalPlans").is_none(), "{payload}");
+    let out = adopt(dir.path(), "demo");
+    assert!(out.status.success(), "{}", stdout(&out));
+}
+
+/// ingest.plans.16: a brief that points at a plan is left to it and named, on a pass that skips the unchanged source too, and
+/// the step the refused adoption names imports the change from the plan.
+#[test]
+fn ingest_plans_16_a_pointer_brief_is_left_to_its_plan_and_named() {
+    let dir = repo_with_subject();
+    write_plan_doc(
+        &dir.path().join("plans"),
+        "ext.md",
+        "External.",
+        &[("Task 1: Ext task", &["- [ ] step"])],
+    );
+    write_sourced_brief(dir.path(), "ext", "plans/ext.md");
+    let left = serde_json::json!([{
+        "change": "ext", "brief": ".canon/changes/ext/brief.md", "plan": "plans/ext.md", "planExists": true
+    }]);
+
+    for skipped in [false, true] {
+        let payload = ingest_json(dir.path(), &[]);
+        assert_eq!(
+            payload["sources"][0]["skippedUnchanged"], skipped,
+            "{payload}"
+        );
+        assert_eq!(payload["changesPersisted"], 0, "{payload}");
+        assert_eq!(payload["leftToExternalPlans"], left, "{payload}");
+    }
+    let text = stdout(&run_canon(&["ingest-plans"], dir.path()));
+    assert!(
+        text.contains(".canon/changes/ext/brief.md points at plans/ext.md"),
+        "{text}"
+    );
+
+    let error = refused_adoption(dir.path(), "ext");
+    assert!(error.to_string().contains("plans/ext.md"), "{error}");
+    assert!(error.to_string().contains("plans.sources"), "{error}");
+    write_canon_yaml(
+        dir.path(),
+        "storage:\n  mode: local\n  attachments: git\nplans:\n  sources:\n    - { dialect: superpowers, root: plans }\n",
+    );
+    ingest_json(dir.path(), &[]);
+    let out = adopt(dir.path(), "ext");
+    assert!(out.status.success(), "{}", stdout(&out));
+}
+
+/// ingest.plans.17: a pointer whose plan is not there does not become a change of its own and does not vanish: it is named
+/// as missing, and the refused adoption says how to get the change.
+#[test]
+fn ingest_plans_17_a_pointer_to_a_missing_plan_is_named_and_the_adoption_says_how_on() {
+    let dir = repo_with_subject();
+    write_sourced_brief(dir.path(), "demo", "plans/gone.md");
+
+    let payload = ingest_json(dir.path(), &[]);
+    assert_eq!(payload["changesPersisted"], 0, "{payload}");
+    assert_eq!(
+        payload["leftToExternalPlans"][0]["planExists"], false,
+        "{payload}"
+    );
+    let text = stdout(&run_canon(&["ingest-plans"], dir.path()));
+    assert!(text.contains("where nothing is"), "{text}");
+
+    let error = refused_adoption(dir.path(), "demo");
+    assert!(error.to_string().contains("plans/gone.md"), "{error}");
+    assert!(error.to_string().contains("as a sentence"), "{error}");
+    write_sourced_brief(dir.path(), "demo", "the plan we dropped, kept here");
+    ingest_json(dir.path(), &[]);
+    let out = adopt(dir.path(), "demo");
+    assert!(out.status.success(), "{}", stdout(&out));
+}
+
+/// ingest.plans.18: an adoption before the import is refused, and the step it names gets the change.
+#[test]
+fn ingest_plans_18_an_adoption_before_the_import_names_a_step_that_works() {
+    let dir = repo_with_subject();
+    write_sourced_brief(dir.path(), "demo", "a note in our tracker");
+
+    let error = refused_adoption(dir.path(), "demo");
+    assert!(error.to_string().contains("canon ingest-plans"), "{error}");
+    ingest_json(dir.path(), &[]);
+    let out = adopt(dir.path(), "demo");
+    assert!(out.status.success(), "{}", stdout(&out));
+}
