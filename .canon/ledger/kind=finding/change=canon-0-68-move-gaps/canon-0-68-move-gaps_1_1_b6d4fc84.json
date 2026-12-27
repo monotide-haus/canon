@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T07:11:22.810786577Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-move-gaps",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:2e91ca83b64317acde4bda4ce9827d85468de79bb14adc894e42bd986b3fdb10",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- ledger의 기록과 바이트가 같은데 이름이 내용과 맞지 않는 파일은 `migrate`와 `import`가 지우고, 다른 겹친 기록과 함께 센다.",
+    "prefix": " 쓰지 않는다.\n\n### F4 이름만 다른 똑같은 기록\n\n",
+    "suffix": "\n- ==**그 내용을 가진 것이 하나뿐인 기록은 지우지 "
+  },
+  "file_ref": ".canon/changes/canon-0-68-move-gaps/brief.md:68",
+  "introduced_by": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "kind": "finding",
+  "review_id": "01MAV5DPTH5QZ4MBJYMNAH034J",
+  "reviewed_sha": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "68-69: F4 removes a misnamed file that is byte-equal to a ledger record. Two equal files that are both misnamed are each equal to a ledger record and neither is the only one, so these lines allow both to go. Say that the equal record must lie under its right name, and that it stays.",
+  "worktree_dirty": false
+}
