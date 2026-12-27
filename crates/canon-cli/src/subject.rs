@@ -2156,7 +2156,9 @@ fn ship_gate_violations(gate_context: &GateContext, subject_id: &SubjectId) -> V
     }
 
     let verdicts = latest_verdicts(gate_context);
-    let mut violations = Vec::new();
+    // evidence of other steps than the scenario has now is no evidence of it (0.68)
+    let mut violations =
+        canon_gate::freshness::text_violations(gate_context, owned.iter().copied(), SHIP_PREFIX);
     for scenario in &owned {
         let sid = scenario.scenario_id.as_str().to_string();
         let entries: Vec<&LedgerEntry> = canon_gate::verdicts_of(verdicts, &sid)

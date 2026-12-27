@@ -239,6 +239,11 @@ own (a `Divergent` one passes only while a human's `canon divergences accept` ho
 so: `canon reviews scenario: wrote <path> (new) — written directly; nothing to
 promote`.
 
+Reviewing a scenario whose newest evidence is of other steps than it has now
+records the review and warns with `EVIDENCE_STALE` (0.68): the review does not
+clear that `stale-evidence`, only evidence of the new steps does, and a review
+recorded now stays current when that evidence has the same verdict and checks.
+
 `--rev` is the commit the review is about: any git revision, default
 `HEAD`. The review records the full sha and the `codeTree` of the code it
 saw (the tree with `.canon/`, the spec roots and `code.exclude` removed), and

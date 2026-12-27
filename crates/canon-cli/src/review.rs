@@ -585,6 +585,9 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         reviews.push((review, pinned));
     }
     reviews.extend(found.into_iter().filter_map(|(_, scenario)| scenario.copied()).map(|scenario| {
+        if canon_gate::freshness::evidence_of_other_steps(&gate_context, scenario).is_some() {
+            crate::warn_err!("EVIDENCE_STALE", "{cmd}: the newest evidence of {} is older than its text: it is of other steps than the scenario has now, so it is stale until evidence of these steps is recorded", scenario.scenario_id.as_str());
+        }
         let pins = current_pins(&gate_context, scenario);
         let mut review = Review::new(
             Envelope::current(RecordKind::Review, at, actor.clone())

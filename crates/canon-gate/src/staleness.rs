@@ -873,6 +873,12 @@ impl GateCheck for StalenessCheck {
             })
             .collect();
         violations.extend_from_slice(ctx.staleness_violations());
+        // Whatever `staleness:` says, evidence of other steps than the scenario has now is stale (0.68).
+        violations.extend(crate::freshness::text_violations(
+            ctx,
+            crate::spec_coverage::latest_scenarios(ctx),
+            "",
+        ));
         violations
     }
 }

@@ -2,6 +2,22 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.68.0 (unreleased)
+
+Evidence knows the text it was recorded for: a scenario whose steps changed has to be tested again before it ships (`canon-0-68-seen-before-shipping`, #439).
+
+### Before you upgrade
+
+- **Upgrade every checkout and every CI first.** An older canon records evidence without the new digest, which is not judged, and ignores the digest on a record it reads, so it passes what 0.68 refuses.
+- Records written before 0.68 have no digest and are judged as before. No scenario turns red by upgrading.
+- The first read after the upgrade rewrites the scenario index, which is not committed, to hold the digest of each scenario's steps.
+
+### Changed
+
+- An evidence record holds `steps_digest`, a digest of the steps of its scenario: the inherited `Background`, `Given`, `When`, `Then`, tables, doc strings and `Examples`. The title, description, tags, comments and layout are no part of it. With `--rev <commit>` it is taken from the text at that commit.
+- The newest verification evidence of a scenario with another digest than the text has now is `stale-evidence`, `reason` `steps_changed`: `canon gate check` fails on it, `subjects move --to shipped` refuses it and `--override-reason` does not waive it, and `canon status` names the `evidence add` to run. `staleness.mode` does not switch it off. Setting the text back makes it hold again.
+- `canon reviews scenario` on such a scenario records the review and warns with `EVIDENCE_STALE` that the evidence is older than the text.
+
 ## 0.67.0 (2026-12-29)
 
 canon says what became of the directives a team was given, from the works and items about them, counts a list of recommendations as built by evidence alone, and tells which milestones a work belongs to (`canon-0-67-directives`).
