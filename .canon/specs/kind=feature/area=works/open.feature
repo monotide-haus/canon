@@ -261,3 +261,23 @@ Feature: works open
     Given a work brought in from another tool
     When it is described
     Then no warning speaks of a search, its answers name no such row, and the list of works without one does not have it
+
+  # canon: {"schema":1,"at":"2026-12-27T12:15:43Z","actor":{"agent_id":"canon-roadmap-068","role":"implementer"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-68-unsearched-works.F3
+  @works.open.26
+  Scenario: The spellings of one issue are one item
+    Given a work on an issue, one recorded as `acme/shop#7` and one opened as `acme/shop#2382`
+    When others open a work on the same issue as `acme/shop:issues#<number>` or by its issue or pull request address
+    Then each is refused with `WORK_ANSWER_REQUIRED`, `works list` and `works search` find the work by any spelling and show `acme/shop:issues#<number>`
+
+  # canon: {"schema":1,"at":"2026-12-27T12:15:43Z","actor":{"agent_id":"canon-roadmap-068","role":"implementer"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-68-unsearched-works.F3
+  @works.open.27
+  Scenario: A work of no repository keeps the address of an issue
+    Given a server without code in its records repository
+    When a work of no repository is opened, described and closed with the address of an issue
+    Then its record keeps the address, a work on the same issue of the repository asks for an answer, and an item of a repository is still refused
