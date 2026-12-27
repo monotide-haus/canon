@@ -17,7 +17,8 @@ mod records;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use canon_store::git_tier::FileStamp;
+use canon_store::git_tier::{reads_under, FileStamp};
+use clap::Parser as _;
 use regex::Regex;
 use tempfile::TempDir;
 
@@ -86,7 +87,12 @@ fn commit(repo: &Path, content: &str) {
     git(repo, &["commit", "-q", "-m", content]);
 }
 
-fn add<'a>(scenario: &'a str, project: &'a str, reference: &'a str, actor: &'a str) -> Vec<&'a str> {
+fn add<'a>(
+    scenario: &'a str,
+    project: &'a str,
+    reference: &'a str,
+    actor: &'a str,
+) -> Vec<&'a str> {
     vec![
         "evidence",
         "add",
@@ -128,7 +134,12 @@ fn review<'a>(scenario: &'a str, project: &'a str, reviewer: &'a str) -> Vec<&'a
     ]
 }
 
-fn raise<'a>(change: &'a str, round: &'a str, seq: &'a str, scenario: Option<&'a str>) -> Vec<&'a str> {
+fn raise<'a>(
+    change: &'a str,
+    round: &'a str,
+    seq: &'a str,
+    scenario: Option<&'a str>,
+) -> Vec<&'a str> {
     let mut args = vec![
         "findings",
         "create",
@@ -183,10 +194,16 @@ fn copy_tree(from: &Path, to: &Path) {
     }
 }
 
-/// Every file of the records, the index aside.
+/// Every file of the records, the index and the progress store aside.
 fn record_files(repo: &Path) -> Vec<PathBuf> {
     let mut files = records::files_below(&repo.join(".canon"));
-    files.retain(|file| !file.starts_with(repo.join(".canon/index")));
+    let (index, store) = (repo.join(".canon/index"), repo.join(".canon/progress.db"));
+    files.retain(|file| {
+        !file.starts_with(&index)
+            && !file
+                .to_string_lossy()
+                .starts_with(&*store.to_string_lossy())
+    });
     files
 }
 
@@ -210,7 +227,10 @@ fn fixture() -> TempDir {
     git(r, &["config", "user.name", "t"]);
     git(r, &["config", "user.email", "t@example.com"]);
     commit(r, "first");
-    ok(r, &["init", "--no-harness", "--no-agents-md", "--no-policy"]);
+    ok(
+        r,
+        &["init", "--no-harness", "--no-agents-md", "--no-policy"],
+    );
     std::fs::write(r.join("canon.yaml"), YAML).unwrap();
     std::fs::create_dir_all(r.join("web/specs")).unwrap();
     for subject in ["s", "t", "u"] {
@@ -227,8 +247,16 @@ fn fixture() -> TempDir {
             ok(
                 r,
                 &[
-                    "features", "create", "--id", feature, "--title", feature, "--project",
-                    project, "--actor", "u",
+                    "features",
+                    "create",
+                    "--id",
+                    feature,
+                    "--title",
+                    feature,
+                    "--project",
+                    project,
+                    "--actor",
+                    "u",
                 ],
             );
         }
@@ -237,15 +265,33 @@ fn fixture() -> TempDir {
         ok(
             r,
             &[
-                "changes", "create", "--id", change, "--subject", subject, "--title", change,
-                "--actor", "author", "--session", "author",
+                "changes",
+                "create",
+                "--id",
+                change,
+                "--subject",
+                subject,
+                "--title",
+                change,
+                "--actor",
+                "author",
+                "--session",
+                "author",
             ],
         );
         let brief = if change == "e" { CHORE } else { BRIEF };
         std::fs::write(r.join(format!(".canon/changes/{change}/brief.md")), brief).unwrap();
         ok(
             r,
-            &["briefs", "approve", change, "--approver", "Ana", "--note", "Go"],
+            &[
+                "briefs",
+                "approve",
+                change,
+                "--approver",
+                "Ana",
+                "--note",
+                "Go",
+            ],
         );
     }
     ok(r, &["subjects", "adopt", "t", "--change", "a"]);
@@ -268,6 +314,37 @@ fn fixture() -> TempDir {
             ],
         );
     }
+    // one that no subject owns
+    ok(
+        r,
+        &[
+            "features",
+            "create",
+            "--id",
+            "misc.note",
+            "--title",
+            "note",
+            "--project",
+            "root",
+            "--actor",
+            "u",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "scenarios",
+            "create",
+            "--id",
+            "misc.note.01",
+            "--title",
+            "noted",
+            "--case",
+            "happy",
+            "--project",
+            "root",
+        ],
+    );
     std::fs::write(r.join(".canon/policy.yaml"), POLICY).unwrap();
     std::fs::write(r.join(".canon/changes/a/tasks.md"), "- [ ] 1 Do it\n").unwrap();
     for (scenario, project, _) in SCENARIOS {
@@ -285,7 +362,11 @@ fn fixture() -> TempDir {
     ok(r, &review("desk.till.01", "root", "rev-2"));
     let looked = records::files_below(&r.join(".canon/ledger/kind=review"))
         .into_iter()
-        .find(|file| std::fs::read_to_string(file).unwrap().contains("fixes_seen"))
+        .find(|file| {
+            std::fs::read_to_string(file)
+                .unwrap()
+                .contains("fixes_seen")
+        })
         .expect("the review is the look");
     let below = looked.strip_prefix(r.join(".canon/ledger")).unwrap();
     let archived = r.join(".canon/archive").join(below);
@@ -334,7 +415,10 @@ fn fixture() -> TempDir {
 fn masked(text: &str, repo: &Path) -> String {
     let mut text = text.replace(repo.to_str().unwrap(), "REPO");
     for (pattern, with) in [
-        (r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|\+00(:00)?)?", "TIME"),
+        (
+            r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|\+00(:00)?)?",
+            "TIME",
+        ),
         (r"\d{8}t\d{9}z(_[0-9a-f]{8})?", "STAMP"),
         (r"_[0-9a-f]{8}\.json", "_DIGEST.json"),
         (r"\b01[0-9A-HJKMNP-TV-Z]{24}\b", "ULID"),
@@ -421,6 +505,52 @@ fn same_as_a_whole_read(commands: &[Vec<&str>]) {
         }
     }
     assert!(differences.is_empty(), "{differences}");
+}
+
+/// A change `u` shares with `s` and that no fixed finding asks about widens nothing: a review of `s`'s scenario opens
+/// none of `u`'s reviews.
+#[test]
+fn a_shared_change_with_no_fixed_finding_widens_nothing() {
+    let dir = fixture();
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "g",
+            "--subject",
+            "s",
+            "--title",
+            "g",
+            "--actor",
+            "author",
+            "--session",
+            "author",
+        ],
+    );
+    ok(r, &["subjects", "adopt", "u", "--change", "g"]);
+    ok(r, &raise("g", "1", "1", None));
+    ok(r, &review("levy.vat.01", "root", "rev-9"));
+    settle(r);
+    // the index reads each new record once
+    assert_eq!(
+        run(r, false, &["changes", "get", "a", "--json"]).code,
+        Some(0)
+    );
+    let others = r.join(".canon/ledger/kind=review/area=levy");
+    assert!(!records::files_below(&others).is_empty());
+    let before = reads_under(&others).files;
+
+    let line = ["canon"]
+        .into_iter()
+        .chain(review("shop.cart.01", "root", "rev-1"))
+        .chain(["--repo", r.to_str().unwrap()]);
+    let _answer = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
+
+    assert_eq!(reads_under(&others).files, before);
+    assert!(!records::files_below(&r.join(".canon/ledger/kind=review/area=shop")).is_empty());
 }
 
 /// The blocker names another holder's scenario, so a review of `s`'s scenario is no look at its fix.
@@ -527,6 +657,11 @@ fn every_write_answers_and_leaves_what_a_whole_read_does() {
         add("shop.cart.09", "root", "of no scenario", "impl"),
         add("web.page.01", "web", "again", "impl"),
         of_a_task,
+        vec!["tasks", "done", "1", "--parent", "a", "--json"],
+        add("misc.note.01", "root", "of no subject", "impl"),
+        review("misc.note.01", "root", "rev-1"),
+        add("none.such.01", "root", "of nothing", "impl"),
+        review("none.such.01", "root", "rev-1"),
         attest("first audit"),
         batch("impl"),
         batch("rev-2"),

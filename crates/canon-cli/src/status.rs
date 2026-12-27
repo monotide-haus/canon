@@ -966,7 +966,17 @@ pub fn resolve_for_next(repo: &Path, scope: &Scope) -> StatusReport {
             .and_then(|ids| crate::record_scope::Scope::of_scenarios(repo, &ledger(), &ids)),
         _ => None,
     };
-    resolve_with(repo, true, false, Some(scope), picked)
+    let narrowed = picked.is_some() && matches!(scope, Scope::Scenarios(_));
+    let report = resolve_with(repo, true, false, Some(scope), picked);
+    // No scenario asked about has an owner: the steps of every subject are kept, and those take every record.
+    if narrowed
+        && scope
+            .subjects(&report.change_subjects, &report.scenario_owner)
+            .is_none()
+    {
+        return resolve_with(repo, true, false, Some(scope), None);
+    }
+    report
 }
 
 /// The report of `canon status` itself: it also checks the references of findings, evidence and subjects against the

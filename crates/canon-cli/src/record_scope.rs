@@ -38,7 +38,7 @@ use serde::{Deserialize, Serialize};
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 7");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 8");
 
 /// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
 const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
@@ -123,6 +123,9 @@ struct Keys {
     /// The scenarios a finding names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     scenarios: Vec<String>,
+    /// A finding that was closed `fixed`: one a look at the fix can be asked of.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    first_fixed: bool,
     /// A scenario's tombstone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     removed: bool,
@@ -203,6 +206,7 @@ impl Keys {
             changes,
             subjects,
             scenarios: list("scenario_ids"),
+            first_fixed: !raw.0["first_fixed"].is_null(),
             removed: raw.0["removed"] == true,
         }
     }
@@ -526,8 +530,7 @@ struct Picks {
     reviewed: BTreeSet<String>,
     /// The subjects that list the change, or that it lists.
     subjects: BTreeSet<String>,
-    /// Every subject that holds one of [`Self::changes`]: whether one of those shipped is read off their versions, and
-    /// their scenarios are what a blocker of the change can ask about.
+    /// Every subject that holds one of [`Self::changes`]: whether one of those shipped is read off their versions.
     history: BTreeSet<String>,
 }
 
@@ -572,9 +575,10 @@ impl Picks {
                         RecordKind::Scenario if among(keys.scenario.as_ref(), &self.scenarios) => {
                             self.subjects.extend(keys.subject.iter().cloned());
                         }
-                        // a blocker of any change that names one asks about it
+                        // a fixed blocker of any change that names one can ask for a look at it
                         RecordKind::Finding
-                            if keys.scenarios.iter().any(|id| self.scenarios.contains(id)) =>
+                            if keys.first_fixed
+                                && keys.scenarios.iter().any(|id| self.scenarios.contains(id)) =>
                         {
                             first.extend(keys.change.iter().cloned());
                         }
@@ -625,18 +629,7 @@ impl Picks {
                     _ => {}
                 }
             }
-            // What a blocker of a picked change asks about spans every subject that holds the change, and what it names.
-            for (kind, keys) in records {
-                match kind {
-                    RecordKind::Scenario if among(keys.subject.as_ref(), &self.history) => {
-                        self.scenarios.extend(keys.scenario.iter().cloned());
-                    }
-                    RecordKind::Finding if among(keys.change.as_ref(), &self.changes) => {
-                        self.scenarios.extend(keys.scenarios.iter().cloned());
-                    }
-                    _ => {}
-                }
-            }
+            self.widen_to_looks(records);
         }
         self.tagged = self
             .changes
@@ -668,6 +661,53 @@ impl Picks {
                 .filter_map(|tag| tag.rsplit_once('.'))
                 .map(|(change, _)| change.to_string())
                 .collect();
+        }
+    }
+
+    /// What a fixed finding of a picked change can ask a look about spans every subject that holds the change, and what
+    /// the finding names; no other shared change widens what is picked.
+    fn widen_to_looks<'k>(
+        &mut self,
+        records: impl Iterator<Item = (RecordKind, &'k Keys)> + Clone,
+    ) {
+        let mut asked: BTreeSet<&str> = BTreeSet::new();
+        for (kind, keys) in records.clone() {
+            if kind == RecordKind::Finding
+                && keys.first_fixed
+                && among(keys.change.as_ref(), &self.changes)
+            {
+                asked.extend(keys.change.as_deref());
+                self.scenarios.extend(keys.scenarios.iter().cloned());
+            }
+        }
+        if asked.is_empty() {
+            return;
+        }
+        let mut holders: BTreeSet<&str> = BTreeSet::new();
+        for (kind, keys) in records.clone() {
+            match kind {
+                RecordKind::Subject
+                    if keys.changes.iter().any(|id| asked.contains(id.as_str())) =>
+                {
+                    holders.extend(keys.subject.as_deref());
+                }
+                RecordKind::Change
+                    if keys.change.as_deref().is_some_and(|id| asked.contains(id)) =>
+                {
+                    holders.extend(keys.subjects.iter().map(String::as_str));
+                }
+                _ => {}
+            }
+        }
+        for (kind, keys) in records {
+            if kind == RecordKind::Scenario
+                && keys
+                    .subject
+                    .as_deref()
+                    .is_some_and(|subject| holders.contains(subject))
+            {
+                self.scenarios.extend(keys.scenario.iter().cloned());
+            }
         }
     }
 
