@@ -2473,7 +2473,10 @@ fn works_open_24_a_fix_opened_without_a_search_record_says_so() {
 fn works_list_02_a_list_picks_the_works_opened_without_a_search_record() {
     let shop = shop();
     let silent = shop.opened("ada", &["design#login"]);
-    let recorded = shop.opened("bo", &["design#payment", "--closest", "code=src/session.rs"]);
+    let recorded = shop.opened(
+        "bo",
+        &["design#payment", "--closest", "code=src/session.rs"],
+    );
     // a record of an earlier canon, which kept what it was given: here nothing
     shop.record(
         "earlier",
