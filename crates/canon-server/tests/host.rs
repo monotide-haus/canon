@@ -931,7 +931,11 @@ fn server_host_16_a_commit_pushed_by_hand_is_taken_when_it_holds_records() {
     let (kept, records) = (server.tip(), server.records());
     // settings that name a place outside the repository come in no other way either, and no link does
     let bare = world.bare.display().to_string();
-    for (name, edit) in [("settings", outside as fn(&Path)), ("link", linked)] {
+    for (name, edit) in [
+        ("settings", outside as fn(&Path)),
+        ("link", linked),
+        ("profile", profiled),
+    ] {
         let clone = world.fixture.scratch(name);
         git(&clone, &["clone", "-q", &bare, "."]);
         edit(&clone);
@@ -970,6 +974,13 @@ fn server_host_16_a_commit_pushed_by_hand_is_taken_when_it_holds_records() {
 /// Put a link that leads out of `folder` among its records.
 fn linked(folder: &Path) {
     std::os::unix::fs::symlink("/other", folder.join(".canon/learn")).unwrap();
+}
+
+/// Put a profile into `folder` whose vocabulary is outside it, and which canon reads though a key stands twice in a
+/// field it does not know.
+fn profiled(folder: &Path) {
+    let text = "vocabDir: ../vocab\ndefaultProfile: default\nx: {a: 1, a: 2}\n";
+    fs::write(folder.join("canon.project.yaml"), text).unwrap();
 }
 
 /// Make the settings in `folder` name a place outside it.

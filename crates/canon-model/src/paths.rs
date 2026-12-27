@@ -14,13 +14,59 @@
 //! is a bug (the pre-`.canon` layout drifted exactly that way, with
 //! `canon/ledger` duplicated across crates).
 
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 /// Whether a part of `path` is git's own folder, in any case of its letters.
 pub fn names_git_folder(path: impl AsRef<Path>) -> bool {
     path.as_ref()
         .components()
         .any(|part| part.as_os_str().eq_ignore_ascii_case(".git"))
+}
+
+/// The variable a canon server sets on every run of canon.
+pub const SERVED_ENV: &str = "CANON_SERVED";
+
+/// Whether `value`, a path relative to the folder `repo`, is refused as a place of a served run: outside the folder or in
+/// git's own, links followed as far as it exists. A link that leads to nothing is refused too.
+#[must_use]
+pub fn leads_out(repo: &Path, value: impl AsRef<Path>) -> bool {
+    let Ok(repo) = repo.canonicalize() else {
+        return true;
+    };
+    let mut at = repo.clone();
+    for part in value.as_ref().components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                at.pop();
+            }
+            Component::RootDir | Component::Prefix(_) => at = PathBuf::from(part.as_os_str()),
+            Component::Normal(name) => {
+                at.push(name);
+                if at.symlink_metadata().is_ok_and(|meta| meta.is_symlink()) {
+                    // a link that leads nowhere is refused
+                    let Ok(followed) = at.canonicalize() else {
+                        return true;
+                    };
+                    at = followed;
+                }
+            }
+        }
+    }
+    at.strip_prefix(&repo).map_or(true, names_git_folder)
+}
+
+/// Whether `value` names a place below the folder `dir`: plain names alone (`./` aside), and still inside it, and in no
+/// folder of git's, when links are followed.
+#[must_use]
+pub fn names_below(dir: &Path, value: &str) -> bool {
+    let mut parts = Path::new(value)
+        .components()
+        .filter(|part| *part != Component::CurDir)
+        .peekable();
+    parts.peek().is_some()
+        && parts.all(|part| matches!(part, Component::Normal(_)))
+        && !leads_out(dir, value)
 }
 
 /// The settings of `canon.yaml` that name a place canon reads or writes: each setting's key, and the path it names.
@@ -100,8 +146,11 @@ pub const LEARN_GITIGNORE: &str = ".canon/learn/";
 /// `learn.demotion.strategies_root`.
 pub const STRATEGIES_DIR: &str = ".canon/strategies";
 
-/// Typed-vocabulary plugin root (authored). Overridable via
-/// `canon.project.yaml`'s `vocabDir`.
+/// The profile that says which vocabulary plugins are active, at the repository's root. A server keeps it beside
+/// `canon.yaml`.
+pub const PROJECT_FILE: &str = "canon.project.yaml";
+
+/// Typed-vocabulary plugin root (authored). Overridable via the `vocabDir` of [`PROJECT_FILE`].
 pub const VOCAB_DIR: &str = ".canon/vocab/";
 
 /// Ledger-overlay plugin root (authored).

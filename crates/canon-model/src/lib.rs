@@ -34,6 +34,7 @@ pub mod kind_registry;
 pub mod layout;
 pub mod path_glob;
 pub mod paths;
+pub mod project;
 pub mod provenance;
 pub mod records;
 pub mod schema_export;

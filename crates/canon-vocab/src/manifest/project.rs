@@ -11,12 +11,13 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use canon_model::paths;
+use canon_model::project::RawProject;
 
 use crate::manifest::resolve::{ActivationMap, Profile, ProfileGraph};
 use crate::manifest::types::Literal;
 
-pub const PROJECT_YAML_RELATIVE_PATH: &str = "canon.project.yaml";
+pub const PROJECT_YAML_RELATIVE_PATH: &str = canon_model::paths::PROJECT_FILE;
 const DEFAULT_VOCAB_DIR: &str = canon_model::paths::VOCAB_DIR;
 
 #[derive(Clone, Debug)]
@@ -25,24 +26,6 @@ pub struct ProjectConfig {
     /// Resolved vocab dir (`project_dir.join(vocabDir)`; defaults to
     /// `project_dir/.canon/vocab/`).
     pub vocab_dir: PathBuf,
-}
-
-#[derive(Debug, Deserialize)]
-struct RawProject {
-    #[serde(rename = "vocabDir")]
-    vocab_dir: Option<String>,
-    #[serde(rename = "defaultProfile")]
-    default_profile: String,
-    #[serde(default)]
-    profiles: BTreeMap<String, RawProfile>,
-}
-
-#[derive(Debug, Deserialize)]
-struct RawProfile {
-    #[serde(default)]
-    extends: Option<String>,
-    #[serde(default)]
-    plugins: BTreeMap<String, serde_yaml::Value>,
 }
 
 fn plugin_options(value: &serde_yaml::Value) -> BTreeMap<String, Literal> {
@@ -67,6 +50,8 @@ pub enum ProjectConfigError {
         #[source]
         source: serde_yaml::Error,
     },
+    #[error("invalid {}: `vocabDir: {dir}` is not a folder inside the repository", path.display())]
+    Outside { path: PathBuf, dir: String },
 }
 
 /// Read `<project_dir>/canon.project.yaml` into a [`ProjectConfig`].
@@ -80,8 +65,19 @@ pub fn load_project(project_dir: &Path) -> Result<Option<ProjectConfig>, Project
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(source) => return Err(ProjectConfigError::Read { path, source }),
     };
-    let raw: RawProject = serde_yaml::from_str(&text)
-        .map_err(|source| ProjectConfigError::Invalid { path, source })?;
+    let raw = RawProject::parse(&text).map_err(|source| ProjectConfigError::Invalid {
+        path: path.clone(),
+        source,
+    })?;
+    // A server reads nothing outside the repository's folder, however the profile came to stand there.
+    if let Some(dir) = &raw.vocab_dir {
+        if std::env::var_os(paths::SERVED_ENV).is_some() && !paths::names_below(project_dir, dir) {
+            return Err(ProjectConfigError::Outside {
+                path,
+                dir: dir.clone(),
+            });
+        }
+    }
 
     let mut profiles = BTreeMap::new();
     for (name, rp) in raw.profiles {

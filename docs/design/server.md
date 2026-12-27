@@ -121,7 +121,7 @@ Secrets are files. Git gets them from a credential helper. They are never in an 
 
 ## Texts and files {#server-texts}
 
-`texts.put` saves a brief, a feature file, a workflow definition or a settings file (`canon.yaml`, the policy, the scale) whole, with the `sha256` of the text that was read, or `none` for a new one.
+`texts.put` saves a brief, a feature file, a workflow definition or a settings file (`canon.yaml`, the policy, the scale, `canon.project.yaml`) whole, with the `sha256` of the text that was read, or `none` for a new one.
 
 - If the text has moved, the answer is 409 with the current hash, writer and time, and nothing is saved. An `If-Match` header was rejected: atip does not carry it, and its weak entity tags do not qualify for it.
 - A text that does not pass canon's own check is taken back. A published workflow version cannot change. A brief with blockers is saved and says so: it is a draft, and its approval refuses them.
@@ -202,7 +202,7 @@ The server and the repository come from `--server` and `--repository`, else from
 
 ## Moving in and out {#server-moving}
 
-`canon-server import` takes the settings and records of one commit and the commits those records name, and compares the hash of every file. It refuses a repository the server already has. From the old remote mode it takes the records of the git host (`--records`), and refuses while a branch there holds records that never landed, unless each such branch is given up by name (`--leave`). `canon-server export` gives the folder back for local mode. Records in the layout of an earlier canon are moved before the first commit. For a repository the server has, `canon-server migrate` does that in one commit, and until then its calls are refused; moving them at the server's start was rejected, since a start would then write to every repository.
+`canon-server import` takes the settings and records of one commit and the commits those records name, and compares the hash of every file. `canon.project.yaml` and the vocabulary folder it names are settings like `canon.yaml`: without them a server would take values the repository refuses. The team's plan folders are its own documents, which a copy would only freeze, so the import names them and leaves them. It refuses a repository the server already has. From the old remote mode it takes the records of the git host (`--records`), and refuses while a branch there holds records that never landed, unless each such branch is given up by name (`--leave`). `canon-server export` gives the folder back for local mode. Records in the layout of an earlier canon are moved before the first commit. For a repository the server has, `canon-server migrate` does that in one commit, and until then its calls are refused; moving them at the server's start was rejected, since a start would then write to every repository.
 
 **A repository without code** (`code: none` in the settings) holds records alone, such as the works of repositories the server does not have. `canon-server create` makes it. One commit of the server's, with a `canon.yaml` and nothing else, stands where other repositories have their code, so nothing that asks for the code needs a second way. A command that names a commit is told that there is no code.
 

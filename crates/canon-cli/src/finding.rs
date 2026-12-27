@@ -2445,7 +2445,7 @@ fn resolve_file_quote(
         })?
     } else if rev_arg == crate::git_rev::DEFAULT_REV {
         // the commit has no such file: what is left on a server is a record
-        if crate::served::served() && crate::served::leads_out(repo, rel_path) {
+        if crate::served::served() && canon_model::paths::leads_out(repo, rel_path) {
             return Err(unreadable(format!(
                 "--file-ref `{raw}` is not a place inside the repository"
             )));

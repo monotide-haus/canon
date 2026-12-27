@@ -1,6 +1,7 @@
 //! Where the records live: one git folder per repository, `<data>/repos/<owner>/<name>/`.
 //!
-//! - The folder holds the server's `canon.yaml` and `.canon/` (and spec or workflow folders outside it). `.git` holds the
+//! - The folder holds the server's `canon.yaml`, `.canon/`, `canon.project.yaml` when the repository has one (and the spec,
+//!   workflow or vocabulary folders they name outside `.canon/`). `.git` holds the
 //!   product's commits. No product file is checked out, so **everything in the folder is a record** unless [`LEFT_OUT`]
 //!   names it.
 //! - The records' own history is [`RECORDS_REF`], one commit per write, on top of the product commit the records came with.
@@ -24,6 +25,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
+use canon_model::project::named_vocab_dir;
 use parking_lot::{FairMutex, RwLock};
 use serde_json::json;
 
@@ -694,8 +696,7 @@ fn place(folder: &Path, files: &[Placed]) -> Result<Placement, StoreError> {
     if files.is_empty() {
         return Ok(placement);
     }
-    let settings = folder.join(CANON_YAML);
-    let roots = record_places(&at("read", &settings, fs::read_to_string(&settings))?)?;
+    let roots = folder_places(folder)?.ok_or_else(|| unavailable("there is no canon.yaml"))?;
     for file in files {
         let invalid = |problem: &str| StoreError::Invalid {
             what: file.path.clone(),
@@ -751,13 +752,37 @@ pub(crate) fn inside(path: &str) -> Option<PathBuf> {
     (plain && !clean.as_os_str().is_empty() && !paths::names_git_folder(&clean)).then_some(clean)
 }
 
-/// Where the settings `canon_yaml` keep records: `canon.yaml`, `.canon`, and each spec root, the workflow folder and the
-/// scale file that is outside `.canon`.
-pub(crate) fn record_places(canon_yaml: &str) -> Result<Vec<String>, StoreError> {
+/// [`record_places`] of the settings and the profile that are in `folder`; `None` when it has no `canon.yaml`.
+fn folder_places(folder: &Path) -> Result<Option<Vec<String>>, StoreError> {
+    let read = |name: &str| {
+        let path = folder.join(name);
+        match fs::read_to_string(&path) {
+            Ok(text) => Ok(Some(text)),
+            Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(cause) => at("read", &path, Err(cause)),
+        }
+    };
+    let Some(settings) = read(CANON_YAML)? else {
+        return Ok(None);
+    };
+    record_places(&settings, read(paths::PROJECT_FILE)?.as_deref()).map(Some)
+}
+
+/// Where the settings `canon_yaml` and the profile `project` (the text of `canon.project.yaml`, when there is one) keep
+/// records: the two files, `.canon`, and each spec root, the workflow folder, the scale file and the vocabulary folder that
+/// is outside `.canon`.
+pub(crate) fn record_places(
+    canon_yaml: &str,
+    project: Option<&str>,
+) -> Result<Vec<String>, StoreError> {
     let invalid = |what: String, problem: String| StoreError::Invalid { what, problem };
     let settings: serde_yaml::Value = serde_yaml::from_str(canon_yaml)
         .map_err(|cause| invalid(CANON_YAML.to_string(), format!("is not YAML: {cause}")))?;
-    let mut places = vec![CANON_YAML.to_string(), paths::CANON_DIR.to_string()];
+    let mut places = vec![
+        CANON_YAML.to_string(),
+        paths::CANON_DIR.to_string(),
+        paths::PROJECT_FILE.to_string(),
+    ];
     for (setting, value) in paths::named_places(&settings) {
         let Some(clean) = inside(value) else {
             return Err(invalid(
@@ -771,6 +796,18 @@ pub(crate) fn record_places(canon_yaml: &str) -> Result<Vec<String>, StoreError>
             "specs.roots[].root" | "workflows.root" | "workflows.scale"
         );
         if kept && !clean.starts_with(paths::CANON_DIR) {
+            places.push(clean.to_string_lossy().into_owned());
+        }
+    }
+    // a profile that does not read is canon's to say, as in local mode, and its folder is the usual one
+    if let Some(value) = project.and_then(named_vocab_dir) {
+        let Some(clean) = inside(&value) else {
+            return Err(invalid(
+                format!("{} `vocabDir`", paths::PROJECT_FILE),
+                format!("names `{value}`, which is not a folder inside the repository"),
+            ));
+        };
+        if !clean.starts_with(paths::CANON_DIR) {
             places.push(clean.to_string_lossy().into_owned());
         }
     }
@@ -946,12 +983,7 @@ fn commit_of_folder(
     note: &Note<'_>,
 ) -> Result<Option<String>, StoreError> {
     // no commit takes settings that name a place outside the folder, however they came to stand there
-    let settings = folder.join(CANON_YAML);
-    match fs::read_to_string(&settings) {
-        Ok(text) => drop(record_places(&text)?),
-        Err(cause) if cause.kind() == io::ErrorKind::NotFound => {}
-        Err(cause) => return at("read", &settings, Err(cause)),
-    }
+    folder_places(folder)?;
     let tree = folder_tree(folder)?;
     let named = |what: &str| Git::new(folder, ["rev-parse", &format!("{base}^{{{what}}}")]).text();
     if tree == named("tree")? {
@@ -1334,12 +1366,12 @@ mod tests {
     fn a_root_outside_the_repository_is_refused_and_one_inside_canon_needs_no_place_of_its_own() {
         let yaml = |root: &str| format!("specs:\n  roots:\n    - {{id: a, root: {root}}}\n");
         assert_eq!(
-            record_places(&yaml("./specs/web")).unwrap(),
-            ["canon.yaml", ".canon", "specs/web"]
+            record_places(&yaml("./specs/web"), None).unwrap(),
+            ["canon.yaml", ".canon", "canon.project.yaml", "specs/web"]
         );
         assert_eq!(
-            record_places(&yaml(".canon/specs")).unwrap(),
-            ["canon.yaml", ".canon"]
+            record_places(&yaml(".canon/specs"), None).unwrap(),
+            ["canon.yaml", ".canon", "canon.project.yaml"]
         );
         for outside in [
             "specs: {roots: [{id: a, former_roots: [../specs]}]}\n",
@@ -1351,14 +1383,17 @@ mod tests {
             "briefs: {require_refs: {modules: {map: ../map.md#modules}}}\n",
         ] {
             assert!(
-                matches!(record_places(outside), Err(StoreError::Invalid { .. })),
+                matches!(
+                    record_places(outside, None),
+                    Err(StoreError::Invalid { .. })
+                ),
                 "{outside}"
             );
         }
         for outside in ["../specs", "/specs", ".", ".git/x"] {
             assert!(
                 matches!(
-                    record_places(&yaml(outside)),
+                    record_places(&yaml(outside), None),
                     Err(StoreError::Invalid { .. })
                 ),
                 "{outside}"

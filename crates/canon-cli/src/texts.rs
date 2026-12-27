@@ -158,7 +158,9 @@ impl Layout {
     }
 
     fn kind(&self, path: &str) -> Option<TextKind> {
-        if path == CANON_YAML || path == POLICY_YAML || self.scale.as_deref() == Some(path) {
+        if [CANON_YAML, POLICY_YAML, paths::PROJECT_FILE].contains(&path)
+            || self.scale.as_deref() == Some(path)
+        {
             return Some(TextKind::Settings);
         }
         if brief_change(path).is_some() {
@@ -190,7 +192,7 @@ impl Layout {
     /// Every text there is, by its path.
     fn texts(&self, repo: &Path) -> BTreeMap<String, TextKind> {
         let mut found = BTreeSet::new();
-        found.extend([CANON_YAML.to_string(), POLICY_YAML.to_string()]);
+        found.extend([CANON_YAML, POLICY_YAML, paths::PROJECT_FILE].map(str::to_string));
         found.extend(self.scale.clone());
         if let Ok(entries) = std::fs::read_dir(repo.join(paths::CHANGES_DIR)) {
             found.extend(
@@ -473,6 +475,13 @@ fn problems(
                 found.insert(e.message().to_string());
             }
         }
+        // the loader says what it does not take, on a server a folder outside the repository's too
+        TextKind::Settings if path == paths::PROJECT_FILE => found.extend(
+            canon_vocab::resolve_snapshot(repo, None)
+                .1
+                .into_iter()
+                .map(|diagnostic| format!("{}: {}", diagnostic.code, diagnostic.message)),
+        ),
         TextKind::Workflow | TextKind::Settings => {
             match crate::workflow::define::Definitions::load(repo) {
                 Ok(definitions) => {

@@ -1592,6 +1592,26 @@ fn server_front_08_no_call_reads_or_places_a_file_of_the_server() {
             "{input}"
         );
     }
+    // the profile is a setting like canon.yaml, whatever the case of its letters
+    for name in ["canon.project.yaml", "Canon.Project.yaml"] {
+        let answered = server.request(
+            "POST",
+            "evidence/add",
+            &evidence(name),
+            IMPLEMENTER,
+            Form::Envelope,
+            Some("placed"),
+            &[(sha256.as_str(), name)],
+        );
+        assert_eq!(
+            (answered.code(), &answered.json()["error"]["message"]),
+            (
+                (422, "INPUT_INVALID".to_string()),
+                &json!("a file cannot be placed there")
+            ),
+            "{name}"
+        );
+    }
     assert_eq!(moved.state(), kept);
 
     // a test file is one of the code: no path to a file of the server's folder is taken, not through a link either
