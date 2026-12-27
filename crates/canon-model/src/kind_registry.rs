@@ -73,7 +73,7 @@ pub struct KindRegistry {
     pub kinds: Vec<KindRegistryEntry>,
 }
 
-/// Decision reference behind the last incompatible change of every closed kind: 0.67 added the kind `directive_event`, and with it
+/// Decision reference behind the last incompatible change of every closed kind: 0.68 added the kind `directive_event`, and with it
 /// changed the closed `kind` enum in every record schema. The next incompatible change needs a new one.
 pub const LAST_KIND_DECISION: &str = "change:canon-0-67-directives";
 

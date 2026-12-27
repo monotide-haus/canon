@@ -2308,7 +2308,7 @@ fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_an
     assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
 }
 
-/// The delegated approval canon before 0.67 recorded over a person's of `change`, resting on its one plan review.
+/// The delegated approval canon before 0.68 recorded over a person's of `change`, resting on its one plan review.
 fn plant_delegated_over(r: &Path, change: &str) {
     let mut approval = record_of(r, "change_state", change);
     let review = record_of(r, "review", change);
@@ -2340,7 +2340,7 @@ fn plant_delegated_over(r: &Path, change: &str) {
 }
 
 /// brief.contract.53 (failure path): a delegated approval after a person's does not stand in for it: the scope the person
-/// agreed to is still asked again. Since 0.67 canon records no such approval (#416), so the one here is planted as an
+/// agreed to is still asked again. Since 0.68 canon records no such approval (#416), so the one here is planted as an
 /// older canon left it.
 #[test]
 fn brief_contract_53_a_delegated_approval_does_not_replace_a_persons_scope() {
@@ -3876,7 +3876,7 @@ fn a_word_list_that_does_not_read_holds_up_no_person() {
     assert!(approved_line(r, "a").starts_with("Approved: Ana"));
 }
 
-// ── 0.67: a plan review that counts for later edits (#431), and a person's own approval (#416) ──
+// ── 0.68: a plan review that counts for later edits (#431), and a person's own approval (#416) ──
 
 const LATER: &str = "    review_holds: later-edits\n";
 
@@ -4294,7 +4294,7 @@ fn gate_review_holds_10_a_review_from_before_the_setting_cannot_vouch_for_a_dele
     assert!(out.status.success(), "{}", text(&out));
 }
 
-/// gate.review-holds.13 (F2, edge): without the setting neither record has a member 0.67 brought.
+/// gate.review-holds.13 (F2, edge): without the setting neither record has a member 0.68 brought.
 #[test]
 fn gate_review_holds_13_without_the_setting_the_records_keep_their_shape() {
     let dir = repo_with(Some(ENTRY));
@@ -4429,7 +4429,7 @@ fn gate_persons_approval_04_a_reopened_change_takes_a_delegated_approval() {
     approved_under_scope(r, "a");
 }
 
-// ── 0.67: what a later edit cannot hide from the approval ──
+// ── 0.68: what a later edit cannot hide from the approval ──
 
 /// Without a cap a reviewer new to the change starts at round 1: the last review is the one recorded last.
 #[test]

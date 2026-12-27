@@ -1047,7 +1047,7 @@ fn gate_brief_findings_22_a_ship_that_cannot_be_told_waits_for_an_approval_of_th
     assert_settled(repo, "after an approve of the current text");
 }
 
-// ── 0.67: a review that holds through later edits (#431) ──
+// ── 0.68: a review that holds through later edits (#431) ──
 
 const LATER_EDITS: &str = "\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n    review_holds: later-edits\n";
 

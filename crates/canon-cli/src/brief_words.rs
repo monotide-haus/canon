@@ -6,7 +6,7 @@
 //! and canon's `Approved:` line not. A line is asked about when it holds a word of a kind's list, ignoring letter case,
 //! negated or quoted as well: telling what a sentence means is the reader's part.
 //!
-//! Under `review_holds: later-edits` (0.67) the same words find what an edit added after the plan review
+//! Under `review_holds: later-edits` (0.68) the same words find what an edit added after the plan review
 //! ([`risk_lines`]), whether or not the entry has an `untouched`: there a comment and a word over a line break
 //! count too. There is no list for spending or for a person's hands: only `touches` says those.
 
@@ -224,7 +224,7 @@ pub struct RiskLine {
     pub text: String,
 }
 
-/// The blocks of the contract that hold a word of deleting or contacting, whatever the policy keeps for a person (0.67), each
+/// The blocks of the contract that hold a word of deleting or contacting, whatever the policy keeps for a person (0.68), each
 /// once, in file order. A block is a whole paragraph or item, since the word may be on one line and what turns its meaning
 /// on the next; the digest covers the headings and the items above it for the same reason. A word is found in a comment too, and however
 /// it is written ([`plain`]). Materials, the title and the `Source:` line are outside the contract and are left out. `required`

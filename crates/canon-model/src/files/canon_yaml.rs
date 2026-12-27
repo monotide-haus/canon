@@ -86,7 +86,7 @@ pub struct ItemsSection {
 }
 
 /// One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.
-/// A canon older than 0.67 refuses a `canon.yaml` with `built_by`, `scenarios` or `open_while`.
+/// A canon older than 0.68 refuses a `canon.yaml` with `built_by`, `scenarios` or `open_while`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ItemSource {
@@ -167,7 +167,7 @@ pub struct RoadmapSection {
     #[serde(default = "default_status_self_files")]
     pub status_self_files: Vec<String>,
     /// `require`: `works open` on items of this repository asks which milestone of the roadmap the work belongs to, and takes a
-    /// reason with `--off-roadmap` when none applies (0.67). Absent: nothing is asked.
+    /// reason with `--off-roadmap` when none applies (0.68). Absent: nothing is asked.
     #[serde(default)]
     pub works: Option<RoadmapWorks>,
 }

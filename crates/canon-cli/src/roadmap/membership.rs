@@ -1,4 +1,4 @@
-//! Which milestones a work belongs to (0.67 F5). Nobody writes it down: a milestone names the work in `links.works` or
+//! Which milestones a work belongs to (0.68 F5). Nobody writes it down: a milestone names the work in `links.works` or
 //! `links.chains`, or counts an item the work is about. It counts what its state counts ([`super::count`]) and the scenarios
 //! below that.
 //!

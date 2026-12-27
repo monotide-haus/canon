@@ -446,7 +446,7 @@ fn persons_approval<'a>(
 }
 
 /// The approval in force of `change` that is a person's own answer, one an agent relayed included, while it holds for the
-/// brief `text` (0.67, #416): a delegated approval would take its place and add nothing.
+/// brief `text` (0.68, #416): a delegated approval would take its place and add nothing.
 pub(crate) fn persons_standing(
     repo: &Path,
     states: &[canon_model::ChangeState],

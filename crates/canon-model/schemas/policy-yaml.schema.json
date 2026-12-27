@@ -180,7 +180,7 @@
       "$ref": "#/$defs/StalenessSection"
     },
     "test_targets": {
-      "description": "What a test that evidence names by name only, and that is gone, does (0.66); parsed into\n[`TestTargetsSection`]. Kept as YAML, `null` included, so `test_targets: null` is a malformed section.",
+      "description": "What a test that evidence names by name only, and that is gone, does (0.68); parsed into\n[`TestTargetsSection`]. Kept as YAML, `null` included, so `test_targets: null` is a malformed section.",
       "anyOf": [
         {
           "$ref": "#/$defs/TestTargetsSection"
@@ -330,7 +330,7 @@
           "type": "string"
         },
         "review_holds": {
-          "description": "What an approving plan review counts for (0.67), under `requires: clean-plan-review` alone; `this-text` without it.",
+          "description": "What an approving plan review counts for (0.68), under `requires: clean-plan-review` alone; `this-text` without it.",
           "$ref": "#/$defs/ReviewHolds"
         },
         "to": {
@@ -625,7 +625,7 @@
       "additionalProperties": false
     },
     "ReviewHolds": {
-      "description": "`delegation[].review_holds` (0.67): under `this-text` a plan review counts for the text it read, under `later-edits`\nfor every later edit of the brief too, until its change ends, as an approval does. An edit that adds a risk still\nneeds a new review.",
+      "description": "`delegation[].review_holds` (0.68): under `this-text` a plan review counts for the text it read, under `later-edits`\nfor every later edit of the brief too, until its change ends, as an approval does. An edit that adds a risk still\nneeds a new review.",
       "type": "string",
       "enum": [
         "this-text",
@@ -867,7 +867,7 @@
       ]
     },
     "TestTargetsSection": {
-      "description": "`test_targets:` (0.66).",
+      "description": "`test_targets:` (0.68).",
       "type": "object",
       "properties": {
         "mode": {

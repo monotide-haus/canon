@@ -148,16 +148,16 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         operations.insert("works.describe"),
         "duplicate works.describe"
     );
-    // 0.66 added `items replace`, `items defer` and `items mark` (`canon-0-66-milestones`).
+    // 0.68 added `items replace`, `items defer` and `items mark` (`canon-0-66-milestones`).
     for id in ["items.replace", "items.defer", "items.mark"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
-    // 0.66 added `milestones list` and `milestones get` (`canon-0-66-milestones`).
+    // 0.68 added `milestones list` and `milestones get` (`canon-0-66-milestones`).
     for id in ["milestones.list", "milestones.get"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
     collections.insert("milestones");
-    // 0.67 added `directives list`, `directives get` and `directives mark` (`canon-0-67-directives`).
+    // 0.68 added `directives list`, `directives get` and `directives mark` (`canon-0-67-directives`).
     for id in ["directives.list", "directives.get", "directives.mark"] {
         assert!(operations.insert(id), "duplicate {id}");
     }

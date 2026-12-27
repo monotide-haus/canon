@@ -671,7 +671,7 @@ for a paid service or payment. A value the brief needs and `touches` lacks, or a
 review records the `waive` entries it read. Read each against its line: a reason that does not hold for that line, or a line
 that does newly delete data or contact a person, is a `blocker`. An answer added after your review is not counted.
 
-Where the delegation has `review_holds: later-edits` (0.67), your `approve` counts for later edits of the brief too, until one adds
+Where the delegation has `review_holds: later-edits` (0.68), your `approve` counts for later edits of the brief too, until one adds
 a value to `touches` or a line about deleting or contacting. A finding you leave open for the planner to fix after your `approve`
 is not read by you again: record as `blocker` what you must see fixed.
 

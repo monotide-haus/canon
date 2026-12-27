@@ -413,7 +413,7 @@
       "additionalProperties": false
     },
     "ItemSource": {
-      "description": "One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.\nA canon older than 0.67 refuses a `canon.yaml` with `built_by`, `scenarios` or `open_while`.",
+      "description": "One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.\nA canon older than 0.68 refuses a `canon.yaml` with `built_by`, `scenarios` or `open_while`.",
       "type": "object",
       "properties": {
         "built_by": {
@@ -814,7 +814,7 @@
           }
         },
         "works": {
-          "description": "`require`: `works open` on items of this repository asks which milestone of the roadmap the work belongs to, and takes a\nreason with `--off-roadmap` when none applies (0.67). Absent: nothing is asked.",
+          "description": "`require`: `works open` on items of this repository asks which milestone of the roadmap the work belongs to, and takes a\nreason with `--off-roadmap` when none applies (0.68). Absent: nothing is asked.",
           "anyOf": [
             {
               "$ref": "#/$defs/RoadmapWorks"

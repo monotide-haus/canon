@@ -165,7 +165,7 @@ pub struct GateAlcoaSummary {
     pub inconsistent: usize,
 }
 
-/// The advisories of the tests behind passing evidence (0.66): `missing_tests`, the named tests that are gone while
+/// The advisories of the tests behind passing evidence (0.68): `missing_tests`, the named tests that are gone while
 /// `test_targets.mode` is `warn` (under `require` they are violations), and `untold_tests`, the records canon cannot
 /// look up a test of, which never fail and are never counted as found.
 fn test_target_advisories(

@@ -18,7 +18,7 @@ pub use rule::DirectiveState;
 use crate::cli_error::{refused, CliError};
 use crate::works::compare::DIRECTIVE;
 
-/// A recorded number without the prefix `directive:`, which canon 0.66 let a caller write before one.
+/// A recorded number without the prefix `directive:`, which canon 0.65 let a caller write before one.
 pub(crate) fn bare(number: &str) -> &str {
     number.trim_start_matches(DIRECTIVE)
 }

@@ -938,7 +938,7 @@ verdict and the checks are the same. Setting the text back also makes the old
 evidence hold. A record without the digest (written before 0.68, or by an older
 canon) is not judged.
 
-## The test behind a record (0.66)
+## The test behind a record (0.68)
 
 A passing record stands for a test, and `canon gate check` asks whether it is still in the tree it judges.
 

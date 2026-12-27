@@ -17,8 +17,8 @@ D1): `Change`, `Task`, `Scenario`, `Run`, `WorkEvent` (0.64, one event of a
 work), `Review`, `Divergence`, `Trajectory`, `StrategyItem`, `Evidence`,
 `Subject`, `Finding`, `ChangeState`, `WorkflowEvent` (a change's progress
 through a repository's workflow definitions), `PreservationEvent`,
-`ScenarioState`, `FindingSettlement`, `ItemEvent` (0.66, one line about an
-item of a design) and `DirectiveEvent` (0.67, one line about a directive).
+`ScenarioState`, `FindingSettlement`, `ItemEvent` (0.68, one line about an
+item of a design) and `DirectiveEvent` (0.68, one line about a directive).
 This is deliberate friction, not an oversight — an open `kind: String` +
 untyped `payload` escape hatch is exactly what let an internal monorepo accumulate three
 uncoordinated management systems before canon existed (design D1's

@@ -11,7 +11,7 @@
 //!     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
 //!     kinds: [feature, chore]      # optional (0.53): the brief's kind
 //!     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
-//!     review_holds: later-edits    # optional (0.67): a plan review counts for later edits too; `this-text` without it
+//!     review_holds: later-edits    # optional (0.68): a plan review counts for later edits too; `this-text` without it
 //! ```
 //!
 //! An entry has authority only while the policy is approved ([`crate::policy_approval`]): a policy edited after its approval, or
@@ -29,7 +29,7 @@
 //! [`check`] is the one function that reads whether a brief may be approved under an entry: `canon briefs approve --delegated`, `canon
 //! briefs get` and `canon status` all call it, so they cannot answer differently. It reads, in this order, and refuses with the first
 //! condition that is not met: the declared role holds an entry (`NO_GRANT`), no person's own approval of the brief stands
-//! (`PERSON_APPROVED`, 0.67, #416: a delegated one would take its place), the brief is inside the entry's scope (`SCOPE_KINDS`,
+//! (`PERSON_APPROVED`, 0.68, #416: a delegated one would take its place), the brief is inside the entry's scope (`SCOPE_KINDS`,
 //! `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`), the policy is approved (`POLICY_UNAPPROVED`), an author record of the change
 //! stands for the brief's contract and every line of `authors.jsonl` parses (0.56, `UNATTRIBUTED`: [`crate::authors`]), neither the
 //! approving actor nor its session wrote the brief (`SELF_APPROVAL`: any author record of the change; it needs no review), a plan review
@@ -62,7 +62,7 @@
 //! plan reviews of the change still hold against it (a `revise` of the brief, an open `blocker`) comes back as [`Met::concerns`], which the
 //! approval says as warnings. The approver gives its own words (`--note`), since no review says what was read.
 //!
-//! # Later edits (0.67, #431)
+//! # Later edits (0.68, #431)
 //! Under `review_holds: later-edits` a plan review that approved counts until the change ends, as an approval does. The review
 //! counted is still the newest that read the text as it is; with none, the one of the change recorded last, whatever its round, so
 //! a later `revise` is not passed over. What changed since it read the brief comes back as [`Met::edits`]: [`evaluate`] refuses
@@ -206,7 +206,7 @@ const QUOTED_LINES: usize = 20;
 const REQUIRED_KEYS: [&str; 4] = ["approver", "to", "acts", "requires"];
 /// The keys an entry may add to limit what it takes (0.53).
 const SCOPE_KEYS: [&str; 3] = ["kinds", "untouched", "when"];
-/// The key that says what a plan review counts for (0.67).
+/// The key that says what a plan review counts for (0.68).
 const HOLDS_KEY: &str = "review_holds";
 
 /// What an entry limits (0.53): every key it has must hold for a brief, and a key it lacks limits nothing.
@@ -242,7 +242,7 @@ pub struct Grant {
     pub requires: Requires,
     /// What the entry limits.
     pub scope: Scope,
-    /// What an approving plan review counts for (0.67).
+    /// What an approving plan review counts for (0.68).
     pub review_holds: ReviewHolds,
 }
 
@@ -780,7 +780,7 @@ pub struct ApprovalDelegation {
     /// The plan review the approval rests on; absent when it rests on the approver's own reading.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub review_id: Option<String>,
-    /// What changed in the brief between that review and the approval (0.67); absent when the review read the text approved, and
+    /// What changed in the brief between that review and the approval (0.68); absent when the review read the text approved, and
     /// when read back from an `Approved:` line, whose words name the sections.
     #[serde(rename = "editsSinceReview", skip_serializing_if = "Option::is_none")]
     pub edits: Option<EditsSinceReview>,
@@ -996,7 +996,7 @@ pub struct Met {
     pub review: Option<PlanReview>,
     /// Under `requires: approver-reading`, what a plan review that still stands for the brief holds against it.
     pub concerns: Vec<String>,
-    /// What changed in the brief since that review read it (0.67); `None` when it read the text as it is.
+    /// What changed in the brief since that review read it (0.68); `None` when it read the text as it is.
     pub edits: Option<EditsSinceReview>,
 }
 
@@ -1025,7 +1025,7 @@ pub(crate) fn review_standing(judge: &Judge, review: &Review, text: &str) -> Bri
         })
 }
 
-/// The plan review of `reviews` recorded last. A round is no order where later edits count (0.67): without a cap a reviewer
+/// The plan review of `reviews` recorded last. A round is no order where later edits count (0.68): without a cap a reviewer
 /// new to the change starts at 1.
 fn recorded_last<'a>(reviews: &[&'a Review]) -> Option<&'a Review> {
     reviews
@@ -1035,7 +1035,7 @@ fn recorded_last<'a>(reviews: &[&'a Review]) -> Option<&'a Review> {
 }
 
 /// The plan review that counts for the brief `text` among `reviews` ([`plan_reviews`]: newest last), and what changed since it
-/// read the brief: the newest that stands for the text, unchanged, else, with `later_edits` (0.67), the one recorded last
+/// read the brief: the newest that stands for the text, unchanged, else, with `later_edits` (0.68), the one recorded last
 /// ([`recorded_last`]), whatever its verdict, when it stored the contract it read.
 fn counted<'a>(
     judge: &Judge,
@@ -1061,7 +1061,7 @@ fn counted<'a>(
 }
 
 /// The plan review among `reviews` ([`plan_reviews`]) that settles a blocker of the brief `text` of `change`: the one an approval
-/// would count. Where an entry in force that takes the brief says a review holds through later edits (0.67), one that added no
+/// would count. Where an entry in force that takes the brief says a review holds through later edits (0.68), one that added no
 /// risk is allowed for, and one that did, a value of `touches` alone included, is not.
 pub(crate) fn settling_review<'a>(
     ctx: &GateContext,
@@ -1099,7 +1099,7 @@ fn holds_for(ctx: &GateContext, change: &ChangeId, text: &str) -> bool {
     })
 }
 
-/// What an edit added that the plan review did not read, so that a new one is needed (0.67).
+/// What an edit added that the plan review did not read, so that a new one is needed (0.68).
 struct NewRisk {
     /// The brief declares no `touches` now, which the author writes before the review.
     undeclared: bool,
@@ -2053,7 +2053,7 @@ pub struct Entry {
     pub unmet: Option<String>,
     /// The plan review the condition read, `null` before one exists and when the entry takes the approver's own reading.
     pub review_id: Option<String>,
-    /// What changed in the brief since that review read it (0.67), when the entry is ready all the same (`review_holds:
+    /// What changed in the brief since that review read it (0.68), when the entry is ready all the same (`review_holds:
     /// later-edits`): the approval names the digest of the text read.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edits_since_review: Option<EditsSinceReview>,
@@ -2091,7 +2091,7 @@ pub fn entries(
         .collect()
 }
 
-/// What `canon briefs get --body` says to the approver of `change`, whose brief reads `text` (0.67): the sections changed since the
+/// What `canon briefs get --body` says to the approver of `change`, whose brief reads `text` (0.68): the sections changed since the
 /// plan review a delegated approval would rest on. `None` when no entry in force takes the brief with edits, and once an approval is
 /// of the text as it is.
 pub(crate) fn edits_note(repo: &Path, change: &ChangeId, text: &str) -> Option<String> {
@@ -2322,7 +2322,7 @@ fn newest_approval<'a>(states: &'a [ChangeState], change: &ChangeId) -> Option<&
 
 /// The `touches` the brief `text` of `change` is held to by what was read of it (0.62): those of its newest approval, a person's
 /// or a delegate's, void or not; with none, those of the newest approving plan review that stands, or, where a review holds through
-/// later edits (0.67), of the newest approving one. A plan review never replaces what an approval read. `states` and `reviews` are
+/// later edits (0.68), of the newest approving one. A plan review never replaces what an approval read. `states` and `reviews` are
 /// the ledger's `change_state` and `Review` records.
 pub(crate) fn held_touches(
     states: &[ChangeState],

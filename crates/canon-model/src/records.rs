@@ -3447,7 +3447,7 @@ pub struct ReferenceWaiver {
     pub match_text: Option<String>,
 }
 
-/// How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:
+/// How the brief a delegated approval covers differs from the text its plan review read (0.68, `review_holds:
 /// later-edits`). The digest approved is the record's `brief_digest`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct EditsSinceReview {
@@ -3550,7 +3550,7 @@ pub struct ChangeState {
     /// brief later is asked about, whatever the policy says by then. Absent on any other approval and before 0.62.2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub untouched: Option<Vec<Touch>>,
-    /// What changed in the brief between the plan review a delegated approval rests on and the approval (0.67): the
+    /// What changed in the brief between the plan review a delegated approval rests on and the approval (0.68): the
     /// approver was shown it. Absent when the review read the text approved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edits_since_review: Option<EditsSinceReview>,

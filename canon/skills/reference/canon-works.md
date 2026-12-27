@@ -64,7 +64,7 @@ The entry's `id` member is its name (`item:` names another one), and `parent:` t
 
 A `json` source can say what its entries are built by: `scenarios: <member>` lists the scenarios of an entry, `built_by: scenarios`
 lets nothing but their evidence build it (finished works and survey rows are only shown), and `open_while: <member>` keeps it open
-while that member says what is still missing. A canon older than 0.67 refuses a `canon.yaml` with these settings.
+while that member says what is still missing. A canon older than 0.68 refuses a `canon.yaml` with these settings.
 
 | state | when |
 | --- | --- |
@@ -292,7 +292,7 @@ canon works open "design#payment" --off-roadmap "a customer waits for it" --acto
 A reason given for a work that a milestone has is not recorded, and the answer warns so (`WORK_OFF_ROADMAP_UNUSED`). When
 something was not read, nothing is asked. A work that is open already is not stopped, and claiming, saving, handing over,
 closing and withdrawing never ask. Link the milestones to their items before you turn it on, or nearly every work needs a
-reason. A canon older than 0.67 refuses a `canon.yaml` with `roadmap.works`: upgrade every checkout and CI first.
+reason. A canon older than 0.68 refuses a `canon.yaml` with `roadmap.works`: upgrade every checkout and CI first.
 
 ## A repository without code
 

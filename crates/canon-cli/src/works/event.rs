@@ -210,7 +210,7 @@ impl Work {
         self.opening().is_none() && self.import().is_some()
     }
 
-    /// The numbers of the directives the work answers. A record of canon 0.66 can have the prefix `directive:` before one.
+    /// The numbers of the directives the work answers. A record of canon 0.65 can have the prefix `directive:` before one.
     pub fn directives(&self) -> impl Iterator<Item = &str> {
         let recorded: &[String] = match self.opening() {
             Some((_, opening)) => &opening.directives,

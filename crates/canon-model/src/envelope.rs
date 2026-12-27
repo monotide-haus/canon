@@ -66,10 +66,10 @@ pub enum RecordKind {
     // One decision settling a finding's references to a source that is gone (0.62): the finding stays as
     // recorded. Plain line comment, NOT a doc comment — see `Subject`.
     FindingSettlement,
-    // One line about an item of a design (0.66): where it went, that it is put off, that its meaning changed:
+    // One line about an item of a design (0.68): where it went, that it is put off, that its meaning changed:
     // `crate::item_event`. Plain line comment, NOT a doc comment — see `Subject`.
     ItemEvent,
-    // One line about a directive from outside (0.67): settled into items, answered, nothing to do, open again:
+    // One line about a directive from outside (0.68): settled into items, answered, nothing to do, open again:
     // `crate::directive_event`. Plain line comment, NOT a doc comment — see `Subject`.
     DirectiveEvent,
 }

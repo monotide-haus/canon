@@ -1,4 +1,4 @@
-//! Where the Rust test functions a report names are in the tree that is judged (0.66, `docs/design/test-targets.md`).
+//! Where the Rust test functions a report names are in the tree that is judged (0.68, `docs/design/test-targets.md`).
 //!
 //! The tree is listed once, for the tests the caller asks about. The text is only cut into words, marks and strings,
 //! with comments dropped: no macro is expanded and nothing is run, so a name the text does not settle is

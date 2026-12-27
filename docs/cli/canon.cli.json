@@ -3485,7 +3485,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "What changed in the brief between that review and the approval (0.67); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
+                "description": "What changed in the brief between that review and the approval (0.68); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
               },
               "policyDigest": {
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
@@ -3857,7 +3857,7 @@
             "type": "object"
           },
           "EditsSinceReview": {
-            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
+            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.68, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
             "properties": {
               "kind": {
                 "description": "The brief went from feature to chore, or back.",
@@ -4968,7 +4968,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "What changed in the brief between that review and the approval (0.67); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
+                "description": "What changed in the brief between that review and the approval (0.68); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
               },
               "policyDigest": {
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
@@ -5189,7 +5189,7 @@
             "type": "object"
           },
           "EditsSinceReview": {
-            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
+            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.68, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
             "properties": {
               "kind": {
                 "description": "The brief went from feature to chore, or back.",
@@ -5246,7 +5246,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "What changed in the brief since that review read it (0.67), when the entry is ready all the same (`review_holds:\nlater-edits`): the approval names the digest of the text read."
+                "description": "What changed in the brief since that review read it (0.68), when the entry is ready all the same (`review_holds:\nlater-edits`): the approval names the digest of the text read."
               },
               "ready": {
                 "description": "Whether the brief may be approved under the entry now.",
@@ -48667,7 +48667,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "What changed in the brief between that review and the approval (0.67); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
+                "description": "What changed in the brief between that review and the approval (0.68); absent when the review read the text approved, and\nwhen read back from an `Approved:` line, whose words name the sections."
               },
               "policyDigest": {
                 "description": "The digest of the approved policy the entry stood in (`sha256:<hex>`).",
@@ -49095,7 +49095,7 @@
             "type": "object"
           },
           "EditsSinceReview": {
-            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.67, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
+            "description": "How the brief a delegated approval covers differs from the text its plan review read (0.68, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
             "properties": {
               "kind": {
                 "description": "The brief went from feature to chore, or back.",
@@ -72636,7 +72636,7 @@
                 "type": "array"
               },
               "off_roadmap": {
-                "description": "Why it was opened although no milestone applied (0.67).",
+                "description": "Why it was opened although no milestone applied (0.68).",
                 "type": [
                   "string",
                   "null"
@@ -83964,7 +83964,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.67.0"
+    "version": "0.68.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

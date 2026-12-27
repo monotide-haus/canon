@@ -126,10 +126,10 @@ delegation:
     untouched: [deletion, contact, hands, money]  # optional (0.53): the brief's `touches` holds none of these
     kinds: [feature, chore]     # optional (0.53): the brief's kind
     when: {cel: '"payments" in record.subject_ids'}  # optional (0.53): over the brief's `Change` record
-    review_holds: this-text     # optional (0.67): or later-edits, a plan review then counts for later edits of the brief too
+    review_holds: this-text     # optional (0.68): or later-edits, a plan review then counts for later edits of the brief too
 ```
 
-The four keys `approver`, `to`, `acts` and `requires` are required; `kinds`, `untouched` and `when` (0.53) and `review_holds` (0.67) are optional; any other
+The four keys `approver`, `to`, `acts` and `requires` are required; `kinds`, `untouched` and `when` (0.53) and `review_holds` (0.68) are optional; any other
 key is refused. With the entry and an approved policy the role may run
 `canon briefs approve <slug> --as <role> --actor <id> --session <id> --delegated`, which canon grants when the brief is inside the entry's scope
 (below), no person's own approval of the brief stands, an author record carries the brief as it is now, the latest plan review of the brief as it is now (`canon reviews brief`) is an
@@ -141,13 +141,13 @@ so the delegation stops until a human runs `canon policy approve`; `canon briefs
 along with a brief (`policyHeld` names it). `canon init` writes no entry, only a commented example. To withdraw a
 delegation, delete the entry and run `canon policy approve`; an `Approved:` line already written stays.
 
-A delegated approval never takes the place of a person's own that still holds, a relayed one included (0.67): it is refused
+A delegated approval never takes the place of a person's own that still holds, a relayed one included (0.68): it is refused
 with `PERSON_APPROVED`, which names who approved and when. The brief is approved, so nothing is left to do, except for a
 `workflow` tag changed since: the message names it, and it counts once a person approves again. While an approval record of the change does
 not read, a delegated approval is refused (`RECORD_CORRUPT`), since it may be a person's. A person replaces
 their own answer, or a delegated one, with `--approver` at any time.
 
-### `review_holds: later-edits` (0.67)
+### `review_holds: later-edits` (0.68)
 
 A plan review counts for the text it read. With this line in the entry a review that approved also counts for every later edit
 of the brief, until its change ends, as an approval does:
@@ -186,7 +186,7 @@ delegation:
   section that has one needs a new review. A review of canon before 0.62 counts for its own text alone.
 - `requires: approver-reading` takes no `review_holds`: `canon policy approve` refuses the policy (`CONFIG_INVALID`, reason
   `POLICY`). Another value is `POLICY_INVALID`.
-- canon before 0.67 reads an entry with this key as invalid: it gives no authority (`NO_GRANT`), `canon status` warns
+- canon before 0.68 reads an entry with this key as invalid: it gives no authority (`NO_GRANT`), `canon status` warns
   `DELEGATION_INVALID`, and `canon policy approve` refuses the policy. Upgrade every host that works in the repository first, then
   change the policy and approve it.
 
@@ -322,9 +322,9 @@ time. The file sits beside `brief.md`, so the brief's digest does not move when 
   or names no session, so the two cannot be compared. Another session approves, or an independent reviewer records a new
   plan review, which records its session (every `reviews brief` since 0.57.0 does). A review with no session shows in
   `canon briefs get` and `canon status`; approvals already recorded are not judged again.
-- The order is: `NO_GRANT`, `PERSON_APPROVED` (0.67), the scope reasons, `POLICY_UNAPPROVED`, `UNATTRIBUTED`, `SELF_APPROVAL` (it
+- The order is: `NO_GRANT`, `PERSON_APPROVED` (0.68), the scope reasons, `POLICY_UNAPPROVED`, `UNATTRIBUTED`, `SELF_APPROVAL` (it
   needs no review, so an author is told at once), `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `SAME_SESSION`, `SELF_REVIEW`,
-  `OPEN_BLOCKER`, `EDITS_NEED_REVIEW` (0.67), `UNANSWERED_WORDS`, and last `EDITS_UNSHOWN` (0.67), which the same call with the
+  `OPEN_BLOCKER`, `EDITS_NEED_REVIEW` (0.68), `UNANSWERED_WORDS`, and last `EDITS_UNSHOWN` (0.68), which the same call with the
   `--digest` it names clears.
 - A brief whose contract no record carries is refused with `UNATTRIBUTED`, read right after the policy conditions. It was edited
   without `canon briefs attribute`, or the change was created before 0.56 and has no record. A line of `authors.jsonl` that does not
@@ -743,7 +743,7 @@ A `mode` other than `off`, `warn` or `require`, or an unknown key under `stalene
 under `require`: a typo never reads as off. Setting the mode is a policy change, so run `canon policy approve`
 as for any other edit. `canon context` shows `mode` beside `max_commits_behind` and `surface_scoped`.
 
-## `test_targets:` (the test behind a record, 0.66)
+## `test_targets:` (the test behind a record, 0.68)
 
 ```yaml
 test_targets:

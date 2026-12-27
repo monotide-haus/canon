@@ -15,7 +15,7 @@
 //! it read is the brief's, 0.62) settles the finding when it says `approve`, is of a later round than the finding and the
 //! review that raised it, and is by a reviewer and session no author record made up to that review names. So what keeps a
 //! plan review valid keeps the finding settled: an edit outside the contract does, and an edit of a contract section or a
-//! later `revise` opens it again. Where an entry in force that takes the brief says a review holds through later edits (0.67,
+//! later `revise` opens it again. Where an entry in force that takes the brief says a review holds through later edits (0.68,
 //! `review_holds: later-edits`), an edit that adds no risk keeps the finding settled too, and one that adds
 //! a risk, a value of `touches` alone included, opens it again ([`crate::delegation::settling_review`]).
 //!

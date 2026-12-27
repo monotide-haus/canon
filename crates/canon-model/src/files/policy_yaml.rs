@@ -113,14 +113,14 @@ pub struct PolicyYaml {
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<ReviewsSection>")]
     pub reviews: Option<serde_yaml::Value>,
-    /// What a test that evidence names by name only, and that is gone, does (0.66); parsed into
+    /// What a test that evidence names by name only, and that is gone, does (0.68); parsed into
     /// [`TestTargetsSection`]. Kept as YAML, `null` included, so `test_targets: null` is a malformed section.
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<TestTargetsSection>")]
     pub test_targets: Option<serde_yaml::Value>,
 }
 
-/// `test_targets:` (0.66).
+/// `test_targets:` (0.68).
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TestTargetsSection {
@@ -403,7 +403,7 @@ pub struct DelegationEntry {
     pub untouched: Option<Vec<crate::files::brief::Touch>>,
     /// A CEL expression over the brief's `Change` record.
     pub when: Option<CelSpec>,
-    /// What an approving plan review counts for (0.67), under `requires: clean-plan-review` alone; `this-text` without it.
+    /// What an approving plan review counts for (0.68), under `requires: clean-plan-review` alone; `this-text` without it.
     #[schemars(transform = not_null)]
     pub review_holds: Option<ReviewHolds>,
 }
@@ -422,7 +422,7 @@ fn not_null(schema: &mut schemars::Schema) {
     }
 }
 
-/// `delegation[].review_holds` (0.67): under `this-text` a plan review counts for the text it read, under `later-edits`
+/// `delegation[].review_holds` (0.68): under `this-text` a plan review counts for the text it read, under `later-edits`
 /// for every later edit of the brief too, until its change ends, as an approval does. An edit that adds a risk still
 /// needs a new review.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, JsonSchema)]

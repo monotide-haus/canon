@@ -4274,7 +4274,7 @@ pub struct EmptySection {
 }
 
 impl Report for BriefShowReport<'_> {
-    /// 1.3 (0.67): `editsSinceReview` of a `delegation` entry and of the approval's delegation.
+    /// 1.3 (0.68): `editsSinceReview` of a `delegation` entry and of the approval's delegation.
     const SCHEMA_VERSION: &'static str = "1.3";
 }
 

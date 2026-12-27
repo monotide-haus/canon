@@ -1391,7 +1391,7 @@ pub struct PolicyResolution {
     pub evidence_binding: Option<EvidenceBinding>,
     /// `reviews:` (0.61), the review round cap. `None` = absent: no round is capped.
     pub reviews: Option<ReviewsPolicy>,
-    /// `test_targets.mode` (0.66): whether a test that evidence names by name only, and that is gone, fails the gate.
+    /// `test_targets.mode` (0.68): whether a test that evidence names by name only, and that is gone, fails the gate.
     pub test_targets: TestTargetsMode,
     /// Every load/compile problem `resolve()` encountered — see
     /// [`PolicyDiagnostic`].

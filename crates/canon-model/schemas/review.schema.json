@@ -336,7 +336,7 @@
           }
         },
         "risk_lines": {
-          "description": "Contract section name → `sha256:<hex>` of each of its paragraphs and list items that held a word of deleting or\ncontacting, with the headings and the items it stands under (0.67): present, also when empty, on an approving plan\nreview recorded under a delegation with `review_holds: later-edits`. What tells such a passage an edit added to a\nsection, or gave another meaning, from one the review read there.",
+          "description": "Contract section name → `sha256:<hex>` of each of its paragraphs and list items that held a word of deleting or\ncontacting, with the headings and the items it stands under (0.68): present, also when empty, on an approving plan\nreview recorded under a delegation with `review_holds: later-edits`. What tells such a passage an edit added to a\nsection, or gave another meaning, from one the review read there.",
           "type": [
             "object",
             "null"

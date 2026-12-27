@@ -179,7 +179,7 @@ pub struct WorkOpening {
     pub reopens: Option<Reopening>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_compared: Vec<NotCompared>,
-    /// Why it was opened although no milestone applied (0.67).
+    /// Why it was opened although no milestone applied (0.68).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_roadmap: Option<String>,
 }

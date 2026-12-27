@@ -13,7 +13,7 @@
 //!   regular file, and still contains `test_symbol` when present, emitting
 //!   [`FailureClass::StaleEvidence`] otherwise. On a server the file is the one the commit it judges
 //!   holds ([`canon_store::code_commit`]).
-//! - [`test_targets`] (0.66, `docs/design/test-targets.md`) judges what the file rule cannot: a case
+//! - [`test_targets`] (0.68, `docs/design/test-targets.md`) judges what the file rule cannot: a case
 //!   whose report named no file, looked up by name in the tree ([`crate::test_tree`]), and a Rust
 //!   symbol that survives only inside a longer word. Under `test_targets.mode: require` what is
 //!   missing is a violation of [`TestTargetCheck`]; under `warn`, and for what cannot be told under
@@ -379,7 +379,7 @@ fn latest_active_green_records(ctx: &GateContext) -> Vec<(String, &EvidenceRecor
     .collect()
 }
 
-/// What the latest passing records say of tests in the part `test_targets.mode` decides about (0.66): what the file
+/// What the latest passing records say of tests in the part `test_targets.mode` decides about (0.68): what the file
 /// rule of [`TestTargetCheck`] passes.
 #[derive(Debug, Default)]
 pub struct TargetFindings {

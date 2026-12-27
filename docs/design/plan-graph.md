@@ -44,7 +44,7 @@ items:
   - `built_by: scenarios`: the entry is built when there is one or more scenario below it and all of them have evidence, a review and a shipped change. A finished work and the row of a survey are shown beside and are no ground. The last evidence of each role decides: `not_applicable` is none, and neither is evidence that `gate check` refuses as stale. A test the gate only says is missing ([Test targets](test-targets.md)) counts, and the list says so.
   - A retired scenario is left out, and what superseded one counts in its place; the list names both. An id that is no scenario leaves the entry open; the list names it, and `gate check` says so without failing.
   - `open_while` names the member that says what is still missing. While it holds a text, a list or an object that is not empty, the entry is not built. A number or a boolean is refused.
-  - A canon older than 0.67 refuses a `canon.yaml` with one of these settings: upgrade every checkout and CI first.
+  - A canon older than 0.68 refuses a `canon.yaml` with one of these settings: upgrade every checkout and CI first.
 
 ## Opening a work {#opening}
 
@@ -68,7 +68,7 @@ A work belongs to a milestone when the milestone names it, in `links.works` or `
 - Nothing is asked when the answer is `unknown`, of a work of no repository, or without the setting. `works describe` of a brought-in work asks what an opening asks. A claim, a save, a hand-over, a closing and a withdrawal never ask.
 - A reason given for a work that a milestone has is not recorded, and the answer says so.
 - `works get` and `works list` wait for no other repository and run no git for one: what the server has not read as it is now answers `unknown`, and is read for a later call. An opening and a description wait, for a bounded time, since their refusal depends on it.
-- Turn the setting on once the milestones are linked to their items. A canon older than 0.67 refuses it.
+- Turn the setting on once the milestones are linked to their items. A canon older than 0.68 refuses it.
 
 ## What the server compares {#comparison}
 

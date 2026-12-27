@@ -90,7 +90,7 @@ line says it was delegated, to which role and actor, under which policy and afte
 review. With a review, canon cannot tell that the
 reviewer was a separate session, only that the actor ids differ. Since 0.53 an entry may be scoped with `kinds`, `untouched` (against the
 brief's frontmatter `touches`) and `when` (a CEL expression over the brief's `Change` record: `record.change_id` and `record.subject_ids`);
-a brief outside the scope is refused with `DELEGATION_REQUIRED` and a `SCOPE_*` reason, and a human approves it. Since 0.67 an entry
+a brief outside the scope is refused with `DELEGATION_REQUIRED` and a `SCOPE_*` reason, and a human approves it. Since 0.68 an entry
 may say `review_holds: later-edits`: a review that approved then counts for later edits of the brief too, the approver is told which
 sections changed before the approval is written, and an edit that adds a risk needs a new review. A delegated approval never
 replaces a person's own that still holds.

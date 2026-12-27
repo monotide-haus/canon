@@ -626,7 +626,7 @@ warn, and a command that writes and judges it is refused
   says `BRIEF_APPROVAL_STALE` as a warning, naming the changed sections (`changedContract` in JSON), and goes on; an
   evidence or subject record written meanwhile names them in `approval_carried`. Two edits are refused with that code
   until the text is restored or a human answers again and `approve` runs again: of the User flow, the Out of scope or the
-  kind of a brief a person approved with their own answer (a relayed one included; a delegated approval over one that holds is refused, `PERSON_APPROVED`, 0.67,
+  kind of a brief a person approved with their own answer (a relayed one included; a delegated approval over one that holds is refused, `PERSON_APPROVED`, 0.68,
   and one of a changed scope too, `SCOPE_UNTOUCHED`; a brief bound whole counts as its scope), and a risk marked in `touches` after a delegated approval whose
   delegation keeps it for a person. `approve` runs again at any time and binds the text as it is then. A record canon 0.61
   or earlier wrote holds a whole-file digest: canon finds the approved text in the git history when the file has changed

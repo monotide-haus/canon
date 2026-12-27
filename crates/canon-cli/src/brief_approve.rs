@@ -34,7 +34,7 @@
 //! before any is written ([`approve_all`]), and one refused id refuses the call
 //! (the first refused id's code, with `details` for each). canon's approval
 //! line is replaced, so re-approving leaves exactly one; a person's own approval that still stands is replaced by a
-//! person alone: a delegated one over it is refused (`PERSON_APPROVED`, 0.67, #416). An approval that
+//! person alone: a delegated one over it is refused (`PERSON_APPROVED`, 0.68, #416). An approval that
 //! still stands, with the same answer over the same code, writes nothing.
 //! Canon cannot tell a human from an agent running this command: the
 //! skill makes it a human stop, and `--note` carries their words.
@@ -171,7 +171,7 @@ impl RelayAnswer {
 }
 
 impl Report for Approved {
-    /// 1.2: `delegation.editsSinceReview` (0.67); 1.1: `title` (0.62.3).
+    /// 1.2: `delegation.editsSinceReview` (0.68); 1.1: `title` (0.62.3).
     const SCHEMA_VERSION: &'static str = "1.2";
 }
 
@@ -252,7 +252,7 @@ pub struct ApprovedMany {
 }
 
 impl Report for ApprovedMany {
-    /// 1.2: `delegation.editsSinceReview` of each approval (0.67); 1.1: `title` of each approval (0.62.3).
+    /// 1.2: `delegation.editsSinceReview` of each approval (0.68); 1.1: `title` of each approval (0.62.3).
     const SCHEMA_VERSION: &'static str = "1.2";
 }
 
