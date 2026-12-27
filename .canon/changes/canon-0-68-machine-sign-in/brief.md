@@ -19,7 +19,7 @@ Source: 0.68.0의 요청. 잠깐 떴다 사라지는 샌드박스가 저장한 �
 | 설계의 문장(자리) | 이 브리프 | 다른 점과 까닭 |
 |---|---|---|
 | "a token per host, stored hashed, made for named repositories, read-only or not; a write needs actor and role, a read neither" ([Identity](docs/design/server.md#identity)) | F1, F2. 설정에 적은 플랫폼의 신원 토큰도 받는다 | 넓힌다. 잠깐 사는 기계에는 토큰을 만들어 넣고 지킬 자리가 없다. 에이전트 토큰은 그대로다 |
-| "everything but a direct approval, within the token's repositories; it relays a person's answer" ([Identity](docs/design/server.md#identity)) | F2. 기계의 권한은 이 문장 그대로다 | 같다. 새로 열리는 일은 없다 |
+| "everything but a direct approval, within the token's repositories; it relays a person's answer" ([Identity](docs/design/server.md#identity)) | F2. 기계의 권한은 이 문장에서 `purge --kind run`을 뺀 것이다 | 좁힌다. `progress.db`에서 지운 run 기록은 되돌릴 수 없다. 새로 열리는 일은 없다 |
 | "the identity itself is checked on each request" ([What this replaces](docs/design/server.md#what-this-replaces)) | F2. 플랫폼의 토큰을 요청마다 그대로 보내고 서버가 검사한다 | 같다. 다른 토큰으로 바꿔 주지 않으므로 서버에 상태가 없고, 토큰은 제 `exp`에 끝난다 |
 | "read, add evidence and ask for the gate, for its own repository" (CI, [Identity](docs/design/server.md#identity)) | 그대로 둔다 | 같다. `repository` 클레임을 내는 CI는 지금의 `githubActions`와 `githubActionsIssuer`로 들어온다. 검증 코드는 하나를 같이 쓴다 |
 | "`url` … it is the audience of a CI job's identity token" ([설정](docs/remote/settings.md)) | F2. 기계 토큰의 audience도 `url`이다 | 같다 |
@@ -56,7 +56,7 @@ canon 서버에 들어오려면 지금은 사람이 `canon-server tokens create`
 
 ## Step detail
 
-User names: `workloadIssuers`, `issuer`, `jwksUrl`, `tokenFile`, `caFile`, `allow`, `namespace`, `repositories`, `CANON_TOKEN_FILE`, `credentials.json`, `url`, `signOn.issuer`, `githubActionsIssuer`, `AUTHENTICATION_REQUIRED`, `OWNER_DENIED`, `ACTOR_DENIED`, `UPSTREAM_UNAVAILABLE`, `REMOTE_CREDENTIALS_INVALID`, `EXPIRED`, `INVALID`, `pod:<namespace>/<pod>`, `/etc/canon/platform/`, `/etc/canon/platform/token`, `/etc/canon/platform/ca.crt`, `settings.workloadIssuers`, `ca.crt`, `token`, `kubernetes.io.namespace`, `kubernetes.io.pod.name`, `<owner>/<name>`, `acme/widget`, `sandboxes`, `https://kubernetes.default.svc.cluster.local`, `https://kubernetes.default.svc/openid/v1/jwks`, `pod:`, `--relayed-via`, `--approver`, `--signature-file`, `approval`, `purge`, `artifacts prune`, `ledger compact`, `canon login`, `progress.db`
+User names: `workloadIssuers`, `issuer`, `jwksUrl`, `tokenFile`, `caFile`, `allow`, `namespace`, `repositories`, `CANON_TOKEN_FILE`, `credentials.json`, `url`, `signOn.issuer`, `githubActionsIssuer`, `AUTHENTICATION_REQUIRED`, `OWNER_DENIED`, `ACTOR_DENIED`, `UPSTREAM_UNAVAILABLE`, `REMOTE_CREDENTIALS_INVALID`, `EXPIRED`, `INVALID`, `pod:<namespace>/<pod>`, `/etc/canon/platform/`, `/etc/canon/platform/token`, `/etc/canon/platform/ca.crt`, `settings.workloadIssuers`, `ca.crt`, `token`, `kubernetes.io.namespace`, `kubernetes.io.pod.name`, `<owner>/<name>`, `acme/widget`, `sandboxes`, `https://kubernetes.default.svc.cluster.local`, `https://kubernetes.default.svc/openid/v1/jwks`, `pod:`, `--relayed-via`, `--approver`, `--signature-file`, `approval`, `purge`, `artifacts prune`, `ledger compact`, `canon login`, `progress.db`, `purge --kind run`, `purge --kind trajectory`
 
 ### F1 설정
 
@@ -82,7 +82,7 @@ workloadIssuers:
 - 서버는 토큰의 `iss`가 목록의 발급자일 때 그 발급자로 검사한다. 서명(RS256, ES256), `iss`, `aud`(서버의 `url`), `exp`, `nbf`를 본다. 그 뒤 `kubernetes.io.namespace`와 `kubernetes.io.pod.name`을 읽는다. 파드에 묶이지 않은 토큰은 이름을 지을 수 없어 거절한다.
 - audience나 issuer가 다르면 `AUTHENTICATION_REQUIRED`(`INVALID`)다. 서명, `alg`, `nbf`에 걸려도 같다.
 - 만료면 `AUTHENTICATION_REQUIRED`(`EXPIRED`), 적지 않은 네임스페이스나 저장소면 `OWNER_DENIED`다.
-- 권한은 에이전트 토큰(읽기 전용이 아닌 것)과 같다. 읽기, gate, 기록 쓰기와 업로드, 일의 claim·save·hand·close, 사람의 답을 `--relayed-via`로 옮겨 적기, 정책이 위임한 승인이다. 기록을 덜어 내는 `purge`, `artifacts prune`, `ledger compact`도 지금 에이전트 토큰에 열려 있어 기계에도 열린다. `artifacts prune`이 지운 파일과 `ledger compact`가 archive로 옮긴 판, `purge`가 원장에서 지운 기록은 서버의 기록 이력에 남아 되살릴 수 있다. `purge`가 `progress.db`에서 지운 것은 그 이력에 없어 이력으로는 되돌릴 수 없다. 서버 backup은 다음 번에 덮어쓰므로, 그 전의 backup이나 따로 떠 둔 볼륨 사본이 있을 때만 거기서 꺼낸다. 사람의 직접 답(`--approver`만 적기, `--signature-file`, `approval`)은 `ACTOR_DENIED`이고, 웹의 승인은 사인온한 사람만 한다. ==**지금 사람만 하는 일은 하나도 더 열리지 않는다.**==
+- 권한은 에이전트 토큰(읽기 전용이 아닌 것)에서 하나를 뺀 것이다. 읽기, gate, 기록 쓰기와 업로드, 일의 claim·save·hand·close, 사람의 답을 `--relayed-via`로 옮겨 적기, 정책이 위임한 승인이다. 덜어 내는 일 가운데 `artifacts prune`, `ledger compact`, 원장을 지우는 `purge --kind trajectory`는 서버의 기록 이력에서 되살릴 수 있어 열린다. `progress.db`의 run 기록을 지우는 `purge --kind run`은 되돌릴 수 없어 기계에는 `ACTOR_DENIED`로 거절하고, 에이전트 토큰으로는 할 수 있다고 알려 준다. 아무것도 쓰지 않는다. 에이전트 토큰의 권한은 그대로다. 사람의 직접 답(`--approver`만 적기, `--signature-file`, `approval`)은 `ACTOR_DENIED`이고, 웹의 승인은 사인온한 사람만 한다. ==**지금 사람만 하는 일은 하나도 더 열리지 않는다.**==
 - 이름 `pod:<namespace>/<pod>`는 에이전트 토큰의 이름이 될 수 없다. 토큰 이름에는 `:`과 `/`를 쓸 수 없다.
 - 토큰은 세션이 아니라 파드의 것이다. 지금의 기계 토큰과 같다. 자기 일을 자기가 심사하지 못하는 규칙은 지금처럼 actor와 session으로 본다. 한 파드의 세션들은 같은 이름을 쓰므로, 거짓 session은 파드까지만 되짚을 수 있다. 문서에도 이렇게 적는다.
 - 서버의 로그와 답에는 토큰의 값이 나오지 않는다.
