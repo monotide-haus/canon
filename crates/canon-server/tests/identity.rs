@@ -12,13 +12,16 @@ use std::fmt::Write as _;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use base64::Engine as _;
 use canon_server::code::{Code, Source};
+use canon_server::config::Config;
+use canon_server::identity::Identities;
 use canon_server::import::{import, Request};
-use canon_server::run::Repository;
+use canon_server::run::{Identify as _, Repository};
 use canon_server::store::Store;
 use fixture::{canon, canon_binary, git, junit, Fixture, REPOSITORY};
 use issuer::{b64, now, pod_claims, Key};
@@ -77,6 +80,8 @@ struct Issuer {
     url: String,
     /// The key list it publishes now.
     jwks: Arc<Mutex<String>>,
+    /// How often the platform's keys were asked for.
+    reads: Arc<AtomicUsize>,
 }
 
 impl Issuer {
@@ -87,12 +92,26 @@ impl Issuer {
         let jwks = Arc::new(Mutex::new(key.jwks().to_string()));
         let published = Arc::clone(&jwks);
         let discovery = json!({"jwks_uri": format!("{url}/ci/jwks")}).to_string();
+        let reads = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&reads);
+        let elsewhere = format!("{url}/ci/jwks");
         std::thread::spawn(move || {
             for request in server.incoming_requests() {
                 let reads_platform = request.headers().iter().any(|header| {
                     header.field.equiv("Authorization")
                         && header.value.as_str() == format!("Bearer {PLATFORM_READER}")
                 });
+                if request.url() == "/pod/jwks" {
+                    counted.fetch_add(1, Ordering::SeqCst);
+                    // long enough that callers who ask together find a read under way
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                if request.url() == "/pod/moved" {
+                    let to = tiny_http::Header::from_bytes("Location", elsewhere.as_str())
+                        .expect("a header");
+                    let _ = request.respond(tiny_http::Response::empty(302).with_header(to));
+                    continue;
+                }
                 let (status, body) = match request.url() {
                     "/pod/jwks" if !reads_platform => (401, String::new()),
                     "/person/jwks" | "/ci/jwks" | "/pod/jwks" => {
@@ -105,7 +124,12 @@ impl Issuer {
                     .respond(tiny_http::Response::from_string(body).with_status_code(status));
             }
         });
-        Issuer { key, url, jwks }
+        Issuer {
+            key,
+            url,
+            jwks,
+            reads,
+        }
     }
 
     /// Replace the published key list with `key` alone.
@@ -1638,11 +1662,23 @@ fn server_workload_02_a_pods_token_that_does_not_fit_is_refused_and_writes_nothi
         b64(br#"{"alg":"none","kid":"k1"}"#),
         b64(setup.issuer.pod_claims("sandboxes").to_string().as_bytes())
     );
-    let shared = format!(
-        "{}.{}.{}",
+    // signed HS256 with what everybody may read: the bytes of the issuer's public key
+    let published = setup.issuer.key.jwks();
+    let coordinate = |name: &str| {
+        base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(published["keys"][0][name].as_str().expect("a coordinate"))
+            .expect("base64url")
+    };
+    let public = [vec![4], coordinate("x"), coordinate("y")].concat();
+    let unsigned_part = format!(
+        "{}.{}",
         b64(br#"{"alg":"HS256","kid":"k1"}"#),
-        b64(setup.issuer.pod_claims("sandboxes").to_string().as_bytes()),
-        b64(b"secret")
+        b64(setup.issuer.pod_claims("sandboxes").to_string().as_bytes())
+    );
+    let secret = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, &public);
+    let shared = format!(
+        "{unsigned_part}.{}",
+        b64(ring::hmac::sign(&secret, unsigned_part.as_bytes()).as_ref())
     );
     let refused = [
         (
@@ -1682,7 +1718,7 @@ fn server_workload_02_a_pods_token_that_does_not_fit_is_refused_and_writes_nothi
             "INVALID",
         ),
         ("unsigned", unsigned, 401, "INVALID"),
-        ("signed with a shared secret", shared, 401, "INVALID"),
+        ("signed with the public key as a secret", shared, 401, "INVALID"),
         (
             "another key",
             Key::new("k1").sign(&setup.issuer.pod_claims("sandboxes")),
@@ -1744,26 +1780,45 @@ fn server_workload_03_a_pod_passes_a_persons_answer_on_and_approves_nothing_itse
 fn server_workload_09_a_pod_is_refused_the_purge_of_run_records_which_an_agent_token_may() {
     let setup = Setup::with_pods();
     let _fixture = setup.import();
+    let folder = Store::open(&setup.data())
+        .expect("the store")
+        .folder(&Repository::parse(REPOSITORY).expect("a repository"))
+        .expect("the folder");
+    // a run record, which lies in `progress.db` alone
+    let run = json!({"role": "implementer", "regime": "implementer/widget/root/0123456789ab"});
+    let (status, made) = canon(&folder, &[], "runs.create", "implementer", "impl", &run);
+    assert_eq!(status, 0, "{made}");
     let server = setup.start();
     let pod = setup.issuer.pod("sandboxes");
-    let history = || {
-        let folder = Store::open(&setup.data())
-            .expect("the store")
-            .folder(&Repository::parse(REPOSITORY).expect("a repository"))
-            .expect("the folder");
-        git(&folder, &["rev-parse", canon_server::run::RECORDS_REF])
-    };
-    let before = history();
-    let runs = json!({"kind": "run", "before": "2030-01-01T00:00:00Z"});
-    let answer = server.repos(&pod, "orchestrator", "purge", Some(&runs));
-    assert_eq!(code(&answer), (403, "ACTOR_DENIED"), "{}", answer.1);
-    let hint = answer.1["error"]["hint"].to_string();
-    assert!(hint.contains("canon-server tokens create"), "{hint}");
-    assert_eq!(history(), before, "nothing is written");
-
     let agent = setup.token("host-a", "*", &[]);
-    let answer = server.repos(&agent, "orchestrator", "purge", Some(&runs));
-    assert_eq!(answer.0, 200, "{}", answer.1);
+    let history = || git(&folder, &["rev-parse", canon_server::run::RECORDS_REF]);
+    let runs = json!({"kind": "run", "before": "2030-01-01T00:00:00Z"});
+    // how many run records a purge would delete now, and the digest of that plan
+    let planned = || {
+        let answer = server.repos(&agent, "orchestrator", "purge", Some(&runs));
+        assert_eq!(answer.0, 200, "{}", answer.1);
+        let data = &answer.1["data"];
+        (
+            data["stores"][0]["matched"].as_u64(),
+            data["planDigest"].clone(),
+        )
+    };
+    let (matched, digest) = planned();
+    assert_eq!(matched, Some(1));
+    let before = history();
+
+    let mut commit = runs.clone();
+    commit["commit"] = json!(true);
+    commit["planDigest"] = digest;
+    for asked in [&runs, &commit] {
+        let answer = server.repos(&pod, "orchestrator", "purge", Some(asked));
+        assert_eq!(code(&answer), (403, "ACTOR_DENIED"), "{}", answer.1);
+        let hint = answer.1["error"]["hint"].to_string();
+        assert!(hint.contains("canon-server tokens create"), "{hint}");
+    }
+    assert_eq!(history(), before, "nothing is written");
+    assert_eq!(planned().0, Some(1), "the run record is still in progress.db");
+
     // the ledger's kind reaches canon, which says that this repository has no learn folder
     let trajectories = json!({"kind": "trajectory", "before": "2030-01-01T00:00:00Z"});
     let answer = server.repos(&pod, "orchestrator", "purge", Some(&trajectories));
@@ -1772,40 +1827,111 @@ fn server_workload_09_a_pod_is_refused_the_purge_of_run_records_which_an_agent_t
         "{}",
         answer.1
     );
+    let answer = server.repos(&agent, "orchestrator", "purge", Some(&commit));
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(planned().0, Some(0), "an agent token deletes it");
 }
+
+/// How many seconds [`later`] is ahead of this process's clock.
+static AHEAD: AtomicU64 = AtomicU64::new(0);
+
+/// The clock of the keys' age in this process.
+fn later() -> Instant {
+    Instant::now() + Duration::from_secs(AHEAD.load(Ordering::SeqCst))
+}
+
+/// The callers as the server of `setup` would know them, in this process.
+fn identities(setup: &Setup) -> Identities {
+    let config =
+        Config::load(&setup.dir.path().join("settings.yaml")).expect("the settings read");
+    Identities::new(&config).on_clock(later)
+}
+
+/// Who `token` is under `/repos/`: the caller's name, or the code and reason of the refusal.
+fn who(identities: &Identities, token: &str) -> String {
+    let headers = [("Authorization".to_string(), format!("Bearer {token}"))];
+    match identities.identify("/repos/acme/widget/v2/status", &headers) {
+        Ok(caller) => caller.name,
+        Err(refusal) => {
+            let refusal = serde_json::to_value(&refusal).expect("serializes");
+            format!(
+                "{} {}",
+                refusal["code"].as_str().unwrap_or_default(),
+                refusal["reason"].as_str().unwrap_or_default()
+            )
+        }
+    }
+}
+
+const WORKER: &str = "pod:sandboxes/worker-1";
 
 #[test]
 fn server_workload_04_the_platforms_keys_are_read_with_the_token_the_file_holds_then() {
     let setup = Setup::with_pods();
-    let _fixture = setup.import();
-    std::fs::write(setup.platform_token(), "stale").expect("a file");
-    let server = setup.start();
+    let identities = identities(&setup);
     let pod = setup.issuer.pod("sandboxes");
-    let answer = server.repos(&pod, "reviewer", "status", None);
-    assert_eq!(code(&answer), (503, "UPSTREAM_UNAVAILABLE"), "{}", answer.1);
+    let asked = |token: &str| who(&identities, token);
+    let unreadable = "UPSTREAM_UNAVAILABLE ";
+    // the clock moves past the pause between two reads
+    let wait = |seconds: u64| AHEAD.fetch_add(seconds, Ordering::SeqCst);
+
+    std::fs::write(setup.platform_token(), "stale").expect("a file");
+    assert_eq!(asked(&pod), unreadable);
     // no other caller fails with it
     let agent = setup.token("host-a", "*", &[]);
-    assert_eq!(server.repos(&agent, "reviewer", "status", None).0, 200);
-
+    assert_eq!(asked(&agent), "host-a");
+    // a read that failed is not begun again at once
     std::fs::write(setup.platform_token(), PLATFORM_READER).expect("a file");
-    let answer = server.repos(&pod, "reviewer", "status", None);
-    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(asked(&pod), unreadable);
+    assert_eq!(setup.issuer.reads.load(Ordering::SeqCst), 1);
+    wait(10);
+    assert_eq!(asked(&pod), WORKER);
+
     // the platform changes its key while the server cannot read it: the keys just read still hold, and no other does
     let next = Key::new("k2");
     setup.issuer.publish(&next);
     let renewed = next.sign(&setup.issuer.pod_claims("sandboxes"));
     std::fs::remove_file(setup.platform_token()).expect("remove");
-    // keys are read again for an unknown key id at most every ten seconds
-    std::thread::sleep(Duration::from_secs(11));
-    let answer = server.repos(&renewed, "reviewer", "status", None);
-    assert_eq!(code(&answer), (503, "UPSTREAM_UNAVAILABLE"), "{}", answer.1);
-    assert_eq!(server.repos(&pod, "reviewer", "status", None).0, 200);
+    wait(10);
+    assert_eq!(asked(&renewed), unreadable);
+    assert_eq!(asked(&pod), WORKER);
+    assert_eq!(asked(&renewed), unreadable);
 
     std::fs::write(setup.platform_token(), PLATFORM_READER).expect("a file");
-    let answer = server.repos(&renewed, "reviewer", "status", None);
-    assert_eq!(answer.0, 200, "{}", answer.1);
-    let answer = server.repos(&pod, "reviewer", "status", None);
-    assert_eq!(reason(&answer), (401, "INVALID"), "{}", answer.1);
+    wait(10);
+    assert_eq!(asked(&renewed), WORKER);
+    assert_eq!(asked(&pod), "AUTHENTICATION_REQUIRED INVALID");
+
+    // keys older than five minutes are not used, though the token names one of them
+    std::fs::remove_file(setup.platform_token()).expect("remove");
+    assert_eq!(asked(&renewed), WORKER);
+    wait(300);
+    assert_eq!(asked(&renewed), unreadable);
+}
+
+#[test]
+fn server_workload_04_callers_that_come_while_the_keys_are_read_share_that_read() {
+    let setup = Setup::with_pods();
+    let identities = identities(&setup);
+    let pod = setup.issuer.pod("sandboxes");
+    std::thread::scope(|scope| {
+        let asked: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| who(&identities, &pod)))
+            .collect();
+        for one in asked {
+            assert_eq!(one.join().expect("an answer"), WORKER);
+        }
+    });
+    assert_eq!(setup.issuer.reads.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn server_workload_04_an_address_of_keys_that_redirects_is_refused() {
+    let setup = Setup::with_pods();
+    let moved = format!("{}/pod/moved", setup.issuer.url);
+    setup.settings(|settings| settings["workloadIssuers"][0]["jwksUrl"] = json!(moved));
+    let pod = setup.issuer.pod("sandboxes");
+    assert_eq!(who(&identities(&setup), &pod), "UPSTREAM_UNAVAILABLE ");
 }
 
 /// `openssl <arguments>` in `dir`.

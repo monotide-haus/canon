@@ -950,5 +950,18 @@ mod tests {
         for (list, key) in wrong {
             assert_eq!(field(&with(&list)), key, "{list}");
         }
+
+        // nor is it the issuer whose tokens sign a person on
+        let dir = tempfile::tempdir().expect("a folder");
+        let approvers = dir.path().join("approvers");
+        std::fs::write(&approvers, "Ana=sub-ana").expect("the approvers");
+        let sign_on = format!(
+            "signOn: {{header: X-Id-Token, issuer: \"https://platform.example.com/\", audience: canon}}\napproversFile: {}\n",
+            approvers.display()
+        );
+        assert_eq!(
+            field(&format!("{}{sign_on}", with(issuer))),
+            "workloadIssuers[0].issuer"
+        );
     }
 }

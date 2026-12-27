@@ -11,6 +11,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use base64::Engine as _;
 use ring::rand::SecureRandom as _;
@@ -83,6 +84,13 @@ impl Identities {
             workload_issuers: config.workload_issuers.clone(),
             keys: Keys::default(),
         }
+    }
+
+    /// The same callers, with the age of the issuers' keys told by `clock`.
+    #[must_use]
+    pub fn on_clock(mut self, clock: fn() -> Instant) -> Identities {
+        self.keys = Keys::on(clock);
+        self
     }
 
     /// The listed names of those who may approve, in the file's order.

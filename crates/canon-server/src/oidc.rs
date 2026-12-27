@@ -1,11 +1,12 @@
 //! Identity tokens: a JWT verified against its issuer's published keys. A person's ID token of the single sign-on,
 //! GitHub Actions' token of a CI job and a platform's token of a pod go through this one verification.
 //!
-//! Keys are kept for five minutes and read again when a token names one that is not held.
+//! Keys are kept for five minutes and read again when a token names one that is not held. One reads an issuer's keys at a
+//! time, and a read that failed is not begun again for ten seconds.
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
@@ -125,18 +126,19 @@ fn signs(jwk: &Value, algorithm: Algorithm) -> bool {
         })
 }
 
-/// The JSON document at `url`. `redirects` is how many the server may send; `token_file` and `ca_file` are those of
-/// [`Expected`], both read now, since the platform rewrites them.
-fn fetch(
-    url: &str,
+/// The text of a file the platform rewrites, read now.
+fn read_file(file: &Path) -> Result<String, String> {
+    std::fs::read_to_string(file)
+        .map_err(|problem| format!("cannot read {}: {problem}", file.display()))
+}
+
+/// What asks for a document of keys. `redirects` is how many the server may send; with `ca_file` its authorities alone
+/// are trusted.
+fn asking(
     redirects: u32,
     token_file: Option<&Path>,
     ca_file: Option<&Path>,
-) -> Result<Value, String> {
-    let read = |file: &Path| {
-        std::fs::read_to_string(file)
-            .map_err(|problem| format!("cannot read {}: {problem}", file.display()))
-    };
+) -> Result<ureq::Agent, String> {
     let mut config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
         .max_redirects(redirects)
@@ -146,7 +148,7 @@ fn fetch(
         config = config.proxy(None);
     }
     if let Some(file) = ca_file {
-        let pem = read(file)?;
+        let pem = read_file(file)?;
         let authorities = parse_pem(pem.as_bytes())
             .filter_map(|item| match item {
                 Ok(PemItem::Certificate(certificate)) => Some(Ok(certificate)),
@@ -160,10 +162,21 @@ fn fetch(
                 .build(),
         );
     }
-    let agent: ureq::Agent = config.build().into();
+    Ok(config.build().into())
+}
+
+/// The JSON document at `url`. `redirects` is how many the server may send; `token_file` and `ca_file` are those of
+/// [`Expected`], both read now, since the platform rewrites them.
+fn fetch(
+    url: &str,
+    redirects: u32,
+    token_file: Option<&Path>,
+    ca_file: Option<&Path>,
+) -> Result<Value, String> {
+    let agent = asking(redirects, token_file, ca_file)?;
     let mut request = agent.get(url);
     if let Some(file) = token_file {
-        request = request.header("Authorization", format!("Bearer {}", read(file)?.trim()));
+        request = request.header("Authorization", format!("Bearer {}", read_file(file)?.trim()));
     }
     let mut response = request.call().map_err(|e| e.to_string())?;
     if response.status().as_u16() != 200 {
@@ -208,54 +221,112 @@ fn read_keys(expected: &Expected<'_>) -> Result<Vec<Value>, String> {
 
 /// How long read keys are used.
 const KEEP: Duration = Duration::from_secs(300);
-/// The soonest keys are read again for a key id that is not held: a token anyone can make starts a read.
+/// The soonest keys are read again after a read: for a key id that is not held, or because the read failed. A token anyone
+/// can make starts a read.
 const AGAIN: Duration = Duration::from_secs(10);
 
-#[derive(Debug)]
+/// One issuer's keys.
+#[derive(Debug, Default)]
+struct Source {
+    /// Held by the one who reads: who needs the keys meanwhile waits for what it reads.
+    reading: Mutex<()>,
+    held: Mutex<Held>,
+}
+
+#[derive(Debug, Default)]
 struct Held {
-    read: Instant,
-    keys: Arc<Vec<Value>>,
+    /// When the last read ended.
+    tried: Option<Instant>,
+    /// Whether that read gave no keys.
+    failed: bool,
+    /// The keys of the last read that gave some, and when it was begun.
+    keys: Option<(Instant, Arc<Vec<Value>>)>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    // what a poisoned lock holds is written whole, so it is still good
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The issuers' keys, as last read, by issuer.
-#[derive(Debug, Default)]
-pub struct Keys(Mutex<HashMap<String, Held>>);
+#[derive(Debug)]
+pub struct Keys {
+    sources: Mutex<HashMap<String, Arc<Source>>>,
+    clock: fn() -> Instant,
+}
+
+impl Default for Keys {
+    fn default() -> Keys {
+        Keys::on(Instant::now)
+    }
+}
 
 impl Keys {
+    /// Keys whose age is told by `clock`.
+    #[must_use]
+    pub fn on(clock: fn() -> Instant) -> Keys {
+        Keys {
+            sources: Mutex::default(),
+            clock,
+        }
+    }
+
     fn of(&self, expected: &Expected<'_>, kid: &str) -> Result<Arc<Vec<Value>>, Rejected> {
-        // a poisoned map holds whole entries only, so it is still good
-        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(entry) = held.get(expected.issuer) {
-            let age = entry.read.elapsed();
-            let has = entry
-                .keys
-                .iter()
-                .any(|jwk| jwk["kid"].as_str() == Some(kid));
-            if age < KEEP && (has || age < AGAIN) {
-                return Ok(Arc::clone(&entry.keys));
+        let source = {
+            let mut sources = lock(&self.sources);
+            match sources.get(expected.issuer) {
+                Some(source) => Arc::clone(source),
+                None => Arc::clone(sources.entry(expected.issuer.to_string()).or_default()),
+            }
+        };
+        let fresh = |read: Instant, now: Instant| now.saturating_duration_since(read) < KEEP;
+        let holds = |keys: &[Value]| keys.iter().any(|jwk| jwk["kid"].as_str() == Some(kid));
+        let unreadable = || {
+            Rejected::Unavailable(format!("the keys of {} cannot be read", expected.issuer))
+        };
+        // a key that is held waits for nobody's read
+        if let Some((read, keys)) = &lock(&source.held).keys {
+            if fresh(*read, (self.clock)()) && holds(keys) {
+                return Ok(Arc::clone(keys));
             }
         }
-        // no lock while reading: an issuer that does not answer delays no other one
-        drop(held);
-        let keys = Arc::new(read_keys(expected).map_err(|why| {
-            // the address is the operator's: the log names it, the answer does not
-            eprintln!(
-                "{}",
-                serde_json::json!({"event": "jwks", "issuer": expected.issuer, "error": why})
-            );
-            Rejected::Unavailable(format!("the keys of {} cannot be read", expected.issuer))
-        })?);
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(
-                expected.issuer.to_string(),
-                Held {
-                    read: Instant::now(),
-                    keys: Arc::clone(&keys),
-                },
-            );
-        Ok(keys)
+        // no lock over the map while reading: an issuer that does not answer delays no other one
+        let _reading = lock(&source.reading);
+        let now = (self.clock)();
+        {
+            let held = lock(&source.held);
+            let lately = held
+                .tried
+                .is_some_and(|tried| now.saturating_duration_since(tried) < AGAIN);
+            if let Some((read, keys)) = &held.keys {
+                if fresh(*read, now) && (holds(keys) || (lately && !held.failed)) {
+                    return Ok(Arc::clone(keys));
+                }
+            }
+            if lately {
+                return Err(unreadable());
+            }
+        }
+        let read = read_keys(expected);
+        let mut held = lock(&source.held);
+        // counted from the end, so that who waited for this read takes what it gave, however long it took
+        held.tried = Some((self.clock)());
+        held.failed = read.is_err();
+        match read {
+            Ok(keys) => {
+                let keys = Arc::new(keys);
+                held.keys = Some((now, Arc::clone(&keys)));
+                Ok(keys)
+            }
+            Err(why) => {
+                // the address is the operator's: the log names it, the answer does not
+                eprintln!(
+                    "{}",
+                    serde_json::json!({"event": "jwks", "issuer": expected.issuer, "error": why})
+                );
+                Err(unreadable())
+            }
+        }
     }
 }
 
@@ -363,6 +434,22 @@ mod tests {
     /// The same claims for another `sub`, which the signature does not cover.
     const OTHER_CLAIMS: &str = "eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUuY29tIiwiYXVkIjoiY2Fub24iLCJzdWIiOiJzdWItYm8iLCJleHAiOjIwMDAwMDAwMDB9";
     const SIGNATURE: &str = "ZXaR2xdZGJG0YYyVYwtaF1TDk5I9RQ0S1hFd5z1WJIn5Z7QJZ5w5LySWlxo_0FYUNGKgv0eyQqnEMItvI84N9RJ9bv3dlbX8KKKmgugMtwx9EGkKQmlV87BaazFL53XXWYSRzelPs9QnJD3BWjGLhJ6DvxIjvAK4Q3Hgs9YWB1keXKHT-cLOUWEzKkRsSKubaFPNCQeyjywPNT3PXGicJKbZk_ep-8-gx1W0Ibrz-PR5YEdNdhY1AuBchs2OdsrD_jeFHgkt3e9zydUlF-U6qqv9VsoIZudVphM3E8Iq9PHC7QSBS5t5uNI7sJRr8Pii6U5YBR8HwoMlOI3_fpvrmA";
+
+    #[test]
+    fn server_workload_05_the_authorities_of_the_ca_file_are_the_only_ones_trusted() {
+        let dir = tempfile::tempdir().unwrap();
+        let ca = dir.path().join("ca.crt");
+        std::fs::write(
+            &ca,
+            "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
+        )
+        .unwrap();
+        let agent = asking(0, None, Some(&ca)).unwrap();
+        match agent.config().tls_config().root_certs() {
+            RootCerts::Specific(trusted) => assert_eq!(trusted.len(), 1),
+            other => panic!("{other:?}"),
+        }
+    }
 
     #[test]
     fn remote_ci_jwt_05_a_token_signed_rs256_is_taken_and_one_with_other_claims_is_not() {

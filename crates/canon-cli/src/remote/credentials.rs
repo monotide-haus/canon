@@ -4,6 +4,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
@@ -68,9 +69,9 @@ fn identity_token(file: &Path, server: &str) -> Result<String, CliError> {
             "{server} is not https, so the token of {shown} is not sent there"
         ));
     }
-    let text = match std::fs::read_to_string(file) {
+    let text = match read_bounded(file) {
         Ok(text) => text,
-        Err(error) => return refuse(format!("cannot read {shown}: {error}")),
+        Err(why) => return refuse(format!("cannot read {shown}: {why}")),
     };
     let token = text.trim();
     if !is_for(token, server) {
@@ -79,6 +80,28 @@ fn identity_token(file: &Path, server: &str) -> Result<String, CliError> {
         ));
     }
     Ok(token.to_string())
+}
+
+/// The most a token file may hold: a platform's token is a few kilobytes.
+const TOKEN_FILE_BYTES: u64 = 64 * 1024;
+
+/// The text of `file`, a regular file or a link to one, of at most [`TOKEN_FILE_BYTES`].
+fn read_bounded(file: &Path) -> Result<String, String> {
+    // asked before it is opened: opening a FIFO waits for someone to write
+    if !std::fs::metadata(file)
+        .map_err(|error| error.to_string())?
+        .is_file()
+    {
+        return Err("it is not a regular file".to_string());
+    }
+    let mut text = String::new();
+    std::fs::File::open(file)
+        .and_then(|open| open.take(TOKEN_FILE_BYTES + 1).read_to_string(&mut text))
+        .map_err(|error| error.to_string())?;
+    if text.len() as u64 > TOKEN_FILE_BYTES {
+        return Err("it is larger than 64 KiB".to_string());
+    }
+    Ok(text)
 }
 
 /// Whether `token` is a JWT of three parts whose `aud` names `server`. Its signature is the server's to check.

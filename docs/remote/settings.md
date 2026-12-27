@@ -34,7 +34,7 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 | `githubActionsIssuer` | optional: who signs that identity token, by default `https://token.actions.githubusercontent.com`. Set it for GitHub Enterprise |
 | `workloadIssuers` | optional: the issuers whose [pods](clients.md#pods) sign in with the identity token of their platform, without a stored token. Each entry has the keys below |
 | `workloadIssuers[].issuer` | the tokens' `iss`, exactly. It is neither `signOn.issuer` nor `githubActionsIssuer`, and stands once |
-| `workloadIssuers[].jwksUrl` | where the issuer's public keys are: `https`, or `http` on the server's own machine. A redirect is not followed and no discovery document is read |
+| `workloadIssuers[].jwksUrl` | where the issuer's public keys are: `https`, or `http` on the server's own machine. A redirect is not followed and no discovery document is read. Read keys are used for 5 minutes; a read that failed is tried again after 10 s, and until then a token that needs it is answered `UPSTREAM_UNAVAILABLE` |
 | `workloadIssuers[].tokenFile`, `.caFile` | optional: a file with the bearer token the keys are read with, and a PEM file with the only certificate authorities trusted for that address. Both are read at each reading of the keys, and with either no proxy is used |
 | `workloadIssuers[].allow` | which pods reach what: a list of `{namespace, repositories}`, the repositories as `<owner>/<name>` of owners the server serves. No wildcard; a namespace that is not listed is refused |
 | `backup.dir` (chart) | where the server writes a backup at its start and every hour after it; without it there is none |

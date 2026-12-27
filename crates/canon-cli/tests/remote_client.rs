@@ -872,6 +872,9 @@ fn with_token_file(server: &Double, dir: &Path, url: &str, file: &str) -> Output
             ("CANON_SERVER", url),
             ("CANON_REPOSITORY", REPOSITORY),
             ("CANON_TOKEN_FILE", file),
+            // a proxy of the environment is not asked for this machine's own server: nobody listens there
+            ("ALL_PROXY", "http://127.0.0.1:9"),
+            ("NO_PROXY", ""),
         ],
     )
 }
@@ -903,7 +906,7 @@ fn server_workload_07_the_token_file_is_read_at_each_call_and_a_renewed_token_is
 
     // renewed while the call was on its way
     script().accepts = Some(third.clone());
-    script().renews = Some((file, third.clone()));
+    script().renews = Some((file.clone(), third.clone()));
     let out = run();
     assert!(out.status.success(), "{}", said(&out));
     assert_eq!(script().refused, 1);
@@ -917,6 +920,12 @@ fn server_workload_07_the_token_file_is_read_at_each_call_and_a_renewed_token_is
     let told = said(&out);
     assert!(told.contains(&named), "{told}");
     assert!(!told.contains(third.split('.').nth(1).unwrap()), "{told}");
+
+    // a file that is gone bad by the time of the refusal: the request was sent, and the server's answer stands
+    script().renews = Some((file, String::new()));
+    let out = run();
+    assert_eq!(code(&out), (Some(2), "AUTHENTICATION_REQUIRED".into()));
+    assert!(!said(&out).contains("nothing was sent"), "{}", said(&out));
 }
 
 #[test]
@@ -937,6 +946,8 @@ fn server_workload_08_a_token_file_that_holds_none_for_this_server_sends_nothing
             Some(platform_token(Some("https://canon.example.com"), "far")),
         ),
         ("unbound", Some(platform_token(None, "free"))),
+        // a token, and more than any token: the file is not read whole
+        ("large", Some(format!("{own}{}", " ".repeat(64 * 1024)))),
     ];
     let refused = |url: &str, file: &str, value: Option<&str>| {
         let out = with_token_file(&server, dir.path(), url, file);
@@ -958,6 +969,14 @@ fn server_workload_08_a_token_file_that_holds_none_for_this_server_sends_nothing
         }
         refused(&server.url, &file.display().to_string(), value.as_deref());
     }
+    // opening a FIFO would wait for a writer
+    let pipe = scratch.path().join("pipe");
+    assert!(std::process::Command::new("mkfifo")
+        .arg(&pipe)
+        .status()
+        .unwrap()
+        .success());
+    refused(&server.url, &pipe.display().to_string(), None);
     std::fs::write(dir.path().join("relative"), &own).unwrap();
     refused(&server.url, "relative", Some(&own));
     std::fs::remove_file(dir.path().join("relative")).unwrap();

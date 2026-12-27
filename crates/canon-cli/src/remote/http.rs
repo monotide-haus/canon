@@ -121,15 +121,18 @@ struct Lost {
 impl<'a> Server<'a> {
     /// The server at `address`, each of whose answers is waited for as long as `wait`.
     pub fn new(address: &'a Address, credential: Credential, wait: Duration) -> Server<'a> {
-        let agent: ureq::Agent = ureq::Agent::config_builder()
+        let mut config = ureq::Agent::config_builder()
             .timeout_global(Some(wait))
             .timeout_connect(Some(CONNECT_TIMEOUT))
             .http_status_as_error(false)
             // a redirect is a login page or a wrong address, never a canon server
             .max_redirects(0)
-            .allow_non_standard_methods(true)
-            .build()
-            .into();
+            .allow_non_standard_methods(true);
+        // a proxy the environment names would be handed, in the clear, what is meant for this machine alone
+        if address.server.starts_with("http://") && server::is_private_address(&address.server) {
+            config = config.proxy(None);
+        }
+        let agent: ureq::Agent = config.build().into();
         Server {
             address,
             credential,
@@ -156,9 +159,11 @@ impl<'a> Server<'a> {
         let answer = self.answered(request, token.as_deref())?;
         // a request refused for its token did nothing, so sending it again repeats nothing
         if answer.status == 401 && matches!(self.credential, Credential::File(_)) {
-            let renewed = self.credential.token(server)?;
-            if renewed != token {
-                return self.answered(request, renewed.as_deref());
+            // a file that no longer reads holds nothing newer: the server's refusal is the answer
+            if let Ok(renewed) = self.credential.token(server) {
+                if renewed != token {
+                    return self.answered(request, renewed.as_deref());
+                }
             }
         }
         Ok(answer)
