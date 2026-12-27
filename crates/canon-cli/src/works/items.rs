@@ -796,7 +796,8 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     let repo = resolve_repo_root(&args.repo);
     let items = Items::read(&repo)?;
     let states = item_state::states(&repo, &items, &[])?;
-    let Items { items, sources, .. } = items.select(args.source.as_deref(), args.below.as_deref())?;
+    let Items { items, sources, .. } =
+        items.select(args.source.as_deref(), args.below.as_deref())?;
     let items = items
         .into_iter()
         .map(|item| ListedItem {
