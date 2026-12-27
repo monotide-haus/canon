@@ -1,0 +1,44 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T12:43:16.280974143Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-unsearched-works",
+  "code_tree": "75adcdfe9bc7d48f036bef4a751b2a34a03d8743",
+  "digest": "sha256:a654702393e42219fd23c1c163f6fb11ac0b94d1bd5ff98dfcbbc868f2c3e31f",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- Assumption: canon이 읽는 저장소의 `issues#<number>`는 다른 항목처럼 찾는다. 그 저장소에 `issues` 원천이 없으면 지금 `acme/shop:issues#12`가 그렇듯 `ITEM_NOT_FOUND`다.",
+    "prefix": "x에서는 버려진다. 그 행은 기록이 없는 것이라 알린다.\n",
+    "suffix": "\n\n## Out of scope\n\n열린 일에 검색 기록을 "
+  },
+  "file_ref": ".canon/changes/canon-0-68-unsearched-works/brief.md:82",
+  "first_fixed": {
+    "at": "2026-12-27T12:43:16.280974143Z",
+    "by": {
+      "agent_id": "plan-reviewer-068",
+      "role": "reviewer",
+      "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+    }
+  },
+  "introduced_by": "fa534773af43b442882f7286f7b1245421b15356",
+  "kind": "finding",
+  "reason": "Without a source named issues the number is now taken as an item nobody could look at, on a held repository too, with acceptance on line 77.",
+  "resolution_code_tree": "6a474f471004ee8a7619ce735599002b9046a02e",
+  "resolution_sha": "7680be15e5891b867cc17e6c1c49eb73e39de695",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAVPTTM4GRV95A84R7Y2RWAY",
+  "reviewed_sha": "c1f767463eaae384ede75f7f8f0bbc6b6af5ac69",
+  "reviewer": "plan-reviewer-068",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "33, 82: The two new spellings reach an item only where the repository declares a source named issues; canon's own canon.yaml declares none, and there both are refused as ITEM_NOT_FOUND. Line 33 says any spelling meets. Say the limit there and add the refusal as a failure path in the acceptance.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T12:43:07.034544251Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-unsearched-works",
+  "code_tree": "6a474f471004ee8a7619ce735599002b9046a02e",
+  "digest": "sha256:e0ed8b548b25c88f794403dd0e9f3a8a2e6e848650ffa2381d66a0a3c5597676",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- canon이 읽는 저장소라도 `issues`라는 원천이 없으면 `issues#<number>`는 git 호스트의 이슈다. 있는지 보지 못한 항목으로 받고(`notVerified`), 마일스톤도 그렇게 센다. 원천이 있으면 지금처럼 거기서 찾는다.",
+    "prefix": "다른 표기로 적힌 일도 같은 항목으로 비교하고 색인한다.\n",
+    "suffix": "\n- 다른 호스트의 주소와 `directive:`는 그대로"
+  },
+  "file_ref": ".canon/changes/canon-0-68-unsearched-works/brief.md:63",
+  "introduced_by": "7680be15e5891b867cc17e6c1c49eb73e39de695",
+  "kind": "finding",
+  "review_id": "01MAVRCW8G827ZWADVJDXYST1J",
+  "reviewed_sha": "7680be15e5891b867cc17e6c1c49eb73e39de695",
+  "reviewer": "plan-reviewer-068",
+  "round": 3,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "63, 75-78: 'Milestones count it so' has no acceptance line (scenario works.open.28 has it), and the consequence for a roadmap is unsaid: a mistyped issue number there is now counted like any other and no longer reported as an item that is not there. Add the milestone to the acceptance and say this in the assumption on line 84.",
+  "worktree_dirty": false
+}
