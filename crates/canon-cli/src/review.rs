@@ -775,16 +775,23 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     // store lacks. All or nothing (0.18 D1): a failed write removes what
     // this call wrote and stored.
     let only_reviews: Vec<Review> = reviews.iter().map(|(review, _)| review.clone()).collect();
+    // The index refresh this writer owes happens with the first review, and none is owed where the records could be picked:
+    // that needs an index that lags no `.feature` file.
+    let mut owed = scope.is_none();
     let (stored, written) = match write_reviews(
         &repo,
-        &cmd,
         &gate_context.ctx.ledger_root,
         crate::evidence_attach::Attached {
             files: &files,
             attachments,
         },
         &only_reviews,
-        &mut |tier, review| tier.write(review),
+        &mut |tier, review| {
+            if std::mem::take(&mut owed) {
+                crate::inventory::refresh_stale_index(&repo, &cmd);
+            }
+            tier.write(review)
+        },
     ) {
         Ok(landed) => landed,
         Err(error) => {
@@ -1420,7 +1427,6 @@ fn chore_brief_text(repo: &Path, change: &ChangeId) -> Result<String, String> {
 /// review's `(location, deduped)`.
 fn write_reviews(
     repo: &Path,
-    command: &str,
     ledger_root: &Path,
     attached: crate::evidence_attach::Attached<'_>,
     reviews: &[Review],
@@ -1446,8 +1452,6 @@ fn write_reviews(
     crate::evidence_attach::require_store(repo, attached).map_err(refused)?;
     ensure_review_dir(ledger_root)?;
     let held = crate::evidence_attach::store_files_held(repo, attached).map_err(refused)?;
-    // Every refusal is behind us (an unwritable directory and a blob that cannot be stored are two): the index refresh this writer owes happens with the first review.
-    crate::inventory::refresh_stale_index(repo, command);
     let committed = GitTier::new(ledger_root);
     let mut written: Vec<(String, bool)> = Vec::new();
     for review in reviews {
@@ -1914,7 +1918,6 @@ mod tests {
         };
         let error = write_reviews(
             dir.path(),
-            "canon reviews scenario",
             &ledger_root,
             crate::evidence_attach::Attached {
                 files: &files,
@@ -1938,7 +1941,6 @@ mod tests {
         let disk_full = || canon_store::tier::StoreError::Io(std::io::Error::other("disk full"));
         let single = write_reviews(
             dir.path(),
-            "canon reviews scenario",
             &ledger_root,
             crate::evidence_attach::Attached {
                 files: &files,
@@ -1958,7 +1960,6 @@ mod tests {
         std::fs::set_permissions(&review_dir, readonly).unwrap();
         let refused = write_reviews(
             dir.path(),
-            "canon reviews scenario",
             &ledger_root,
             crate::evidence_attach::Attached {
                 files: &files,
@@ -1974,7 +1975,6 @@ mod tests {
 
         let (stored, written) = write_reviews(
             dir.path(),
-            "canon reviews scenario",
             &ledger_root,
             crate::evidence_attach::Attached {
                 files: &files,
