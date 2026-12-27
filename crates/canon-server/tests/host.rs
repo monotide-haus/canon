@@ -2251,12 +2251,14 @@ fn a_whole_repository_is_pushed_to_a_host_that_works_through_it_in_silence() {
     let kept = world.tip();
     git(&world.bare, &["update-ref", "-d", MAIN]);
     server.look().unwrap_err();
-    // longer than a host that is asked for something may say nothing: 20 s, after the 5 s curl takes to see it
-    let working = Duration::from_secs(30);
-    let (published, ()) = world.while_pushed(
-        || publish(&server.store, &widget()).map(drop),
-        |_| std::thread::sleep(working),
-    );
-    published.unwrap();
+    let manner = Arc::clone(&world.host.manner);
+    manner.next.lock().unwrap().push_front(Push::Held);
+    let working = std::thread::spawn(move || {
+        // longer than a host that is asked for something may say nothing: 20 s, after the 5 s curl takes to see it
+        std::thread::sleep(Duration::from_secs(30));
+        manner.release();
+    });
+    publish(&server.store, &widget()).unwrap();
+    working.join().unwrap();
     assert_eq!(world.tip(), kept);
 }
