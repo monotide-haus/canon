@@ -2732,8 +2732,20 @@ fn works_list_06_another_part_of_a_work_of_another_repository_is_not_done_by_it(
     let far = ok("acme/records", &[&far[..], &whose].concat())["id"].clone();
     let far = far.as_str().unwrap();
     let part = format!("split:{far}");
-    let open = ["works", "open", "design#login", "--answer", &part];
-    ok("acme/shop", &[&open[..], &["--no-claim"]].concat());
+    // it owes a text, which any work that built the section would answer
+    let open = [
+        "works",
+        "open",
+        "design#login",
+        "--work-kind=documentation",
+        "--deliver=text=ada",
+        "--deliver=review=none",
+        "--closest=text=docs/design.md",
+        "--answer",
+        &part,
+        "--no-claim",
+    ];
+    ok("acme/shop", &open);
     let close = ["works", "close", far, "--delivered", "code=acme/shop#7"];
     ok("acme/records", &close);
     let picked = ok("acme/shop", &["works", "list", "--already-done"]);
@@ -2812,9 +2824,50 @@ fn works_list_06_a_row_done_at_another_version_is_not_done() {
         &[&["--because", &after][..], &more].concat(),
     );
     done("cy", &newer);
-    let mut by = [older, newer];
+    let mut by = [older, newer.clone()];
     by.sort();
-    let done = json!({"answer": "yes", "by": by});
+    let expected = [(waiting, json!({"answer": "yes", "by": by}))];
+    assert_eq!(leftovers(&shop), expected);
+    // a later work that did the row at another version takes nothing back
+    let after = format!("after:{newer}");
+    let last = open(
+        "dee",
+        "design#payment",
+        "v1",
+        &[&["--because", &after][..], &more].concat(),
+    );
+    done("dee", &last);
+    assert_eq!(leftovers(&shop), expected);
+}
+
+#[test]
+fn works_list_06_a_text_alone_does_not_do_the_code_that_is_owed() {
+    let shop = shop();
+    let waiting = shop.opened("ada", &["design#login", "--no-claim"]);
+    let answer = format!("separately:{waiting}");
+    let urgent = ["--answer", &answer, "--reason", "urgent"];
+    let page = [
+        "design#login",
+        "--work-kind=documentation",
+        "--deliver=text=bo",
+        "--deliver=review=none",
+        "--closest=text=docs/design.md",
+    ];
+    let text = shop.opened("bo", &[&page[..], &urgent].concat());
+    let close = ["works", "close", &text, "--delivered"];
+    shop.ok("bo", &[&close[..], &["text=docs/design.md"]].concat());
+    assert_eq!(leftovers(&shop), [], "the code is still owed");
+    let because = format!("after:{text}");
+    let more = [
+        "design#login",
+        "--because",
+        &because,
+        "--closest=code=src/session.rs",
+    ];
+    let build = shop.opened("cy", &[&more[..], &urgent, &BUILD].concat());
+    let close = ["works", "close", &build, "--delivered"];
+    shop.ok("cy", &[&close[..], &["code=src/session.rs"]].concat());
+    let done = json!({"answer": "yes", "by": [build]});
     assert_eq!(leftovers(&shop), [(waiting, done)]);
 }
 

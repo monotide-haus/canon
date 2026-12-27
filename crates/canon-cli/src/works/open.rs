@@ -145,7 +145,7 @@ pub(crate) fn check(args: &WorkOpenArgs) -> Result<(), CliError> {
 }
 
 /// The names of `rows` as a list in a sentence.
-pub(super) fn names(rows: &[Deliverable]) -> String {
+pub(crate) fn names(rows: &[Deliverable]) -> String {
     rows.iter()
         .map(|row| format!("`{}`", row.as_str()))
         .collect::<Vec<_>>()
@@ -234,7 +234,7 @@ fn assignments(
 
 /// The search notes that `--closest`, `--looked` with `--words`, and `--able` give for the rows somebody delivers, and the
 /// rows of which they say nothing.
-pub(super) fn notes(
+pub(crate) fn notes(
     [closest, able, looked, words]: [&[String]; 4],
     assignments: &[Assignment],
 ) -> (Vec<SearchNote>, Vec<Deliverable>) {
@@ -678,12 +678,12 @@ fn taken_on(
 }
 
 /// Whether a work finished a row it says `state` of.
-pub(super) fn is_row_done(state: Option<&str>) -> bool {
+pub(crate) fn is_row_done(state: Option<&str>) -> bool {
     matches!(state, Some("done" | "not_applicable"))
 }
 
 /// Whether a row at `now` is the one that was at `before`; `None` when either names no version.
-pub(super) fn same_version(before: Option<&str>, now: Option<&str>) -> Option<bool> {
+pub(crate) fn same_version(before: Option<&str>, now: Option<&str>) -> Option<bool> {
     Some(before? == now?)
 }
 
@@ -1191,7 +1191,7 @@ pub(crate) fn open(
 }
 
 /// Says of which rows an opening has no search record, and how an opening says it.
-pub(super) fn warn_unsearched(rows: &[Deliverable], id: &str, same_words: Option<&SameWords>) {
+pub(crate) fn warn_unsearched(rows: &[Deliverable], id: &str, same_words: Option<&SameWords>) {
     let Some(first) = rows.first() else {
         return;
     };

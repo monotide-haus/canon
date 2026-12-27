@@ -51,6 +51,7 @@ User names: `works list`, `works get`, `works open`, `works searched`, `works de
 - 모든 항목에서 맡는 이가 있는 산출물이 하나하나 다음 가운데 하나로 채워지면 `alreadyDone`이 `{"answer": "yes", "by": [...]}`다.
   - 다른 일이 같은 항목에 그 산출물의 결과를 냈고 그 일이 이 일을 연 뒤에 끝났다. 다른 일에 넘긴 결과(passed)는 그 일이 낸 것이 아니다.
   - 산출물이 `text`, `code`, `tests` 가운데 하나이고, 그 항목이 이 일을 연 뒤에 지어졌다. 코드나 글을 낸 build, fix, documentation 일이 그 뒤에 끝났거나, 항목 아래 시나리오의 change가 그 뒤에 나갔다. 다시 적은 증거와 survey의 행은 아무것도 짓지 않는다.
+  - 글만 낸 일은 `code`와 `tests`를 채우지 않는다. `code`는 `code`를 낸 일, `tests`는 `tests`를 낸 일이나 `code`를 낸 build, fix 일이 있어야 한다. 항목 아래 시나리오의 change가 그 뒤에 나갔으면 셋 다 채워진다.
 - ==**짓는 일이 내지 않는 산출물(`measurement`, `review`, `release`, `table`, `decision`, `rows`)은 같은 산출물을 낸 다른 일이 있어야 한다.**==
 - 이 일이 `rest`, `split`, `separately`로 답한 일과, `--because`로 다시 연다고 한 일은 위의 어느 쪽에도 세지 않는다.
 - 가져온 일의 "연 뒤"는 `describe`한 뒤다. 다른 도구가 적은 시각에는 무엇에 대한 일인지가 없다.
@@ -92,7 +93,7 @@ User names: `works list`, `works get`, `works open`, `works searched`, `works de
 ## Questions and assumptions
 
 - Assumption: silent인 맡은 이는 "맡은 이 없음"이다. `works withdraw`와 `works describe`가 이미 그렇게 본다.
-- Assumption: documentation 일이 글을 내면 항목 상태로는 지어진 것이라, 같은 항목의 `code`만 맡은 fix도 된 일로 보인다. 항목 상태의 뜻을 따로 바꾸지 않는다. 받는 이가 `by`를 열어 보고 거두거나 잡는다.
+- Assumption: documentation 일이 글을 내면 항목 상태로는 지어진 것이지만, 남은 `code`나 `tests`를 된 일로 말하지 않는다. 빚진 일을 놓치는 것이 두 번 짓는 것보다 나쁘다. 항목 상태의 뜻은 바꾸지 않는다. 시나리오의 증거로 지어졌고 어느 일도 `code`를 적지 않은 항목은 지어진 것으로 친다.
 - Assumption: `--able`, `--tried`, `--gave`는 `works searched`에 두지 않는다. 시험은 여는 때의 물음이다.
 - Assumption: 앞선 canon은 `search` 기록 한 파일을 읽지 못한다고 말한다. 저장소에 쓰기 전에 서버와 checkout을 먼저 올린다.
 

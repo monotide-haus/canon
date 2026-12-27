@@ -1,6 +1,6 @@
 //! Whether an open work that nobody holds is done already (`docs/design/plan-graph.md`, "Holding and handing over"): for each
 //! of its items, other works delivered since it was opened each row it owes, or the item was built since, which answers for
-//! text, code and tests alone. It is computed from the records each time, nothing is stored, and canon closes nothing: whoever
+//! text, and for code and tests when shipped scenarios built it. It is computed from the records each time, nothing is stored, and canon closes nothing: whoever
 //! it is meant for withdraws the work or claims it.
 //!
 //! What a work said it does another part than, with `separately`, `rest` or `split`, counts for neither, and so does the work it
@@ -54,6 +54,8 @@ struct Delivered {
     by: Vec<(String, String)>,
     /// One of them is a building, documentation or fix that delivered code or text.
     builds: bool,
+    /// A build or a fix delivered code.
+    coded: bool,
 }
 
 /// The one question, asked of the works of one run. What it takes to answer is read once, and only when a work asks.
@@ -162,15 +164,12 @@ impl<'p> Leftovers<'p> {
             let did = delivered.by.iter();
             let did = did.filter(|(_, row)| needed.contains(&row.as_str()));
             by.extend(did.map(|(work, _)| work.clone()));
-            let mut missing = needed
-                .iter()
-                .filter(|row| !delivered.rows.contains(**row))
-                .peekable();
-            if missing.peek().is_none() {
+            let missing = || needed.iter().filter(|row| !delivered.rows.contains(**row));
+            if missing().next().is_none() {
                 continue;
             }
             // that the item was built answers for what building delivers, and for nothing else
-            if !missing.all(|row| BUILT.iter().any(|built| *row == built.as_str())) {
+            if !missing().all(|row| BUILT.iter().any(|built| *row == built.as_str())) {
                 return Ok(None);
             }
             let name = || view::item(&target.item, &self.place.here);
@@ -197,7 +196,16 @@ impl<'p> Leftovers<'p> {
                         apart.holds(of.unwrap_or(&self.place.here), id)
                     });
                     grounds.retain(|(at, _)| *at > since);
-                    if grounds.is_empty() {
+                    // what no work delivered itself: a work that built the item answers for the text alone, and for the tests
+                    // when a build or a fix delivered code. Shipped scenarios answer for all three.
+                    let is_shipped = grounds
+                        .iter()
+                        .any(|(_, ground)| matches!(ground, Ground::Scenario { .. }));
+                    let answered = |row: &&str| {
+                        *row == Deliverable::Text.as_str()
+                            || *row == Deliverable::Tests.as_str() && delivered.coded
+                    };
+                    if grounds.is_empty() || !(is_shipped || missing().all(answered)) {
                         return Ok(None);
                     }
                     by.extend(grounds.into_iter().filter_map(|(_, ground)| match ground {
@@ -326,6 +334,10 @@ impl<'p> Leftovers<'p> {
                     && [Deliverable::Code, Deliverable::Text]
                         .iter()
                         .any(|built| what == built.as_str());
+                delivered.coded |= what == Deliverable::Code.as_str()
+                    && [WorkKind::Build, WorkKind::Fix]
+                        .iter()
+                        .any(|built| kind.as_deref() == Some(built.as_str()));
                 delivered
                     .by
                     .push((self.named(Some(&repository), id), what.clone()));
@@ -362,9 +374,8 @@ impl<'p> Leftovers<'p> {
         Ok(self.states.get_or_init(|| read))
     }
 
-    /// Whether every row of the list of the work was finished after `since`: the last work that says something of a row
-    /// counts, and one that did another version of it did not finish it. The works that finished rows are added to `by`. A
-    /// work without a list has none left.
+    /// Whether every row of the list of the work was finished after `since`: the last work that says something of a row at
+    /// its version, or at none, counts. The works that finished rows are added to `by`. A work without a list has none left.
     fn is_list_done(
         &self,
         found: &Found,
@@ -395,11 +406,13 @@ impl<'p> Leftovers<'p> {
                 {
                     continue;
                 }
-                let state: String = row.get(4)?;
+                // what was said of another version of the row says nothing of this one
                 let version: Option<String> = row.get(5)?;
-                if is_row_done(Some(&state))
-                    && same_version(version.as_deref(), listed.version.as_deref()) != Some(false)
-                {
+                if same_version(version.as_deref(), listed.version.as_deref()) == Some(false) {
+                    continue;
+                }
+                let state: String = row.get(4)?;
+                if is_row_done(Some(&state)) {
                     finished = Some(self.named(Some(&repository), id));
                 }
                 break;
