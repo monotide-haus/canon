@@ -1,0 +1,36 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T08:45:33.468609515Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-roadmap-design",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:52f5c7e6ac95a44dfc3bf7c394f6b7c2ef045c923da8e9cf64d0fcdafaf7c381",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 문서나 절이 없으면 `advisories`에 `ROADMAP_DESIGN_NOT_FOUND`와 자리가 나오고 종료 코드는 0이다. `canon gate check`는 달라지지 않는다.",
+    "prefix": "같게 찾는다. 서버에서는 판단하는 커밋의 문서를 읽는다.\n",
+    "suffix": "\n- ==**canon은 이 값으로 아무것도 계산하지 않는"
+  },
+  "file_ref": ".canon/changes/canon-0-68-roadmap-design/brief.md:39",
+  "introduced_by": "9fb5fe43a4351166c9c2afc237c85b78659b99e9",
+  "kind": "finding",
+  "reason": "Lines 40 say the advisory also covers a document that does not read or leads out of the repository.",
+  "resolution_code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "resolution_sha": "a2502c06e0dd237cfb3e4932059215ff99a8aa2a",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAVANJTW7458SETE9YMJ1CFS",
+  "reviewed_sha": "9fb5fe43a4351166c9c2afc237c85b78659b99e9",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "38-39: There is no failure path for a document that is there but cannot be judged: it does not read, it is a link that points out of the repository, or the server keeps the repository without code. Say whether this is ROADMAP_DESIGN_NOT_FOUND or is listed with what was not checked, so that a missing document is not reported when nothing was looked at.",
+  "worktree_dirty": false
+}

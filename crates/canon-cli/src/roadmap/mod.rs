@@ -10,12 +10,14 @@ pub mod status_check;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::LazyLock;
 
 use canon_gate::spec_coverage::latest_subjects;
 use canon_gate::{FailureClass, GateContext, Violation};
 use canon_model::files::canon_yaml::RoadmapSection;
 use canon_policy::SchemaRegistry;
 use chrono::{NaiveDate, Utc};
+use regex::Regex;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
@@ -24,6 +26,18 @@ use crate::cli_error::{refused, CliError, CliErrorExt};
 use crate::context::resolve_repo_root;
 use crate::gate::checked_ctx;
 use crate::works::compare::ItemRef;
+
+/// The form of one entry of a milestone's `design`, agreed with the other readers of the file: a path ending in `.md`,
+/// with no `:`, no white space and no `.`, `..` or empty folder, and optionally `#<section>`.
+pub(crate) const DESIGN_PATTERN: &str =
+    r"^(\.?[^./:#\s][^/:#\s]*/)*\.?[^./:#\s][^/:#\s]*\.md(#\S+)?$";
+
+/// Whether `text` is an entry of `design` ([`DESIGN_PATTERN`]).
+pub(crate) fn is_design_ref(text: &str) -> bool {
+    static DESIGN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(DESIGN_PATTERN).expect("the design pattern compiles"));
+    DESIGN.is_match(text)
+}
 
 /// Health state of `spec/roadmap.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -77,9 +91,22 @@ pub struct RoadmapCheckReport {
     /// The linked works canon could not look up here; none of them is a violation.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_checked: Vec<RoadmapUnchecked>,
+    /// What canon tells and does not fail for: a `design` entry whose document or section is not found.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub advisories: Vec<RoadmapAdvisory>,
 }
 
-impl crate::reports::Report for RoadmapCheckReport {}
+impl crate::reports::Report for RoadmapCheckReport {
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
+
+/// One thing `canon roadmap check` tells without failing.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RoadmapAdvisory {
+    pub code: String,
+    pub path: String,
+    pub message: String,
+}
 
 /// An id of the roadmap that was not looked up, and why.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -281,6 +308,12 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
         for unchecked in &report.not_checked {
             println!("  not checked: {}: {}", unchecked.path, unchecked.message);
         }
+        for told in &report.advisories {
+            println!(
+                "  advisory: [{}] {}: {}",
+                told.code, told.path, told.message
+            );
+        }
     }
     if report.ok {
         if json {
@@ -376,6 +409,7 @@ pub(crate) fn evaluate(
     let require_present = cfg.require_present || strict;
     let mut violations = Vec::new();
     let mut not_checked = Vec::new();
+    let mut advisories = Vec::new();
     let roadmap_rel = normalize_rel_str(&cfg.path);
 
     let (roadmap_health, milestones) = match contained_text(repo, &cfg.path) {
@@ -406,6 +440,7 @@ pub(crate) fn evaluate(
             &roadmap_rel,
             &mut violations,
             &mut not_checked,
+            &mut advisories,
         ),
     };
 
@@ -429,6 +464,7 @@ pub(crate) fn evaluate(
         milestones,
         violations,
         not_checked,
+        advisories,
     }
 }
 
@@ -439,6 +475,7 @@ fn validate_roadmap_file(
     rel_label: &str,
     violations: &mut Vec<RoadmapViolation>,
     not_checked: &mut Vec<RoadmapUnchecked>,
+    advisories: &mut Vec<RoadmapAdvisory>,
 ) -> (RoadmapHealth, usize) {
     let before = violations.len();
     let raw = match read {
@@ -532,6 +569,7 @@ fn validate_roadmap_file(
     let mut seen_orders = BTreeSet::new();
     let mut deps_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut named = Named::default();
+    let mut designs = Vec::new();
 
     for (idx, item) in milestones_arr.iter().enumerate() {
         let base_ptr = format!("{rel_label}#/milestones/{idx}");
@@ -563,6 +601,7 @@ fn validate_roadmap_file(
                     | "links"
                     | "stage"
                     | "lacks"
+                    | "design"
                     | "status"
             ) {
                 violations.push(schema_violation(
@@ -695,6 +734,18 @@ fn validate_roadmap_file(
             }
         }
 
+        if let Some(design_val) = m_obj.get("design") {
+            let pointer = format!("{base_ptr}/design");
+            let entries = parse_unique_string_array(
+                design_val,
+                &pointer,
+                is_design_ref,
+                "Markdown file of the repository (`<path>.md` or `<path>.md#<section>`)",
+                violations,
+            );
+            designs.extend(entries.into_iter().map(|entry| (pointer.clone(), entry)));
+        }
+
         match m_obj.get("links") {
             Some(links_val) => validate_links(
                 links_val,
@@ -726,6 +777,7 @@ fn validate_roadmap_file(
     }
     detect_dependency_cycles(rel_label, &deps_map, &seen_ids, violations);
     check_named(repo, rel_label, &named, violations, not_checked);
+    check_designs(repo, &designs, advisories);
 
     let health = if violations.len() == before {
         RoadmapHealth::Ok
@@ -733,6 +785,44 @@ fn validate_roadmap_file(
         RoadmapHealth::Invalid
     };
     (health, milestones_arr.len())
+}
+
+/// Says of the `design` entries, each with its pointer, those whose document or section is not found. A section is looked
+/// for as a brief's design reference is, and a canon server reads the document from the commit. A document is read once.
+fn check_designs(repo: &Path, designs: &[(String, String)], advisories: &mut Vec<RoadmapAdvisory>) {
+    let mut documents = BTreeMap::new();
+    for (pointer, entry) in designs {
+        let (file, section) = match entry.split_once('#') {
+            Some((file, section)) => (file, Some(section)),
+            None => (entry.as_str(), None),
+        };
+        let anchors = documents
+            .entry(file)
+            .or_insert_with(|| anchors_in(repo, file));
+        let message = match (anchors, section) {
+            (Err(why), _) => why.clone(),
+            (Ok(anchors), Some(section))
+                if !anchors.contains(&crate::brief_refs::percent_decoded(section)) =>
+            {
+                format!("`{file}` has no section `#{section}`")
+            }
+            _ => continue,
+        };
+        advisories.push(RoadmapAdvisory {
+            code: "ROADMAP_DESIGN_NOT_FOUND".to_string(),
+            path: pointer.clone(),
+            message,
+        });
+    }
+}
+
+/// The anchors of the Markdown file `file` of the repository; `Err` says why there is none to look in.
+fn anchors_in(repo: &Path, file: &str) -> Result<Vec<String>, String> {
+    let text = contained_text(repo, Path::new(file))?
+        .ok_or_else(|| format!("`{file}` is not in the repository"))?
+        .map_err(|error| format!("`{file}` cannot be read: {error}"))?;
+    let anchors = crate::brief_refs::anchors_of(&text);
+    Ok(anchors.into_iter().map(|(anchor, _)| anchor).collect())
 }
 
 /// The ids of `stages`, for the milestones' `stage` to be looked up in.

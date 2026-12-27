@@ -1,0 +1,36 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T08:45:34.190368366Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-roadmap-design",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:967dc8a3287b9fdad17a64d58e881ee0afbb49762b561be8968d2236d0a178b8",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- ==**F1 Scenario: 문서와 절을 적은 로드맵이 통과하고, 마일스톤의 답에 적은 것이 나오며 상태는 적기 전과 같다.**==",
+    "prefix": "양이 맞는 것을 보여 준다.\n\n## Acceptance\n\n",
+    "suffix": "\n- F1 Scenario (failure path): 틀"
+  },
+  "file_ref": ".canon/changes/canon-0-68-roadmap-design/brief.md:44",
+  "introduced_by": "9fb5fe43a4351166c9c2afc237c85b78659b99e9",
+  "kind": "finding",
+  "reason": "Lines 46 and 47 add the acceptance for a Korean section, the judged commit, exit code 0 and the unchanged gate check and milestones list.",
+  "resolution_code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "resolution_sha": "a2502c06e0dd237cfb3e4932059215ff99a8aa2a",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAVANJTW7458SETE9YMJ1CFS",
+  "reviewed_sha": "9fb5fe43a4351166c9c2afc237c85b78659b99e9",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "44-45: Stated behaviour with no acceptance line: exit code 0 with the advisory, a server reading the document at the judged commit, a section name in Korean, and canon gate check and canon milestones list answering as before.",
+  "worktree_dirty": false
+}

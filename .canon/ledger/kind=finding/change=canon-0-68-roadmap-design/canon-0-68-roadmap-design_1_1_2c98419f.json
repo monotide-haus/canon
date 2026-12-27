@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T08:43:03.342956987Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-roadmap-design",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:425157397037b722c6ed23803a100f34bd8a574862d15685f834d022aa95c2a6",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 하나는 저장소의 Markdown 문서다. 뒤에 `#`과 절 이름을 붙일 수 있고 한글도 된다. 빈칸은 없다. `/`로 시작하거나 저장소 위 폴더로 올라가는 것은 안 된다. 어기면 `ROADMAP_INVALID_SCHEMA`다.",
+    "prefix": ". 적으면 하나 이상이고 같은 것을 두 번 적지 않는다.\n",
+    "suffix": "\n- 절 이름은 브리프가 설계를 가리킬 때와 같게 찾는다."
+  },
+  "file_ref": ".canon/changes/canon-0-68-roadmap-design/brief.md:37",
+  "introduced_by": "9fb5fe43a4351166c9c2afc237c85b78659b99e9",
+  "kind": "finding",
+  "review_id": "01MAVANJTW7458SETE9YMJ1CFS",
+  "reviewed_sha": "9fb5fe43a4351166c9c2afc237c85b78659b99e9",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "37: The shape of an entry is not closed. It does not say whether a path that is not a .md file, a URL, or a # with nothing after it is ROADMAP_INVALID_SCHEMA or only reported as not found. Say which.",
+  "worktree_dirty": false
+}
