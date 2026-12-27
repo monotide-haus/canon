@@ -344,11 +344,21 @@ fn record_files(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
 }
 
 impl<T> Kind<T> {
+    /// Nothing loaded yet.
+    fn none() -> Kind<T> {
+        Kind {
+            records: Vec::new(),
+            damaged: Vec::new(),
+            closed: None,
+        }
+    }
+
     /// Every file of `kind`, or those of `picked` ([`Scope`]), which hold the records asked about.
     fn load(
         ledger: &Path,
         kind: &str,
         picked: Option<Vec<PathBuf>>,
+        may: &dyn Fn(&str) -> bool,
         parse: impl Fn(&Value) -> Option<T>,
     ) -> Kind<T> {
         let mut found = Kind {
@@ -361,6 +371,11 @@ impl<T> Kind<T> {
             if let Err(e) = record_files(&ledger.join(format!("kind={kind}")), &mut files) {
                 found.closed = Some(format!("kind={kind}: {e}"));
             }
+            files.retain(|file| {
+                file.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_none_or(may)
+            });
             files.sort();
             files
         });
@@ -368,17 +383,19 @@ impl<T> Kind<T> {
             let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
             };
-            let read = canon_store::eio::read(&file).ok().and_then(|bytes| {
-                let body: Value = serde_json::from_slice(&bytes).ok()?;
-                let record = parse(&body)?;
-                Some(Stored {
-                    id: id.to_string(),
-                    bytes: bytes.len() as u64,
-                    sha256: sha256_hex(&bytes),
-                    record,
-                    body,
-                })
-            });
+            let read = canon_store::git_tier::read_counted(&file)
+                .ok()
+                .and_then(|bytes| {
+                    let body: Value = serde_json::from_slice(&bytes).ok()?;
+                    let record = parse(&body)?;
+                    Some(Stored {
+                        id: id.to_string(),
+                        bytes: bytes.len() as u64,
+                        sha256: sha256_hex(&bytes),
+                        record,
+                        body,
+                    })
+                });
             match read {
                 Some(stored) => found.records.push(stored),
                 None => found.damaged.push(format!("{id}.json")),
@@ -452,6 +469,15 @@ impl<T> Kind<T> {
             )
             .collect()
     }
+}
+
+/// The ids of the scenarios tagged with a flow step of a change.
+fn tagged_ids(flows: &crate::brief_check::FlowIndex) -> BTreeSet<String> {
+    flows
+        .values()
+        .flatten()
+        .map(|scenario| scenario.id.as_str().to_string())
+        .collect()
 }
 
 /// Whose records are being read: a change and the scenarios tagged with its flow steps.
@@ -598,21 +624,15 @@ impl<'a> Reader<'a> {
         // The working tree, or the commit that stands for it ([`name_commit`]).
         let mut kept = CodeTrees::open(repo);
         let now = if fresh { kept.worktree() } else { None };
-        Ok(Reader {
+        let mut reader = Reader {
             repo,
             ledger,
-            reviews: Kind::load(&root, "review", scope.reviews, |body| {
-                Review::deserialize(body).ok()
-            }),
-            findings: Kind::load(&root, "finding", scope.findings, |body| {
-                Finding::from_body(body).ok()
-            }),
+            reviews: Kind::none(),
+            findings: Kind::none(),
             evidence: Kind::load_evidence(&root, scope.evidence, |body| {
                 EvidenceRecord::deserialize(body).ok()
             }),
-            states: Kind::load(&root, "change_state", scope.states, |body| {
-                canon_model::ChangeState::deserialize(body).ok().map(|_| ())
-            }),
+            states: Kind::none(),
             features: scope.features,
             freshly: Freshly {
                 asked: fresh,
@@ -620,7 +640,32 @@ impl<'a> Reader<'a> {
                 trees: BTreeMap::new(),
                 kept,
             },
-        })
+        };
+        // of a read for what does not read, [`view_all`] loads them, once the scenarios of the changes are known
+        if fresh {
+            reader.load_kinds(scope.reviews, scope.findings, scope.states, &|_| true);
+        }
+        Ok(reader)
+    }
+
+    /// The reviews, findings and decisions: the files picked, else every one whose name `may` lets by.
+    fn load_kinds(
+        &mut self,
+        reviews: Option<Vec<PathBuf>>,
+        findings: Option<Vec<PathBuf>>,
+        states: Option<Vec<PathBuf>>,
+        may: &dyn Fn(&str) -> bool,
+    ) {
+        let root = self.ledger.ctx.ledger_root.clone();
+        self.reviews = Kind::load(&root, "review", reviews, may, |body| {
+            Review::deserialize(body).ok()
+        });
+        self.findings = Kind::load(&root, "finding", findings, may, |body| {
+            Finding::from_body(body).ok()
+        });
+        self.states = Kind::load(&root, "change_state", states, may, |body| {
+            canon_model::ChangeState::deserialize(body).ok().map(|_| ())
+        });
     }
 
     /// The findings of `change`, each at its latest version, by round and seq.
@@ -781,11 +826,7 @@ impl<'a> Reader<'a> {
         let owner = Owner {
             change,
             scenarios: match scenarios.of(change) {
-                Ok(flows) => flows
-                    .values()
-                    .flatten()
-                    .map(|scenario| scenario.id.as_str().to_string())
-                    .collect(),
+                Ok(flows) => tagged_ids(flows),
                 Err(e) => {
                     lines.push(format!("evidence: the feature files do not read: {e}"));
                     BTreeSet::new()
@@ -1060,6 +1101,19 @@ fn view_all(reader: &mut Reader<'_>, changes: &[ChangeId]) -> Vec<ChangeView> {
         ),
         None => FlowScenarios::lazy(repo, &states),
     };
+    // only what does not read is asked for: a record whose name says another owner is never reported, so never opened
+    if !reader.freshly.asked {
+        let owners: Vec<Owner<'_>> = changes
+            .iter()
+            .map(|change| Owner {
+                change,
+                scenarios: scenarios.of(change).map_or_default(tagged_ids),
+            })
+            .collect();
+        reader.load_kinds(None, None, None, &|name| {
+            owners.iter().any(|owner| owner.may_own(name))
+        });
+    }
     changes
         .iter()
         .map(|change| reader.view(change, &scenarios))

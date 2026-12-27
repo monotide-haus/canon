@@ -644,7 +644,10 @@ fn git_calls(repo: &Path, args: &[&str]) -> (Vec<u8>, Vec<String>) {
         .expect("spawn canon binary");
 
     let calls = std::fs::read_to_string(&calls).unwrap();
-    let calls = calls.lines().map(|line| subcommand(line).to_string()).collect();
+    let calls = calls
+        .lines()
+        .map(|line| subcommand(line).to_string())
+        .collect();
     (out.stdout, calls)
 }
 
@@ -700,9 +703,9 @@ fn a_check_of_a_pull_request_builds_the_code_tree_once() {
 }
 
 /// What this process has read of the files that lie in `.canon` itself: records lie in folders under it.
-fn reads_of_settings(repo: &Path) -> u64 {
+fn reads_of_settings(repo: &Path) -> usize {
     let canon = repo.join(".canon");
-    let in_folders: u64 = std::fs::read_dir(&canon)
+    let in_folders: usize = std::fs::read_dir(&canon)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.is_dir())
@@ -745,6 +748,38 @@ fn a_check_reads_the_policy_once_for_every_stale_scenario() {
         reads_of_settings(r) - before
     };
     assert_eq!(reads(6), reads(2));
+}
+
+/// The check of a pull request reads each record of a change it does not judge once: finding which parts of the linked
+/// changes do not read opens none of them.
+#[test]
+fn a_check_of_a_pull_request_opens_another_changes_record_once() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "changes",
+            "link",
+            SAVE,
+            "--url",
+            "https://github.com/acme/shop/pull/7",
+        ],
+    );
+    let others = r.join(format!(".canon/ledger/kind=finding/change={PAY}"));
+    let held = records::files_below(&others).len();
+    let before = reads_under(&others).files;
+    let line = [
+        "canon",
+        "gate",
+        "check",
+        "--pull-request",
+        "7",
+        "--repo",
+        r.to_str().unwrap(),
+    ];
+    let _exit = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
+    assert_eq!(reads_under(&others).files - before, held);
 }
 
 #[cfg(unix)]
