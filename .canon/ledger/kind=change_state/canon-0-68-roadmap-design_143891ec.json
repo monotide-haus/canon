@@ -1,0 +1,38 @@
+{
+  "activity": "approval",
+  "actor": {
+    "agent_id": "secretariat",
+    "role": "orchestrator",
+    "session_id": "01a29d2f-3cce-704c-b95f-cb04969c6bea"
+  },
+  "approver": "journey",
+  "at": "2026-12-27T09:14:45.017289692Z",
+  "authority": "delegation:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2#orchestrator",
+  "brief_digest": "sha256:e0a92375babf91156d4cb6f4b2134cc4b197818b880a8845fb826f98c1cb69f4",
+  "brief_read": {
+    "contract": {
+      "kind": "feature",
+      "sections": {
+        "Acceptance": "sha256:e51d01eb67503731c97633103ee2895feef21c4453104d5e8f695ea18e7cb084",
+        "Desired outcome": "sha256:47a2de438c999f2d88bea90aacf2aa53678810eb6e3be4df1da01eb35b85d66e",
+        "Intent": "sha256:1f8d55a472e185a5eddad50321810946985491a023d89728e248dd052de7a425",
+        "Out of scope": "sha256:c9c073f50e8fb674336ec4c558c823d0194849a9e8eb560bdc9b82679b7b8b7d",
+        "Questions and assumptions": "sha256:9adb928b39be88b56a31871f0403bbe16786307994a8e9ba1713e98be59cdaa0",
+        "Step detail": "sha256:68581c48ee93f7dd9994d5724449830db4f61134515d6e1c3167ec2c7cfedc19",
+        "User flow": "sha256:439dc4e9f81a0c73ff0afc6de33011599c77f48ba2ab2dcd1352a4cc040074b0"
+      }
+    },
+    "touches": []
+  },
+  "change_id": "canon-0-68-roadmap-design",
+  "code_tree": "dee4e9eddb9512a9f58c520f3f29f3d4dc907a83",
+  "digest": "sha256:096ac1be6cac1a779f1a7c921ab5dbad675425a0a2d986702365fc59eb010b1a",
+  "kind": "change_state",
+  "meaning": "approval",
+  "reason": "clean plan review: round 2 approve, no open blocker (review 01MAVAR6QTD04QFFCQC1PV54DK)",
+  "review_id": "01MAVAR6QTD04QFFCQC1PV54DK",
+  "schema": 3,
+  "state": "approved",
+  "untouched": [],
+  "words": "clean plan review: round 2 approve, no open blocker (review 01MAVAR6QTD04QFFCQC1PV54DK)"
+}
