@@ -64295,7 +64295,8 @@
         "operation": "works.get",
         "outputs": [
           {
-            "schemaRef": "#/schemas/WorkGetReport"
+            "schemaRef": "#/schemas/WorkGetReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "Show one work: its state, who holds it, its draft and brief, what it waits for, its results",
@@ -65762,6 +65763,13 @@
                 },
                 "type": "array"
               },
+              "searchNotGiven": {
+                "description": "Of those, the ones opened without saying what there is already. None of a brought-in work.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "shifts": {
                 "description": "How often another session took it; absent for a private work this caller may not read.",
                 "format": "uint32",
@@ -66878,6 +66886,14 @@
               "option": "--unread-separate"
             }
           },
+          {
+            "help": "Only the works opened without saying what there is already for a row somebody delivers",
+            "name": "searchNotGiven",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--search-not-given"
+            }
+          },
           "repo",
           {
             "default": 100,
@@ -66964,7 +66980,8 @@
         "operation": "works.list",
         "outputs": [
           {
-            "schemaRef": "#/schemas/WorkListReport"
+            "schemaRef": "#/schemas/WorkListReport",
+            "schemaVersion": "1.1"
           }
         ],
         "summary": "List the works of the repository, the last opened first",
@@ -67078,6 +67095,10 @@
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
+              },
+              "searchNotGiven": {
+                "description": "Only the works opened without saying what there is already for a row somebody delivers",
+                "type": "boolean"
               },
               "unreadSeparate": {
                 "description": "Only the works done separately that no other agent has looked at",
@@ -67423,6 +67444,13 @@
               },
               "results": {
                 "description": "The results, as `<row>: <place>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "searchNotGiven": {
+                "description": "The rows somebody delivers of which the opening does not say what there was already, as `<row>=<actor>`.",
                 "items": {
                   "type": "string"
                 },
@@ -67909,7 +67937,7 @@
             "domain": {
               "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$"
             },
-            "help": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; for a work of no repository `directive:<number>` or an address",
+            "help": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; an issue or pull request, `issues#<number>`, also as `<owner/name>#<number>` or its address on github.com; for a work of no repository `directive:<number>` or an address",
             "name": "items",
             "repeatable": true,
             "required": true
@@ -68746,7 +68774,7 @@
                 "type": "string"
               },
               "items": {
-                "description": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; for a work of no repository `directive:<number>` or an address",
+                "description": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; an issue or pull request, `issues#<number>`, also as `<owner/name>#<number>` or its address on github.com; for a work of no repository `directive:<number>` or an address",
                 "items": {
                   "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$",
                   "type": "string"
@@ -76953,6 +76981,11 @@
             "code": "WORK_KEPT_SENT",
             "fix": "Nothing to do.",
             "meaning": "an opening or a draft that this machine kept has been sent, and canon took it; the message names the work"
+          },
+          {
+            "code": "WORK_SEARCH_NOT_GIVEN",
+            "fix": "Nothing has to be done. An opening says it with `--closest`, or `--looked` with `--words`; an open work takes no search record, so to have one, withdraw the work (`canon works withdraw <id> --reason <why>`) and open it again with it.",
+            "meaning": "`works open` recorded a work that does not say what there is already for a row somebody delivers; only a fix opens so. The message names the rows, and the works of other repositories with the same words. The work is opened"
           },
           {
             "code": "WORK_TAKEN_OVER",

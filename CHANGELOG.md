@@ -11,6 +11,7 @@ One issue is one item, however it is spelled (`canon-0-68-unsearched-works`, #45
 ### Fixed
 
 - **A server that fetches a repository's records back from the git host says so** (#446): every call to it answers a retryable `UPSTREAM_UNAVAILABLE` with the reason `RECORDS_FETCHING`, or `RECORDS_FETCH_FAILED` after a fetch that failed, where it answered `REPOSITORY_NOT_FOUND` with the hint to import. The hint of `REPOSITORY_NOT_FOUND` names `canon-server restore` beside `import`.
+- The first push of a large repository to the git host of the records is no longer given up after 20 seconds in which the host says nothing (#456).
 
 ## 0.65.0 (2026-12-27)
 
