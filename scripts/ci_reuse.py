@@ -244,21 +244,38 @@ def watch(kind: str) -> None:
 INCLUDE = re.compile(r'\binclude(?:_str|_bytes)?!\(\s*(?:concat!\(\s*env!\("CARGO_MANIFEST_DIR"\)\s*,\s*)?"([^"]+)"')
 
 
-def included_elsewhere(root: pathlib.Path) -> list[str]:
-    """The sources outside CORPUS_TESTS that compile in a file the suite key leaves out. `watch` starts after the compile, so an
-    `include_str!` is found in the source: a path in the macro is relative to its file, or to its crate behind CARGO_MANIFEST_DIR."""
-    found: list[str] = []
-    corpus = corpus_tests(root)
+def compiled_records(root: pathlib.Path) -> list[tuple[pathlib.Path, str]]:
+    """Each source and the file it compiles in that the suite key leaves out: a path in the macro is relative to its file, or to its
+    crate behind CARGO_MANIFEST_DIR."""
+    found: list[tuple[pathlib.Path, str]] = []
     for source in sorted(root.glob("crates/*/**/*.rs")):
-        if source.stem in corpus and source.parent.name == "tests":
-            continue
         crate = root / "crates" / source.relative_to(root / "crates").parts[0]
         for match in INCLUDE.finditer(source.read_text(encoding="utf-8")):
             base = crate if "CARGO_MANIFEST_DIR" in match.group(0) else source.parent
             target = os.path.relpath(os.path.normpath(f"{base}/{match.group(1)}"), root).replace(os.sep, "/")
             if left_out(target, "suite"):
-                found.append(f"{source.relative_to(root).as_posix()} compiles in {target}, which the suite key leaves out: add the test to CORPUS_TESTS in scripts/ci_reuse.py")
+                found.append((source, target))
     return found
+
+
+def included_elsewhere(root: pathlib.Path) -> list[str]:
+    """The sources outside CORPUS_TESTS that compile in a file the suite key leaves out. `watch` starts after the compile, so an
+    `include_str!` is found in the source."""
+    corpus = corpus_tests(root)
+    return [
+        f"{source.relative_to(root).as_posix()} compiles in {target}, which the suite key leaves out: add the test to CORPUS_TESTS in scripts/ci_reuse.py"
+        for source, target in compiled_records(root)
+        if not (source.stem in corpus and source.parent.name == "tests")
+    ]
+
+
+def corpus_build_key(repo: pathlib.Path | str = ".") -> str:
+    """The key of the built tests of CORPUS_TESTS: the suite key and every left-out file that is compiled in. What they read when they run is not in it."""
+    root = pathlib.Path(repo)
+    digest = hashlib.sha256(f"canon corpus build 1\0{key('suite', repo=repo)}\0".encode())
+    for target in sorted({target for _, target in compiled_records(root)}):
+        digest.update(target.encode() + b"\0" + hashlib.sha256((root / target).read_bytes()).digest())
+    return digest.hexdigest()
 
 
 def read_since_watch(kind: str) -> list[str]:
@@ -408,6 +425,7 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("kind", choices=("build", "suite", "tree"))
     one.add_argument("--commit", default="HEAD")
     commands.add_parser("deps-key", help="the key of the external dependencies' build")
+    commands.add_parser("corpus-build-key", help="the key of the built tests that read the records")
     tests = commands.add_parser("corpus-tests", help="the tests that read what the suite key leaves out")
     tests.add_argument("form", choices=("filter", "args"), help="a nextest filter, or cargo's `--test` arguments")
     info = commands.add_parser("check-depinfo", help="no excluded file is compiled in")
@@ -420,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
             print(key(args.kind, args.commit))
         elif args.command == "deps-key":
             print(f"key={deps_key()}\ntoolchain={toolchain(pathlib.Path())}")
+        elif args.command == "corpus-build-key":
+            print(f"key={corpus_build_key()}")
         elif args.command == "corpus-tests":
             names = corpus_tests(pathlib.Path())
             print(" | ".join(f"binary(={name})" for name in names) if args.form == "filter" else " ".join(f"--test {name}" for name in names))

@@ -52,7 +52,9 @@ name: Test
 # else the newest `canon-test-<job>-deps-<same toolchain>-` key. `deps-cache` alone
 # saves them, on every push to main and manual run of main that finds today's key
 # missing: the suite's own jobs do not run on main when the release branch's result is
-# reused, and a pull request can restore main's caches only.
+# reused, and a pull request can restore main's caches only. `corpus` saves its built tests
+# (`canon-corpus-tests-<key of what they are built from>`), so the next push of records to the
+# same pull request builds nothing.
 # `scripts/ci-strip-workspace-build.sh` strips the workspace crates' own build output
 # first. Runners are pinned to `ubuntu-26.04`.
 
@@ -706,12 +708,25 @@ jobs:
         with:
           tool: cargo-nextest@0.9.152
 
+      # The built tests and the canon binary, by what they are built from: a push of records alone builds nothing.
+      - name: Key the build of the tests
+        id: built
+        run: python3 scripts/ci_reuse.py corpus-build-key >> "$GITHUB_OUTPUT"
+
+      - name: Restore the built tests
+        id: tests
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/corpus-tests.tar.zst
+          key: canon-corpus-tests-${{ steps.built.outputs.key }}
+
       - name: Key the dependencies' build
+        if: steps.tests.outputs.cache-hit != 'true'
         id: deps
         run: python3 scripts/ci_reuse.py deps-key >> "$GITHUB_OUTPUT"
 
       - name: Restore cargo cache
-        id: cache
+        if: steps.tests.outputs.cache-hit != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -727,14 +742,24 @@ jobs:
         uses: ./.github/actions/setup-duckdb
 
       - name: cargo fetch --locked
+        if: steps.tests.outputs.cache-hit != 'true'
         run: cargo fetch --locked
 
       # `--workspace` keeps the features of the cached dependencies; building an integration test builds the canon binary too.
       - name: Build canon and the tests that read the records
+        if: steps.tests.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
+          mkdir -p target
           read -r -a tests <<< "$(python3 scripts/ci_reuse.py corpus-tests args)"
-          cargo test --workspace --locked --offline --no-run "${tests[@]}"
+          cargo nextest archive --workspace --locked --offline "${tests[@]}" --archive-file target/corpus-tests.tar.zst
+
+      - name: Save the built tests
+        if: steps.tests.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/corpus-tests.tar.zst
+          key: canon-corpus-tests-${{ steps.built.outputs.key }}
 
       - name: The tests that read the records and the changelog (no network)
         env:
@@ -742,8 +767,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$CANON_WITNESS_DIR"
-          read -r -a tests <<< "$(python3 scripts/ci_reuse.py corpus-tests args)"
-          scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast "${tests[@]}"
+          scripts/ci-no-network.sh cargo nextest run --archive-file target/corpus-tests.tar.zst --extract-to . --extract-overwrite --no-fail-fast
 
       # `canon evidence add-all --report` reads it: the evidence of a release is the run that let it out.
       - name: Hand over the test report (JUnit)

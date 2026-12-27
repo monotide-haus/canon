@@ -176,6 +176,16 @@ class ReadTests(Repo):
         found = ci_reuse.included_elsewhere(self.dir)
         self.assertEqual([line.split(" compiles in ")[0] for line in found], ["crates/a/src/lib.rs", "crates/a/tests/other.rs"])
 
+    def test_the_built_record_tests_are_reused_until_the_code_or_a_compiled_record_changes(self) -> None:
+        self.commit({"crates/a/tests/docs_generated.rs": 'const A: &str = include_str!("../../../.canon/ledger/r.json");'})
+        first = ci_reuse.corpus_build_key(self.dir)
+        self.commit({".canon/ledger/other.json": "{}", "CHANGELOG.md": "more"})
+        self.assertEqual(ci_reuse.corpus_build_key(self.dir), first)
+        for changed in ({".canon/ledger/r.json": "[]"}, {"crates/a/src/lib.rs": "pub fn b() {}"}):
+            self.commit(changed)
+            last, first = first, ci_reuse.corpus_build_key(self.dir)
+            self.assertNotEqual(first, last, changed)
+
     def test_a_checkout_with_nothing_to_watch_is_an_error_and_not_a_proof(self) -> None:
         self.git("rm", "-rq", "--cached", ".canon", "CHANGELOG.md")
         with self.assertRaises(ci_reuse.Unreadable):

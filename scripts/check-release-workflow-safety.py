@@ -1914,7 +1914,8 @@ DEPS_CACHE_SCENARIOS = (
 def test_cache_errors(text: str, workflow: str) -> list[str]:
     """test.yml's caches are saved by `deps-cache` alone, on main, with no other job above it: main reuses the suite of the release branch, so a job of
     the suite that saved would not run there, and pull requests would compile the dependencies until their limit (0.62.0). It has a row for every
-    cache another job restores, and it saves under the key it looked up whenever that key was missing."""
+    cache another job restores, and it saves under the key it looked up whenever that key was missing. The one exception is the built tests of
+    `corpus`: a push of records to the same pull request takes them, so that job saves them where it runs, under the key of what they are built from."""
     job = _job_block(text, DEPS_CACHE_JOB)
     if not job:
         return [f"{workflow}: missing job `{DEPS_CACHE_JOB}`"]
@@ -1937,7 +1938,13 @@ def test_cache_errors(text: str, workflow: str) -> list[str]:
     if len(looks) != 1 or len(saves) != 1 or _step_condition(saves[0]) != missed or _with_value(saves[0], "key") != _with_value(looks[0], "key"):
         errors.append(f"{workflow}: `{DEPS_CACHE_JOB}` must look a key up in one step `id: cache` and save it in one step with `if: {missed}`")
     for name in _job_names(text):
-        if name != DEPS_CACHE_JOB and (CACHE_SAVE in _job_block(text, name) or "uses: actions/cache@" in _job_block(text, name)):
+        if name == DEPS_CACHE_JOB:
+            continue
+        saved = [step for step in _steps(_job_block(text, name)) if CACHE_SAVE in step or "uses: actions/cache@" in step]
+        if name == CORPUS_JOB:
+            if len(saved) != 1 or CACHE_SAVE not in saved[0] or _with_value(saved[0], "key") != CORPUS_TESTS_KEY or _step_condition(saved[0]) != "steps.tests.outputs.cache-hit != 'true'":
+                errors.append(f"{workflow}: `{CORPUS_JOB}` must save one cache, its built tests, as `{CORPUS_TESTS_KEY}` when that key was missing")
+        elif saved:
             errors.append(f"{workflow}: job `{name}` saves a cache; only `{DEPS_CACHE_JOB}` may")
     rows = set(re.findall(r"^\s+- cache: (\S+)$", job, re.MULTILINE))
     restored = set(re.findall(r"^\s+key: canon-test-([a-z-]+)-deps-", text, re.MULTILINE))
@@ -1983,6 +1990,7 @@ def ci_call_errors(text: str, workflow: str) -> list[str]:
 PLAN_JOB = "plan"
 SUITE_JOB = "suite"
 CORPUS_JOB = "corpus"
+CORPUS_TESTS_KEY = "canon-corpus-tests-${{ steps.built.outputs.key }}"
 # The jobs that run only as part of the full suite, and the ones an ordinary pull request may also need. `suite` waits for all.
 FULL_ONLY_JOBS = ("rust", "offline", "witness", "bench-shape", "atip")
 SHARED_JOBS = ("clippy", "audit", "launcher", "platformer")
@@ -2160,7 +2168,7 @@ def reuse_errors(workflows: dict[str, str]) -> list[str]:
     offline, corpus = _job_block(workflows["test.yml"], "offline"), _job_block(workflows["test.yml"], CORPUS_JOB)
     if "corpus=$(python3 scripts/ci_reuse.py corpus-tests filter)" not in offline or 'and not ($corpus)"' not in offline:
         errors.append("test.yml: `offline` must leave out exactly the tests of `ci_reuse.py corpus-tests filter`")
-    if "ci_reuse.py corpus-tests args" not in corpus or not re.search(r'cargo nextest run [^\n]*"\$\{tests\[@\]\}"', corpus) or "canon gate check" not in corpus:
+    if "ci_reuse.py corpus-tests args" not in corpus or not re.search(r'cargo nextest archive [^\n]*"\$\{tests\[@\]\}" --archive-file target/corpus-tests\.tar\.zst', corpus) or "cargo nextest run --archive-file target/corpus-tests.tar.zst" not in corpus or "id: built\n        run: python3 scripts/ci_reuse.py corpus-build-key" not in corpus or "canon gate check" not in corpus:
         errors.append("test.yml: `corpus` must run the tests of `ci_reuse.py corpus-tests args` and `canon gate check`")
     return errors
 
