@@ -77,9 +77,9 @@ canon findings create --change <c> --round <n> --seq <n> \
   --actor <who> --summary "<one line>" \
   [--rev <rev>] [--resolution-rev <rev>] [--introduced-rev <rev> | --introduced-unknown] [--file-ref path/to/file.rs:120-134] [--scenario <id>] [--session <id>]
 canon findings close <c>_<n>_<n> \
-  --disposition fixed --resolution-rev <rev> [--actor <id>] [--session <id>]   # or rejected / deferred / open
+  --disposition fixed --resolution-rev <rev> [--actor <id>] [--session <id>]
 canon findings close <c>_<n>_<n> \
-  --disposition rejected|deferred --reason "<why, one line>"
+  --disposition rejected|deferred --reason "<why, one line>" --as reviewer
 ```
 
 `--reason` is required for `rejected` and `deferred` (refused with
@@ -90,9 +90,15 @@ of why the finding was not fixed.
 
 Closing `rejected` or `deferred` overturns the judgement of whoever raised
 the finding, so it is the reviewer's: a call that declares another role
-(`--as` or `CANON_ROLE`: planner, implementer, orchestrator) is refused
-with `FINDING_ROLE_DENIED`, nothing is written and the finding stays open.
-`fixed` is closed by every role. The closing version records the role the
+(planner, implementer, orchestrator), or no role at all (0.68), with `--as`,
+`CANON_ROLE` or `--role` is refused with `FINDING_ROLE_DENIED`, nothing is
+written and the finding stays open. A person closes one with `--as reviewer`
+too. Declaring the role is not enough for a `blocker` another session raised:
+the session that recorded evidence of the scenarios it is about is refused with
+the same code (reason `SELF_REVIEW`), except where the policy has
+`distinct_actor: false`. The session is `--session`, else `CANON_SESSION`, else
+the harness's variable, so a reviewer started from the author's harness passes
+its own `--session`. `fixed` is closed by every role. The closing version records the role the
 call declared (`--role` is accepted only when it names that role, or when
 none is declared) and no role when none was; `findings list` names who
 closed each closed finding and under which role (`closedBy`, `closedRole`).
@@ -101,7 +107,8 @@ closed each closed finding and under which role (`closedBy`, `closedRole`).
 `SCENARIO_NOT_FOUND` otherwise) names the scenarios the finding is
 about. After a `fixed` close, fresh evidence for those scenarios alone
 re-verifies the fix; a finding naming none asks every evidenced scenario of
-the subject, as before. `findings close` copies the list.
+the subject, as before. A blocker also waits for one look at the fix (below).
+`findings close` copies the list.
 The one exception is a blocker of a brief review: see `open-blocker` below.
 
 Both stage a candidate. Under `write: { promote: auto }` (what
@@ -395,7 +402,7 @@ Findings of the review are `canon findings create --change <id> --review <review
 for P2 and `note` for P3. `canon briefs approve --delegated` reads the latest plan review of the brief as it is now (by round, then by the
 time it was recorded): it must be an `approve` by another actor than the approving one. Where the entry has `review_holds: later-edits` (0.67) and no review read
 the brief as it is now, the one of the change recorded last counts, whatever its round, until an edit adds a risk (`canon-policy.md`). No `blocker` finding of any plan review of the
-change may be open, also of a review that read an older text (`deferred` and a finding still in staging count as open); the planner closes its own as `fixed`, or a reviewer closes it as `rejected`. Since 0.53 the entry's scope (`kinds`, `untouched`, `when`) is read first: a brief outside it is `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED` or `SCOPE_WHEN`, whatever its review says. A plan review never counts as a chore's sign-off, never
+change may be open, also of a review that read an older text (`deferred` and a finding still in staging count as open); the planner closes it as `fixed`, or a reviewer closes it as `rejected`. Since 0.53 the entry's scope (`kinds`, `untouched`, `when`) is read first: a brief outside it is `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED` or `SCOPE_WHEN`, whatever its review says. A plan review never counts as a chore's sign-off, never
 replaces one in the ledger or the archive, and `canon query --kind review --change <id>` lists it with its `plan`.
 
 ## The `require_review` policy (opt-in)
@@ -523,10 +530,34 @@ open-blocker c-demo#1.1 — open blocker finding by `reviewer-2` on change `c-de
 ```
 
 A blocker closed `fixed` stays reported until newer evidence covers the
-scenarios it names, or every evidenced one when it names none. A blocker
+scenarios it names, or every evidenced one when it names none, and until one
+look at the fix is on record.
+
+**One look at a fix (0.68).** The same checks passing again say nothing about
+who read the change, so a blocker closed `fixed` also waits for one signed
+review recorded after the close, before or after the new evidence: `canon
+reviews scenario` of one scenario it names (of any scenario of the subject when
+it names none, or none that is left), or `canon reviews change` for a chore. The
+reviewer is neither an actor or session of that scenario's evidence nor the one
+that closed the blocker, except whoever closed it as the reviewer. It need not
+be who raised the finding, and it is no new round.
+
+- A reviewer that recorded no evidence and closes the blocker `fixed` itself
+  (`--as reviewer`, with its session) has looked: nothing more is asked.
+- One review settles every blocker closed before it that asks about its
+  scenario, and it keeps counting: a later edit, new commits, a squash merge or
+  closing again with another `--resolution-rev` ask for no second one.
+- The violation and `canon status` name the fix commit and the command. When the
+  commit you review does not contain the fix, the review is recorded, counts, and
+  warns with `REVIEW_FIX_ABSENT`: check that you read the fix.
+- It is asked where `require_review` and `block_on_findings` are on, of blockers
+  closed by canon 0.68 or later (`first_fixed` in the closing record). With
+  `distinct_actor: false` nobody is compared. `--override-reason` waives it.
+
+A blocker
 that a brief review raised (`--review` names a `canon reviews brief` record
-of the same change) and that names no scenario is settled by new evidence or
-by a brief review: the latest one that stands for the brief as it is now (its
+of the same change) and that names no scenario is settled by new evidence with
+that look, or by a brief review, which is a look itself: the latest one that stands for the brief as it is now (its
 contract is the one that review read), with `--verdict approve`, of a later
 round than the finding and the review that raised it, by a reviewer and a
 session that wrote no version of the brief. Until then the violation names

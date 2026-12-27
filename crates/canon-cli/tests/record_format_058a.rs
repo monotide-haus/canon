@@ -1669,6 +1669,8 @@ fn format_pointer_02_finding_pointer_resolves_across_archive_and_refuses_bad_tar
             "add-login_1_1",
             "--disposition",
             "rejected",
+            "--as",
+            "reviewer",
             "--reason",
             "fixed by rerun",
             "--actor",

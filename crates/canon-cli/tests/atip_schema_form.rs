@@ -913,7 +913,7 @@ fn atip_claim14_09_no_schema_answer_and_no_envelope_has_whitespace_outside_a_str
     // The envelopes of a success, a refusal and a batch.
     let dir = repo();
     let at = dir.path();
-    let batch = r#"[{"id":"add-login_1_1","disposition":"rejected","reason":"works as designed"},{"id":"add-login_1_9","disposition":"rejected","reason":"no such finding"}]"#;
+    let batch = r#"[{"id":"add-login_1_1","disposition":"rejected","role":"reviewer","reason":"works as designed"},{"id":"add-login_1_9","disposition":"rejected","role":"reviewer","reason":"no such finding"}]"#;
     let calls: [(&str, Vec<&str>); 5] = [
         (
             "a success",

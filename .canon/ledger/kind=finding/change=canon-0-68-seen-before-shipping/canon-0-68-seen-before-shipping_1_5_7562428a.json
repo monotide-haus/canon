@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-26T22:23:47.395775376Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-seen-before-shipping",
+  "code_tree": "11526e2af7cb0fc2637aed86e90e76610b9916d5",
+  "digest": "sha256:af063cbaf3b52b276584a989cbb078de7443e6d9868fb6eb375ba42eb95d45d0",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `evidence add`, `reviews scenario`, `workflows done`도 역할이 없으면 거절한다. 그 규칙을 따른다.",
+    "prefix": "일 때와 같은 `FINDING_ROLE_DENIED`다.\n",
+    "suffix": "\n- 리뷰어 역할이라도 그 finding이 다루는 시나리오"
+  },
+  "file_ref": ".canon/changes/canon-0-68-seen-before-shipping/brief.md:96",
+  "introduced_by": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "kind": "finding",
+  "review_id": "01MAT76K3Y3NNT1VA79QG5SFE6",
+  "reviewed_sha": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Lines 27, 84, 96: line 96 is wrong for 'workflows done': released 0.65.0 accepted one with no --as, CANON_ROLE or role on a step with no role list (only evidence add and reviews scenario require --role); line 27 omits 0.38's promise that a person's close with no role still works, which F3 reverses, and cites no incident for the refusal although 0.38 was opened by a release agent closing findings with no role; line 84's list of steps omits doc strings, which are step arguments",
+  "worktree_dirty": false
+}

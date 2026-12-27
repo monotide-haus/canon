@@ -1076,6 +1076,15 @@ impl Escalation {
     }
 }
 
+/// When a finding was first closed `fixed`, and by whom (0.68): what the one look at a fix is judged against
+/// (`canon_gate::review_gate::FixedBlocker::waits`). Closing it again with another commit keeps it, so a look that was
+/// taken is not asked for again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FirstFixed {
+    pub at: DateTime<Utc>,
+    pub by: Actor,
+}
+
 /// The review stage a [`Finding`] belongs to (0.61): `plan` when its `review_id` names a plan review, active or
 /// archived, and `code` otherwise, `review_id` absent included. Decided once when the finding is written; a close
 /// carries it. Rounds are counted per change and per stage, so a code review starts at its own round 1.
@@ -2762,6 +2771,14 @@ pub struct Finding {
         deserialize_with = "present_value"
     )]
     pub fixed_at: Option<DateTime<Utc>>,
+    /// The first `fixed` close (0.68). Its presence is what asks for a look at the fix by somebody else: a finding closed
+    /// by a canon before 0.68 has none and is asked for nothing new. Only a `fixed` finding carries it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub first_fixed: Option<FirstFixed>,
     /// The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where
     /// the record belongs and never settles the step. Absent on a record written without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2851,6 +2868,8 @@ struct FindingWire {
     #[serde(default, deserialize_with = "present_value")]
     fixed_at: Option<DateTime<Utc>>,
     #[serde(default, deserialize_with = "present_value")]
+    first_fixed: Option<FirstFixed>,
+    #[serde(default, deserialize_with = "present_value")]
     workflow: Option<String>,
     #[serde(default, deserialize_with = "present_value")]
     step: Option<String>,
@@ -2889,6 +2908,7 @@ impl FindingWire {
             resolution_code_tree: self.resolution_code_tree,
             resolution_worktree_dirty: self.resolution_worktree_dirty,
             fixed_at: self.fixed_at,
+            first_fixed: self.first_fixed,
             workflow: self.workflow,
             step: self.step,
             stage: self.stage,
@@ -2969,6 +2989,7 @@ impl Finding {
             resolution_code_tree: None,
             resolution_worktree_dirty: None,
             fixed_at: None,
+            first_fixed: None,
             workflow: None,
             step: None,
             stage: None,
@@ -3049,6 +3070,12 @@ impl Finding {
         self
     }
 
+    /// Records the first `fixed` close ([`Finding::first_fixed`]); only meaningful with [`Self::fixed_by`].
+    pub fn with_first_fixed(mut self, first_fixed: FirstFixed) -> Self {
+        self.first_fixed = Some(first_fixed);
+        self
+    }
+
     /// Close it as `Rejected` — no commit closed it, so any
     /// previously-set `resolution_sha` is cleared rather than left to
     /// contradict the disposition.
@@ -3058,6 +3085,7 @@ impl Finding {
         self.resolution_code_tree = None;
         self.resolution_worktree_dirty = None;
         self.fixed_at = None;
+        self.first_fixed = None;
         if self.envelope.schema >= RecordKind::Finding.schema_version() {
             self.envelope.activity = Some(RecordActivity::FindingClosed);
         }
@@ -3071,6 +3099,7 @@ impl Finding {
         self.resolution_code_tree = None;
         self.resolution_worktree_dirty = None;
         self.fixed_at = None;
+        self.first_fixed = None;
         if self.envelope.schema >= RecordKind::Finding.schema_version() {
             self.envelope.activity = Some(RecordActivity::FindingClosed);
         }
@@ -3188,7 +3217,7 @@ impl Finding {
     /// reader that folds them to "the latest of the id" loses one.
     ///
     /// `disposition`, `resolution_sha`, `resolution_code_tree`,
-    /// `resolution_worktree_dirty`, `reason` and the `Envelope` are state,
+    /// `resolution_worktree_dirty`, `first_fixed`, `reason` and the `Envelope` are state,
     /// not identity ([`Finding::is_disposition_transition_of`]).
     pub fn identity_key(&self) -> String {
         #[derive(Serialize)]
@@ -3277,15 +3306,20 @@ impl Finding {
             }
             _ => {}
         }
-        if self.fixed_at.is_some() && self.disposition != FindingDisposition::Fixed {
-            return Err(EvidenceViolation::new(
-                FailureClass::Malformed,
-                "fixed_at",
-                format!(
-                    "`fixed_at` is set but disposition is `{}` — only a `fixed` finding carries `fixed_at`",
-                    self.disposition.as_str()
-                ),
-            ));
+        for (field, set) in [
+            ("fixed_at", self.fixed_at.is_some()),
+            ("first_fixed", self.first_fixed.is_some()),
+        ] {
+            if set && self.disposition != FindingDisposition::Fixed {
+                return Err(EvidenceViolation::new(
+                    FailureClass::Malformed,
+                    field,
+                    format!(
+                        "`{field}` is set but disposition is `{}` — only a `fixed` finding carries `{field}`",
+                        self.disposition.as_str()
+                    ),
+                ));
+            }
         }
         Ok(())
     }
@@ -5121,6 +5155,10 @@ mod tests {
             .reviewing_sha(sha('a'))
             .fixed_by(sha('b'))
             .with_fixed_at(Utc::now())
+            .with_first_fixed(FirstFixed {
+                at: Utc::now(),
+                by: Actor::new("closer", RoleId::parse("reviewer").unwrap()),
+            })
             .with_introduced_by(sha('c'))
             .with_file_ref("crates/canon-model/src/records.rs:120-134")
             .with_scenario_ids([ScenarioId::parse("world.demo.01").unwrap()])

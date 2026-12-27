@@ -68,10 +68,30 @@
 //! from `canon subjects move`, and asks for one change-level review
 //! instead of a re-review per scenario ([`change_review_gap`]).
 //!
+//! # Somebody else looks at the fix once (0.68, #438)
+//! The same checks passing again leave the old review current, so evidence
+//! alone shipped a fix nobody but its author had read. A blocker whose
+//! record carries [`Finding::first_fixed`] therefore also waits for one
+//! signed review recorded after that close ([`Look`]), in either order with
+//! the evidence:
+//! - of one scenario it names, or, when it names none that is still
+//!   required, of any scenario of a subject holding its change; a review of
+//!   the change itself (a chore's) counts too;
+//! - with `distinct_actor`, by nobody who recorded that scenario's evidence
+//!   or closed the blocker, by actor or session. Whoever closed it as the
+//!   reviewer may review it.
+//!
+//! A close by a reviewer whose session recorded no evidence of it is that
+//! look. A look counts for good: the review may go stale, be archived or
+//! lose its scenario later. Only the time is compared, never the commits, so
+//! a squash merge asks nothing again. A record without the mark (written
+//! before 0.68, or by an older canon) is asked for nothing new.
+//!
 //! # A brief review settles its own blockers (0.61.4, #369)
 //! No test verifies text, so a `fixed` blocker that came out of a brief
-//! review and names no scenario is settled by newer evidence, as above, or
-//! by a later approving brief review. [`FixedBlocker::waits`] is the one
+//! review and names no scenario is settled by newer evidence (and, from 0.68,
+//! the look above), or by a later approving brief review, which is a look
+//! itself. [`FixedBlocker::waits`] is the one
 //! answer of both halves: the corpus rule, the subject guard and `canon
 //! status` all read it. The review half needs the brief, its author records
 //! and the change's ship history, which this crate does not read, so it is
@@ -102,8 +122,9 @@ use std::sync::PoisonError;
 use chrono::{DateTime, Utc};
 
 use canon_model::{
-    ChangeId, CheckPin, Finding, FindingDisposition, FindingSeverity, PinnedSpec, RecordKind,
-    Review, Scenario, StatusOverride, Subject, SubjectId, SubjectStatus,
+    Actor, ChangeId, CheckPin, EvidenceRecord, Finding, FindingDisposition, FindingSeverity,
+    PinnedSpec, RecordKind, Review, Scenario, SessionId, StatusOverride, Subject, SubjectId,
+    SubjectStatus,
 };
 
 use crate::context::{GateCheck, GateContext};
@@ -113,8 +134,8 @@ use crate::freshness::{
 };
 use crate::policy::{subject_status_name, RequireReview, SpecCoverage};
 use crate::spec_coverage::{
-    latest_by_key, latest_scenarios, latest_subjects, scope_decision, subject_change_ids,
-    subject_scenarios, ScopeDecision,
+    latest_by_key, latest_scenario, latest_scenarios, latest_subjects, scope_decision,
+    subject_change_ids, subject_scenarios, ScopeDecision,
 };
 
 /// One review gap a recorded waiver let through: reported by `canon gate
@@ -268,7 +289,7 @@ pub(crate) fn evaluate(
                 continue;
             };
             let ids: Vec<&SubjectId> = holding.iter().map(|s| &s.subject_id).collect();
-            let Some(waits) = fixed.waits(ctx, &ids) else {
+            let Some(waits) = fixed.waits(ctx, &ids, require_review.distinct_actor) else {
                 continue;
             };
             let names: Vec<&str> = holding.iter().map(|s| s.subject_id.as_str()).collect();
@@ -320,9 +341,13 @@ pub fn subject_guard(
                 .filter(|f| changes.contains(&f.change_id))
                 .map(|f| open_blocker_violation(f, &[subject_id.as_str()])),
         );
-        violations.extend(waiting_blockers(ctx, subject).iter().map(|(fixed, waits)| {
-            fixed_blocker_violation(ctx, fixed, &[subject_id.as_str()], waits)
-        }));
+        violations.extend(
+            waiting_blockers(ctx, subject, require_review.distinct_actor)
+                .iter()
+                .map(|(fixed, waits)| {
+                    fixed_blocker_violation(ctx, fixed, &[subject_id.as_str()], waits)
+                }),
+        );
     }
     violations
 }
@@ -806,10 +831,22 @@ pub struct FixedBlocker<'a> {
 /// What a blocker closed `fixed` still waits for ([`FixedBlocker::waits`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Waits<'c> {
-    /// Evidence recorded after the close, for each `(project_id, scenario_id)`, sorted.
-    Evidence(Vec<(&'c str, &'c str)>),
+    /// Evidence recorded after the close, for each `(project_id, scenario_id)`, sorted, and the look at the fix when
+    /// that is missing too.
+    Evidence(Vec<(&'c str, &'c str)>, Option<Look>),
+    /// The look at the fix alone.
+    Look(Look),
     /// A brief review: the step to take next.
     BriefReview(BriefStep),
+}
+
+/// The one review of a fix by somebody who did not write it (0.68, module doc).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Look {
+    /// The review command that gives it.
+    pub command: String,
+    /// The whole step in words: the text every reader prints.
+    pub text: String,
 }
 
 /// What the brief reviews of a change say about one of its blockers closed
@@ -860,23 +897,86 @@ impl FixedBlocker<'_> {
     /// `None` once it is settled. The one answer the corpus rule, the subject
     /// guard and `canon status` all read, so they cannot disagree.
     ///
-    /// Evidence newer than the close for every scenario it asks settles any
-    /// finding. Only when that is missing are the brief reviews asked, for a
-    /// finding that names no scenario.
-    pub fn waits<'c>(&self, ctx: &'c GateContext, subjects: &[&SubjectId]) -> Option<Waits<'c>> {
+    /// Evidence newer than the close for every scenario it asks, and the look
+    /// at the fix where one is owed ([`Self::look`]), settle any finding. Only
+    /// when one is missing are the brief reviews asked, for a finding that
+    /// names no scenario.
+    pub fn waits<'c>(
+        &self,
+        ctx: &'c GateContext,
+        subjects: &[&SubjectId],
+        distinct_actor: bool,
+    ) -> Option<Waits<'c>> {
         let unmet: BTreeSet<(&'c str, &'c str)> = subjects
             .iter()
             .flat_map(|subject| self.unmet(ctx, subject))
             .map(|s| (s.project_id.as_str(), s.scenario_id.as_str()))
             .collect();
-        if unmet.is_empty() {
+        let look = self.look(ctx, distinct_actor);
+        if unmet.is_empty() && look.is_none() {
             return None;
         }
         match self.brief_review(ctx) {
             Some(BriefReview::Settled) => None,
             Some(BriefReview::Waits(step)) => Some(Waits::BriefReview(step)),
-            None => Some(Waits::Evidence(unmet.into_iter().collect())),
+            None => Some(match look {
+                Some(look) if unmet.is_empty() => Waits::Look(look),
+                look => Waits::Evidence(unmet.into_iter().collect(), look),
+            }),
         }
+    }
+
+    /// The look at the fix that is still owed (module doc); `None` when one was taken, when the record carries no
+    /// [`Finding::first_fixed`], and when there is no scenario to review.
+    pub fn look(&self, ctx: &GateContext, distinct_actor: bool) -> Option<Look> {
+        let first = self.finding.first_fixed.as_ref()?;
+        let asked = Asked::of(ctx, self.finding);
+        let scenario = asked.scenarios.first()?;
+        let closer = &first.by;
+        let by_reviewer = closer
+            .role
+            .as_ref()
+            .is_some_and(|role| role.as_str() == "reviewer");
+        if by_reviewer
+            && closer.session_id.is_some()
+            && !(distinct_actor && asked.attested_by(ctx, closer))
+        {
+            return None;
+        }
+        let seen = |review: &Review| {
+            review.outcome.is_signed()
+                && review.envelope.at > first.at
+                && asked.takes(ctx, self.finding, review)
+                && (!distinct_actor
+                    || ((by_reviewer || !is_by(review, closer))
+                        && !asked.reviewed_own(ctx, review)))
+        };
+        // The archive holds a look only once its reviewer reviewed the scenario again.
+        if ctx.reviews.iter().any(seen) || crate::history::archived_reviews(ctx).iter().any(seen) {
+            return None;
+        }
+        let command = format!(
+            "canon reviews scenario {} --project {} --actor <reviewer> --session <review-session> --role reviewer --original-spec-ref \"<feature file>\"",
+            scenario.scenario_id.as_str(),
+            scenario.project_id.as_str()
+        );
+        let commit = self
+            .finding
+            .resolution_sha()
+            .map_or_else(String::new, |sha| format!(" (commit {})", sha.as_str()));
+        let others = match asked.scenarios.len() - 1 {
+            0 => String::new(),
+            more => format!(", or the same for one of {more} other scenario(s) it is about"),
+        };
+        let who = if distinct_actor {
+            "a reviewer who neither recorded its evidence nor closed the finding"
+        } else {
+            "a reviewer"
+        };
+        Some(Look {
+            text: format!("{who} reads the fix{commit} and records one signed review: `{command}`{others}; new evidence does not stand in for it, and one review settles every blocker closed before it that asks about that scenario"),
+            command,
+        })
     }
 
     /// The scenarios of `subject` that still wait on evidence recorded
@@ -939,15 +1039,123 @@ pub fn fixed_blockers(ctx: &GateContext) -> Vec<FixedBlocker<'_>> {
 pub fn waiting_blockers<'c>(
     ctx: &'c GateContext,
     subject: &Subject,
+    distinct_actor: bool,
 ) -> Vec<(FixedBlocker<'c>, Waits<'c>)> {
     let changes = subject_change_ids(ctx, subject);
     fixed_blockers(ctx)
         .into_iter()
         .filter(|fixed| changes.contains(&fixed.finding.change_id))
         .filter_map(|fixed| {
-            let waits = fixed.waits(ctx, &[&subject.subject_id])?;
+            let waits = fixed.waits(ctx, &[&subject.subject_id], distinct_actor)?;
             Some((fixed, waits))
         })
+        .collect()
+}
+
+/// The scenarios a blocker is about, over every subject holding its change: one look at the fix is enough for a change
+/// several subjects share.
+struct Asked<'c> {
+    /// The required ones it names; when there is none, every evidenced one.
+    scenarios: Vec<&'c Scenario>,
+    /// The holders, when it names none that is required: a review of any scenario of theirs is a look.
+    any_of: Vec<&'c SubjectId>,
+}
+
+impl<'c> Asked<'c> {
+    fn of(ctx: &'c GateContext, finding: &Finding) -> Self {
+        let holders: Vec<&'c SubjectId> = ctx
+            .change_subject_fold()
+            .get(&finding.change_id)
+            .into_iter()
+            .flatten()
+            .map(|&i| &ctx.subjects[i].subject_id)
+            .collect();
+        let mut scenarios: Vec<&'c Scenario> = holders
+            .iter()
+            .flat_map(|subject| subject_scenarios(ctx, subject))
+            .collect();
+        if scenarios
+            .iter()
+            .any(|s| finding.scenario_ids.contains(&s.scenario_id))
+        {
+            scenarios.retain(|s| finding.scenario_ids.contains(&s.scenario_id));
+            return Self {
+                scenarios,
+                any_of: Vec::new(),
+            };
+        }
+        scenarios.retain(|s| !scenario_evidence(ctx, s).is_empty());
+        Self {
+            scenarios,
+            any_of: holders,
+        }
+    }
+
+    /// Whether `review` is of something `finding` is about. A scenario retired since counts.
+    fn takes(&self, ctx: &GateContext, finding: &Finding, review: &Review) -> bool {
+        let Some(id) = &review.scenario_id else {
+            return review.change_id.as_ref() == Some(&finding.change_id) && !review.is_plan();
+        };
+        finding.scenario_ids.contains(id)
+            || latest_scenario(ctx, &review.project_id, id)
+                .and_then(|s| s.subject_id.as_ref())
+                .is_some_and(|subject| self.any_of.contains(&subject))
+    }
+
+    /// Whether `actor`, by name or session, recorded evidence of one of the scenarios.
+    fn attested_by(&self, ctx: &GateContext, actor: &Actor) -> bool {
+        self.scenarios
+            .iter()
+            .flat_map(|s| scenario_evidence(ctx, s))
+            .any(|e| same_hand(&e.envelope.actor, actor))
+    }
+
+    /// Whether whoever wrote `review` also recorded the evidence it is about: that of its scenario, or of every one
+    /// asked for a review of the change.
+    fn reviewed_own(&self, ctx: &GateContext, review: &Review) -> bool {
+        let own = |e: &EvidenceRecord| is_by(review, &e.envelope.actor);
+        match &review.scenario_id {
+            Some(id) => latest_scenario(ctx, &review.project_id, id)
+                .is_some_and(|s| scenario_evidence(ctx, s).into_iter().any(own)),
+            None => self
+                .scenarios
+                .iter()
+                .flat_map(|s| scenario_evidence(ctx, s))
+                .any(own),
+        }
+    }
+}
+
+/// The same actor, by name or by session.
+fn same_hand(a: &Actor, b: &Actor) -> bool {
+    a.agent_id == b.agent_id || (a.session_id.is_some() && a.session_id == b.session_id)
+}
+
+/// Whether `review` was written by `actor`: as its reviewer, as its author, or from its session.
+fn is_by(review: &Review, actor: &Actor) -> bool {
+    review.reviewer == actor.agent_id || same_hand(&review.envelope.actor, actor)
+}
+
+/// Whether `session` recorded evidence of a scenario `finding` is about: those it names, else every evidenced one of the
+/// subjects holding its change. Whoever did wrote the fix, and does not overturn another's blocker (0.68, #440).
+pub fn session_attested(ctx: &GateContext, finding: &Finding, session: &SessionId) -> bool {
+    Asked::of(ctx, finding)
+        .scenarios
+        .iter()
+        .flat_map(|s| scenario_evidence(ctx, s))
+        .any(|e| e.envelope.actor.session_id.as_ref() == Some(session))
+}
+
+/// The blockers closed `fixed` under the 0.68 rule that `review` would be a look at, whoever wrote it and whenever. Empty
+/// where the policy asks for no look.
+pub fn fixes_in_view<'c>(ctx: &'c GateContext, review: &Review) -> Vec<FixedBlocker<'c>> {
+    if active_require_review(ctx).is_none_or(|(rr, _)| !rr.block_on_findings) {
+        return Vec::new();
+    }
+    fixed_blockers(ctx)
+        .into_iter()
+        .filter(|fixed| fixed.finding.first_fixed.is_some())
+        .filter(|fixed| Asked::of(ctx, fixed.finding).takes(ctx, fixed.finding, review))
         .collect()
 }
 
@@ -1107,6 +1315,14 @@ pub fn brief_review_step(violation: &Violation) -> Option<&str> {
 
 const BRIEF_REVIEW_MARK: &str = "is closed `fixed` and waits for a brief review: ";
 
+/// The look a refusal names ([`Look::text`]) when its blocker waits for one, alone or beside new evidence; `None` for any
+/// other violation.
+pub fn look_step(violation: &Violation) -> Option<&str> {
+    violation.detail.split_once(LOOK_MARK).map(|(_, step)| step)
+}
+
+const LOOK_MARK: &str = "waits for one look at its fix: ";
+
 fn fixed_blocker_violation(
     ctx: &GateContext,
     fixed: &FixedBlocker<'_>,
@@ -1121,12 +1337,14 @@ fn fixed_blocker_violation(
         .join(", ");
     let state = match waits {
         Waits::BriefReview(step) => format!("{BRIEF_REVIEW_MARK}{}", step.text),
-        Waits::Evidence(unmet) => format!(
-            "is closed `fixed` but not re-verified: {} evidenced scenario(s) ({}) have {REVERIFY_MARK} the finding was closed `fixed` ({}); {}",
+        Waits::Look(look) => format!("is closed `fixed` and {LOOK_MARK}{}", look.text),
+        Waits::Evidence(unmet, look) => format!(
+            "is closed `fixed` but not re-verified: {} evidenced scenario(s) ({}) have {REVERIFY_MARK} the finding was closed `fixed` ({}); {}{}",
             unmet.len(),
             reverify_scenarios(unmet),
             fixed.closed.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-            if fixed.is_scoped() { scoped_reverify_remedy(unmet) } else { reverify_remedy(ctx, unmet, distinct_projects(ctx) > 1) }
+            if fixed.is_scoped() { scoped_reverify_remedy(unmet) } else { reverify_remedy(ctx, unmet, distinct_projects(ctx) > 1) },
+            look.as_ref().map_or_else(String::new, |look| format!("; it also {LOOK_MARK}{}", look.text))
         ),
     };
     let violation = Violation::new(

@@ -1481,6 +1481,7 @@ pub fn run_move(
     let unreviewed = waivable.iter().any(|v| {
         !canon_gate::review_gate::is_reverify(v)
             && canon_gate::review_gate::brief_review_step(v).is_none()
+            && canon_gate::review_gate::look_step(v).is_none()
     });
     waivable.extend(brief_gap.iter().map(|gap| gap.violation.clone()));
     // A brief edited after its approval (0.62.2) stops neither move: the record names it.
@@ -1524,15 +1525,14 @@ pub fn run_move(
     }
 
     if !blocking.is_empty() {
-        let mut hints: Vec<String> = crate::reverify::hint(
+        let mut hints: Vec<String> = crate::reverify::look_hints(blocking.iter().chain(&waivable));
+        hints.extend(crate::reverify::hint(
             &repo,
             gate_context.as_ref(),
             &code_tree,
             &subject,
             &blocking.iter().chain(&waivable).collect::<Vec<_>>(),
-        )
-        .into_iter()
-        .collect();
+        ));
         hints.extend(crate::reverify::brief_review_hints(
             blocking.iter().chain(&waivable),
         ));
@@ -1573,6 +1573,7 @@ pub fn run_move(
             if unreviewed {
                 fixes.push("record an independent review (`canon reviews scenario`) and close blocker findings".to_string());
             }
+            fixes.extend(crate::reverify::look_hints(&waivable));
             fixes.extend(crate::reverify::brief_review_hints(&waivable));
             if brief_gap.is_some() {
                 fixes.push(match &approve_call {

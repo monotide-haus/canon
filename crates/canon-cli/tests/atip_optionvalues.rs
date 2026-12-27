@@ -982,6 +982,8 @@ fn atip_optionvalues_06_a_sentence_is_trimmed_and_the_trimmed_value_is_what_is_r
         "add-login_1_1",
         "--disposition",
         "rejected",
+        "--as",
+        "reviewer",
         "--reason",
         "  works as designed \t",
     ]);

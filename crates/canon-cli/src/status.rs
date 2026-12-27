@@ -109,7 +109,8 @@ use canon_gate::audit;
 use canon_gate::policy::subject_status_name;
 use canon_gate::review_gate::active_require_review;
 use canon_gate::review_gate::{
-    brief_review_step, open_blockers, review_gap, BriefStep, ReviewGapKind,
+    brief_review_step, is_reverify, look_step, open_blockers, review_gap, BriefStep, Look,
+    ReviewGapKind,
 };
 use canon_gate::spec_coverage::{
     case_gaps, latest_scenarios, latest_subjects, subject_change_ids, subject_scenarios,
@@ -394,6 +395,9 @@ pub struct SubjectSummary {
     /// The blockers closed `fixed` that wait for a brief review (0.61.4): the next step's input, not part of the report.
     #[serde(skip)]
     pub brief_waits: Vec<crate::reverify::BriefWait>,
+    /// The blockers closed `fixed` whose fix nobody else looked at yet (0.68): the next step's input, not part of the report.
+    #[serde(skip)]
+    pub look_waits: Vec<crate::reverify::LookWait>,
     /// How many of the subject's counted `@proof:live` scenarios still wait for live evidence (0.56): their newest declared evidence is
     /// not `live` with an environment, or they have none yet. Read whatever the policy says. Omitted when none waits.
     #[serde(skip_serializing_if = "is_zero")]
@@ -1820,22 +1824,30 @@ fn summarize(
     });
     let stale_reviews = gap_count(ReviewGapKind::Stale);
     let red = gate_red(repo, ctx, derived, subject);
-    let mut brief_waits = if matches!(
+    let (mut brief_waits, mut look_waits) = if matches!(
         subject.status,
         SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
     ) {
-        crate::reverify::brief_waits(ctx, subject)
+        (
+            crate::reverify::brief_waits(ctx, subject),
+            crate::reverify::look_waits(ctx, subject),
+        )
     } else {
-        Vec::new()
+        (Vec::new(), Vec::new())
     };
     // A shipped subject's gate reports what its policy scope covers and its waiver does not.
     if subject.status == SubjectStatus::Shipped {
-        brief_waits.retain(|wait| {
+        let reported = |finding: &str, step: fn(&canon_gate::Violation) -> Option<&str>| {
             red.iter()
-                .any(|v| brief_review_step(v).is_some() && v.subject == wait.finding)
-        });
+                .any(|v| step(v).is_some() && v.subject == finding)
+        };
+        brief_waits.retain(|wait| reported(&wait.finding, brief_review_step));
+        look_waits.retain(|wait| reported(&wait.finding, look_step));
     }
-    let reopens = red.iter().any(|v| brief_review_step(v).is_none());
+    // A review alone clears these two; anything else needs the subject open.
+    let reopens = red
+        .iter()
+        .any(|v| brief_review_step(v).is_none() && (look_step(v).is_none() || is_reverify(v)));
 
     // The subject answers for its tagged, approved and chore changes (0.31);
     // a pending draft is shown, never judged.
@@ -1917,6 +1929,7 @@ fn summarize(
         red: red_phrases(red),
         reopens,
         brief_waits,
+        look_waits,
         live_proof_waiting: canon_gate::proof::live_waiting(ctx, &subject.subject_id).len(),
         flow,
         reverify: if matches!(
@@ -2300,6 +2313,34 @@ fn brief_review_steps(id: &str, summary: &SubjectSummary) -> Vec<NextStep> {
         .collect()
 }
 
+/// The review that is the look at the fix of a blocker closed `fixed` (0.68), one step per command: one review settles every blocker
+/// that asks about its scenario.
+fn look_steps(id: &str, summary: &SubjectSummary) -> Vec<NextStep> {
+    let mut groups: Vec<(&Look, Vec<&str>)> = Vec::new();
+    for wait in &summary.look_waits {
+        match groups
+            .iter_mut()
+            .find(|(look, _)| look.command == wait.look.command)
+        {
+            Some((_, findings)) => findings.push(wait.finding.as_str()),
+            None => groups.push((&wait.look, vec![wait.finding.as_str()])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(look, findings)| NextStep {
+            actor: StepActor::Agent,
+            role: Some(Role::Reviewer),
+            command: look.command.clone(),
+            why: format!(
+                "{id}: blocker finding(s) {} closed `fixed` wait for one look at the fix: {}",
+                findings.join(", "),
+                look.text
+            ),
+        })
+        .collect()
+}
+
 /// What every subject's `next:` rules ([`subject_steps`]) read alike.
 #[derive(Clone, Copy)]
 struct StepInputs<'a> {
@@ -2641,6 +2682,8 @@ fn subject_steps(
         });
     }
 
+    // One review is the look at a fix and the scenario's own: named once.
+    let looks = look_steps(id, summary);
     if summary.review_due {
         let distinct_actor = review_rule(ctx).is_some_and(|rr| rr.distinct_actor);
         if let Some(first) = counted
@@ -2662,6 +2705,14 @@ fn subject_steps(
                     review_breakdown(summary)
                 ),
             });
+        }
+    }
+    for look in looks {
+        if !next[before..]
+            .iter()
+            .any(|step| step.command == look.command)
+        {
+            next.push(look);
         }
     }
 

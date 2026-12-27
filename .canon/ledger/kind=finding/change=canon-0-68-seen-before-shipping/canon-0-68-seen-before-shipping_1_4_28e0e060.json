@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-26T22:23:40.898624742Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-seen-before-shipping",
+  "code_tree": "11526e2af7cb0fc2637aed86e90e76610b9916d5",
+  "digest": "sha256:2e2388ef3d389fd3a43fc656c6d33d554ba93b471c3633b2db31eca8d9cafc47",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 리뷰어 역할이라도 그 finding이 다루는 시나리오의 증거를 남긴 세션이면 거절한다. `reviews scenario`가 `SELF_REVIEW`로 거절하는 것과 같다.\n- 세션은 다른 명령처럼 `--session`, `CANON_SESSION`, 하니스의 변수 순서로 찾는다. 지금은 하니스의 변수를 읽지 않는다. 어디에도 없으면 거절하지 않고, 세션이 없는 기록으로 남긴다.",
+    "prefix": "done`도 역할이 없으면 거절한다. 그 규칙을 따른다.\n",
+    "suffix": "\n- 거절하면 아무것도 적지 않는다. 답에는 리뷰어의 명령"
+  },
+  "file_ref": ".canon/changes/canon-0-68-seen-before-shipping/brief.md:97-98",
+  "introduced_by": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "kind": "finding",
+  "review_id": "01MAT76K3Y3NNT1VA79QG5SFE6",
+  "reviewed_sha": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Lines 95-98: whom F3 newly stops among honest writers: a reviewer who recorded evidence can reject or defer no finding over those scenarios, a should-fix or note of their own too, and for a finding naming no scenario any evidenced one of the subject counts; unlike F1 (line 72) it does not say distinct_actor: false lifts this; a reviewer subagent that inherits the author's harness session variable is refused and cannot pass another --session, so the refusal must say to clear the variable; say whether a fixed close with a differing --session stays accepted",
+  "worktree_dirty": false
+}

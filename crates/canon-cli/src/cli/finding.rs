@@ -127,11 +127,11 @@ pub struct FindingCloseArgs {
     /// The actor recorded as authoring the TRANSITION — not the original finding's author, which is preserved on the record this supersedes
     #[arg(long = "actor", default_value = "canon", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
     pub actor_id: String,
-    /// The role the close is recorded under: the declared one (--as, CANON_ROLE), and --role only when it names that role or none is declared; no role is recorded when neither is given. Only a reviewer closes as rejected or deferred
+    /// The role the close is recorded under: the declared one (--as, CANON_ROLE), and --role only when it names that role or none is declared; no role is recorded when neither is given. Only a reviewer closes as rejected or deferred: with no role, or another one, the call is refused
     #[arg(long, value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
     pub role: Option<RoleId>,
-    /// The session that authored the TRANSITION (recorded as actor.session_id)
-    #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    /// The session that authored the TRANSITION (recorded as actor.session_id): --session, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID or ANTIGRAVITY_CONVERSATION_ID). A session that recorded evidence of what another session's blocker is about cannot close it as rejected or deferred; a reviewer started from the author's harness names its own
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
     #[command(flatten)]
     pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,

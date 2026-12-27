@@ -84,7 +84,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("export", "canon export --kind evidence --output evidence.json"),
     ("features create", "canon features create --id billing.invoice --title Invoices"),
     ("findings create", "canon findings create --change add-login --round 1 --seq 2 --severity should-fix --introduced-unknown --actor alice --summary \"Token is logged\""),
-    ("findings close", "canon findings close add-login_1_1 --disposition rejected --reason \"works as designed\""),
+    ("findings close", "canon findings close add-login_1_1 --disposition rejected --reason \"works as designed\" --as reviewer"),
     ("findings list", "canon findings list --change add-login"),
     ("findings settle", "canon findings settle"),
     ("workflows check", "canon workflows check"),

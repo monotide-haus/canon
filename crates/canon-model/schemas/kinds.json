@@ -177,7 +177,7 @@
         "path": "crates/canon-model/schemas/finding.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:3d6a01e48b5d9f8381768fedc7c18206c70dff805aa633b86ba1383da74f29a2",
+      "schema_digest": "sha256:466c48e68212fe31b2f49ab34234a49e3d21c8de05490b34e3ae7588cbfc9c4f",
       "decision": "change:canon-0-67-directives"
     },
     {

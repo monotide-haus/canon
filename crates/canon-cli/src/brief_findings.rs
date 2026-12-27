@@ -1,6 +1,6 @@
 //! Which brief review settles a blocker that a brief review raised and that is closed `fixed` (0.61.4, #369).
 //!
-//! No test verifies text, so such a blocker, when it names no scenario, does not have to wait for new evidence: a later
+//! No test verifies text, so such a blocker, when it names no scenario, does not have to wait for new evidence and a look at the fix: a later
 //! approving brief review of the same change settles it as well. This module is the review half of the one predicate every
 //! reader asks, [`canon_gate::review_gate::FixedBlocker::waits`]; [`attach`] hands it to the gate's context, because it
 //! reads what canon-gate does not: the brief, its author records and the change's ship history.
@@ -25,7 +25,7 @@
 //! # Fail closed
 //! `authors.jsonl` that cannot be read, or that has a line that does not parse, lets no review settle anything: the author
 //! that is lost may be the reviewer. Before the ship, neither does a brief that cannot be read, or a review record that
-//! cannot be read: it may be the latest review. New evidence still settles the finding.
+//! cannot be read: it may be the latest review. New evidence, with the look at the fix it owes, still settles the finding.
 
 use std::path::Path;
 

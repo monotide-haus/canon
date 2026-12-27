@@ -192,7 +192,7 @@ Record one code-review finding as a durable record.
 
 | 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
 |---|---|---|---|---|
-| `canon findings close` | `<id>` | `--disposition <DISPOSITION>` | 쓰기: Move an already-committed finding's disposition (promoted in the same run under `write | `canon findings close add-login_1_1 --disposition rejected --reason "works as designed" --json` |
+| `canon findings close` | `<id>` | `--disposition <DISPOSITION>` | 쓰기: Move an already-committed finding's disposition (promoted in the same run under `write | `canon findings close add-login_1_1 --disposition rejected --reason "works as designed" --as reviewer --json` |
 | `canon findings create` | none | `--change <CHANGE_ID>`, `--round <N>`, `--seq <N>`, `--severity <SEVERITY>`, `--actor <ACTOR_ID>`, `--summary <TEXT>` | 쓰기: Record one code-review finding (promoted in the same run under `write | `canon findings create --change add-login --round 1 --seq 2 --severity should-fix --actor alice --summary "Token is logged" --introduced-unknown --json` |
 | `canon findings list` | none | `--change <CHANGE_ID>` | 읽기: List a change's committed findings at their latest version | `canon findings list --change add-login --json` |
 | `canon findings settle` | none | none | 쓰기: Settle committed findings whose change or review is gone | `canon findings settle --json` |

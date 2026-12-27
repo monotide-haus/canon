@@ -75,12 +75,12 @@ Feature: gate brief-findings
   @case:happy
   @flow:canon-0-61-4-brief-findings.F2
   @gate.brief-findings.07
-  Scenario: New evidence settles a fixed brief blocker without an approve
+  Scenario: New evidence and a look at the fix settle a fixed brief blocker without an approve
     Given a shipped subject with two evidenced and reviewed scenarios, and a new change whose brief review raised a blocker
     And the brief was fixed and attributed and the blocker closed `fixed`
     When new evidence is recorded for one of the two scenarios, then for the other
-    Then the blocker stays reported after the first
-    And it is no longer reported after the second
+    Then the blocker stays reported after both, waiting for a brief review
+    And it is no longer reported once a reviewer who did not write the fix reviews one scenario
 
   # canon: {"schema":1,"at":"2026-12-23T00:09:19Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -158,7 +158,7 @@ Feature: gate brief-findings
   @case:failure
   @flow:canon-0-61-4-brief-findings.F2
   @gate.brief-findings.14
-  Scenario: A record that cannot be read stops the review from settling, and new evidence still settles
+  Scenario: A record that cannot be read stops the review from settling, and new evidence with a look at the fix still settles
     Given a shipped subject with two evidenced and reviewed scenarios, and a new change whose brief review raised a blocker
     And the brief was fixed and attributed and the blocker closed `fixed`
     And an independent round 2 approve settled it
@@ -175,7 +175,7 @@ Feature: gate brief-findings
     Given a shipped subject with two evidenced scenarios and a new change with a blocker that names no review
     When the blocker is closed `fixed` and an independent reviewer then approves the brief
     Then `canon gate check` keeps asking for new evidence of both scenarios
-    And evidence for both settles it
+    And evidence for both and one look at the fix settle it
 
   # canon: {"schema":1,"at":"2026-12-23T00:09:22Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -186,7 +186,7 @@ Feature: gate brief-findings
     Given a shipped subject with two evidenced scenarios and a new change with a blocker that names a scenario review
     When the blocker is closed `fixed` and an independent reviewer then approves the brief
     Then `canon gate check` keeps asking for new evidence of both scenarios
-    And evidence for both settles it
+    And evidence for both and one look at the fix settle it
 
   # canon: {"schema":1,"at":"2026-12-23T00:09:22Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -198,7 +198,7 @@ Feature: gate brief-findings
     And the blocker names one of the two scenarios, and is closed `fixed` on a fixed brief
     When an independent reviewer approves the brief
     Then `canon gate check` asks for new evidence of the named scenario only, as it did before the approve
-    And evidence for that scenario settles it
+    And evidence for that scenario and one review of it settle it
 
   # canon: {"schema":1,"at":"2026-12-23T00:09:23Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -220,7 +220,7 @@ Feature: gate brief-findings
   Scenario: A blocker that new evidence settled is never reported again
     Given a shipped subject with two evidenced and reviewed scenarios, and a new change whose brief review raised a blocker
     And the brief was fixed and attributed and the blocker closed `fixed`
-    And new evidence for both scenarios settled it
+    And new evidence for both scenarios and a look at the fix settled it
     When a later review says `revise`, the brief is edited without attribution, and the author record and the named review become unreadable
     Then `canon gate check` reports no open blocker after any of these
 
