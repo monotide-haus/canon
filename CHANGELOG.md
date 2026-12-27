@@ -2,6 +2,16 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.65.1 (2026-12-28)
+
+A fix opened without saying what there is already says so (`canon-0-68-unsearched-works`, #453): the answer of `canon works open` warns `WORK_SEARCH_NOT_GIVEN`, `canon works get` and each row of `canon works list` have `searchNotGiven`, and `canon works list --search-not-given` picks such works. The work is opened as before.
+
+One issue is one item, however it is spelled (`canon-0-68-unsearched-works`): `canon works` reads `<owner/name>#<number>` and the address of an issue or pull request on github.com as `<owner/name>:issues#<number>`, at opening, describing, searching and in filters, and answers show that spelling. Records are not rewritten; a work already recorded in another spelling is found too.
+
+### Fixed
+
+- **A server that fetches a repository's records back from the git host says so** (#446): every call to it answers a retryable `UPSTREAM_UNAVAILABLE` with the reason `RECORDS_FETCHING`, or `RECORDS_FETCH_FAILED` after a fetch that failed, where it answered `REPOSITORY_NOT_FOUND` with the hint to import. The hint of `REPOSITORY_NOT_FOUND` names `canon-server restore` beside `import`.
+
 ## 0.65.0 (2026-12-27)
 
 A team can bring the works of another tool into canon and go on with them (`canon-0-65-moving-in`).
