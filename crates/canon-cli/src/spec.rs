@@ -57,6 +57,7 @@ const ENV_VARS: &[EnvVar] = &[
     EnvVar { name: "CANON_SERVER", about: "The URL of the canon server commands work on instead of the files here; `--server` overrides it, and the `remote:` block of canon.yaml stands behind it. Also the server of `login` and `logout`" },
     EnvVar { name: "CANON_SESSION", about: "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief" },
     EnvVar { name: "CANON_SKILLS_SOURCE", about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)" },
+    EnvVar { name: "CANON_TOKEN_FILE", about: "An absolute path to a file with the identity token a platform gives the machine. When set, a canon server is sent the token of this file, read for each request, and no kept one: only over https (or to this machine), and only a token whose audience is that server" },
 ];
 
 /// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the

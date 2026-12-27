@@ -136,7 +136,9 @@ A change also holds files: receipts, images, and what a workflow step names. The
 | agent | a token per host, stored hashed, made for named repositories, read-only or not; a write needs actor and role, a read neither | everything but a direct approval, within the token's repositories; it relays a person's answer |
 | person | the ID token of a single sign-on in front of the server: signature, issuer, audience and expiry are checked on each request | read; approve if their `sub` is on the approvers list |
 | CI | GitHub's identity token | read, add evidence and ask for the gate, for its own repository |
+| pod | the identity token its platform binds to it, of an issuer and a namespace the settings list | what an agent may but `purge --kind run`, for the repositories of its namespace |
 
+- A pod sends its platform's token at each call and the server keeps no session: the token ends with its own `exp`. Exchanging it for a token of canon's own was rejected: the server would hold a secret with a life of its own. A `purge` of run records is refused to a pod, because `progress.db` is outside the records' history.
 - A click on the approval page is a direct approval in the listed name, bound to the digest the page showed.
 - An approval needs an `Origin` equal to the server's own address. Reads change nothing. An expired token is answered 401, and the page reloads.
 - The header that carries the ID token, the issuer and the audience are settings. The approvers come only from a file, `name=sub`, that the settings name. An e-mail header is only shown, never trusted.

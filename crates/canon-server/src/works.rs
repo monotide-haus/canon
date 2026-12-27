@@ -192,7 +192,7 @@ impl Works {
             Others::AsHeld => self.as_held(rest),
         };
         // canon writes a work for an agent alone
-        let writes = caller.may_write && caller.kind == Kind::Agent;
+        let writes = caller.may_write && matches!(caller.kind, Kind::Agent | Kind::Machine);
         let covered = repositories
             .iter()
             .map(|repository| {

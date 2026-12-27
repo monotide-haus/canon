@@ -81894,8 +81894,8 @@
           },
           {
             "code": "REMOTE_CREDENTIALS_INVALID",
-            "fix": "Make the file the message names readable, or remove it and keep the tokens again with `canon login`.",
-            "meaning": "the file in which canon keeps its tokens for canon servers cannot be read; nothing was sent",
+            "fix": "Make the file the message names readable, or remove it and keep the tokens again with `canon login`. A token file is named by an absolute path and holds one identity token made for the server.",
+            "meaning": "the file in which canon keeps its tokens for canon servers cannot be read, or the file `CANON_TOKEN_FILE` names holds no token that may be sent to the server; nothing was sent",
             "refused": true,
             "retryable": false
           },
@@ -83773,6 +83773,10 @@
     {
       "about": "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)",
       "name": "CANON_SKILLS_SOURCE"
+    },
+    {
+      "about": "An absolute path to a file with the identity token a platform gives the machine. When set, a canon server is sent the token of this file, read for each request, and no kept one: only over https (or to this machine), and only a token whose audience is that server",
+      "name": "CANON_TOKEN_FILE"
     }
   ],
   "records": {
