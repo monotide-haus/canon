@@ -56,7 +56,7 @@ meta.x-canon: {revision, commit}
 
 - `state` is `present`, `missing` (the server looked and there is none) or `unreadable` (it is there and cannot be read). Any unreadable part makes `complete` false. A caller that judges must ask again, not judge.
 - An unknown change is 404. A folder the server cannot read is 503, never an empty answer.
-- `freshness` is `current`, `stale` or `unknown` for the commit asked about.
+- `freshness` is `current`, `stale` or `unknown` for the commit asked about. A record on a commit the clone does not have is `unknown`. No remote is asked for the commit, so a partial clone answers as a full one does.
 - `revision` counts the repository's writes. `approvalDigest` is what an approval binds; it differs from the `sha256` of the bytes.
 
 ## Links and the gate {#change-links}
