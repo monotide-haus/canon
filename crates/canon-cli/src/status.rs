@@ -114,11 +114,9 @@ use std::path::{Path, PathBuf};
 
 use canon_gate::audit;
 use canon_gate::policy::subject_status_name;
+use canon_gate::remedy::{brief_review_step, is_reverify, look_step};
 use canon_gate::review_gate::active_require_review;
-use canon_gate::review_gate::{
-    brief_review_step, is_reverify, look_step, open_blockers, review_gap, BriefStep, Look,
-    ReviewGapKind,
-};
+use canon_gate::review_gate::{open_blockers, review_gap, BriefStep, Look, ReviewGapKind};
 use canon_gate::review_round_cap::{plan_review_ids, stage_of};
 use canon_gate::spec_coverage::{
     case_gaps, latest_scenarios, latest_subjects, subject_change_ids, subject_scenarios,

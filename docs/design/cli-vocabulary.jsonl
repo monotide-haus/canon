@@ -4,7 +4,6 @@
 {"id": "afresh", "concept": "mode: forget what the database has of the repository first"}
 {"id": "after", "valueName": "TIMESTAMP", "concept": "lower time bound, inclusive"}
 {"id": "all", "concept": "mode: every record from the cursor on, or every item"}
-{"id": "also", "valueName": "ID", "concept": "further ids read in the same call"}
 {"id": "answer", "valueName": "TEXT", "concept": "answer to one criterion of the workflow scale, as <criterion>=<value>"}
 {"id": "approval", "valueName": "FILE", "concept": "approval document with the detached signature"}
 {"id": "approval-at", "valueName": "TIMESTAMP", "concept": "when the approval was given"}

@@ -1486,9 +1486,9 @@ pub fn run_move(
     let review_gaps = !waivable.is_empty();
     // Whether a scenario lacks its review or a blocker is still open: a blocker closed `fixed` names its own step.
     let unreviewed = waivable.iter().any(|v| {
-        !canon_gate::review_gate::is_reverify(v)
-            && canon_gate::review_gate::brief_review_step(v).is_none()
-            && canon_gate::review_gate::look_step(v).is_none()
+        !canon_gate::remedy::is_reverify(v)
+            && canon_gate::remedy::brief_review_step(v).is_none()
+            && canon_gate::remedy::look_step(v).is_none()
     });
     waivable.extend(brief_gap.iter().map(|gap| gap.violation.clone()));
     // A brief edited after its approval (0.62.2) stops neither move: the record names it.
@@ -1590,11 +1590,11 @@ pub fn run_move(
             }
             let reverify: Vec<&Violation> = waivable
                 .iter()
-                .filter(|v| canon_gate::review_gate::is_reverify(v))
+                .filter(|v| canon_gate::remedy::is_reverify(v))
                 .collect();
             if reverify
                 .iter()
-                .any(|v| !canon_gate::review_gate::is_scoped_reverify(v))
+                .any(|v| !canon_gate::remedy::is_scoped_reverify(v))
             {
                 let commands = gate_context.as_ref().map_or_default(|ctx| {
                     crate::reverify::batch_commands_of(&repo, ctx, &code_tree, &subject)

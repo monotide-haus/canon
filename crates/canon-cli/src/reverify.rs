@@ -38,7 +38,7 @@
 //!
 //! New evidence stales a pinned review, so the re-review follows with no
 //! rule of its own. Every refusal names the scenarios and leads with ONE batch
-//! command, [`canon_gate::review_gate::batch_commands`]: `canon evidence add-all
+//! command, [`canon_gate::remedy::batch_commands`]: `canon evidence add-all
 //! --report junit:a.xml --report junit:b.xml --role
 //! implementer`, built from the report paths bound to the subject's latest
 //! evidence.
@@ -48,10 +48,13 @@ use std::path::Path;
 use canon_gate::freshness::{
     latest_evidence, scenario_evidence, scenarios_without_evidence_after_on_code,
 };
+use canon_gate::remedy::{
+    batch_commands, brief_review_step, is_reverify, is_scoped_reverify, look_step, reverify_remedy,
+    reverify_scenarios, scoped_reverify_remedy,
+};
 use canon_gate::review_gate::{
-    active_require_review, batch_commands, brief_review_step, change_review_gap, is_reverify,
-    is_scoped_reverify, look_step, reverify_remedy, reverify_scenarios, scoped_reverify_remedy,
-    waiting_blockers, BriefStep, FixedBlocker, Look, Waits,
+    active_require_review, change_review_gap, waiting_blockers, BriefStep, FixedBlocker, Look,
+    Waits,
 };
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{FailureClass, GateContext, Violation};

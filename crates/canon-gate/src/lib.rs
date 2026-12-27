@@ -65,6 +65,7 @@ pub mod policy;
 pub mod policy_keys;
 pub mod promote;
 pub mod proof;
+pub mod remedy;
 pub mod report;
 pub mod review_gate;
 pub mod review_round_cap;
