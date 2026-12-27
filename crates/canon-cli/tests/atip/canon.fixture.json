@@ -252,7 +252,7 @@
     "changes.get": {"ok": [{"operation": "changes.get", "arguments": {"id": "add-login"}}]},
     "changes.list": {"ok": [{"operation": "changes.list", "arguments": {}}], "paged": [{"operation": "changes.list", "arguments": {"limit": 1}}]},
     "briefs.list": {"ok": [{"operation": "briefs.list", "arguments": {}}], "paged": [{"operation": "briefs.list", "arguments": {"limit": 1}}]},
-    "texts.get": {"ok": [{"operation": "texts.get", "arguments": {"id": "canon.yaml"}}]},
+    "texts.get": {"ok": [{"operation": "texts.get", "arguments": {"id": "canon.yaml"}}], "paged": [{"operation": "texts.get", "arguments": {"id": "canon.yaml", "also": [".canon~policy.yaml"], "limit": 1}}]},
     "texts.list": {"ok": [{"operation": "texts.list", "arguments": {}}], "paged": [{"operation": "texts.list", "arguments": {"limit": 1}}]},
     "files.list": {"ok": [{"operation": "files.list", "arguments": {"parent": "add-login"}}], "paged": [{"operation": "files.list", "arguments": {"parent": "add-login", "limit": 1}}]},
     "files.get": {"ok": [{"operation": "files.get", "arguments": {"id": "fixture.txt", "parent": "add-login"}}]},
