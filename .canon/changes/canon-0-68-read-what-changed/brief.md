@@ -109,6 +109,24 @@ User names: `evidence add`, `evidence add-all`, `evidence audit`, `reviews scena
 - 시간: 색인이 있을 때 canon 저장소에서는 1초, 생성한 저장소와 실사용 저장소에서는 1.5초 안이다. 지금 `evidence add`는 차례로 0.8, 2.4, 2.0초다.
 - 시간, 메모리, 연 파일 수의 앞뒤를 #374에 적는다.
 
+0.68.0에서 잰 결과는 아래와 같다. 이루지 못한 줄은 고치지 않고 0.69.0으로 넘긴다. 수치는 상자에서 색인이 있을 때의 중앙값이다.
+
+| 줄 | 결과 | 잰 값 |
+|---|---|---|
+| F1, F2 | 됨 | 작은 subject의 `evidence add`는 시나리오 기록 2,856개 가운데 73개를 연다. `reviews scenario`가 여는 기록은 11,444개에서 3,213개로 줄었다 |
+| F3 | 시험으로만 확인 | canon의 원장은 `promote: auto`가 아니다 |
+| F4 | 안 됨 | 짓지 않았다. 답에 원장 전체의 수가 들어 있어 따로 브리프가 있어야 한다 |
+| F5 `changes list`의 tree | 됨 | 두 번째 부름은 tree를 만들지 않는다 |
+| F5 `changes list` 5초 | 안 됨 | 시나리오 기록이 있으면 12~15초, 없으면 1.4초다. 까닭은 일부만 찾았다 |
+| F5 `tasks done` | 됨 | 3.5초에서 1.2초, 1,536MB에서 147MB. 앞뒤의 답은 시험으로만 맞댔다 |
+| F5 `plugins sync` | 됨 | 100초에서 1.9초 |
+| F5 `report` | 지은 커밋에서만 확인 | 가장 높은 메모리가 1,333MB에서 590MB로 줄었다 |
+| 메모리 | 됨 | 가장 높은 것이 590MB(`report check`), `gate check`는 490MB |
+| 같은 답 | 하나 빼고 됨 | `evidence add-all`이 적는 파일의 줄 순서가 다르고 줄은 같다 |
+| 시간, canon 1초 | 안 됨 | `evidence add` 1.04, `reviews scenario` 1.14, `evidence add-all` 1.38초. `findings create` 0.75, `evidence audit` 0.54초 |
+| 시간, 생성한 저장소 1.5초 | 안 됨 | 차례로 1.85, 1.81, 2.15, 1.61, 1.91초 |
+| 시간, 실사용 저장소 | 재지 않음 | |
+
 ## Questions and assumptions
 
 - 가정: 시간의 대부분은 기록을 해석하고 판정하는 데 든다. 파일 캐시가 있는 상태에서 보관 파일을 여는 몫은 0.4초를 넘지 않았다. 느린 디스크에서는 더 클 수 있다.
