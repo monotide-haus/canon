@@ -39,8 +39,12 @@ impl ItemRef {
     }
 
     /// Reads `<repository>:<source>#<item>`, or `<source>#<item>` for an item of `here`. The id of a source has no colon.
-    /// `directive:<id>` and an address are of no repository.
+    /// An issue or a pull request named another way is its item ([`ItemRef::issue`]). `directive:<id>` and any other address
+    /// are of no repository.
     pub fn parse(text: &str, here: &str) -> ItemRef {
+        if let Some(issue) = ItemRef::issue(text) {
+            return issue;
+        }
         if text.contains("://") || (text.starts_with(DIRECTIVE) && !text.contains('#')) {
             return ItemRef {
                 repository: String::new(),
@@ -58,6 +62,26 @@ impl ItemRef {
                 item: text.to_string(),
             },
         }
+    }
+
+    /// The issue or pull request `text` names as `<owner/name>#<number>` or by its address on github.com: the item
+    /// `issues#<number>` of that repository, since the two share one number space. An address of another host is none.
+    pub(crate) fn issue(text: &str) -> Option<ItemRef> {
+        let (repository, number) = match text.strip_prefix("https://github.com/") {
+            Some(path) => {
+                let path = path.split(['#', '?']).next()?;
+                let (path, number) = path.strip_suffix('/').unwrap_or(path).rsplit_once('/')?;
+                let repository = path.strip_suffix("/issues");
+                (repository.or_else(|| path.strip_suffix("/pull"))?, number)
+            }
+            None => text.split_once('#')?,
+        };
+        let is_number = number.starts_with(|c| matches!(c, '1'..='9'))
+            && number.bytes().all(|b| b.is_ascii_digit());
+        (is_number && is_repository(repository)).then(|| ItemRef {
+            repository: repository.to_string(),
+            item: format!("issues#{number}"),
+        })
     }
 
     /// Reads a row of the list of a work opened in `here`. A row that names its repository, as `<owner/name>:…` or

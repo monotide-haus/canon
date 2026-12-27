@@ -324,7 +324,8 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             id: found.id.clone(),
             event: event.event_id.to_string(),
             results: closing.results.iter().map(view::result).collect(),
-            about: opening.map_or_default(|opening| opening.targets.clone()),
+            about: opening
+                .map_or_default(|opening| view::about(&opening.targets, &found.repository)),
             rows: view::count(view::list(found), &closing.rows),
             current: closing.current,
         },
