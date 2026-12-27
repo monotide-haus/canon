@@ -1950,3 +1950,20 @@ fn server_host_30_a_pointer_without_its_file_is_not_taken() {
     server.write(&world.note(1)).unwrap();
     assert_eq!(world.notes(), ["1"]);
 }
+
+#[test]
+fn a_whole_repository_is_pushed_to_a_host_that_works_through_it_in_silence() {
+    let (world, server) = World::imported();
+    server.write(&world.note(1)).unwrap();
+    let kept = world.tip();
+    git(&world.bare, &["update-ref", "-d", MAIN]);
+    server.look().unwrap_err();
+    // longer than a host that is asked for something may say nothing
+    let working = Duration::from_secs(23);
+    let (published, ()) = world.while_pushed(
+        || publish(&server.store, &widget()).map(drop),
+        |_| std::thread::sleep(working),
+    );
+    published.unwrap();
+    assert_eq!(world.tip(), kept);
+}
