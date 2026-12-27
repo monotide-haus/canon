@@ -2,6 +2,8 @@
 //! `.canon/ledger`, the store of the ten committed record kinds. It needs no
 //! network and no database.
 
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -1156,11 +1158,62 @@ impl GitTier {
         key: &[String],
         body: RawRecord,
     ) -> Result<NamespacedWriteReceipt, StoreError> {
-        let (receipt, absolute, canonical) = self.plan_namespaced(namespaced_kind, key, &body)?;
-        if !receipt.deduped {
-            crate::atomic::write_atomic(&absolute, &canonical)?;
+        self.write_namespaced_batch(namespaced_kind, &[(key, &body)])
+            .pop()
+            .expect("one answer for one record")
+    }
+
+    /// [`GitTier::write_namespaced`] for many records of one kind, `(natural_key, body)`: one answer for each, in order, a
+    /// record that is refused or cannot be written leaving the others as they are. The files are synced together
+    /// ([`crate::atomic::write_atomic_all`]), so none is known to be on disk before the call returns.
+    pub fn write_namespaced_batch(
+        &self,
+        namespaced_kind: &str,
+        records: &[(&[String], &RawRecord)],
+    ) -> Vec<Result<NamespacedWriteReceipt, StoreError>> {
+        // what this call is about to write: a second record of one path is a resubmission of the first, or a conflict
+        let mut planned: BTreeMap<PathBuf, Vec<u8>> = BTreeMap::new();
+        let mut answers: Vec<_> = records
+            .iter()
+            .map(|(key, body)| {
+                let (mut receipt, absolute, canonical) =
+                    self.plan_namespaced(namespaced_kind, key, body)?;
+                if !receipt.deduped {
+                    match planned.entry(absolute) {
+                        Entry::Vacant(free) => {
+                            free.insert(canonical);
+                        }
+                        Entry::Occupied(taken) if *taken.get() == canonical => {
+                            receipt.deduped = true;
+                        }
+                        Entry::Occupied(_) => {
+                            return Err(StoreError::KeyConflict {
+                                location: receipt.location,
+                            })
+                        }
+                    }
+                }
+                Ok(receipt)
+            })
+            .collect();
+        let files: Vec<(&Path, &[u8])> = planned
+            .iter()
+            .map(|(path, bytes)| (path.as_path(), bytes.as_slice()))
+            .collect();
+        let failed: HashMap<&Path, std::io::Error> = files
+            .iter()
+            .zip(crate::atomic::write_atomic_all(&files))
+            .filter_map(|((path, _), written)| written.err().map(|e| (*path, e)))
+            .collect();
+        if !failed.is_empty() {
+            for answer in &mut answers {
+                let Ok(receipt) = answer else { continue };
+                if let Some(e) = failed.get(self.absolute(Path::new(&receipt.location)).as_path()) {
+                    *answer = Err(std::io::Error::new(e.kind(), e.to_string()).into());
+                }
+            }
         }
-        Ok(receipt)
+        answers
     }
 
     /// What [`GitTier::write_namespaced`] would do, without writing: the

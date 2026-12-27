@@ -15,7 +15,7 @@
 //! identity's `&OverlayDecl` FROM THE SNAPSHOT (never a second,
 //! independently-computed declaration) and hands it to the source's
 //! [`OverlaySource::overlay_candidates`], writing every returned
-//! candidate through [`canon_plugin::overlay::write_overlay`] (P2's
+//! candidate through [`canon_plugin::overlay::write_overlays`] (P2's
 //! validate-then-write pipeline). No line in this module, including
 //! [`registry`]'s own body, tests `plugin_id == "porting"` or any
 //! other plugin-specific string — the ONLY place the literal
@@ -77,7 +77,7 @@ use canon_model::family::inventory::InventoryFile;
 use canon_model::ids::ScenarioId;
 use canon_model::{Actor, RawRecord};
 use canon_plugin::{
-    check_overlay, compose_overlay_body, resolve_plugin_snapshot, write_overlay, OverlayDecl,
+    check_overlay, compose_overlay_body, resolve_plugin_snapshot, write_overlays, OverlayDecl,
     OverlayEnvelope, OverlayWriteError,
 };
 use canon_store::git_tier::GitTier;
@@ -110,7 +110,7 @@ pub trait OverlaySource {
     fn plugin_id(&self) -> &str;
 
     /// Produce every overlay candidate BODY (already envelope-composed
-    /// via [`compose_overlay_body`], ready for [`write_overlay`]) this
+    /// via [`compose_overlay_body`], ready for [`write_overlays`]) this
     /// source derives from `spec_root` for the RESOLVED `decl` —
     /// handed the snapshot's own [`OverlayDecl`], never one this
     /// source constructs independently (module doc).
@@ -346,6 +346,7 @@ pub fn run_sync(
                             ))
                         })?;
                     }
+                    let mut bodies = Vec::with_capacity(candidates.len());
                     for (index, body) in candidates.into_iter().enumerate() {
                         // `plugin-second-candidate` and `plugin-every-candidate` (a debug build's test seams, `incomplete::injected_stop`): the write of the second candidate, or the write or check of each, fails.
                         if let Some(stop) = crate::incomplete::injected_stop(
@@ -361,11 +362,17 @@ pub fn run_sync(
                             outcome.errors.push(stop.to_string());
                             continue;
                         }
-                        let receipt = if dry_run {
-                            check_overlay(&git, decl, &body)
-                        } else {
-                            write_overlay(&git, decl, body)
-                        };
+                        bodies.push(body);
+                    }
+                    let receipts = if dry_run {
+                        bodies
+                            .iter()
+                            .map(|body| check_overlay(&git, decl, body))
+                            .collect()
+                    } else {
+                        write_overlays(&git, decl, &bodies)
+                    };
+                    for receipt in receipts {
                         match receipt {
                             Ok(receipt) if receipt.deduped => outcome.deduped += 1,
                             Ok(_) => outcome.written += 1,

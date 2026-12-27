@@ -22,8 +22,10 @@
 //! more, exactly as before. This module does not claim anything stronger for
 //! Windows.
 
+use std::collections::{BTreeSet, HashMap};
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Write `bytes` to `path` atomically and durably (Unix). Creates `path`'s
 /// parent directories first, then writes+syncs a unique sibling temp file,
@@ -51,6 +53,83 @@ pub fn write_rebuildable(path: &Path, bytes: &[u8]) -> io::Result<()> {
     replace(path, bytes, new_directory)
 }
 
+/// How many files [`write_atomic_all`] writes at a time. A file system commits the syncs that wait together in one go.
+const WRITERS: usize = 64;
+
+/// [`write_atomic`] for many files: one answer for each, in order. Each file's bytes are synced before its `rename`, as
+/// there, and each directory is synced once, after the last name in it; a directory that cannot be synced fails every
+/// file under it. No file is known to be on disk before the call returns.
+pub fn write_atomic_all(files: &[(&Path, &[u8])]) -> Vec<io::Result<()>> {
+    // asked before anything is made, so that a directory this call creates is synced with its parents
+    let mut chains: HashMap<&Path, Vec<&Path>> = HashMap::new();
+    for (path, _) in files {
+        if let Ok(dir) = parent_of(path) {
+            chains.entry(dir).or_insert_with(|| to_sync(dir));
+        }
+    }
+    let next = AtomicUsize::new(0);
+    // the trace is one log per thread: the writers' steps go to the caller's
+    #[cfg(debug_assertions)]
+    let steps = std::sync::Mutex::new(Vec::new());
+    let mut written: Vec<(usize, io::Result<()>)> = std::thread::scope(|scope| {
+        let writers: Vec<_> = (0..files.len().min(WRITERS))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut written = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some((path, bytes)) = files.get(at) else {
+                            break;
+                        };
+                        written.push((at, place(path, bytes, true)));
+                    }
+                    #[cfg(debug_assertions)]
+                    steps
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .extend(trace::take());
+                    written
+                })
+            })
+            .collect();
+        writers
+            .into_iter()
+            .flat_map(|writer| {
+                writer
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    });
+    #[cfg(debug_assertions)]
+    steps
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .into_iter()
+        .for_each(trace::record);
+    written.sort_unstable_by_key(|(at, _)| *at);
+    let failed: HashMap<&Path, io::Error> = chains
+        .values()
+        .flatten()
+        .copied()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .filter_map(|dir| sync_dir(dir).err().map(|e| (dir, e)))
+        .collect();
+    written
+        .into_iter()
+        .zip(files)
+        .map(|((_, written), (path, _))| {
+            written?;
+            let chain = &chains[parent_of(path)?];
+            match chain.iter().find_map(|dir| failed.get(dir)) {
+                Some(e) => Err(io::Error::new(e.kind(), e.to_string())),
+                None => Ok(()),
+            }
+        })
+        .collect()
+}
+
 /// Whether `name` is one [`write_atomic`] gives a file it has not finished: what a killed process leaves of its write.
 pub fn is_unfinished(name: &str) -> bool {
     finished_name(name).is_some()
@@ -66,7 +145,8 @@ pub fn finished_name(name: &str) -> Option<&str> {
     (tmp == Some("tmp") && digits(pid, 10) && digits(nanos, 16)).then_some(of)
 }
 
-fn replace(path: &Path, bytes: &[u8], synced: bool) -> io::Result<()> {
+/// The directory `path` stands in; a bare file name has the parent `""`, which means the working directory.
+fn parent_of(path: &Path) -> io::Result<&Path> {
     let dir = path.parent().ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -76,29 +156,46 @@ fn replace(path: &Path, bytes: &[u8], synced: bool) -> io::Result<()> {
             ),
         )
     })?;
-    // A bare file name has the parent `""`, which means the working directory.
-    let dir = if dir.as_os_str().is_empty() {
+    Ok(if dir.as_os_str().is_empty() {
         Path::new(".")
     } else {
         dir
-    };
+    })
+}
 
-    // 0.58b F3: record every directory we are about to create up to and including
-    // the deepest pre-existing ancestor so every newly created directory entry is synced.
-    let mut dirs_to_sync: Vec<std::path::PathBuf> = Vec::new();
-    {
-        let mut cursor = dir;
-        loop {
-            dirs_to_sync.push(cursor.to_path_buf());
-            if cursor.exists() {
-                break;
-            }
-            match cursor.parent() {
-                Some(parent) if !parent.as_os_str().is_empty() => cursor = parent,
-                _ => break,
-            }
+/// The directories to sync once a name is made in `dir`: it, and each one about to be created, up to and including the
+/// deepest that is there already (0.58b F3). Asked before anything is created.
+fn to_sync(dir: &Path) -> Vec<&Path> {
+    let mut chain = Vec::new();
+    let mut cursor = dir;
+    loop {
+        chain.push(cursor);
+        if cursor.exists() {
+            break;
+        }
+        match cursor.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => cursor = parent,
+            _ => break,
         }
     }
+    chain
+}
+
+fn replace(path: &Path, bytes: &[u8], synced: bool) -> io::Result<()> {
+    let chain = to_sync(parent_of(path)?);
+    place(path, bytes, synced)?;
+    if synced {
+        // the leaf directory and every newly created ancestor, after the rename
+        for dir in chain {
+            sync_dir(dir)?;
+        }
+    }
+    Ok(())
+}
+
+/// Writes a temp file beside `path`, syncing it if `synced`, and renames it over `path`; no directory is synced.
+fn place(path: &Path, bytes: &[u8], synced: bool) -> io::Result<()> {
+    let dir = parent_of(path)?;
     std::fs::create_dir_all(dir)?;
 
     let nanos = std::time::SystemTime::now()
@@ -133,17 +230,8 @@ fn replace(path: &Path, bytes: &[u8], synced: bool) -> io::Result<()> {
 
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp_path);
-        return result;
     }
-    if !synced {
-        return Ok(());
-    }
-    // After the rename, sync the leaf directory and every newly created ancestor
-    // up to and including the deepest pre-existing ancestor (0.58b F3).
-    for sync_target in &dirs_to_sync {
-        sync_dir(sync_target)?;
-    }
-    Ok(())
+    result
 }
 
 /// Unlink `path` and sync its parent directory so the removal is durable (0.58b F3).
@@ -215,6 +303,9 @@ pub mod trace {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(all(unix, debug_assertions))]
+    use std::path::PathBuf;
+
     use super::*;
 
     #[test]
@@ -296,6 +387,39 @@ mod tests {
         );
         assert_eq!(to, &path);
         assert_eq!(parent, dir.path());
+    }
+
+    /// A batch keeps each file's order, its bytes and then its name, and syncs the directory once, after the last name.
+    #[cfg(all(unix, debug_assertions))]
+    #[test]
+    fn a_batch_syncs_each_file_before_its_rename_and_the_directory_once_after_them_all() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths: Vec<PathBuf> = (0..3)
+            .map(|n| dir.path().join(format!("{n}.json")))
+            .collect();
+        let files: Vec<(&Path, &[u8])> = paths
+            .iter()
+            .map(|path| (path.as_path(), b"x".as_slice()))
+            .collect();
+        trace::take();
+        for written in write_atomic_all(&files) {
+            written.unwrap();
+        }
+        let events = trace::take();
+        let (last, rest) = events.split_last().unwrap();
+        assert_eq!(last, &trace::Event::DirSync(dir.path().to_path_buf()));
+        assert_eq!(rest.len(), 6, "a sync and a rename for each file, and no other directory sync: {events:?}");
+        for path in &paths {
+            let renamed = rest
+                .iter()
+                .position(|event| matches!(event, trace::Event::Rename { to, .. } if to == path))
+                .unwrap();
+            let trace::Event::Rename { from, .. } = &rest[renamed] else {
+                unreachable!()
+            };
+            assert!(rest[..renamed].contains(&trace::Event::FileSync(from.clone())));
+            assert_eq!(std::fs::read(path).unwrap(), b"x");
+        }
     }
 
     /// tier.durability.02 (F1 failure path): a refused path records no sync.
