@@ -63,6 +63,8 @@ meta.x-canon: {revision, commit}
 
 `changes.link` puts the URL of a pull request, branch or commit on a change. A pull request number on every record was rejected: it is wrong once a change moves to another pull request.
 
+A link can also name another change, the one that replaced this one, with the reason. It is the same kind of fact as a pull request on a change, so it lies with the other links of the change and needs no record kind of its own, and every reader of a change shows it from both sides. It moves no verdict: the gate judges the replaced change as before, and closing it stays a person's decision. The replacing change must exist, and a change that replaces itself or a circle is refused. Closing the replaced change from this fact alone was rejected, because nobody took that decision.
+
 The gate takes a pull request and its head commit, not the temporary merge commit GitHub makes. It judges the linked changes and the policy only, so an unfinished change elsewhere cannot turn it red. The answer repeats the commit it judged.
 
 | verdict | when |
