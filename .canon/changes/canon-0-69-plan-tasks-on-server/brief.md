@@ -52,3 +52,5 @@ User names: `evidence add`, `--task`, `--rev`, `runs create`, `tasks done`, `pla
 
 - 계획 문서를 서버로 옮기거나 서버에서 고치는 일.
 - `ingest-plans`. 체크아웃에서만 부르는 명령이다.
+
+Approved: journey 2026-12-27T21:42:47Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAWQ5Z9ZQYWKQSGDKS4EQ45F)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAWQ5Z9ZQYWKQSGDKS4EQ45F) (code tree 1bb865bb81205d0875de792c7f049907930d3cff) (brief sha256:48fbc8c35a421147e969839fb5c801e328c966e0555a06ad43151cb092838f4d)
