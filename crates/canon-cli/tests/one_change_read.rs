@@ -610,31 +610,11 @@ fn subcommand(line: &str) -> &str {
     ""
 }
 
-/// A warm read asks git for where the repository stands, its settings, its status and `HEAD`'s commit, and builds no tree.
-/// Counted by a `git` on the path that notes each call in `$CALLS` and runs the real one.
+/// Runs canon with a `git` on the path that notes each call and runs the real one: what the command printed, and the
+/// subcommands git was asked, in order.
 #[cfg(unix)]
-fn builds_no_tree_once_warm(args: &[&str]) {
+fn git_calls(repo: &Path, args: &[&str]) -> (Vec<u8>, Vec<String>) {
     use std::os::unix::fs::PermissionsExt as _;
-
-    let dir = repo();
-    let r = dir.path();
-    for args in [&["add", "-A"][..], &["commit", "-q", "-m", "records"]] {
-        let done = Command::new("git").args(args).current_dir(r).status();
-        assert!(done.expect("spawn git").success(), "git {args:?}");
-    }
-    // a code file written a moment ago is not vouched for yet
-    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
-    for file in records::files_below(r) {
-        if !file.starts_with(r.join(".git")) {
-            std::fs::File::options()
-                .write(true)
-                .open(file)
-                .unwrap()
-                .set_modified(written)
-                .unwrap();
-        }
-    }
-    let first = canon(r, args);
 
     let tools = TempDir::new().unwrap();
     let path = std::env::var_os("PATH").unwrap();
@@ -659,18 +639,64 @@ fn builds_no_tree_once_warm(args: &[&str]) {
         .arg("--json")
         .env("PATH", shimmed)
         .env("CALLS", &calls)
-        .current_dir(r)
+        .current_dir(repo)
         .output()
         .expect("spawn canon binary");
 
-    let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(answer["data"], first["data"]);
     let calls = std::fs::read_to_string(&calls).unwrap();
-    assert_eq!(
-        calls.lines().map(subcommand).collect::<Vec<_>>(),
-        ["rev-parse", "config", "status", "rev-parse"],
-        "{calls}"
+    let calls = calls.lines().map(|line| subcommand(line).to_string()).collect();
+    (out.stdout, calls)
+}
+
+/// A warm read asks git for where the repository stands, its settings, its status and `HEAD`'s commit, and builds no tree.
+#[cfg(unix)]
+fn builds_no_tree_once_warm(args: &[&str]) {
+    let dir = repo();
+    let r = dir.path();
+    for args in [&["add", "-A"][..], &["commit", "-q", "-m", "records"]] {
+        let done = Command::new("git").args(args).current_dir(r).status();
+        assert!(done.expect("spawn git").success(), "git {args:?}");
+    }
+    // a code file written a moment ago is not vouched for yet
+    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
+    for file in records::files_below(r) {
+        if !file.starts_with(r.join(".git")) {
+            std::fs::File::options()
+                .write(true)
+                .open(file)
+                .unwrap()
+                .set_modified(written)
+                .unwrap();
+        }
+    }
+    let first = canon(r, args);
+
+    let (printed, calls) = git_calls(r, args);
+    let answer: Value = serde_json::from_slice(&printed).unwrap();
+    assert_eq!(answer["data"], first["data"]);
+    assert_eq!(calls, ["rev-parse", "config", "status", "rev-parse"]);
+}
+
+/// The check of a pull request builds the working tree's code once, for what it judges: finding which parts of the
+/// linked changes do not read asks nothing of the code.
+#[cfg(unix)]
+#[test]
+fn a_check_of_a_pull_request_builds_the_code_tree_once() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "changes",
+            "link",
+            SAVE,
+            "--url",
+            "https://github.com/acme/shop/pull/7",
+        ],
     );
+    let (_, calls) = git_calls(r, &["gate", "check", "--pull-request", "7"]);
+    let built = calls.iter().filter(|call| *call == "write-tree").count();
+    assert_eq!(built, 1, "{calls:?}");
 }
 
 #[cfg(unix)]

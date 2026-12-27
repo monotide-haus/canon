@@ -497,6 +497,8 @@ impl Owner<'_> {
 
 /// How fresh a record is for the commit asked about.
 struct Freshly {
+    /// Whether freshness is asked for at all.
+    asked: bool,
     /// The code tree of the commit asked about.
     now: Option<String>,
     trees: BTreeMap<String, Option<String>>,
@@ -532,6 +534,9 @@ impl Freshly {
     /// Evidence that passes is judged as the gate judges it: other code need not make it stale when its declared surface
     /// stands.
     fn of_evidence(&mut self, ledger: &mut GateContext, record: &EvidenceRecord) -> Freshness {
+        if !self.asked {
+            return Freshness::Unknown;
+        }
         let commit = record.evidence_sha.as_ref().map(canon_model::Sha::as_str);
         let by_code = self.of(commit, record.code_tree.as_deref());
         if by_code == Freshness::Current
@@ -578,8 +583,9 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    /// Reads what a view of every change takes, or with `one` what the view of that change takes.
-    fn open(repo: &'a Path, one: Option<&ChangeId>) -> Result<Reader<'a>, CliError> {
+    /// Reads what a view of every change takes, or with `one` what the view of that change takes. Without `fresh` no code
+    /// tree is built and no record is judged against one: every freshness is unknown.
+    fn open(repo: &'a Path, one: Option<&ChangeId>, fresh: bool) -> Result<Reader<'a>, CliError> {
         let ctx = crate::gate::checked_ctx(repo)?;
         let root = ctx.ledger_root.clone();
         let registry = canon_policy::SchemaRegistry::load();
@@ -591,7 +597,7 @@ impl<'a> Reader<'a> {
             .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
         // The working tree, or the commit that stands for it ([`name_commit`]).
         let mut kept = CodeTrees::open(repo);
-        let now = kept.worktree();
+        let now = if fresh { kept.worktree() } else { None };
         Ok(Reader {
             repo,
             ledger,
@@ -609,6 +615,7 @@ impl<'a> Reader<'a> {
             }),
             features: scope.features,
             freshly: Freshly {
+                asked: fresh,
                 now,
                 trees: BTreeMap::new(),
                 kept,
@@ -987,7 +994,8 @@ pub fn unreadable(repo: &Path, changes: &[ChangeId]) -> Vec<String> {
             Err(e) => lines.push(line(change.as_str(), e.message())),
         }
     }
-    match views(repo, &there) {
+    // what reads does not turn on the code, so no tree is built
+    match views(repo, &there, false) {
         Ok(views) => lines.extend(views.iter().flat_map(|view| {
             view.unreadable
                 .iter()
@@ -1022,11 +1030,11 @@ fn about(repo: &Path) -> Value {
 }
 
 /// The views of `changes`, and the ledger reading they share.
-fn views(repo: &Path, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError> {
+fn views(repo: &Path, changes: &[ChangeId], fresh: bool) -> Result<Vec<ChangeView>, CliError> {
     if changes.is_empty() {
         return Ok(Vec::new());
     }
-    let mut reader = Reader::open(repo, None)?;
+    let mut reader = Reader::open(repo, None, fresh)?;
     let views = view_all(&mut reader, changes);
     reader.freshly.kept.save();
     Ok(views)
@@ -1034,7 +1042,7 @@ fn views(repo: &Path, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError>
 
 /// The view of `change` alone, from the records it turns on (#374).
 fn view_one(repo: &Path, change: &ChangeId) -> Result<Vec<ChangeView>, CliError> {
-    let mut reader = Reader::open(repo, Some(change))?;
+    let mut reader = Reader::open(repo, Some(change), true)?;
     let views = view_all(&mut reader, std::slice::from_ref(change));
     reader.freshly.kept.save();
     Ok(views)
@@ -1149,7 +1157,7 @@ pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
                 |change| change.as_str().to_string(),
                 &args.page.page(),
             )?;
-            Ok((views(&repo, &changes)?, page, not_counted))
+            Ok((views(&repo, &changes, true)?, page, not_counted))
         });
     match listed {
         Ok((changes, page, not_counted)) => {
@@ -1207,7 +1215,7 @@ pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
             )
         })
         .and_then(|(changes, page)| {
-            let reader = Reader::open(&repo, None)?;
+            let reader = Reader::open(&repo, None, true)?;
             let mut complete =
                 reader.findings.damaged.is_empty() && reader.states.damaged.is_empty();
             let briefs = changes
