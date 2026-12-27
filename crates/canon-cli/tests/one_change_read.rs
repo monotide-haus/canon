@@ -804,7 +804,7 @@ fn a_list_of_the_changes_derives_the_ledger_once_for_all_the_evidence_it_judges(
         let r = dir.path();
         let project = ProjectId::parse("root").unwrap();
         let ids: Vec<ScenarioId> = (1..=20)
-            .map(|number| ScenarioId::parse(&format!("shop.cart.{number:02}")).unwrap())
+            .map(|number| ScenarioId::parse(format!("shop.cart.{number:02}")).unwrap())
             .collect();
         let tier = GitTier::new(r.join(".canon/ledger"));
         let by = |kind| {
