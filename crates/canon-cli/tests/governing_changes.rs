@@ -570,7 +570,7 @@ fn brief_contract_50_a_corrected_step_stops_nothing_and_is_said_and_recorded() {
     let path = brief_path(repo, "a");
     let approved = std::fs::read_to_string(&path).unwrap();
     std::fs::write(&path, approved.replace("issues the", "opens the")).unwrap();
-    let said = "(BRIEF_APPROVAL_STALE): Step detail; the approval holds";
+    let said = "(BRIEF_APPROVAL_CARRIED): Step detail; the approval holds";
     for id in ["shop.cart.01", "shop.cart.02"] {
         let out = attest(repo, id);
         assert!(
@@ -584,7 +584,7 @@ fn brief_contract_50_a_corrected_step_stops_nothing_and_is_said_and_recorded() {
     let gate: Value = serde_json::from_str(&stdout(&gate)).unwrap();
     let warned = gate["meta"]["warnings"].as_array().unwrap();
     assert!(
-        warned.iter().any(|w| w["code"] == "BRIEF_APPROVAL_STALE"
+        warned.iter().any(|w| w["code"] == "BRIEF_APPROVAL_CARRIED"
             && w["message"].as_str().unwrap().contains("Step detail")),
         "{gate}"
     );
@@ -598,7 +598,7 @@ fn brief_contract_50_a_corrected_step_stops_nothing_and_is_said_and_recorded() {
     );
 
     let note = serde_json::json!([{
-        "code": "BRIEF_APPROVAL_STALE", "reason": "Step detail", "subject": "a"
+        "code": "BRIEF_APPROVAL_CARRIED", "reason": "Step detail", "subject": "a"
     }]);
     for (moved, to) in [
         (ship(repo, "s"), "shipped"),
@@ -617,7 +617,7 @@ fn brief_contract_50_a_corrected_step_stops_nothing_and_is_said_and_recorded() {
     std::fs::write(&path, approved).unwrap();
     let out = ship(repo, "s");
     assert!(out.status.success(), "{}", stderr(&out));
-    assert!(!stderr(&out).contains("BRIEF_APPROVAL_STALE"));
+    assert!(!stderr(&out).contains("changed after its approval"));
     assert_eq!(subject_notes(repo).len(), 2);
 }
 

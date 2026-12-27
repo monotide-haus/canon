@@ -626,8 +626,8 @@ warn, and a command that writes and judges it is refused
   section. `## Materials`, the title, the frontmatter, the `Approved:` line canon writes, the one `Source:` line above
   the first section, blank lines, wrapping and repeated spaces are outside it; a brief with fewer than two known
   sections is bound whole. **An approval holds until its change ends.** Edit the contract afterwards and every reader
-  says `BRIEF_APPROVAL_STALE` as a warning, naming the changed sections (`changedContract` in JSON), and goes on; an
-  evidence or subject record written meanwhile names them in `approval_carried`. Two edits are refused with that code
+  warns `BRIEF_APPROVAL_CARRIED`, naming the changed sections (`changedContract` in JSON), and goes on; an
+  evidence or subject record written meanwhile names them in `approval_carried`. Two edits are refused with `BRIEF_APPROVAL_STALE`
   until the text is restored or a human answers again and `approve` runs again: of the User flow, the Out of scope or the
   kind of a brief a person approved with their own answer (a relayed one included; a delegated approval over one that holds is refused, `PERSON_APPROVED`, 0.68,
   and one of a changed scope too, `SCOPE_UNTOUCHED`; a brief bound whole counts as its scope), and a risk marked in `touches` after a delegated approval whose
@@ -757,7 +757,7 @@ uses, so status and the gate cannot disagree about a gap:
   `Approved: <who> <when> — "<the human's words>" (code tree <id>) (brief sha256:<digest>)`,
   the digest of the brief's contract (the tree marker is outside it; a line without one is read as before). A brief
   whose contract is edited after that stays approved with an `advisory:` that names the sections
-  (`BRIEF_APPROVAL_STALE`). One whose scope a person approved reads `brief: not approved (<brief> changed after its
+  (`BRIEF_APPROVAL_CARRIED`). One whose scope a person approved reads `brief: not approved (<brief> changed after its
   approval (BRIEF_APPROVAL_STALE): <sections>)` and names the re-approval command. A line with no
   digest (written before 0.19) stays approved, with an `advisory:` to
   re-approve so it binds to the contract. Fixes and follow-ups

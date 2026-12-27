@@ -34,7 +34,7 @@
 //! what it read beside it in the `change_state` record. [`approval_in`]
 //! judges that record. A contract that differs does not take the approval
 //! back (0.62.2, [`Approval::Carried`]): the readers go on, say
-//! [`CHANGED_CODE`] as a warning with the sections of
+//! [`CARRIED_CODE`] as a warning with the sections of
 //! [`BriefStatus::changed_contract`], and the record written names them.
 //! Two edits are asked again ([`Approval::Changed`],
 //! [`BriefStatus::changed`]), until the text is restored or `canon briefs
@@ -120,8 +120,11 @@ use chrono::{DateTime, NaiveDate, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// The error code readers print when a brief changed after its approval.
+/// The error code readers print when a brief changed after its approval in what is asked again: the approval is void.
 pub const CHANGED_CODE: &str = "BRIEF_APPROVAL_STALE";
+
+/// The warning, and the code its records keep, for a brief that changed after its approval and whose approval holds.
+pub const CARRIED_CODE: &str = crate::advisory::warning("BRIEF_APPROVAL_CARRIED");
 
 /// The error code of an attestation refused because the brief has no `Approved:` line (or the change was reopened).
 pub const REQUIRED_CODE: &str = "BRIEF_APPROVAL_REQUIRED";
@@ -742,7 +745,7 @@ impl BriefStatus {
             )
         });
         format!(
-            "{named} changed after its approval ({CHANGED_CODE}){}; the approval holds",
+            "{named} changed after its approval ({CARRIED_CODE}){}; the approval holds",
             self.what_changed()
         )
     }
@@ -1558,7 +1561,7 @@ pub fn carried(ctx: &GateContext, brief: &BriefStatus) -> Option<Carried> {
     let changed = brief.what_changed();
     Some(Carried {
         note: PassedRefusal {
-            code: CHANGED_CODE.to_string(),
+            code: CARRIED_CODE.to_string(),
             reason: Some(changed.trim_start_matches(": ").to_string()),
             subject: change.to_string(),
         },
@@ -1602,7 +1605,7 @@ pub fn say_carried<'a>(command: &str, carried: impl IntoIterator<Item = &'a Carr
     let mut said: Vec<&Carried> = Vec::new();
     for one in carried {
         if !said.contains(&one) {
-            crate::json_out::warn(CHANGED_CODE, format!("{command}: {}", one.line));
+            crate::json_out::warn(CARRIED_CODE, format!("{command}: {}", one.line));
             said.push(one);
         }
     }

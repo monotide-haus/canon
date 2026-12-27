@@ -51,7 +51,7 @@ Feature: brief contract
   Scenario: A changed number keeps the approval and names the section
     Given a brief approved by a person
     When a number in Step detail is changed
-    Then evidence add records the evidence, warns with BRIEF_APPROVAL_STALE naming Step detail, and the record names the code, the change and the section
+    Then evidence add records the evidence, warns with BRIEF_APPROVAL_CARRIED naming Step detail, and the record names the code, the change and the section
     And canon status shows the brief as approved and names Step detail in both its text and JSON forms
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:32Z","actor":{"agent_id":"canon-owner","role":"planner"}}
@@ -126,7 +126,7 @@ Feature: brief contract
   Scenario: A Source line added under Acceptance is contract text
     Given a brief approved by a person
     When a line starting Source: is added under Acceptance
-    Then canon status shows the brief as approved with BRIEF_APPROVAL_STALE naming Acceptance
+    Then canon status shows the brief as approved with BRIEF_APPROVAL_CARRIED naming Acceptance
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:43Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -137,7 +137,7 @@ Feature: brief contract
   Scenario: An Approved line typed inside a section is contract text
     Given a brief approved by a person
     When a line starting Approved: is typed under Acceptance
-    Then evidence add records the evidence and warns with BRIEF_APPROVAL_STALE naming Acceptance, and canon status names it too
+    Then evidence add records the evidence and warns with BRIEF_APPROVAL_CARRIED naming Acceptance, and canon status names it too
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:45Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -159,7 +159,7 @@ Feature: brief contract
   Scenario: A section the repository requires is part of the contract and is named
     Given a repository that requires a Rollback section, and an approved brief holding one
     When the text of Rollback is changed
-    Then evidence add records the evidence and warns with BRIEF_APPROVAL_STALE naming Rollback, and canon status names it too
+    Then evidence add records the evidence and warns with BRIEF_APPROVAL_CARRIED naming Rollback, and canon status names it too
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:48Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -201,7 +201,7 @@ Feature: brief contract
   Scenario: A 0.61 approval holds past a contract edit, naming the section
     Given a committed brief with an approval recorded by canon 0.61
     When a number in Step detail is changed
-    Then evidence add records the evidence and warns with BRIEF_APPROVAL_STALE naming Step detail, and canon status names it too
+    Then evidence add records the evidence and warns with BRIEF_APPROVAL_CARRIED naming Step detail, and canon status names it too
 
   # canon: {"schema":1,"at":"2026-12-23T04:24:53Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
@@ -493,7 +493,7 @@ Feature: brief contract
   Scenario: A corrected step stops nothing, from the evidence to the ship and the reopen
     Given a verifying subject whose brief a person approved, with Step detail changed since
     When evidence is added for its scenarios, canon gate check and canon status run, and the subject is shipped and reopened
-    Then each command succeeds and warns with BRIEF_APPROVAL_STALE naming Step detail, and canon status has no step for a person
+    Then each command succeeds and warns with BRIEF_APPROVAL_CARRIED naming Step detail, and canon status has no step for a person
     And the records of the ship and the reopen name the code, the change and the section
     And with the approved text put back the next ship warns and records nothing
 
@@ -505,7 +505,7 @@ Feature: brief contract
   Scenario: A delegated approval holds past an edited flow
     Given a brief approved under a delegation
     When User flow is changed and evidence add and canon briefs get run
-    Then the evidence is recorded with BRIEF_APPROVAL_STALE naming User flow
+    Then the evidence is recorded with BRIEF_APPROVAL_CARRIED naming User flow
     And canon briefs get reads approved, names User flow and has no approve step
 
   # canon: {"schema":1,"at":"2026-12-23T15:55:05Z","actor":{"agent_id":"canon-owner-per-soo"}}

@@ -706,12 +706,13 @@ ids); the human step comes after it. A policy that no longer matches its approva
    the title, the frontmatter, the one `Source:` line above the first section,
    blank lines, wrapping and repeated spaces are outside it: editing them keeps
    the approval and its plan review. The approval holds until the change ends:
-   any other edit is a warning (`BRIEF_APPROVAL_STALE`, naming the sections) that
+   any other edit is a warning (`BRIEF_APPROVAL_CARRIED`, naming the sections) that
    the records written meanwhile keep. Correct a number or tell a step more
    exactly without asking. Two edits need a new answer, shown and asked again,
    and a new `briefs approve`: of the User flow, the Out of scope or the kind of
    a brief a person approved with their own answer, and a risk marked in
-   `touches` after a delegated approval that keeps it for a person.
+   `touches` after a delegated approval that keeps it for a person; until then
+   they are refused with `BRIEF_APPROVAL_STALE`.
 
 When the owner delegated the approval (`delegation:` in the approved policy; `canon status` and `canon briefs get` say so), a clean
 brief does not wait for a human: an independent reviewer records a plan review (`canon reviews brief`), and on `revise` or an open

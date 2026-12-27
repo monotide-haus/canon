@@ -2232,7 +2232,7 @@ fn brief_contract_51_a_delegated_approval_holds_past_an_edited_flow() {
     let r = dir.path();
     let edited = read(r, "a").replace("lands on the catalog", "lands on the cart");
     std::fs::write(brief_path(r, "a"), edited).unwrap();
-    assert_recorded(r, "(BRIEF_APPROVAL_STALE): User flow; the approval holds");
+    assert_recorded(r, "(BRIEF_APPROVAL_CARRIED): User flow; the approval holds");
     let shown = json(&ok(r, &["briefs", "get", "a", "--json"]))["data"].clone();
     assert_eq!(shown["state"], "approved", "{shown}");
     assert_eq!(
@@ -2287,7 +2287,7 @@ fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_an
     std::fs::write(brief_path(r, "a"), &approved).unwrap();
     let out = attest(r);
     assert!(out.status.success(), "{}", text(&out));
-    assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
+    assert!(!text(&out).contains("changed after its approval"));
     std::fs::write(brief_path(r, "a"), &marked).unwrap();
     assert_asked(r, "touches (deletion)");
 
@@ -2305,7 +2305,7 @@ fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_an
     );
     let out = attest(r);
     assert!(out.status.success(), "{}", text(&out));
-    assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
+    assert!(!text(&out).contains("changed after its approval"));
 }
 
 /// The delegated approval canon before 0.68 recorded over a person's of `change`, resting on its one plan review.

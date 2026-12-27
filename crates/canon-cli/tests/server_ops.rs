@@ -979,7 +979,7 @@ fn a_server_s_advisories_and_warnings_name_no_file_of_a_folder() {
     ] {
         assert!(kinds.iter().any(|raised| raised == kind), "{kind}: {there}");
     }
-    assert!(there.contains("BRIEF_APPROVAL_STALE"), "{there}");
+    assert!(there.contains("BRIEF_APPROVAL_CARRIED"), "{there}");
     assert!(!there.contains(".canon/"), "{there}");
     let lines = printed(r, &check, &served);
     assert!(!lines.contains(".canon/"), "{lines}");

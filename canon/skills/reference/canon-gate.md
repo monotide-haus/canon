@@ -438,8 +438,8 @@ human and asks, and builds nothing for that scope until the human answers.
 refuses (exit `2`, nothing staged or stored) while a subject the record
 attests for has an enforced, unapproved brief: a change the record
 answers to (below) has a canon `.canon/changes/<change>/brief.md` with no `Approved:`
-line, had the scope a person approved edited since (`BRIEF_APPROVAL_STALE`; any other edit is a warning with that code,
-and the record's `approval_carried` names the change and its sections), or
+line, had the scope a person approved edited since (`BRIEF_APPROVAL_STALE`; any other edit is the warning
+`BRIEF_APPROVAL_CARRIED`, and the record's `approval_carried` names the change and its sections), or
 there is a canon `brief.md` (a pointer brief whose `Source:` line is the plan's path, for a change from an external plan) that holds no approval (the
 check `canon status` and the ship guard use; see
 `canon-subject`; which changes a scenario answers to is scoped by its `@flow:<change>.<F-id>` tags, described there). The subjects are the scenario's `@subject` owner for
