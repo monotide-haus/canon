@@ -18313,6 +18313,7 @@
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
           "SCENARIO_CONFLICT",
+          "SCENARIO_NOT_FOUND",
           "SERIALIZE_FAILED",
           "SPEC_ROOT_NOT_FOUND",
           "SUBJECT_APPROVAL_REQUIRED",
@@ -19560,6 +19561,7 @@
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
+          "SCENARIO_NOT_FOUND",
           "SPEC_ROOT_NOT_FOUND",
           "SUBJECT_APPROVAL_REQUIRED",
           "SUBJECT_INVALID",
@@ -21203,6 +21205,7 @@
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
           "ROLE_INVALID",
+          "SCENARIO_NOT_FOUND",
           "SERIALIZE_FAILED",
           "SPEC_ROOT_NOT_FOUND",
           "SUBJECT_APPROVAL_REQUIRED",
@@ -24660,11 +24663,11 @@
             }
           },
           {
-            "default": "reviewer",
+            "defaultNote": "`reviewer`, and no declaration of it",
             "domain": {
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
             },
-            "help": "Attribution only — unlike `canon evidence add`, no partition key derives from it",
+            "help": "Attribution only, `reviewer` when not given — unlike `canon evidence add`, no partition key derives from it. A blocker recorded as already fixed counts as read by its reviewer only when the role is declared (here, with --as or CANON_ROLE)",
             "name": "role",
             "x-canon": {
               "option": "--role"
@@ -25210,8 +25213,7 @@
                 "type": "string"
               },
               "role": {
-                "default": "reviewer",
-                "description": "Attribution only — unlike `canon evidence add`, no partition key derives from it",
+                "description": "Attribution only, `reviewer` when not given — unlike `canon evidence add`, no partition key derives from it. A blocker recorded as already fixed counts as read by its reviewer only when the role is declared (here, with --as or CANON_ROLE)",
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                 "type": "string"
               },
@@ -38794,6 +38796,7 @@
                 "finding_identity",
                 "first_fixed",
                 "fixed_at",
+                "fixes_seen",
                 "flagged",
                 "from",
                 "hold",
@@ -39306,6 +39309,9 @@
               },
               "fixed_at": {
                 "description": "a member of the records of: finding"
+              },
+              "fixes_seen": {
+                "description": "a member of the records of: review"
               },
               "flagged": {
                 "description": "a member of the records of: evidence"
@@ -80758,7 +80764,7 @@
           {
             "code": "EVIDENCE_STALE",
             "fix": "Record the evidence again (`canon evidence add`), then run the command again.",
-            "meaning": "the evidence a review or an approval rests on is out of date: the spec, the code or the report changed since it was recorded; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
+            "meaning": "the evidence a review or an approval rests on is out of date: the spec, the code or the report changed since it was recorded; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it; `reviews scenario` warns with it that the review it records is of a scenario whose newest evidence is of other steps",
             "refused": true,
             "retryable": false
           },
@@ -81991,8 +81997,8 @@
           },
           {
             "code": "SCENARIO_NOT_FOUND",
-            "fix": "Pass a --scenario that the scenario index knows; run `canon inventory sync` if the scenario is new.",
-            "meaning": "--scenario names a scenario the index does not know",
+            "fix": "Pass a --scenario that the scenario index knows; run `canon inventory sync` if the scenario is new. With --rev, name a commit that has the scenario.",
+            "meaning": "--scenario names a scenario the index does not know, or evidence names a commit (--rev) that has no text of its scenario that reads",
             "refused": true,
             "retryable": false
           },

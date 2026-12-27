@@ -90,3 +90,26 @@ Feature: evidence knows the steps it was recorded for
     When canon status runs
     Then the next step is canon evidence add of that scenario
     And no next step moves the subject to shipped
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:09Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F2
+  @evidence.steps.09
+  Scenario: Only a scenario spec_coverage requires evidence of turns canon gate check red
+    Given evidence of a scenario whose step changed since
+    When spec_coverage.scope leaves out the status of its subject, or exclude_lanes names its lane
+    Then canon gate check reports no stale-evidence and the ship guard still refuses
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:10Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F2
+  @evidence.steps.10
+  Scenario: Evidence about a commit that has no readable text of the scenario is refused
+    Given a commit from before the scenario was written, and one whose .feature file is not UTF-8
+    When canon evidence add or add-all names the commit with --rev
+    Then it is refused with SCENARIO_NOT_FOUND, which names the scenario, and nothing is written
+    And without --rev the evidence is recorded

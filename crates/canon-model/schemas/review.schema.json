@@ -87,6 +87,13 @@
         "null"
       ]
     },
+    "fixes_seen": {
+      "description": "The blockers closed `fixed` whose fix this review is the one look at (0.68), as `<change>#<round>.<seq>`. Decided when\nthe review is recorded, from what was on record then, so nothing recorded later takes a look back. Absent when none\nwaited for it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "kind": {
       "$ref": "#/$defs/RecordKind"
     },

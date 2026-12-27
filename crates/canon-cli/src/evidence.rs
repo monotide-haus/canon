@@ -294,14 +294,42 @@ fn bind_refusal(error: &crate::evidence_attach::BindError) -> CliError {
     }
 }
 
-/// [`crate::inventory::steps_digests`] of the text evidence about `commit` is of (0.68).
-fn steps_digests(
+/// [`crate::inventory::steps_digests`] of the text evidence of `scenarios` about `commit` is of (0.68). A commit `--rev` names that
+/// lacks the text of one of them, or holds it in a file that does not read, is refused: its evidence would be of steps nobody can tell.
+/// Without `--rev` such a scenario has no digest and is recorded as before.
+fn steps_digests<'a>(
     repo: &Path,
     commit: &crate::git_rev::Bound,
     project: &ProjectId,
+    scenarios: impl IntoIterator<Item = &'a ScenarioId>,
 ) -> Result<BTreeMap<String, SpecDigest>, crate::cli_error::CliError> {
     let at = commit.named.then(|| commit.sha.as_str());
-    crate::inventory::steps_digests(repo, project, at)
+    let Some(digests) = crate::inventory::steps_digests(repo, project, at)? else {
+        return Ok(BTreeMap::new());
+    };
+    let Some(sha) = at else {
+        return Ok(digests);
+    };
+    let absent: Vec<String> = scenarios
+        .into_iter()
+        .filter(|id| !digests.contains_key(id.as_str()))
+        .map(|id| format!("`{}`", id.as_str()))
+        .collect();
+    if absent.is_empty() {
+        return Ok(digests);
+    }
+    Err(crate::cli_error::refused(
+        "SCENARIO_NOT_FOUND",
+        format!(
+            "commit {sha} has no text of {} in spec root `{}` that reads, so the steps this evidence is of cannot be told; no record is written",
+            absent.join(", "),
+            project.as_str()
+        ),
+    )
+    .field("/rev")
+    .hint(atip::Hint::text(
+        "name a commit that has the scenario, or leave --rev out for evidence of the working tree",
+    )))
 }
 
 /// The gate's view of the repository, as every check here reads it.
@@ -1596,10 +1624,12 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Err(error) => return error.emit(&args.full(), args.json),
     };
     let steps_digest = match (&args.project_id, &args.scenario_id) {
-        (Some(project), Some(scenario)) => match steps_digests(&repo, &args.commit, project) {
-            Ok(mut digests) => digests.remove(scenario.as_str()),
-            Err(error) => return error.emit(&args.full(), args.json),
-        },
+        (Some(project), Some(scenario)) => {
+            match steps_digests(&repo, &args.commit, project, [scenario]) {
+                Ok(mut digests) => digests.remove(scenario.as_str()),
+                Err(error) => return error.emit(&args.full(), args.json),
+            }
+        }
         _ => None,
     };
     let at = Utc::now();
@@ -3087,7 +3117,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     }
     let authority = crate::authority::for_policy(repo);
     let recorded: Vec<ScenarioId> = kept.iter().map(|&i| scenario_ids[i].clone()).collect();
-    let steps = match steps_digests(repo, &args.commit, project_id) {
+    let steps = match steps_digests(repo, &args.commit, project_id, &recorded) {
         Ok(steps) => steps,
         Err(error) => return error.emit(operation, args.json),
     };

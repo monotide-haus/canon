@@ -165,10 +165,18 @@ fn classify(kind: RecordKind, raw: &RawRecord) -> Judged {
             } else {
                 ""
             };
-            vec![(
-                format!("review|{project}|{target}{plan}|{reviewer}"),
-                latest_rank(raw),
-            )]
+            // The one look at a fix (0.68) stays with the finding it settled, whatever its reviewer records later.
+            let looks = raw.0.get("fixes_seen").and_then(Value::as_array);
+            std::iter::once(format!("review|{project}|{target}{plan}|{reviewer}"))
+                .chain(
+                    looks
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                        .map(|finding| format!("look|{finding}")),
+                )
+                .map(|group| (group, latest_rank(raw)))
+                .collect()
         }
         RecordKind::Divergence => classify_divergence(raw),
         _ => Judged::new(),
