@@ -241,3 +241,23 @@ Feature: works open
     When an agent opens it
     Then it is refused with a code of its own that names the missing row
     And with a performer, or with none written for that row, it opens
+
+  # canon: {"schema":1,"at":"2026-12-27T11:42:31Z","actor":{"agent_id":"canon-roadmap-068","role":"implementer"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-68-unsearched-works.F1
+  @works.open.24
+  Scenario: A fix opened without a search record says so
+    Given two repositories of one server, one with a work of the same words
+    When a fix is opened without a search record, with places but no words, partly, and with a whole record
+    Then the fix opens and the warning names the rows without a record, how an opening says it and the works with the same words, a whole record warns of nothing, and a larger work is refused as before
+
+  # canon: {"schema":1,"at":"2026-12-27T11:42:31Z","actor":{"agent_id":"canon-roadmap-068","role":"implementer"}}
+  @subject:works
+  @case:edge
+  @flow:canon-0-68-unsearched-works.F1
+  @works.open.25
+  Scenario: A described work is not said to lack a search
+    Given a work brought in from another tool
+    When it is described
+    Then no warning speaks of a search, its answers name no such row, and the list of works without one does not have it

@@ -182,6 +182,7 @@
 {"id": "scenario", "valueName": "SCENARIO_ID", "concept": "scenario"}
 {"id": "schemas", "concept": "mode: print the JSON Schemas a command's refs reach"}
 {"id": "search", "valueName": "TASK", "concept": "task the operations are ranked for"}
+{"id": "search-not-given", "concept": "mode: only works opened without saying what there is already for a row somebody delivers"}
 {"id": "seq", "valueName": "N", "concept": "sequence number within a round"}
 {"id": "server", "valueName": "URL", "concept": "canon server"}
 {"id": "session", "valueName": "SESSION_ID", "concept": "agent session"}

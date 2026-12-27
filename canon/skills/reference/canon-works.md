@@ -120,6 +120,10 @@ again, `items list` names them under `notLookedAtSince`.
    with which words (`--looked <row>=<place>` with `--words <row>=<words>`).
 4. **A trial**, only when something may already do it: `--able <row>=<place>`, `--tried <row>=<input>`, `--gave <row>=<outcome>`.
 
+A fix may leave the third part out. It is opened, and the answer warns `WORK_SEARCH_NOT_GIVEN` with the rows: say the third part
+for a fix too when you looked. An open work takes none later. `works get` shows such rows (`searchNotGiven`), and
+`canon works list --search-not-given` lists the works opened so, with who delivers each row.
+
 | `--work-kind` | rows |
 | --- | --- |
 | `build` | `text`, `code`, `tests`, `measurement`, `review`, `release` |

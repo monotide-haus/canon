@@ -623,3 +623,23 @@ fn works_movein_08_the_rows_of_a_list_are_of_the_repository_the_work_is_for() {
     let none = open("cy", "directive:41", &["--for-repository", "none"]);
     assert_eq!(none["error"]["code"], "WORK_FILE_INVALID", "{none:#}");
 }
+
+#[test]
+fn works_open_25_a_described_work_is_not_said_to_lack_a_search() {
+    let mut server = Server::of([WORK.to_string()]);
+    server.without_code = Some(WORK);
+    let shop = server.shop(WORK);
+    let place = server.place(WORK, "importer");
+    let brought = bring(shop, FILE, &[held("w1")]);
+    shop.on_server(&place, "importer", &brought);
+    let run = |args: &[&str]| server.run(WORK, "bo", args);
+
+    let described = run(&["works", "describe", "w1", "design#login"]);
+    assert_eq!(described["ok"], true, "{described:#}");
+    let warnings = described["meta"]["warnings"].to_string();
+    assert!(!warnings.contains("WORK_SEARCH_NOT_GIVEN"), "{described:#}");
+    let got = run(&["works", "get", "w1"]);
+    assert_eq!(got["data"]["searchNotGiven"], Value::Null, "{got:#}");
+    let picked = run(&["works", "list", "--search-not-given"]);
+    assert_eq!(picked["data"]["works"], json!([]), "{picked:#}");
+}
