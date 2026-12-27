@@ -1385,7 +1385,10 @@ mod tests {
             "briefs: {require_refs: {modules: {map: ../map.md#modules}}}\n",
         ] {
             assert!(
-                matches!(record_places(outside, None), Err(StoreError::Invalid { .. })),
+                matches!(
+                    record_places(outside, None),
+                    Err(StoreError::Invalid { .. })
+                ),
                 "{outside}"
             );
         }

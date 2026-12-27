@@ -2014,7 +2014,10 @@ fn server_store_31_an_import_takes_the_vocabulary_profile_and_an_export_gives_it
     records.insert("canon.project.yaml".to_string(), PROFILE.into());
     assert_eq!(moved.report["files"], records.len(), "{}", moved.report);
     assert_eq!(moved.report["leftInProduct"], json!([]));
-    assert_eq!(moved.foreign_domain("elsewhere"), "SUBJECT_ARGUMENT_INVALID");
+    assert_eq!(
+        moved.foreign_domain("elsewhere"),
+        "SUBJECT_ARGUMENT_INVALID"
+    );
 
     let out = fixture.scratch("out");
     export(&moved.store, &widget(), &out).unwrap();
@@ -2062,9 +2065,14 @@ fn server_store_32_a_vocabulary_folder_outside_canon_is_taken_and_a_plan_folder_
         moved.report["leftInProduct"],
         json!([{"setting": "plans.sources[].root", "path": "docs/plans", "files": 1}])
     );
-    assert!(moved.records().contains_key("tools/vocab/acme.vocab/enums.yaml"));
+    assert!(moved
+        .records()
+        .contains_key("tools/vocab/acme.vocab/enums.yaml"));
     assert!(!moved.records().contains_key("docs/plans/first.md"));
-    assert_eq!(moved.foreign_domain("elsewhere"), "SUBJECT_ARGUMENT_INVALID");
+    assert_eq!(
+        moved.foreign_domain("elsewhere"),
+        "SUBJECT_ARGUMENT_INVALID"
+    );
 }
 
 #[test]
@@ -2120,7 +2128,10 @@ fn server_store_35_a_profile_that_does_not_pass_the_check_is_refused_and_taken_b
             "texts.put",
             &json!({"id": "canon.project.yaml", "expected": "none", "content": profile}),
         );
-        assert_eq!(refused["error"]["code"], "TEXT_INVALID", "{profile}: {refused}");
+        assert_eq!(
+            refused["error"]["code"], "TEXT_INVALID",
+            "{profile}: {refused}"
+        );
         assert_eq!(moved.records(), records, "{profile}");
     }
 }
