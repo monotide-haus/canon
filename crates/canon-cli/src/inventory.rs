@@ -1757,6 +1757,10 @@ pub fn refresh_stale_index(repo: &Path, command: &str) {
             detail
         );
     }
+    // the record index mostly answers this without a scenario record being opened
+    if crate::record_scope::scenario_index_vouched(&ctx.repo, &ctx.ledger_root) {
+        return;
+    }
     let tier = GitTier::new(&ctx.ledger_root);
     let checked = |tier: &GitTier| match stale_roots(tier, &roots) {
         Ok(stale) => Some(stale),

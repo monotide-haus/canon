@@ -181,35 +181,181 @@ fn close(id: &str) -> Vec<&str> {
     ]
 }
 
+/// Writes the record in `file` of the ledger again as `edit` says, under the name its new content gives it.
+fn rewrite(
+    repo: &Path,
+    kind: canon_model::RecordKind,
+    file: &Path,
+    edit: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
+) -> PathBuf {
+    let held = std::fs::read_to_string(file).unwrap();
+    let mut body: serde_json::Value = serde_json::from_str(&held).unwrap();
+    edit(body.as_object_mut().unwrap());
+    canon_model::envelope_check::seal_record(kind, &mut body).unwrap();
+    let relative = canon_store::partition::expected_relative_path(kind, &body).unwrap();
+    std::fs::remove_file(file).unwrap();
+    let written = repo.join(".canon/ledger").join(relative);
+    std::fs::write(&written, serde_json::to_string_pretty(&body).unwrap()).unwrap();
+    written
+}
+
+/// Rewrites, as `edit` says, the record of the finding of `change` that `wanted` picks.
+fn rewrite_finding(
+    repo: &Path,
+    change: &str,
+    wanted: impl Fn(&serde_json::Value) -> bool,
+    edit: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
+) {
+    let folder = repo.join(format!(".canon/ledger/kind=finding/change={change}"));
+    let file = records::files_below(&folder)
+        .into_iter()
+        .find(|file| records::records_in(file).first().is_some_and(&wanted))
+        .expect("the finding");
+    rewrite(repo, canon_model::RecordKind::Finding, &file, edit);
+}
+
+/// Raises the blocker `seq` of `change` and rewrites it as a canon before 0.61 wrote it: without a stage, naming the
+/// review `id`.
+fn raise_as_before_stages(repo: &Path, change: &str, seq: &str, id: &serde_json::Value) {
+    ok(repo, &raise(change, "1", seq, Some("levy.vat.01")));
+    rewrite_finding(
+        repo,
+        change,
+        |body| body["seq"] == seq.parse::<u32>().unwrap(),
+        |body| {
+            body.remove("stage");
+            body.insert("review_id".to_string(), id.clone());
+        },
+    );
+}
+
+/// Moves the record in `file` of the ledger to the archive.
+fn archive(repo: &Path, file: &Path) {
+    let below = file.strip_prefix(repo.join(".canon/ledger")).unwrap();
+    let archived = repo.join(".canon/archive").join(below);
+    std::fs::create_dir_all(archived.parent().unwrap()).unwrap();
+    std::fs::rename(file, archived).unwrap();
+}
+
 /// Rewrites the closing record of the one blocker of `change` as a canon before 0.68 wrote it: without the mark of who
 /// looked at the fix.
 fn unmark(repo: &Path, change: &str) {
-    let folder = repo.join(format!(".canon/ledger/kind=finding/change={change}"));
-    let (path, mut body) = records::files_below(&folder)
+    rewrite_finding(
+        repo,
+        change,
+        |body| body["disposition"] == "fixed",
+        |body| {
+            body.remove("first_fixed")
+                .expect("this canon marks a close");
+        },
+    );
+}
+
+/// The plan review of `change`, written now.
+fn plan_review(repo: &Path, change: &str) -> PathBuf {
+    ok(
+        repo,
+        &[
+            "briefs",
+            "attribute",
+            change,
+            "--actor",
+            "author",
+            "--session",
+            "author",
+        ],
+    );
+    let shown = ok(repo, &["briefs", "get", change, "--body", "--json"]);
+    let shown: serde_json::Value = serde_json::from_str(&shown.out).unwrap();
+    let digest = format!("{change}={}", shown["data"]["digest"].as_str().unwrap());
+    ok(
+        repo,
+        &[
+            "reviews",
+            "brief",
+            change,
+            "--round",
+            "1",
+            "--verdict",
+            "revise",
+            "--digest",
+            &digest,
+            "--actor",
+            "rev-0",
+            "--session",
+            "rev-0",
+            "--project",
+            "root",
+        ],
+    );
+    records::files_below(&repo.join(".canon/ledger/kind=review"))
         .into_iter()
-        .map(|path| {
-            let held = std::fs::read_to_string(&path).unwrap();
-            (
-                path,
-                serde_json::from_str::<serde_json::Value>(&held).unwrap(),
-            )
+        .find(|file| {
+            records::records_in(file)
+                .iter()
+                .any(|body| body["change_id"] == change && !body["plan"].is_null())
         })
-        .find(|(_, body)| body["disposition"] == "fixed")
-        .expect("a closed blocker");
-    body.as_object_mut()
-        .unwrap()
-        .remove("first_fixed")
-        .expect("this canon marks a close");
-    canon_model::envelope_check::seal_record(canon_model::RecordKind::Finding, &mut body).unwrap();
-    let relative =
-        canon_store::partition::expected_relative_path(canon_model::RecordKind::Finding, &body)
-            .unwrap();
-    std::fs::remove_file(path).unwrap();
-    std::fs::write(
-        repo.join(".canon/ledger").join(relative),
-        serde_json::to_string_pretty(&body).unwrap(),
-    )
-    .unwrap();
+        .expect("the plan review")
+}
+
+/// A finding written before 0.61 states no stage and takes it from the review it names: here the plan review of its
+/// change, archived by now, and the plan review of a change of another subject.
+#[test]
+fn an_old_finding_takes_its_stage_from_a_superseded_or_another_changes_review() {
+    let dir = fixture();
+    let r = dir.path();
+    let superseded = plan_review(r, "a");
+    let foreign = plan_review(r, "e");
+    for (seq, review) in [("7", &superseded), ("8", &foreign)] {
+        let id = records::records_in(review)[0]["review_id"].clone();
+        raise_as_before_stages(r, "d", seq, &id);
+    }
+    archive(r, &superseded);
+    writes_answer_as_a_whole_read_does(&dir);
+}
+
+/// Two reviews go by one id, a current review of a scenario and an archived plan review of another change.
+#[test]
+fn two_reviews_of_one_id_give_an_old_finding_the_stage_a_whole_read_gives() {
+    let dir = fixture();
+    let r = dir.path();
+    ok(r, &review("levy.vat.01", "root", "rev-9"));
+    let current = records::files_below(&r.join(".canon/ledger/kind=review"))
+        .into_iter()
+        .find(|file| records::records_in(file)[0]["scenario_id"] == "levy.vat.01")
+        .expect("the review of the scenario");
+    let id = records::records_in(&current)[0]["review_id"].clone();
+    let plan = plan_review(r, "e");
+    let plan = rewrite(r, canon_model::RecordKind::Review, &plan, |body| {
+        body.insert("review_id".to_string(), id.clone());
+    });
+    archive(r, &plan);
+    raise_as_before_stages(r, "d", "7", &id);
+    writes_answer_as_a_whole_read_does(&dir);
+}
+
+/// The named review is on neither side, so the stage cannot be told from a part of the reviews.
+#[test]
+fn an_old_finding_naming_no_review_is_answered_as_a_whole_read_answers_it() {
+    let dir = fixture();
+    let r = dir.path();
+    let id = serde_json::json!("01JZZZZZZZZZZZZZZZZZZZZZZZ");
+    raise_as_before_stages(r, "d", "7", &id);
+    writes_answer_as_a_whole_read_does(&dir);
+}
+
+/// Evidence and a review of the subject of `d`, and evidence of another, answered as text, which also lists the steps
+/// that need a word of the caller's.
+fn writes_answer_as_a_whole_read_does(dir: &TempDir) {
+    let mut commands = [
+        add("levy.vat.01", "root", "after the findings", "impl"),
+        review("levy.vat.01", "root", "rev-1"),
+        add("shop.cart.01", "root", "once more", "impl"),
+    ];
+    for command in &mut commands {
+        assert_eq!(command.pop(), Some("--json"));
+    }
+    same_as_a_whole_read_of(dir, &commands);
 }
 
 /// Change `g`, of `s` and `u`, with one blocker closed `fixed` without the mark.
