@@ -37,13 +37,15 @@ User names: `canon roadmap check`, `canon milestones get`, `canon milestones lis
 - 하나는 저장소의 Markdown 문서다. 뒤에 `#`과 절 이름을 붙일 수 있고 한글도 된다. 빈칸은 없다.
 - 폴더와 문서 이름에는 `:`과 빈칸이 없다. `/`로 시작하지 않고, `.`이나 `..` 폴더와 빈 폴더 이름을 거치지 않는다. 그래서 웹 주소는 안 된다. 어기면 `ROADMAP_INVALID_SCHEMA`다.
 - 절 이름은 브리프가 설계를 가리킬 때와 같게 찾는다. 서버에서는 판단하는 커밋의 문서를 읽는다.
-- 문서나 절이 없으면 `advisories`에 `ROADMAP_DESIGN_NOT_FOUND`와 자리가 나오고 종료 코드는 0이다. `canon gate check`는 달라지지 않는다.
+- 문서나 절이 없거나, 문서를 읽지 못하거나, 저장소 밖으로 이어지면 `advisories`에 `ROADMAP_DESIGN_NOT_FOUND`와 자리가 나오고 종료 코드는 0이다. `canon gate check`는 달라지지 않는다.
 - ==**canon은 이 값으로 아무것도 계산하지 않는다.**== `canon milestones list`의 답은 달라지지 않는다. `canon milestones get`은 모양이 맞는 것을 보여 준다.
 
 ## Acceptance
 
 - ==**F1 Scenario: 문서와 절을 적은 로드맵이 통과하고, 마일스톤의 답에 적은 것이 나오며 상태는 적기 전과 같다.**==
 - F1 Scenario (failure path): 틀린 모양, 빈 목록, 겹친 것은 자리와 함께 거절된다. 없는 문서와 절은 알림에만 나온다.
+- F1 Scenario: 한글 절 이름을 찾는다. 커밋을 정해 판단하면 그 커밋의 문서를 읽는다.
+- F1 Scenario (failure path): 알림이 있어도 종료 코드는 0이다. `canon gate check`와 `canon milestones list`의 답은 그대로다.
 
 ## Questions and assumptions
 
