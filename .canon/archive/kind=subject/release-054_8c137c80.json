@@ -1,0 +1,25 @@
+{
+  "actor": {
+    "agent_id": "Plan053",
+    "role": "planner",
+    "session_id": "plan053"
+  },
+  "at": "2026-12-27T17:11:46.577705633Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "digest": "sha256:a81a189780e6a9ece9fb566f9a609babbbb22f2eae4c4f39c18c6a03ee1bbf98",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "status_reason": {
+    "actor": {
+      "agent_id": "canon-ship",
+      "role": "orchestrator"
+    },
+    "reason": "released by v0.54.0"
+  },
+  "subject_id": "release-054",
+  "summary": "End of OpenSpec support: the openspec plan dialect, its write-back and ingest adapters",
+  "title": "canon 0.54"
+}

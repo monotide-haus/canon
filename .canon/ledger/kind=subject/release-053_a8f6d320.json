@@ -1,0 +1,25 @@
+{
+  "actor": {
+    "agent_id": "Plan053",
+    "role": "planner",
+    "session_id": "plan053"
+  },
+  "at": "2026-12-27T17:11:45.403488844Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "digest": "sha256:5131c1c44a11fdb814c198565f147c6516a66d1fa3f124803b95fee72ee38fdd",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "shipped",
+  "status_reason": {
+    "actor": {
+      "agent_id": "canon-ship",
+      "role": "orchestrator"
+    },
+    "reason": "released by v0.53.0"
+  },
+  "subject_id": "release-053",
+  "summary": "Delegation scoped by brief kind and declared reach, the skills scaffold comment spelled out, the JUnit double-decode fixture",
+  "title": "canon 0.53"
+}

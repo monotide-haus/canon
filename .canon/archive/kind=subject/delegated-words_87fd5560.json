@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "canon",
+    "role": "implementer"
+  },
+  "at": "2026-12-27T17:11:36.094338767Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-63-1-delegated-words"
+  ],
+  "digest": "sha256:8f9c76c22b8b0445a59312d2db13bffda0a3563232c0707fb105fd4faccef8a6",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "status_reason": {
+    "actor": {
+      "agent_id": "canon-ship",
+      "role": "orchestrator"
+    },
+    "reason": "released by v0.63.1"
+  },
+  "subject_id": "delegated-words",
+  "summary": "",
+  "title": "What a delegated approval asks of a brief's words"
+}
