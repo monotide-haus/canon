@@ -628,7 +628,7 @@
             "effect": "write",
             "on": "item",
             "operation": "changes.link",
-            "summary": "Put a pull request, branch or commit URL on a change; adding it again updates it"
+            "summary": "Put a pull request, branch or commit URL on a change, or say which change replaced it; adding it again updates it"
           },
           {
             "effect": "read",
@@ -1309,6 +1309,12 @@
             "on": "collection",
             "operation": "works.search",
             "summary": "Look for what exists: for each word one line per repository, then the works and results that have it"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "works.searched",
+            "summary": "Add what was looked for to the search record of an open work"
           },
           {
             "effect": "write",
@@ -7740,6 +7746,10 @@
               }
             ]
           },
+          "ChangeId": {
+            "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
+            "type": "string"
+          },
           "ChangeShowReport": {
             "description": "A whole change.",
             "properties": {
@@ -7789,6 +7799,20 @@
                   }
                 ],
                 "description": "The writes answered as done, of any change, that are missing since the git host of a server's records was put back\n(0.63). `changes get` alone fills it; absent when none is."
+              },
+              "replacedBy": {
+                "description": "The changes that replaced this one, as agents recorded them (`changes link --replaced-by`). No verdict turns on it.",
+                "items": {
+                  "$ref": "#/schemas/Replacement"
+                },
+                "type": "array"
+              },
+              "replaces": {
+                "description": "The changes this one replaced.",
+                "items": {
+                  "$ref": "#/schemas/Replacement"
+                },
+                "type": "array"
               },
               "reviews": {
                 "$ref": "#/schemas/Part2"
@@ -8141,6 +8165,34 @@
             ],
             "type": "object"
           },
+          "Replacement": {
+            "description": "A change that replaced another one, as an agent recorded it.",
+            "properties": {
+              "actor": {
+                "description": "Who put it there last, and when.",
+                "type": "string"
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "change": {
+                "$ref": "#/schemas/ChangeId",
+                "description": "The other change: under `replacedBy` the one that replaced, under `replaces` the one that was replaced."
+              },
+              "reason": {
+                "description": "Why, in the words of whoever recorded it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "change",
+              "reason",
+              "actor",
+              "at"
+            ],
+            "type": "object"
+          },
           "Severity": {
             "description": "A finding's severity.",
             "enum": [
@@ -8171,7 +8223,7 @@
                 "$ref": "#/schemas/Kind"
               },
               "target": {
-                "description": "The path of the file, or the URL of the link.",
+                "description": "The path of the file, the URL of the link, or `replacedBy:<change>` for a change recorded as the replacing one.",
                 "type": "string"
               },
               "token": {
@@ -8213,9 +8265,34 @@
           {
             "help": "The URL of a pull request, a branch or a commit",
             "name": "url",
-            "required": true,
             "x-canon": {
               "option": "--url"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "CHANGE_ID"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "The change that replaced this one",
+            "name": "replacedBy",
+            "x-canon": {
+              "option": "--replaced-by"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "With --replaced-by, why that change replaced this one (one line)",
+            "name": "reason",
+            "x-canon": {
+              "option": "--reason"
             }
           },
           {
@@ -8250,10 +8327,38 @@
           "repo",
           "as"
         ],
+        "constraints": [
+          {
+            "names": [
+              "url",
+              "replacedBy"
+            ],
+            "rule": "exactlyOne"
+          },
+          {
+            "if": {
+              "name": "replacedBy"
+            },
+            "require": [
+              "reason"
+            ],
+            "rule": "requires"
+          },
+          {
+            "if": {
+              "name": "reason"
+            },
+            "require": [
+              "replacedBy"
+            ],
+            "rule": "requires"
+          }
+        ],
         "effect": "write",
         "errors": [
           "ACTOR_DENIED",
           "CANON_TIMEOUT",
+          "CHANGE_CONFLICT",
           "CHANGE_NOT_FOUND",
           "COMMIT_NOT_FOUND",
           "COMMIT_REQUIRED",
@@ -8318,7 +8423,7 @@
             "when": "--input is an array or NDJSON"
           }
         ],
-        "summary": "Put a pull request, branch or commit URL on a change; adding it again updates it",
+        "summary": "Put a pull request, branch or commit URL on a change, or say which change replaced it; adding it again updates it",
         "validators": [
           {
             "arguments": [
@@ -8436,8 +8541,12 @@
             ],
             "type": "object"
           },
+          "ChangeId": {
+            "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
+            "type": "string"
+          },
           "ChangeLinkReport": {
-            "description": "The `changes link` report.",
+            "description": "The `changes link` report: `link` for `--url`, `replacedBy` for `--replaced-by`.",
             "properties": {
               "change": {
                 "type": "string"
@@ -8447,12 +8556,29 @@
                 "type": "string"
               },
               "link": {
-                "$ref": "#/schemas/Link"
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Link"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "nextOmitted": {
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
                 "type": "integer"
+              },
+              "replacedBy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Replacement"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
@@ -8469,8 +8595,7 @@
             },
             "required": [
               "id",
-              "change",
-              "link"
+              "change"
             ],
             "title": "LinkReport",
             "type": "object"
@@ -8498,6 +8623,16 @@
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
+              "reason": {
+                "description": "With --replaced-by, why that change replaced this one (one line)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "replacedBy": {
+                "description": "The change that replaced this one",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
@@ -8514,7 +8649,6 @@
             },
             "required": [
               "id",
-              "url",
               "actor"
             ],
             "type": "object"
@@ -8580,7 +8714,7 @@
             "type": "string"
           },
           "LinkReport": {
-            "description": "The `changes link` report.",
+            "description": "The `changes link` report: `link` for `--url`, `replacedBy` for `--replaced-by`.",
             "properties": {
               "change": {
                 "type": "string"
@@ -8590,13 +8724,57 @@
                 "type": "string"
               },
               "link": {
-                "$ref": "#/schemas/Link"
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Link"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "replacedBy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Replacement"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
               "id",
+              "change"
+            ],
+            "type": "object"
+          },
+          "Replacement": {
+            "description": "A change that replaced another one, as an agent recorded it.",
+            "properties": {
+              "actor": {
+                "description": "Who put it there last, and when.",
+                "type": "string"
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "change": {
+                "$ref": "#/schemas/ChangeId",
+                "description": "The other change: under `replacedBy` the one that replaced, under `replaces` the one that was replaced."
+              },
+              "reason": {
+                "description": "Why, in the words of whoever recorded it.",
+                "type": "string"
+              }
+            },
+            "required": [
               "change",
-              "link"
+              "reason",
+              "actor",
+              "at"
             ],
             "type": "object"
           }
@@ -8980,6 +9158,10 @@
               }
             ]
           },
+          "ChangeId": {
+            "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
+            "type": "string"
+          },
           "ChangeListReport": {
             "description": "The `changes list` report.",
             "properties": {
@@ -9068,6 +9250,20 @@
                   }
                 ],
                 "description": "The writes answered as done, of any change, that are missing since the git host of a server's records was put back\n(0.63). `changes get` alone fills it; absent when none is."
+              },
+              "replacedBy": {
+                "description": "The changes that replaced this one, as agents recorded them (`changes link --replaced-by`). No verdict turns on it.",
+                "items": {
+                  "$ref": "#/schemas/Replacement"
+                },
+                "type": "array"
+              },
+              "replaces": {
+                "description": "The changes this one replaced.",
+                "items": {
+                  "$ref": "#/schemas/Replacement"
+                },
+                "type": "array"
               },
               "reviews": {
                 "$ref": "#/schemas/Part2"
@@ -9447,6 +9643,34 @@
             ],
             "type": "object"
           },
+          "Replacement": {
+            "description": "A change that replaced another one, as an agent recorded it.",
+            "properties": {
+              "actor": {
+                "description": "Who put it there last, and when.",
+                "type": "string"
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "change": {
+                "$ref": "#/schemas/ChangeId",
+                "description": "The other change: under `replacedBy` the one that replaced, under `replaces` the one that was replaced."
+              },
+              "reason": {
+                "description": "Why, in the words of whoever recorded it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "change",
+              "reason",
+              "actor",
+              "at"
+            ],
+            "type": "object"
+          },
           "Severity": {
             "description": "A finding's severity.",
             "enum": [
@@ -9477,7 +9701,7 @@
                 "$ref": "#/schemas/Kind"
               },
               "target": {
-                "description": "The path of the file, or the URL of the link.",
+                "description": "The path of the file, the URL of the link, or `replacedBy:<change>` for a change recorded as the replacing one.",
                 "type": "string"
               },
               "token": {
@@ -10169,9 +10393,21 @@
           {
             "help": "The URL of a pull request, a branch or a commit",
             "name": "url",
-            "required": true,
             "x-canon": {
               "option": "--url"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "CHANGE_ID"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "The change that replaced this one",
+            "name": "replacedBy",
+            "x-canon": {
+              "option": "--replaced-by"
             }
           },
           {
@@ -10205,6 +10441,15 @@
           },
           "repo",
           "as"
+        ],
+        "constraints": [
+          {
+            "names": [
+              "url",
+              "replacedBy"
+            ],
+            "rule": "exactlyOne"
+          }
         ],
         "effect": "write",
         "errors": [
@@ -10377,8 +10622,12 @@
             ],
             "type": "object"
           },
+          "ChangeId": {
+            "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
+            "type": "string"
+          },
           "ChangeUnlinkReport": {
-            "description": "The `changes unlink` report.",
+            "description": "The `changes unlink` report: `url` for `--url`, `replacedBy` for `--replaced-by`.",
             "properties": {
               "change": {
                 "type": "string"
@@ -10392,12 +10641,25 @@
                 "minimum": 1,
                 "type": "integer"
               },
+              "replacedBy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ChangeId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "unchanged": {
                 "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
                 "type": "boolean"
               },
               "url": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "waitingOn": {
                 "additionalProperties": {
@@ -10410,8 +10672,7 @@
             },
             "required": [
               "id",
-              "change",
-              "url"
+              "change"
             ],
             "title": "UnlinkReport",
             "type": "object"
@@ -10439,6 +10700,11 @@
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
                 "type": "string"
               },
+              "replacedBy": {
+                "description": "The change that replaced this one",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
@@ -10455,7 +10721,6 @@
             },
             "required": [
               "id",
-              "url",
               "actor"
             ],
             "type": "object"
@@ -10486,7 +10751,7 @@
             ]
           },
           "UnlinkReport": {
-            "description": "The `changes unlink` report.",
+            "description": "The `changes unlink` report: `url` for `--url`, `replacedBy` for `--replaced-by`.",
             "properties": {
               "change": {
                 "type": "string"
@@ -10495,14 +10760,26 @@
                 "description": "The item's id: the change's slug.",
                 "type": "string"
               },
+              "replacedBy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ChangeId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "url": {
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "id",
-              "change",
-              "url"
+              "change"
             ],
             "type": "object"
           }
@@ -26266,6 +26543,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -26758,6 +27046,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "Settled": {
@@ -27704,7 +28000,7 @@
                 "$ref": "#/schemas/Kind"
               },
               "target": {
-                "description": "The path of the file, or the URL of the link.",
+                "description": "The path of the file, the URL of the link, or `replacedBy:<change>` for a change recorded as the replacing one.",
                 "type": "string"
               },
               "token": {
@@ -28520,7 +28816,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/IngestPlansReport",
-            "schemaVersion": "2.1"
+            "schemaVersion": "2.2"
           },
           {
             "batch": true,
@@ -28577,6 +28873,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -28777,6 +29084,13 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "leftToExternalPlans": {
+                "description": "The briefs of `.canon/changes` this pass did not read as changes (0.69): the `Source:` line of each points at an external\nplan. Named on every pass, one that skipped the unchanged source too; absent when there is none.",
+                "items": {
+                  "$ref": "#/schemas/LeftBrief"
+                },
+                "type": "array"
+              },
               "nextOmitted": {
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
@@ -28894,6 +29208,34 @@
                 "type": "string"
               }
             ]
+          },
+          "LeftBrief": {
+            "description": "A brief of `.canon/changes` that is left to an external plan.",
+            "properties": {
+              "brief": {
+                "description": "The brief, relative to the repository.",
+                "type": "string"
+              },
+              "change": {
+                "description": "The change the brief is of: the name of its directory.",
+                "type": "string"
+              },
+              "plan": {
+                "description": "The path its `Source:` line names.",
+                "type": "string"
+              },
+              "planExists": {
+                "description": "`false` when nothing is at `plan`: the plan was moved or removed, or the path is wrong.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "change",
+              "brief",
+              "plan",
+              "planExists"
+            ],
+            "type": "object"
           },
           "MalformedEntry": {
             "description": "One structurally-broken construct a [`PlanAdapter::parse`] call\nskipped (s18 `loud-plan-import-diagnostics` spec's \"Every malformed\nplan-import construct is named by path and reason\"): a NAMED entry\ncarrying the construct's relative path and a reason drawn from a\nfixed, per-adapter reason vocabulary — never an anonymous increment\nto a bare count with no way to identify WHICH construct failed or\nWHY. `hint` carries an additional actionable hint for a specific\nnear-miss signature — `None` for every ordinary malformed entry.",
@@ -29050,6 +29392,13 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "leftToExternalPlans": {
+                "description": "The briefs of `.canon/changes` this pass did not read as changes (0.69): the `Source:` line of each points at an external\nplan. Named on every pass, one that skipped the unchanged source too; absent when there is none.",
+                "items": {
+                  "$ref": "#/schemas/LeftBrief"
+                },
+                "type": "array"
+              },
               "progressStore": {
                 "description": "Where the progress records go (0.30): the progress store's location; absent on a `--dry-run` or with no progress store.",
                 "type": [
@@ -29146,6 +29495,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "SubjectId": {
@@ -48957,7 +49314,7 @@
                 "description": "An approved chore the code scopes of the policy let off part of its evidence (0.38):\nhow many scenarios need nothing from it and by which `code_scopes` keys. Set by\n`canon status` for a chore entry."
               },
               "source": {
-                "description": "The external plan document the change comes from: the `Source:`\nline of the canon `brief.md`.",
+                "description": "What the `Source:` line of the canon `brief.md` says: where the change\ncomes from, the plan's path for a change from an external plan.",
                 "type": [
                   "string",
                   "null"
@@ -49377,6 +49734,65 @@
             "required": [
               "writes",
               "kept"
+            ],
+            "type": "object"
+          },
+          "ReplacedChange": {
+            "description": "One change of [`SubjectSummary::replaced_changes`].",
+            "properties": {
+              "change": {
+                "type": "string"
+              },
+              "dropCommand": {
+                "description": "For a replaced change that is neither closed nor shipped: the command that gives it up. A person decides.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replacedBy": {
+                "items": {
+                  "$ref": "#/schemas/Replacement"
+                },
+                "type": "array"
+              },
+              "replaces": {
+                "items": {
+                  "$ref": "#/schemas/Replacement"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "change"
+            ],
+            "type": "object"
+          },
+          "Replacement": {
+            "description": "A change that replaced another one, as an agent recorded it.",
+            "properties": {
+              "actor": {
+                "description": "Who put it there last, and when.",
+                "type": "string"
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "change": {
+                "$ref": "#/schemas/ChangeId",
+                "description": "The other change: under `replacedBy` the one that replaced, under `replaces` the one that was replaced."
+              },
+              "reason": {
+                "description": "Why, in the words of whoever recorded it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "change",
+              "reason",
+              "actor",
+              "at"
             ],
             "type": "object"
           },
@@ -50155,6 +50571,13 @@
                 "description": "For a `shipped` subject, what makes its gate red now (0.18 D3):\nwhat the `verifying → shipped` guard would refuse it on\n([`crate::subject::shipped_gate_gaps`], the same checks), one\nphrase per failure class: `<n> <class> (first: <subject>)`; a\n`spec_coverage.require_ci_run` violation adds its reason:\n`<n> <class>: <reason> (first: <subject>)` (0.40), and for any\nother subject whose status that policy's scope covers, it is the\nonly source. Status then names the reopen command (shipped; the\nbrief review alone when nothing else is missing) or the CI record to\nmake. Omitted when empty.",
                 "items": {
                   "type": "string"
+                },
+                "type": "array"
+              },
+              "replacedChanges": {
+                "description": "The adopted changes an agent recorded as replaced, or as replacing another (`changes link --replaced-by`). Omitted\nwhen empty.",
+                "items": {
+                  "$ref": "#/schemas/ReplacedChange"
                 },
                 "type": "array"
               },
@@ -51764,6 +52187,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -52017,6 +52451,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StatusOverride": {
@@ -52772,6 +53214,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -53048,6 +53501,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StatusOverride": {
@@ -53709,6 +54170,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -53877,6 +54349,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StatusOverride": {
@@ -54483,6 +54963,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -54922,6 +55413,14 @@
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
             "type": "string"
           },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
+            "type": "string"
+          },
           "StatusOverride": {
             "description": "A recorded waiver of the `spec_coverage.require_review` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
             "properties": {
@@ -55323,6 +55822,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -55576,6 +56086,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StatusOverride": {
@@ -58082,7 +58600,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowDoneReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           },
           {
             "batch": true,
@@ -58165,6 +58683,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -58539,6 +59068,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StepProgress": {
@@ -59852,7 +60389,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowJudgeReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           },
           {
             "batch": true,
@@ -59938,6 +60475,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -60302,6 +60850,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StepProgress": {
@@ -61490,6 +62046,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -61777,6 +62344,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "VerifyVerdict": {
@@ -62294,7 +62869,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowSkipReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           },
           {
             "batch": true,
@@ -62377,6 +62952,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -62745,6 +63331,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StepProgress": {
@@ -63278,7 +63872,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowStatusReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           }
         ],
         "summary": "Show where a change stands in its workflows: its scale judgement, each step (done, skipped, not selected, pending, reopened) with the event that settled it, and its tagged records",
@@ -63355,6 +63949,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -63487,6 +64092,17 @@
                   "string",
                   "null"
                 ]
+              },
+              "sessionOrigin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session` was known; absent is unknown."
               }
             },
             "required": [
@@ -63656,6 +64272,17 @@
                   "null"
                 ]
               },
+              "sessionOrigin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session` was known; absent is unknown."
+              },
               "successor": {
                 "description": "The newer version the change follows instead.",
                 "type": "string"
@@ -63682,6 +64309,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StepProgress": {
@@ -64334,7 +64969,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowVerifyReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           },
           {
             "batch": true,
@@ -64420,6 +65055,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -64799,6 +65445,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StepProgress": {
@@ -65424,7 +66078,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkflowWaiveReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           },
           {
             "batch": true,
@@ -65510,6 +66164,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -65882,6 +66547,14 @@
           },
           "SessionId": {
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
+            "type": "string"
+          },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
             "type": "string"
           },
           "StepProgress": {
@@ -70754,7 +71427,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkGetReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           }
         ],
         "summary": "Show one work: its state, who holds it, its draft and brief, what it waits for, its results",
@@ -70803,6 +71476,17 @@
                     "type": "null"
                   }
                 ]
+              },
+              "session_origin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/SessionOrigin"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say."
               }
             },
             "required": [
@@ -70835,6 +71519,52 @@
               "passed"
             ],
             "type": "object"
+          },
+          "AlreadyDone": {
+            "description": "Of an open work that nobody holds: whether what it is about is done. Computed from the records each time.",
+            "oneOf": [
+              {
+                "description": "Since the work was opened, other works delivered each row it owes for each item; for text, code and tests it is\nenough that the item was built since. canon closes nothing: withdraw the work, or claim it.",
+                "properties": {
+                  "answer": {
+                    "const": "yes",
+                    "type": "string"
+                  },
+                  "by": {
+                    "description": "The finished works, and the scenarios, that did it.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "by"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Not known to be done, and canon cannot look at these items.",
+                "properties": {
+                  "answer": {
+                    "const": "unknown",
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "items"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "AnswerKind": {
             "enum": [
@@ -71589,6 +72319,14 @@
             "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
             "type": "string"
           },
+          "SessionOrigin": {
+            "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+            "enum": [
+              "harness",
+              "declared"
+            ],
+            "type": "string"
+          },
           "Settled": {
             "properties": {
               "at": {
@@ -71818,6 +72556,26 @@
                 },
                 "required": [
                   "event"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "What was looked for, said after the opening (0.69): more notes of the search record.",
+                "properties": {
+                  "event": {
+                    "const": "search",
+                    "type": "string"
+                  },
+                  "search": {
+                    "items": {
+                      "$ref": "#/schemas/SearchNote"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "event",
+                  "search"
                 ],
                 "type": "object"
               },
@@ -72064,6 +72822,17 @@
                 },
                 "type": "array"
               },
+              "alreadyDone": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/AlreadyDone"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Of an open work that nobody holds: whether it is done already. Absent when nothing says so."
+              },
               "answers": {
                 "description": "What it said of other works when it was opened.",
                 "items": {
@@ -72298,8 +73067,15 @@
                 },
                 "type": "array"
               },
+              "search": {
+                "description": "The search record: what was said at the opening and added later with `works searched`.",
+                "items": {
+                  "$ref": "#/schemas/SearchNote"
+                },
+                "type": "array"
+              },
               "searchNotGiven": {
-                "description": "Of those, the ones opened without saying what there is already. None of a brought-in work.",
+                "description": "Of those, the ones opened without saying what there is already, and not said since. None of a brought-in work.",
                 "items": {
                   "type": "string"
                 },
@@ -73451,11 +74227,19 @@
             }
           },
           {
-            "help": "Only the works opened without saying what there is already for a row somebody delivers",
+            "help": "Only the works that say nothing of what there is already for a row somebody delivers",
             "name": "searchNotGiven",
             "valueType": "boolean",
             "x-canon": {
               "option": "--search-not-given"
+            }
+          },
+          {
+            "help": "Only the open works nobody holds that are done already: what they owe was built or delivered since they were opened",
+            "name": "alreadyDone",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--already-done"
             }
           },
           {
@@ -73558,7 +74342,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkListReport",
-            "schemaVersion": "1.2"
+            "schemaVersion": "1.3"
           }
         ],
         "summary": "List the works of the repository, the last opened first",
@@ -73594,6 +74378,52 @@
           ]
         ],
         "schemas": {
+          "AlreadyDone": {
+            "description": "Of an open work that nobody holds: whether what it is about is done. Computed from the records each time.",
+            "oneOf": [
+              {
+                "description": "Since the work was opened, other works delivered each row it owes for each item; for text, code and tests it is\nenough that the item was built since. canon closes nothing: withdraw the work, or claim it.",
+                "properties": {
+                  "answer": {
+                    "const": "yes",
+                    "type": "string"
+                  },
+                  "by": {
+                    "description": "The finished works, and the scenarios, that did it.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "by"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Not known to be done, and canon cannot look at these items.",
+                "properties": {
+                  "answer": {
+                    "const": "unknown",
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "items"
+                ],
+                "type": "object"
+              }
+            ]
+          },
           "Holder": {
             "description": "Who holds a work.",
             "properties": {
@@ -73634,6 +74464,10 @@
             "properties": {
               "all": {
                 "description": "Return every record from the cursor on, not one page",
+                "type": "boolean"
+              },
+              "alreadyDone": {
+                "description": "Only the open works nobody holds that are done already: what they owe was built or delivered since they were opened",
                 "type": "boolean"
               },
               "as": {
@@ -73696,7 +74530,7 @@
                 "type": "string"
               },
               "searchNotGiven": {
-                "description": "Only the works opened without saying what there is already for a row somebody delivers",
+                "description": "Only the works that say nothing of what there is already for a row somebody delivers",
                 "type": "boolean"
               },
               "unreadSeparate": {
@@ -73981,6 +74815,17 @@
                 },
                 "type": "array"
               },
+              "alreadyDone": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/AlreadyDone"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Of an open work that nobody holds: whether it is done already. Absent when nothing says so."
+              },
               "branches": {
                 "items": {
                   "type": "string"
@@ -74117,7 +74962,7 @@
                 "type": "array"
               },
               "searchNotGiven": {
-                "description": "The rows somebody delivers of which the opening does not say what there was already, as `<row>=<actor>`.",
+                "description": "The rows somebody delivers of which nothing says what there was already, as `<row>=<actor>`.",
                 "items": {
                   "type": "string"
                 },
@@ -77212,6 +78057,468 @@
     },
     {
       "arguments": {
+        "operation": "works.searched"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The work: its id, or 8 or more digits of its short number",
+            "name": "id",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
+            },
+            "help": "The closest thing there is for a row, `<row>=<place>`",
+            "name": "closest",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--closest"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
+            },
+            "help": "Where nothing was found for a row, `<row>=<place>`; goes with --words",
+            "name": "looked",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--looked"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$"
+            },
+            "help": "The words used where nothing was found for a row, `<row>=<words>`",
+            "name": "words",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--words"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "A repeat of this call with the same key records nothing new and gives the same answer",
+            "name": "idempotencyKey",
+            "x-canon": {
+              "option": "--idempotency-key"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_DESCRIPTION_REQUIRED",
+          "WORK_NOT_FOUND",
+          "WORK_RECORD_CONFLICT",
+          "WORK_STATE_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "closest": [
+              "code=src/session.rs"
+            ],
+            "id": "5ad569a6",
+            "session": "s-1"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "item",
+        "operation": "works.searched",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorkSearchedReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchWorkSearchedReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Add what was looked for to the search record of an open work",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works.searched",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "works.searched",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "closest": [
+                "code=src/session.rs"
+              ],
+              "id": "5ad569a6",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "closest": [
+                "code=src/session.rs"
+              ],
+              "id": "5ad569a6"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkEventReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchWorkSearchedReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "closest": {
+                "description": "The closest thing there is for a row, `<row>=<place>`",
+                "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "description": "The work: its id, or 8 or more digits of its short number",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "description": "A repeat of this call with the same key records nothing new and gives the same answer",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
+              "looked": {
+                "description": "Where nothing was found for a row, `<row>=<place>`; goes with --words",
+                "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "words": {
+                "description": "The words used where nothing was found for a row, `<row>=<words>`",
+                "items": {
+                  "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "WorkEventReport": {
+            "description": "The report of an event that says something about a work and gives back nothing more.",
+            "properties": {
+              "event": {
+                "description": "The event that was recorded.",
+                "type": "string"
+              },
+              "hold": {
+                "description": "Of a hand-over: the number the next hold has.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              }
+            },
+            "required": [
+              "id",
+              "event",
+              "state"
+            ],
+            "type": "object"
+          },
+          "WorkSearchedReport": {
+            "description": "The report of an event that says something about a work and gives back nothing more.",
+            "properties": {
+              "event": {
+                "description": "The event that was recorded.",
+                "type": "string"
+              },
+              "hold": {
+                "description": "Of a hand-over: the number the next hold has.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "event",
+              "state"
+            ],
+            "title": "WorkEventReport",
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "works.settle"
       },
       "data": {
@@ -79242,7 +80549,7 @@
             "effect": "write",
             "on": "item",
             "operation": "changes.link",
-            "summary": "Put a pull request, branch or commit URL on a change; adding it again updates it"
+            "summary": "Put a pull request, branch or commit URL on a change, or say which change replaced it; adding it again updates it"
           },
           {
             "effect": "read",
@@ -80120,6 +81427,12 @@
           {
             "effect": "write",
             "on": "item",
+            "operation": "works.searched",
+            "summary": "Add what was looked for to the search record of an open work"
+          },
+          {
+            "effect": "write",
+            "on": "item",
             "operation": "works.settle",
             "summary": "End a question, a wait or a block"
           },
@@ -80345,7 +81658,7 @@
           {
             "code": "BRIEF_APPROVAL_STALE",
             "fix": "Read the changed sections in the refusal or `canon briefs get <change>`, then restore their text, or have the human review the brief and run `canon briefs approve` again.",
-            "meaning": "an approved brief was edited after its approval; a refusal when the scope a person approved changed (User flow, Out of scope or the kind of the brief), or when the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; after any other edit the approval holds, and this is a warning: the command goes on and the record it writes names the changed sections; an edit of Materials or the title is neither; under advisory mode the refusal is a warning too",
+            "meaning": "an approved brief was edited after its approval and the approval is void: the scope a person approved changed (User flow, Out of scope or the kind of the brief), or the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; any other edit leaves the approval standing (the warning BRIEF_APPROVAL_CARRIED), and an edit of Materials or the title is none; under advisory mode the refusal is a warning with this code",
             "refused": true,
             "retryable": false
           },
@@ -80472,13 +81785,18 @@
           },
           {
             "code": "CHANGE_CONFLICT",
-            "fix": "Read the reason: a shipped change is not closed (write a new change that removes the behavior), a closed change is reopened by a human with `canon changes reopen` (a dropped one is replaced by a new change), and only a deferred change reopens.",
-            "meaning": "the change's state does not allow the call: it already shipped, it is already deferred or dropped, it was dropped (final), or it is not deferred; nothing was written (the reason, `SHIPPED`, `CLOSED`, `DROPPED` or `NOT_DEFERRED`, names which)",
+            "fix": "Read the reason: a shipped change is not closed (write a new change that removes the behavior), a closed change is reopened by a human with `canon changes reopen` (a dropped one is replaced by a new change), only a deferred change reopens, and a replacement names another change that this one did not replace.",
+            "meaning": "the change's state does not allow the call: it already shipped, it is already deferred or dropped, it was dropped (final), or it is not deferred, or `changes link --replaced-by` names the change itself or one it replaced; nothing was written (the reason, `SHIPPED`, `CLOSED`, `DROPPED`, `NOT_DEFERRED`, `SELF_REPLACE` or `CYCLE`, names which)",
             "reasons": [
               {
                 "fix": "Leave the closed change alone; a human reopens a deferred change with `canon changes reopen`, and a dropped change is replaced by a new change (`canon changes create`, naming the dropped one in its `Source:`).",
                 "meaning": "the change is already deferred or dropped: a repeat of the same decision is `unchanged`, any other `changes defer`, `changes drop`, `briefs approve` or `scenarios create --flow --change` is refused and nothing is written",
                 "reason": "CLOSED"
+              },
+              {
+                "fix": "Name a change this one did not replace, or take the wrong record off with `canon changes unlink <change> --replaced-by <change>`.",
+                "meaning": "the change named by `changes link --replaced-by` was itself replaced by this one, directly or through others; nothing was written",
+                "reason": "CYCLE"
               },
               {
                 "fix": "Write a new change with `canon changes create` and name the dropped change in its `Source:`.",
@@ -80489,6 +81807,11 @@
                 "fix": "Reopen only a change `canon query --kind change_state --status deferred` lists.",
                 "meaning": "`canon changes reopen` was asked for a change that is not deferred (it was never closed, or it was reopened already)",
                 "reason": "NOT_DEFERRED"
+              },
+              {
+                "fix": "Name the change that replaced it.",
+                "meaning": "`changes link --replaced-by` named the change itself; nothing was written",
+                "reason": "SELF_REPLACE"
               },
               {
                 "fix": "Write a new change that removes the behavior (`canon changes create`, naming this change in its `Source:`); a shipped change is not closed. On a shallow clone, fetch the full history (`git fetch --unshallow`) and run the command again.",
@@ -83468,14 +84791,19 @@
             "meaning": "a change was adopted into a building, verifying or shipped subject while its brief is not approved; the subject's existing scenarios keep accepting evidence, but scenarios tagged for the change wait for the approval"
           },
           {
+            "code": "BRIEF_APPROVAL_CARRIED",
+            "fix": "Nothing has to be done. Run `canon briefs approve` again to bind the approval to the text as it is now, or restore the text.",
+            "meaning": "an approved brief was edited after its approval and the approval holds: the command goes on, the message names the changed sections and the record it writes keeps them; an edit of Materials or the title is none of this"
+          },
+          {
             "code": "BRIEF_APPROVAL_REQUIRED",
             "fix": "Have the human answer the brief with `canon briefs approve`; the evidence stands and names the missing approval.",
             "meaning": "an attestation was refused because the subject's brief has no human approval; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
           },
           {
             "code": "BRIEF_APPROVAL_STALE",
-            "fix": "Nothing has to be done. Run `canon briefs approve` again to bind the approval to the text as it is now, or restore the text.",
-            "meaning": "an approved brief was edited after its approval; a refusal when the scope a person approved changed (User flow, Out of scope or the kind of the brief), or when the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; after any other edit the approval holds, and this is a warning: the command goes on and the record it writes names the changed sections; an edit of Materials or the title is neither; under advisory mode the refusal is a warning too"
+            "fix": "Read the changed sections in the warning or `canon briefs get <change>`, then restore their text, or have the human review the brief and run `canon briefs approve` again.",
+            "meaning": "an approved brief was edited after its approval and the approval is void: the scope a person approved changed (User flow, Out of scope or the kind of the brief), or the brief was marked, after a delegated approval, as touching a risk the delegation keeps for a person; any other edit leaves the approval standing (the warning BRIEF_APPROVAL_CARRIED), and an edit of Materials or the title is none; under advisory mode the refusal is a warning with this code"
           },
           {
             "code": "BRIEF_APPROVED_OVER_REVIEW",
@@ -83949,8 +85277,8 @@
           },
           {
             "code": "WORK_SEARCH_NOT_GIVEN",
-            "fix": "Nothing has to be done. An opening says it with `--closest`, or `--looked` with `--words`; an open work takes no search record, so to have one, withdraw the work (`canon works withdraw <id> --reason <why>`) and open it again with it.",
-            "meaning": "`works open` recorded a work that does not say what there is already for a row somebody delivers; only a fix opens so. The message names the rows, and the works of other repositories with the same words. The work is opened"
+            "fix": "Nothing has to be done. To say it, run `canon works searched <id>` with `--closest <row>=<place>`, or `--looked <row>=<place>` and `--words <row>='<words>'`.",
+            "meaning": "nothing says what there is already for a row somebody delivers: `works open` of a fix said nothing of it, or `works searched` left a row without. The message names the rows, and after an opening the works of other repositories with the same words. The call is recorded"
           },
           {
             "code": "WORK_TAKEN_OVER",

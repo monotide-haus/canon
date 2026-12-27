@@ -448,7 +448,7 @@ canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-
 ```
 ```text
 # List the works of the repository, the last opened first
-usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--search-not-given] [--milestone <MILESTONE_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--search-not-given] [--already-done] [--milestone <MILESTONE_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon works list --work-state open --json
@@ -487,6 +487,13 @@ usage: canon works search [<WORD>]* (--item <ITEM_ID>) [--limit <LIMIT>]
 ```
 ```bash
 canon works search login --json
+```
+```text
+# Add what was looked for to the search record of an open work
+usage: canon works searched <ID> --actor <ACTOR_ID> [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works searched 5ad569a6 --closest code=src/session.rs --actor ada --session s-1 --json
 ```
 ```text
 # End a question, a wait or a block

@@ -76,8 +76,8 @@ usage: canon changes get <ID> [--rev <REV>]
 canon changes get add-login --json
 ```
 ```text
-# Put a pull request, branch or commit URL on a change; adding it again updates it
-usage: canon changes link <ID> --url <URL> --actor <ACTOR_ID> [--session <SESSION_ID>]
+# Put a pull request, branch or commit URL on a change, or say which change replaced it; adding it again updates it
+usage: canon changes link <ID> --actor <ACTOR_ID> (--url <URL> | --replaced-by <CHANGE_ID>) [--reason <TEXT> (with --replaced-by)] [--session <SESSION_ID>]
 ```
 ```bash
 canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json
@@ -91,7 +91,7 @@ canon changes list --json
 ```
 ```text
 # Take a link off a change
-usage: canon changes unlink <ID> --url <URL> --actor <ACTOR_ID> [--session <SESSION_ID>]
+usage: canon changes unlink <ID> --actor <ACTOR_ID> (--url <URL> | --replaced-by <CHANGE_ID>) [--session <SESSION_ID>]
 ```
 ```bash
 canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json
@@ -478,7 +478,7 @@ canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-
 ```
 ```text
 # List the works of the repository, the last opened first
-usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--search-not-given] [--milestone <MILESTONE_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--search-not-given] [--already-done] [--milestone <MILESTONE_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon works list --work-state open --json
@@ -517,6 +517,13 @@ usage: canon works search [<WORD>]* (--item <ITEM_ID>) [--limit <LIMIT>]
 ```
 ```bash
 canon works search login --json
+```
+```text
+# Add what was looked for to the search record of an open work
+usage: canon works searched <ID> --actor <ACTOR_ID> [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works searched 5ad569a6 --closest code=src/session.rs --actor ada --session s-1 --json
 ```
 ```text
 # End a question, a wait or a block
