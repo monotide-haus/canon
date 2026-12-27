@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-0651",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f9-7229-bbf9-02fa10dbe279"
+  },
+  "at": "2026-12-27T14:05:55.131618087Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "1994f5c525cbcda618d22e2fd4b9f1e1c369071f",
+  "digest": "sha256:1dfccd5771a934c8e09e708c49f39f20210fdfb72abc2f70fa9fd3c695de0a90",
+  "kind": "review",
+  "pin": "d193c933eae7817756de073748cae75a3193fad4",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server_host_38_a_fetch_that_fails_says_so_and_a_name_the_settings_lack_stays_unknown",
+          "junit:server_host_38_a_named_repository_the_host_has_nothing_of_is_unknown_and_imported_as_before",
+          "junit:server_host_38_what_a_failed_fetch_says_to_the_log_names_the_cause"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "457a05c7ebd213a53d4a1c39d224a0866aedb2039a9dc48d633206d25ac1adda",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "d193c933eae7817756de073748cae75a3193fad4"
+  },
+  "review_id": "01MAVX4ZHVQ72MGVNBMC77D5N7",
+  "reviewer": "scenario-reviewer-0651",
+  "reviewer_harness": "omp",
+  "scenario_id": "server.host.38",
+  "schema": 3,
+  "worktree_dirty": false
+}
