@@ -1882,7 +1882,7 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
                 crate::warn_err!("TASK_PROOF_IS_CANON_COMMAND", "{warning}");
             }
             refresh_task_status(&repo, &task_id.change_id());
-            let change = crate::next::Scope::Change(task_id.change_id().as_str().to_string());
+            let change = crate::next::Scope::ChangeAlone(task_id.change_id().as_str().to_string());
             crate::next::finish(
                 &repo,
                 "tasks done",
@@ -2528,6 +2528,27 @@ pub(crate) fn promote_after_stage(
     promote: bool,
     json: bool,
 ) -> StagedOutcome {
+    promote_after_stage_into(
+        GitTier::new(ledger_root),
+        command,
+        incomplete,
+        ledger_root,
+        location,
+        promote,
+        json,
+    )
+}
+
+/// [`promote_after_stage`] into `committed`, the tier over `ledger_root`.
+pub(crate) fn promote_after_stage_into(
+    committed: GitTier,
+    command: &str,
+    incomplete: &'static str,
+    ledger_root: &Path,
+    location: &str,
+    promote: bool,
+    json: bool,
+) -> StagedOutcome {
     if !promote {
         return StagedOutcome::Staged;
     }
@@ -2539,7 +2560,7 @@ pub(crate) fn promote_after_stage(
             format!("{{ {stop}"),
         );
     }
-    match try_promote(ledger_root, location) {
+    match try_promote_into(&committed, ledger_root, location) {
         Ok(target) => StagedOutcome::Promoted { target },
         Err(refusal) => {
             crate::say_raw!(json, "{}", refusal.lines);
@@ -2583,9 +2604,17 @@ pub(crate) fn try_promote(
     ledger_root: &Path,
     location: &str,
 ) -> Result<String, Box<PromoteRefusal>> {
+    try_promote_into(&GitTier::new(ledger_root), ledger_root, location)
+}
+
+pub(crate) fn try_promote_into(
+    committed: &GitTier,
+    ledger_root: &Path,
+    location: &str,
+) -> Result<String, Box<PromoteRefusal>> {
     let promoted = promote_staged(
         &GitTier::new(evidence_staging_dir(ledger_root)),
-        &GitTier::new(ledger_root),
+        committed,
         Path::new(location),
     );
     match promoted {

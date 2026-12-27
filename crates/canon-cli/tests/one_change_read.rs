@@ -10,6 +10,10 @@ use std::path::Path;
 use std::process::Command;
 
 use canon_model::evidence::RawRecord;
+use canon_model::{
+    Actor, Envelope, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, RoleId, ScenarioId,
+    TaskId,
+};
 use canon_store::git_tier::{reads_under, FileStamp, GitTier};
 use canon_store::tier::{RawWrite, Tier as _};
 use clap::Parser as _;
@@ -105,7 +109,9 @@ fn repo() -> TempDir {
 
 fn settle(repo: &Path) {
     let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
-    for file in records::files_below(&repo.join(".canon/ledger")) {
+    let records =
+        [".canon/ledger", ".canon/archive"].map(|dir| records::files_below(&repo.join(dir)));
+    for file in records.into_iter().flatten() {
         std::fs::File::options()
             .write(true)
             .open(file)
@@ -186,28 +192,20 @@ fn flipping_a_task_counts_its_archived_evidence_and_opens_no_other_subjects_reco
     let r = dir.path();
     let tasks = r.join(".canon/changes/cart-save/tasks.md");
     std::fs::write(&tasks, "- [ ] 1 Do it\n").unwrap();
-    // no brief, so none waits for an approval
-    for change in [SAVE, PAY] {
-        std::fs::remove_file(r.join(format!(".canon/changes/{change}/brief.md"))).unwrap();
-    }
     // the second attestation supersedes the first, which the archive then holds
-    for proof in ["first run", "second run"] {
-        canon(
-            r,
-            &[
-                "evidence",
-                "add",
-                "--task",
-                "cart-save#1",
-                "--class",
-                "test-run",
-                "--ref",
-                proof,
-                "--role",
-                "implementer",
-                "--promote",
-            ],
+    for hour in [1, 2] {
+        let at = format!("2020-01-01T0{hour}:00:00Z").parse().unwrap();
+        let actor = Actor::new("dev-2", RoleId::parse("implementer").unwrap());
+        let record = EvidenceRecord::new(
+            Envelope::current(RecordKind::Evidence, at, actor),
+            Some(TaskId::parse("cart-save#1").unwrap()),
+            None,
+            None,
+            EvidenceVerdict::Faithful,
         );
+        GitTier::new(r.join(".canon/ledger"))
+            .write(&record)
+            .unwrap();
     }
     assert!(!records::files_below(&r.join(".canon/archive/kind=evidence")).is_empty());
     settle(r);
@@ -220,9 +218,332 @@ fn flipping_a_task_counts_its_archived_evidence_and_opens_no_other_subjects_reco
     );
     let flipped = std::fs::read_to_string(&tasks).unwrap();
     assert!(
-        flipped.contains("2 evidence records (2 faithful); latest: second run"),
+        flipped.contains("2 evidence records (2 faithful)"),
         "{flipped}"
     );
+}
+
+/// [`with_another_subject`], with one scenario in each subject's feature, indexed.
+fn with_scenarios() -> TempDir {
+    let dir = with_another_subject();
+    let r = dir.path();
+    // two areas, so that each subject's reviews have a folder of their own
+    for (feature, subject) in [("world.cart", "shop"), ("levy.vat", "tax")] {
+        canon(
+            r,
+            &["features", "create", "--id", feature, "--title", feature],
+        );
+        let scenario = format!("{feature}.01");
+        canon(
+            r,
+            &[
+                "scenarios",
+                "create",
+                "--id",
+                &scenario,
+                "--title",
+                "It is kept",
+                "--subject",
+                subject,
+                "--case",
+                "happy",
+            ],
+        );
+    }
+    canon(r, &["inventory", "sync"]);
+    settle(r);
+    dir
+}
+
+/// A review of one scenario is written from the records of the subject that owns it.
+#[test]
+fn reviewing_a_scenario_opens_no_other_subjects_record() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    let review = [
+        "reviews",
+        "scenario",
+        "world.cart.01",
+        "--project",
+        "root",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+        "--role",
+        "reviewer",
+        "--original-spec-ref",
+        "cart.feature",
+    ];
+    let tax_review = [
+        "reviews",
+        "scenario",
+        "levy.vat.01",
+        "--project",
+        "root",
+        "--actor",
+        "rev-2",
+        "--session",
+        "s-rev-2",
+        "--role",
+        "reviewer",
+        "--original-spec-ref",
+        "vat.feature",
+    ];
+    canon(r, &tax_review);
+    settle(r);
+    canon(r, &["changes", "get", SAVE]);
+
+    here(r, &review);
+    for others in ["kind=finding/change=cart-tax", "kind=review/area=levy"] {
+        let folder = r.join(".canon/ledger").join(others);
+        assert!(!records::files_below(&folder).is_empty(), "{others}");
+        assert_eq!(reads_under(&folder).files, 0, "{others}");
+    }
+    assert!(!records::files_below(&r.join(".canon/ledger/kind=review/area=world")).is_empty());
+}
+
+/// A review of a chore change is written from the records of the change's subjects.
+#[test]
+fn reviewing_a_change_opens_no_other_subjects_record() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    let brief = ".canon/changes/cart-save/brief.md";
+    std::fs::write(
+        r.join(brief),
+        "---\nkind: chore\n---\n\n# Bump the client\n",
+    )
+    .unwrap();
+    note(r, TAX, "2");
+    settle(r);
+    canon(r, &["changes", "get", SAVE]);
+
+    here(
+        r,
+        &[
+            "reviews",
+            "change",
+            SAVE,
+            "--project",
+            "root",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+            "--role",
+            "reviewer",
+            "--original-spec-ref",
+            brief,
+        ],
+    );
+    assert_eq!(
+        reads_under(&r.join(".canon/ledger/kind=finding/change=cart-tax")).files,
+        0
+    );
+    assert!(records::files_below(&r.join(".canon/ledger/kind=review"))
+        .iter()
+        .any(|file| std::fs::read_to_string(file).unwrap().contains(SAVE)));
+}
+
+/// Two records of `scenario` from January and February 2020, the first superseded by the second and so archived.
+fn attested_long_ago(repo: &Path, scenario: &str) {
+    for month in [1, 2] {
+        let at = format!("2020-0{month}-01T00:00:00Z").parse().unwrap();
+        let actor = Actor::new("dev-2", RoleId::parse("implementer").unwrap());
+        let record = EvidenceRecord::new(
+            Envelope::current(RecordKind::Evidence, at, actor),
+            None,
+            Some(ScenarioId::parse(scenario).unwrap()),
+            None,
+            EvidenceVerdict::Faithful,
+        )
+        .with_project_id(ProjectId::parse("root").unwrap());
+        GitTier::new(repo.join(".canon/ledger"))
+            .write(&record)
+            .unwrap();
+    }
+}
+
+/// Whether a scenario was attested before its subject first had a change is told by the index: the steps after a write
+/// open no archived evidence file and no archived subject or change record a second time.
+#[test]
+fn the_steps_after_a_write_open_no_archived_record_again() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    attested_long_ago(r, "world.cart.01");
+    settle(r);
+    note(r, SAVE, "2");
+    let archive = r.join(".canon/archive");
+    assert!(!records::files_below(&archive.join("kind=evidence")).is_empty());
+
+    let before = reads_under(&archive).files;
+    let line = [
+        "findings",
+        "create",
+        "--change",
+        SAVE,
+        "--round",
+        "1",
+        "--seq",
+        "3",
+        "--severity",
+        "note",
+        "--summary",
+        "a note",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+        "--promote",
+    ];
+    here(r, &line);
+    assert_eq!(reads_under(&archive).files, before);
+}
+
+/// Evidence of a scenario is added from the records of the subject that owns it: no evidence file that holds only another
+/// subject's lines is opened, neither to number the new record nor to archive what it supersedes.
+#[test]
+fn adding_evidence_opens_no_other_subjects_evidence_file() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    for change in [SAVE, PAY, TAX] {
+        std::fs::remove_file(r.join(format!(".canon/changes/{change}/brief.md"))).unwrap();
+    }
+    // the other subject's scenario, in months no other record stands in
+    attested_long_ago(r, "levy.vat.01");
+    let others = [
+        r.join(".canon/archive/kind=evidence/month=2020-01"),
+        r.join(".canon/ledger/kind=evidence/month=2020-02"),
+    ];
+    for folder in &others {
+        assert!(!records::files_below(folder).is_empty(), "{folder:?}");
+    }
+    let add = |proof: &'static str| {
+        [
+            "evidence",
+            "add",
+            "--scenario",
+            "world.cart.01",
+            "--project",
+            "root",
+            "--class",
+            "test-run",
+            "--ref",
+            proof,
+            "--actor",
+            "dev-1",
+            "--role",
+            "implementer",
+            "--promote",
+        ]
+    };
+    // an earlier write indexed the records
+    settle(r);
+    canon(r, &add("first run"));
+
+    let before = others.clone().map(|folder| reads_under(&folder).files);
+    here(r, &add("second run"));
+    assert_eq!(others.map(|folder| reads_under(&folder).files), before);
+    let written = records::files_below(&r.join(".canon/ledger/kind=evidence"))
+        .iter()
+        .any(|file| {
+            std::fs::read_to_string(file)
+                .unwrap()
+                .contains("second run")
+        });
+    assert!(written);
+}
+
+/// A batch from a report is judged from the records of the subjects that own the scenarios it names. Every evidenced
+/// scenario it does not name is still listed, so the evidence itself is read; no other subject's review or finding is.
+#[test]
+fn adding_a_report_opens_no_other_subjects_review_or_finding() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    for change in [SAVE, PAY, TAX] {
+        std::fs::remove_file(r.join(format!(".canon/changes/{change}/brief.md"))).unwrap();
+    }
+    attested_long_ago(r, "levy.vat.01");
+    canon(
+        r,
+        &[
+            "reviews",
+            "scenario",
+            "levy.vat.01",
+            "--project",
+            "root",
+            "--actor",
+            "rev-2",
+            "--session",
+            "s-rev-2",
+            "--role",
+            "reviewer",
+            "--original-spec-ref",
+            "vat.feature",
+        ],
+    );
+    std::fs::write(
+        r.join("junit.xml"),
+        r#"<testsuite><testcase classname="cart" name="world.cart.01 keeps it"/></testsuite>"#,
+    )
+    .unwrap();
+    settle(r);
+    // an earlier write indexed the records
+    canon(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "world.cart.01",
+            "--project",
+            "root",
+            "--class",
+            "test-run",
+            "--ref",
+            "first run",
+            "--role",
+            "implementer",
+            "--promote",
+        ],
+    );
+
+    let others = [
+        r.join(".canon/ledger/kind=finding/change=cart-tax"),
+        r.join(".canon/ledger/kind=review/area=levy"),
+        r.join(".canon/archive/kind=evidence/month=2020-01"),
+    ];
+    for folder in &others {
+        assert!(!records::files_below(folder).is_empty(), "{folder:?}");
+    }
+    // in this process a relative path would be resolved against the test's own directory
+    let junit = format!("junit:{}", r.join("junit.xml").display());
+    let before = others.clone().map(|folder| reads_under(&folder).files);
+    here(
+        r,
+        &[
+            "evidence",
+            "add-all",
+            "--project",
+            "root",
+            "--report",
+            &junit,
+            "--actor",
+            "dev-1",
+            "--role",
+            "implementer",
+            "--promote",
+        ],
+    );
+    assert_eq!(others.map(|folder| reads_under(&folder).files), before);
+    let written = records::files_below(&r.join(".canon/ledger/kind=evidence"))
+        .iter()
+        .any(|file| {
+            std::fs::read_to_string(file)
+                .unwrap()
+                .contains("world.cart.01")
+        });
+    assert!(written);
 }
 
 /// What `briefs get` and `briefs check` open whatever the change, and [`reads_under`] does not count: the policy,
@@ -536,6 +857,8 @@ fn next_steps_from_the_subjects_records_are_those_from_every_record() {
     let tagged = written.replace("@subject:shop", "@subject:shop @flow:cart-save.F1");
     std::fs::write(&spec, tagged).unwrap();
     canon(r, &["inventory", "sync"]);
+    // attested before the subject had a change, by records of which one is archived
+    attested_long_ago(r, "world.cart.01");
     settle(r);
 
     let steps = |change: &str, scope: fn(String) -> Scope| {
@@ -543,11 +866,18 @@ fn next_steps_from_the_subjects_records_are_those_from_every_record() {
         let report = resolve_for_next(r, &scope);
         format!("{:?}", scoped(&report, &scope))
     };
+    // the steps after a write about a scenario, from its subject's records and from every record
+    let of_scenario = |read_as: &Scope| {
+        let narrowed = Scope::Scenarios(vec!["world.cart.01".to_string()]);
+        format!("{:?}", scoped(&resolve_for_next(r, read_as), &narrowed))
+    };
     let agree = |when: &str| {
         for change in [SAVE, PAY, TAX] {
             let picked = steps(change, Scope::ChangeAlone);
             assert_eq!(picked, steps(change, Scope::Change), "{when}: {change}");
         }
+        let scenarios = Scope::Scenarios(vec!["world.cart.01".to_string()]);
+        assert_eq!(of_scenario(&scenarios), of_scenario(&Scope::Repo), "{when}");
     };
     agree("with briefs to write");
     // a brief that waits for its answer is the subject's only step

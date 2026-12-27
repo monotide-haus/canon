@@ -43,7 +43,7 @@
 //! # One report, many records (0.18 D1)
 //! With no `--scenario`, a task's evidence binds EVERY case in the
 //! report ([`BindRequest::all_cases`]), so a faithful verdict needs all
-//! of them to pass. `evidence add-all` ([`bind_all_scenarios`]) binds the
+//! of them to pass. `evidence add-all` ([`read_batch`], [`BatchReports::bind`]) binds the
 //! report once and splits it by owner: each indexed scenario that owns
 //! a case (the rule above) gets its own record, with its own cases and
 //! a verdict from them. A case whose id is not indexed is named and
@@ -612,6 +612,7 @@ pub fn stored_line(command: &str, bound: usize, stored: usize) -> String {
 
 /// One `--report` read and parsed: where it lives, its digest, and its
 /// cases in report order.
+#[derive(Debug)]
 struct ParsedReport {
     format: ReportFormat,
     /// The path as given, for messages.
@@ -1065,7 +1066,7 @@ pub fn bind(request: &BindRequest<'_>) -> Result<Bound, BindError> {
     Ok(bound)
 }
 
-/// Inputs for [`bind_all_scenarios`].
+/// Inputs for [`read_batch`].
 #[derive(Debug)]
 pub struct BatchRequest<'a> {
     pub repo: &'a Path,
@@ -1074,9 +1075,6 @@ pub struct BatchRequest<'a> {
     /// bind to every record); the caller refuses it.
     pub scoped_artifacts: &'a [(String, PathBuf)],
     pub reports: &'a [(ReportFormat, PathBuf)],
-    /// The indexed scenario ids of the spec root, the ones a record may
-    /// be written for.
-    pub indexed: &'a [&'a str],
     /// `--verdict` as given: every record claims it. `None`: each
     /// record's verdict comes from its own cases ([`derived_verdict`]).
     pub verdict: Option<EvidenceVerdict>,
@@ -1092,10 +1090,10 @@ pub struct ScenarioBinding {
     pub attachments: Vec<EvidenceAttachment>,
 }
 
-/// What [`bind_all_scenarios`] produced.
+/// What [`BatchReports::bind`] produced.
 #[derive(Debug, Default)]
 pub struct BatchBound {
-    /// In the order of [`BatchRequest::indexed`].
+    /// In the order of the indexed ids bound.
     pub scenarios: Vec<ScenarioBinding>,
     /// Every bound file, once per digest: shared by every record.
     pub files: Vec<BoundFile>,
@@ -1125,16 +1123,22 @@ pub fn derived_verdict(outcomes: impl IntoIterator<Item = ReportOutcome>) -> Evi
     verdict
 }
 
-/// `evidence add-all` (module doc): read every file once, and split the
-/// reports' cases by the indexed scenario that owns them. Refuses (and
-/// so writes nothing) when no indexed scenario owns a case, and when a
-/// claimed `faithful` verdict meets any record's failed or skipped case,
-/// naming every such case.
-pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, BindError> {
+/// The files of one `evidence add-all`, read once and not yet split by scenario: the reports say which scenarios the
+/// command has to know of.
+#[derive(Debug)]
+pub struct BatchReports<'a> {
+    repo: PathBuf,
+    scoped: Vec<(&'a str, EvidenceAttachment, BoundFile)>,
+    reports: Vec<ParsedReport>,
+    verdict: Option<EvidenceVerdict>,
+    max_bytes: u64,
+}
+
+/// `evidence add-all` (module doc): read every file once.
+pub fn read_batch<'a>(request: &BatchRequest<'a>) -> Result<BatchReports<'a>, BindError> {
     use std::collections::BTreeMap;
 
     let repo = canonical_repo(request.repo)?;
-    let mut batch = BatchBound::default();
     let mut scoped = Vec::new();
     for (id, path) in request.scoped_artifacts {
         let (relative, file) = hash_artifact(&repo, path, request.max_bytes)?;
@@ -1162,113 +1166,144 @@ pub fn bind_all_scenarios(request: &BatchRequest<'_>) -> Result<BatchBound, Bind
         }
     }
 
-    let mut unindexed: BTreeMap<String, String> = BTreeMap::new();
-    for report in &reports {
-        for case in &report.cases {
-            let is_owned = request.indexed.iter().any(|id| owns_scenario(case, id));
-            let ids = case_scenario_tokens(case);
-            if ids.is_empty() && !is_owned {
-                batch.without_id += 1;
-            }
-            for id in ids {
-                // an underscored id only leads, and may be the end of one with a hyphen
-                let is_indexed = |known: &&str| {
-                    *known == id || (!id.contains('.') && leads_with(id_text(case), known))
-                };
-                if !request.indexed.iter().any(is_indexed) {
-                    unindexed.entry(id).or_insert_with(|| case.name.clone());
-                }
-            }
-        }
-    }
-    batch.unindexed = unindexed.into_iter().collect();
+    Ok(BatchReports {
+        repo,
+        scoped,
+        reports,
+        verdict: request.verdict,
+        max_bytes: request.max_bytes,
+    })
+}
 
-    let mut file_cache: std::collections::HashMap<PathBuf, Option<String>> =
-        std::collections::HashMap::new();
-    let mut contradictions = Vec::new();
-    for id in request.indexed {
-        let mut attachments: Vec<EvidenceAttachment> = Vec::new();
-        for (_, attachment, _) in scoped.iter().filter(|(scope, _, _)| scope == id) {
-            push_unique(&mut attachments, attachment.clone());
-        }
-        let mut outcomes = Vec::new();
+impl BatchReports<'_> {
+    /// Whether a case of a report is for the scenario `id`.
+    pub fn names(&self, id: &str) -> bool {
+        self.reports
+            .iter()
+            .flat_map(|report| &report.cases)
+            .any(|case| owns_scenario(case, id))
+    }
+
+    /// Splits the reports' cases by the scenario of `indexed` that owns them: the ids a record may be written for.
+    /// Refuses (and so writes nothing) when none owns a case, and when a claimed `faithful` verdict meets any record's
+    /// failed or skipped case, naming every such case.
+    pub fn bind(self, indexed: &[&str]) -> Result<BatchBound, BindError> {
+        use std::collections::BTreeMap;
+
+        let BatchReports {
+            repo,
+            scoped,
+            reports,
+            verdict: claimed,
+            max_bytes,
+        } = self;
+        let mut batch = BatchBound::default();
+        let mut unindexed: BTreeMap<String, String> = BTreeMap::new();
         for report in &reports {
-            let matched: Vec<&ReportCase> = report
-                .cases
-                .iter()
-                .filter(|c| owns_scenario(c, id))
-                .collect();
-            if request.verdict == Some(EvidenceVerdict::Faithful) {
-                if let Some(contradiction) = report.contradiction(&matched) {
-                    contradictions.push(format!("{id}: {contradiction}"));
+            for case in &report.cases {
+                let is_owned = indexed.iter().any(|id| owns_scenario(case, id));
+                let ids = case_scenario_tokens(case);
+                if ids.is_empty() && !is_owned {
+                    batch.without_id += 1;
+                }
+                for id in ids {
+                    // an underscored id only leads, and may be the end of one with a hyphen
+                    let is_indexed = |known: &&str| {
+                        *known == id || (!id.contains('.') && leads_with(id_text(case), known))
+                    };
+                    if !indexed.iter().any(is_indexed) {
+                        unindexed.entry(id).or_insert_with(|| case.name.clone());
+                    }
                 }
             }
-            outcomes.extend(matched.iter().map(|c| c.outcome));
-            attachments.extend(
-                matched
+        }
+        batch.unindexed = unindexed.into_iter().collect();
+
+        let mut file_cache: std::collections::HashMap<PathBuf, Option<String>> =
+            std::collections::HashMap::new();
+        let mut contradictions = Vec::new();
+        for id in indexed {
+            let mut attachments: Vec<EvidenceAttachment> = Vec::new();
+            for (_, attachment, _) in scoped.iter().filter(|(scope, _, _)| scope == id) {
+                push_unique(&mut attachments, attachment.clone());
+            }
+            let mut outcomes = Vec::new();
+            for report in &reports {
+                let matched: Vec<&ReportCase> = report
+                    .cases
                     .iter()
-                    .map(|case| report.attachment(case, &repo, None, Some(id), &mut file_cache)),
-            );
-            for file in
-                bind_case_files(report, &repo, &matched, request.max_bytes, &mut attachments)?
-            {
-                add_unique_file(&mut batch.files, file);
+                    .filter(|c| owns_scenario(c, id))
+                    .collect();
+                if claimed == Some(EvidenceVerdict::Faithful) {
+                    if let Some(contradiction) = report.contradiction(&matched) {
+                        contradictions.push(format!("{id}: {contradiction}"));
+                    }
+                }
+                outcomes.extend(matched.iter().map(|c| c.outcome));
+                attachments.extend(
+                    matched.iter().map(|case| {
+                        report.attachment(case, &repo, None, Some(id), &mut file_cache)
+                    }),
+                );
+                for file in bind_case_files(report, &repo, &matched, max_bytes, &mut attachments)? {
+                    add_unique_file(&mut batch.files, file);
+                }
+            }
+            if outcomes.is_empty() {
+                continue;
+            }
+            let verdict = claimed.unwrap_or_else(|| derived_verdict(outcomes));
+            batch.scenarios.push(ScenarioBinding {
+                scenario_id: id.to_string(),
+                verdict,
+                attachments,
+            });
+        }
+        if !contradictions.is_empty() {
+            return Err(BindError::Contradiction(format!(
+                "{}; {FAITHFUL_NEEDS_PASSES}, so no record of the batch is written (drop --verification to record each scenario's own verification)",
+                contradictions.join("; ")
+            )));
+        }
+        if batch.scenarios.is_empty() {
+            let cases: usize = reports.iter().map(|r| r.cases.len()).sum();
+            let named = if batch.unindexed.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " (not indexed: {})",
+                    batch
+                        .unindexed
+                        .iter()
+                        .map(|(id, _)| id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            };
+            return Err(BindError::usage(
+                format!("no case among the report's {cases} case(s) belongs to an indexed scenario{named}; start each test name with its scenario id or tag it, and index the scenarios (`canon inventory sync`)"),
+                "name each test after its scenario id (or tag it with the id), run `canon inventory sync`, then retry",
+            )
+            .on("--report"));
+        }
+        for (scope, attachment, _) in &scoped {
+            if !batch.scenarios.iter().any(|s| s.scenario_id == *scope) {
+                return Err(BindError::usage(
+                    format!("--artifact `{scope}={}` names a scenario with no record in this batch; the batch writes a record only for an indexed scenario of --project that owns a case in the report", attachment.path),
+                    "check the scenario id, index the scenario (`canon inventory sync`) and name its test after the id so the report carries a case for it, or drop the scoped --artifact",
+                )
+                .on("--artifact"));
             }
         }
-        if outcomes.is_empty() {
-            continue;
+        for (_, _, file) in scoped {
+            add_unique_file(&mut batch.files, file);
         }
-        let verdict = request.verdict.unwrap_or_else(|| derived_verdict(outcomes));
-        batch.scenarios.push(ScenarioBinding {
-            scenario_id: id.to_string(),
-            verdict,
-            attachments,
-        });
-    }
-    if !contradictions.is_empty() {
-        return Err(BindError::Contradiction(format!(
-            "{}; {FAITHFUL_NEEDS_PASSES}, so no record of the batch is written (drop --verification to record each scenario's own verification)",
-            contradictions.join("; ")
-        )));
-    }
-    if batch.scenarios.is_empty() {
-        let cases: usize = reports.iter().map(|r| r.cases.len()).sum();
-        let named = if batch.unindexed.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " (not indexed: {})",
-                batch
-                    .unindexed
-                    .iter()
-                    .map(|(id, _)| id.as_str())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )
-        };
-        return Err(BindError::usage(
-            format!("no case among the report's {cases} case(s) belongs to an indexed scenario{named}; start each test name with its scenario id or tag it, and index the scenarios (`canon inventory sync`)"),
-            "name each test after its scenario id (or tag it with the id), run `canon inventory sync`, then retry",
-        )
-        .on("--report"));
-    }
-    for (scope, attachment, _) in &scoped {
-        if !batch.scenarios.iter().any(|s| s.scenario_id == *scope) {
-            return Err(BindError::usage(
-                format!("--artifact `{scope}={}` names a scenario with no record in this batch; the batch writes a record only for an indexed scenario of --project that owns a case in the report", attachment.path),
-                "check the scenario id, index the scenario (`canon inventory sync`) and name its test after the id so the report carries a case for it, or drop the scoped --artifact",
-            )
-            .on("--artifact"));
+        for report in &reports {
+            add_unique_file(&mut batch.files, report.file());
         }
+        batch.reports = reports.iter().map(ParsedReport::count).collect();
+        Ok(batch)
     }
-    for (_, _, file) in scoped {
-        add_unique_file(&mut batch.files, file);
-    }
-    for report in &reports {
-        add_unique_file(&mut batch.files, report.file());
-    }
-    batch.reports = reports.iter().map(ParsedReport::count).collect();
-    Ok(batch)
 }
 
 /// The scenario ids `case` is for, as written (module doc): every tag
@@ -2566,6 +2601,10 @@ mod tests {
         );
     }
 
+    fn bind_all(request: &BatchRequest<'_>, indexed: &[&str]) -> Result<BatchBound, BindError> {
+        read_batch(request)?.bind(indexed)
+    }
+
     /// evidence.add.144, .145, .146: one test can prove several scenarios. Its title starts with their ids, or its tags name them;
     /// each that is indexed gets a record, and each other one is named (#426).
     #[test]
@@ -2584,14 +2623,18 @@ mod tests {
         let repo = tempfile::tempdir().unwrap();
         std::fs::write(repo.path().join("junit.xml"), junit).unwrap();
         std::fs::write(repo.path().join("cucumber.json"), cucumber).unwrap();
-        let batch = bind_all_scenarios(&BatchRequest {
-            repo: repo.path(),
-            scoped_artifacts: &[],
-            reports: &[
-                (ReportFormat::Junit, repo.path().join("junit.xml")),
-                (ReportFormat::Cucumber, repo.path().join("cucumber.json")),
-            ],
-            indexed: &[
+        let batch = bind_all(
+            &BatchRequest {
+                repo: repo.path(),
+                scoped_artifacts: &[],
+                reports: &[
+                    (ReportFormat::Junit, repo.path().join("junit.xml")),
+                    (ReportFormat::Cucumber, repo.path().join("cucumber.json")),
+                ],
+                verdict: None,
+                max_bytes: 1024 * 1024,
+            },
+            &[
                 "cart.add.01",
                 "cart.add.02",
                 "cart.add.03",
@@ -2604,9 +2647,7 @@ mod tests {
                 "cart.add.11",
                 "cart.gift-wrap.01",
             ],
-            verdict: None,
-            max_bytes: 1024 * 1024,
-        })
+        )
         .unwrap();
 
         let recorded: Vec<(&str, EvidenceVerdict)> = batch
@@ -3152,16 +3193,16 @@ mod tests {
             repo: repo.path(),
             scoped_artifacts: &artifacts,
             reports: &reports,
-            indexed: &[
-                "shop.cart.01",
-                "shop.cart.02",
-                "shop.cart.03",
-                "shop.cart.04",
-            ],
             verdict: None,
             max_bytes: 1024 * 1024,
         };
-        let batch = bind_all_scenarios(&request).unwrap();
+        let indexed = [
+            "shop.cart.01",
+            "shop.cart.02",
+            "shop.cart.03",
+            "shop.cart.04",
+        ];
+        let batch = bind_all(&request, &indexed).unwrap();
         let summary: Vec<(&str, EvidenceVerdict, Vec<Option<&str>>)> = batch
             .scenarios
             .iter()
@@ -3209,20 +3250,19 @@ mod tests {
         );
         assert_eq!(batch.without_id, 1);
 
-        let faithful = bind_all_scenarios(&BatchRequest {
-            verdict: Some(EvidenceVerdict::Faithful),
-            ..request
-        })
+        let faithful = bind_all(
+            &BatchRequest {
+                verdict: Some(EvidenceVerdict::Faithful),
+                ..request
+            },
+            &indexed,
+        )
         .unwrap_err();
         assert!(
             matches!(&faithful, BindError::Contradiction(m) if m.contains("shop.cart.02") && m.contains("`shop.cart.02 refuses`") && m.contains("shop.cart.03")),
             "{faithful:?}"
         );
-        let nobody = bind_all_scenarios(&BatchRequest {
-            indexed: &["shop.cart.05"],
-            ..request
-        })
-        .unwrap_err();
+        let nobody = bind_all(&request, &["shop.cart.05"]).unwrap_err();
         assert!(
             matches!(&nobody, BindError::Usage { message: m, .. } if ["shop.cart.01", "shop.cart.02", "shop.cart.09", "shop_cart_03"].iter().all(|id| m.contains(id))),
             "{nobody:?}"

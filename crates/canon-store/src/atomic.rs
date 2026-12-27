@@ -102,11 +102,13 @@ pub fn write_atomic_all(files: &[(&Path, &[u8])]) -> Vec<io::Result<()>> {
             .collect()
     });
     #[cfg(debug_assertions)]
-    steps
+    for step in steps
         .into_inner()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .into_iter()
-        .for_each(trace::record);
+    {
+        #[cfg(debug_assertions)]
+        trace::record(step);
+    }
     written.sort_unstable_by_key(|(at, _)| *at);
     let failed: HashMap<&Path, io::Error> = chains
         .values()
@@ -408,7 +410,11 @@ mod tests {
         let events = trace::take();
         let (last, rest) = events.split_last().unwrap();
         assert_eq!(last, &trace::Event::DirSync(dir.path().to_path_buf()));
-        assert_eq!(rest.len(), 6, "a sync and a rename for each file, and no other directory sync: {events:?}");
+        assert_eq!(
+            rest.len(),
+            6,
+            "a sync and a rename for each file, and no other directory sync: {events:?}"
+        );
         for path in &paths {
             let renamed = rest
                 .iter()

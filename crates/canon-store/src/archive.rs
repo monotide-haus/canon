@@ -428,9 +428,17 @@ impl GitTier {
         let Some(archive) = self.archive_root() else {
             return Ok(());
         };
-        let read = self.ledger_evidence()?;
-        let moving = read.superseded_files();
-        report.files = read.files.len();
+        let read;
+        let (files, moving) = if let Some(told) = self.superseded_by_outline()? {
+            told
+        } else {
+            read = self.ledger_evidence()?;
+            (
+                read.files.len(),
+                read.superseded_files().into_iter().cloned().collect(),
+            )
+        };
+        report.files = files;
         report.superseded = moving.len();
         report.live = report.files - moving.len();
         for file in moving {
@@ -438,7 +446,7 @@ impl GitTier {
             if !dry_run && move_between(self.root(), &archive, &file.relative)? {
                 report.moved += 1;
             }
-            report.paths.push(file.relative.clone());
+            report.paths.push(file.relative);
         }
         Ok(())
     }

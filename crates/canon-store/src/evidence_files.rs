@@ -74,7 +74,7 @@ struct HeadFlag {
 }
 
 /// Whether a reader wants the record of a line, told by its bytes.
-pub(crate) type Wanted<'a> = dyn Fn(&[u8]) -> bool + 'a;
+pub type Wanted<'a> = dyn Fn(&[u8]) -> bool + 'a;
 
 /// Where a record stands: the file's place in the list of files, and the bytes of its line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -886,6 +886,31 @@ impl Offer {
 }
 
 impl LineFacts {
+    /// The spec root the line names.
+    pub fn project(&self) -> Option<&str> {
+        self.offer.as_ref()?.project_id.as_deref()
+    }
+
+    /// When the line attested, for one that reads, is no audit and was let past no brief.
+    pub fn unwaived(&self) -> Option<DateTime<Utc>> {
+        let offer = self.offer.as_ref()?;
+        if self.refused || self.checked.is_err() || offer.audit || offer.brief_override {
+            return None;
+        }
+        let (seconds, nanos) = offer.at?;
+        DateTime::from_timestamp(seconds, nanos)
+    }
+
+    /// The role that wrote the line, as far as it reads.
+    pub fn role(&self) -> Option<&str> {
+        self.offer.as_ref()?.role.as_deref()
+    }
+
+    /// The line's `run_seq`, when it has one.
+    pub fn run_seq(&self) -> Option<u64> {
+        self.offer.as_ref()?.run_seq
+    }
+
     /// The task and the scenario the line names.
     pub fn subjects(&self) -> (Option<&str>, Option<&str>) {
         self.offer.as_ref().map_or((None, None), |offer| {
@@ -895,6 +920,11 @@ impl LineFacts {
 }
 
 impl FileFacts {
+    /// Every line of the file.
+    pub fn lines(&self) -> impl Iterator<Item = &LineFacts> {
+        self.lines.iter()
+    }
+
     /// Whether the file and every line of it read: nothing of it is refused.
     pub fn is_sound(&self) -> bool {
         self.refusals.is_empty()

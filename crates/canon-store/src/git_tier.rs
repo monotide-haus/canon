@@ -166,6 +166,8 @@ pub struct GitTier {
     root: PathBuf,
     /// [`GitTier::before_0631`].
     one_file_a_record: bool,
+    /// What is known of the evidence files here and in the archive beside ([`crate::outline`]).
+    outline: Option<Arc<crate::outline::EvidenceOutline>>,
 }
 
 /// Re-anchor a per-record violation on the file that holds the record.
@@ -567,6 +569,7 @@ impl GitTier {
         Self {
             root: root.into(),
             one_file_a_record: false,
+            outline: None,
         }
     }
 
@@ -577,6 +580,7 @@ impl GitTier {
         Self {
             root: root.into(),
             one_file_a_record: true,
+            outline: None,
         }
     }
 
@@ -585,7 +589,17 @@ impl GitTier {
         Self {
             root,
             one_file_a_record: self.one_file_a_record,
+            outline: self.outline.clone(),
         }
+    }
+
+    pub(crate) fn set_outline(&mut self, outline: Arc<crate::outline::EvidenceOutline>) {
+        self.outline = Some(outline);
+    }
+
+    /// What this tier was told of the record files.
+    pub fn outline(&self) -> Option<&crate::outline::EvidenceOutline> {
+        self.outline.as_deref()
     }
 
     /// Whether `kind` is kept as evidence files here.
