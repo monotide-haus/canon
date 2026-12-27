@@ -87,7 +87,7 @@ pub struct WorkSearchArgs {
 
 #[derive(Debug, Args)]
 pub struct WorkOpenArgs {
-    /// What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; for a work of no repository `directive:<number>` or an address
+    /// What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; an issue or pull request, `issues#<number>`, also as `<owner/name>#<number>` or its address on github.com; for a work of no repository `directive:<number>` or an address
     #[arg(id = "items", value_name = "ITEM_ID", value_parser = crate::works::items::parse_target)]
     pub items: Vec<String>,
     /// What kind of work it is; a work on one item without a list is a fix when none is given
@@ -292,6 +292,9 @@ pub struct WorkListArgs {
     /// Only the works done separately that no other agent has looked at
     #[arg(long)]
     pub unread_separate: bool,
+    /// Only the works opened without saying what there is already for a row somebody delivers
+    #[arg(long)]
+    pub search_not_given: bool,
     /// Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of
     #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
     pub milestone: Option<String>,

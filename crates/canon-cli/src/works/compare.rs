@@ -16,6 +16,7 @@ use rusqlite::{params, Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
 
 use super::db::DbError;
+use super::items::is_issue;
 
 /// How long an opening on its way keeps another one waiting. A run that takes longer was stopped.
 const OPENING_SECONDS: i64 = 300;
@@ -39,8 +40,12 @@ impl ItemRef {
     }
 
     /// Reads `<repository>:<source>#<item>`, or `<source>#<item>` for an item of `here`. The id of a source has no colon.
-    /// `directive:<id>` and an address are of no repository.
+    /// An issue or a pull request named another way is its item ([`ItemRef::issue`]). `directive:<id>` and any other address
+    /// are of no repository.
     pub fn parse(text: &str, here: &str) -> ItemRef {
+        if let Some(issue) = ItemRef::issue(text) {
+            return issue;
+        }
         if text.contains("://") || (text.starts_with(DIRECTIVE) && !text.contains('#')) {
             return ItemRef {
                 repository: String::new(),
@@ -58,6 +63,38 @@ impl ItemRef {
                 item: text.to_string(),
             },
         }
+    }
+
+    /// The issue or pull request `text` names as `<owner/name>#<number>` or by its address on github.com: the item
+    /// `issues#<number>` of that repository, since the two share one number space. An address of another host is none.
+    /// An earlier canon recorded `<owner/name>#<number>` with a repository before it, `<owner/name>:`, which says nothing.
+    pub(crate) fn issue(text: &str) -> Option<ItemRef> {
+        let (repository, number) = if let Some(path) = text.strip_prefix("https://github.com/") {
+            let path = path.split(['#', '?']).next()?;
+            let mut parts = path.strip_suffix('/').unwrap_or(path).splitn(3, '/');
+            let (owner, name) = (parts.next()?, parts.next()?);
+            let number = match parts.next()?.split_once('/')? {
+                ("issues", number) => number,
+                // the tabs of a pull request are its address too
+                ("pull", tab) => (tab.strip_suffix("/files"))
+                    .or_else(|| tab.strip_suffix("/commits"))
+                    .unwrap_or(tab),
+                _ => return None,
+            };
+            (&path[..owner.len() + 1 + name.len()], number)
+        } else {
+            let text = match text.split_once(':') {
+                Some((before, rest)) if is_repository(before) => rest,
+                _ => text,
+            };
+            text.split_once('#')?
+        };
+        let is_number = number.starts_with(|c| matches!(c, '1'..='9'))
+            && number.bytes().all(|b| b.is_ascii_digit());
+        (is_number && is_repository(repository)).then(|| ItemRef {
+            repository: repository.to_string(),
+            item: format!("issues#{number}"),
+        })
     }
 
     /// Reads a row of the list of a work opened in `here`. A row that names its repository, as `<owner/name>:…` or
@@ -132,6 +169,8 @@ pub enum Target {
     NotRead {
         reason: String,
     },
+    /// An issue of the repository's git host, which nobody can look up: no source of items of the repository is `issues`.
+    OfHost,
     None,
 }
 
@@ -155,7 +194,22 @@ pub fn target(conn: &Connection, item: &ItemRef) -> Result<Target, DbError> {
             |row| row.get(0),
         )
         .optional()?;
-    Ok(reason.map_or(Target::None, |reason| Target::NotRead { reason }))
+    if let Some(reason) = reason {
+        return Ok(Target::NotRead { reason });
+    }
+    if !is_issue(&item.item) {
+        return Ok(Target::None);
+    }
+    let own_source = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM repository WHERE name = ?1 AND issue_source)",
+        [&item.repository],
+        |row| row.get(0),
+    )?;
+    Ok(if own_source {
+        Target::None
+    } else {
+        Target::OfHost
+    })
 }
 
 /// One thing two works have in common.

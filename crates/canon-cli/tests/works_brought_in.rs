@@ -623,3 +623,210 @@ fn works_movein_08_the_rows_of_a_list_are_of_the_repository_the_work_is_for() {
     let none = open("cy", "directive:41", &["--for-repository", "none"]);
     assert_eq!(none["error"]["code"], "WORK_FILE_INVALID", "{none:#}");
 }
+
+#[test]
+fn works_open_25_a_described_work_is_not_said_to_lack_a_search() {
+    let mut server = Server::of([WORK.to_string()]);
+    server.without_code = Some(WORK);
+    let shop = server.shop(WORK);
+    let place = server.place(WORK, "importer");
+    let brought = bring(shop, FILE, &[held("w1")]);
+    shop.on_server(&place, "importer", &brought);
+    let run = |args: &[&str]| server.run(WORK, "bo", args);
+
+    let described = run(&["works", "describe", "w1", "design#login"]);
+    assert_eq!(described["ok"], true, "{described:#}");
+    let warnings = described["meta"]["warnings"].to_string();
+    assert!(!warnings.contains("WORK_SEARCH_NOT_GIVEN"), "{described:#}");
+    let got = run(&["works", "get", "w1"]);
+    assert_eq!(got["data"]["searchNotGiven"], Value::Null, "{got:#}");
+    let picked = run(&["works", "list", "--search-not-given"]);
+    assert_eq!(picked["data"]["works"], json!([]), "{picked:#}");
+}
+
+#[test]
+fn works_open_26_the_spellings_of_one_issue_are_one_item() {
+    let mut server = Server::of([WORK.to_string()]);
+    server.without_code = Some(WORK);
+    // recorded before this canon, in the spelling it was given
+    server.shop(WORK).record(
+        "old",
+        1,
+        &json!({"event": "open", "work_kind": "fix", "title": "t", "for_repositories": ["acme/shop"], "targets": ["acme/shop#7"]}),
+    );
+    let run = |who: &str, args: &[&str]| server.run(WORK, who, args);
+    let open = |who: &str, item: &str| {
+        let whose = ["--for-repository", "acme/shop", "--title", "t"];
+        run(who, &[&["works", "open", item], &whose[..]].concat())
+    };
+    let about = |item: &str| {
+        let listed = run("ada", &["works", "list", "--item", item]);
+        let works = listed["data"]["works"].as_array().unwrap();
+        works
+            .iter()
+            .map(|work| work["about"].clone())
+            .collect::<Vec<_>>()
+    };
+
+    let asked = open("bo", "acme/shop:issues#7");
+    assert_eq!(asked["error"]["code"], "WORK_ANSWER_REQUIRED", "{asked:#}");
+    assert_eq!(about("acme/shop:issues#7"), [json!(["acme/shop:issues#7"])]);
+
+    let first = open("ada", "acme/shop#2382");
+    assert_eq!(first["ok"], true, "{first:#}");
+    // as an earlier canon recorded `acme/shop#8` given to a works repository
+    server.shop(WORK).record(
+        "older",
+        1,
+        &json!({"event": "open", "work_kind": "fix", "title": "t", "for_repositories": ["acme/shop"], "targets": ["acme/shop:acme/shop#8"]}),
+    );
+    let asked = open("bo", "acme/shop:issues#8");
+    assert_eq!(asked["error"]["code"], "WORK_ANSWER_REQUIRED", "{asked:#}");
+    assert_eq!(about("acme/shop#8"), [json!(["acme/shop:issues#8"])]);
+    for spelling in [
+        "acme/shop:acme/shop#2382",
+        "https://github.com/acme/shop/pull/2382/files",
+        "https://github.com/acme/shop/pull/2382/commits?diff=split",
+        "acme/shop:issues#2382",
+        "https://github.com/acme/shop/issues/2382",
+        "https://github.com/acme/shop/pull/2382/#issuecomment-1",
+    ] {
+        let again = open("bo", spelling);
+        assert_eq!(again["error"]["code"], "WORK_ANSWER_REQUIRED", "{again:#}");
+        assert_eq!(about(spelling), [json!(["acme/shop:issues#2382"])]);
+        let found = run("ada", &["works", "search", "--item", spelling]);
+        assert_eq!(
+            found["data"]["works"].as_array().unwrap().len(),
+            1,
+            "{found:#}"
+        );
+    }
+    let id = first["data"]["id"].as_str().unwrap();
+    assert_eq!(
+        server.shop(WORK).event(id, "open")["targets"],
+        json!(["acme/shop:issues#2382"])
+    );
+}
+
+#[test]
+fn works_open_27_a_work_of_no_repository_keeps_the_address_of_an_issue() {
+    let mut server = Server::of([WORK.to_string()]);
+    server.without_code = Some(WORK);
+    let shop = server.shop(WORK);
+    let place = server.place(WORK, "importer");
+    let line = with(held("w1"), "forRepositories", json!([]));
+    shop.on_server(&place, "importer", &bring(shop, FILE, &[line]));
+    let run = |who: &str, args: &[&str]| server.run(WORK, who, args);
+    let open = |who: &str, item: &str, whose: &str| {
+        let more = ["--for-repository", whose, "--title", "t"];
+        run(who, &[&["works", "open", item], &more[..]].concat())
+    };
+    let address = "https://github.com/acme/shop/issues/12";
+
+    let opened = open("ada", address, "none");
+    assert_eq!(opened["ok"], true, "{opened:#}");
+    let id = opened["data"]["id"].as_str().unwrap();
+    assert_eq!(shop.event(id, "open")["targets"], json!([address]));
+    let item = open("ada", "acme/shop#13", "none");
+    assert_eq!(item["error"]["code"], "INPUT_INVALID", "{item:#}");
+    let same = open("cy", "acme/shop#12", "acme/shop");
+    assert_eq!(same["error"]["code"], "WORK_ANSWER_REQUIRED", "{same:#}");
+
+    let other = "https://github.com/acme/shop/pull/14";
+    let described = run("bo", &["works", "describe", "w1", other]);
+    assert_eq!(described["ok"], true, "{described:#}");
+    assert_eq!(shop.event("w1", "describe")["targets"], json!([other]));
+    let delivered = format!("code={other}");
+    let closed = run("bo", &["works", "close", "w1", "--delivered", &delivered]);
+    assert_eq!(closed["ok"], true, "{closed:#}");
+    assert_eq!(closed["data"]["about"], json!(["acme/shop:issues#14"]));
+}
+
+#[test]
+fn works_open_28_an_issue_of_a_held_repository_is_taken_without_being_looked_up() {
+    // `acme/shop` is on the server, and its canon.yaml names no source `issues`
+    let mut server = Server::of([WORK.to_string(), "acme/shop".to_string()]);
+    server.without_code = Some(WORK);
+    let works = server.shop(WORK);
+    let place = server.place(WORK, "importer");
+    let line = with(held("w1"), "forRepositories", json!(["acme/shop"]));
+    works.on_server(&place, "importer", &bring(works, FILE, &[line]));
+    write(
+        server.shop("acme/shop").repo(),
+        "spec/roadmap.json",
+        r#"{"schemaVersion":2,"milestones":[{"id":"first","title":"First","order":1,"links":{"items":["issues#12"]}}]}"#,
+    );
+    let run = |who: &str, args: &[&str]| {
+        let answer = server.run(WORK, who, args);
+        assert_eq!(answer["ok"], true, "{args:?}: {answer:#}");
+        answer["data"].clone()
+    };
+
+    let whose = ["--for-repository", "acme/shop", "--title", "t"];
+    let opened = run(
+        "ada",
+        &[&["works", "open", "acme/shop:issues#12"], &whose[..]].concat(),
+    );
+    assert_eq!(opened["notVerified"], json!(["acme/shop:issues#12"]));
+    // in the repository itself
+    let there = server.run("acme/shop", "cy", &["works", "open", "acme/shop#12"]);
+    assert_eq!(there["error"]["code"], "WORK_ANSWER_REQUIRED", "{there:#}");
+    let own = server.run("acme/shop", "cy", &["works", "open", "issues#13"]);
+    assert_eq!(own["data"]["notVerified"], json!(["issues#13"]), "{own:#}");
+    for spelling in [
+        "acme/shop:issues#12",
+        "acme/shop#12",
+        "https://github.com/acme/shop/issues/12",
+    ] {
+        for read in ["search", "list"] {
+            let found = run("ada", &["works", read, "--item", spelling]);
+            assert_eq!(
+                found["works"].as_array().unwrap().len(),
+                1,
+                "{spelling}: {found:#}"
+            );
+        }
+    }
+    let got = run("ada", &["works", "get", opened["id"].as_str().unwrap()]);
+    assert_eq!(got["milestones"][0]["id"], "first", "{got:#}");
+    assert_eq!(got["milestonesUnknown"], Value::Null, "{got:#}");
+
+    run("bo", &["works", "describe", "w1", "acme/shop#14"]);
+    assert_eq!(
+        works.event("w1", "describe")["targets"],
+        json!(["acme/shop:issues#14"])
+    );
+    let closed = run(
+        "bo",
+        &["works", "close", "w1", "--delivered", "code=acme/shop#15"],
+    );
+    assert_eq!(closed["about"], json!(["acme/shop:issues#14"]));
+}
+
+#[test]
+fn works_open_29_what_canon_can_look_up_is_still_refused_when_it_is_not_there() {
+    let shop = shop();
+    // no number, and a repository canon does not see from here
+    for item in ["issues#abc", "acme/other:issues#1"] {
+        shop.refused("ada", &["works", "open", item], "ITEM_NOT_FOUND");
+    }
+    write(
+        shop.repo(),
+        "spec/roadmap.json",
+        r#"{"schemaVersion":2,"milestones":[{"id":"first","title":"First","order":1,"links":{"items":["issues#12"]}}]}"#,
+    );
+    shop.ok("ada", &["roadmap", "check"]);
+    shop.opened("ada", &["issues#12"]);
+
+    // a source `issues` of the repository's own is looked up
+    let own = "    - {id: issues, json: issues.json, title: title}\n";
+    write(shop.repo(), "canon.yaml", &format!("{SETTINGS}{own}"));
+    write(
+        shop.repo(),
+        "issues.json",
+        r#"[{"id":"1","title":"Known"}]"#,
+    );
+    let known = shop.ok("ada", &["works", "open", "issues#1"]);
+    assert_eq!(known["title"], "Known", "{known:#}");
+    shop.refused("bo", &["works", "open", "issues#2"], "ITEM_NOT_FOUND");
+}

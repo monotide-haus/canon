@@ -55,6 +55,8 @@ items:
 3. **The search record**: for each deliverable, the closest thing that exists, or the places searched and the words used. "There is none" without places and words is refused.
 4. **The trial**, only when the search found something that may already do it: the same input given to it, and what came back.
 
+A fix that says nothing of what there is already is opened all the same, and it is not silent: the answer warns (`WORK_SEARCH_NOT_GIVEN`) and names the rows, `works get` shows them, and `works list --search-not-given` picks such works, so that a team sees how often it happens and whose works they are. Nothing new is recorded: the rows somebody delivers that have no search record in the opening. A brought-in work is not asked, and is not counted.
+
 `works search` prepares the third part. For the given words it answers one line per repository the server knows, and the matching works and results. It answers with places to open, not with a verdict: in a trial, words alone found mostly noise, and a reader who opened the places found what was there.
 
 ### The milestone of a work {#work-milestone}
@@ -77,6 +79,8 @@ A work belongs to a milestone when the milestone names it, in `links.works` or `
 | deliverables | the same kind of deliverable for the same item | the same words in another repository |
 
 The same deliverable always has the same item, so the third line never asks alone. It is shown as the reason.
+
+One issue is one item, however it is spelled: `<owner/name>#<number>` and the address of the issue or pull request on github.com are the item `issues#<number>` of that repository, since the two share one number space. That holds at opening, describing, searching and in filters; answers show that one spelling; a record that holds another is compared as the same item and is not rewritten. An address of another host stays an address. So does, in its record, the address a work of no repository is about, which is compared as the item all the same. canon does not ask the host: where no source of the repository is `issues`, an `issues#<number>` of it is taken as an item nobody could look at, also by the milestones.
 
 For an open or a withdrawn work the answer is one of five, with a reference that can be opened: **join** the other work, **use** its result, do only the **rest**, **split** the deliverables, or do it **separately** with a reason. Another agent than the author reads the last one later; the work does not wait for it. No person's approval is needed.
 

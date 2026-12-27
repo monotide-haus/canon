@@ -6,7 +6,7 @@ use rusqlite::params;
 
 use super::compare::ItemRef;
 use super::db::one_moment;
-use super::event::Stop;
+use super::event::{self, Stop};
 use super::find::{self, Found};
 use super::place::{db_error, reader, Place};
 use super::report::{Wait, WorkListReport, WorkListed};
@@ -91,8 +91,9 @@ fn listed(
         _ => &place.here,
     };
     let item = args.item.as_deref().map(|item| ItemRef::parse(item, base));
-    if let Some(item) = &item {
-        if !may_be_there(place, item)? {
+    if let (Some(item), Some(given)) = (&item, &args.item) {
+        // an address is what a work of no repository is about, whether or not the item it names is there
+        if !given.contains("://") && !may_be_there(place, item)? {
             return Err(refused(
                 "ITEM_NOT_FOUND",
                 format!("there is no item `{}`", view::item(item, &place.here)),
@@ -148,7 +149,8 @@ fn listed(
                 .as_deref()
                 .is_none_or(|receiver| found.work.receiver() == Some(receiver))
             && (repositories.is_empty() || repositories.iter().any(is_for))
-            && (!args.unread_separate || look::unread(&found.work).next().is_some());
+            && (!args.unread_separate || look::unread(&found.work).next().is_some())
+            && (!args.search_not_given || found.work.unsearched().next().is_some());
         if !wanted {
             continue;
         }
@@ -169,6 +171,7 @@ fn listed(
             branches: found.work.branches().to_vec(),
             overdue: overdue(&found, &waits, now),
             waits,
+            search_not_given: event::assigned(found.work.unsearched()),
         });
     }
     Ok(works)
@@ -185,6 +188,11 @@ pub(crate) fn run(args: &WorkListArgs) -> u8 {
                 crate::say!(false, "{}", view::text(&listed.work));
                 if let Some(milestones) = listed.membership.text(&here) {
                     crate::say!(false, "  milestones: {milestones}");
+                }
+                // said where the works were picked by it: a team then reads whose rows they are
+                if args.search_not_given {
+                    let rows = listed.search_not_given.join(", ");
+                    crate::say!(false, "  no search given for: {rows}");
                 }
                 for wait in &listed.waits {
                     if listed.overdue.iter().any(|over| over.event == wait.event) {

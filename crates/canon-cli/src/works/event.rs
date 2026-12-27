@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use canon_model::work_event::{
-    HandOver, ImportedHow, WorkClosing, WorkImport, WorkOpening, WorkState,
+    Assignment, Deliverable, HandOver, ImportedHow, SearchNote, WorkClosing, WorkImport,
+    WorkOpening, WorkState,
 };
 use canon_model::{WorkContent, WorkEvent, WorkEventId};
 use chrono::{DateTime, Utc};
@@ -136,6 +137,24 @@ fn place(event: &WorkEvent) -> (u32, DateTime<Utc>, WorkEventId) {
     (event.seq, event.envelope.at, event.event_id)
 }
 
+/// The rows somebody delivers of which nothing says what there is already, each with who delivers it.
+pub(crate) fn without_search<'a>(
+    deliverables: &'a [Assignment],
+    search: &'a [SearchNote],
+) -> impl Iterator<Item = (Deliverable, &'a str)> {
+    deliverables.iter().filter_map(|held| {
+        let performer = held.performer.as_deref()?;
+        let is_said = search.iter().any(|note| note.row == held.row);
+        (!is_said).then_some((held.row, performer))
+    })
+}
+
+/// Each of `rows` as `<row>=<actor>`.
+pub(crate) fn assigned<'a>(rows: impl Iterator<Item = (Deliverable, &'a str)>) -> Vec<String> {
+    rows.map(|(row, performer)| format!("{}={performer}", row.as_str()))
+        .collect()
+}
+
 impl Work {
     /// The first `open`, or the first `describe` of a work that was brought in: what it is about and delivers. None when the
     /// record is private or does not read, or when nobody described the work yet.
@@ -220,6 +239,17 @@ impl Work {
             _ => event.envelope.at,
         });
         moved.max()
+    }
+
+    /// [`without_search`] of the opening. A description of a brought-in work is asked for no search, so it has none to miss.
+    pub(crate) fn unsearched(&self) -> impl Iterator<Item = (Deliverable, &str)> {
+        let opened = self.events.iter().find_map(|event| match &event.content {
+            WorkContent::Open(opening) => Some(opening.as_ref()),
+            _ => None,
+        });
+        opened
+            .into_iter()
+            .flat_map(|opening| without_search(&opening.deliverables, &opening.search))
     }
 
     pub fn branches(&self) -> &[String] {

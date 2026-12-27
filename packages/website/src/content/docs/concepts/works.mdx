@@ -130,7 +130,9 @@ canon works open "design#lockout" --work-kind build --deliver code=ada --deliver
 opened a1986c21  Lockout (build). You hold it (number 1); no server keeps it, so it is known in this folder alone
 ```
 
-A small fix needs none of that: `canon works open "design#lockout"` is enough.
+A small fix needs none of that: `canon works open "design#lockout"` is enough. The answer then warns that nothing says what
+there is already (`WORK_SEARCH_NOT_GIVEN`): the work is opened, and `canon works list --search-not-given` lists such works with
+who delivers each row. Give `--closest`, or `--looked` with `--words`, when you did look.
 
 ### 3. Meet somebody
 
@@ -147,6 +149,9 @@ canon: WORK_ANSWER_REQUIRED: a work about the same thing needs an answer: a1986c
 
 Nothing was recorded. Bo reads the work with `canon works get a1986c21` and leaves it to Ada. If he had a reason to open one too, he would say how the
 two stand to each other: `join`, `use`, `rest`, `split`, or `separately` with a reason.
+
+An issue is one item however it is written: `acme/shop#12`, `https://github.com/acme/shop/issues/12` (or `/pull/12`) and
+`acme/shop:issues#12` are the same, at opening, at search and in filters.
 
 ### 4. Hand over
 

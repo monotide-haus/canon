@@ -28,6 +28,15 @@ pub(crate) fn item(item: &ItemRef, here: &str) -> String {
     }
 }
 
+/// What a work of the repository `of` is about, as its record says it, an issue or a pull request in its one spelling.
+pub(crate) fn about(targets: &[String], of: &str) -> Vec<String> {
+    let one = |target: &String| match ItemRef::issue(target) {
+        Some(issue) => item(&issue, of),
+        None => target.clone(),
+    };
+    targets.iter().map(one).collect()
+}
+
 /// The results of a work, as `<row>: <place>`, each with what opens it. Those another tool knew have no row.
 pub(crate) fn results(found: &Found) -> Vec<String> {
     let known = found.work.import().and_then(|import| import.ended.as_ref());
@@ -104,7 +113,7 @@ pub(crate) fn line(place: &Place, found: &Found) -> Result<WorkLine, DbError> {
         title: found.work.title().map(str::to_string),
         for_repositories: found.work.for_repositories().map(<[String]>::to_vec),
         undescribed: state == WorkState::Open && found.work.is_undescribed(),
-        about: opening.map_or_default(|opening| opening.targets.clone()),
+        about: opening.map_or_default(|opening| about(&opening.targets, &found.repository)),
         holder,
         reason: reason.map(str::to_string),
         results: results(found),

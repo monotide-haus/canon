@@ -129,7 +129,7 @@ canon works open "design#lockout" --work-kind build --deliver code=ada --deliver
 opened a1986c21  Lockout (build). You hold it (number 1); no server keeps it, so it is known in this folder alone
 ```
 
-작은 수정이라면 `canon works open "design#lockout"`만 실행하면 됩니다.
+작은 수정이라면 `canon works open "design#lockout"`만 실행하면 됩니다. 그러면 무엇이 이미 있는지 적지 않았다는 경고(`WORK_SEARCH_NOT_GIVEN`)가 답에 붙습니다. 워크는 열리고, `canon works list --search-not-given`이 그런 워크를 누가 맡은 행인지와 함께 보여줍니다. 찾아봤다면 `--closest`나 `--looked`와 `--words`를 함께 적으세요.
 
 ### 3. 겹치는 워크 확인하기
 
@@ -146,6 +146,9 @@ canon: WORK_ANSWER_REQUIRED: a work about the same thing needs an answer: a1986c
 
 아무것도 기록되지 않았습니다. Bo는 `canon works get a1986c21`로 워크를 읽고 Ada에게 맡겨 둡니다. 따로 열 이유가 있다면 두 워크의 관계를
 `join`, `use`, `rest`, `split` 중 하나로 답합니다. `separately`로 답할 때는 이유도 적습니다.
+
+이슈 하나는 어떻게 적어도 같은 항목입니다. `acme/shop#12`, `https://github.com/acme/shop/issues/12`(또는 `/pull/12`),
+`acme/shop:issues#12`는 열 때도, 검색과 필터에서도 같게 읽힙니다.
 
 ### 4. 넘기기
 

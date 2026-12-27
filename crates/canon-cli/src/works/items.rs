@@ -180,6 +180,8 @@ pub struct Items {
     /// The plain values of a retired id that name no item and no retired id of its source: a line may know one as an id,
     /// and else it is a reason.
     pub(crate) retired_words: BTreeMap<String, Vec<String>>,
+    /// Whether `canon.yaml` names a source `issues`, one that did not read too.
+    names_issues: bool,
     /// The changes the flow tags of a scenario name, by the id of its item.
     pub(crate) changes: HashMap<String, Vec<String>>,
     /// The places the brief of a change links where nothing is now, by the change.
@@ -235,6 +237,12 @@ fn invalid(place: &str, why: impl std::fmt::Display) -> CliError {
 /// Whether `id` can stand behind the `#` of an item's id.
 fn is_item_name(id: &str) -> bool {
     !id.is_empty() && !id.contains(|c: char| c == '#' || c.is_whitespace() || c.is_control())
+}
+
+/// Whether `id` names an issue or pull request of a git host by its number, `issues#<number>`.
+pub(crate) fn is_issue(id: &str) -> bool {
+    let number = id.strip_prefix("issues#");
+    number.is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Reads `--below`: `<source>#<item>`.
@@ -1357,6 +1365,11 @@ impl Reading<'_> {
 }
 
 impl Items {
+    /// Whether `canon.yaml` names a source `issues`: an `issues#<number>` is then looked up like any other item.
+    pub(crate) fn has_issue_source(&self) -> bool {
+        self.names_issues
+    }
+
     /// The items of the repository at `repo`.
     ///
     /// # Errors
@@ -1418,6 +1431,7 @@ impl Items {
             reading.leave_out(SCENARIOS, error, &mut left_out);
         }
         reading.standing();
+        reading.found.names_issues = configured.iter().any(|source| source.id == "issues");
         while let Err((source, error)) = reading.found.check(&left_out) {
             reading.leave_out(&source, error, &mut left_out);
         }
