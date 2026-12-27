@@ -48,7 +48,7 @@ The first run starts with the server. To see it work, or to run it by hand:
 kubectl -n canon exec deploy/canon-server -- canon-server archive --config /etc/canon/canon-server.yaml
 ```
 
-The answer has for each repository how many `files` and `records` went, and their `bytes` before and `summaryBytes` after. The log has the same line for the daily run: `{"event":"archive",...}`. Watch for `error` in it.
+The answer has for each repository how many `files` and `records` went, and their `bytes` before and `summaryBytes` after. The log has the same line for the daily run: `{"event":"archive",...}`. Watch for `error` in it. A run that failed is tried again after 10 seconds, then after 20, and so on up to an hour, until one succeeds.
 
 **Keep `archive` in the settings once a run has sent something.** The records hold only summaries from then on, and without the setting the server cannot read the originals: `--history` for evidence answers `UPSTREAM_UNAVAILABLE` until you put it back. To send nothing more, set a large `archive.keepDays` instead.
 

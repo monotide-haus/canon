@@ -229,7 +229,7 @@ fn serve(config: &Config, listen: &str) -> Result<Value, String> {
     }
     if let Some((lake, days)) = lake {
         let store = Arc::clone(&store);
-        std::thread::spawn(move || archive::daily(&store, &*lake, days));
+        std::thread::spawn(move || archive::daily(&store, &*lake, days, archive::FIRST_PAUSE));
     }
     if let Some(works) = works {
         std::thread::spawn(move || works.keep());

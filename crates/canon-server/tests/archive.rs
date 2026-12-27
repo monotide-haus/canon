@@ -14,10 +14,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, LazyLock, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use canon_model::evidence_file::{self, identity, is_summary};
-use canon_server::archive::{refill, send, sweep, Originals};
+use canon_server::archive::{daily, refill, send, sweep, Originals};
 use canon_server::code::{Code, Credential, Credentials, Source};
 use canon_server::config::{Archive, Config};
 use canon_server::host::Host as RecordsHost;
@@ -588,6 +588,26 @@ fn server_archive_03_a_lake_that_does_not_answer_changes_nothing() {
     });
     world.gate();
     world.send().unwrap();
+    world.holds(&before);
+}
+
+#[test]
+fn server_archive_13_a_run_that_failed_is_tried_again_and_is_not_the_run_of_the_day() {
+    let world = World::new();
+    let before = world.archived(false);
+    world.lake.fails(Trouble::Down);
+    let (store, lake) = (Arc::clone(&world.store), Arc::clone(&world.lake));
+    std::thread::spawn(move || daily(&store, &*lake, 0, Duration::from_millis(20)));
+    let noted = world
+        .fixture
+        .scratch("data")
+        .join("archive")
+        .join("last-run");
+    let until = Instant::now() + Duration::from_secs(60);
+    while !noted.exists() {
+        assert!(Instant::now() < until, "no run succeeded");
+        std::thread::sleep(Duration::from_millis(20));
+    }
     world.holds(&before);
 }
 
