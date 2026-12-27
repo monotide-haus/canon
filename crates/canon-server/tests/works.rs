@@ -249,6 +249,7 @@ impl World {
             acting: Acting::Agent {
                 actor: Some(call.who.0),
                 session: Some(call.who.1),
+                session_origin: None,
                 role: Some("reviewer"),
             },
             key: call.key,

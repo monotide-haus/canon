@@ -235,6 +235,7 @@ impl Front {
         for (name, variable) in [
             (server::ACTOR_HEADER, "CANON_ACTOR"),
             (server::SESSION_HEADER, "CANON_SESSION"),
+            (server::SESSION_ORIGIN_HEADER, server::SESSION_ORIGIN_ENV),
             (server::ROLE_HEADER, "CANON_ROLE"),
         ] {
             if let Some(value) = header(request, name) {
@@ -1435,4 +1436,94 @@ fn server_client_18_a_command_gives_up_a_silent_server_after_its_wait() {
     silent.set_nonblocking(true).expect("a listener");
     assert!(silent.accept().is_ok(), "the call arrived");
     assert!(silent.accept().is_err(), "and was not sent again");
+}
+
+/// Every `session_origin` recorded beside `session` in `value`.
+fn origins_of<'a>(value: &'a Value, session: &str, found: &mut Vec<&'a Value>) {
+    match value {
+        Value::Object(members) => {
+            if members.get("session_id").and_then(Value::as_str) == Some(session) {
+                found.push(&value["session_origin"]);
+            }
+            for member in members.values() {
+                origins_of(member, session, found);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                origins_of(item, session, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn server_client_19_the_server_records_how_the_client_knew_the_session() {
+    let server = Double::start();
+    server.login();
+    let here = TempDir::new().unwrap();
+    let env = [
+        ("CANON_SERVER", server.url.as_str()),
+        ("CANON_REPOSITORY", REPOSITORY),
+    ];
+    let declared = client(
+        here.path(),
+        server.home.path(),
+        &[REVIEW, &["--json"]].concat(),
+        &env,
+    );
+    assert!(declared.status.success(), "{}", said(&declared));
+    // a second reviewer, whose harness names the session the client sends
+    let mut by_harness = REVIEW.to_vec();
+    by_harness[4] = "bob";
+    by_harness[6] = "bob-session";
+    let harness_env = [env[0], env[1], ("PI_SESSION_ID", "bob-session")];
+    let named = client(here.path(), server.home.path(), &by_harness, &harness_env);
+    assert!(named.status.success(), "{}", said(&named));
+    let read = server.canon(here.path(), &["query", "--kind", "review", "--json"]);
+    let read = harness::document(&read);
+    for (session, origin) in [("reviewer-session", "declared"), ("bob-session", "harness")] {
+        let mut found = Vec::new();
+        origins_of(&read, session, &mut found);
+        assert_eq!(found, [&Value::from(origin)], "{read}");
+    }
+}
+
+#[test]
+fn server_client_20_a_call_that_does_not_say_how_it_knew_records_no_origin() {
+    let server = Double::start();
+    // the served folder's canon as a server runs it: for a client that says how it knew the session, for one of 0.68,
+    // which sends the session alone, and for one that says something else
+    let calls = [
+        ("new-client", Some("harness"), Value::from("harness")),
+        ("old-client", None, Value::Null),
+        ("odd-client", Some("sworn"), Value::Null),
+    ];
+    for (session, told, _) in &calls {
+        // the session the call names is the one of its header
+        let at = REVIEW.iter().position(|word| *word == "--session").unwrap();
+        let mut args = REVIEW.to_vec();
+        args[at + 1] = *session;
+        args[4] = *session;
+        let mut command = hermetic::canon();
+        command
+            .args(args)
+            .args(["--repo", "."])
+            .current_dir(&server.folder)
+            .env("HOME", server.home.path())
+            .env("CANON_SESSION", session)
+            .envs(served_env(&server.commit));
+        if let Some(told) = told {
+            command.env(server::SESSION_ORIGIN_ENV, told);
+        }
+        let out = command.output().expect("run canon");
+        assert!(out.status.success(), "{}", said(&out));
+    }
+    let read = harness::document(&server.local(&["query", "--kind", "review", "--json"]));
+    for (session, _, origin) in &calls {
+        let mut found = Vec::new();
+        origins_of(&read, session, &mut found);
+        assert_eq!(found, [origin], "{read}");
+    }
 }

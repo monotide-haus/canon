@@ -378,6 +378,7 @@ fn queried(operations: &Operations, input: &Value) -> Result<Value, Value> {
             acting: Acting::Agent {
                 actor: Some("rev"),
                 session: Some("rev-1"),
+                session_origin: None,
                 role: Some("reviewer"),
             },
             key: None,

@@ -552,12 +552,12 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             &target_scenarios,
             &indexed,
         );
-        if blocked_sessions.contains(reviewer_session.as_str()) {
+        if blocked_sessions.contains(reviewer_session.id.as_str()) {
             return crate::cli_error::refused(
                 "REVIEW_DENIED",
                 format!(
                     "session `{}` attested evidence or authored the brief for this review target; a signed review must come from an independent session",
-                    reviewer_session.as_str()
+                    reviewer_session.id.as_str()
                 ),
             )
             .reason("SELF_REVIEW")
@@ -570,8 +570,8 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         }
     }
     let mut actor = Actor::new(&args.actor_id, args.role.clone());
-    if let Some(session_id) = &resolved_session {
-        actor = actor.with_session(session_id.clone());
+    if let Some(session) = resolved_session {
+        actor = session.attribute(actor);
     }
     let at = Utc::now();
     let authority = crate::authority::for_policy(&repo);
@@ -1074,10 +1074,11 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Err(error) => return error.emit(COMMAND, args.json),
     };
     let repo = resolve_repo_root(repo);
-    let digest = match given.map_or_else(|| noted_digest(&repo, &args.change, Some(&session)), Ok) {
-        Ok(digest) => digest,
-        Err(error) => return error.emit(COMMAND, args.json),
-    };
+    let digest =
+        match given.map_or_else(|| noted_digest(&repo, &args.change, Some(&session.id)), Ok) {
+            Ok(digest) => digest,
+            Err(error) => return error.emit(COMMAND, args.json),
+        };
     // The review round cap (0.61): read before any state, and refused when it cannot be read. An escalation the cap does
     // not call for is refused here, from the policy and the arguments alone, so a repeat never hides it.
     let cap = match crate::round_cap::read_cap(&repo).and_then(|cap| {
@@ -1177,7 +1178,11 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Err(error) => return error.emit(COMMAND, args.json),
     };
     let reviewer_role = RoleId::parse("reviewer").expect("`reviewer` is a role id");
-    let actor = crate::role::attributed(&args.actor_id, Some(&reviewer_role), Some(&session));
+    let actor = session.attribute(crate::role::attributed(
+        &args.actor_id,
+        Some(&reviewer_role),
+        None,
+    ));
     let plan_authority = crate::authority::for_policy(&repo);
     let ask = crate::round_cap::Ask {
         change: &checked.change,

@@ -2551,6 +2551,26 @@ fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_th
         .filter_map(|line| line.split_once('='))
         .filter(|(name, _)| !matches!(*name, "PWD" | "SHLVL" | "_" | "OLDPWD"))
         .collect();
+    // what the client said of how it knew its session reaches canon, which records it
+    assert!(!environment.contains("CANON_SESSION_ORIGIN"));
+    let bearer = format!("Bearer {}", PLANNER.token);
+    let told = [
+        ("Authorization", bearer.as_str()),
+        ("Canon-Role", "planner"),
+        ("Canon-Actor", "plan"),
+        ("Canon-Session", "plan-1"),
+        ("Canon-Session-Origin", "harness"),
+    ];
+    let path = format!("/repos/{REPOSITORY}/v2/status");
+    let answered = send(server.address, "GET", &path, &told, &[], None);
+    assert_eq!(answered.status, 200);
+    let after = fs::read_to_string(&seen).expect("the script saw its environment");
+    assert!(
+        after
+            .lines()
+            .any(|line| line == "CANON_SESSION_ORIGIN=harness"),
+        "{after}"
+    );
     let allowed = [
         "PATH",
         "HOME",

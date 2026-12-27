@@ -56,6 +56,7 @@ pub use approval::{
 pub use directive_event::{DirectiveContent, DirectiveEvent};
 pub use envelope::{
     Actor, AdvisoryMark, CanonRecord, Envelope, PassedRefusal, RecordActivity, RecordKind,
+    SessionOrigin,
 };
 pub use evidence::{
     validate_evidence, validate_evidence_batch, EvidenceViolation, FailureClass, RawRecord,

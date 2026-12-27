@@ -303,7 +303,7 @@ fn delegated(
         all.extend(versions(&archive)?);
     }
     let listed: BTreeSet<&Key> = open.iter().map(|(key, _)| key).collect();
-    let session = delegate.session.as_str();
+    let session = delegate.session.id.as_str();
     for (finding, _) in &all {
         let actor = &finding.envelope.actor;
         let mine = actor.agent_id == delegate.actor

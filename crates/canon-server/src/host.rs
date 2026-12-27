@@ -1890,6 +1890,7 @@ fn still_open(
             acting: Acting::Agent {
                 actor: None,
                 session: None,
+                session_origin: None,
                 role: None,
             },
             key: None,

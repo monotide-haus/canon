@@ -157,6 +157,17 @@
               "type": "null"
             }
           ]
+        },
+        "session_origin": {
+          "description": "How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by\na command that does not say.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -352,6 +363,14 @@
     "SessionId": {
       "description": "opaque, non-empty agent-CLI session token — this type validates shape only, never a single fixed format — joins: run ↔ actor",
       "type": "string"
+    },
+    "SessionOrigin": {
+      "description": "How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is\nauthentic: a caller who sets a harness's variable itself reads as `harness`.",
+      "type": "string",
+      "enum": [
+        "harness",
+        "declared"
+      ]
     }
   }
 }

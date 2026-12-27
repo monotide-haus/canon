@@ -1700,8 +1700,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     };
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
-    if let Some(session_id) = resolved_session {
-        actor = actor.with_session(session_id);
+    if let Some(session) = resolved_session {
+        actor = session.attribute(actor);
     }
     if let (Some(project), Some(scenario), None) = (&args.project_id, &args.scenario_id, &audit) {
         crate::brief_findings::attach(&mut gate_context);
@@ -3190,8 +3190,8 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         Err(error) => return error.emit(operation, args.json),
     };
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
-    if let Some(session_id) = resolved_session {
-        actor = actor.with_session(session_id);
+    if let Some(session) = resolved_session {
+        actor = session.attribute(actor);
     }
     // A scenario whose recorder looked at a fix that waits for its evidence is skipped like one a brief stops (0.68).
     crate::brief_findings::attach(&mut gate_context);

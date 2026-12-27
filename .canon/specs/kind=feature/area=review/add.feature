@@ -463,3 +463,23 @@ Feature: review scenario
     When `canon gate check` runs
     Then the line of each names `canon reviews scenario` and not `canon reviews change`
     And a new review of the scenario clears its line
+
+  # canon: {"schema":1,"at":"2026-12-27T18:09:34Z","actor":{"agent_id":"ident-planner"}}
+  @subject:workflows
+  @case:happy
+  @flow:canon-0-69-session-origin.F1
+  @review.add.107
+  Scenario: Reviews and evidence say how their session was known
+    Given sessions some harness names and some only the caller declares
+    When evidence add, evidence add-all, reviews scenario and reviews brief record in them
+    Then each record says harness or declared, and changes get shows it on the review
+
+  # canon: {"schema":1,"at":"2026-12-27T18:09:34Z","actor":{"agent_id":"ident-planner"}}
+  @subject:workflows
+  @case:failure
+  @flow:canon-0-69-session-origin.F2
+  @review.add.108
+  Scenario: Repeating a review written before writes nothing
+    Given a review written before records said how their session was known
+    When the same review is run again
+    Then it is unchanged and nothing new is written

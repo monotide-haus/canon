@@ -18,7 +18,7 @@ use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
-use canon_model::server::{keeps_no_record, Run, BYTES_ALONE, UPLOAD_MAX_MIB};
+use canon_model::server::{keeps_no_record, Run, BYTES_ALONE, SESSION_ORIGIN_ENV, UPLOAD_MAX_MIB};
 use canon_model::works_place::{WorksPlace, WORKS_ENV};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -453,6 +453,8 @@ pub enum Acting<'a> {
     Agent {
         actor: Option<&'a str>,
         session: Option<&'a str>,
+        /// What the client said of how it knew `session`, as it said it; canon reads it.
+        session_origin: Option<&'a str>,
         role: Option<&'a str>,
     },
 }
@@ -1620,6 +1622,7 @@ impl Operations {
                 actor,
                 session,
                 role,
+                ..
             } => (actor, session, role),
             Acting::Person => (Some(call.caller.name.as_str()), None, None),
         };
@@ -1789,12 +1792,14 @@ impl Operations {
         if let Acting::Agent {
             actor,
             session,
+            session_origin,
             role,
         } = call.acting
         {
             for (name, value) in [
                 ("CANON_ACTOR", actor),
                 ("CANON_SESSION", session),
+                (SESSION_ORIGIN_ENV, session_origin),
                 ("CANON_ROLE", role),
                 ("CANON_TOKEN_NAME", Some(call.caller.name.as_str())),
             ] {

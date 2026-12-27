@@ -47,7 +47,7 @@ pub enum Asked {
 pub struct Delegate {
     pub role: Role,
     pub actor: String,
-    pub session: SessionId,
+    pub(crate) session: crate::authors::Session,
 }
 
 impl Delegate {
@@ -58,7 +58,7 @@ impl Delegate {
             approver: grant.approver.clone(),
             relay: None,
             quoted_from: None,
-            actor: writer(&self.actor, role).with_session(self.session),
+            actor: self.session.attribute(writer(&self.actor, role)),
             authority: crate::authority::for_delegation(&policy_digest, role),
             delegation: Some(ActDelegation {
                 approver: grant.approver.clone(),
@@ -131,7 +131,7 @@ pub fn ask(
         None => Actor::new_unattributed(approver),
     };
     if let Some(session) = crate::authors::resolve_optional_session(request.session)? {
-        actor = actor.with_session(session);
+        actor = session.attribute(actor);
     }
     let authority =
         crate::authority::for_decision(quoted_from.as_ref().map(|quote| quote.source.as_str()));

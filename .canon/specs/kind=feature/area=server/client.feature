@@ -229,3 +229,23 @@ Feature: server client
     When a command runs on it
     Then it fails with REMOTE_UNAVAILABLE, which says how long canon waited, and the call is not sent again
     And every call waits 150 seconds, longer than the server lets one run
+
+  # canon: {"schema":1,"at":"2026-12-27T18:09:35Z","actor":{"agent_id":"ident-planner"}}
+  @subject:workflows
+  @case:happy
+  @flow:canon-0-69-session-origin.F3
+  @server.client.19
+  Scenario: A canon server records how the client knew the session
+    Given a client of a canon server, once with a session it declares and once with one its harness names
+    When it records reviews
+    Then the server holds declared for the first and harness for the second
+
+  # canon: {"schema":1,"at":"2026-12-27T18:09:35Z","actor":{"agent_id":"ident-planner"}}
+  @subject:workflows
+  @case:failure
+  @flow:canon-0-69-session-origin.F3
+  @server.client.20
+  Scenario: A call that does not say how it knew the session records no origin
+    Given a call that says its session and not how it knew it, or says something else
+    When the served canon records a review
+    Then the review is written and carries no origin

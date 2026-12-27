@@ -238,7 +238,7 @@ fn delegated(
         }
     }
     let policy_digest = delegation::approved_digest(&standing)?;
-    let session = delegate.session.as_str();
+    let session = delegate.session.id.as_str();
     let by_caller = |actor: &str, written: Option<&str>| {
         actor == delegate.actor.as_str() || written == Some(session)
     };

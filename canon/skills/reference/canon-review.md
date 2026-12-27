@@ -242,7 +242,8 @@ canon reviews change <slug> --project <root> --actor <who> [--rev <rev>] \
 One attributed Review record per scenario, joined on
 `(project_id, scenario_id)` — both are required because two spec roots
 may carry the same scenario id. Exactly one provenance ref is required.
-`--actor` is the reviewer and is required; `--session` fills `actor.session_id`.
+`--actor` is the reviewer and is required; `--session` fills `actor.session_id`, and `actor.session_origin` says
+whether a harness gave it (`harness`) or the caller alone (`declared`; `canon-workflows.md`, How the rules read).
 A Review carries no verdict about the behavior; the `verifying → shipped`
 ship gate still refuses missing or `Divergent` evidence verdicts on its
 own (a `Divergent` one passes only while a human's `canon divergences accept` holds). It is written directly to the ledger, with no staging step, and says

@@ -35,6 +35,10 @@ pub const OUTPUT_HEADER: &str = "Canon-Output";
 pub const ACTOR_HEADER: &str = "Canon-Actor";
 pub const SESSION_HEADER: &str = "Canon-Session";
 pub const ROLE_HEADER: &str = "Canon-Role";
+/// Request: how the client knew the session, `harness` or `declared` (0.69). The server hands it to the canon it runs
+/// in [`SESSION_ORIGIN_ENV`]; a call without it records no origin.
+pub const SESSION_ORIGIN_HEADER: &str = "Canon-Session-Origin";
+pub const SESSION_ORIGIN_ENV: &str = "CANON_SESSION_ORIGIN";
 /// Answer to `OPTIONS` on an upload's path: the most bytes one file may hold.
 pub const UPLOAD_LIMIT_HEADER: &str = "Canon-Upload-Limit";
 /// Request, once per file: `<sha256> <percent-encoded relative path>`, a file uploaded before and the name the input

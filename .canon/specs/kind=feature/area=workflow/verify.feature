@@ -52,3 +52,33 @@ Feature: workflow verify
     When a second verifier records a pass or a fail
     Then it is refused with WORKFLOW_STEP_CONFLICT reason WORKFLOW_STEP_OUT_OF_ORDER, the message saying the round already ended in a fail and nothing more is needed
     And the hint does not ask for the step to be recorded done, and nothing is written
+
+  # canon: {"schema":1,"at":"2026-12-27T18:09:32Z","actor":{"agent_id":"ident-planner"}}
+  @subject:workflows
+  @case:failure
+  @flow:canon-0-69-session-origin.F1
+  @workflow.verify.06
+  Scenario: Declared names still pass the independence check and read as declared
+    Given a step with an independent verify and no harness variable set
+    When one shell records done, then verify under a new actor and a new session
+    Then the verify exits 0, both records say their session was declared, and workflows status says so on the step
+
+  # canon: {"schema":1,"at":"2026-12-27T18:09:32Z","actor":{"agent_id":"ident-planner"}}
+  @subject:workflows
+  @case:happy
+  @flow:canon-0-69-session-origin.F2
+  @workflow.verify.07
+  Scenario: Workflow status says a session the harness named
+    Given a harness variable that names the session
+    When done and verify are recorded from two such sessions, one of them also given with --session
+    Then both records and workflows status say harness
+
+  # canon: {"schema":1,"at":"2026-12-27T18:09:33Z","actor":{"agent_id":"ident-planner"}}
+  @subject:workflows
+  @case:failure
+  @flow:canon-0-69-session-origin.F2
+  @workflow.verify.08
+  Scenario: A record written before reads as unknown and is verified as before
+    Given a done recorded before records said how their session was known
+    When workflows status reads it and another session verifies it
+    Then the step is read and verified as before, its done shows unknown and its record carries no origin

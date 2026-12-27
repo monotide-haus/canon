@@ -19,8 +19,8 @@ use atip::http::{self, Access, Deployment, Framed, Head, Refusal, Response, Targ
 use atip::outcome::{condition_status, BODY_TIMEOUT, FRAMING_REASONS};
 use atip::{Catalog, Condition};
 use canon_model::server::{
-    ACTOR_HEADER, FILE_HEADER, MIB, OUTPUT_HEADER, ROLE_HEADER, RUN_JSON, SESSION_HEADER, SURFACE,
-    SURFACE_HEADER, UPLOAD_LIMIT_HEADER, VERSION_HEADER,
+    ACTOR_HEADER, FILE_HEADER, MIB, OUTPUT_HEADER, ROLE_HEADER, RUN_JSON, SESSION_HEADER,
+    SESSION_ORIGIN_HEADER, SURFACE, SURFACE_HEADER, UPLOAD_LIMIT_HEADER, VERSION_HEADER,
 };
 use serde_json::{json, Map, Value};
 
@@ -548,6 +548,7 @@ impl Front {
         let answered = (|| {
             let actor = decoded(headers, ACTOR_HEADER)?;
             let session = decoded(headers, SESSION_HEADER)?;
+            let session_origin = decoded(headers, SESSION_ORIGIN_HEADER)?;
             let role = decoded(headers, ROLE_HEADER)?;
             let files = files?;
             self.operations.call(Invocation {
@@ -559,6 +560,7 @@ impl Front {
                 acting: Acting::Agent {
                     actor: actor.as_deref(),
                     session: session.as_deref(),
+                    session_origin: session_origin.as_deref(),
                     role: role.as_deref(),
                 },
                 key: key.as_deref(),

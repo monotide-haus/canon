@@ -330,6 +330,33 @@ impl RecordActivity {
     }
 }
 
+/// How canon knew the session id of a record (0.69, #379/#454). It says where the id was read, not that it is
+/// authentic: a caller who sets a harness's variable itself reads as `harness`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionOrigin {
+    // Plain line comments, so the schema stays one flat `enum` (see `RecordKind::Subject`).
+    // Read from a harness's session variable, or given by the caller and equal to it.
+    Harness,
+    // Given by the caller alone (`--session`, `CANON_SESSION`).
+    Declared,
+}
+
+impl SessionOrigin {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Harness => "harness",
+            Self::Declared => "declared",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        [Self::Harness, Self::Declared]
+            .into_iter()
+            .find(|origin| origin.as_str() == s)
+    }
+}
+
 /// Who/what produced a record — structured, never a bare `by: String`
 /// (design D2, the donor audit's biggest cross-family gap).
 ///
@@ -351,6 +378,10 @@ pub struct Actor {
     pub session_id: Option<SessionId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
+    /// How `session_id` was known; absent is unknown: the record has no session, was written before 0.69, or by
+    /// a command that does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_origin: Option<SessionOrigin>,
 }
 
 impl Actor {
@@ -360,6 +391,7 @@ impl Actor {
             role: Some(role),
             session_id: None,
             model: None,
+            session_origin: None,
         }
     }
 
@@ -373,11 +405,18 @@ impl Actor {
             role: None,
             session_id: None,
             model: None,
+            session_origin: None,
         }
     }
 
     pub fn with_session(mut self, session_id: SessionId) -> Self {
         self.session_id = Some(session_id);
+        self
+    }
+
+    /// Says how [`Self::session_id`] was known.
+    pub fn with_session_origin(mut self, origin: Option<SessionOrigin>) -> Self {
+        self.session_origin = origin;
         self
     }
 

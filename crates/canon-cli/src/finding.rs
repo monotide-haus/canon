@@ -1414,7 +1414,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     let session = match &args.session_id {
         Some(named) => Some(named.clone()),
         None => match crate::authors::resolve_optional_session(None) {
-            Ok(session) => session,
+            Ok(session) => session.map(|session| session.id),
             Err(refusal) if dismisses => return refusal.emit("canon findings close", args.json),
             Err(_) => None,
         },
