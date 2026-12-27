@@ -861,6 +861,100 @@ fn a_list_of_the_changes_derives_the_ledger_once_for_all_the_evidence_it_judges(
     assert_eq!(stamped(6) - stamped(2), 4);
 }
 
+/// Reads the evidence of a change, recorded on a commit that no branch holds, in a full clone and in a partial one: both
+/// say `unknown`, and the partial one does not ask its remote, whether that has the commit or not.
+#[cfg(unix)]
+fn a_partial_clone_answers_as_a_full_one(remote_has_it: bool) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let git = |repo: &Path, args: &[&str]| {
+        let out = Command::new("git").args(args).current_dir(repo).output();
+        let out = out.expect("spawn git");
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        out.status
+            .success()
+            .then(|| String::from_utf8(out.stdout).unwrap().trim().to_string())
+            .ok_or(format!("git {args:?}: {said}"))
+    };
+    let dir = repo();
+    let origin = dir.path();
+    let commit = if remote_has_it {
+        // held as the host holds the head of a pull request whose branch is gone
+        let made = git(
+            origin,
+            &["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "y"],
+        );
+        let made = made.unwrap();
+        git(origin, &["update-ref", "refs/pull/7/head", &made]).unwrap();
+        made
+    } else {
+        "3".repeat(40)
+    };
+    let actor = Actor::new("dev-2", RoleId::parse("implementer").unwrap());
+    let at = "2026-01-01T00:00:00Z".parse().unwrap();
+    let record = EvidenceRecord::new(
+        Envelope::current(RecordKind::Evidence, at, actor),
+        Some(TaskId::parse("cart-save#1").unwrap()),
+        None,
+        None,
+        EvidenceVerdict::Faithful,
+    )
+    .with_evidence_sha(Sha::parse(&commit).unwrap());
+    let ledger = GitTier::new(origin.join(".canon/ledger"));
+    ledger.write(&record).unwrap();
+    for args in [
+        &["add", "-A", "-f"][..],
+        &["commit", "-q", "-m", "records"],
+        &["config", "uploadpack.allowFilter", "true"],
+        &["config", "uploadpack.allowAnySHA1InWant", "true"],
+    ] {
+        git(origin, args).unwrap();
+    }
+
+    let clones = TempDir::new().unwrap();
+    let url = format!("file://{}", origin.display());
+    let asked = clones.path().join("asked");
+    let serve = clones.path().join("serve");
+    let script = format!(
+        "#!/bin/sh\necho x >> '{}'\nexec git-upload-pack \"$@\"\n",
+        asked.display()
+    );
+    std::fs::write(&serve, script).unwrap();
+    std::fs::set_permissions(&serve, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let evidence = |name: &str, flags: &[&str]| {
+        let args = [&["clone", "-q"], flags, &[url.as_str(), name]].concat();
+        git(clones.path(), &args).unwrap();
+        let clone = clones.path().join(name);
+        let serve = serve.to_str().unwrap();
+        git(&clone, &["config", "remote.origin.uploadpack", serve]).unwrap();
+        let answer = canon(&clone, &["changes", "list"]);
+        let changes = answer["data"]["changes"].as_array().unwrap();
+        let save = changes.iter().find(|view| view["change"] == SAVE).unwrap();
+        save["evidence"].clone()
+    };
+    let full = evidence("full", &[]);
+    assert_eq!(full["items"][0]["freshness"], "unknown", "{full}");
+    assert_eq!(evidence("partial", &["--filter=blob:none"]), full);
+    assert!(!asked.exists(), "the remote was asked");
+
+    let partial = clones.path().join("partial");
+    let fetched = git(&partial, &["fetch", "-q", "origin", &commit]);
+    assert_eq!(fetched.is_ok(), remote_has_it, "{fetched:?}");
+    assert!(asked.exists(), "a fetch leaves its mark");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_partial_clone_asks_no_remote_for_a_commit_the_remote_has() {
+    a_partial_clone_answers_as_a_full_one(true);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_partial_clone_asks_no_remote_for_a_commit_nobody_has() {
+    a_partial_clone_answers_as_a_full_one(false);
+}
+
 /// With a commit named for the code, as a server names one, that commit's tree is kept like any other.
 #[test]
 fn a_named_commits_tree_is_kept() {

@@ -610,12 +610,9 @@ impl GitMemo {
         if let Some(&known) = self.base.get(sha) {
             return known;
         }
-        let commit = format!("{sha}^{{commit}}");
-        let found = match self.probe(repo, &["rev-parse", "--verify", "--quiet", &commit]) {
-            Probe::Yes => match self.probe(
-                repo,
-                &["merge-base", "--is-ancestor", sha, code_commit::head()],
-            ) {
+        let ancestor = ["merge-base", "--is-ancestor", sha, code_commit::head()];
+        let found = match self.probe(|| commit_is_here(repo, sha)) {
+            Probe::Yes => match self.probe(|| asked(repo, &ancestor)) {
                 Probe::Yes => Base::Ancestor,
                 Probe::No => Base::NotAncestor,
                 Probe::Unanswered => Base::Unavailable,
@@ -627,17 +624,14 @@ impl GitMemo {
         found
     }
 
-    /// A call whose answer is its exit status: zero is yes, one is no, anything else (git did not start, ran out of
-    /// time or size, or failed for a reason that is not the question) is no answer.
-    fn probe(&mut self, repo: &Path, args: &[&str]) -> Probe {
+    /// A question of [`asked`], unless git has stopped answering.
+    fn probe(&mut self, question: impl FnOnce() -> Result<bool, GitError>) -> Probe {
         if self.stopped {
             return Probe::Unanswered;
         }
-        #[cfg(test)]
-        tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
-        match GitCall::new(repo).args(args).no_lazy_fetch().run() {
-            Ok(_) => Probe::Yes,
-            Err(GitError::Exit { code: Some(1), .. }) => Probe::No,
+        match question() {
+            Ok(true) => Probe::Yes,
+            Ok(false) => Probe::No,
             Err(error) => {
                 self.stopped = error.is_stopped();
                 Probe::Unanswered
@@ -703,6 +697,28 @@ impl GitMemo {
         let out = self.run_git(repo, &["rev-list", "--count", &range])?;
         out.trim().parse().ok()
     }
+}
+
+/// A call whose answer is its exit status: zero is yes, one is no, anything else (git did not start, ran out of time or
+/// size, or failed for a reason that is not the question) is no answer. No remote is asked.
+fn asked(repo: &Path, args: &[&str]) -> Result<bool, GitError> {
+    #[cfg(test)]
+    tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
+    match GitCall::new(repo).args(args).no_lazy_fetch().run() {
+        Ok(_) => Ok(true),
+        Err(GitError::Exit { code: Some(1), .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether this clone holds the commit `sha`. A partial clone asks its remote for none it lacks, so it answers as a full
+/// one does.
+///
+/// # Errors
+/// Git gave no answer.
+pub fn commit_is_here(repo: &Path, sha: &str) -> Result<bool, GitError> {
+    let commit = format!("{sha}^{{commit}}");
+    asked(repo, &["rev-parse", "--verify", "--quiet", &commit])
 }
 
 /// One call of [`GitMemo::prefill`]: what it wrote, when it succeeded. Whatever else it did says nothing: the batch is

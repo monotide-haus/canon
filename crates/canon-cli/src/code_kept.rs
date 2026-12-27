@@ -502,7 +502,8 @@ impl CodeTrees {
         }
     }
 
-    /// The code tree of commit `commit`; `None` when it cannot be computed.
+    /// The code tree of commit `commit`; `None` when it cannot be computed, or this clone does not hold the commit. A
+    /// partial clone would ask its remote for it, and once more at each call where the remote lacks it too.
     pub(crate) fn commit(&mut self, commit: &str) -> Option<String> {
         // only a full id says the same commit for ever
         let named = self.place.is_some()
@@ -510,6 +511,12 @@ impl CodeTrees {
             && commit.bytes().all(|b| b.is_ascii_hexdigit());
         if let Some(tree) = named.then(|| self.held.commits.get(commit)).flatten() {
             return Some(tree.clone());
+        }
+        if matches!(
+            canon_gate::staleness::commit_is_here(&self.repo, commit),
+            Ok(false)
+        ) {
+            return None;
         }
         let tree = computed(&self.repo, Some(commit))?;
         if named {
