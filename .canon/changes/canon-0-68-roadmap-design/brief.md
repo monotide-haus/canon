@@ -34,7 +34,8 @@ User names: `canon roadmap check`, `canon milestones get`, `canon milestones lis
 ### F1 적고 확인하기
 
 - 마일스톤의 `design`은 문서의 목록이다. 없어도 된다. 적으면 하나 이상이고 같은 것을 두 번 적지 않는다.
-- 하나는 저장소의 Markdown 문서다. 뒤에 `#`과 절 이름을 붙일 수 있고 한글도 된다. 빈칸은 없다. `/`로 시작하거나 저장소 위 폴더로 올라가는 것은 안 된다. 어기면 `ROADMAP_INVALID_SCHEMA`다.
+- 하나는 저장소의 Markdown 문서다. 뒤에 `#`과 절 이름을 붙일 수 있고 한글도 된다. 빈칸은 없다.
+- 폴더와 문서 이름에는 `:`과 빈칸이 없다. `/`로 시작하지 않고, `.`이나 `..` 폴더와 빈 폴더 이름을 거치지 않는다. 그래서 웹 주소는 안 된다. 어기면 `ROADMAP_INVALID_SCHEMA`다.
 - 절 이름은 브리프가 설계를 가리킬 때와 같게 찾는다. 서버에서는 판단하는 커밋의 문서를 읽는다.
 - 문서나 절이 없으면 `advisories`에 `ROADMAP_DESIGN_NOT_FOUND`와 자리가 나오고 종료 코드는 0이다. `canon gate check`는 달라지지 않는다.
 - ==**canon은 이 값으로 아무것도 계산하지 않는다.**== `canon milestones list`의 답은 달라지지 않는다. `canon milestones get`은 모양이 맞는 것을 보여 준다.
