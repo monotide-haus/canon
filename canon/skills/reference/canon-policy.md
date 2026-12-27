@@ -133,7 +133,7 @@ The four keys `approver`, `to`, `acts` and `requires` are required; `kinds`, `un
 key is refused. With the entry and an approved policy the role may run
 `canon briefs approve <slug> --as <role> --actor <id> --session <id> --delegated`, which canon grants when the brief is inside the entry's scope
 (below), no person's own approval of the brief stands, an author record carries the brief as it is now, the latest plan review of the brief as it is now (`canon reviews brief`) is an
-`approve` by another actor, the approving actor and session wrote no version of the brief (below), and no `blocker` finding of the review is open. An entry that is invalid
+`approve` by another actor, the approving actor and session wrote no version of the brief (below), and no `blocker` finding of any plan review of the change is open, whatever its round and whatever text it read. An entry that is invalid
 (a key missing or unknown, an act this release does not know, more than one act, a `to` that is no canon role, a blank `approver`, two entries
 for one role and act, a key that is not a list, or a scope key with a wrong value) gives no authority and `canon status` and `canon init-check` say
 `DELEGATION_INVALID`, with the entry's position in the list (from 0) as the `field`. Editing the policy undoes its approval,

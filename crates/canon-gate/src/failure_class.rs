@@ -229,6 +229,10 @@ pub struct Violation {
     /// blocks until someone decides otherwise.
     #[serde(skip)]
     process: bool,
+    /// The one command that takes the step the violation asks for, a value only the caller knows as a `<placeholder>`; `None`
+    /// where `detail` says what to do instead. `canon status` names it as the next step (0.68).
+    #[serde(skip)]
+    command: Option<String>,
 }
 
 impl Violation {
@@ -239,7 +243,19 @@ impl Violation {
             detail: detail.into(),
             reason: None,
             process: false,
+            command: None,
         }
+    }
+
+    /// The violation with the command that takes its step.
+    pub fn with_command(mut self, command: impl Into<String>) -> Self {
+        self.command = Some(command.into());
+        self
+    }
+
+    /// [`Self::with_command`]'s command.
+    pub fn command(&self) -> Option<&str> {
+        self.command.as_deref()
     }
 
     /// The violation with its reason named.

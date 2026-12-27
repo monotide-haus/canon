@@ -1426,7 +1426,20 @@ pub fn run_move(
     let mut approve_call: Option<String> = None;
     let mut blocking = match (ships, &gate_context) {
         (true, Some(ctx)) => {
-            ship_blocking(&repo, ctx, &code_tree, &flow_changes, &subject, &judged)
+            let shared = ShipReads {
+                code_tree: &code_tree,
+                flow_changes: &flow_changes,
+                workflows: &crate::workflow::record::Workflows::lazy(
+                    &repo,
+                    ctx.records(),
+                    &flow_changes,
+                ),
+                flow_scenarios: &crate::brief_check::FlowScenarios::lazy(
+                    &repo,
+                    &ctx.scenario_states,
+                ),
+            };
+            ship_blocking(&repo, ctx, &shared, &subject, &judged)
         }
         _ => Vec::new(),
     };
@@ -1717,14 +1730,22 @@ const ADVISORY_HINT: &str =
 /// What leads every detail of the ship guard.
 const SHIP_PREFIX: &str = "verifying → shipped: ";
 
+/// What the ship guard reads besides the records of the context, each at most once for whoever holds it.
+#[derive(Clone, Copy)]
+pub(crate) struct ShipReads<'a, 'r> {
+    pub code_tree: &'a crate::reverify::CodeTreeMemo,
+    pub flow_changes: &'a crate::brief_check::FlowChangesIndex,
+    pub workflows: &'a crate::workflow::record::Workflows<'r>,
+    pub flow_scenarios: &'a crate::brief_check::FlowScenarios<'r>,
+}
+
 /// The part of the `verifying → shipped` guard `--override-reason` does not waive, for a subject that answers for the
 /// changes `judged`: evidence of the ledger that does not read, of whatever scenario; [`ship_gate_violations`], the roots
 /// whose index cannot be refreshed, the brief check, the chores, CI runs, proofs, the review round cap and the workflows.
 fn ship_blocking(
     repo: &Path,
     ctx: &GateContext,
-    code_tree: &crate::reverify::CodeTreeMemo,
-    flow_changes: &crate::brief_check::FlowChangesIndex,
+    shared: &ShipReads<'_, '_>,
     subject: &Subject,
     judged: &[ChangeId],
 ) -> Vec<Violation> {
@@ -1743,14 +1764,23 @@ fn ship_blocking(
             .into_iter()
             .map(|root| root.violation(SHIP_PREFIX)),
     );
-    blocking.extend(brief_check_violations(repo, ctx, subject_id, judged));
+    blocking.extend(brief_check_violations(
+        repo,
+        ctx,
+        shared.flow_scenarios,
+        subject_id,
+        judged,
+    ));
     blocking.extend(crate::reverify::chore_violations(
-        repo, ctx, code_tree, subject,
+        repo,
+        ctx,
+        shared.code_tree,
+        subject,
     ));
     blocking.extend(ci_run_violations(
         repo,
         ctx,
-        code_tree,
+        shared.code_tree,
         subject_id,
         SHIP_PREFIX,
     ));
@@ -1764,7 +1794,7 @@ fn ship_blocking(
     blocking.extend(crate::workflow::commands::ship_violations(
         repo,
         ctx,
-        &crate::workflow::record::Workflows::lazy(repo, ctx.records(), flow_changes),
+        shared.workflows,
         judged,
         SHIP_PREFIX,
         true,
@@ -1789,9 +1819,15 @@ pub(crate) fn shipped_under_advisory(
         return Vec::new();
     }
     let flow_changes = crate::brief_check::FlowChangesIndex::lazy();
+    let shared = ShipReads {
+        code_tree,
+        flow_changes: &flow_changes,
+        workflows: &crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
+        flow_scenarios: &crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
+    };
     let mut out = Vec::new();
     for subject in marked {
-        for mut violation in ship_guard(repo, ctx, code_tree, &flow_changes, subject) {
+        for mut violation in ship_guard(repo, ctx, &shared, subject) {
             let bare = violation
                 .detail
                 .strip_prefix(SHIP_PREFIX)
@@ -1813,28 +1849,16 @@ pub(crate) fn shipped_under_advisory(
     out
 }
 
-/// Everything `verifying → shipped` would hold against `subject` now, less what its own waiver covers.
-fn ship_guard(
+/// What `verifying → shipped` holds against `subject`, which answers for the changes `judged`: what no override waives, and what
+/// `--override-reason` does.
+fn ship_standing(
     repo: &Path,
     ctx: &GateContext,
-    code_tree: &crate::reverify::CodeTreeMemo,
-    flow_changes: &crate::brief_check::FlowChangesIndex,
+    shared: &ShipReads<'_, '_>,
     subject: &Subject,
-) -> Vec<Violation> {
-    let changes = subject_change_ids(ctx, subject);
-    let judged = crate::brief::governing(repo, ctx, flow_changes, subject, &changes).judged();
-    let mut held = ship_blocking(repo, ctx, code_tree, flow_changes, subject, &judged);
-    // The round cap judges open changes only, and this move closed the change: a round it was let past stays asked for.
-    let passed = subject
-        .envelope
-        .advisory
-        .as_ref()
-        .map_or(&[][..], |mark| mark.passed.as_slice());
-    for violation in canon_gate::review_round_cap::change_violations(ctx, &changes) {
-        if passed.iter().any(|p| p.subject == violation.subject) && !held.contains(&violation) {
-            held.push(violation);
-        }
-    }
+    judged: &[ChangeId],
+) -> (Vec<Violation>, Vec<Violation>) {
+    let mut held = ship_blocking(repo, ctx, shared, subject, judged);
     let mut waivable = Vec::new();
     if let Some((rr, exclude_lanes)) =
         active_require_review(ctx).filter(|(rr, _)| rr.covers(SubjectStatus::Shipped))
@@ -1848,13 +1872,76 @@ fn ship_guard(
             repo,
             &ctx.change_states,
             subject,
-            &judged,
+            judged,
             "verifying → shipped",
             "shipping",
             false,
         )
         .map(|gap| gap.violation),
     );
+    (held, waivable)
+}
+
+/// Why `canon subjects move <id> --to shipped` would refuse `subject` now, in the order the refusal lists it, each without the
+/// transition it names (0.68, #441); empty when the move is made. `canon status` asks before it names the move.
+pub(crate) fn ship_refusals(
+    repo: &Path,
+    ctx: &GateContext,
+    shared: &ShipReads<'_, '_>,
+    subject: &Subject,
+) -> Vec<Violation> {
+    let changes = subject_change_ids(ctx, subject);
+    let judged =
+        crate::brief::governing(repo, ctx, shared.flow_changes, subject, &changes).judged();
+    if let Some(error) = crate::old_briefs::refusal_among(repo, &judged) {
+        return vec![Violation::new(
+            FailureClass::UnreviewedPromotion,
+            subject.subject_id.as_str(),
+            error.message(),
+        )
+        .with_command("canon migrate --json")];
+    }
+    let (mut held, waivable) = ship_standing(repo, ctx, shared, subject, &judged);
+    held.extend(waivable);
+    if held.is_empty() {
+        return held;
+    }
+    // Advisory mode lets process reasons past, when nothing else stands against the move.
+    if held.iter().all(Violation::is_process) && crate::advisory::Tolerance::of(repo).on().is_some()
+    {
+        return Vec::new();
+    }
+    for violation in &mut held {
+        if let Some(bare) = violation.detail.strip_prefix(SHIP_PREFIX) {
+            violation.detail = bare.to_string();
+        }
+    }
+    crate::served::violations(&mut held);
+    held
+}
+
+/// Everything `verifying → shipped` would hold against `subject` now, less what its own waiver covers.
+fn ship_guard(
+    repo: &Path,
+    ctx: &GateContext,
+    shared: &ShipReads<'_, '_>,
+    subject: &Subject,
+) -> Vec<Violation> {
+    let changes = subject_change_ids(ctx, subject);
+    let judged =
+        crate::brief::governing(repo, ctx, shared.flow_changes, subject, &changes).judged();
+    let (mut held, waivable) = ship_standing(repo, ctx, shared, subject, &judged);
+    // The round cap judges open changes only, and this move closed the change: a round it was let past stays asked for.
+    let passed = subject
+        .envelope
+        .advisory
+        .as_ref()
+        .map_or(&[][..], |mark| mark.passed.as_slice());
+    for violation in canon_gate::review_round_cap::change_violations(ctx, &changes) {
+        if passed.iter().any(|p| p.subject == violation.subject) && !held.contains(&violation) {
+            held.push(violation);
+        }
+    }
     let waiver = subject
         .status_override
         .as_ref()
@@ -2259,14 +2346,14 @@ fn divergent_cells(
 fn brief_check_violations(
     repo: &Path,
     ctx: &GateContext,
+    flows: &crate::brief_check::FlowScenarios<'_>,
     subject_id: &SubjectId,
     judged: &[ChangeId],
 ) -> Vec<Violation> {
-    let flows = crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states);
     judged
         .iter()
         .filter_map(|change| {
-            let findings = crate::brief_check::guard_blockers(repo, ctx, &flows, change);
+            let findings = crate::brief_check::guard_blockers(repo, ctx, flows, change);
             if findings.is_empty() {
                 return None;
             }
@@ -2280,7 +2367,7 @@ fn brief_check_violations(
                 FailureClass::UnreviewedPromotion,
                 subject_id.as_str(),
                 format!("verifying → shipped: {which} has {} blocker finding(s): {listed}; `canon briefs check` shows them", findings.len()),
-            ).process())
+            ).with_command(format!("canon briefs check {}", change.as_str())).process())
         })
         .collect()
 }

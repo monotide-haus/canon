@@ -982,11 +982,19 @@ pub struct Review {
     /// scenario review and on a record of 0.61, so those reserialize byte-identically.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_read: Option<BriefRead>,
-    /// The blockers closed `fixed` whose fix this review is the one look at (0.68), as `<change>#<round>.<seq>`. Decided when
-    /// the review is recorded, from what was on record then, so nothing recorded later takes a look back. Absent when none
-    /// waited for it.
+    /// The blockers closed `fixed` whose fix this review is the look at (0.68). Decided when the review is recorded, from what
+    /// was on record then. Absent when none waited for it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub fixes_seen: Vec<String>,
+    pub fixes_seen: Vec<FixSeen>,
+}
+
+/// A fix a [`Review`] looked at (0.68).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FixSeen {
+    /// The blocker, as `<change>#<round>.<seq>`.
+    pub finding: String,
+    /// `first_fixed.at` of the blocker: the same blocker fixed on another branch is another fix.
+    pub first_fixed: DateTime<Utc>,
 }
 
 /// A file a [`Review`] binds (0.16 D5): what the reviewer looked at,

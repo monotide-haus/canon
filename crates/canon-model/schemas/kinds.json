@@ -93,7 +93,7 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:bd9bcdb97bc1daaa7d6ebedbf53374053347ec6ae7e5d454b77b9ba8e29bc2f8",
+      "schema_digest": "sha256:2ec0a33b94b0ac75febc2ff798cecc4e8f813ceff41156222fe4ac24bd52d077",
       "decision": "change:canon-0-67-directives"
     },
     {

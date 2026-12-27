@@ -168,13 +168,13 @@ fn classify(kind: RecordKind, raw: &RawRecord) -> Judged {
             // The one look at a fix (0.68) stays with the finding it settled, whatever its reviewer records later.
             let looks = raw.0.get("fixes_seen").and_then(Value::as_array);
             std::iter::once(format!("review|{project}|{target}{plan}|{reviewer}"))
-                .chain(
-                    looks
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_str)
-                        .map(|finding| format!("look|{finding}")),
-                )
+                .chain(looks.into_iter().flatten().filter_map(|seen| {
+                    Some(format!(
+                        "look|{}|{}",
+                        text(seen, "finding")?,
+                        text(seen, "first_fixed")?
+                    ))
+                }))
                 .map(|group| (group, latest_rank(raw)))
                 .collect()
         }

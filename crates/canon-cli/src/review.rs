@@ -73,7 +73,7 @@ use canon_gate::{GateContext, GateCtx};
 use canon_ingest::contract::{self, Standing};
 use canon_model::ids::JoinKeyError;
 use canon_model::{
-    Actor, ChangeId, Envelope, PinnedSpec, ProjectId, ProvenanceRef, RecordKind, Review,
+    Actor, ChangeId, Envelope, FixSeen, PinnedSpec, ProjectId, ProvenanceRef, RecordKind, Review,
     ReviewArtifact, ReviewId, ReviewOutcome, ReviewPins, RoleId, ScenarioId, SessionId, SpecDigest,
 };
 use canon_policy::SchemaRegistry;
@@ -649,9 +649,13 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     }
 
     // The fixes each review is the one look at (0.68), decided from what is on record now.
+    let staged = match crate::evidence::staged(&gate_context.ctx.ledger_root) {
+        Ok(staged) => staged,
+        Err(e) => return e.emit(&cmd, args.json),
+    };
     let mut unseen = Vec::new();
     for (review, _) in &mut reviews {
-        for fixed in fixes_read(&gate_context, review) {
+        for fixed in fixes_read(&gate_context, &staged, review) {
             if fix_absent(&repo, review, &fixed) {
                 let fix = fixed
                     .finding
@@ -662,7 +666,12 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
                     unseen.push(named);
                 }
             }
-            review.fixes_seen.push(fixed.id());
+            if let Some(first) = &fixed.finding.first_fixed {
+                review.fixes_seen.push(FixSeen {
+                    finding: fixed.id(),
+                    first_fixed: first.at,
+                });
+            }
         }
     }
 

@@ -77,7 +77,7 @@ pub use records::{
     ChangeStatus, CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields,
     DivergenceStatus, EditsSinceReview, Escalation, EvidenceApproval, EvidenceAttachment,
     EvidenceAudit, EvidencePin, EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition,
-    FindingSettlement, FindingSeverity, FindingStage, FirstFixed, MigrationEventSummary,
+    FindingSettlement, FindingSeverity, FindingStage, FirstFixed, FixSeen, MigrationEventSummary,
     PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot, PreservationEvent,
     PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel, ProvenanceRef,
     ReferenceWaiver, Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome,
