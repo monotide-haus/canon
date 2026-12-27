@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T03:49:15.979680675Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-import-vocabulary",
+  "code_tree": "f5a97ae4de8ec695362998d756a5963ec56f1a42",
+  "digest": "sha256:f2cc6c91edc3126218e9b2bd53b45195493ca22d5e1495d65d94ec939968ab70",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `vocabDir`이 `.canon/` 밖인 저장소는 `texts put`으로 다 고치지 못한다. 플러그인 파일은 글이 아니기 때문이다. 쓰기 전이면 서버 사본을 치우고 다시 `import`한다.",
+    "prefix": "낸다. 제품에서 파일을 지운 뒤에도 git에 남아 있다.\n",
+    "suffix": "\n\n## Acceptance\n\n- F1: 어휘가 있는 저장"
+  },
+  "file_ref": ".canon/changes/canon-0-68-import-vocabulary/brief.md:56",
+  "introduced_by": "a385652970798e3c80c7731b9fe61b2870a91dd5",
+  "kind": "finding",
+  "review_id": "01MATSVMGJHFQ7GW7F43J2PWBA",
+  "reviewed_sha": "685c543080fa542a969ed2f20984625ddfec7180",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "56: The repair by moving the server copy aside and importing again has no failure path. It does not say what is left to do once records were written after the import, or when the records are on a git host, where docs/remote/records-host.md says the server fetches them by itself and the host wins.",
+  "worktree_dirty": false
+}
