@@ -548,7 +548,8 @@ impl Front {
         let answered = (|| {
             let actor = decoded(headers, ACTOR_HEADER)?;
             let session = decoded(headers, SESSION_HEADER)?;
-            let session_origin = decoded(headers, SESSION_ORIGIN_HEADER)?;
+            // One of two plain words; any other value is no word of it, and refuses nothing.
+            let session_origin = header(headers, SESSION_ORIGIN_HEADER).map(str::trim);
             let role = decoded(headers, ROLE_HEADER)?;
             let files = files?;
             self.operations.call(Invocation {
@@ -560,7 +561,7 @@ impl Front {
                 acting: Acting::Agent {
                     actor: actor.as_deref(),
                     session: session.as_deref(),
-                    session_origin: session_origin.as_deref(),
+                    session_origin,
                     role: role.as_deref(),
                 },
                 key: key.as_deref(),

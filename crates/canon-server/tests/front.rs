@@ -2571,6 +2571,15 @@ fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_th
             .any(|line| line == "CANON_SESSION_ORIGIN=harness"),
         "{after}"
     );
+    // a value nobody knows, or one that does not even decode, refuses nothing
+    for odd in ["sworn", "%ZZ", ""] {
+        let told = told.map(|(name, value)| match name {
+            "Canon-Session-Origin" => (name, odd),
+            _ => (name, value),
+        });
+        let answered = send(server.address, "GET", &path, &told, &[], None);
+        assert_eq!(answered.status, 200, "{odd:?}");
+    }
     let allowed = [
         "PATH",
         "HOME",
