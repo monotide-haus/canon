@@ -270,9 +270,7 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
 
     // The roadmap `canon.yaml` names is what this command was asked about: without its file there is nothing to answer ok for.
     let report = evaluate(&repo, &gate_context, &cfg, strict, configured);
-    if json {
-        crate::json_out::data("roadmap check", &report);
-    } else {
+    if !json {
         println!(
             "roadmap: {:?} ({} milestone(s)), status: {:?}",
             report.roadmap_health, report.milestones, report.status_health
@@ -285,10 +283,21 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
         }
     }
     if report.ok {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::from(1)
+        if json {
+            crate::json_out::data("roadmap check", &report);
+        }
+        return ExitCode::SUCCESS;
     }
+    ExitCode::from(
+        crate::cli_error::failed(
+            "ROADMAP_CHECK_FAILED",
+            format!("{} violation(s)", report.violations.len()),
+        )
+        .hint(atip::Hint::text(
+            "fix each violation named in data.violations, then run `canon roadmap check` again",
+        ))
+        .emit_with_data("canon roadmap check", json, &report),
+    )
 }
 
 /// Violations contributed to `canon gate check` when `canon.yaml` declares `roadmap:`.

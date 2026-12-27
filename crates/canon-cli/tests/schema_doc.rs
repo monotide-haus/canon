@@ -100,8 +100,8 @@ fn atip_schemadoc_01_the_tree_lists_every_collection_and_operation_once_and_clai
     assert_eq!(code, Some(0));
     assert_eq!(first["data"]["kind"], "tree");
     assert_eq!(first["data"]["level"], "L2");
-    assert_eq!(first["meta"]["schemaVersion"], "2.0");
-    assert_eq!(first["meta"]["contractVersion"], "2.0");
+    assert_eq!(first["meta"]["schemaVersion"], "2.1");
+    assert_eq!(first["meta"]["contractVersion"], "2.1");
     assert_eq!(first["meta"]["operation"], "schema");
     assert_eq!(harness::validate_document(&first), Vec::<String>::new());
     assert!(
@@ -1038,7 +1038,7 @@ fn atip_schemadoc_13_the_spec_file_is_the_tree_and_the_answers_of_every_operatio
     .expect("the spec file is JSON");
     let file_tree = canon_cli::spec::tree(&file).expect("the spec file holds a tree answer");
     assert_eq!(file_tree["level"], "L2");
-    assert_eq!(file["contractVersion"], "2.0");
+    assert_eq!(file["contractVersion"], "2.1");
     assert_eq!(file["specVersion"], canon_cli::spec::SPEC_VERSION);
     let (_, tree, _) = answer(&["schema", "--json"]);
     assert_eq!(

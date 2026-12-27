@@ -796,13 +796,13 @@ fn preview(
     }
     report.blobs = listed;
     if doomed.is_empty() && report.stale_temps.files == 0 {
-        // Nothing to delete: no commit command is offered.
-        plan.remember();
+        // Nothing to delete: a person is offered no commit command. The JSON preview still leads with the commit step, as
+        // every preview does (ATIP-0041 1.1).
         crate::say!(json, "  nothing to delete");
-        if json {
-            crate::json_out::data_with_meta(LEAF, &report, meta.to_json());
+        if !json {
+            plan.remember();
+            return 0;
         }
-        return 0;
     }
     if json {
         crate::json_out::data_with_next_and_meta(

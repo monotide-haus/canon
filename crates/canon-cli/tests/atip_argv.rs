@@ -1,5 +1,8 @@
 //! One refusal for each malformed command line (`canon-0-63-atip-check-018`, scenarios `atip.argv.01-02`).
 
+#[path = "support/hermetic.rs"]
+mod hermetic;
+
 use std::path::Path;
 use std::process::Command;
 
@@ -7,7 +10,7 @@ use serde_json::Value;
 
 /// Runs `canon <args> --json` in `dir`: the exit status and the envelope.
 fn canon(dir: &Path, args: &[&str]) -> (Option<i32>, Value) {
-    let out = Command::new(env!("CARGO_BIN_EXE_canon"))
+    let out = hermetic::canon()
         .args(args)
         .arg("--json")
         .current_dir(dir)
@@ -49,6 +52,14 @@ fn atip_argv_01_each_malformed_command_line_has_one_refusal() {
         assert_eq!(error["hint"]["operation"], "schema", "{args:?}: {body}");
         assert!(!body.to_string().contains("zqx"), "{args:?}: {body}");
     }
+    // an option the operation does not take is an unknown argument, a letter as much as a word
+    let (exit, body) = canon(dir.path(), &["status", "-z"]);
+    let error = &body["error"];
+    assert_eq!(
+        (exit, error["reason"].as_str(), error["field"].as_str()),
+        (Some(2), Some("UNKNOWN_ARGUMENT"), Some("/z")),
+        "{body}"
+    );
     let (exit, body) = canon(dir.path(), &["--zqx"]);
     assert_eq!(
         (exit, body["error"]["code"].as_str()),

@@ -143,6 +143,17 @@
       }
     },
     {
+      "operation": "findings.create",
+      "arguments": {
+        "change": "fixture-gone",
+        "round": 1,
+        "seq": 1,
+        "severity": "note",
+        "actor": "fixture",
+        "summary": "of a change that is gone, for findings settle to list"
+      }
+    },
+    {
       "operation": "scenarios.create",
       "arguments": {
         "id": "auth.login.01",
@@ -374,7 +385,7 @@
     "items.mark": {
       "batchFailsAt": [{"input":[{"item":"standing#budget","mark":"note","reason":"Nothing to build","actor":"fixture-worker","session":"fixture-worker-session"},{"item":"standing#budget","mark":"note","reason":"Nothing to build","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "keyedBatches": [[{"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-items-mark"}]],
-      "ok": [{"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+      "ok": [{"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}, {"operation": "items.mark", "arguments": {"item": "standing#budget", "mark": "note", "reason": "Nothing more to build", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
     "directives.list": {
       "ok": [{"operation": "directives.list", "arguments": {"directives": ["41", "41/2"]}}],
@@ -386,7 +397,7 @@
     "directives.mark": {
       "batchFailsAt": [{"input":[{"directive":"41/2","mark":"answered","decision":"#412","actor":"fixture-worker","session":"fixture-worker-session"},{"directive":"41/2","mark":"answered","decision":"#412","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "keyedBatches": [[{"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-directives-mark"}]],
-      "ok": [{"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+      "ok": [{"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session"}}, {"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#413", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
     "works.open": {
       "batchFailsAt": [{"input":[{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session"},{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
@@ -971,7 +982,7 @@
     "strategies.rollback": {
       "batchFailsAt": [{"input":[{"repo":"strategy-seed","id":"01ARZ3NDEKTSV4RRFFQ69G5FAW","reason":"The fixture found a regression","actor":"fixture-owner","signatureFile":"strategy-seed/rollback.sig","approvalAt":"2026-07-10T00:00:00Z"},{"repo":"fixture-doc.md","id":"01ARZ3NDEKTSV4RRFFQ69G5FAW","reason":"The fixture found a regression","actor":"fixture-owner","signatureFile":"strategy-seed/rollback.sig","approvalAt":"2026-07-10T00:00:00Z"}],"index":1}],
       "keyedBatches": [[{"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAW", "reason": "The fixture found a regression", "actor": "fixture-owner", "signatureFile": "strategy-seed/rollback.sig", "approvalAt": "2026-07-10T00:00:00Z", "idempotencyKey": "fixture-keyed-rollback"}]],
-      "ok": [{"operation": "strategies.rollback", "arguments": {"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAW", "reason": "The fixture found a regression", "actor": "fixture-owner", "signatureFile": "strategy-seed/rollback.sig", "approvalAt": "2026-07-10T00:00:00Z"}}],
+      "ok": [{"operation": "strategies.rollback", "arguments": {"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAW", "reason": "The fixture found a regression", "actor": "fixture-owner", "signatureFile": "strategy-seed/rollback.sig", "approvalAt": "2026-07-10T00:00:00Z"}}, {"operation": "strategies.rollback", "arguments": {"repo": "strategy-seed", "id": "01ARZ3NDEKTSV4RRFFQ69G5FAW", "reason": "The fixture found a regression", "actor": "fixture-owner", "signatureFile": "strategy-seed/rollback.sig", "approvalAt": "2026-07-10T00:00:00Z", "fingerprint": "sha256:ab3af56f6ecc1c6c214d0f12e41795504fa1abee6535a3ea05a06cf6da5273c9"}}],
       "domainRejects": {
         "approvalAt": [
           "2030-01-01",

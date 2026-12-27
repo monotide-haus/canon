@@ -19,10 +19,10 @@ Feature: canon artifacts prune deletes the blobs no record binds
   @case:failure
   @flow:canon-0-38-artifacts-prune.F1
   @artifacts.prune.02
-  Scenario: A preview with nothing to delete has an empty effects list and offers no --commit command
+  Scenario: A preview with nothing to delete has an empty effects list and prints no --commit command
     Given a store whose every blob a record binds, and a repo with no blob at all
     When canon artifacts prune is run bare, and then committed with the digest it printed
-    Then the preview counts no blob to delete, has an empty effects list and offers no --commit command
+    Then the preview counts no blob to delete, has an empty effects list and prints no --commit command, and its JSON meta.next leads with the commit of that empty plan
     And the commit of that digest deletes nothing and no file changed
 
   # canon: {"schema":1,"at":"2026-11-06T05:12:10Z","actor":{"agent_id":"impl-artifacts-prune","role":"implementer","session_id":"s-0-38-artifacts-prune"}}
@@ -150,10 +150,10 @@ Feature: canon artifacts prune deletes the blobs no record binds
   @case:failure
   @flow:canon-0-39-prune-temps.F1
   @artifacts.prune.28
-  Scenario: A name that is not the staging shape, a directory of the shape and a young file are not listed and the preview offers no --commit command
+  Scenario: A name that is not the staging shape, a directory of the shape and a young file are not listed and the preview has no effect
     Given a store with a file named .tmp-x, a directory named in the staging shape and a temp file written a minute ago, and no blob
     When canon artifacts prune is run bare
-    Then staleTemps counts no file and lists none, and no --commit command is offered
+    Then staleTemps counts no file and lists none, and the preview has no effect
     And none of those files is deleted or changed
 
   # canon: {"schema":1,"at":"2026-11-08T06:17:44Z","actor":{"agent_id":"spec-prune","role":"planner","session_id":"s-0-39-prune-temps"}}
@@ -214,7 +214,7 @@ Feature: canon artifacts prune deletes the blobs no record binds
     Given a store with a temp file written a minute ago, a temp file just under the floor, one stamped in the future and a stale one
     When the preview is run and its digest is committed
     Then only the stale temp file is listed and deleted, the others stay, and the next preview lists none
-    And that preview offers no --commit command
+    And that preview has no effect
 
   # canon: {"schema":1,"at":"2026-11-08T06:18:21Z","actor":{"agent_id":"spec-prune","role":"planner","session_id":"s-0-39-prune-temps"}}
   @subject:evidence-attestation
@@ -225,7 +225,7 @@ Feature: canon artifacts prune deletes the blobs no record binds
   Scenario: A temp file stamped in the future or just under the five-minute floor is no stale file and is never deleted
     Given a store with a temp file stamped in the future and one written four and a half minutes ago
     When canon artifacts prune is run bare
-    Then staleTemps counts no file, no --commit command is offered and no file changed
+    Then staleTemps counts no file, the preview has no effect and no file changed
 
   # canon: {"schema":1,"at":"2026-11-08T06:18:28Z","actor":{"agent_id":"spec-prune","role":"planner","session_id":"s-0-39-prune-temps"}}
   @subject:evidence-attestation

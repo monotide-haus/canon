@@ -113,9 +113,10 @@ fn atip_constraints_01_clap_relations_are_constraints_of_the_document() {
     ));
     // The safety pair is a pair of `requires`, one each way.
     let purge = doc_of("purge");
-    assert!(rules(purge, "requires")
+    // `purge` remembers its plan (canon-0-63-remembered-plan): `--commit` asks for no digest
+    assert!(!rules(purge, "requires")
         .iter()
-        .any(|rule| rule["if"]["name"] == "commit" && rule["then"] == json!(["plan-digest"])));
+        .any(|rule| rule["if"]["name"] == "commit"));
     assert!(rules(purge, "requires")
         .iter()
         .any(|rule| rule["if"]["name"] == "plan-digest" && rule["then"] == json!(["commit"])));

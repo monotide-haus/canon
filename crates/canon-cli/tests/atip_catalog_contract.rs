@@ -523,7 +523,7 @@ fn check_declaration(contract: &str, fixture: &str, ci: &str) -> Result<(), &'st
     {
         return Err("fixture");
     }
-    if ci.contains("atip/1") || !ci.contains("ATIP 2.0 CLI L2") || !ci.contains("atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json") {
+    if ci.contains("atip/1") || !ci.contains("ATIP 2.1 CLI L2") || !ci.contains("atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json") {
         return Err("CI");
     }
     Ok(())
@@ -566,7 +566,7 @@ fn atip_claim20_20_a_leftover_atip_one_declaration_is_rejected() {
     assert_eq!(check_declaration("atip/1", FIXTURE, CI), Err("constant"));
     let fixture = FIXTURE.replace("\"from-schema\"", "\"atip/1\"");
     assert_eq!(check_declaration("atip/2", &fixture, CI), Err("fixture"));
-    let ci = CI.replace("ATIP 2.0 CLI L2", "atip/1");
+    let ci = CI.replace("ATIP 2.1 CLI L2", "atip/1");
     assert_eq!(check_declaration("atip/2", FIXTURE, &ci), Err("CI"));
 }
 
@@ -656,6 +656,7 @@ fn atip_claim20_11_registry_declares_outcomes_without_exit_codes() {
             "FORMAT_CHECK_FAILED",
             "GATE_CHECK_FAILED",
             "REPORT_CHECK_FAILED",
+            "ROADMAP_CHECK_FAILED",
             "SELFTEST_FAILED",
             "SKILLS_CHECK_FAILED",
             "WORKFLOW_CHECK_FAILED",

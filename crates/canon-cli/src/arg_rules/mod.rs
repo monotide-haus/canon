@@ -459,6 +459,7 @@ static SHARED: Tables = Tables {
         ("purge", SAFETY),
         ("artifacts prune", SAFETY),
         ("migrate", SAFETY),
+        ("migrate-revert", SAFETY),
         ("ledger compact", SAFETY),
         ("findings settle", SAFETY),
         ("workflows retire", SAFETY),

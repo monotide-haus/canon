@@ -401,11 +401,9 @@ fn settle(repo: &Path, call: &SettleCall<'_>, json: bool) -> Result<(), CliError
         crate::say!(json, "canon findings settle: no finding with a missing source is left to settle; nothing written");
         say_settled(json, &report.already_settled);
         crate::json_out::mark_unchanged();
-        if let Mode::Commit(given) = &call.mode {
-            // nothing left to settle is what a commit asked for; a noted or matching digest is used up
-            if given.is_empty() || given == plan.digest() {
-                plan.gate(&call.mode)?;
-            }
+        if let Mode::Commit(_) = &call.mode {
+            // nothing left to settle is what a commit of this empty plan asked for; another digest is stale
+            plan.gate(&call.mode)?;
             report.plan = plan.committed();
             if json {
                 crate::json_out::data("findings settle", &report);

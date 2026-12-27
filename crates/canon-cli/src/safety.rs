@@ -441,6 +441,12 @@ fn step_arguments(operation: &str, mut arguments: Map<String, Value>) -> Map<Str
     if operation == "migrate" && !arguments.contains_key("relayedVia") {
         arguments.retain(|name, _| !RELAY_ARGUMENTS.contains(&name.as_str()));
     }
+    // A decision's step is a person's to run: it repeats the request, and not who the environment says is reading it.
+    if matches!(operation, "workflows.retire" | "findings.settle") {
+        arguments.retain(|name, _| {
+            !matches!(name.as_str(), "actor" | "session") || crate::call::gave(name)
+        });
+    }
     arguments
 }
 

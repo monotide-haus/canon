@@ -32,6 +32,11 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 - An option and no command (`canon changes --bogus`, `canon findings --repo`) is `OPERATION_REQUIRED`, not `INPUT_INVALID` `UNKNOWN_ARGUMENT`.
 - A switch given twice is accepted and means what it means once.
+- An unknown option, a short one (`-z`) too, is `INPUT_INVALID` `UNKNOWN_ARGUMENT` at the option.
+- A `canon roadmap check` that finds violations answers `ok: false` with `ROADMAP_CHECK_FAILED` and the report in `data` (exit 1 as before; it answered `ok: true`).
+- `canon findings settle --commit` with nothing left to settle is `PLAN_STALE` for a digest that is not that empty plan's; it answered ok.
+- The preview of `artifacts prune` with nothing to delete leads `meta.next` with the commit of the empty plan, as every preview does.
+- The commit step after a preview of `workflows retire` and `findings settle` no longer carries an actor or session that only the environment gave.
 - `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
 
 ## 0.67.0 (2026-12-29)

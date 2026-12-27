@@ -1297,10 +1297,12 @@ fn atip_checkorder_17_a_leading_unknown_role_answers_before_an_unknown_or_missin
         empty("canon status --as zzz", &[]).reason.as_deref(),
         Some("INVALID_VALUE")
     );
-    assert_answer(
-        &empty("canon --bogus --as zzz nosuch", &[]),
-        "INPUT_INVALID",
-        "/bogus",
+    // an unknown option before any command word: the call names no operation (canon-0-63-atip-check-018 F1)
+    let unknown = empty("canon --bogus --as zzz nosuch", &[]);
+    assert_eq!(
+        (unknown.code.as_deref(), unknown.field.as_deref()),
+        (Some("OPERATION_REQUIRED"), None),
+        "{unknown:?}"
     );
     // An unknown command word written before the `--as` answers first, and a `--as` that names a role is not a failure.
     for line in [

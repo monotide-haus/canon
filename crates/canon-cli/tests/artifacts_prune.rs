@@ -228,7 +228,7 @@ fn digests(items: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The next step that carries `--commit`: none when there is nothing to delete.
+/// The next step that carries `--commit`: every preview leads with one, a preview with nothing to delete too (ATIP-0041 1.1).
 fn commit_steps(body: &Value) -> usize {
     body["meta"]["next"].as_array().map_or(0, |next| {
         next.iter()
@@ -295,10 +295,10 @@ fn artifacts_prune_01_the_preview_names_what_goes_and_what_stays_and_writes_noth
     assert_eq!(repo.files(), before);
 }
 
-/// artifacts.prune.02: a store with nothing to delete. The preview says so, offers no `--commit` command and writes nothing; committing its
-/// digest anyway deletes nothing.
+/// artifacts.prune.02: a store with nothing to delete. The preview says so, prints no `--commit` command for a person and writes nothing;
+/// committing its digest, as its JSON step does, deletes nothing.
 #[test]
-fn artifacts_prune_02_nothing_to_delete_offers_no_commit() {
+fn artifacts_prune_02_nothing_to_delete_prints_no_commit() {
     let repo = new_repo();
     repo.attest(V1, true);
     let before = repo.files();
@@ -306,11 +306,7 @@ fn artifacts_prune_02_nothing_to_delete_offers_no_commit() {
     let body = repo.preview(&[]);
     assert_eq!(body["data"]["delete"]["blobs"], 0, "{body}");
     assert_eq!(body["data"]["effects"], serde_json::json!([]), "{body}");
-    assert_eq!(
-        commit_steps(&body),
-        0,
-        "no commit command when nothing goes: {body}"
-    );
+    assert_eq!(commit_steps(&body), 1, "{body}");
     let human = text(&repo.canon(&["artifacts", "prune"]));
     assert!(!human.contains("--commit"), "{human}");
 
@@ -337,7 +333,7 @@ fn artifacts_prune_02_nothing_to_delete_offers_no_commit() {
         (Some(0), Some(0)),
         "{body}"
     );
-    assert_eq!(commit_steps(&body), 0);
+    assert_eq!(commit_steps(&body), 1);
 }
 
 /// artifacts.prune.03: the list of blobs to delete is cut at `--limit` and continues by `meta.page.nextCursor`; the totals count the whole, the
@@ -781,7 +777,7 @@ fn artifacts_prune_08_keep_days_keeps_the_blobs_of_recent_records() {
 
     let long = repo.preview(&["--keep-days", "120"]);
     assert_eq!(long["data"]["delete"]["blobs"], 0, "{long}");
-    assert_eq!(commit_steps(&long), 0);
+    assert_eq!(commit_steps(&long), 1);
 
     let done = repo.commit(&recent);
     assert_eq!(done.status.code(), Some(0), "{}", text(&done));
@@ -1000,9 +996,9 @@ fn artifacts_prune_16_the_preview_lists_a_stale_temp_file_and_leaves_it() {
 }
 
 /// artifacts.prune.28 (F1, failure): a name that is not the staging shape (`.tmp-x`), a directory of the shape and a young temp file are not listed;
-/// a store with neither a blob nor a stale temp file offers no commit.
+/// a store with neither a blob nor a stale temp file has an empty plan.
 #[test]
-fn artifacts_prune_28_what_is_no_stale_temp_file_is_not_listed_and_offers_no_commit() {
+fn artifacts_prune_28_what_is_no_stale_temp_file_is_not_listed_and_plans_nothing() {
     let repo = new_repo();
     std::fs::create_dir_all(repo.path().join(".canon/artifacts/sha256")).unwrap();
     let mine = repo.path().join(".canon/artifacts/sha256/.tmp-x");
@@ -1020,7 +1016,7 @@ fn artifacts_prune_28_what_is_no_stale_temp_file_is_not_listed_and_offers_no_com
         serde_json::json!([]),
         "{body}"
     );
-    assert_eq!(commit_steps(&body), 0, "{body}");
+    assert_eq!(body["data"]["effects"], serde_json::json!([]), "{body}");
     assert!(mine.exists() && dir.is_dir());
     assert_eq!(repo.files(), before);
 }
@@ -1076,8 +1072,8 @@ fn artifacts_prune_17_the_commit_deletes_the_listed_temp_files_with_the_blobs() 
     assert_eq!(json(&verify_after)["data"]["staleTemps"]["files"], 0);
     let again = repo.preview(&[]);
     assert_eq!(
-        commit_steps(&again),
-        0,
+        again["data"]["effects"],
+        serde_json::json!([]),
         "a second run finds nothing: {again}"
     );
 
@@ -1147,11 +1143,11 @@ fn artifacts_prune_19_a_young_or_future_temp_file_is_never_listed_or_deleted() {
     );
     let again = repo.preview(&[]);
     assert_eq!(again["data"]["staleTemps"]["files"], 0, "{again}");
-    assert_eq!(commit_steps(&again), 0);
+    assert_eq!(commit_steps(&again), 1);
 }
 
 /// artifacts.prune.29 (F3, failure): a temp file stamped in the future, and one just under the five-minute floor, are no stale files: the preview
-/// lists none and offers no commit, and nothing changes.
+/// lists none and plans nothing, and nothing changes.
 #[test]
 fn artifacts_prune_29_a_future_or_just_young_temp_file_is_no_stale_file() {
     let repo = new_repo();
@@ -1164,7 +1160,7 @@ fn artifacts_prune_29_a_future_or_just_young_temp_file_is_no_stale_file() {
     let before = repo.files();
     let body = repo.preview(&[]);
     assert_eq!(body["data"]["staleTemps"]["files"], 0, "{body}");
-    assert_eq!(commit_steps(&body), 0, "{body}");
+    assert_eq!(body["data"]["effects"], serde_json::json!([]), "{body}");
     assert!(future.exists() && edge.exists());
     assert_eq!(repo.files(), before);
 }
@@ -1395,7 +1391,11 @@ fn artifacts_prune_31_a_zst_file_in_the_blob_directory_is_not_a_blob() {
     );
     let prune = repo.preview(&[]);
     assert_eq!(prune["data"]["delete"]["blobs"], 0, "{prune}");
-    assert_eq!(commit_steps(&prune), 0, "nothing to delete: {prune}");
+    assert_eq!(
+        prune["data"]["effects"],
+        serde_json::json!([]),
+        "nothing to delete: {prune}"
+    );
     assert!(stray.exists());
     // A record bound to V1 whose only local trace is `<digest>.zst` reads as missing.
     std::fs::remove_file(repo.blob(V1)).unwrap();
