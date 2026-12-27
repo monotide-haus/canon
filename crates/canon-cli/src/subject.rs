@@ -1034,7 +1034,8 @@ fn change_not_found(repo: &Path, change_id: &ChangeId) -> CliError {
     let changes = resolve_repo_root(repo).join(canon_model::paths::CHANGES_DIR);
     let (message, hint) = match canon_ingest::plan_adapters::canon::left_brief(&changes, change_id) {
         Some(left) => {
-            let nothing = if left.plan_exists { "" } else { ", where nothing is" };
+            // A server has none of the product's files on its disk, so it cannot say that the plan is missing.
+            let nothing = if left.plan_exists || crate::served::served() { "" } else { ", where nothing is" };
             let restore = if left.plan_exists { "" } else { "put the plan back or correct the path; " };
             let steps = format!("{restore}list the folder of the plan under `plans.sources` in canon.yaml (the plan's change takes the id of its file name) and run `canon ingest-plans`; or, if this brief is the change itself, write its `Source:` line as a sentence, not a path alone, and run `canon ingest-plans`; then run `canon subjects adopt` again");
             (

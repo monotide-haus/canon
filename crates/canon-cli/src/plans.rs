@@ -234,14 +234,19 @@ impl PlanSource {
     }
 
     /// The folder to read this source from: its own, or, where a commit is named (a server has none of the product's
-    /// files), a copy of that commit's.
-    pub(crate) fn read_root(&self, repo: &Path) -> ReadRoot {
-        let committed = self
+    /// files), a copy of that commit's. `None` when that commit has no such folder: what lies on the disk is not its plan.
+    pub(crate) fn read_root(&self, repo: &Path) -> Option<ReadRoot> {
+        let of_the_product = self
             .root
             .strip_prefix(repo)
             .ok()
-            .and_then(|root| crate::git_rev::committed_dir(repo, root));
-        committed.map_or_else(|| ReadRoot::Disk(self.root.clone()), ReadRoot::Committed)
+            .filter(|root| !root.starts_with(canon_model::paths::CANON_DIR));
+        match (canon_store::code_commit::named(), of_the_product) {
+            (Some(_), Some(root)) => {
+                crate::git_rev::committed_dir(repo, root).map(ReadRoot::Committed)
+            }
+            _ => Some(ReadRoot::Disk(self.root.clone())),
+        }
     }
 }
 
@@ -1010,7 +1015,9 @@ pub(crate) fn declared_ids(
         let Some(entry) = source.entry() else {
             continue;
         };
-        let root = source.read_root(repo);
+        let Some(root) = source.read_root(repo) else {
+            continue;
+        };
         let Some(handle) = entry.adapter.resolve_source(&PlanSourceConfig {
             root: Some(root.path().to_path_buf()),
         }) else {

@@ -915,4 +915,9 @@ fn server_code_14_a_task_is_not_found_in_a_commit_without_its_plan_document() {
         before,
         "a refused call writes nothing"
     );
+    // A checkout that has the plan answers of the commit too, not of its own files.
+    assert_eq!(
+        answer(&world.local, Some(&world.last), &ADD_FOR_TASK),
+        (Some(2), "TASK_NOT_FOUND".to_string())
+    );
 }

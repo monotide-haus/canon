@@ -716,7 +716,9 @@ pub(crate) fn validate_task_binding(repo: &Path, task_id: &TaskId) -> Result<(),
         // (`PlanParseOutcome::malformed`), never a panic and never a
         // corpus-level failure — so an unreadable neighbouring
         // document cannot make a perfectly good task id unbindable.
-        let root = src.read_root(repo);
+        let Some(root) = src.read_root(repo) else {
+            continue;
+        };
         let handle = entry.adapter.resolve_source(&PlanSourceConfig {
             root: Some(root.path().to_path_buf()),
         });

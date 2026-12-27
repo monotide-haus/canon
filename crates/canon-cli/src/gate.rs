@@ -1601,7 +1601,9 @@ fn locate_task(repo: &Path, task_id: &TaskId) -> Result<LocatedTask, LocateFailu
         let Some(write_back) = entry.write_back else {
             continue;
         };
-        let source_root = src.read_root(repo);
+        let Some(source_root) = src.read_root(repo) else {
+            continue;
+        };
         if let Some(location) = write_back.locate_task(source_root.path(), task_id) {
             return Ok(LocatedTask {
                 write_back,
