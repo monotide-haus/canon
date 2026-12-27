@@ -129,3 +129,14 @@ Feature: server archive
     Given a repository whose records live on a git host
     When the server sends old evidence and the host does not take the commit
     Then the originals stay, and the next run puts the summaries on the host
+
+  # canon: {"schema":1,"at":"2026-12-27T20:52:23Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-69-archive-retry.F1
+  @server.archive.13
+  Scenario: A run that failed is tried again and is not the run of the day
+    Given a lake whose catalogue does not answer when the server starts
+    When it answers a little later
+    Then the server sends the old evidence without being asked, each record once
+    And only the run that succeeded is noted as the run of the day
