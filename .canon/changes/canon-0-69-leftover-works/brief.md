@@ -99,3 +99,5 @@ User names: `works list`, `works get`, `works open`, `works searched`, `works de
 ## Out of scope
 
 canon이 스스로 닫거나 거두는 것. 된 일을 새로 여는 것을 거절하는 것. 다른 저장소의 파일을 읽어 그 항목이 지어졌는지 보는 것. 이미 있는 검색 기록을 고치거나 지우는 것. 옮겨 온 일에 검색을 묻는 것.
+
+Approved: journey 2026-12-27T22:59:41Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAWVM30J0KDY3HJQJRWVR6D2)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAWVM30J0KDY3HJQJRWVR6D2) (code tree f0cdf5019b0a0e3a8c627668ddb4731027bc8ed8) (brief sha256:a5d8370c4eb8c78953ce1ceafea80cd9db85b36780654e4c2cc9f3d8e33262ac)
