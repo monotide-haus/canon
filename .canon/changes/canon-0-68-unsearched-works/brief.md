@@ -40,7 +40,7 @@ fix로 연 일은 무엇이 이미 있는지 적지 않아도 열리고, 그랬�
 
 ## Step detail
 
-User names: `works open`, `works describe`, `works get`, `works list`, `works search`, `--work-kind`, `--closest`, `--looked`, `--words`, `--search-not-given`, `searchNotGiven`, `sameWords`, `WORK_SEARCH_NOT_GIVEN`, `WORK_SEARCH_REQUIRED`, `WORK_DELIVERABLE_REQUIRED`, `WORK_PERFORMER_REQUIRED`, `WORK_ANSWER_REQUIRED`, `INPUT_INVALID`, `ITEM_NOT_FOUND`, `about`, `directive:`, `acme/shop#12`, `acme/shop#13`, `acme/shop:issues#12`, `<owner/name>#<number>`, `<owner/name>:issues#<number>`, `issues#<number>`, `github.com`, `--rows`, `--item`, `fix`, `none`
+User names: `works open`, `works describe`, `works get`, `works list`, `works search`, `--work-kind`, `--closest`, `--looked`, `--words`, `--search-not-given`, `searchNotGiven`, `sameWords`, `WORK_SEARCH_NOT_GIVEN`, `WORK_SEARCH_REQUIRED`, `WORK_DELIVERABLE_REQUIRED`, `WORK_PERFORMER_REQUIRED`, `WORK_ANSWER_REQUIRED`, `INPUT_INVALID`, `ITEM_NOT_FOUND`, `about`, `directive:`, `acme/shop#12`, `acme/shop#13`, `acme/shop:issues#12`, `<owner/name>#<number>`, `<owner/name>:issues#<number>`, `issues#<number>`, `issues#abc`, `notVerified`, `github.com`, `--rows`, `--item`, `fix`, `none`
 
 ### F1 열 때 알린다
 
@@ -60,6 +60,7 @@ User names: `works open`, `works describe`, `works get`, `works list`, `works se
 - `<owner/name>#<number>`와 github.com의 이슈·PR 주소는 그 저장소의 항목 `issues#<number>`로 읽는다. 이슈와 PR은 번호가 하나로 이어진다. 열 때, 옮겨 온 일을 적을 때, 검색, 필터에서 같다.
 - 답은 한 표기(`<owner/name>:issues#<number>`, 그 저장소의 일에서는 `issues#<number>`)로 보인다.
 - 기록은 다시 쓰지 않는다. 다른 표기로 적힌 일도 같은 항목으로 비교하고 색인한다.
+- canon이 읽는 저장소라도 `issues`라는 원천이 없으면 `issues#<number>`는 git 호스트의 이슈다. 있는지 보지 못한 항목으로 받고(`notVerified`), 마일스톤도 그렇게 센다. 원천이 있으면 지금처럼 거기서 찾는다.
 - 다른 호스트의 주소와 `directive:`는 그대로다. 저장소 없는 일은 주소를 지금처럼 받아 기록에 두고 비교만 같은 항목으로 하며, 그 이슈가 있는지는 묻지 않는다.
 
 ## Acceptance
@@ -73,13 +74,14 @@ User names: `works open`, `works describe`, `works get`, `works list`, `works se
 - F2: `works get`은 그런 일에 `searchNotGiven`을 답하고, 글로 보는 `works list --search-not-given`도 줄마다 그것을 적는다. 볼 수 없는 private 일은 나오지 않는다.
 - F3: `acme/shop#12`로 연 일이 있으면 `acme/shop:issues#12`, 이슈 주소, PR 주소로 여는 것이 `WORK_ANSWER_REQUIRED`다. 지금은 열린다.
 - F3: 다른 표기로 이미 기록된 일도 `works list --item`과 `works search --item`이 찾고, `about`은 `acme/shop:issues#12`다.
+- F3: 서버가 가진 저장소의 이슈도 세 표기 모두로 열리고, 검색과 목록이 찾고, 옮겨 온 일에 적고 닫힌다. `issues#abc`와, `issues` 원천이 있는 저장소의 없는 번호는 `ITEM_NOT_FOUND`다.
 - F3: 저장소 없는 일은 이슈 주소로 지금처럼 열리고 적히고 닫힌다. `acme/shop#13`처럼 저장소의 항목을 주면 `INPUT_INVALID`다.
 
 ## Questions and assumptions
 
 - Assumption: 경고의 "적는 법"은 여는 때의 옵션이다. 열린 일에 검색 기록을 더하는 길은 지금 없고, 이 변경이 만들지 않는다.
 - Assumption: `--looked`만 주고 `--words`를 빼면 지금도 fix에서는 버려진다. 그 행은 기록이 없는 것이라 알린다.
-- Assumption: canon이 읽는 저장소의 `issues#<number>`는 다른 항목처럼 찾는다. 그 저장소에 `issues` 원천이 없으면 지금 `acme/shop:issues#12`가 그렇듯 `ITEM_NOT_FOUND`다.
+- Assumption: canon은 git 호스트에 묻지 않는다. 그래서 없는 번호의 이슈로 연 일도 받는다.
 
 ## Out of scope
 

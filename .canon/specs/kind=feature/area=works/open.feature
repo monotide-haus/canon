@@ -281,3 +281,23 @@ Feature: works open
     Given a server without code in its records repository
     When a work of no repository is opened, described and closed with the address of an issue
     Then its record keeps the address, a work on the same issue of the repository asks for an answer, and an item of a repository is still refused
+
+  # canon: {"schema":1,"at":"2026-12-27T12:39:27Z","actor":{"agent_id":"canon-roadmap-068","role":"implementer"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-68-unsearched-works.F3
+  @works.open.28
+  Scenario: An issue of a held repository is taken without being looked up
+    Given a server that holds a repository whose settings name no source `issues`
+    When a work on an issue of it is opened, searched, listed, described and closed, by any spelling
+    Then the number is taken as an item canon could not look at, the answer says so, and a milestone that names it has the work
+
+  # canon: {"schema":1,"at":"2026-12-27T12:39:27Z","actor":{"agent_id":"canon-roadmap-068","role":"implementer"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-68-unsearched-works.F3
+  @works.open.29
+  Scenario: What canon can look up is still refused when it is not there
+    Given a repository with no source `issues`, and then one with it
+    When a work is opened on `issues#abc`, on an issue of a repository canon does not see, and on a number the source does not have
+    Then each is refused with `ITEM_NOT_FOUND`

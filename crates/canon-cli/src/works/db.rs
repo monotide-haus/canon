@@ -26,7 +26,7 @@ const BUSY: Duration = Duration::from_secs(5);
 
 /// The tables read from the records and the code. `repository.indexed` says that a repository was read to its end once.
 const DERIVED: &str = "
-CREATE TABLE repository (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, items TEXT, indexed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE repository (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, items TEXT, issue_source INTEGER NOT NULL DEFAULT 0, indexed INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE left_out (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, source TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (repository, source)) WITHOUT ROWID;
 CREATE TABLE item (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, id TEXT NOT NULL, title TEXT NOT NULL, PRIMARY KEY (repository, id)) WITHOUT ROWID;
 CREATE TABLE above (repository INTEGER NOT NULL REFERENCES repository ON DELETE CASCADE, item TEXT NOT NULL, above TEXT NOT NULL, PRIMARY KEY (repository, item, above)) WITHOUT ROWID;

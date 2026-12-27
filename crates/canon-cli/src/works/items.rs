@@ -161,6 +161,12 @@ fn is_item_name(id: &str) -> bool {
     !id.is_empty() && !id.contains(|c: char| c == '#' || c.is_whitespace() || c.is_control())
 }
 
+/// Whether `id` names an issue or pull request of a git host by its number, `issues#<number>`.
+pub(crate) fn is_issue(id: &str) -> bool {
+    let number = id.strip_prefix("issues#");
+    number.is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// Reads `--below`: `<source>#<item>`.
 pub(crate) fn parse_item_id(text: &str) -> Result<String, String> {
     match text.split_once('#') {
@@ -626,6 +632,11 @@ fn sections_of_brief(
 }
 
 impl Items {
+    /// Whether `canon.yaml` has a source `issues` that was read: an item of it is then looked up like any other.
+    pub(crate) fn has_issue_source(&self) -> bool {
+        self.sources.iter().any(|source| source.id == "issues")
+    }
+
     /// The items of the repository at `repo`.
     ///
     /// # Errors
