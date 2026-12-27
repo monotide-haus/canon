@@ -681,10 +681,10 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
                     .map(|e| format!("  ({e})"))
                     .or_else(|| step.decided_by.as_ref().map(|e| format!("  (by {e})")))
                     .unwrap_or_default(),
+                sessions_of(step, &report.events),
                 step.covered_by
                     .as_ref()
-                    .map_or_default(|c| format!("  via {c}")),
-                sessions_of(step, &report.events)
+                    .map_or_default(|c| format!("  via {c}"))
             );
         }
     }
@@ -716,7 +716,7 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
     0
 }
 
-/// How the sessions of a done step's `done` and of its passing verifications were known, to end its line; empty for any
+/// How the sessions of a done step's `done` and of its passing verifications were known, for its line; empty for any
 /// other step.
 fn sessions_of(step: &StepProgress, events: &[WorkflowEvent]) -> String {
     if !matches!(
