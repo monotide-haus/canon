@@ -34,6 +34,8 @@ const FETCH: Duration = Duration::from_secs(45);
 pub(crate) const FIRST_FETCH: Duration = Duration::from_mins(30);
 /// How often [`Code::keep_fresh`] asks for new branch tips.
 const FRESH: Duration = Duration::from_mins(1);
+/// How long a host that is asked for something may say nothing.
+const SILENT: Duration = Duration::from_secs(20);
 
 /// A user name and a secret for the code host.
 #[derive(Clone)]
@@ -222,17 +224,22 @@ pub(crate) fn ask(
     args: &[&str],
     limit: Duration,
 ) -> Result<String, Failed> {
-    signed(Git::new(folder, args), remote, limit)
+    // a host that is pushed to says nothing while it works through what it got, and that ends at the limit alone
+    let silent = if args.first() == Some(&"push") {
+        limit
+    } else {
+        SILENT
+    };
+    let git = Git::new(folder, args)
+        .config("http.lowSpeedLimit", "1")
+        .config("http.lowSpeedTime", silent.as_secs().to_string());
+    signed(git, remote, limit)
 }
 
 /// Run `git` against `remote` with its credential.
 pub(crate) fn signed(git: Git, remote: &Remote, limit: Duration) -> Result<String, Failed> {
     let unreachable = |why: String| Failed::Unreachable(why);
-    let mut git = git
-        .limit(limit)
-        // a host that stops sending is given up before the limit
-        .config("http.lowSpeedLimit", "1")
-        .config("http.lowSpeedTime", "20");
+    let mut git = git.limit(limit);
     let mut held = None;
     if let Some(credential) = &remote.credential {
         let helper = Helper::new(credential).map_err(|cause| unreachable(cause.to_string()))?;

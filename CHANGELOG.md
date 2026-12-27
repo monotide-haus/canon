@@ -96,6 +96,10 @@ One issue is one item, however it is spelled (`canon-0-68-unsearched-works`, #45
 - The commit step after a preview of `workflows retire` and `findings settle` no longer carries an actor or session that only the environment gave.
 - `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
 
+### Fixed
+
+- The first push of a large repository to the git host of the records is no longer given up after 20 seconds in which the host says nothing (#456). It ends at its own limit, which is 30 minutes.
+
 ## 0.67.0 (2026-12-29)
 
 canon says what became of the directives a team was given, from the works and items about them, counts a list of recommendations as built by evidence alone, and tells which milestones a work belongs to (`canon-0-67-directives`).
