@@ -90,3 +90,5 @@ User names: `canon-server`, `serve`, `import`, `export`, `migrate`, `status`, `t
 ## Out of scope
 
 가져오기를 더 빠르게 하는 것. `texts put`의 batch를 바꾸는 것. formatter 설정을 canon이 쓰는 것. 이름이 틀린 기록의 이름을 고쳐 주는 것.
+
+Approved: journey 2026-12-27T07:24:50Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAV5MEJXB6S23DPZGNG3BA3N)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAV5MEJXB6S23DPZGNG3BA3N) (code tree 36cd4fd33e94059e0d2ffe97fe378ee3815bcd89) (brief sha256:a90dc6562b2e193ccfa78016d6225b47cb001fd2d2ba78137a290fb41dc739d0)
