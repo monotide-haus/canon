@@ -58,3 +58,5 @@ User names: `canon roadmap check`, `canon milestones get`, `canon milestones lis
 - 설계 문서의 내용을 읽어 보여 주는 일.
 - 저장소의 로드맵에 `design`을 적는 일.
 - 다른 저장소의 문서를 가리키는 일.
+
+Approved: journey 2026-12-27T09:14:45Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAVAR6QTD04QFFCQC1PV54DK)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAVAR6QTD04QFFCQC1PV54DK) (code tree dee4e9eddb9512a9f58c520f3f29f3d4dc907a83) (brief sha256:e0a92375babf91156d4cb6f4b2134cc4b197818b880a8845fb826f98c1cb69f4)
