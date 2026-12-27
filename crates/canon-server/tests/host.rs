@@ -670,6 +670,46 @@ fn server_host_10_an_empty_volume_is_filled_from_the_host_with_every_answered_wr
     assert_eq!(world.notes(), ["1", "2"]);
 }
 
+#[test]
+fn server_host_37_an_import_onto_an_empty_volume_is_refused_while_the_host_has_the_records() {
+    let (world, server) = World::imported();
+    server.write(&world.note(1)).unwrap();
+    let anew = world.server("anew");
+    let refused = anew.import().unwrap_err();
+    assert!(refused.to_string().contains("git host"), "{refused}");
+    assert!(matches!(
+        anew.store.folder(&widget()),
+        Err(StoreError::Awaited)
+    ));
+}
+
+#[test]
+fn server_host_38_a_named_repository_the_host_has_nothing_of_is_unknown_and_imported_as_before() {
+    let world = World::new();
+    let server = world.server("data");
+    // until the host was asked, it may have the records
+    assert!(matches!(
+        server.store.folder(&widget()),
+        Err(StoreError::Awaited)
+    ));
+    server.look().unwrap();
+    assert!(matches!(
+        server.store.folder(&widget()),
+        Err(StoreError::NotFound)
+    ));
+    server.import().unwrap();
+    assert_eq!(world.tip(), server.tip());
+}
+
+#[test]
+fn server_host_38_what_a_failed_fetch_says_to_the_log_names_the_cause() {
+    let (world, _) = World::imported();
+    let anew = world.server("anew");
+    world.down(true);
+    let why = anew.look().unwrap_err().to_string();
+    assert!(why.contains("the git host gave no answer"), "{why}");
+}
+
 /// This test binary again, as a server on the folder `data` that looks at the git host: its log can be read.
 fn other_process(world: &World, data: &str) -> std::process::Command {
     let mut command = std::process::Command::new(std::env::current_exe().unwrap());

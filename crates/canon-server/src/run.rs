@@ -129,6 +129,9 @@ pub enum StoreError {
     /// The records are on their way from the git host, and what the host holds is not known here.
     #[error("the records are not here from the git host yet")]
     Awaited,
+    /// The last try to fetch the records from the git host failed; the server tries again.
+    #[error("the records could not be fetched from the git host")]
+    FetchFailed,
     /// The git host of the records did not take a write, and nothing of it was kept.
     #[error("nothing was written: {0}")]
     Host(String),
@@ -251,6 +254,12 @@ pub trait Records: Send + Sync {
     /// When the repository is not there or cannot be read.
     fn works_key(&self, _repository: &Repository) -> Result<String, StoreError> {
         Err(StoreError::Unavailable("it keeps no works".to_string()))
+    }
+
+    /// Why `repository`, which the server is about to have, cannot be used yet: [`StoreError::Awaited`] or
+    /// [`StoreError::FetchFailed`]. `None` for one that is here, and for one the server does not expect.
+    fn awaited(&self, _repository: &Repository) -> Option<StoreError> {
+        None
     }
 
     /// Whether `repository` is closed while its records are brought in: nobody reads it or writes in it.
@@ -555,8 +564,16 @@ pub(crate) fn store_refusal(problem: &StoreError) -> atip::Error {
             "UPSTREAM_UNAVAILABLE",
             "the server is fetching the records of this repository from the git host and ran nothing",
         )
+        .reason("RECORDS_FETCHING")
         .hint(atip::Hint::text(AGAIN))
         .retry_after(5),
+        StoreError::FetchFailed => error(
+            "UPSTREAM_UNAVAILABLE",
+            "the server could not fetch the records of this repository from the git host and ran nothing; it tries again by itself",
+        )
+        .reason("RECORDS_FETCH_FAILED")
+        .hint(atip::Hint::text(AGAIN))
+        .retry_after(30),
         StoreError::Host(_) => error(
             "UPSTREAM_UNAVAILABLE",
             "the git host that keeps the records did not take this one; nothing was written",
@@ -1326,6 +1343,12 @@ impl Operations {
             .map_err(|problem| store_refusal(&problem))
     }
 
+    /// The refusal of every call to `repository` while the server still fetches its records; `None` else.
+    pub(crate) fn awaited(&self, repository: &Repository) -> Option<atip::Error> {
+        let problem = self.records.awaited(repository)?;
+        Some(store_refusal(&problem))
+    }
+
     /// Whether the call judges a brief the server holds and no code: a brief review, or a finding that names one. It may
     /// leave the commit to the default branch's tip, if the server has one.
     fn may_take_the_tip(&self, call: &Invocation<'_>) -> Result<bool, atip::Error> {
@@ -1470,6 +1493,9 @@ impl Operations {
         check_paths(&call, facts)?;
         if let (Some(works), Acting::Agent { actor, session, .. }) = (&self.works, call.acting) {
             works.saw(actor, session);
+        }
+        if let Some(problem) = self.records.awaited(call.repository) {
+            return Err(store_refusal(&problem));
         }
         let is_closed = self.records.is_closed(call.repository);
         if is_closed.map_err(|problem| store_refusal(&problem))? {

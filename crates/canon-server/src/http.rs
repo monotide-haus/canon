@@ -376,6 +376,10 @@ impl Front {
                     .reason("NOT_ALLOWED"),
             );
         }
+        // before the list: a fill that ends between the two is told to come again, not that there is no such repository
+        if let Some(refusal) = self.operations.awaited(&repository) {
+            return Err(refusal);
+        }
         if self.operations.repositories()?.contains(&repository) {
             Ok(repository)
         } else {

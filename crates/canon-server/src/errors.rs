@@ -27,12 +27,24 @@ const OWNER_REASONS: &[ReasonInfo] = &[ReasonInfo {
     fix: "Ask the server's operator for a token that is.",
 }];
 
-const UPSTREAM_REASONS: &[ReasonInfo] = &[ReasonInfo {
-    reason: "MOVING_IN",
-    meaning:
-        "the repository is closed while its records are brought in: nothing is read or written",
-    fix: "Wait until the operator opens it, then try again.",
-}];
+const UPSTREAM_REASONS: &[ReasonInfo] = &[
+    ReasonInfo {
+        reason: "MOVING_IN",
+        meaning:
+            "the repository is closed while its records are brought in: nothing is read or written",
+        fix: "Wait until the operator opens it, then try again.",
+    },
+    ReasonInfo {
+        reason: "RECORDS_FETCHING",
+        meaning: "the server is fetching the records of the repository from the git host: nothing is read or written until all of them are there",
+        fix: "Wait, then try again.",
+    },
+    ReasonInfo {
+        reason: "RECORDS_FETCH_FAILED",
+        meaning: "the server could not fetch the records of the repository from the git host and tries again by itself: nothing is read or written",
+        fix: "Try again later; the server's log has the cause.",
+    },
+];
 
 /// Every code the server answers itself, sorted by code.
 pub const CODES: &[CodeInfo] = &[
@@ -48,7 +60,7 @@ pub const CODES: &[CodeInfo] = &[
     CodeInfo::core("OPERATION_NOT_FOUND", "the path names no operation of this server", "Use a route of the server's OpenAPI document.", &[]),
     CodeInfo::core("OPERATION_REQUIRED", "the path names no operation", "Name an operation of the server's OpenAPI document.", &[]),
     CodeInfo::of("OWNER_DENIED", Condition::Denied, "the credential verified but is not allowed that repository or operation (HTTP 403); nothing was made", "Follow the reason's fix.", OWNER_REASONS),
-    CodeInfo::of("REPOSITORY_NOT_FOUND", Condition::NotFound, "the server holds no repository of that name; nothing was made", "Name the right repository, or ask the operator to import it.", &[]),
+    CodeInfo::of("REPOSITORY_NOT_FOUND", Condition::NotFound, "the server holds no repository of that name; nothing was made", "Name the right repository, or ask the operator to import it, or to restore one that a lost volume took (`canon-server restore`).", &[]),
     CodeInfo::of("ROLE_INVALID", Condition::Invalid, "the call names a role the server does not know, or writes without one; canon takes a write without a role for a person's own, so nothing was run", "Set `CANON_ROLE` to planner, implementer, reviewer or orchestrator.", &[]),
     CodeInfo::of("UPLOAD_NOT_FOUND", Condition::NotFound, "a file the request names was not uploaded, or its upload expired; nothing was run", "Upload the file again, then repeat the request.", &[]),
     CodeInfo::of("UPSTREAM_UNAVAILABLE", Condition::Unavailable, "the server could not reach its code host, its records, its store of old evidence or the identity issuer; nothing was made", "Wait for the service to come back, then try again.", UPSTREAM_REASONS),
