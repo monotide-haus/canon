@@ -25,6 +25,7 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+use canon_model::paths;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{json, Value};
 
@@ -719,7 +720,11 @@ fn whole(folder: &Path, commit: &str) -> Result<(), Trouble> {
         return Err(odd("its canon.yaml points to a server".to_string()));
     }
     // a commit pushed by hand brings no settings in that a write may not
-    record_places(&settings).map_err(|why| odd(why.to_string()))?;
+    let profile = match files.iter().find(|file| file.path == paths::PROJECT_FILE) {
+        Some(file) => Some(Git::new(folder, ["cat-file", "blob", &file.blob]).text()?),
+        None => None,
+    };
+    record_places(&settings, profile.as_deref()).map_err(|why| odd(why.to_string()))?;
     Ok(())
 }
 

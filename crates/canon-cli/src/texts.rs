@@ -158,7 +158,9 @@ impl Layout {
     }
 
     fn kind(&self, path: &str) -> Option<TextKind> {
-        if path == CANON_YAML || path == POLICY_YAML || self.scale.as_deref() == Some(path) {
+        if [CANON_YAML, POLICY_YAML, paths::PROJECT_FILE].contains(&path)
+            || self.scale.as_deref() == Some(path)
+        {
             return Some(TextKind::Settings);
         }
         if brief_change(path).is_some() {
@@ -190,7 +192,7 @@ impl Layout {
     /// Every text there is, by its path.
     fn texts(&self, repo: &Path) -> BTreeMap<String, TextKind> {
         let mut found = BTreeSet::new();
-        found.extend([CANON_YAML.to_string(), POLICY_YAML.to_string()]);
+        found.extend([CANON_YAML, POLICY_YAML, paths::PROJECT_FILE].map(str::to_string));
         found.extend(self.scale.clone());
         if let Ok(entries) = std::fs::read_dir(repo.join(paths::CHANGES_DIR)) {
             found.extend(
@@ -473,6 +475,20 @@ fn problems(
                 found.insert(e.message().to_string());
             }
         }
+        TextKind::Settings if path == paths::PROJECT_FILE => {
+            // A server reads nothing outside the repository's folder, so such a folder is refused before it is read.
+            match project_leading_out(repo) {
+                Some(said) => {
+                    found.insert(said);
+                }
+                None => found.extend(
+                    canon_vocab::resolve_snapshot(repo, None)
+                        .1
+                        .into_iter()
+                        .map(|diagnostic| format!("{}: {}", diagnostic.code, diagnostic.message)),
+                ),
+            }
+        }
         TextKind::Workflow | TextKind::Settings => {
             match crate::workflow::define::Definitions::load(repo) {
                 Ok(definitions) => {
@@ -533,6 +549,22 @@ fn problems(
         }
     }
     (found, blockers)
+}
+
+/// On a server, what is said of a `vocabDir` of `canon.project.yaml` that names a place outside the repository's folder.
+fn project_leading_out(repo: &Path) -> Option<String> {
+    if !crate::served::served() {
+        return None;
+    }
+    let text = std::fs::read_to_string(repo.join(paths::PROJECT_FILE)).ok()?;
+    let project: serde_yaml::Value = serde_yaml::from_str(&text).ok()?;
+    let dir = project["vocabDir"].as_str()?;
+    crate::served::leads_out(repo, dir).then(|| {
+        format!(
+            "{} `vocabDir: {dir}` is not a folder inside the repository",
+            paths::PROJECT_FILE
+        )
+    })
 }
 
 /// Puts `path` back to `previous`, removing a file that was not there.

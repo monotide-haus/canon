@@ -100,8 +100,11 @@ pub const LEARN_GITIGNORE: &str = ".canon/learn/";
 /// `learn.demotion.strategies_root`.
 pub const STRATEGIES_DIR: &str = ".canon/strategies";
 
-/// Typed-vocabulary plugin root (authored). Overridable via
-/// `canon.project.yaml`'s `vocabDir`.
+/// The profile that says which vocabulary plugins are active, at the repository's root. A server keeps it beside
+/// `canon.yaml`.
+pub const PROJECT_FILE: &str = "canon.project.yaml";
+
+/// Typed-vocabulary plugin root (authored). Overridable via the `vocabDir` of [`PROJECT_FILE`].
 pub const VOCAB_DIR: &str = ".canon/vocab/";
 
 /// Ledger-overlay plugin root (authored).

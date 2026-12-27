@@ -816,7 +816,7 @@ fn check_paths(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Err
             .find(|part| *part != Component::CurDir)
             .and_then(|part| part.as_os_str().to_str());
         let records = first.is_none_or(|first| {
-            [".canon", ".git", "canon.yaml"]
+            [paths::CANON_DIR, ".git", "canon.yaml", paths::PROJECT_FILE]
                 .iter()
                 .any(|held| first.eq_ignore_ascii_case(held))
         });

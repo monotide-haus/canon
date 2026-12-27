@@ -16,7 +16,7 @@ use serde::Deserialize;
 use crate::manifest::resolve::{ActivationMap, Profile, ProfileGraph};
 use crate::manifest::types::Literal;
 
-pub const PROJECT_YAML_RELATIVE_PATH: &str = "canon.project.yaml";
+pub const PROJECT_YAML_RELATIVE_PATH: &str = canon_model::paths::PROJECT_FILE;
 const DEFAULT_VOCAB_DIR: &str = canon_model::paths::VOCAB_DIR;
 
 #[derive(Clone, Debug)]

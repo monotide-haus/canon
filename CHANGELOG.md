@@ -4,12 +4,15 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.68.0 (unreleased)
 
+A repository that moves to a server takes its vocabulary with it (`canon-0-68-import-vocabulary`, #443).
+
 A fix is read once by somebody who did not write it before its blocker ships, and only a reviewer dismisses a finding (`canon-0-68-seen-before-shipping`, #438, #440).
 
 Evidence knows the text it was recorded for: a scenario whose steps changed has to be tested again before it ships (`canon-0-68-seen-before-shipping`, #439).
 
 ### Before you upgrade
 
+- **A repository that a server imported before 0.68 has no `canon.project.yaml` there**, and takes any domain. Save it with `canon texts put canon.project.yaml` ([how](docs/remote/connect.md#a-repository-imported-without-its-vocabulary)).
 - **Upgrade every checkout and every CI before the first `fixed` close with 0.68.** An older canon reads the new records and asks for no look at the fix, so an older CI passes what 0.68 refuses. One that closes a finding again drops the mark, and the finding is then judged by the old rule.
 - A script that closes a finding as `rejected` or `deferred` without a role is refused with `FINDING_ROLE_DENIED` (exit 2). The reviewer runs it with `--as reviewer`; so does a person.
 - `canon findings close` records the session of the harness it runs under when neither `--session` nor `CANON_SESSION` is given.
@@ -19,11 +22,14 @@ Evidence knows the text it was recorded for: a scenario whose steps changed has 
 
 ### Added
 
+- `leftInProduct` in the answer of `canon-server import`: the plan and `learn` folders that `canon.yaml` names outside `.canon/`, which the server does not have.
+- `canon.project.yaml` is a settings text of `canon texts list`, `get` and `put`. On a server its `vocabDir` stays inside the repository.
 - The warning `REVIEW_FIX_ABSENT`: the commit a review names does not contain the fix it is the look at. The review is recorded and counts.
 - `first_fixed` in a finding's record: when it was first closed `fixed`, and by whom.
 
 ### Changed
 
+- `canon-server import` takes `canon.project.yaml` and a `vocabDir` outside `.canon/`, `files` counts them and `export` gives them back. It refuses a `vocabDir` that is not a folder inside the repository. The pull request that connects a repository deletes both from the product.
 - **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer is not who recorded that scenario's evidence and not who closed the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself has looked already. Evidence and review count in either order, one review settles several blockers, and none is asked again after later commits, a squash merge or an edited scenario. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
 - A blocker of a brief review is settled by a later approving brief review, as before. New evidence settles it only together with that look.
 - Blockers closed before 0.68 are judged as before. There is no new setting: the look is asked where `require_review` and `block_on_findings` are on, `distinct_actor: false` compares nobody, and `--override-reason` waives it.
