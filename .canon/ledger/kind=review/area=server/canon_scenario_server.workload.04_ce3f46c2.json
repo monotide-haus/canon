@@ -1,0 +1,45 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-068b",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-068-b/server.txt",
+      "sha256": "848f6519a309b1fc43897726ddd792dd4a4791266f6a8381d1cf4325421c2406"
+    }
+  ],
+  "at": "2026-12-27T12:25:25.388195729Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "08124f39652b04edfcfc8219c170b8ebf31af44a",
+  "digest": "sha256:b966eb4d54c221ab9f9a3bb180d8f2feb26e01c109c2ff73062ee3d56d478742",
+  "kind": "review",
+  "pin": "0b6e75305c2b00dc120301945bf4d2f32d939322",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server_workload_04_an_address_of_keys_that_redirects_is_refused",
+          "junit:server_workload_04_callers_that_come_while_the_keys_are_read_share_that_read",
+          "junit:server_workload_04_the_platforms_keys_are_read_with_the_token_the_file_holds_then"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b64e8c645d9a859be36124dd4f8412d67042ab19cc170607d9fadf57737d2460",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "0b6e75305c2b00dc120301945bf4d2f32d939322"
+  },
+  "review_id": "01MAVQCZ4C626K1QHXDN3875YG",
+  "reviewer": "scenario-reviewer-068b",
+  "reviewer_harness": "omp",
+  "scenario_id": "server.workload.04",
+  "schema": 3,
+  "worktree_dirty": false
+}

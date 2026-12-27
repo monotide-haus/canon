@@ -1,0 +1,1 @@
+Read the scenario text, the named test and, where it leaves a doubt, the code; cases passed in run 52093091884 of the Test workflow; no test run by the reviewer. Limit: the case asserts the stale code and unchanged files; the /commit field is set on every stale refusal of a remembered plan and asserted by the case of atip.memory.05.

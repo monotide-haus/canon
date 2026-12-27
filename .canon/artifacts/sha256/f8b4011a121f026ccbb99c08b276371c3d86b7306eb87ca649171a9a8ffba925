@@ -1,0 +1,1 @@
+Read the scenario text, the named test and, where it leaves a doubt, the code; cases passed in run 52093091884 of the Test workflow; no test run by the reviewer. The pod is refused both calls and the agent token deletes; its trajectory purge reaches canon, which answers that there is no such store, so it is not refused as a pod.
