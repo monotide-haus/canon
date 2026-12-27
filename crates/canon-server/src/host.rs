@@ -1628,6 +1628,9 @@ impl Store {
                     absent = true;
                     return Ok(());
                 }
+                // the host has the records: what asks while they are fetched is told so
+                self.hosting
+                    .contact(repository, |contact| contact.absent = false);
                 let mut args = vec![
                     "fetch".to_string(),
                     "-q".to_string(),

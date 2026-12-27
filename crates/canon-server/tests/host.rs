@@ -702,6 +702,39 @@ fn server_host_38_a_named_repository_the_host_has_nothing_of_is_unknown_and_impo
 }
 
 #[test]
+fn server_host_37_records_that_come_back_to_the_host_are_awaited_while_they_are_fetched() {
+    let (world, _) = World::imported();
+    let tip = world.tip();
+    git(&world.bare, &["update-ref", "-d", MAIN]);
+    let anew = world.server("anew");
+    anew.look().unwrap();
+    assert!(matches!(
+        anew.store.folder(&widget()),
+        Err(StoreError::NotFound)
+    ));
+    git(&world.bare, &["update-ref", MAIN, &tip]);
+
+    let manner = &world.host.manner;
+    manner.held_fetch.store(true, Ordering::SeqCst);
+    let (while_fetched, looked) = std::thread::scope(|scope| {
+        let looked = scope.spawn(|| anew.look().map_err(|why| why.to_string()));
+        let since = std::time::Instant::now();
+        while manner.held.load(Ordering::SeqCst) == 0
+            && since.elapsed() < std::time::Duration::from_secs(60)
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let while_fetched = anew.store.folder(&widget()).map_err(|why| why.to_string());
+        manner.held_fetch.store(false, Ordering::SeqCst);
+        (while_fetched, looked.join().unwrap())
+    });
+    assert_eq!(manner.held.load(Ordering::SeqCst), 1, "the fetch was held");
+    assert_eq!(while_fetched, Err(StoreError::Awaited.to_string()));
+    looked.unwrap();
+    anew.store.folder(&widget()).unwrap();
+}
+
+#[test]
 fn server_host_38_what_a_failed_fetch_says_to_the_log_names_the_cause() {
     let (world, _) = World::imported();
     let anew = world.server("anew");
