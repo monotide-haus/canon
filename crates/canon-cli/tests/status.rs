@@ -13,8 +13,8 @@ use std::process::{Command, Output};
 
 use canon_model::{
     Actor, AuditResult, ChangeId, Envelope, EvidenceAudit, EvidenceRecord, EvidenceVerdict,
-    Finding, FindingSeverity, ProjectId, ProvenanceRef, RecordActivity, RecordKind, Review, RoleId,
-    Scenario, ScenarioId, SpecDigest, Subject, SubjectId, SubjectStatus,
+    Finding, FindingSeverity, FindingStage, ProjectId, ProvenanceRef, RecordActivity, RecordKind,
+    Review, RoleId, Scenario, ScenarioId, SpecDigest, Subject, SubjectId, SubjectStatus,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
@@ -212,6 +212,64 @@ fn seed_blocker(repo: &Path, change: &str) {
         "unbounded subprocess wait",
     );
     ledger(repo).write(&finding).unwrap();
+}
+
+/// context.status.93 (#442): whoever fixes a blocker closes it `fixed`, so the step is the planner's for the brief and the
+/// implementer's for the code; the reviewer's part is the look that comes after.
+#[test]
+fn context_status_93_an_open_blocker_is_shown_to_the_role_that_fixes_it() {
+    let dir = repo();
+    write_policy(dir.path(), FULL_POLICY);
+    seed_approved_subject(dir.path(), "demo-subject", SubjectStatus::Verifying);
+    seed_scenario(
+        dir.path(),
+        "world.demo.01",
+        Some("demo-subject"),
+        Some("happy"),
+    );
+    seed_evidence(dir.path(), "world.demo.01", EvidenceVerdict::Faithful);
+    seed_blocker(dir.path(), "c-demo-subject");
+    let raised = Envelope::current(
+        RecordKind::Finding,
+        Utc::now(),
+        actor("reviewer-2", "reviewer"),
+    )
+    .with_activity(RecordActivity::FindingRaised);
+    let of_the_brief = Finding::new(
+        raised,
+        ChangeId::parse("c-demo-subject").unwrap(),
+        1,
+        2,
+        FindingSeverity::Blocker,
+        "reviewer-2",
+        "the brief names no failure",
+    )
+    .in_stage(FindingStage::Plan);
+    ledger(dir.path()).write(&of_the_brief).unwrap();
+
+    let shown = |role: &str| {
+        let out = run(dir.path(), &["status", "--as", role]);
+        assert!(out.status.success(), "{}", stderr(&out));
+        let text = stdout(&out);
+        let closes: Vec<String> = ["1_1", "1_2"]
+            .iter()
+            .filter(|key| {
+                text.contains(&format!(
+                    "canon findings close c-demo-subject_{key} --disposition fixed"
+                ))
+            })
+            .map(ToString::to_string)
+            .collect();
+        (closes, text)
+    };
+    assert_eq!(shown("implementer").0, ["1_1"]);
+    assert_eq!(shown("planner").0, ["1_2"]);
+    let (closes, text) = shown("reviewer");
+    assert!(closes.is_empty(), "{text}");
+    assert!(
+        text.contains("waiting on planner: 1") && text.contains("waiting on implementer: "),
+        "{text}"
+    );
 }
 
 /// The approval line the agent records once the human answers (0.16 D1).

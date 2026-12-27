@@ -145,7 +145,8 @@ schema --errors` lists them). All are refusals (exit 2, not retryable); `WORKFLO
 - Evidence that is missing or does not fit the step's kind (`path`, `command`, `review`, `record`, or a kind from
   `workflows.patterns`): `WORKFLOW_EVIDENCE_PATTERN`.
 - Under `workflows.required: true`, a record without a tag: `WORKFLOW_REQUIRED`; with a scale file, a change's first
-  event or tag before its judgement: `WORKFLOW_SCALE_REQUIRED`.
+  event or tag before its judgement: `WORKFLOW_SCALE_REQUIRED`. `canon subjects move <id> --to shipped` refuses for the
+  same reason while a change the subject answers for has no judgement.
 - A judgement below the level its answers force: `WORKFLOW_SCALE_TOO_LOW`.
 - A `--workflow-role` outside the step's list: `WORKFLOW_ROLE_MISMATCH`; a verification from the session or actor that
   recorded the step done: `WORKFLOW_SELF_VERIFY`.

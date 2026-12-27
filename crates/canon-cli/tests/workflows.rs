@@ -5220,3 +5220,198 @@ fn workflow_condition_10_a_limited_waiver_answers_no_later_pull_request() {
         "{found:?}"
     );
 }
+
+/// A subject `s` in `verifying` whose change `a` has nothing left but the steps of `definition` (`gated@1.0.0`), of which `plan` is
+/// recorded done.
+fn only_steps_left(definition: &str) -> TempDir {
+    let dir = ready_to_ship_repo(
+        "",
+        &[("workflows/gated/1.0.0.yaml", definition)],
+        "---\nworkflow: gated@1.0.0\nstep: plan\n---\n",
+    );
+    let r = dir.path();
+    let tag = ["--workflow", "gated@1.0.0", "--step", "plan"];
+    for sid in ["cart.add.01", "cart.add.02"] {
+        let evidence = [
+            "evidence",
+            "add",
+            "--scenario",
+            sid,
+            "--role",
+            "implementer",
+        ];
+        ok(
+            r,
+            &[
+                &evidence[..],
+                &["--report", "junit:reports/junit.xml"],
+                &tag,
+            ]
+            .concat(),
+        );
+        ok(r, &["gate", "promote"]);
+        let review = [
+            "reviews", "scenario", sid, "--actor", "rev-1", "--role", "reviewer",
+        ];
+        let seen = [
+            "--session",
+            "s-rev",
+            "--original-spec-ref",
+            ".canon/changes/a/brief.md",
+        ];
+        assert_ok(&run_as(
+            r,
+            "rev-1",
+            "s-rev",
+            &[&review[..], &seen, &tag].concat(),
+        ));
+    }
+    ok(r, &["gate", "promote"]);
+    ok(r, &["subjects", "move", "s", "--to", "verifying"]);
+    assert_ok(&settle_step(r, "plan", &[]));
+    ok(r, &["gate", "promote"]);
+    dir
+}
+
+/// `canon workflows done a` of a step of `gated@1.0.0`.
+fn settle_step(repo: &Path, step: &str, more: &[&str]) -> Output {
+    let done = [
+        "workflows",
+        "done",
+        "a",
+        "--workflow",
+        "gated@1.0.0",
+        "--step",
+        step,
+    ];
+    run_as(repo, "impl-1", "s-impl", &[&done[..], more].concat())
+}
+
+/// `canon status` as a person reads it: a step with a value only its taker knows is there alone.
+fn status_text(repo: &Path) -> String {
+    let out = hermetic::canon()
+        .arg("status")
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon");
+    assert!(out.status.success(), "{}", text(&out));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+const SHIP: &str = "canon subjects move s --to shipped --actor";
+
+const TWO_STEPS: &str = "schema: workflow/1
+id: gated
+version: 1.0.0
+title: Gated Delivery
+steps:
+  - id: plan
+    title: Plan
+    evidence: {required: false, kind: path}
+    next: [announce]
+  - id: announce
+    title: Announce
+    evidence: {required: true, kind: command}
+    role: [writer]
+    next: []
+";
+
+#[test]
+fn context_status_89_the_pending_step_is_named_until_the_move_would_be_made() {
+    let dir = only_steps_left(TWO_STEPS);
+    let r = dir.path();
+    let before = status_text(r);
+    assert!(
+        before.contains(
+            "canon workflows done a --workflow gated@1.0.0 --step announce --evidence <command> --workflow-role writer"
+        ),
+        "{before}"
+    );
+    assert!(!before.contains(SHIP), "{before}");
+    let refused = run(r, &["subjects", "move", "s", "--to", "shipped"]);
+    assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
+
+    let told = ["--evidence", "make announce", "--workflow-role", "writer"];
+    assert_ok(&settle_step(r, "announce", &told));
+    ok(r, &["gate", "promote"]);
+    let after = status_text(r);
+    assert!(after.contains(SHIP), "{after}");
+    assert!(!after.contains("canon workflows done"), "{after}");
+    ok(r, &["subjects", "move", "s", "--to", "shipped"]);
+}
+
+#[test]
+fn context_status_90_an_unverified_step_is_named_after_a_write_too() {
+    let dir = only_steps_left(&TWO_STEPS.replace(
+        "    role: [writer]\n",
+        "    verify: {role: reviewer, independent: true}\n",
+    ));
+    let r = dir.path();
+    assert_ok(&settle_step(
+        r,
+        "announce",
+        &["--evidence", "make announce"],
+    ));
+    ok(r, &["gate", "promote"]);
+    let verify =
+        "canon workflows verify a --workflow gated@1.0.0 --step announce --result <pass|fail> --workflow-role reviewer";
+    let status = status_text(r);
+    assert!(status.contains(verify), "{status}");
+    assert!(!status.contains(SHIP), "{status}");
+    let write = hermetic::canon()
+        .args([
+            "findings", "create", "--change", "a", "--round", "1", "--seq", "1",
+        ])
+        .args([
+            "--severity",
+            "note",
+            "--actor",
+            "rev-1",
+            "--summary",
+            "a note",
+            "--promote",
+        ])
+        .current_dir(r)
+        .output()
+        .expect("spawn canon");
+    let said = text(&write);
+    assert!(write.status.success(), "{said}");
+    assert!(said.contains(&format!("next: {verify}")), "{said}");
+}
+
+#[test]
+fn context_status_91_an_unreadable_workflow_definition_withholds_the_move() {
+    let dir = only_steps_left(TWO_STEPS);
+    let r = dir.path();
+    let file = "workflows/gated/1.0.0.yaml";
+    write(r, file, "schema: [workflow/1\n");
+    let status = status_text(r);
+    assert!(!status.contains(SHIP), "{status}");
+    assert!(
+        status.contains("canon gate check")
+            && status.contains(file)
+            && status.contains("(WORKFLOW_CHECK_FAILED)"),
+        "{status}"
+    );
+    let refused = run(r, &["subjects", "move", "s", "--to", "shipped"]);
+    assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
+}
+
+#[test]
+fn context_status_92_the_first_reason_is_named_and_the_rest_counted() {
+    let dir = only_steps_left(&TWO_STEPS.replace(
+        "    role: [writer]\n    next: []\n",
+        "    next: [close]\n  - id: close\n    title: Close\n    evidence: {required: false, kind: path}\n    next: []\n",
+    ));
+    let r = dir.path();
+    let status = status_text(r);
+    assert!(
+        status.contains("--step announce --evidence <command>") && status.contains("(and 1 more)"),
+        "{status}"
+    );
+    assert!(!status.contains(SHIP), "{status}");
+    advisory::set_mode(r, 30, 0);
+    let status = status_text(r);
+    assert!(status.contains(SHIP), "{status}");
+    ok(r, &["subjects", "move", "s", "--to", "shipped"]);
+}

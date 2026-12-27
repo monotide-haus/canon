@@ -110,12 +110,16 @@ pub fn text_violations<'a>(
             let record = evidence_of_other_steps(ctx, scenario)?;
             let (id, project) = (scenario.scenario_id.as_str(), scenario.project_id.as_str());
             let at = record.envelope.at.to_rfc3339_opts(SecondsFormat::Secs, true);
+            let command = format!(
+                "canon evidence add --scenario {id} --project {project} --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\""
+            );
             let detail = format!(
-                "{prefix}the newest evidence of scenario `{id}` of spec root `{project}`, recorded {at}, is of other steps than the scenario has now; test these steps and record that: `canon evidence add --scenario {id} --project {project} --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\"`"
+                "{prefix}the newest evidence of scenario `{id}` of spec root `{project}`, recorded {at}, is of other steps than the scenario has now; test these steps and record that: `{command}`"
             );
             Some(
                 Violation::new(FailureClass::StaleEvidence, id, detail)
                     .with_reason(STEPS_CHANGED)
+                    .with_command(command)
                     .process(),
             )
         })
