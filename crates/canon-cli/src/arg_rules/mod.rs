@@ -464,7 +464,15 @@ static SHARED: Tables = Tables {
         ("findings settle", SAFETY),
         ("workflows retire", SAFETY),
     ],
-    validators: &[],
+    validators: &[
+        ("purge", &[digest_given(&["canon purge --kind run --before 2026-01-01 --commit --plan-digest \"\" --json"])]),
+        ("artifacts prune", &[digest_given(&["canon artifacts prune --commit --plan-digest \"\" --json"])]),
+        ("migrate", &[digest_given(&["canon migrate --commit --plan-digest \"\" --json"])]),
+        ("migrate-revert", &[digest_given(&["canon migrate-revert --commit --plan-digest \"\" --json"])]),
+        ("ledger compact", &[digest_given(&["canon ledger compact --commit --plan-digest \"\" --json"])]),
+        ("findings settle", &[digest_given(&["canon findings settle --reason ok --approver alice --commit --plan-digest \"\" --json"])]),
+        ("workflows retire", &[digest_given(&["canon workflows retire add-login --workflow release@1 --successor release@2 --rationale ok --approver alice --commit --plan-digest \"\" --json"])]),
+    ],
     domains: &[
         DomainRow::new(Scope::ValueName("CHANGE_ID"), Domain::matching(KEBAB))
             .inside(&["add-login", "a", "a1-b2"])
@@ -603,6 +611,16 @@ pub const ANSWER_RELAYED: &str = "A relayed approval carries the human's own nam
 /// `--plan-digest` is for a commit (0.28 D6): the bare run is the preview, and a `--commit` alone is of the plan the session
 /// was shown (ATIP-0041 1.6).
 const SAFETY: &[Rule] = &[Rule::requires("plan-digest", &["commit"])];
+
+/// An empty `--plan-digest` is not a `--commit` alone: it is refused, and recalls no plan.
+const fn digest_given(rejects: &'static [&'static str]) -> Validator {
+    Validator {
+        arguments: &["plan-digest"],
+        code: "INPUT_INVALID",
+        description: "`--plan-digest` is not empty: a commit of the plan the session was shown leaves it out.",
+        rejects,
+    }
+}
 
 // ---------------------------------------------------------- naming the argument at fault
 

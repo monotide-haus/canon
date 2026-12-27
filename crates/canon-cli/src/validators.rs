@@ -31,7 +31,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 /// ([`crate::arg_rules::relaxed`]), so what is left for `atip::input::read` to judge is judged there, in its order (ATIP-0034
 /// 3.2). A malformed command line answers first ([`crate::run::entry::malformed_argv`]), then a failure to parse (an
 /// unknown option or command word, a value that is no integer or not one of its `possibleValues`; the earliest on the
-/// line). `Err` is the exit code, the refusal already printed.
+/// line; an operand too many after every unknown option). `Err` is the exit code, the refusal already printed.
 pub fn parse(args: Vec<std::ffi::OsString>) -> Result<(clap::Command, clap::ArgMatches), ExitCode> {
     if let Some(code) = crate::run::entry::malformed_argv(&args) {
         return Err(code);
@@ -50,6 +50,8 @@ pub fn parse(args: Vec<std::ffi::OsString>) -> Result<(clap::Command, clap::ArgM
             }
             // The failure that comes first on the line answers, though clap judged a value later than it (`--seq x --bogus`).
             let error = crate::arg_rules::relaxed::earlier_failure(&relaxed, &args, &error)
+                .unwrap_or(error);
+            let error = crate::arg_rules::relaxed::option_behind_operand(&relaxed, &args, &error)
                 .unwrap_or(error);
             Err(crate::run::entry::usage_error(&error))
         }

@@ -60,6 +60,19 @@ fn atip_argv_01_each_malformed_command_line_has_one_refusal() {
         (Some(2), Some("UNKNOWN_ARGUMENT"), Some("/z")),
         "{body}"
     );
+    // it answers ahead of an operand too many, wherever the two stand (ATIP-0033 2.5)
+    for args in [
+        &["status", "zqx", "--bogus-xyz"][..],
+        &["changes", "get", "a", "zqx", "--bogus-xyz"],
+    ] {
+        let (exit, body) = canon(dir.path(), args);
+        let error = &body["error"];
+        assert_eq!(
+            (exit, error["reason"].as_str(), error["field"].as_str()),
+            (Some(2), Some("UNKNOWN_ARGUMENT"), Some("/bogusXyz")),
+            "{args:?}: {body}"
+        );
+    }
     let (exit, body) = canon(dir.path(), &["--zqx"]);
     assert_eq!(
         (exit, body["error"]["code"].as_str()),

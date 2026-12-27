@@ -161,8 +161,9 @@ canon findings settle --commit --plan-digest <digest> \
 - The reason is one line (`FINDING_REASON_REQUIRED` without it) and applies to every finding of the call; settle different
   causes in separate calls. All or nothing: `PLAN_STALE` when the list changed since the preview, `SOURCE_PRESENT` when a
   named source exists, `SOURCES_UNREADABLE` when canon cannot read where a reference may resolve (both reasons of
-  `FINDING_CONFLICT`), and `FINDING_NOT_FOUND` when nothing refers to a named source. A repeated call reports the findings
-  as already settled and writes nothing.
+  `FINDING_CONFLICT`), and `FINDING_NOT_FOUND` when nothing refers to a named source. A repeated preview reports the
+  findings as already settled; committing that empty plan writes nothing, and the digest of the plan that settled them is
+  `PLAN_STALE`.
 - canon cannot tell why a source is missing: one that exists only on another branch is listed too. Read the preview.
 - `canon status` counts settled references apart (`danglingReferences.settled`), `canon findings list` and `canon query`
   show the reason and the approver, and `spec_coverage.disallow_dangling_references` no longer counts them.

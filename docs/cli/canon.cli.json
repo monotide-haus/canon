@@ -1968,6 +1968,15 @@
           "directory": ".git/canon/plans"
         },
         "summary": "Delete the artifact blobs no record binds any more (the bare run previews; --commit --plan-digest deletes)",
+        "validators": [
+          {
+            "arguments": [
+              "planDigest"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--plan-digest` is not empty: a commit of the plan the session was shown leaves it out."
+          }
+        ],
         "x-canon": {
           "roles": [
             "orchestrator"
@@ -1983,6 +1992,14 @@
       "data": {
         "kind": "schemas",
         "operation": "artifacts.prune",
+        "rejects": [
+          [
+            {
+              "commit": true,
+              "planDigest": ""
+            }
+          ]
+        ],
         "schemas": {
           "ArtifactsPruneReport": {
             "description": "`canon artifacts prune`'s `data`: what the plan deletes and keeps, the page of the blobs to delete, and what a commit did.",
@@ -25974,6 +25991,13 @@
         "validators": [
           {
             "arguments": [
+              "planDigest"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--plan-digest` is not empty: a commit of the plan the session was shown leaves it out."
+          },
+          {
+            "arguments": [
               "relayedVia",
               "as"
             ],
@@ -26010,6 +26034,14 @@
         "kind": "schemas",
         "operation": "findings.settle",
         "rejects": [
+          [
+            {
+              "approver": "alice",
+              "commit": true,
+              "planDigest": "",
+              "reason": "ok"
+            }
+          ],
           [
             {
               "actor": "impl",
@@ -33675,6 +33707,15 @@
           "directory": ".git/canon/plans"
         },
         "summary": "Move superseded versions of every record out of the ledger into the archive",
+        "validators": [
+          {
+            "arguments": [
+              "planDigest"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--plan-digest` is not empty: a commit of the plan the session was shown leaves it out."
+          }
+        ],
         "x-canon": {
           "roles": [
             "orchestrator"
@@ -33690,6 +33731,14 @@
       "data": {
         "kind": "schemas",
         "operation": "ledger.compact",
+        "rejects": [
+          [
+            {
+              "commit": true,
+              "planDigest": ""
+            }
+          ]
+        ],
         "schemas": {
           "Input": {
             "additionalProperties": false,
@@ -34354,6 +34403,13 @@
         "validators": [
           {
             "arguments": [
+              "planDigest"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--plan-digest` is not empty: a commit of the plan the session was shown leaves it out."
+          },
+          {
+            "arguments": [
               "relayedVia",
               "as"
             ],
@@ -34401,6 +34457,12 @@
         "kind": "schemas",
         "operation": "migrate",
         "rejects": [
+          [
+            {
+              "commit": true,
+              "planDigest": ""
+            }
+          ],
           [
             {
               "actor": "impl",
@@ -34868,6 +34930,15 @@
           "directory": ".git/canon/plans"
         },
         "summary": "Undo the last committed migrate (restores what it backed up, undoes its moves): the bare run previews and prints its planDigest, `--commit --plan-digest <PLAN_DIGEST>` acts",
+        "validators": [
+          {
+            "arguments": [
+              "planDigest"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--plan-digest` is not empty: a commit of the plan the session was shown leaves it out."
+          }
+        ],
         "x-canon": {
           "roles": [
             "orchestrator"
@@ -34883,6 +34954,14 @@
       "data": {
         "kind": "schemas",
         "operation": "migrate-revert",
+        "rejects": [
+          [
+            {
+              "commit": true,
+              "planDigest": ""
+            }
+          ]
+        ],
         "schemas": {
           "Input": {
             "additionalProperties": false,
@@ -38229,6 +38308,13 @@
         "validators": [
           {
             "arguments": [
+              "planDigest"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--plan-digest` is not empty: a commit of the plan the session was shown leaves it out."
+          },
+          {
+            "arguments": [
               "before"
             ],
             "code": "INPUT_INVALID",
@@ -38251,6 +38337,14 @@
         "kind": "schemas",
         "operation": "purge",
         "rejects": [
+          [
+            {
+              "before": "2026-01-01",
+              "commit": true,
+              "kind": "run",
+              "planDigest": ""
+            }
+          ],
           [
             {
               "before": "2026-02-30",
@@ -60918,6 +61012,13 @@
         "validators": [
           {
             "arguments": [
+              "planDigest"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--plan-digest` is not empty: a commit of the plan the session was shown leaves it out."
+          },
+          {
+            "arguments": [
               "relayedVia",
               "as"
             ],
@@ -60954,6 +61055,19 @@
         "kind": "schemas",
         "operation": "workflows.retire",
         "rejects": [
+          [
+            {
+              "approver": "alice",
+              "changes": [
+                "add-login"
+              ],
+              "commit": true,
+              "planDigest": "",
+              "rationale": "ok",
+              "successor": "release@2",
+              "workflow": "release@1"
+            }
+          ],
           [
             {
               "actor": "impl",

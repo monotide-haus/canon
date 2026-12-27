@@ -643,7 +643,7 @@ fn atip_inputorder_06_the_command_line_that_does_not_parse_answers_before_the_co
         "{body}"
     );
     // the command line is parsed before the document is read: its own fault answers whatever the document holds
-    for argv in [vec![
+    let argv = [
         "findings",
         "create",
         "--round",
@@ -651,19 +651,18 @@ fn atip_inputorder_06_the_command_line_that_does_not_parse_answers_before_the_co
         "--input",
         r#"{"seq":"x"}"#,
         "--json",
-    ]] {
-        let (exit, code, reason, field, body) = refusal(&canon(repo, &argv));
-        assert_eq!(
-            (exit, code.as_str(), reason.as_deref(), field.as_deref()),
-            (
-                Some(2),
-                "INPUT_INVALID",
-                Some("INVALID_VALUE"),
-                Some("/round")
-            ),
-            "{argv:?}: {body}"
-        );
-    }
+    ];
+    let (exit, code, reason, field, body) = refusal(&canon(repo, &argv));
+    assert_eq!(
+        (exit, code.as_str(), reason.as_deref(), field.as_deref()),
+        (
+            Some(2),
+            "INPUT_INVALID",
+            Some("INVALID_VALUE"),
+            Some("/round")
+        ),
+        "{argv:?}: {body}"
+    );
     // an option given no value makes the command line malformed (canon-0-63-atip-check-018 F1)
     for argv in [
         [

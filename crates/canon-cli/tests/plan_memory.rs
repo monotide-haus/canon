@@ -130,6 +130,74 @@ fn atip_memory_03_commit_alone_carries_out_the_shown_plan() {
     assert!(!blob(dir.path(), BLOB_X).exists());
 }
 
+/// A repository where `findings settle` has one finding of a change that is gone.
+fn unsettled() -> TempDir {
+    let dir = repo();
+    ok(
+        dir.path(),
+        "setup",
+        &[
+            "findings",
+            "create",
+            "--change",
+            "gone",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--severity",
+            "note",
+            "--actor",
+            "rev",
+            "--summary",
+            "x",
+        ],
+    );
+    dir
+}
+
+/// A repository where `migrate` has the ignore lines to put back.
+fn migratable() -> TempDir {
+    let dir = repo();
+    std::fs::write(dir.path().join(".gitignore"), "# mine\n").unwrap();
+    dir
+}
+
+/// `--plan-digest ""` is not `--commit` alone: after `preview` it is refused and leaves the note, which `--commit` alone
+/// then carries out.
+fn an_empty_digest_recalls_nothing(dir: TempDir, preview: &[&str]) {
+    let r = dir.path();
+    let shown = ok(r, "a", preview);
+    assert_ne!(shown["data"]["effects"], serde_json::json!([]), "{shown}");
+    let empty = [preview, &["--commit", "--plan-digest", ""]].concat();
+    let (code, field, _) = refused(r, "a", &empty);
+    assert_eq!(
+        (code.as_str(), field.as_str()),
+        ("INPUT_INVALID", "/planDigest")
+    );
+    let done = ok(r, "a", &[preview, &["--commit"]].concat());
+    assert_ne!(done["data"]["effects"], serde_json::json!([]), "{done}");
+}
+
+/// atip.memory.03 (F2, failure path), for `artifacts prune`.
+#[test]
+fn atip_memory_03_an_empty_digest_prunes_nothing() {
+    an_empty_digest_recalls_nothing(prunable(), &PREVIEW);
+}
+
+/// atip.memory.03 (F2, failure path), for `findings settle`.
+#[test]
+fn atip_memory_03_an_empty_digest_settles_nothing() {
+    let settle = ["findings", "settle", "--reason", "x", "--approver", "Ana"];
+    an_empty_digest_recalls_nothing(unsettled(), &settle);
+}
+
+/// atip.memory.03 (F2, failure path), for `migrate`.
+#[test]
+fn atip_memory_03_an_empty_digest_migrates_nothing() {
+    an_empty_digest_recalls_nothing(migratable(), &["migrate"]);
+}
+
 /// atip.memory.04 (F2, failure path): a preview commits once, even where the plan is the same again.
 #[test]
 fn atip_memory_04_a_second_commit_alone_is_refused_and_changes_nothing() {
