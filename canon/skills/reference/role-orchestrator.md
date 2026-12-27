@@ -210,6 +210,7 @@ canon findings list --change add-login --json
 ```text
 # Settle committed findings whose change or review is gone
 usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon findings settle --json
@@ -627,6 +628,7 @@ canon workflows lock --json
 ```text
 # Retire a workflow version the changes moved off, for a newer version of the same id
 usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json

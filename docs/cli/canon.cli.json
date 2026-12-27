@@ -34799,6 +34799,17 @@
           },
           "as"
         ],
+        "constraints": [
+          {
+            "if": {
+              "name": "planDigest"
+            },
+            "require": [
+              "commit"
+            ],
+            "rule": "requires"
+          }
+        ],
         "effect": "destructive",
         "errors": [
           "ACTOR_DENIED",
@@ -43005,6 +43016,7 @@
           "REPO_DENIED",
           "REPO_INVALID",
           "REPO_UNAVAILABLE",
+          "ROADMAP_CHECK_FAILED",
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
@@ -81859,6 +81871,14 @@
             ],
             "refused": true,
             "retryable": false
+          },
+          {
+            "code": "ROADMAP_CHECK_FAILED",
+            "fix": "Fix each violation listed in data.violations, then run `canon roadmap check` again.",
+            "meaning": "`roadmap check` ran and its answer is that the roadmap or the status file does not hold; data.violations names each",
+            "refused": false,
+            "retryable": false,
+            "verdict": true
           },
           {
             "code": "ROADMAP_INVALID",
