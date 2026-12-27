@@ -309,6 +309,10 @@ item by its id and says that it could not look at it. A work for several reposit
 writes its items whole, `acme/shop:design#login`. A work of none is about the directive that asked for it, or an address. Its
 results are a commit, `<owner/name>#<number>` or an address. Once a repository is on the server, open its works there.
 
+An issue or a pull request is one item however you write it: `acme/shop#12`, `https://github.com/acme/shop/issues/12` (or
+`/pull/12`) and `acme/shop:issues#12` are the same, and answers show the last. A work of no repository still takes the
+address and keeps it.
+
 `canon works list --receiver bo` shows what was given to bo, and `--for-repository acme/shop` the works of one repository.
 
 ## A work about many things

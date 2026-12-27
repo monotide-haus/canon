@@ -29,6 +29,8 @@ pub(crate) struct Named {
     pub(crate) title: Option<String>,
     /// Whether canon could not see that the item is there.
     pub(crate) is_unverified: bool,
+    /// Of a work of no repository, the address of an issue as it was given: its record keeps that.
+    pub(crate) address: Option<String>,
 }
 
 /// The repositories a work is for; `None` for the one it is recorded in. `came` are those a work was brought in with.
@@ -133,7 +135,13 @@ pub(crate) fn targets(
         if targets.iter().any(|held| held.item == item) {
             continue;
         }
-        let is_item = given.contains('#') && !given.contains("://");
+        let is_address = given.contains("://");
+        // for a work of no repository an address stays one, that of an issue too; for any other the issue's is its item
+        let is_item = if is_address {
+            !is_of_none && item.is_item()
+        } else {
+            given.contains('#')
+        };
         if is_of_none && is_item {
             return Err(malformed(
                 format!("the work is for no repository, and `{given}` is an item of one"),
@@ -151,6 +159,16 @@ pub(crate) fn targets(
                 format!("the work is for several repositories, and `{given}` does not say of which it is"),
                 "write it as `<owner/name>:<source>#<item>`",
             ));
+        }
+        if is_of_none {
+            // whether the issue an address names is there is not asked
+            targets.push(Named {
+                address: (is_address && item.is_item()).then(|| given.clone()),
+                item,
+                title: None,
+                is_unverified: false,
+            });
+            continue;
         }
         // without a server a work of this repository is about what is here
         let may_be_elsewhere = place.served || whose.is_some();
@@ -171,6 +189,7 @@ fn look_at(
             is_unverified: item.is_item(),
             title: None,
             item,
+            address: None,
         });
     }
     match target(place.db.conn(), &item)? {
@@ -178,6 +197,7 @@ fn look_at(
             item,
             title: Some(title),
             is_unverified: false,
+            address: None,
         }),
         Target::NotRead { reason } => Err(refused(
             "ITEM_SOURCE_INVALID",

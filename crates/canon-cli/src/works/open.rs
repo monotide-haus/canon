@@ -1057,7 +1057,10 @@ pub(crate) fn open(
                 .map(|held| held.number),
         },
     };
-    let written = |named: &Named| view::item(&named.item, &place.here);
+    let written = |named: &Named| {
+        let address = named.address.clone();
+        address.unwrap_or_else(|| view::item(&named.item, &place.here))
+    };
     let shown = comparison
         .overlaps
         .iter()

@@ -18,6 +18,8 @@ Four gaps of the way to a server are closed (`canon-0-68-move-gaps`, #446, #447,
 
 A fix opened without saying what there is already says so (`canon-0-68-unsearched-works`, #453): the answer of `canon works open` warns `WORK_SEARCH_NOT_GIVEN`, `canon works get` and each row of `canon works list` have `searchNotGiven`, and `canon works list --search-not-given` picks such works. The work is opened as before.
 
+One issue is one item, however it is spelled (`canon-0-68-unsearched-works`): `canon works` reads `<owner/name>#<number>` and the address of an issue or pull request on github.com as `<owner/name>:issues#<number>`, at opening, describing, searching and in filters, and answers show that spelling. Records are not rewritten; a work already recorded in another spelling is found too.
+
 ### Before you upgrade
 
 - **A repository that a server imported before 0.68 has no `canon.project.yaml` there**, and takes any domain. Save it with `canon texts put canon.project.yaml` ([how](docs/remote/connect.md#a-repository-imported-without-its-vocabulary)).
