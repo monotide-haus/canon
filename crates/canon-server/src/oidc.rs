@@ -176,7 +176,10 @@ fn fetch(
     let agent = asking(redirects, token_file, ca_file)?;
     let mut request = agent.get(url);
     if let Some(file) = token_file {
-        request = request.header("Authorization", format!("Bearer {}", read_file(file)?.trim()));
+        request = request.header(
+            "Authorization",
+            format!("Bearer {}", read_file(file)?.trim()),
+        );
     }
     let mut response = request.call().map_err(|e| e.to_string())?;
     if response.status().as_u16() != 200 {
@@ -281,9 +284,8 @@ impl Keys {
         };
         let fresh = |read: Instant, now: Instant| now.saturating_duration_since(read) < KEEP;
         let holds = |keys: &[Value]| keys.iter().any(|jwk| jwk["kid"].as_str() == Some(kid));
-        let unreadable = || {
-            Rejected::Unavailable(format!("the keys of {} cannot be read", expected.issuer))
-        };
+        let unreadable =
+            || Rejected::Unavailable(format!("the keys of {} cannot be read", expected.issuer));
         // a key that is held waits for nobody's read
         if let Some((read, keys)) = &lock(&source.held).keys {
             if fresh(*read, (self.clock)()) && holds(keys) {

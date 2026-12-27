@@ -1718,7 +1718,12 @@ fn server_workload_02_a_pods_token_that_does_not_fit_is_refused_and_writes_nothi
             "INVALID",
         ),
         ("unsigned", unsigned, 401, "INVALID"),
-        ("signed with the public key as a secret", shared, 401, "INVALID"),
+        (
+            "signed with the public key as a secret",
+            shared,
+            401,
+            "INVALID",
+        ),
         (
             "another key",
             Key::new("k1").sign(&setup.issuer.pod_claims("sandboxes")),
@@ -1807,17 +1812,21 @@ fn server_workload_09_a_pod_is_refused_the_purge_of_run_records_which_an_agent_t
     assert_eq!(matched, Some(1));
     let before = history();
 
-    let mut commit = runs.clone();
-    commit["commit"] = json!(true);
-    commit["planDigest"] = digest;
-    for asked in [&runs, &commit] {
-        let answer = server.repos(&pod, "orchestrator", "purge", Some(asked));
+    // over HTTP a commit travels in the query
+    let digest = digest.as_str().expect("a plan digest");
+    let commit = format!("purge?commit=true&planDigest={digest}");
+    for path in ["purge", &commit] {
+        let answer = server.repos(&pod, "orchestrator", path, Some(&runs));
         assert_eq!(code(&answer), (403, "ACTOR_DENIED"), "{}", answer.1);
         let hint = answer.1["error"]["hint"].to_string();
         assert!(hint.contains("canon-server tokens create"), "{hint}");
     }
     assert_eq!(history(), before, "nothing is written");
-    assert_eq!(planned().0, Some(1), "the run record is still in progress.db");
+    assert_eq!(
+        planned().0,
+        Some(1),
+        "the run record is still in progress.db"
+    );
 
     // the ledger's kind reaches canon, which says that this repository has no learn folder
     let trajectories = json!({"kind": "trajectory", "before": "2030-01-01T00:00:00Z"});
@@ -1827,7 +1836,7 @@ fn server_workload_09_a_pod_is_refused_the_purge_of_run_records_which_an_agent_t
         "{}",
         answer.1
     );
-    let answer = server.repos(&agent, "orchestrator", "purge", Some(&commit));
+    let answer = server.repos(&agent, "orchestrator", &commit, Some(&runs));
     assert_eq!(answer.0, 200, "{}", answer.1);
     assert_eq!(planned().0, Some(0), "an agent token deletes it");
 }
@@ -1842,8 +1851,7 @@ fn later() -> Instant {
 
 /// The callers as the server of `setup` would know them, in this process.
 fn identities(setup: &Setup) -> Identities {
-    let config =
-        Config::load(&setup.dir.path().join("settings.yaml")).expect("the settings read");
+    let config = Config::load(&setup.dir.path().join("settings.yaml")).expect("the settings read");
     Identities::new(&config).on_clock(later)
 }
 
