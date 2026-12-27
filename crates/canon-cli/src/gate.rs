@@ -1547,17 +1547,12 @@ fn format_gate_report(report: &GateReport) -> String {
 /// The plan source that owns `task_id`'s document: the winning
 /// dialect's write-back, the document itself, and THAT source's root —
 /// the typed-atoms file is resolved against the same root, never a
-/// neighbouring source's.
-///
-/// Named fields, not the positional `(&dyn PlanWriteBack, PathBuf,
-/// PathBuf)` triple [`run_task`] used to destructure: the two
-/// `PathBuf`s are same-typed, so swapping them at a call site would
-/// compile while silently resolving the typed-atoms file against the
-/// document path.
+/// neighbouring source's. `document_path` lies under `source_root`,
+/// which for a named commit is a copy that ends with this value.
 pub(crate) struct LocatedTask {
     pub write_back: &'static dyn PlanWriteBack,
     pub document_path: PathBuf,
-    pub source_root: PathBuf,
+    pub source_root: crate::plans::ReadRoot,
 }
 
 /// Resolve `task_id`'s plan document across the configured sources,
@@ -1606,11 +1601,12 @@ fn locate_task(repo: &Path, task_id: &TaskId) -> Result<LocatedTask, LocateFailu
         let Some(write_back) = entry.write_back else {
             continue;
         };
-        if let Some(location) = write_back.locate_task(src.root(), task_id) {
+        let source_root = src.read_root(repo);
+        if let Some(location) = write_back.locate_task(source_root.path(), task_id) {
             return Ok(LocatedTask {
                 write_back,
                 document_path: location.document_path,
-                source_root: src.root().to_path_buf(),
+                source_root,
             });
         }
     }
@@ -1754,7 +1750,7 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
     // (`typed_path_evidence`'s own doc). No atom at all: unchanged free
     // path, every non-`Divergent` record for `task_id` regardless of
     // kind supplies BOTH the evidence and the notes.
-    let typed_atoms_path = write_back.typed_atoms_path(&source_root, &task_id.change_id());
+    let typed_atoms_path = write_back.typed_atoms_path(source_root.path(), &task_id.change_id());
     let (evidence, notes) = match typed_atom_for_task(typed_atoms_path.as_deref(), &task_id) {
         Ok(Some(atom)) => match typed_path_evidence(&repo, &atom, &raw_records, &task_id) {
             Ok(pair) => pair,
@@ -2176,7 +2172,7 @@ pub(crate) fn typed_evidence_contract_for_task(
     };
     let atoms_path = located
         .write_back
-        .typed_atoms_path(&located.source_root, &task_id.change_id());
+        .typed_atoms_path(located.source_root.path(), &task_id.change_id());
     let Some(atom) =
         typed_atom_for_task(atoms_path.as_deref(), task_id).map_err(TypedContractError::Corpus)?
     else {

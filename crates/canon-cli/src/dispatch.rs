@@ -716,8 +716,9 @@ pub(crate) fn validate_task_binding(repo: &Path, task_id: &TaskId) -> Result<(),
         // (`PlanParseOutcome::malformed`), never a panic and never a
         // corpus-level failure — so an unreadable neighbouring
         // document cannot make a perfectly good task id unbindable.
+        let root = src.read_root(repo);
         let handle = entry.adapter.resolve_source(&PlanSourceConfig {
-            root: Some(src.root().to_path_buf()),
+            root: Some(root.path().to_path_buf()),
         });
         let parsed = handle.map_or_default(|h| entry.adapter.parse(&h));
         let admitted = crate::plans::admit_source_candidates(

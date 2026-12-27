@@ -829,3 +829,90 @@ fn server_code_10_local_mode_answers_as_before() {
     }
     assert_eq!(judged.exit, Some(1));
 }
+
+/// `docs/plans/login.md`, a plan of one task, committed in the product and fetched by the server: its commit. The
+/// server's folder has the setting that names the plans, and no plan.
+fn plan(world: &World) -> String {
+    let config = std::fs::read_to_string(world.local.join("canon.yaml")).unwrap();
+    let sources = "  sources:\n    - dialect: superpowers\n      root: docs/plans\n";
+    let config = config.replacen("  sources: []\n", sources, 1);
+    assert!(config.contains(sources), "{config}");
+    write(&world.local, "canon.yaml", &config);
+    write(
+        &world.local,
+        "docs/plans/login.md",
+        "# Login\n\n**Goal:** People sign in.\n\n### Task 1: The form\n\n- [ ] **Step 1:** Draw it\n",
+    );
+    git(&world.local, &["add", "docs", "canon.yaml"]);
+    git(&world.local, &["commit", "-qm", "the plan"]);
+    let planned = git(&world.local, &["rev-parse", "HEAD"]);
+    let from = world.local.to_str().unwrap();
+    let kept = format!("main:refs/canon/code/{planned}");
+    git(&world.server, &["fetch", "-q", from, &kept]);
+    write(&world.server, "canon.yaml", &config);
+    planned
+}
+
+/// The exit status and the error code of `canon <args> --json`.
+fn answer(repo: &Path, commit: Option<&str>, args: &[&str]) -> (Option<i32>, String) {
+    let out = command(repo, commit, args)
+        .arg("--json")
+        .output()
+        .expect("spawn canon");
+    let body: Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("not JSON ({e}): {}", text(&out.stderr)));
+    let code = body["error"]["code"].as_str().unwrap_or("none").to_string();
+    (out.status.code(), code)
+}
+
+const ADD_FOR_TASK: [&str; 10] = [
+    "evidence",
+    "add",
+    "--task",
+    "login#1",
+    "--class",
+    "test-run",
+    "--ref",
+    "cargo test",
+    "--role",
+    "implementer",
+];
+
+#[test]
+fn server_code_13_evidence_for_a_task_of_a_plan_document_is_recorded_on_a_server() {
+    let world = world();
+    let planned = plan(&world);
+    for (repo, commit) in [
+        (&world.local, None),
+        (&world.server, Some(planned.as_str())),
+    ] {
+        assert_eq!(
+            answer(repo, commit, &ADD_FOR_TASK),
+            (Some(0), "none".to_string()),
+            "{commit:?}"
+        );
+        // Plans of this form have no row to mark.
+        assert_eq!(
+            answer(repo, commit, &["tasks", "done", "1", "--parent", "login"]),
+            (Some(2), "TASK_UNSUPPORTED".to_string()),
+            "{commit:?}"
+        );
+    }
+    assert!(!world.server.join("docs").exists());
+}
+
+#[test]
+fn server_code_14_a_task_is_not_found_in_a_commit_without_its_plan_document() {
+    let world = world();
+    plan(&world);
+    let before = git(&world.server, &["status", "--short", "-uall"]);
+    assert_eq!(
+        answer(&world.server, Some(&world.last), &ADD_FOR_TASK),
+        (Some(2), "TASK_NOT_FOUND".to_string())
+    );
+    assert_eq!(
+        git(&world.server, &["status", "--short", "-uall"]),
+        before,
+        "a refused call writes nothing"
+    );
+}

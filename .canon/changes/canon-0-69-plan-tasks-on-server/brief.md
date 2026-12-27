@@ -32,9 +32,9 @@ User names: `evidence add`, `--task`, `--rev`, `runs create`, `tasks done`, `pla
 
 ### F1 부른 커밋에서 찾는다
 
-- ==**커밋은 `--rev`가 말한 것이고, 없으면 기본 브랜치의 끝이다.**== 시나리오의 코드를 읽는 커밋과 같다.
+- ==**`evidence add`는 `--rev`가 말한 커밋에서 찾는다.**== 서버는 지금도 `--rev` 없는 `evidence add`를 거절한다.
+- `runs create`와 `tasks done`에는 `--rev`가 없어 기본 브랜치의 끝에서 찾는다. 브랜치에만 있는 계획은 이 둘이 찾지 못한다. 옵션을 더하는 일은 쓰는 저장소가 생기면 한다.
 - 그 커밋에 계획 문서나 그 번호의 작업이 없으면 지금처럼 `TASK_NOT_FOUND`다.
-- `runs create --task`도 같은 길로 찾는다.
 - `tasks done`은 문서를 찾은 뒤, 표시할 줄이 없는 형식이면 체크아웃에서처럼 `TASK_UNSUPPORTED`로 답한다. 외부 계획의 형식은 지금 `superpowers` 하나이고 표시할 줄이 없다. canon은 외부 계획을 고치지 않는다.
 - 체크아웃에서 부른 답은 바뀌지 않는다.
 

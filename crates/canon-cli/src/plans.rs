@@ -229,6 +229,33 @@ impl PlanSource {
         }
         plan_registry::find(&self.dialect)
     }
+
+    /// The folder to read this source from: its own, or, where a commit is named (a server has none of the product's
+    /// files), a copy of that commit's.
+    pub(crate) fn read_root(&self, repo: &Path) -> ReadRoot {
+        let committed = self
+            .root
+            .strip_prefix(repo)
+            .ok()
+            .and_then(|root| crate::git_rev::committed_dir(repo, root));
+        committed.map_or_else(|| ReadRoot::Disk(self.root.clone()), ReadRoot::Committed)
+    }
+}
+
+/// Where a plan source is read ([`PlanSource::read_root`]); a commit's copy is removed when this is dropped.
+#[derive(Debug)]
+pub(crate) enum ReadRoot {
+    Disk(PathBuf),
+    Committed(crate::git_rev::ExportedDir),
+}
+
+impl ReadRoot {
+    pub(crate) fn path(&self) -> &Path {
+        match self {
+            Self::Disk(root) => root,
+            Self::Committed(copy) => copy.path(),
+        }
+    }
 }
 
 /// One configured source's contribution to a pass (human + `--json`
@@ -966,19 +993,10 @@ pub(crate) fn declared_ids(
         let Some(entry) = source.entry() else {
             continue;
         };
-        // An external plan is a file of the product: on a server it is the named commit's.
-        let committed = source
-            .root
-            .strip_prefix(repo)
-            .ok()
-            .and_then(|root| crate::git_rev::committed_dir(repo, root));
-        let root = committed
-            .as_ref()
-            .map_or_else(|| source.root.clone(), |dir| dir.path().to_path_buf());
-        let Some(handle) = entry
-            .adapter
-            .resolve_source(&PlanSourceConfig { root: Some(root) })
-        else {
+        let root = source.read_root(repo);
+        let Some(handle) = entry.adapter.resolve_source(&PlanSourceConfig {
+            root: Some(root.path().to_path_buf()),
+        }) else {
             continue;
         };
         let PlanParseOutcome {
