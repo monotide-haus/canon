@@ -81958,7 +81958,7 @@
           },
           {
             "code": "REPOSITORY_NOT_FOUND",
-            "fix": "Correct the name; whoever runs the server adds a repository with `canon-server import`.",
+            "fix": "Correct the name; whoever runs the server adds a repository with `canon-server import`, and brings one back that a lost volume took with `canon-server restore`.",
             "meaning": "the canon server has no repository of that name; nothing was written",
             "refused": true,
             "retryable": false
@@ -82755,6 +82755,16 @@
                 "fix": "Wait until the server's operator opens it, then run the same command again.",
                 "meaning": "the repository is closed while its records are brought in: nothing is read or written",
                 "reason": "MOVING_IN"
+              },
+              {
+                "fix": "Wait a moment, then run the same command again.",
+                "meaning": "the canon server is fetching the records of the repository from the git host: nothing is read or written until all of them are there",
+                "reason": "RECORDS_FETCHING"
+              },
+              {
+                "fix": "Run the same command again later; whoever runs the server finds the cause in its log.",
+                "meaning": "the canon server could not fetch the records of the repository from the git host and tries again by itself: nothing is read or written",
+                "reason": "RECORDS_FETCH_FAILED"
               }
             ],
             "refused": true,

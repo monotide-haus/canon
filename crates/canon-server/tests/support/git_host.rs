@@ -58,6 +58,8 @@ pub struct Manner {
     pub next: Mutex<VecDeque<Push>>,
     /// Whether every request fails.
     pub down: AtomicBool,
+    /// Whether a request waits for its answer until this is false again.
+    pub stalled: AtomicBool,
     /// Whether the host goes down when the next push begins, before it has said which refs it has.
     pub shuts: AtomicBool,
     /// The pushes that arrived.
@@ -122,6 +124,9 @@ impl Host {
         let broken = |request: tiny_http::Request, status: u16| {
             drop(request.respond(tiny_http::Response::empty(status)));
         };
+        while manner.stalled.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         if manner.down.load(Ordering::SeqCst) {
             return broken(request, 503);
         }

@@ -99,6 +99,8 @@ Reads answer while the host is down, from the last state it confirmed, and say s
 
 Start the server on an empty volume with the same settings. It fetches the records by itself. [Make the tokens again](clients.md): only the server had them.
 
+Until a repository is there, every call to it answers a retryable `UPSTREAM_UNAVAILABLE` (503) with the reason `RECORDS_FETCHING`. After a fetch that failed the reason is `RECORDS_FETCH_FAILED`: the server's log has the cause and the fetch is tried again every minute. A client treats both as it treats a repository that is moving in: a command about a hold waits, and an opening or a draft is kept on its machine. Do not import: the newest records are on the git host, and `canon-server import` refuses the repository while the host has records.
+
 ## The host was put back
 
 When the host comes back from an older backup, its records are the ones that count. The server takes them, keeps the commits that are missing there, and says so in every answer. The log has this line when it notices, at each start and every hour:

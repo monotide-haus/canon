@@ -251,10 +251,11 @@ impl Store {
     pub fn folder(&self, repository: &Repository) -> Result<PathBuf, StoreError> {
         if self.has(repository)? {
             Ok(self.path(repository))
-        } else if self.hosting.expects(repository) {
-            Err(StoreError::Awaited)
         } else {
-            Err(StoreError::NotFound)
+            Err(self
+                .hosting
+                .awaited(repository)
+                .unwrap_or(StoreError::NotFound))
         }
     }
 
@@ -513,6 +514,14 @@ impl Records for Store {
             key.push_str(&of_items);
         }
         Ok(key)
+    }
+
+    fn awaited(&self, repository: &Repository) -> Option<StoreError> {
+        // a folder that cannot be looked at says so where it is used
+        match self.has(repository) {
+            Ok(false) => self.hosting.awaited(repository),
+            _ => None,
+        }
     }
 
     fn is_closed(&self, repository: &Repository) -> Result<bool, StoreError> {

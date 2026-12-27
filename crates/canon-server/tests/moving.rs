@@ -871,10 +871,9 @@ fn works_movein_15_a_repository_without_code_lives_on_a_git_host_and_comes_back_
         if answer["ok"] == true {
             break answer["data"].clone();
         }
-        // like every repository on a git host, it is unknown until the server has fetched it, then its works are read
-        let code = answer["error"]["code"].as_str().unwrap();
-        assert!(
-            ["REPOSITORY_NOT_FOUND", "UPSTREAM_UNAVAILABLE"].contains(&code),
+        // like every repository on a git host, it is not read until the server has fetched it
+        assert_eq!(
+            answer["error"]["code"], "UPSTREAM_UNAVAILABLE",
             "{answer:#}"
         );
         assert!(since.elapsed() < Duration::from_secs(60), "{answer:#}");
@@ -897,4 +896,96 @@ fn works_movein_15_a_repository_without_code_lives_on_a_git_host_and_comes_back_
         ELSEWHERE,
     ];
     served.ok(WORK, ADA, &open);
+}
+
+/// A server on an empty volume whose git host has the records of [`WORK`], a repository it made and opened before.
+fn lost_volume() -> Place {
+    let place = Place::hosted();
+    place.create_closed(WORK);
+    let (ok, report) = place.import(&[held("w1", 7)], &[]);
+    assert!(ok, "{report:#}");
+    place.done(&["open", "--repository", WORK]);
+    fs::remove_dir_all(place.folder("data")).unwrap();
+    place
+}
+
+#[test]
+fn server_host_37_an_empty_volume_answers_that_the_records_are_being_fetched_until_they_are_there()
+{
+    let place = lost_volume();
+    let stalled = &place.host.as_ref().unwrap().manner.stalled;
+    stalled.store(true, Ordering::SeqCst);
+    let served = place.serve();
+    for args in [
+        &["status"][..],
+        &["texts", "get", "canon.yaml"],
+        &["works", "list"],
+    ] {
+        let answer = served.say(WORK, ADA, args);
+        let error = &answer["error"];
+        assert_eq!(
+            error["code"], "UPSTREAM_UNAVAILABLE",
+            "{args:?}: {answer:#}"
+        );
+        assert_eq!(error["reason"], "RECORDS_FETCHING", "{args:?}: {answer:#}");
+        assert_eq!(error["retryable"], true, "{args:?}: {answer:#}");
+        assert!(!error.to_string().contains("import"), "{answer:#}");
+    }
+    // as while a repository moves in: a call about a hold waits, and an opening is kept on its machine
+    let (claim, said) = served.waiting(WORK, ADA, &TAKE);
+    assert!(said.contains("fetching the records"), "{said}");
+    let open = [
+        "works",
+        "open",
+        "design#login",
+        "--for-repository",
+        ELSEWHERE,
+    ];
+    let kept = served.say(WORK, BO, &open);
+    assert!(kept.to_string().contains("not open yet"), "{kept:#}");
+    stalled.store(false, Ordering::SeqCst);
+    let (ok, taken) = answer(&claim.wait_with_output().unwrap());
+    assert!(ok, "{taken:#}");
+    let works = served.ok(WORK, BO, &["works", "list"]);
+    assert!(works.to_string().contains("design#login"), "{works:#}");
+}
+
+#[test]
+fn server_host_38_a_fetch_that_fails_says_so_and_a_name_the_settings_lack_stays_unknown() {
+    let place = lost_volume();
+    let down = &place.host.as_ref().unwrap().manner.down;
+    down.store(true, Ordering::SeqCst);
+    let served = place.serve();
+    let since = Instant::now();
+    loop {
+        let answer = served.say(WORK, ADA, &["status"]);
+        let error = &answer["error"];
+        assert_eq!(error["code"], "UPSTREAM_UNAVAILABLE", "{answer:#}");
+        assert_eq!(error["retryable"], true, "{answer:#}");
+        assert!(!error.to_string().contains("import"), "{answer:#}");
+        if error["reason"] == "RECORDS_FETCH_FAILED" {
+            break;
+        }
+        assert!(since.elapsed() < Duration::from_secs(60), "{answer:#}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let (mut claim, said) = served.waiting(WORK, ADA, &TAKE);
+    assert!(said.contains("could not fetch the records"), "{said}");
+    claim.kill().unwrap();
+    claim.wait().unwrap();
+    let open = [
+        "works",
+        "open",
+        "design#login",
+        "--for-repository",
+        ELSEWHERE,
+    ];
+    let kept = served.say(WORK, BO, &open);
+    assert!(kept.to_string().contains("not open yet"), "{kept:#}");
+    // the settings have it, but not under `records.repositories`: nothing is fetched for it
+    let refusal = served.no(OTHER, ADA, &["status"], "REPOSITORY_NOT_FOUND");
+    assert!(
+        refusal["hint"].to_string().contains("canon-server restore"),
+        "{refusal:#}"
+    );
 }
