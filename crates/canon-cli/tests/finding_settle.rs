@@ -410,7 +410,12 @@ fn finding_settle_03_a_commit_settles_the_references_and_leaves_the_findings() {
     assert_eq!(repeated["items"], serde_json::json!([]));
     assert_eq!(repeated["alreadySettled"].as_array().map(Vec::len), Some(2));
     let before = state(r);
-    ok(r, &commit_args("sha256:00", &BY_ANA));
+    // nothing is left: another digest is stale, and the commit of the empty plan writes nothing
+    assert_eq!(
+        refused(r, &commit_args("sha256:00", &BY_ANA)),
+        ("PLAN_STALE".into(), String::new())
+    );
+    ok(r, &commit_args(&digest(r, &[]), &BY_ANA));
     assert_eq!(state(r), before, "a repeated call writes nothing");
 }
 
@@ -438,7 +443,7 @@ fn finding_settle_04_a_refused_commit_writes_nothing() {
     let narrowed = digest(r, &["--change", "gone"]);
     assert_eq!(
         refused(r, &commit_args(&narrowed, &BY_ANA)),
-        ("FINDING_CONFLICT".into(), "PLAN_STALE".into())
+        ("PLAN_STALE".into(), String::new())
     );
     let mut relayed = agent.clone();
     relayed.extend([

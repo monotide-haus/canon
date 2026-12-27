@@ -1,6 +1,6 @@
 //! `canon-0-68-seen-before-shipping` F1 and F3, against the built `canon` binary, reading machine fields and the commands a message names.
-//! Scenarios `gate.fix-look.01-14` (#438): a blocker closed `fixed` waits for new evidence and for one signed review by somebody who did not
-//! write the fix. Scenarios `finding.closer.11-15` (#440): a finding is dismissed by a reviewer who did not write the fix. Tests are named by
+//! Scenarios `gate.fix-look.01-21` (#438): a blocker closed `fixed` waits for new evidence and for one signed review by somebody who did not
+//! write the fix. Scenarios `finding.closer.11-16` (#440): a finding is dismissed by a reviewer who did not write the fix. Tests are named by
 //! scenario id (`gate_fix_look_03_…` proves `gate.fix-look.03`).
 //!
 //! The subject `s` stands at `verifying` with the approved change `a` and two scenarios, evidenced by `impl` in `s-impl` and reviewed by
@@ -335,11 +335,18 @@ fn closed(repo: &Path, seq: u32) -> (PathBuf, Value) {
 
 /// Rewrites the closing record of `seq` as a canon before 0.68 wrote it: without the mark.
 fn unmark(repo: &Path, seq: u32) {
+    rewrite_close(repo, seq, |body| {
+        body.as_object_mut()
+            .unwrap()
+            .remove("first_fixed")
+            .expect("this canon marks a close");
+    });
+}
+
+/// Puts what `edit` makes of the closing record of `seq` in its place.
+fn rewrite_close(repo: &Path, seq: u32, edit: impl FnOnce(&mut Value)) {
     let (path, mut body) = closed(repo, seq);
-    body.as_object_mut()
-        .unwrap()
-        .remove("first_fixed")
-        .expect("this canon marks a close");
+    edit(&mut body);
     canon_model::envelope_check::seal_record(canon_model::RecordKind::Finding, &mut body).unwrap();
     let relative =
         canon_store::partition::expected_relative_path(canon_model::RecordKind::Finding, &body)
@@ -736,6 +743,336 @@ fn gate_fix_look_14_when_what_it_names_is_retired_any_evidenced_scenario_gives_t
     assert_settled(repo, "a scenario that is left was reviewed");
 }
 
+/// How an independent reviewer closes: its own name and session, and the role.
+const BY_REVIEWER: [&str; 6] = [
+    "--as",
+    "reviewer",
+    "--actor",
+    "rev-1",
+    "--session",
+    "s-rev-1",
+];
+
+#[test]
+fn gate_fix_look_15_evidence_the_reviewer_records_later_leaves_the_blocker_settled() {
+    let dir = fixture();
+    let repo = dir.path();
+    fixed_blocker(repo);
+    raise(repo, 2, &["--scenario", SCENARIOS[1]]);
+    close(repo, 2, &BY_REVIEWER);
+    evidence(repo, "third run");
+    review(repo, SCENARIOS[0], "rev-2", "s-rev-2", &[]);
+    assert_settled(repo, "one was reviewed, one closed by its reviewer");
+    evidence_from(repo, SCENARIOS[0], "their own run", "rev-2", "s-rev-2");
+    evidence_from(repo, SCENARIOS[1], "their own run", "rev-1", "s-rev-1");
+    assert_settled(repo, "the reviewers recorded evidence after they looked");
+    for id in SCENARIOS {
+        review(repo, id, "rev-3", "s-rev-3", &[]);
+    }
+    ok(repo, &["subjects", "move", "s", "--to", "shipped"]);
+    evidence_from(repo, SCENARIOS[0], "after it shipped", "rev-2", "s-rev-2");
+    evidence_from(repo, SCENARIOS[1], "after it shipped", "rev-1", "s-rev-1");
+    assert_settled(repo, "a shipped subject does not turn red");
+}
+
+/// The text of `scenario` in the `.feature` file, from the blank line before it to the next.
+fn block_of(repo: &Path, scenario: &str) -> String {
+    let spec = std::fs::read_to_string(repo.join(FEATURE)).unwrap();
+    spec.split("\n\n")
+        .find(|block| block.contains(&format!("  @{scenario}\n")))
+        .unwrap_or_else(|| panic!("{scenario} is not in {spec}"))
+        .to_string()
+}
+
+#[test]
+fn gate_fix_look_16_a_look_keeps_counting_when_its_scenario_is_deleted_or_moves() {
+    for moves in [false, true] {
+        let dir = fixture();
+        let repo = dir.path();
+        fixed_blocker(repo);
+        review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+        assert_settled(repo, "one scenario was reviewed");
+        let block = block_of(repo, SCENARIOS[0]);
+        if moves {
+            ok(
+                repo,
+                &[
+                    "subjects", "create", "--id", "t", "--domain", "dev", "--title", "T",
+                ],
+            );
+            edit_feature(repo, &block, &block.replace("@subject:s\n", "@subject:t\n"));
+        } else {
+            edit_feature(repo, &block, "");
+        }
+        ok(repo, &["inventory", "sync"]);
+        assert_settled(repo, if moves { "it moved" } else { "it was deleted" });
+        // The same reviewer again, which sends its earlier review of a scenario to the archive.
+        review(repo, SCENARIOS[1], "rev-1", "s-rev-1", &[]);
+        assert_settled(repo, "a later review of another scenario");
+    }
+}
+
+#[test]
+fn gate_fix_look_17_a_blocker_deferred_and_fixed_again_is_not_looked_at_twice() {
+    let dir = fixture();
+    let repo = dir.path();
+    fixed_blocker(repo);
+    raise(repo, 2, &[]);
+    close(repo, 2, &BY_REVIEWER);
+    evidence(repo, "third run");
+    review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+    assert_settled(repo, "both were looked at");
+    let marks = [1, 2].map(|seq| closed(repo, seq).1["first_fixed"].clone());
+    for seq in [1, 2] {
+        let out = dismiss(repo, seq, "deferred", &[], &BY_REVIEWER);
+        assert!(out.status.success(), "{}", text(&out));
+    }
+    commit(repo, "fixed again");
+    for (seq, mark) in [1, 2].into_iter().zip(&marks) {
+        close(repo, seq, &BY_IMPL);
+        let again = closed(repo, seq).1;
+        assert_eq!(
+            &again["first_fixed"], mark,
+            "the first close stays the first"
+        );
+    }
+    evidence(repo, "fourth run");
+    assert_settled(repo, "fixed again after it was deferred");
+}
+
+#[test]
+fn gate_fix_look_18_evidence_somebody_else_recorded_later_hides_no_author() {
+    let dir = fixture();
+    let repo = dir.path();
+    raise(repo, 1, &[]);
+    commit(repo, "fixed");
+    close(repo, 1, &["--actor", "orch", "--session", "s-orch"]);
+    for id in SCENARIOS {
+        evidence_from(repo, id, "ci run", "ci", "s-ci");
+    }
+    review(repo, SCENARIOS[0], "impl", "s-impl", &[]);
+    assert_eq!(waiting(repo), ["a#1.1"], "the author of the first evidence");
+    review(repo, SCENARIOS[1], "rev-1", "s-impl", &[]);
+    assert_eq!(waiting(repo), ["a#1.1"], "its session under another name");
+    review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+    assert_settled(repo, "an independent review");
+}
+
+#[test]
+fn gate_fix_look_19_a_blocker_born_fixed_is_read_only_by_a_declared_reviewer() {
+    let dir = fixture();
+    let repo = dir.path();
+    raise(repo, 1, &["--disposition", "fixed"]);
+    raise(repo, 2, &["--disposition", "fixed", "--role", "reviewer"]);
+    evidence(repo, "second run");
+    assert_eq!(waiting(repo), ["a#1.1"], "no role was declared for it");
+    review(repo, SCENARIOS[0], "rev-0", "s-rev-0", &[]);
+    assert_eq!(waiting(repo), ["a#1.1"], "it closed the blocker itself");
+    let before = records(repo, "finding").len();
+    raise(repo, 1, &["--disposition", "fixed"]);
+    assert_eq!(records(repo, "finding").len(), before, "a repeat");
+    review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+    assert_settled(repo, "an independent review");
+}
+
+#[test]
+fn gate_fix_look_20_whoever_closed_it_again_before_the_look_has_not_looked() {
+    let dir = fixture();
+    let repo = dir.path();
+    raise(repo, 1, &[]);
+    commit(repo, "fixed");
+    close(repo, 1, &["--actor", "one", "--session", "s-one"]);
+    let better = commit(repo, "fixed better");
+    close(
+        repo,
+        1,
+        &[
+            "--resolution-rev",
+            &better,
+            "--actor",
+            "two",
+            "--session",
+            "s-two",
+        ],
+    );
+    evidence(repo, "second run");
+    for (actor, session) in [("two", "s-two"), ("one", "s-one")] {
+        review(repo, SCENARIOS[0], actor, session, &[]);
+        assert_eq!(waiting(repo), ["a#1.1"], "{actor} closed it");
+    }
+    review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+    assert_settled(repo, "an independent review");
+}
+
+#[test]
+fn gate_fix_look_21_a_review_from_before_the_close_is_named_with_both_times() {
+    let dir = fixture();
+    let repo = dir.path();
+    raise(repo, 1, &[]);
+    review(repo, SCENARIOS[0], "rev-early", "s-rev-early", &[]);
+    commit(repo, "fixed");
+    close(repo, 1, &BY_IMPL);
+    evidence(repo, "second run");
+    let found = open_blockers(repo);
+    let to_millis = |stamp: &Value| stamp.as_str().unwrap()[..23].to_string();
+    let reviewed = records(repo, "review")
+        .into_iter()
+        .map(|(_, body)| body)
+        .find(|body| body["reviewer"] == "rev-early")
+        .expect("the early review");
+    let mark = closed(repo, 1).1["first_fixed"].clone();
+    for time in [to_millis(&reviewed["at"]), to_millis(&mark["at"])] {
+        assert!(found[0].1.contains(&time), "{time}: {found:?}");
+    }
+    // The closer's clock ran an hour ahead of the reviewer's.
+    rewrite_close(repo, 1, |body| {
+        body["first_fixed"]["at"] = (chrono::Utc::now() + chrono::Duration::hours(1))
+            .to_rfc3339()
+            .into();
+    });
+    review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+    assert_settled(repo, "it was recorded after the close");
+}
+
+/// A blocker of which `orch` closed the fix that `impl` wrote.
+fn closed_by_another(repo: &Path) {
+    raise(repo, 1, &[]);
+    commit(repo, "fixed");
+    close(repo, 1, &["--actor", "orch", "--session", "s-orch"]);
+}
+
+/// Evidence of every scenario that stays in staging.
+fn staged_evidence(repo: &Path, actor: &str, session: &str) {
+    for id in SCENARIOS {
+        ok(
+            repo,
+            &[
+                "evidence",
+                "add",
+                "--project",
+                "root",
+                "--scenario",
+                id,
+                "--class",
+                "test-run",
+                "--ref",
+                "a staged run",
+                "--role",
+                "implementer",
+                "--actor",
+                actor,
+                "--session",
+                session,
+                "--no-promote",
+            ],
+        );
+    }
+}
+
+#[test]
+fn gate_fix_look_22_whoever_looks_and_then_records_the_new_evidence_has_not_looked() {
+    for closes in [false, true] {
+        let dir = fixture();
+        let repo = dir.path();
+        if closes {
+            raise(repo, 1, &[]);
+            commit(repo, "fixed");
+            close(
+                repo,
+                1,
+                &["--as", "reviewer", "--actor", "dev", "--session", "s-dev"],
+            );
+        } else {
+            closed_by_another(repo);
+            review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
+        }
+        // Never settled so far, so the evidence reopens nothing.
+        let before = open_blockers(repo);
+        assert_eq!(before.len(), 1, "it waits for evidence: {before:?}");
+        for id in SCENARIOS {
+            evidence_from(repo, id, "their run", "dev", "s-dev");
+        }
+        let found = open_blockers(repo);
+        assert_eq!(waiting(repo), ["a#1.1"], "only its author read it");
+        assert!(
+            found[0].1.contains("`dev` looked at it"),
+            "closes: {closes}: {found:?}"
+        );
+        for id in SCENARIOS {
+            evidence_from(repo, id, "ci run", "ci", "s-ci");
+        }
+        assert_eq!(waiting(repo), ["a#1.1"], "the first evidence was theirs");
+        review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
+        assert_eq!(waiting(repo), ["a#1.1"], "their second review");
+        review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+        assert_settled(repo, "an independent review");
+    }
+}
+
+#[test]
+fn gate_fix_look_23_a_fix_two_people_read_before_the_evidence_is_not_read_again() {
+    let dir = fixture();
+    let repo = dir.path();
+    closed_by_another(repo);
+    review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
+    review(repo, SCENARIOS[1], "rev-1", "s-rev-1", &[]);
+    for id in SCENARIOS {
+        evidence_from(repo, id, "their run", "dev", "s-dev");
+    }
+    assert_settled(repo, "rev-1 read it");
+}
+
+#[test]
+fn gate_fix_look_24_a_look_at_the_fix_of_another_branch_is_no_look() {
+    let dir = fixture();
+    let repo = dir.path();
+    fixed_blocker(repo);
+    review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+    assert_settled(repo, "it was looked at");
+    rewrite_close(repo, 1, |body| {
+        let at = body["first_fixed"]["at"].as_str().unwrap();
+        let at = chrono::DateTime::parse_from_rfc3339(at).unwrap();
+        body["first_fixed"]["at"] = (at - chrono::Duration::milliseconds(1)).to_rfc3339().into();
+    });
+    assert_eq!(
+        waiting(repo),
+        ["a#1.1"],
+        "it was closed apart from the look"
+    );
+}
+
+#[test]
+fn gate_fix_look_25_evidence_in_staging_tells_its_author() {
+    let dir = fixture();
+    let repo = dir.path();
+    closed_by_another(repo);
+    staged_evidence(repo, "dev", "s-dev");
+    evidence(repo, "second run");
+    review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
+    assert_eq!(waiting(repo), ["a#1.1"], "its evidence is staged");
+}
+
+#[test]
+fn gate_fix_look_26_a_look_in_the_archive_counts() {
+    let dir = fixture();
+    let repo = dir.path();
+    fixed_blocker(repo);
+    review(repo, SCENARIOS[0], "rev-1", "s-rev-1", &[]);
+    let (look, _) = records(repo, "review")
+        .into_iter()
+        .find(|(_, body)| body["fixes_seen"].is_array())
+        .expect("the look");
+    let below = look.strip_prefix(repo.join(".canon/ledger")).unwrap();
+    let archived = repo.join(".canon/archive").join(below);
+    std::fs::create_dir_all(archived.parent().unwrap()).unwrap();
+    std::fs::rename(&look, archived).unwrap();
+    let left = records(repo, "review");
+    assert!(left
+        .iter()
+        .all(|(_, body)| body.get("fixes_seen").is_none()));
+    assert_settled(repo, "an older canon archived the look");
+}
+
 /// `canon findings close a_1_<seq> --disposition <disposition> --reason … --json`, under `env`.
 fn dismiss(
     repo: &Path,
@@ -947,5 +1284,41 @@ fn finding_closer_15_who_raised_a_blocker_is_read_from_the_record_that_raised_it
         &[],
         &["--as", "reviewer", "--actor", "impl", "--session", "s-impl"],
     );
+    assert_eq!(error["reason"], "SELF_REVIEW", "{error}");
+}
+
+#[test]
+fn finding_closer_16_a_session_whose_evidence_was_superseded_cannot_dismiss() {
+    let dir = fixture();
+    let repo = dir.path();
+    raise(repo, 1, &[]);
+    for id in SCENARIOS {
+        evidence_from(repo, id, "ci run", "ci", "s-ci");
+    }
+    let error = refused_dismissal(
+        repo,
+        1,
+        "rejected",
+        &[],
+        &[
+            "--as",
+            "reviewer",
+            "--actor",
+            "rev-9",
+            "--session",
+            "s-impl",
+        ],
+    );
+    assert_eq!(error["reason"], "SELF_REVIEW", "{error}");
+}
+
+#[test]
+fn finding_closer_17_a_session_whose_evidence_is_staged_cannot_dismiss() {
+    let dir = fixture();
+    let repo = dir.path();
+    raise(repo, 1, &[]);
+    staged_evidence(repo, "dev", "s-dev");
+    let by = ["--as", "reviewer", "--actor", "rev-9", "--session", "s-dev"];
+    let error = refused_dismissal(repo, 1, "rejected", &[], &by);
     assert_eq!(error["reason"], "SELF_REVIEW", "{error}");
 }

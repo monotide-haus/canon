@@ -20,7 +20,7 @@ pub const SITES: &[Site] = &[
     site("run/entry.rs:usage_parts:INPUT_INVALID#2", Kind::Other("maps a missing argument when the operation's clap node prints help")),
     site("run/entry.rs:usage_parts:INPUT_INVALID#3", Kind::Other("maps an option the operation does not take to an unknown-argument refusal")),
     site("run/entry.rs:usage_parts:INPUT_INVALID#4", Kind::Other("maps a word that is not a valid operand to a syntax refusal")),
-    site("run/entry.rs:usage_parts:INPUT_INVALID#5", Kind::Other("maps repeated --input to a syntax refusal at the document root")),
+    site("safety.rs:nothing_shown:INPUT_INVALID#1", Kind::Precondition("`--commit` without a digest where this session was shown no plan of the request: reads the plan note in the git directory")),
     site("run/skills.rs:run_skills_get:INPUT_INVALID#1", Kind::Other("missing the required guide id; the catalog declares it required")),
     site("run/skills.rs:skills_error:SKILLS_ARGUMENT_INVALID#1", Kind::Precondition("the install lock names a provider canon does not know: reads the install lock, so it is no argument of the command line")),
     site("run/top.rs:run_query:QUERY_ARGUMENT_INVALID#1", Kind::Precondition("`--include-sensitive` without `query.allow_sensitive: true` in .canon/policy.yaml: reads the policy file")),

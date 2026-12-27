@@ -68,12 +68,12 @@
 use std::path::{Path, PathBuf};
 
 use canon_gate::freshness::current_pins;
-use canon_gate::review_gate::{active_require_review, fixes_in_view};
+use canon_gate::review_gate::{fixes_read, FixedBlocker};
 use canon_gate::{GateContext, GateCtx};
 use canon_ingest::contract::{self, Standing};
 use canon_model::ids::JoinKeyError;
 use canon_model::{
-    Actor, ChangeId, Envelope, PinnedSpec, ProjectId, ProvenanceRef, RecordKind, Review,
+    Actor, ChangeId, Envelope, FixSeen, PinnedSpec, ProjectId, ProvenanceRef, RecordKind, Review,
     ReviewArtifact, ReviewId, ReviewOutcome, ReviewPins, RoleId, ScenarioId, SessionId, SpecDigest,
 };
 use canon_policy::SchemaRegistry;
@@ -198,36 +198,20 @@ impl ReviewAddArgs {
     }
 }
 
-/// The blockers closed `fixed` that `reviews` are about to be the look at (0.68) and whose fix commit the reviewed commit does not
-/// contain, each with that commit: the reviewer may have read the code from before the fix. Said, never refused, since a squash merge
-/// leaves the fix commit behind.
-fn fixes_unseen_at(repo: &Path, ctx: &GateContext, reviews: &[Review]) -> Vec<String> {
-    let distinct_actor = active_require_review(ctx).is_some_and(|(rr, _)| rr.distinct_actor);
-    let mut unseen = Vec::new();
-    for review in reviews.iter().filter(|review| review.outcome.is_signed()) {
-        for fixed in fixes_in_view(ctx, review) {
-            let Some(fix) = fixed.finding.resolution_sha() else {
-                continue;
-            };
-            let named = format!("{} ({})", fixed.id(), fix.as_str());
-            if unseen.contains(&named) || fixed.look(ctx, distinct_actor).is_none() {
-                continue;
-            }
-            let absent = GitCall::new(repo)
-                .args([
-                    "merge-base",
-                    "--is-ancestor",
-                    fix.as_str(),
-                    review.pin.as_str(),
-                ])
-                .run()
-                .is_err_and(|error| error.is_exit());
-            if absent {
-                unseen.push(named);
-            }
-        }
-    }
-    unseen
+/// Whether the reviewed commit lacks the fix commit of `fixed` (0.68): the reviewer may have read the code from before the fix.
+/// Said, never refused, since a squash merge leaves the fix commit behind.
+fn fix_absent(repo: &Path, review: &Review, fixed: &FixedBlocker<'_>) -> bool {
+    fixed.finding.resolution_sha().is_some_and(|fix| {
+        GitCall::new(repo)
+            .args([
+                "merge-base",
+                "--is-ancestor",
+                fix.as_str(),
+                review.pin.as_str(),
+            ])
+            .run()
+            .is_err_and(|error| error.is_exit())
+    })
 }
 
 /// Collects all non-empty session ids from the latest evidence of `target_scenarios`
@@ -664,24 +648,44 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         }
     }
 
+    // The fixes each review is the one look at (0.68), decided from what is on record now.
+    let staged = match crate::evidence::staged(&gate_context.ctx.ledger_root) {
+        Ok(staged) => staged,
+        Err(e) => return e.emit(&cmd, args.json),
+    };
+    let mut unseen = Vec::new();
+    for (review, _) in &mut reviews {
+        for fixed in fixes_read(&gate_context, &staged, review) {
+            if fix_absent(&repo, review, &fixed) {
+                let fix = fixed
+                    .finding
+                    .resolution_sha()
+                    .map_or("", |sha| sha.as_str());
+                let named = format!("{} ({fix})", fixed.id());
+                if !unseen.contains(&named) {
+                    unseen.push(named);
+                }
+            }
+            if let Some(first) = &fixed.finding.first_fixed {
+                review.fixes_seen.push(FixSeen {
+                    finding: fixed.id(),
+                    first_fixed: first.at,
+                });
+            }
+        }
+    }
+
     // A review that repeats its scenario's latest one by this reviewer is not
     // written again (`crate::retry`); the others are.
     let ledger_root = &gate_context.ctx.ledger_root;
     let repeats: Vec<Option<crate::retry::Existing>> = reviews
         .iter()
         .map(|(review, _)| {
+            // One that is the look at a fix says what no review before it did.
+            if !review.fixes_seen.is_empty() {
+                return None;
+            }
             let body = serde_json::to_value(review).expect("a Review always serializes");
-            // A blocker closed `fixed` since that review waits for a look (0.68): the same words now say another thing.
-            let fixes = fixes_in_view(&gate_context, review);
-            let closes = |later: &serde_json::Value| {
-                fixes.iter().any(|fixed| {
-                    later.get("change_id").and_then(serde_json::Value::as_str)
-                        == Some(fixed.finding.change_id.as_str())
-                        && later.get("round") == Some(&fixed.finding.round.into())
-                        && later.get("seq") == Some(&fixed.finding.seq.into())
-                        && later.get("first_fixed").is_some()
-                })
-            };
             crate::retry::repeats_latest(
                 ledger_root,
                 None,
@@ -693,10 +697,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
                         .all(|key| stored.get(key) == body.get(key))
                         && same_review_kind(stored, &body)
                 },
-                (!fixes.is_empty()).then_some((
-                    RecordKind::Finding,
-                    &closes as &dyn Fn(&serde_json::Value) -> bool,
-                )),
+                None,
             )
         })
         .collect();
@@ -756,7 +757,6 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     // store lacks. All or nothing (0.18 D1): a failed write removes what
     // this call wrote and stored.
     let only_reviews: Vec<Review> = reviews.iter().map(|(review, _)| review.clone()).collect();
-    let unseen = fixes_unseen_at(&repo, &gate_context, &only_reviews);
     let (stored, written) = match write_reviews(
         &repo,
         &cmd,

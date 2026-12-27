@@ -398,3 +398,101 @@ fn evidence_steps_08_status_names_the_evidence_and_not_the_ship_command() {
     );
     assert!(!after.contains("--to shipped"), "{after}");
 }
+
+#[test]
+fn evidence_steps_09_only_a_scenario_evidence_is_required_of_turns_the_gate_red() {
+    let dir = project();
+    let repo = dir.path();
+    add_evidence(repo, &[]);
+    edit(repo, STEP_EDITS[0].0, STEP_EDITS[0].1);
+    edit(repo, "@case:happy", "@case:happy @lane:visual");
+    for (more, red) in [
+        ("  scope: [verifying]\n", 1),
+        ("  scope: [building]\n", 0),
+        ("  exclude_lanes: [process]\n", 1),
+        ("  exclude_lanes: [visual]\n", 0),
+    ] {
+        write(repo, ".canon/policy.yaml", &format!("{POLICY}{more}"));
+        assert_eq!(stale(repo).len(), red, "{more}");
+        let refused = body(&ship(repo, &[])).to_string();
+        assert!(refused.contains("is of other steps"), "{more}: {refused}");
+    }
+}
+
+#[test]
+fn evidence_steps_10_evidence_about_a_commit_without_the_scenario_is_of_the_text_as_it_stands() {
+    let dir = project();
+    let repo = dir.path();
+    let before = git(repo, &["rev-parse", "HEAD"]);
+    let scenario = "cart.add.02";
+    write(
+        repo,
+        FEATURE,
+        &format!("{TEXT}\n  # canon: {{\"schema\":1,\"at\":\"2026-12-01T00:00:00Z\",\"actor\":{{\"agent_id\":\"plan\"}}}}\n  @subject:cart\n  @case:failure\n  @{scenario}\n  Scenario: Refuse\n    Given no goods\n    When none are added\n    Then the cart is empty\n"),
+    );
+    let good = std::fs::read(repo.join(FEATURE)).unwrap();
+    let mut latin = b"# caf\xe9\n".to_vec();
+    latin.extend_from_slice(&good);
+    std::fs::write(repo.join(FEATURE), latin).unwrap();
+    git(repo, &["commit", "-qam", "latin"]);
+    let unreadable = git(repo, &["rev-parse", "HEAD"]);
+    std::fs::write(repo.join(FEATURE), good).unwrap();
+    git(repo, &["commit", "-qam", "readable"]);
+    ok(repo, &["inventory", "sync"]);
+    write(
+        repo,
+        "junit.xml",
+        &format!("<testsuite name=\"s\" tests=\"1\"><testcase classname=\"c\" name=\"{scenario} refuses\"/></testsuite>"),
+    );
+    let one = [
+        "--scenario",
+        scenario,
+        "--class",
+        "test-run",
+        "--ref",
+        "cargo test",
+    ];
+    let all = ["--report", "junit:junit.xml"];
+    let add = |command: &str, of: &[&str], rev: Option<&str>| {
+        let mut args = vec!["evidence", command, "--project", "root"];
+        args.extend([
+            "--role",
+            "implementer",
+            "--actor",
+            "impl",
+            "--session",
+            "impl-session",
+        ]);
+        args.extend(of);
+        args.extend(rev.into_iter().flat_map(|rev| ["--rev", rev]));
+        run(repo, &args)
+    };
+    for (command, of) in [("add", &one[..]), ("add-all", &all[..])] {
+        for rev in [&before, &unreadable] {
+            let recorded = add(command, of, Some(rev));
+            assert!(recorded.status.success(), "{}", body(&recorded));
+            assert_eq!(stale(repo), Vec::<Value>::new(), "{command}");
+            edit(repo, "Then the cart is empty", "Then the cart stays empty");
+            assert_eq!(stale(repo).len(), 1, "{command}");
+            edit(repo, "Then the cart stays empty", "Then the cart is empty");
+        }
+    }
+}
+
+#[test]
+fn evidence_steps_11_a_server_takes_the_steps_from_its_records() {
+    let dir = project();
+    let repo = dir.path();
+    let commit = git(repo, &["rev-parse", "HEAD"]);
+    edit(repo, STEP_EDITS[0].0, STEP_EDITS[0].1);
+    let added = hermetic::canon()
+        .args(["evidence", "add", "--scenario", SCENARIO, "--project", "root"])
+        .args(["--class", "test-run", "--ref", "cargo test", "--rev", &commit])
+        .args(["--role", "implementer", "--actor", "impl", "--session", "s", "--json"])
+        .env("CANON_SERVED", "1")
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon");
+    assert!(added.status.success(), "{}", body(&added));
+    assert_eq!(stale(repo), Vec::<Value>::new());
+}

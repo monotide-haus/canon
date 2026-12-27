@@ -37,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 4");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 5");
 
 /// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
 const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
@@ -113,7 +113,7 @@ struct Keys {
     scenario: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     subject: Option<String>,
-    /// The changes a subject lists.
+    /// The changes a subject lists, and those whose fixed blockers a review is the look at.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     changes: Vec<String>,
     /// The subjects a change lists.
@@ -169,6 +169,17 @@ impl Keys {
                     .map(|id| id.as_str().to_string())
                     .collect()
             });
+        let changes = if kind == RecordKind::Review {
+            raw.0["fixes_seen"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|seen| seen["finding"].as_str()?.split_once('#'))
+                .map(|(change, _)| change.to_string())
+                .collect()
+        } else {
+            list("change_ids")
+        };
         let indexed = (kind == RecordKind::Scenario)
             .then(|| canon_model::Scenario::deserialize(&raw.0).ok())
             .flatten()
@@ -185,7 +196,7 @@ impl Keys {
             project: text("project_id"),
             scenario: text("scenario_id"),
             subject: text("subject_id"),
-            changes: list("change_ids"),
+            changes,
             subjects,
             removed: raw.0["removed"] == true,
         }
@@ -522,7 +533,11 @@ impl Picks<'_> {
             | RecordKind::WorkflowEvent
             | RecordKind::FindingSettlement => change,
             RecordKind::ChangeState => change || among(keys.change.as_ref(), &self.named),
-            RecordKind::Review => change || among(keys.scenario.as_ref(), &self.reviewed),
+            RecordKind::Review => {
+                change
+                    || among(keys.scenario.as_ref(), &self.reviewed)
+                    || keys.changes.iter().any(|id| self.changes.contains(id))
+            }
             RecordKind::ScenarioState | RecordKind::Scenario | RecordKind::Divergence => {
                 among(keys.scenario.as_ref(), &self.scenarios)
             }

@@ -141,3 +141,126 @@ Feature: gate fix-look
     Given a blocker that names one scenario, closed fixed, and that scenario retired since
     When the gate reads it, then another scenario of the subject is reviewed
     Then it waits for one look until that review
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:01Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.15
+  Scenario: Evidence the reviewer records after the look leaves the blocker settled
+    Given a blocker settled by a review, and one settled by a close as reviewer
+    When each reviewer then records evidence of the scenario, before and after the subject ships
+    Then no blocker waits again
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:02Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.16
+  Scenario: A look keeps counting when its scenario is deleted or moves to another subject
+    Given a blocker that names no scenario, settled by a review of one
+    When that scenario is deleted, or its @subject tag names another subject
+    Then the blocker does not wait again
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:03Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.17
+  Scenario: A blocker looked at, deferred and closed fixed again is not looked at twice
+    Given a blocker closed fixed and settled by a review
+    When a reviewer defers it and the implementer closes it fixed again with new evidence
+    Then no second look is asked, and its first_fixed mark is the first one
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:04Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.18
+  Scenario: Evidence somebody else recorded later does not make its author an independent reviewer
+    Given evidence of the implementer, superseded by evidence CI recorded, and a blocker a third session closed fixed
+    When the implementer reviews the scenario
+    Then the blocker still waits for one look
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:05Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.19
+  Scenario: A blocker recorded as already fixed is read by its reviewer only when the call declares the role
+    Given two blockers created with --disposition fixed, one with no role and one with --role reviewer
+    When canon gate check runs, then the session of the first reviews the scenario
+    Then only the first waits for a look, and its own review is not that look
+    And the same create again is unchanged
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:06Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.20
+  Scenario: Whoever closed the blocker again before any look has not looked
+    Given a blocker one session closed fixed and another closed again with another commit
+    When the second reviews the scenario, then an independent reviewer does
+    Then only the second review settles it
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:07Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.21
+  Scenario: A refusal names both times when a review is from before the close, and a clock that runs behind loses no look
+    Given a review recorded before the blocker was closed fixed
+    When canon gate check runs
+    Then the violation names the time of that review and of the close
+    And a review recorded after the close settles it even when its time is earlier
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:10Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.22
+  Scenario: Whoever looks at a fix and then records the first new evidence has not looked
+    Given a blocker with evidence from before the fix, closed fixed by somebody who did not write the fix
+    When its author reviews the scenario, or closes it as the reviewer, and then records the new evidence
+    Then the blocker is open until that evidence, and waits for a look after it, whoever records evidence later
+    And the violation says that this look does not count, and an independent review settles it
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:11Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.23
+  Scenario: A fix two people read before the new evidence is not read a third time
+    Given a blocker closed fixed, reviewed by the author of the fix and then by an independent reviewer
+    When the author records the new evidence
+    Then the blocker is settled
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:12Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.24
+  Scenario: A look at a fix on one branch is no look at another fix of the same blocker
+    Given a blocker with one look, whose closing record came from another branch with another first close
+    When canon gate check runs
+    Then the blocker waits for a look at that fix
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:13Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.25
+  Scenario: Evidence that waits for promotion tells its author
+    Given a blocker closed fixed, evidence of one session in staging and evidence of another in the ledger
+    When the session of the staged evidence reviews the scenario
+    Then the blocker still waits for a look
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:14Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.26
+  Scenario: A look an older canon moved to the archive counts
+    Given a settled blocker whose look lies in the archive
+    When canon gate check runs
+    Then the blocker is settled

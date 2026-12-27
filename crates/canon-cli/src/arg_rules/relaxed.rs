@@ -78,6 +78,55 @@ pub fn earlier_failure(
     }
 }
 
+/// The unknown option behind an operand too many: that operand answers after every fault of an option (ATIP-0033 2.5),
+/// though clap stops where it stands. It is the failure of the line without the spare operands.
+pub fn option_behind_operand(
+    tree: &Command,
+    args: &[std::ffi::OsString],
+    error: &clap::Error,
+) -> Option<clap::Error> {
+    use clap::error::ErrorKind;
+    let mut word = spare_operand(error)?;
+    let mut args = args.to_vec();
+    loop {
+        let end = args
+            .iter()
+            .position(|word| word == "--")
+            .unwrap_or(args.len());
+        let at = (1..end).find(|&at| {
+            args[at] == word.as_str()
+                && matches!(
+                    tree.clone().try_get_matches_from(&args[..=at]),
+                    Err(prefix) if spare_operand(&prefix).as_ref() == Some(&word)
+                )
+        })?;
+        args.remove(at);
+        let next = tree.clone().try_get_matches_from(&args).err()?;
+        match spare_operand(&next) {
+            Some(again) => word = again,
+            None => {
+                return (next.kind() == ErrorKind::UnknownArgument
+                    && named_argument(&next).is_some_and(|name| name.starts_with('-')))
+                .then_some(next)
+            }
+        }
+    }
+}
+
+/// The word clap refused as an operand the command has no position for.
+fn spare_operand(error: &clap::Error) -> Option<String> {
+    (error.kind() == clap::error::ErrorKind::UnknownArgument)
+        .then(|| named_argument(error))?
+        .filter(|word| !word.starts_with('-'))
+}
+
+fn named_argument(error: &clap::Error) -> Option<String> {
+    match error.get(clap::error::ContextKind::InvalidArg) {
+        Some(clap::error::ContextValue::String(text)) => Some(text.clone()),
+        _ => None,
+    }
+}
+
 fn walk(command: Command, path: &mut Vec<String>) -> Command {
     let children: Vec<String> = command
         .get_subcommands()

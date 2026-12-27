@@ -65,6 +65,13 @@
 //! override is listed as a warning ([`crate::brief::override_lines`]).
 //! Every other step is the agent's.
 //!
+//! # The move to shipped is named only when it would be made (0.68)
+//! A `verifying` subject no gap rule has a step for is asked what `canon
+//! subjects move <id> --to shipped` would refuse it on
+//! ([`crate::subject::ship_refusals`], the move's own checks): the first
+//! reason and its command are the step, the rest a count. A subject with
+//! another step pays for none of it.
+//!
 //! # A shipped subject whose gate went red (0.18 D3)
 //! Evidence, specs and reviews keep moving after a subject ships. A
 //! `shipped` subject that the `verifying → shipped` guard would now
@@ -112,6 +119,7 @@ use canon_gate::review_gate::{
     brief_review_step, is_reverify, look_step, open_blockers, review_gap, BriefStep, Look,
     ReviewGapKind,
 };
+use canon_gate::review_round_cap::{plan_review_ids, stage_of};
 use canon_gate::spec_coverage::{
     case_gaps, latest_scenarios, latest_subjects, subject_change_ids, subject_scenarios,
 };
@@ -120,8 +128,8 @@ use canon_gate::{
     PolicyResolution, RequireReview, SpecCoverage,
 };
 use canon_model::{
-    AuditResult, ChangeId, EvidenceVerdict, Finding, ProjectId, RecordKind, Scenario, ScenarioId,
-    Subject, SubjectStatus,
+    AuditResult, ChangeId, EvidenceVerdict, Finding, FindingStage, ProjectId, RecordKind, Scenario,
+    ScenarioId, Subject, SubjectStatus,
 };
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
@@ -1330,6 +1338,12 @@ fn resolve_with(
                 crate::policy_approval::approval_state(repo),
                 crate::policy_approval::ApprovalState::Unapproved
             ),
+            ship: crate::subject::ShipReads {
+                code_tree: &derived.code_tree,
+                flow_changes: derived.flow_changes,
+                workflows: &derived.workflows,
+                flow_scenarios: &derived.flow_scenarios,
+            },
         };
         for (subject, summary) in by_priority {
             let start = next.len();
@@ -2313,6 +2327,30 @@ fn brief_review_steps(id: &str, summary: &SubjectSummary) -> Vec<NextStep> {
         .collect()
 }
 
+/// Who fixes the open `blockers`, each with the first one that waits for them (0.68, #442): the planner one of a brief review, the
+/// implementer any other. Whoever fixes a blocker closes it `fixed`; the reviewer's part is the look that comes after.
+fn blocker_fixers<'a>(ctx: &GateContext, blockers: &[&'a Finding]) -> Vec<(Role, &'a Finding)> {
+    let unstaged = blockers
+        .iter()
+        .any(|finding| finding.stage.is_none() && finding.review_id.is_some());
+    let plan_ids = if unstaged {
+        plan_review_ids(canon_gate::history::review_history(ctx))
+    } else {
+        BTreeSet::new()
+    };
+    let mut fixers: Vec<(Role, &Finding)> = Vec::new();
+    for &finding in blockers {
+        let role = match stage_of(finding, &plan_ids) {
+            FindingStage::Plan => Role::Planner,
+            FindingStage::Code => Role::Implementer,
+        };
+        if fixers.iter().all(|(known, _)| *known != role) {
+            fixers.push((role, finding));
+        }
+    }
+    fixers
+}
+
 /// The review that is the look at the fix of a blocker closed `fixed` (0.68), one step per command: one review settles every blocker
 /// that asks about its scenario.
 fn look_steps(id: &str, summary: &SubjectSummary) -> Vec<NextStep> {
@@ -2343,7 +2381,7 @@ fn look_steps(id: &str, summary: &SubjectSummary) -> Vec<NextStep> {
 
 /// What every subject's `next:` rules ([`subject_steps`]) read alike.
 #[derive(Clone, Copy)]
-struct StepInputs<'a> {
+struct StepInputs<'a, 'r> {
     ctx: &'a GateContext,
     joins: &'a Joins<'a>,
     all: &'a [&'a Scenario],
@@ -2351,6 +2389,8 @@ struct StepInputs<'a> {
     roots: &'a [ProjectId],
     /// One answer approves a brief and the policy only while the policy was never approved.
     policy_never_approved: bool,
+    /// What the checks of the move to shipped read, asked only of a subject that move is the next step of.
+    ship: crate::subject::ShipReads<'a, 'r>,
 }
 
 /// The per-subject `next:` rules (module doc), each producing at most one
@@ -2359,7 +2399,7 @@ struct StepInputs<'a> {
 /// `may_advance` (no blocking policy gap). `promote_manual` is whether
 /// `canon.yaml` keeps writes staged for `canon gate promote`.
 fn subject_steps(
-    inputs: &StepInputs<'_>,
+    inputs: &StepInputs<'_, '_>,
     may_advance: bool,
     promote_manual: bool,
     subject: &Subject,
@@ -2373,6 +2413,7 @@ fn subject_steps(
         taken,
         roots,
         policy_never_approved,
+        ship,
     } = *inputs;
     let id = subject.subject_id.as_str();
     let status = subject.status;
@@ -2674,10 +2715,12 @@ fn subject_steps(
         }
     }
 
-    if let Some(blocker) = joins.blockers_of(&subject_change_ids(ctx, subject)).first() {
+    for (role, blocker) in
+        blocker_fixers(ctx, &joins.blockers_of(&subject_change_ids(ctx, subject)))
+    {
         next.push(NextStep {
             actor: StepActor::Agent,
-            role: Some(Role::Reviewer),
+            role: Some(role),
             command: format!(
                 "canon findings close {}_{}_{} --disposition fixed --actor <unit> --session <session>",
                 blocker.change_id.as_str(),
@@ -2775,36 +2818,41 @@ fn subject_steps(
     if next.len() > before || !summary.brief_waits.is_empty() || !may_advance {
         return;
     }
-    // A review round past the policy's cap with no escalation refuses the ship and no override waives it (0.61): name the
-    // escalation instead of a move the guard refuses.
+    // The move to shipped is named only when it would be made (0.68, #441): its own checks run here, and the first thing one of them
+    // finds is the step instead.
     if status == SubjectStatus::Verifying {
-        if let Some(first) = canon_gate::ledger::unread_evidence(ctx).next() {
+        if let Some((_, detail)) = crate::policy_approval::closed_failure(&ctx.ctx.repo) {
             next.push(NextStep {
-                actor: StepActor::Agent,
-                role: Some(Role::Orchestrator),
-                command: "canon gate check".to_string(),
-                why: format!(
-                    "{id}: evidence of the ledger does not read (first: {}): `canon subjects move {id} --to shipped` refuses while it does not, and no override waives that",
-                    first.subject
-                ),
+                actor: StepActor::Human,
+                role: None,
+                command: "canon policy approve --approver <human> --note \"<words>\"".to_string(),
+                why: format!("{id}: `canon subjects move {id} --to shipped` refuses now: {detail}"),
             });
             return;
         }
-        let capped = crate::round_cap::ship_violations(
-            &ctx.ctx.repo,
-            ctx,
-            &subject_change_ids(ctx, subject),
-        );
-        if let Some(first) = capped.first() {
+        let refusals = crate::subject::ship_refusals(&ctx.ctx.repo, ctx, &ship, subject);
+        if let Some(first) = refusals.first() {
+            let more = match refusals.len() - 1 {
+                0 => String::new(),
+                more => format!(" (and {more} more)"),
+            };
+            // A round is past the cap, or a record its count needs does not read, which the gate tells with the digests.
+            let reason = if first.class == canon_gate::FailureClass::ReviewRoundCap {
+                format!(
+                    "{} {}: no override waives it; restore a record that does not read, else escalate the open P0/P1 findings to the human and record the next round of that stage with `--escalation <ref>` ({})",
+                    first.class.as_str(),
+                    first.subject,
+                    crate::round_cap::ESCALATION_SHAPES
+                )
+            } else {
+                first.line()
+            };
             next.push(NextStep {
                 actor: StepActor::Agent,
                 role: Some(Role::Orchestrator),
-                command: "canon gate check".to_string(),
+                command: first.command().unwrap_or("canon gate check").to_string(),
                 why: format!(
-                    "{id}: {} review-round-cap violation(s) (first: {}): `canon subjects move {id} --to shipped` refuses them and no override waives them; escalate the open P0/P1 findings to the human, then record the next round of that stage with `--escalation <ref>` ({})",
-                    capped.len(),
-                    first.subject,
-                    crate::round_cap::ESCALATION_SHAPES
+                    "{id}: `canon subjects move {id} --to shipped` refuses now: {reason}{more}"
                 ),
             });
             return;

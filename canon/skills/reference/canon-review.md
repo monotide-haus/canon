@@ -94,7 +94,7 @@ the finding, so it is the reviewer's: a call that declares another role
 `CANON_ROLE` or `--role` is refused with `FINDING_ROLE_DENIED`, nothing is
 written and the finding stays open. A person closes one with `--as reviewer`
 too. Declaring the role is not enough for a `blocker` another session raised:
-the session that recorded evidence of the scenarios it is about is refused with
+a session that ever recorded evidence of the scenarios it is about is refused with
 the same code (reason `SELF_REVIEW`), except where the policy has
 `distinct_actor: false`. The session is `--session`, else `CANON_SESSION`, else
 the harness's variable, so a reviewer started from the author's harness passes
@@ -159,15 +159,18 @@ canon findings settle --commit --plan-digest <digest> \
   --reason "the branch was dropped before its change was committed" --approver "Alex Rivera"
 ```
 
+- A preview given `--reason` and the decider (`--approver` or `--delegated`) as the commit will give them is committed by
+  adding `--commit` alone. Words added only at the commit make another request: it is refused with the finished call.
 - A settlement is its own record (`finding_settlement`). No finding changes, and no disposition: a lost source says nothing
   about whether the defect was fixed. An open `blocker` still blocks until it is closed, and review rounds count as before.
 - A person decides. An agent role records the person's relayed answer (`--approver <name> --relayed-via <tool>
   --relay-ref <source> --actor <id>`), or settles under a delegation (`--delegated`, see `canon-policy.md`).
 - The reason is one line (`FINDING_REASON_REQUIRED` without it) and applies to every finding of the call; settle different
   causes in separate calls. All or nothing: `PLAN_STALE` when the list changed since the preview, `SOURCE_PRESENT` when a
-  named source exists, `SOURCES_UNREADABLE` when canon cannot read where a reference may resolve (reasons of
-  `FINDING_CONFLICT`), and `FINDING_NOT_FOUND` when nothing refers to a named source. A repeated call reports the findings
-  as already settled and writes nothing.
+  named source exists, `SOURCES_UNREADABLE` when canon cannot read where a reference may resolve (both reasons of
+  `FINDING_CONFLICT`), and `FINDING_NOT_FOUND` when nothing refers to a named source. A repeated preview reports the
+  findings as already settled; committing that empty plan writes nothing, and the digest of the plan that settled them is
+  `PLAN_STALE`.
 - canon cannot tell why a source is missing: one that exists only on another branch is listed too. Read the preview.
 - `canon status` counts settled references apart (`danglingReferences.settled`), `canon findings list` and `canon query`
   show the reason and the approver, and `spec_coverage.disallow_dangling_references` no longer counts them.
@@ -543,16 +546,29 @@ who read the change, so a blocker closed `fixed` also waits for one signed
 review recorded after the close, before or after the new evidence: `canon
 reviews scenario` of one scenario it names (of any scenario of the subject when
 it names none, or none that is left), or `canon reviews change` for a chore. The
-reviewer is neither an actor or session of that scenario's evidence nor the one
-that closed the blocker, except whoever closed it as the reviewer. It need not
+reviewer is no actor or session that recorded evidence of that scenario, superseded
+evidence included, nor one that closed the blocker `fixed`, except as the reviewer. It need not
 be who raised the finding, and it is no new round.
 
 - A reviewer that recorded no evidence and closes the blocker `fixed` itself
-  (`--as reviewer`, with its session) has looked: nothing more is asked.
-- One review settles every blocker closed before it that asks about its
-  scenario, and it keeps counting: a later edit, new commits, a squash merge or
-  closing again with another `--resolution-rev` ask for no second one.
-- The violation and `canon status` name the fix commit and the command. When the
+  (`--as reviewer`, with its session) has looked: nothing more is asked. So has
+  one that records a blocker as already `fixed`, when the call declares the role
+  (`--role reviewer`, `--as` or `CANON_ROLE`).
+- **Whether a review or a close is the look is decided when it is recorded, from
+  what the ledger holds then, and written on it** (`fixes_seen` of the review,
+  `first_fixed.looked` of the close). Staged evidence counts as recorded. Review where
+  the close is in the ledger: a review recorded without it is of something else, and so
+  is one of another branch's fix of the same blocker.
+- **Whoever looks and then records the first new evidence has not looked**: they wrote
+  the fix, and it waits for somebody else. Once somebody else recorded that evidence the
+  look is final. Evidence the reviewer records after that, a deleted or moved scenario,
+  an edit, new commits, a squash merge, closing again with another `--resolution-rev`,
+  or deferring the blocker and fixing it again ask for no second one.
+- Like the actor, the role and the session, these marks are what the record says; canon
+  does not prove them, also not in a record that was imported or merged.
+- One review settles every blocker closed before it that asks about its scenario.
+- The violation and `canon status` name the fix commit and the command, and the time
+  of a review that lies before the close beside the time of the close. When the
   commit you review does not contain the fix, the review is recorded, counts, and
   warns with `REVIEW_FIX_ABSENT`: check that you read the fix.
 - It is asked where `require_review` and `block_on_findings` are on, of blockers

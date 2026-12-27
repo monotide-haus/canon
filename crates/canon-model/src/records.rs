@@ -982,6 +982,19 @@ pub struct Review {
     /// scenario review and on a record of 0.61, so those reserialize byte-identically.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_read: Option<BriefRead>,
+    /// The blockers closed `fixed` whose fix this review is the look at (0.68). Decided when the review is recorded, from what
+    /// was on record then. Absent when none waited for it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixes_seen: Vec<FixSeen>,
+}
+
+/// A fix a [`Review`] looked at (0.68).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FixSeen {
+    /// The blocker, as `<change>#<round>.<seq>`.
+    pub finding: String,
+    /// `first_fixed.at` of the blocker: the same blocker fixed on another branch is another fix.
+    pub first_fixed: DateTime<Utc>,
 }
 
 /// A file a [`Review`] binds (0.16 D5): what the reviewer looked at,
@@ -1083,13 +1096,17 @@ impl Escalation {
     }
 }
 
-/// When a finding was first closed `fixed`, and by whom (0.68): what the one look at a fix is judged against
-/// (`canon_gate::review_gate::FixedBlocker::waits`). Closing it again with another commit keeps it, so a look that was
-/// taken is not asked for again.
+/// When a finding was first closed `fixed`, and by whom (0.68). Its presence asks for one look at the fix by somebody else
+/// (`canon_gate::review_gate::FixedBlocker::look`). Every later close carries it, a dismissal too, so a look that was taken is
+/// not asked for again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FirstFixed {
     pub at: DateTime<Utc>,
+    /// Who closed it, with the role the call declared: none when it declared none.
     pub by: Actor,
+    /// A close by an independent reviewer was the look (0.68), decided when it was recorded, as [`Review::fixes_seen`] is.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub looked: bool,
 }
 
 /// The review stage a [`Finding`] belongs to (0.61): `plan` when its `review_id` names a plan review, active or
@@ -1170,6 +1187,7 @@ impl Review {
             workflow: None,
             step: None,
             brief_read: None,
+            fixes_seen: Vec::new(),
         }
     }
 
@@ -1216,6 +1234,7 @@ impl Review {
             workflow: None,
             step: None,
             brief_read: None,
+            fixes_seen: Vec::new(),
         }
     }
 
@@ -2793,7 +2812,7 @@ pub struct Finding {
     )]
     pub fixed_at: Option<DateTime<Utc>>,
     /// The first `fixed` close (0.68). Its presence is what asks for a look at the fix by somebody else: a finding closed
-    /// by a canon before 0.68 has none and is asked for nothing new. Only a `fixed` finding carries it.
+    /// by a canon before 0.68 has none and is asked for nothing new. A later dismissal carries it; an open finding has none.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -3091,7 +3110,7 @@ impl Finding {
         self
     }
 
-    /// Records the first `fixed` close ([`Finding::first_fixed`]); only meaningful with [`Self::fixed_by`].
+    /// Records the first `fixed` close ([`Finding::first_fixed`]) on this one or on a later close.
     pub fn with_first_fixed(mut self, first_fixed: FirstFixed) -> Self {
         self.first_fixed = Some(first_fixed);
         self
@@ -3106,7 +3125,6 @@ impl Finding {
         self.resolution_code_tree = None;
         self.resolution_worktree_dirty = None;
         self.fixed_at = None;
-        self.first_fixed = None;
         if self.envelope.schema >= RecordKind::Finding.schema_version() {
             self.envelope.activity = Some(RecordActivity::FindingClosed);
         }
@@ -3120,7 +3138,6 @@ impl Finding {
         self.resolution_code_tree = None;
         self.resolution_worktree_dirty = None;
         self.fixed_at = None;
-        self.first_fixed = None;
         if self.envelope.schema >= RecordKind::Finding.schema_version() {
             self.envelope.activity = Some(RecordActivity::FindingClosed);
         }
@@ -3327,20 +3344,22 @@ impl Finding {
             }
             _ => {}
         }
-        for (field, set) in [
-            ("fixed_at", self.fixed_at.is_some()),
-            ("first_fixed", self.first_fixed.is_some()),
-        ] {
-            if set && self.disposition != FindingDisposition::Fixed {
-                return Err(EvidenceViolation::new(
-                    FailureClass::Malformed,
-                    field,
-                    format!(
-                        "`{field}` is set but disposition is `{}` — only a `fixed` finding carries `{field}`",
-                        self.disposition.as_str()
-                    ),
-                ));
-            }
+        if self.fixed_at.is_some() && self.disposition != FindingDisposition::Fixed {
+            return Err(EvidenceViolation::new(
+                FailureClass::Malformed,
+                "fixed_at",
+                format!(
+                    "`fixed_at` is set but disposition is `{}` — only a `fixed` finding carries `fixed_at`",
+                    self.disposition.as_str()
+                ),
+            ));
+        }
+        if self.first_fixed.is_some() && self.disposition == FindingDisposition::Open {
+            return Err(EvidenceViolation::new(
+                FailureClass::Malformed,
+                "first_fixed",
+                "`first_fixed` is set but disposition is `open` — only a closed finding was ever `fixed`",
+            ));
         }
         Ok(())
     }
@@ -5179,6 +5198,7 @@ mod tests {
             .with_first_fixed(FirstFixed {
                 at: Utc::now(),
                 by: Actor::new("closer", RoleId::parse("reviewer").unwrap()),
+                looked: true,
             })
             .with_introduced_by(sha('c'))
             .with_file_ref("crates/canon-model/src/records.rs:120-134")

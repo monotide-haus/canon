@@ -10,13 +10,14 @@ A fix is read once by somebody who did not write it before its blocker ships, an
 
 Evidence knows the text it was recorded for: a scenario whose steps changed has to be tested again before it ships (`canon-0-68-seen-before-shipping`, #439).
 
+canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`, `canon-0-63-atip-check-018`).
+
 ### Before you upgrade
 
 - **A repository that a server imported before 0.68 has no `canon.project.yaml` there**, and takes any domain. Save it with `canon texts put canon.project.yaml` ([how](docs/remote/connect.md#a-repository-imported-without-its-vocabulary)).
-- **Upgrade every checkout and every CI before the first `fixed` close with 0.68.** An older canon reads the new records and asks for no look at the fix, so an older CI passes what 0.68 refuses. One that closes a finding again drops the mark, and the finding is then judged by the old rule.
+- **Upgrade every checkout and every CI before the first `fixed` close or evidence with 0.68.** An older canon reads the new records and ignores what they add, so an older CI passes what 0.68 refuses: it asks for no look at a fix and does not see that evidence is of other steps. Evidence it records has no digest and is not judged, a finding it closes again is judged by the old rule, and a review it records is no look at a fix.
 - A script that closes a finding as `rejected` or `deferred` without a role is refused with `FINDING_ROLE_DENIED` (exit 2). The reviewer runs it with `--as reviewer`; so does a person.
 - `canon findings close` records the session of the harness it runs under when neither `--session` nor `CANON_SESSION` is given.
-- **Upgrade every checkout and every CI first.** An older canon records evidence without the new digest, which is not judged, and ignores the digest on a record it reads, so it passes what 0.68 refuses.
 - Records written before 0.68 have no digest and are judged as before. No scenario turns red by upgrading.
 - The first read after the upgrade rewrites the scenario index, which is not committed, to hold the digest of each scenario's steps.
 
@@ -24,20 +25,55 @@ Evidence knows the text it was recorded for: a scenario whose steps changed has 
 
 - `leftInProduct` in the answer of `canon-server import`: the plan and `learn` folders that `canon.yaml` names outside `.canon/`, which the server does not have.
 - `canon.project.yaml` is a settings text of `canon texts list`, `get` and `put`. On a server its `vocabDir` stays inside the repository.
+- `canon status` and the next step after a write run the checks of `canon subjects move <id> --to shipped` before they name it (#441). When something stands against the move, its first reason and the command that takes the step are named, with the number of the others: a pending workflow step as `canon workflows done`, one that waits for its verification as `canon workflows verify`. Only a subject with nothing else to do is asked.
 - The warning `REVIEW_FIX_ABSENT`: the commit a review names does not contain the fix it is the look at. The review is recorded and counts.
-- `first_fixed` in a finding's record: when it was first closed `fixed`, and by whom.
+- `first_fixed` in a finding's record: when it was first closed `fixed`, by whom, and whether that was the look. Later closes keep it. `fixes_seen` in a review's record: the blockers whose fix it is the look at, each with the time of its first close.
 
 ### Changed
 
 - `canon-server import` takes `canon.project.yaml` and a `vocabDir` outside `.canon/`, `files` counts them and `export` gives them back. It refuses a `vocabDir` that is not a folder inside the repository. The pull request that connects a repository deletes both from the product.
-- **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer is not who recorded that scenario's evidence and not who closed the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself has looked already. Evidence and review count in either order, one review settles several blockers, and none is asked again after later commits, a squash merge or an edited scenario. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
+- **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer never recorded evidence of that scenario, superseded evidence included, and did not close the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself, with the role declared, has looked already. Evidence and review count in either order, and one review settles several blockers. A look is decided when it is recorded and written on the record; one whose author then records the first new evidence does not count. Once somebody else recorded that evidence none is asked a second time, whatever is recorded, edited, moved or deleted later. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
 - A blocker of a brief review is settled by a later approving brief review, as before. New evidence settles it only together with that look.
 - Blockers closed before 0.68 are judged as before. There is no new setting: the look is asked where `require_review` and `block_on_findings` are on, `distinct_actor: false` compares nobody, and `--override-reason` waives it.
+- `canon status` shows the close of an open blocker to the role that fixes it: the planner for a blocker of a brief review, the implementer for any other (#442). It was shown to the reviewer alone.
 - **`rejected` and `deferred` need the reviewer's role** (#440): a call that declares none is refused like one that declares another. Even as reviewer, the session that recorded the evidence cannot dismiss a blocker that another session raised (reason `SELF_REVIEW`); its own findings, and those below `blocker`, it can. `fixed` needs no role, as before.
 - The same review at the same commit is written again, no longer `unchanged`, when a blocker it is about was closed `fixed` in between.
-- An evidence record holds `steps_digest`, a digest of the steps of its scenario: the inherited `Background`, `Given`, `When`, `Then`, tables, doc strings and `Examples`. The title, description, tags, comments and layout are no part of it. With `--rev <commit>` it is taken from the text at that commit.
-- The newest verification evidence of a scenario with another digest than the text has now is `stale-evidence`, `reason` `steps_changed`: `canon gate check` fails on it, `subjects move --to shipped` refuses it and `--override-reason` does not waive it, and `canon status` names the `evidence add` to run. `staleness.mode` does not switch it off. Setting the text back makes it hold again.
+- An evidence record holds `steps_digest`, a digest of the steps of its scenario: the inherited `Background`, `Given`, `When`, `Then`, tables, doc strings and `Examples`. The title, description, tags, comments and layout are no part of it. With `--rev <commit>` it is taken from the text at that commit, or from the text as it stands when that commit has none that reads. A canon server always takes the text it holds.
+- The newest verification evidence of a scenario with another digest than the text has now is `stale-evidence`, `reason` `steps_changed`: `canon gate check` fails on it where `spec_coverage` requires evidence (its `scope` and `exclude_lanes`), `subjects move --to shipped` refuses it and `--override-reason` does not waive it, and `canon status` names the `evidence add` to run. `staleness.mode` does not switch it off. Setting the text back makes it hold again.
 - `canon reviews scenario` on such a scenario records the review and warns with `EVIDENCE_STALE` that the evidence is older than the text.
+- A session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`). A preview notes its plan for the session (`CANON_SESSION`, else the harness's own), and `--commit` without `--plan-digest` carries it out, once. Applies to `purge`, `ledger compact`, `artifacts prune`, `migrate`, `migrate-revert`, `workflows retire` and `findings settle`.
+
+  | | 0.67 | Now |
+  |---|---|---|
+  | `meta.contractVersion` | `2.0` | `2.1` |
+  | `--commit` without `--plan-digest` | always `INPUT_INVALID` `CONSTRAINT` at `/planDigest` | that only where this session was shown no plan of the request |
+  | the commit step printed after a preview | names `--plan-digest` | leaves it out where the plan is noted; keeps it without a session, outside git and on a canon server. `data.planDigest` stays |
+  | the plan changed after a `--commit` without digest was previewed | — | `PLAN_STALE` at `/commit` |
+  | effect of `workflows retire` and `findings settle`, which cannot be undone | `write` | `destructive`; a harness that confirms destructive operations may now ask |
+  | their stale `--plan-digest` | `WORKFLOW_RETIRE_CONFLICT` or `FINDING_CONFLICT`, reason `PLAN_STALE` | `PLAN_STALE` |
+  | `meta.next` of their preview | empty | the commit step, also when `findings settle` has nothing to settle |
+  | the schema of these commands | `commit` requires `planDigest` | `planMemory`; `commit` does not require it |
+
+- Where only the words of a decision (`--reason`, `--rationale`, `--approver`, the relay options) are added at the commit, the refusal gives the finished call, with the digest the preview showed.
+
+- A malformed command line has one refusal (`canon-0-63-atip-check-018`): `INPUT_INVALID`, reason `SYNTAX`, `field` `""`, a hint at the operation's schema, and no value the caller sent. All exit 2 as before. Write a value that starts with `-`, a negative number included, joined to its option: `--option=value`.
+
+  | Command line | 0.67 | Now |
+  |---|---|---|
+  | an option that takes a value is given none | `INVALID_VALUE` at the option | `SYNTAX` at `""` |
+  | an option that takes one value is given twice | `CONSTRAINT` at the option | `SYNTAX` at `""` |
+  | a value is joined to a switch | `SYNTAX` at the switch | `SYNTAX` at `""` |
+  | a value given apart starts with `-` | refused at `""` or at the option | `SYNTAX` at `""` |
+
+- An option and no command (`canon changes --bogus`, `canon findings --repo`) is `OPERATION_REQUIRED`, not `INPUT_INVALID` `UNKNOWN_ARGUMENT`.
+- A switch given twice is accepted and means what it means once.
+- An unknown option, a short one (`-z`) too, is `INPUT_INVALID` `UNKNOWN_ARGUMENT` at the option.
+- A `canon roadmap check` that finds violations answers `ok: false` with `ROADMAP_CHECK_FAILED` and the report in `data` (exit 1 as before; it answered `ok: true`).
+- `canon findings settle --commit` with nothing left to settle is `PLAN_STALE` for a digest that is not that empty plan's, so a repeat of the commit that settled them is refused; it answered ok.
+- `--plan-digest ""` is `INPUT_INVALID` at `/planDigest`; it committed the plan the session was shown.
+- The preview of `artifacts prune` with nothing to delete leads `meta.next` with the commit of the empty plan, as every preview does.
+- The commit step after a preview of `workflows retire` and `findings settle` no longer carries an actor or session that only the environment gave.
+- `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
 
 ## 0.67.0 (2026-12-29)
 

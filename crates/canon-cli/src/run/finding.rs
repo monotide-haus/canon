@@ -32,7 +32,9 @@ pub fn run(cmd: FindingCommand) -> ExitCode {
             json,
             ..
         }) => {
-            crate::role::warn_if_unknown(&role, &crate::context::resolve_repo_root(&repo));
+            if let Some(role) = &role {
+                crate::role::warn_if_unknown(role, &crate::context::resolve_repo_root(&repo));
+            }
             ExitCode::from(crate::finding::run_add(
                 &repo,
                 &crate::finding::FindingArgs {

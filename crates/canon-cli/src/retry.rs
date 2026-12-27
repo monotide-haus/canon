@@ -31,8 +31,9 @@ use serde_json::Value;
 
 /// Keys a write or a promotion stamps; they never make two records differ. The notes of advisory mode (0.62) and of an approval
 /// that held past an edit (0.62.2) are such: they say how the record was let through, not what it says.
-const STAMPED: [&str; 7] = [
+const STAMPED: [&str; 8] = [
     "at",
+    "first_fixed",
     "digest",
     "run_seq",
     "staging_id",
@@ -43,14 +44,15 @@ const STAMPED: [&str; 7] = [
 
 /// A review is stamped with the ULID of the run that wrote it (0.30), as it is
 /// with the time: the same review run again is a repeat, whatever id the new
-/// run made. A finding's `review_id` is an argument, so it is never stamped.
-const REVIEW_STAMPED: [&str; 7] = [
+/// run made. The fixes it was the look at (0.68) are canon's own note on it. A finding's `review_id` is an argument, so it is never stamped.
+const REVIEW_STAMPED: [&str; 8] = [
     "at",
     "digest",
     "run_seq",
     "staging_id",
     "operation_id",
     "review_id",
+    "fixes_seen",
     crate::advisory::KEY,
 ];
 fn stamped_keys(kind: RecordKind) -> &'static [&'static str] {

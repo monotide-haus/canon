@@ -920,11 +920,14 @@ ledger cannot be read or a write fails.
 An evidence record holds a digest of the steps its scenario had: the inherited
 `Background`, the scenario's `Given`/`When`/`Then` lines, their tables and doc
 strings, and `Examples` rows. The title, the description, the tags, comments and
-layout are no part of it. With `--rev <commit>` it is the text of that commit.
+layout are no part of it. With `--rev <commit>` it is of the text in that commit, or
+of the text as it stands when that commit has none that reads. A canon server
+always takes the text it holds.
 
 When the newest verification evidence of a scenario holds another digest than
 the text has now, the evidence is `stale-evidence` with `reason`
-`steps_changed`: `canon gate check` fails on it, the ship guard refuses, and
+`steps_changed`: `canon gate check` fails on it where evidence is required
+(`spec_coverage.scope`, `exclude_lanes`), the ship guard refuses, and
 `canon status` names the `evidence add` to run. `staleness.mode` does not switch
 it off (this is not about commits), and `--override-reason` does not waive it.
 Test the steps as they are now and record that; a review stays current when the

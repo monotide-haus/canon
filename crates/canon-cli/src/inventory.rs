@@ -892,28 +892,34 @@ type MemoEntry = (
 
 /// The digest of the steps each scenario of spec root `project` has (0.68), by id: what evidence of it records. In the
 /// files as they stand, or in the commit `at` names; the root's former places are read there too, for a commit from before
-/// `canon migrate` moved it. A scenario that is not there has no entry.
+/// `canon migrate` moved it. A scenario that is not there has no entry. `None` where there is no text to read: no such root, or
+/// one outside the repository, which no commit holds.
 pub(crate) fn steps_digests(
     repo: &Path,
     project: &ProjectId,
     at: Option<&str>,
-) -> Result<BTreeMap<String, SpecDigest>, crate::cli_error::CliError> {
+) -> Result<Option<BTreeMap<String, SpecDigest>>, crate::cli_error::CliError> {
     let roots = load_spec_roots_with_former(&repo.join("canon.yaml"))
         .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
     let Some((root, former)) = roots.into_iter().find(|(root, _)| &root.id == project) else {
-        return Ok(BTreeMap::new());
+        return Ok(None);
     };
     let Some(sha) = at else {
-        return Ok(scan_feature_corpus_detailed(&root.root)
-            .into_iter()
-            .filter_map(|scanned| {
-                Some((
-                    scanned.scenario_id.as_str().to_string(),
-                    scanned.steps_digest?,
-                ))
-            })
-            .collect());
+        return Ok(Some(
+            scan_feature_corpus_detailed(&root.root)
+                .into_iter()
+                .filter_map(|scanned| {
+                    Some((
+                        scanned.scenario_id.as_str().to_string(),
+                        scanned.steps_digest?,
+                    ))
+                })
+                .collect(),
+        ));
     };
+    if root.root.strip_prefix(repo).is_err() {
+        return Ok(None);
+    }
     let unread = |error: String| {
         crate::read_cause::repo_error(format!(
             "the scenarios at commit {sha} cannot be read: {error}"
@@ -943,7 +949,7 @@ pub(crate) fn steps_digests(
             }
         }
     }
-    Ok(digests)
+    Ok(Some(digests))
 }
 
 /// The scan of the `.feature` file at `path`; `None` when it cannot be

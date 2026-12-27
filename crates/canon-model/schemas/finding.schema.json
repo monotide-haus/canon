@@ -96,7 +96,7 @@
       ]
     },
     "first_fixed": {
-      "description": "The first `fixed` close (0.68). Its presence is what asks for a look at the fix by somebody else: a finding closed\nby a canon before 0.68 has none and is asked for nothing new. Only a `fixed` finding carries it.",
+      "description": "The first `fixed` close (0.68). Its presence is what asks for a look at the fix by somebody else: a finding closed\nby a canon before 0.68 has none and is asked for nothing new. A later dismissal carries it; an open finding has none.",
       "anyOf": [
         {
           "$ref": "#/$defs/FirstFixed"
@@ -394,7 +394,7 @@
       ]
     },
     "FirstFixed": {
-      "description": "When a finding was first closed `fixed`, and by whom (0.68): what the one look at a fix is judged against\n(`canon_gate::review_gate::FixedBlocker::waits`). Closing it again with another commit keeps it, so a look that was\ntaken is not asked for again.",
+      "description": "When a finding was first closed `fixed`, and by whom (0.68). Its presence asks for one look at the fix by somebody else\n(`canon_gate::review_gate::FixedBlocker::look`). Every later close carries it, a dismissal too, so a look that was taken is\nnot asked for again.",
       "type": "object",
       "properties": {
         "at": {
@@ -402,7 +402,12 @@
           "format": "date-time"
         },
         "by": {
+          "description": "Who closed it, with the role the call declared: none when it declared none.",
           "$ref": "#/$defs/Actor"
+        },
+        "looked": {
+          "description": "A close by an independent reviewer was the look (0.68), decided when it was recorded, as [`Review::fixes_seen`] is.",
+          "type": "boolean"
         }
       },
       "required": [

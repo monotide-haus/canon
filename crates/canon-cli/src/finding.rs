@@ -284,7 +284,7 @@
 //! that does not exist.
 
 use canon_gate::history::archived_findings;
-use canon_gate::review_gate::{active_require_review, session_attested};
+use canon_gate::review_gate::{active_require_review, closed_after_reading, session_attested};
 use canon_gate::{GateContext, GateCtx};
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{
@@ -514,7 +514,9 @@ pub struct FindingArgs {
     /// `Finding` has no `run_seq` and no partition derived from role,
     /// so this is attribution only and a wrong default costs nothing
     /// but an inaccurate author label.
-    pub role: RoleId,
+    ///
+    /// `None` is recorded as `reviewer`, and is no declaration: a finding born `fixed` is then not read by its reviewer (0.68).
+    pub role: Option<RoleId>,
     /// The authoring session, recorded as `actor.session_id`.
     pub session_id: Option<SessionId>,
     /// `--workflow` and `--step` (0.58): the tag of this version of the finding.
@@ -802,15 +804,16 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     // Constructed through the builder that makes the pair above
     // unconstructible: `fixed_by` is the ONLY path to `Fixed` and takes
     // the sha by value, `rejected`/`deferred` clear it.
+    let reviewer = RoleId::parse("reviewer").expect("a role name is a valid role id");
     let raised = Envelope::current(
         RecordKind::Finding,
         Utc::now(),
-        authoring_actor(&args.actor_id, &args.role, args.session_id.as_ref()),
+        authoring_actor(
+            &args.actor_id,
+            args.role.as_ref().unwrap_or(&reviewer),
+            args.session_id.as_ref(),
+        ),
     );
-    let first_fixed = FirstFixed {
-        at: raised.at,
-        by: raised.actor.clone(),
-    };
     let mut finding = Finding::new(
         raised
             .with_authority(authority)
@@ -825,8 +828,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     finding = match (args.disposition, commits.resolution) {
         (FindingDisposition::Fixed, Some(resolution)) => finding
             .fixed_by(resolution.sha)
-            .with_resolution_code(&resolution.code_tree, resolution.worktree_dirty)
-            .with_first_fixed(first_fixed),
+            .with_resolution_code(&resolution.code_tree, resolution.worktree_dirty),
         (FindingDisposition::Rejected, _) => finding.rejected(),
         (FindingDisposition::Deferred, _) => finding.deferred(),
         // `Open` is what `Finding::new` already produced.
@@ -904,6 +906,22 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         Ok(Some(escalation)) => finding = finding.escalated(escalation),
         Ok(None) => {}
         Err(refusal) => return refusal.emit("canon findings create", args.json),
+    }
+
+    if args.disposition == FindingDisposition::Fixed {
+        // The role the call declared: the record says `reviewer` for a call that declared none too, and that one has not looked (0.68).
+        let declared = crate::role::declared()
+            .map(|role| RoleId::parse(role.as_str()).expect("a role name is a valid role id"));
+        let closer = closing_actor(
+            &args.actor_id,
+            declared.as_ref().or(args.role.as_ref()),
+            args.session_id.as_ref(),
+        );
+        let at = finding.envelope.at;
+        match first_fixed(&repo, &finding, at, &closer) {
+            Ok(mark) => finding = finding.with_first_fixed(mark),
+            Err(refusal) => return refusal.emit("canon findings create", args.json),
+        }
     }
 
     let mut body = serde_json::to_value(&finding).expect("a Finding always serializes");
@@ -1194,6 +1212,53 @@ fn fixed_shape(args: &FindingCloseArgs) -> String {
     )
 }
 
+/// The gate's view of what a finding of `change` is judged by. The records of the change's subjects are enough, and all of them
+/// where those cannot be told apart (#374).
+fn subjects_context(repo: &Path, change: &ChangeId) -> Result<GateContext, CliError> {
+    let ledger = GateCtx::from_repo(repo).ledger_root;
+    let picked = Scope::of_subjects(repo, &ledger, change);
+    let whole = picked.is_none();
+    let records = picked.map_or_else(|| Snapshot::new(&ledger), |scope| scope.records);
+    let mut ctx = crate::delegation::load_context_over(repo, records)?;
+    if whole {
+        crate::inventory::overlay_stale_index(&mut ctx);
+    } else {
+        crate::set_aside::attach(&mut ctx);
+    }
+    Ok(ctx)
+}
+
+/// The mark of a `fixed` close of `finding` by `closer` (0.68), who has the role the call declared. Only a blocker's is asked whether
+/// it is the look at the fix, and only of a closer that can have taken it.
+fn first_fixed(
+    repo: &Path,
+    finding: &Finding,
+    at: chrono::DateTime<Utc>,
+    closer: &Actor,
+) -> Result<FirstFixed, CliError> {
+    let mark = finding.first_fixed.clone().unwrap_or_else(|| FirstFixed {
+        at,
+        by: closer.clone(),
+        looked: false,
+    });
+    if mark.looked
+        || finding.severity != FindingSeverity::Blocker
+        || closer.session_id.is_none()
+        || closer
+            .role
+            .as_ref()
+            .is_none_or(|role| role.as_str() != "reviewer")
+    {
+        return Ok(mark);
+    }
+    let ctx = subjects_context(repo, &finding.change_id)?;
+    let staged = crate::evidence::staged(&ctx.ctx.ledger_root)?;
+    Ok(FirstFixed {
+        looked: closed_after_reading(&ctx, &staged, finding, closer),
+        ..mark
+    })
+}
+
 /// The refusal of a `rejected` or `deferred` close of another's blocker by the session that recorded evidence of what the blocker is
 /// about (0.68, #440), whatever role it declares: it would drop the objection to its own work. `None` when the close may go on: below
 /// `blocker`, with no session to compare, for a blocker of one's own, and where the policy asks for no reviewer apart from the author
@@ -1208,22 +1273,16 @@ fn dismisses_own_blocker(
     if existing.severity != FindingSeverity::Blocker {
         return None;
     }
-    // The records of the change's subjects are enough, and all of them where those cannot be told apart (#374).
-    let ledger = GateCtx::from_repo(repo).ledger_root;
-    let picked = Scope::of_subjects(repo, &ledger, &args.change_id);
-    let whole = picked.is_none();
-    let records = picked.map_or_else(|| Snapshot::new(&ledger), |scope| scope.records);
-    let mut ctx = match crate::delegation::load_context_over(repo, records) {
-        Ok(ctx) => ctx,
+    let read = subjects_context(repo, &args.change_id).and_then(|ctx| {
+        let staged = crate::evidence::staged(&ctx.ctx.ledger_root)?;
+        Ok((ctx, staged))
+    });
+    let (ctx, staged) = match read {
+        Ok(read) => read,
         Err(e) => return Some(e),
     };
-    if whole {
-        crate::inventory::overlay_stale_index(&mut ctx);
-    } else {
-        crate::set_aside::attach(&mut ctx);
-    }
     if !active_require_review(&ctx).is_some_and(|(rr, _)| rr.distinct_actor)
-        || !session_attested(&ctx, existing, session)
+        || !session_attested(&ctx, &staged, existing, session)
         || raised_by(&ctx, existing, session, &args.actor_id)
     {
         return None;
@@ -1557,14 +1616,17 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         Utc::now(),
         closing_actor(&args.actor_id, closer.as_ref(), session.as_ref()),
     );
-    // The first `fixed` close stays the first when only the commit moves, and a finding an older canon closed gets none.
-    let first_fixed = if updating_fixed_sha {
+    // The first `fixed` close stays the first, over a new commit and over a dismissal: whoever read the fix is not asked again. One an
+    // older canon closed gets no mark when only its commit moves.
+    let mark = if args.disposition != FindingDisposition::Fixed
+        || (updating_fixed_sha && existing.first_fixed.is_none())
+    {
         existing.first_fixed.clone()
     } else {
-        Some(FirstFixed {
-            at: closed.at,
-            by: closed.actor.clone(),
-        })
+        match first_fixed(&repo, &existing, closed.at, &closed.actor) {
+            Ok(mark) => Some(mark),
+            Err(refusal) => return refusal.emit("canon findings close", args.json),
+        }
     };
     let mut transitioned = Finding::new(
         closed
@@ -1587,10 +1649,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
             {
                 next = next.with_fixed_at(existing.fixed_at.unwrap_or(existing.envelope.at));
             }
-            match first_fixed {
-                Some(first_fixed) => next.with_first_fixed(first_fixed),
-                None => next,
-            }
+            next
         }
         (FindingDisposition::Rejected, _) => transitioned.rejected(),
         (FindingDisposition::Deferred, _) => transitioned.deferred(),
@@ -1601,6 +1660,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         // Unreachable: a `fixed` close always binds a commit above.
         (FindingDisposition::Fixed, None) => unreachable!("a fixed close always resolves a commit"),
     };
+    transitioned.first_fixed = mark;
     if let Some(sha) = existing.reviewed_sha.clone() {
         transitioned = transitioned.reviewing_sha(sha);
     }
@@ -2729,7 +2789,7 @@ mod tests {
             pointer: None,
             scenario_ids: Vec::new(),
             actor_id: "canon".to_string(),
-            role: RoleId::parse("reviewer").unwrap(),
+            role: None,
             session_id: None,
             workflow: None,
             step: None,

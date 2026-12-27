@@ -1390,15 +1390,23 @@ fn gate_ci_run_11_without_the_policy_the_answers_are_those_of_0_39() {
         "verdict",
         "worktree_dirty",
     ];
-    // 0.56 adds `proof`; 0.58a replaces `verdict` with `verification` and adds `activity`, `authority`, `digest`.
+    // 0.56 adds `proof`; 0.58a replaces `verdict` with `verification` and adds `activity`, `authority`, `digest`; 0.68 adds
+    // `steps_digest`.
     let known_now: Vec<&str> = known_in_0_39
         .iter()
         .copied()
-        .chain(["proof", "activity", "authority", "digest", "verification"])
+        .chain([
+            "proof",
+            "activity",
+            "authority",
+            "digest",
+            "verification",
+            "steps_digest",
+        ])
         .collect();
     assert!(
         keys.iter().all(|key| known_now.contains(&key.as_str())),
-        "the keys of a record written without --from-ci are the ones 0.39 writes, and `proof`: {keys:?}"
+        "the keys of a record written without --from-ci are the ones 0.39 writes and those later versions add: {keys:?}"
     );
     assert!(!keys.contains(&"ci".to_string()), "{keys:?}");
     approve_brief(repo);
