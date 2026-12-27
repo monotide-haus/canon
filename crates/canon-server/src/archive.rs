@@ -538,6 +538,7 @@ pub fn daily(store: &Store, lake: &dyn OldEvidence, keep_days: u32, pause: Durat
             next_pause = (next_pause * 2).min(LONGEST_PAUSE);
             continue;
         }
+        next_pause = pause;
         let noted =
             fs::create_dir_all(store.data().join(FOLDER)).and_then(|()| fs::write(&last, ""));
         if noted.is_err() {
