@@ -1615,12 +1615,10 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Err(error) => return error.emit(&args.full(), args.json),
     };
     let steps_digest = match (&args.project_id, &args.scenario_id) {
-        (Some(project), Some(scenario)) => {
-            match steps_digests(&repo, &args.commit, project) {
-                Ok(mut digests) => digests.remove(scenario.as_str()),
-                Err(error) => return error.emit(&args.full(), args.json),
-            }
-        }
+        (Some(project), Some(scenario)) => match steps_digests(&repo, &args.commit, project) {
+            Ok(mut digests) => digests.remove(scenario.as_str()),
+            Err(error) => return error.emit(&args.full(), args.json),
+        },
         _ => None,
     };
     let at = Utc::now();
