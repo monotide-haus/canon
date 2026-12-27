@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T21:40:50.090911783Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-brief-reading",
+  "code_tree": "1bb865bb81205d0875de792c7f049907930d3cff",
+  "digest": "sha256:4fabf3a98329fcbd7fa4e2e44ccfbe657fee20ea62e5f0ade63c55d13c271aab",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-brief-reading/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWQ5XSADPNC7F9DGH9HZM86",
+  "reviewed_sha": "371edbc3e5b9bc842f51cf73e3fd5f5edeb392f8",
+  "reviewer": "plan-reviewer-069",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: F3 now leaves out remove, removing and removed, so 'Users can remove a saved address' is not asked about, nor does such a line added after a review ask for a new one; #434 expects common forms of deleting a person's data to be found. The assumption says so; Desired outcome reads broader than that.",
+  "worktree_dirty": false
+}
