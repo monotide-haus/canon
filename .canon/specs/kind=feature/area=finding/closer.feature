@@ -157,3 +157,13 @@ Feature: finding closer
     Given a blocker another session raised, closed fixed by the session that recorded the evidence
     When that session closes it rejected with --as reviewer
     Then it is refused with FINDING_ROLE_DENIED
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:08Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F3
+  @finding.closer.16
+  Scenario: A session whose evidence was superseded cannot dismiss another session's blocker
+    Given evidence of one session, superseded by evidence another recorded, and a blocker a third raised
+    When the first session closes it rejected with --as reviewer
+    Then it is refused with FINDING_ROLE_DENIED and reason SELF_REVIEW

@@ -188,6 +188,7 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("scenarios create", "change", "the --subject's newest adopted change"),
     ("scenarios create", "feature", "derived from the scenario tag"),
     ("findings create", "resolutionRev", "HEAD when --disposition is fixed"),
+    ("findings create", "role", "`reviewer`, and no declaration of it"),
     ("findings close", "resolutionRev", "HEAD when --disposition is fixed"),
     ("evidence add", "class", "test-run when a --report is given"),
     ("evidence add", "ref", "the --report paths, comma-separated, when one is given"),

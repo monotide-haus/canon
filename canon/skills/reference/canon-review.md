@@ -94,7 +94,7 @@ the finding, so it is the reviewer's: a call that declares another role
 `CANON_ROLE` or `--role` is refused with `FINDING_ROLE_DENIED`, nothing is
 written and the finding stays open. A person closes one with `--as reviewer`
 too. Declaring the role is not enough for a `blocker` another session raised:
-the session that recorded evidence of the scenarios it is about is refused with
+a session that ever recorded evidence of the scenarios it is about is refused with
 the same code (reason `SELF_REVIEW`), except where the policy has
 `distinct_actor: false`. The session is `--session`, else `CANON_SESSION`, else
 the harness's variable, so a reviewer started from the author's harness passes
@@ -543,16 +543,24 @@ who read the change, so a blocker closed `fixed` also waits for one signed
 review recorded after the close, before or after the new evidence: `canon
 reviews scenario` of one scenario it names (of any scenario of the subject when
 it names none, or none that is left), or `canon reviews change` for a chore. The
-reviewer is neither an actor or session of that scenario's evidence nor the one
-that closed the blocker, except whoever closed it as the reviewer. It need not
+reviewer is no actor or session that recorded evidence of that scenario, superseded
+evidence included, nor one that closed the blocker `fixed`, except as the reviewer. It need not
 be who raised the finding, and it is no new round.
 
 - A reviewer that recorded no evidence and closes the blocker `fixed` itself
-  (`--as reviewer`, with its session) has looked: nothing more is asked.
-- One review settles every blocker closed before it that asks about its
-  scenario, and it keeps counting: a later edit, new commits, a squash merge or
-  closing again with another `--resolution-rev` ask for no second one.
-- The violation and `canon status` name the fix commit and the command. When the
+  (`--as reviewer`, with its session) has looked: nothing more is asked. So has
+  one that records a blocker as already `fixed`, when the call declares the role
+  (`--role reviewer`, `--as` or `CANON_ROLE`).
+- **Whether a review or a close is the look is decided when it is recorded, from
+  what the ledger holds then, and written on it** (`fixes_seen` of the review,
+  `first_fixed.looked` of the close): nothing recorded later takes it back. Evidence
+  the reviewer records afterwards, a deleted or moved scenario, an edit, new commits,
+  a squash merge, closing again with another `--resolution-rev`, or deferring the
+  blocker and fixing it again ask for no second one. Review where the close is in the
+  ledger: a review recorded without it is of something else.
+- One review settles every blocker closed before it that asks about its scenario.
+- The violation and `canon status` name the fix commit and the command, and the time
+  of a review that lies before the close beside the time of the close. When the
   commit you review does not contain the fix, the review is recorded, counts, and
   warns with `REVIEW_FIX_ABSENT`: check that you read the fix.
 - It is asked where `require_review` and `block_on_findings` are on, of blockers

@@ -10,27 +10,26 @@ Evidence knows the text it was recorded for: a scenario whose steps changed has 
 
 ### Before you upgrade
 
-- **Upgrade every checkout and every CI before the first `fixed` close with 0.68.** An older canon reads the new records and asks for no look at the fix, so an older CI passes what 0.68 refuses. One that closes a finding again drops the mark, and the finding is then judged by the old rule.
+- **Upgrade every checkout and every CI before the first `fixed` close or evidence with 0.68.** An older canon reads the new records and ignores what they add, so an older CI passes what 0.68 refuses: it asks for no look at a fix and does not see that evidence is of other steps. Evidence it records has no digest and is not judged, a finding it closes again is judged by the old rule, and a review it records is no look at a fix.
 - A script that closes a finding as `rejected` or `deferred` without a role is refused with `FINDING_ROLE_DENIED` (exit 2). The reviewer runs it with `--as reviewer`; so does a person.
 - `canon findings close` records the session of the harness it runs under when neither `--session` nor `CANON_SESSION` is given.
-- **Upgrade every checkout and every CI first.** An older canon records evidence without the new digest, which is not judged, and ignores the digest on a record it reads, so it passes what 0.68 refuses.
 - Records written before 0.68 have no digest and are judged as before. No scenario turns red by upgrading.
 - The first read after the upgrade rewrites the scenario index, which is not committed, to hold the digest of each scenario's steps.
 
 ### Added
 
 - The warning `REVIEW_FIX_ABSENT`: the commit a review names does not contain the fix it is the look at. The review is recorded and counts.
-- `first_fixed` in a finding's record: when it was first closed `fixed`, and by whom.
+- `first_fixed` in a finding's record: when it was first closed `fixed`, by whom, and whether that was the look. Later closes keep it. `fixes_seen` in a review's record: the blockers whose fix it is the look at.
 
 ### Changed
 
-- **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer is not who recorded that scenario's evidence and not who closed the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself has looked already. Evidence and review count in either order, one review settles several blockers, and none is asked again after later commits, a squash merge or an edited scenario. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
+- **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer never recorded evidence of that scenario, superseded evidence included, and did not close the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself, with the role declared, has looked already. Evidence and review count in either order, and one review settles several blockers. A look is decided when it is recorded and written on the record, so none is asked a second time, whatever is recorded, edited, moved or deleted later. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
 - A blocker of a brief review is settled by a later approving brief review, as before. New evidence settles it only together with that look.
 - Blockers closed before 0.68 are judged as before. There is no new setting: the look is asked where `require_review` and `block_on_findings` are on, `distinct_actor: false` compares nobody, and `--override-reason` waives it.
 - **`rejected` and `deferred` need the reviewer's role** (#440): a call that declares none is refused like one that declares another. Even as reviewer, the session that recorded the evidence cannot dismiss a blocker that another session raised (reason `SELF_REVIEW`); its own findings, and those below `blocker`, it can. `fixed` needs no role, as before.
 - The same review at the same commit is written again, no longer `unchanged`, when a blocker it is about was closed `fixed` in between.
-- An evidence record holds `steps_digest`, a digest of the steps of its scenario: the inherited `Background`, `Given`, `When`, `Then`, tables, doc strings and `Examples`. The title, description, tags, comments and layout are no part of it. With `--rev <commit>` it is taken from the text at that commit.
-- The newest verification evidence of a scenario with another digest than the text has now is `stale-evidence`, `reason` `steps_changed`: `canon gate check` fails on it, `subjects move --to shipped` refuses it and `--override-reason` does not waive it, and `canon status` names the `evidence add` to run. `staleness.mode` does not switch it off. Setting the text back makes it hold again.
+- An evidence record holds `steps_digest`, a digest of the steps of its scenario: the inherited `Background`, `Given`, `When`, `Then`, tables, doc strings and `Examples`. The title, description, tags, comments and layout are no part of it. With `--rev <commit>` it is taken from the text at that commit, and evidence about a commit that has no readable text of its scenario is refused (`SCENARIO_NOT_FOUND`).
+- The newest verification evidence of a scenario with another digest than the text has now is `stale-evidence`, `reason` `steps_changed`: `canon gate check` fails on it where `spec_coverage` requires evidence (its `scope` and `exclude_lanes`), `subjects move --to shipped` refuses it and `--override-reason` does not waive it, and `canon status` names the `evidence add` to run. `staleness.mode` does not switch it off. Setting the text back makes it hold again.
 - `canon reviews scenario` on such a scenario records the review and warns with `EVIDENCE_STALE` that the evidence is older than the text.
 
 ## 0.67.0 (2026-12-29)

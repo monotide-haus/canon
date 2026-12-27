@@ -72,20 +72,23 @@
 //! The same checks passing again leave the old review current, so evidence
 //! alone shipped a fix nobody but its author had read. A blocker whose
 //! record carries [`Finding::first_fixed`] therefore also waits for one
-//! signed review recorded after that close ([`Look`]), in either order with
-//! the evidence:
-//! - of one scenario it names, or, when it names none that is still
-//!   required, of any scenario of a subject holding its change; a review of
-//!   the change itself (a chore's) counts too;
-//! - with `distinct_actor`, by nobody who recorded that scenario's evidence
-//!   or closed the blocker, by actor or session. Whoever closed it as the
-//!   reviewer may review it.
+//! look, before or after the new evidence. Whether a record is that look is
+//! decided once, when it is recorded, from what was on record then
+//! ([`fixes_read`], [`closed_after_reading`]), and written on it
+//! ([`Review::fixes_seen`], `first_fixed.looked`): nothing recorded later
+//! takes it back. The gate only reads what was decided. It is
+//! - a signed review of one scenario the blocker names, or, when it names
+//!   none that is still required, of any scenario of a subject holding its
+//!   change; a review of the change itself (a chore's) is one too;
+//! - or a `fixed` close whose caller declared the reviewer's role and its
+//!   session;
+//! - with `distinct_actor`, by nobody who had by then recorded evidence of
+//!   it, superseded evidence included, or closed the blocker `fixed` without
+//!   the reviewer's role: by actor or session.
 //!
-//! A close by a reviewer whose session recorded no evidence of it is that
-//! look. A look counts for good: the review may go stale, be archived or
-//! lose its scenario later. Only the time is compared, never the commits, so
-//! a squash merge asks nothing again. A record without the mark (written
-//! before 0.68, or by an older canon) is asked for nothing new.
+//! Only the records are compared, never the commits, so a squash merge asks
+//! nothing again. A finding without the mark (closed before 0.68, or by an
+//! older canon) is asked for nothing new.
 //!
 //! # A brief review settles its own blockers (0.61.4, #369)
 //! No test verifies text, so a `fixed` blocker that came out of a brief
@@ -122,7 +125,7 @@ use std::sync::PoisonError;
 use chrono::{DateTime, Utc};
 
 use canon_model::{
-    Actor, ChangeId, CheckPin, EvidenceRecord, Finding, FindingDisposition, FindingSeverity,
+    Actor, ChangeId, CheckPin, Finding, FindingDisposition, FindingSeverity, FirstFixed,
     PinnedSpec, RecordKind, Review, Scenario, SessionId, StatusOverride, Subject, SubjectId,
     SubjectStatus,
 };
@@ -132,6 +135,7 @@ use crate::failure_class::{FailureClass, Violation};
 use crate::freshness::{
     current_checks, drift, scenario_evidence, scenarios_without_evidence_after, Drift,
 };
+use crate::history::{archived_evidence_naming, archived_findings};
 use crate::policy::{subject_status_name, RequireReview, SpecCoverage};
 use crate::spec_coverage::{
     latest_by_key, latest_scenario, latest_scenarios, latest_subjects, scope_decision,
@@ -929,32 +933,9 @@ impl FixedBlocker<'_> {
     /// The look at the fix that is still owed (module doc); `None` when one was taken, when the record carries no
     /// [`Finding::first_fixed`], and when there is no scenario to review.
     pub fn look(&self, ctx: &GateContext, distinct_actor: bool) -> Option<Look> {
-        let first = self.finding.first_fixed.as_ref()?;
+        let first = self.owed(ctx)?;
         let asked = Asked::of(ctx, self.finding);
         let scenario = asked.scenarios.first()?;
-        let closer = &first.by;
-        let by_reviewer = closer
-            .role
-            .as_ref()
-            .is_some_and(|role| role.as_str() == "reviewer");
-        if by_reviewer
-            && closer.session_id.is_some()
-            && !(distinct_actor && asked.attested_by(ctx, closer))
-        {
-            return None;
-        }
-        let seen = |review: &Review| {
-            review.outcome.is_signed()
-                && review.envelope.at > first.at
-                && asked.takes(ctx, self.finding, review)
-                && (!distinct_actor
-                    || ((by_reviewer || !is_by(review, closer))
-                        && !asked.reviewed_own(ctx, review)))
-        };
-        // The archive holds a look only once its reviewer reviewed the scenario again.
-        if ctx.reviews.iter().any(seen) || crate::history::archived_reviews(ctx).iter().any(seen) {
-            return None;
-        }
         let command = format!(
             "canon reviews scenario {} --project {} --actor <reviewer> --session <review-session> --role reviewer --original-spec-ref \"<feature file>\"",
             scenario.scenario_id.as_str(),
@@ -969,14 +950,41 @@ impl FixedBlocker<'_> {
             more => format!(", or the same for one of {more} other scenario(s) it is about"),
         };
         let who = if distinct_actor {
-            "a reviewer who neither recorded its evidence nor closed the finding"
+            "a reviewer who never recorded evidence of it nor closed the finding"
         } else {
             "a reviewer"
         };
+        let stamp = |at: DateTime<Utc>| at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let earlier = ctx
+            .reviews
+            .iter()
+            .filter(|review| {
+                review.outcome.is_signed()
+                    && review.envelope.at <= first.at
+                    && asked.takes(ctx, self.finding, review)
+            })
+            .max_by_key(|review| review.envelope.at)
+            .map_or_else(String::new, |review| {
+                format!(
+                    " (the review of {}, by `{}`, is of {}, before the finding was closed at {})",
+                    review.target(),
+                    review.reviewer,
+                    stamp(review.envelope.at),
+                    stamp(first.at)
+                )
+            });
         Some(Look {
-            text: format!("{who} reads the fix{commit} and records one signed review: `{command}`{others}; new evidence does not stand in for it, and one review settles every blocker closed before it that asks about that scenario"),
+            text: format!("{who} reads the fix{commit} and records one signed review: `{command}`{others}{earlier}; new evidence does not stand in for it, and one review settles every blocker closed before it that asks about that scenario"),
             command,
         })
+    }
+
+    /// The mark of a fix nobody is on record as having read.
+    fn owed(&self, ctx: &GateContext) -> Option<&FirstFixed> {
+        let first = self.finding.first_fixed.as_ref()?;
+        let id = self.id();
+        let seen = |review: &Review| review.fixes_seen.contains(&id);
+        (!first.looked && !ctx.reviews.iter().any(seen)).then_some(first)
     }
 
     /// The scenarios of `subject` that still wait on evidence recorded
@@ -1101,29 +1109,6 @@ impl<'c> Asked<'c> {
                 .and_then(|s| s.subject_id.as_ref())
                 .is_some_and(|subject| self.any_of.contains(&subject))
     }
-
-    /// Whether `actor`, by name or session, recorded evidence of one of the scenarios.
-    fn attested_by(&self, ctx: &GateContext, actor: &Actor) -> bool {
-        self.scenarios
-            .iter()
-            .flat_map(|s| scenario_evidence(ctx, s))
-            .any(|e| same_hand(&e.envelope.actor, actor))
-    }
-
-    /// Whether whoever wrote `review` also recorded the evidence it is about: that of its scenario, or of every one
-    /// asked for a review of the change.
-    fn reviewed_own(&self, ctx: &GateContext, review: &Review) -> bool {
-        let own = |e: &EvidenceRecord| is_by(review, &e.envelope.actor);
-        match &review.scenario_id {
-            Some(id) => latest_scenario(ctx, &review.project_id, id)
-                .is_some_and(|s| scenario_evidence(ctx, s).into_iter().any(own)),
-            None => self
-                .scenarios
-                .iter()
-                .flat_map(|s| scenario_evidence(ctx, s))
-                .any(own),
-        }
-    }
 }
 
 /// The same actor, by name or by session.
@@ -1131,31 +1116,110 @@ fn same_hand(a: &Actor, b: &Actor) -> bool {
     a.agent_id == b.agent_id || (a.session_id.is_some() && a.session_id == b.session_id)
 }
 
-/// Whether `review` was written by `actor`: as its reviewer, as its author, or from its session.
-fn is_by(review: &Review, actor: &Actor) -> bool {
-    review.reviewer == actor.agent_id || same_hand(&review.envelope.actor, actor)
+fn as_reviewer(actor: &Actor) -> bool {
+    actor
+        .role
+        .as_ref()
+        .is_some_and(|role| role.as_str() == "reviewer")
 }
 
-/// Whether `session` recorded evidence of a scenario `finding` is about: those it names, else every evidenced one of the
-/// subjects holding its change. Whoever did wrote the fix, and does not overturn another's blocker (0.68, #440).
+/// Whether evidence of `scenario` was ever recorded by an actor `own` knows, superseded and archived records included: what
+/// somebody else recorded later does not make its author another person.
+fn evidenced_by(ctx: &GateContext, scenario: &Scenario, own: &impl Fn(&Actor) -> bool) -> bool {
+    scenario_evidence(ctx, scenario)
+        .into_iter()
+        .any(|e| own(&e.envelope.actor))
+        || archived_evidence_naming(ctx, &scenario.scenario_id)
+            .iter()
+            .any(|e| {
+                e.scenario_id.as_ref() == Some(&scenario.scenario_id)
+                    && e.project_id
+                        .as_ref()
+                        .is_none_or(|p| *p == scenario.project_id)
+                    && own(&e.envelope.actor)
+            })
+}
+
+/// Whether an actor `own` knows closed `finding` as `fixed` without declaring the reviewer's role, at any time.
+fn closed_by(ctx: &GateContext, finding: &Finding, own: &impl Fn(&Actor) -> bool) -> bool {
+    let first = finding.first_fixed.as_ref();
+    let identity = finding.identity_key();
+    first.is_some_and(|first| !as_reviewer(&first.by) && own(&first.by))
+        || ctx
+            .findings
+            .iter()
+            .chain(archived_findings(ctx))
+            .filter(|version| {
+                (&version.change_id, version.round, version.seq)
+                    == (&finding.change_id, finding.round, finding.seq)
+                    && version.disposition() == FindingDisposition::Fixed
+                    // the first close is judged by the role its mark says was declared
+                    && first.is_none_or(|first| first.at != version.envelope.at)
+                    && version.identity_key() == identity
+            })
+            .any(|version| {
+                let closer = &version.envelope.actor;
+                !as_reviewer(closer) && own(closer)
+            })
+}
+
+/// Whether the policy asks for a reviewer apart from the author. So it does where it asks for no review yet: a look
+/// recorded there counts once it does.
+fn apart(ctx: &GateContext) -> bool {
+    active_require_review(ctx).is_none_or(|(rr, _)| rr.distinct_actor)
+}
+
+/// Whether `session` ever recorded evidence of a scenario `finding` is about: those it names, else every evidenced one of
+/// the subjects holding its change. Whoever did wrote the fix, and does not overturn another's blocker (0.68, #440).
 pub fn session_attested(ctx: &GateContext, finding: &Finding, session: &SessionId) -> bool {
+    let own = |actor: &Actor| actor.session_id.as_ref() == Some(session);
     Asked::of(ctx, finding)
         .scenarios
         .iter()
-        .flat_map(|s| scenario_evidence(ctx, s))
-        .any(|e| e.envelope.actor.session_id.as_ref() == Some(session))
+        .any(|s| evidenced_by(ctx, s, &own))
 }
 
-/// The blockers closed `fixed` under the 0.68 rule that `review` would be a look at, whoever wrote it and whenever. Empty
-/// where the policy asks for no look.
-pub fn fixes_in_view<'c>(ctx: &'c GateContext, review: &Review) -> Vec<FixedBlocker<'c>> {
-    if active_require_review(ctx).is_none_or(|(rr, _)| !rr.block_on_findings) {
+/// Whether a `fixed` close of `finding` by `closer`, not recorded yet, is the look at the fix (module doc). `closer` has the
+/// role the call declared.
+pub fn closed_after_reading(ctx: &GateContext, finding: &Finding, closer: &Actor) -> bool {
+    let own = |actor: &Actor| same_hand(actor, closer);
+    as_reviewer(closer)
+        && closer.session_id.is_some()
+        && !(apart(ctx)
+            && (closed_by(ctx, finding, &own)
+                || Asked::of(ctx, finding)
+                    .scenarios
+                    .iter()
+                    .any(|s| evidenced_by(ctx, s, &own))))
+}
+
+/// The blockers closed `fixed` whose fix `review`, not recorded yet, is the one look at (module doc): what it records as
+/// [`Review::fixes_seen`].
+pub fn fixes_read<'c>(ctx: &'c GateContext, review: &Review) -> Vec<FixedBlocker<'c>> {
+    if !review.outcome.is_signed() {
         return Vec::new();
     }
+    let own = |actor: &Actor| {
+        review.reviewer == actor.agent_id || same_hand(&review.envelope.actor, actor)
+    };
+    let reviewed = review
+        .scenario_id
+        .as_ref()
+        .and_then(|id| latest_scenario(ctx, &review.project_id, id));
+    let apart = apart(ctx);
     fixed_blockers(ctx)
         .into_iter()
-        .filter(|fixed| fixed.finding.first_fixed.is_some())
-        .filter(|fixed| Asked::of(ctx, fixed.finding).takes(ctx, fixed.finding, review))
+        .filter(|fixed| fixed.owed(ctx).is_some())
+        .filter(|fixed| {
+            let asked = Asked::of(ctx, fixed.finding);
+            let about = reviewed
+                .as_ref()
+                .map_or(asked.scenarios.as_slice(), std::slice::from_ref);
+            asked.takes(ctx, fixed.finding, review)
+                && !(apart
+                    && (closed_by(ctx, fixed.finding, &own)
+                        || about.iter().any(|s| evidenced_by(ctx, s, &own))))
+        })
         .collect()
 }
 

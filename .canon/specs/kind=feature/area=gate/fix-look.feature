@@ -141,3 +141,75 @@ Feature: gate fix-look
     Given a blocker that names one scenario, closed fixed, and that scenario retired since
     When the gate reads it, then another scenario of the subject is reviewed
     Then it waits for one look until that review
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:01Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.15
+  Scenario: Evidence the reviewer records after the look leaves the blocker settled
+    Given a blocker settled by a review, and one settled by a close as reviewer
+    When each reviewer then records evidence of the scenario, before and after the subject ships
+    Then no blocker waits again
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:02Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.16
+  Scenario: A look keeps counting when its scenario is deleted or moves to another subject
+    Given a blocker that names no scenario, settled by a review of one
+    When that scenario is deleted, or its @subject tag names another subject
+    Then the blocker does not wait again
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:03Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.17
+  Scenario: A blocker looked at, deferred and closed fixed again is not looked at twice
+    Given a blocker closed fixed and settled by a review
+    When a reviewer defers it and the implementer closes it fixed again with new evidence
+    Then no second look is asked, and its first_fixed mark is the first one
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:04Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.18
+  Scenario: Evidence somebody else recorded later does not make its author an independent reviewer
+    Given evidence of the implementer, superseded by evidence CI recorded, and a blocker a third session closed fixed
+    When the implementer reviews the scenario
+    Then the blocker still waits for one look
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:05Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.19
+  Scenario: A blocker recorded as already fixed is read by its reviewer only when the call declares the role
+    Given two blockers created with --disposition fixed, one with no role and one with --role reviewer
+    When canon gate check runs, then the session of the first reviews the scenario
+    Then only the first waits for a look, and its own review is not that look
+    And the same create again is unchanged
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:06Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.20
+  Scenario: Whoever closed the blocker again before any look has not looked
+    Given a blocker one session closed fixed and another closed again with another commit
+    When the second reviews the scenario, then an independent reviewer does
+    Then only the second review settles it
+
+  # canon: {"schema":1,"at":"2026-12-27T02:10:07Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.21
+  Scenario: A refusal names both times when a review is from before the close, and a clock that runs behind loses no look
+    Given a review recorded before the blocker was closed fixed
+    When canon gate check runs
+    Then the violation names the time of that review and of the close
+    And a review recorded after the close settles it even when its time is earlier

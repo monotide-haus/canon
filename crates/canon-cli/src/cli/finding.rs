@@ -94,9 +94,9 @@ pub struct FindingAddArgs {
     /// A scenario this finding is about (repeatable). After a `fixed` close, fresh evidence for these scenarios alone re-verifies the fix; with none named, every evidenced scenario of the subject does. Each must be a scenario the index knows; a close inherits the list
     #[arg(long = "scenario", value_parser = crate::review::parse_scenario_id, value_name = "SCENARIO_ID")]
     pub scenario_ids: Vec<ScenarioId>,
-    /// Attribution only — unlike `canon evidence add`, no partition key derives from it
-    #[arg(long, default_value = "reviewer", value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
-    pub role: RoleId,
+    /// Attribution only, `reviewer` when not given — unlike `canon evidence add`, no partition key derives from it. A blocker recorded as already fixed counts as read by its reviewer only when the role is declared (here, with --as or CANON_ROLE)
+    #[arg(long, value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
+    pub role: Option<RoleId>,
     /// The authoring session (recorded as actor.session_id)
     #[arg(long = "session", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
