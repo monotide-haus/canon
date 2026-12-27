@@ -13,7 +13,8 @@ what the run built: the key and the commit, the sha256 of the four canon binarie
 server image's) and of every man page. `find` (publish.yml `fetch-build`, and build-native.yml `scope` before it builds)
 looks for the manifest artifact `build-manifest-<key>`, and answers with the build-native run that uploaded it, after
 computing the key again from the commit that run names. `verify` matches what was downloaded to the manifest and checks
-the manifest's attestation. The command `find` waits for a run that is still building this code.
+the manifest's attestation. The command `find` waits for a run that is still building this code, and says when that run is
+still building as the wait ends, or has failed.
 
 The answer of `find` and `verify` is one JSON line on stdout: `verdict` (`pass`, or a rejection code) and, for a
 rejection, `reason`. The exit value is 0 for a pass, 1 for a rejection, 2 when no answer can be given (the API cannot be
@@ -67,7 +68,7 @@ MAN_ARTIFACT = "man-pages"
 # Verdict -> the command that fixes it (a hint on stderr).
 PRESCRIPTION = {
     "no_run": "gh workflow run build-native.yml --ref <branch or tag>, then gh run rerun <publish run> --failed",
-    "in_progress": "wait for the build-native run of this commit, then gh run rerun <publish run> --failed",
+    "in_progress": "once the build-native run of this code has ended, gh run rerun <this run> --failed",
     "key_mismatch": "gh workflow run build-native.yml --ref <ref> to build this code",
     "expired": "gh workflow run build-native.yml --ref <ref>",
     "run_not_green": "fix the failure of the build-native run",
@@ -149,8 +150,8 @@ def find_running(api: ci_reuse.Api, repo: str, key: str, key_of: ci_reuse.KeyOf,
     return ci_reuse.find_run(api, repo, WORKFLOW, CLAIM_ARTIFACT + key, key, key_of, ci_reuse.still_running(own_run), ci_reuse.utc_now())
 
 
-def find(api: ci_reuse.Api, repo: str, key: str, shas: list[str], key_of: ci_reuse.KeyOf, now: datetime.datetime | None = None) -> dict:
-    """The build-native run that built the code of `key`, or why there is none."""
+def find(api: ci_reuse.Api, repo: str, key: str, shas: list[str], key_of: ci_reuse.KeyOf, now: datetime.datetime | None = None, own_run: str = "") -> dict:
+    """The build-native run that built the code of `key`, or why there is none. `own_run`, the run that asks, is no run of the code."""
     now = now or ci_reuse.utc_now()
     answer = ci_reuse.find_run(api, repo, WORKFLOW, MANIFEST_ARTIFACT + key, key, key_of, run_green, now)
     if answer["verdict"] != "no_record":
@@ -158,11 +159,46 @@ def find(api: ci_reuse.Api, repo: str, key: str, shas: list[str], key_of: ci_reu
     runs: list[dict] = []
     for sha in dict.fromkeys(shas):
         runs += ci_reuse.listed(api(f"repos/{repo}/actions/workflows/{pathlib.PurePosixPath(WORKFLOW).name}/runs?head_sha={sha}&per_page=100"), "workflow_runs")
+    runs = [run for run in runs if str(run.get("id")) != own_run]
     if any(run.get("status") in ci_reuse.RUNNING for run in runs):
         return reject("in_progress", "a build-native run of this commit is still running")
     if any(run.get("conclusion") == "success" for run in runs):
         return reject("key_mismatch", f"the build-native runs of this commit built nothing with the key {key}")
     return reject("no_run", f"no build-native run built the code of key {key}")
+
+
+def run_url(repo: str, run_id: int) -> str:
+    return f"https://github.com/{repo}/actions/runs/{run_id}"
+
+
+def ended_red(run: dict) -> dict | None:
+    if run.get("status") != "completed" or run.get("conclusion") == "success":
+        return reject("not_failed", f"run {run.get('id')} has not failed")
+    return None
+
+
+def wait_for_build(api: ci_reuse.Api, repo: str, key: str, shas: list[str], key_of: ci_reuse.KeyOf, own_run: str) -> dict:
+    """`find`, waiting up to WAIT_SECONDS for a run that is building this code. A rejection says what became of that run:
+    it is still building, or it ended without the binaries."""
+    busy: dict = {}
+
+    def running() -> dict:
+        nonlocal busy
+        busy = find_running(api, repo, key, key_of, own_run)
+        return busy
+
+    answer = ci_reuse.settle(lambda: find(api, repo, key, shas, key_of, own_run=own_run), running, WAIT_SECONDS)
+    if answer["verdict"] == "pass":
+        return answer
+    # `settle` leaves a run that is still going only when the wait ends.
+    if busy["verdict"] == "pass":
+        url = run_url(repo, busy["run_id"])
+        return reject("in_progress", f"run {busy['run_id']} is still building this code after {WAIT_SECONDS // 60} minutes of waiting ({url}): rerun this job once that run has ended")
+    if answer["verdict"] in ("no_run", "key_mismatch"):
+        failed = ci_reuse.find_run(api, repo, WORKFLOW, CLAIM_ARTIFACT + key, key, key_of, ended_red, ci_reuse.utc_now())
+        if failed["verdict"] == "pass":
+            return reject("run_not_green", f"run {failed['run_id']} (commit {failed['commit']}) was building this code and did not succeed: {run_url(repo, failed['run_id'])}")
+    return answer
 
 
 # ---------------------------------------------------------------- verify
@@ -308,9 +344,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "find":
             key = args.key or ci_reuse.key("build")
             shas, key_of = args.sha or git_shas(), ci_reuse.key_of_run_commit("build")
-            answer = ci_reuse.settle(
-                lambda: find(ci_reuse.gh_api, args.repo, key, shas, key_of), lambda: find_running(ci_reuse.gh_api, args.repo, key, key_of), WAIT_SECONDS
-            )
+            answer = wait_for_build(ci_reuse.gh_api, args.repo, key, shas, key_of, os.environ.get("GITHUB_RUN_ID", ""))
             if answer["verdict"] == "pass":
                 ci_reuse.append_env_file("GITHUB_OUTPUT", f"run_id={answer['run_id']}\nkey={key}\n")
                 ci_reuse.append_env_file("GITHUB_STEP_SUMMARY", f"Binaries come from build-native run {answer['run_id']} (commit {answer['commit']}, build key {key}).\n")

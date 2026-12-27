@@ -3,14 +3,18 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
+import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("release_build", ROOT / "release-build.py")
@@ -113,6 +117,42 @@ class FindTests(unittest.TestCase):
 
         with self.assertRaises(RB.Unreadable):
             RB.find(broken, REPO, KEY, [SHA], lambda sha: KEY)
+
+
+def claim(run_id: int) -> dict:
+    return {**artifact(run_id, "2026-11-18T01:00:00Z"), "name": f"build-claim-{KEY}"}
+
+
+class FollowTests(unittest.TestCase):
+    """The `find` command as build-native.yml's `follow` job runs it, in run 9, after the build of run 5."""
+
+    def answer(self, api: FakeApi) -> dict:
+        out = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_RUN_ID": "9"}),
+            mock.patch.object(RB.ci_reuse, "gh_api", api),
+            mock.patch.object(RB.ci_reuse, "key_of_run_commit", lambda kind: lambda sha: KEY),
+            mock.patch.object(RB, "WAIT_SECONDS", 0),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(RB.main(["find", "--repo", REPO, "--key", KEY, "--sha", SHA]), 1)
+        return json.loads(out.getvalue())
+
+    def following(self, **followed) -> FakeApi:
+        own = run(9, status="in_progress", conclusion=None)
+        return FakeApi([claim(5)], {5: run(5, **followed)}, {SHA: [own]})
+
+    def test_a_failed_followed_build_is_named_and_the_asking_run_is_not_waited_for(self) -> None:
+        answer = self.answer(self.following(conclusion="failure"))
+        self.assertEqual(answer["verdict"], "run_not_green")
+        self.assertIn(f"https://github.com/{REPO}/actions/runs/5", answer["reason"])
+
+    def test_a_wait_that_ends_before_the_followed_build_says_so_and_to_rerun(self) -> None:
+        answer = self.answer(self.following(status="in_progress", conclusion=None))
+        self.assertEqual(answer["verdict"], "in_progress")
+        self.assertIn(f"https://github.com/{REPO}/actions/runs/5", answer["reason"])
+        self.assertIn("rerun", answer["reason"])
 
 
 def sha(data: bytes) -> str:

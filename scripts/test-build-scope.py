@@ -112,18 +112,53 @@ class EarlierBuildTests(unittest.TestCase):
         self.assertEqual(set(SCOPE.cache_names(ROOT.parent)), {f"canon-cli-{name}-cargo-{deps}" for name in ("man", *SCOPE.release_build.TARGETS)})
 
 
+# A `gh` that answers `gh api <path>`: run 5 of the checked-out commit uploaded the artifact whose name starts with UPLOADED.
+FAKE_GH = """#!{python}
+import json, sys
+
+path = sys.argv[2]
+if "/actions/artifacts?" in path:
+    name = path.split("name=")[1].split("&")[0]
+    hit = name.startswith({uploaded!r})
+    print(json.dumps({{"artifacts": [{{"name": name, "expired": False, "expires_at": "2999-01-01T00:00:00Z", "workflow_run": {{"id": 5}}}}] if hit else []}}))
+else:
+    print(json.dumps({run!r}))
+"""
+
+
 class EndToEndTests(unittest.TestCase):
-    def outputs(self, repo: pathlib.Path, event: str, branch: str) -> dict[str, str]:
+    def outputs(self, repo: pathlib.Path, event: str, branch: str, gh: str = "") -> dict[str, str]:
         with tempfile.TemporaryDirectory() as directory:
             output = pathlib.Path(directory) / "output"
             env = {**os.environ, "GITHUB_OUTPUT": str(output)}
+            if gh:
+                fake = pathlib.Path(directory) / "gh"
+                fake.write_text(gh, encoding="utf-8")
+                fake.chmod(0o755)
+                env["PATH"] = directory + os.pathsep + env["PATH"]
             subprocess.run(
-                [sys.executable, str(ROOT / "build-scope.py"), "--event", event, "--branch", branch, "--repo", str(repo)],
+                [sys.executable, str(ROOT / "build-scope.py"), "--event", event, "--branch", branch, "--base-repo", "o/canon", "--own-run", "99", "--repo", str(repo)],
                 env=env,
                 check=True,
                 capture_output=True,
             )
             return dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+
+    def release_push(self, uploaded: str, status: str, conclusion: str | None) -> dict[str, str]:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = pathlib.Path(directory)
+            checkout(repo)
+            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+            run = {"id": 5, "path": ".github/workflows/build-native.yml", "event": "push", "head_branch": "release/1", "head_sha": head, "head_repository": {"full_name": "o/canon"}, "status": status, "conclusion": conclusion}
+            return self.outputs(repo, "push", "release/1", FAKE_GH.format(python=sys.executable, uploaded=uploaded, run=run))
+
+    def test_a_push_of_code_that_is_being_built_skips_the_builds_and_follows(self) -> None:
+        got = self.release_push("build-claim-", "in_progress", None)
+        self.assertEqual((got["skip"], got["mode"]), ("true", "follow"))
+
+    def test_a_push_of_code_that_was_built_skips_the_builds(self) -> None:
+        got = self.release_push("build-manifest-", "completed", "success")
+        self.assertEqual((got["skip"], got["mode"]), ("true", "skip"))
 
     def test_manual_run_builds_all_rows(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
