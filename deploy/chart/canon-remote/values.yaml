@@ -35,6 +35,15 @@ settings:
   # githubApp: {webhookPath: /webhooks/github}
   # accept the identity token of a GitHub Actions job for its own repository
   githubActions: false
+  # pods that sign in with their platform's identity token, without a stored token: docs/remote/clients.md#pods. A file
+  # named under /etc/canon/platform/ is mounted: `token`, the server's own, and `ca.crt`, the cluster's
+  # workloadIssuers:
+  #   - issuer: https://kubernetes.default.svc.cluster.local
+  #     jwksUrl: https://kubernetes.default.svc/openid/v1/jwks
+  #     tokenFile: /etc/canon/platform/token
+  #     caFile: /etc/canon/platform/ca.crt
+  #     allow:
+  #       - {namespace: sandboxes, repositories: [acme/widget]}
 
 # Secrets you made, in the release's namespace: `name` is the Secret, the others are its keys.
 secrets:

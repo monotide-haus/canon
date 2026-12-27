@@ -2827,11 +2827,22 @@ fn subject_steps(
     // The move to shipped is named only when it would be made (0.68, #441): its own checks run here, and the first thing one of them
     // finds is the step instead.
     if status == SubjectStatus::Verifying {
-        if let Some((_, detail)) = crate::policy_approval::closed_failure(&ctx.ctx.repo) {
+        if let Some((closed, detail)) = crate::policy_approval::closed_failure(&ctx.ctx.repo) {
+            // A file that does not read may still hold an approval, so its cause says what to do.
+            let command = match closed {
+                crate::policy_approval::Closed::Changed => {
+                    "canon policy approve --approver <human> --note \"<words>\"".to_string()
+                }
+                crate::policy_approval::Closed::Unreadable => crate::policy_approval::closed_hint(
+                    &ctx.ctx.repo,
+                    closed,
+                    &format!("canon subjects move {id} --to shipped"),
+                ),
+            };
             next.push(NextStep {
                 actor: StepActor::Human,
                 role: None,
-                command: "canon policy approve --approver <human> --note \"<words>\"".to_string(),
+                command,
                 why: format!("{id}: `canon subjects move {id} --to shipped` refuses now: {detail}"),
             });
             return;
@@ -2855,7 +2866,12 @@ fn subject_steps(
             };
             next.push(NextStep {
                 actor: StepActor::Agent,
-                role: Some(Role::Orchestrator),
+                role: Some(
+                    first
+                        .role()
+                        .and_then(Role::parse)
+                        .unwrap_or(Role::Orchestrator),
+                ),
                 command: first.command().unwrap_or("canon gate check").to_string(),
                 why: format!(
                     "{id}: `canon subjects move {id} --to shipped` refuses now: {reason}{more}"

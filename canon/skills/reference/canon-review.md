@@ -559,13 +559,17 @@ be who raised the finding, and it is no new round.
   `first_fixed.looked` of the close). Staged evidence counts as recorded. Review where
   the close is in the ledger: a review recorded without it is of something else, and so
   is one of another branch's fix of the same blocker.
-- **Whoever looks and then records the first new evidence has not looked**: they wrote
-  the fix, and it waits for somebody else. Once somebody else recorded that evidence the
-  look is final. Evidence the reviewer records after that, a deleted or moved scenario,
+- **A look once recorded stands.** Evidence recorded later, a deleted or moved scenario,
   an edit, new commits, a squash merge, closing again with another `--resolution-rev`,
   or deferring the blocker and fixing it again ask for no second one.
-- Like the actor, the role and the session, these marks are what the record says; canon
-  does not prove them, also not in a record that was imported or merged.
+- **Whoever looked does not record the first new evidence the blocker waits for**:
+  `canon evidence add` refuses it by actor and session (`EVIDENCE_DENIED`, reason
+  `SELF_REVIEW`), staged or not, and `evidence add-all` skips that scenario
+  (`data.lookSkipped`, `EVIDENCE_SCENARIO_SKIPPED`). Whoever fixed it, or CI, records the
+  run; after that the reader records evidence as before.
+- Like the actor, the role and the session, these marks are claims of the record that canon
+  does not prove, also not in one that was imported. A look on one branch and evidence by
+  the same author on another meet at a merge unjudged.
 - One review settles every blocker closed before it that asks about its scenario.
 - The violation and `canon status` name the fix commit and the command, and the time
   of a review that lies before the close beside the time of the close. When the

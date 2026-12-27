@@ -916,6 +916,44 @@ fn server_front_01_each_daily_operation_answers_as_the_same_call_run_in_the_fold
     );
 }
 
+/// `gate.fix-look.22` on a server, where the actor and the session are those of the call.
+#[test]
+fn gate_fix_look_22_a_server_refuses_the_first_evidence_of_whoever_looked() {
+    let moved = moved_with(true);
+    let server = serving(&moved);
+    let reviewed = moved.fixture.reviewed.clone();
+    let mut blocker = fixture::finding(2, 1, &reviewed);
+    blocker["severity"] = json!("blocker");
+    blocker["introducedUnknown"] = json!(true);
+    let raised = server.write("findings", &blocker, REVIEWER);
+    assert!(raised.status < 300, "{}", raised.json());
+    let fixed = json!({"disposition": "fixed", "resolutionRev": reviewed, "actor": "impl"});
+    let closed = server.write(&format!("findings/{CHANGE}_2_1/close"), &fixed, IMPLEMENTER);
+    assert!(closed.status < 300, "{}", closed.json());
+    let look = json!({
+        "scenarios": ["auth.sign-in.01"], "rev": reviewed, "reviewOutcome": "signed", "originalSpecRef": "brief",
+        "actor": "rev-two",
+    });
+    let looked = server.write("reviews/scenario", &look, As::agent("reviewer", "rev-two"));
+    assert!(looked.status < 300, "{}", looked.json());
+
+    let kept = moved.state();
+    let evidence = json!({
+        "scenario": "auth.sign-in.01", "rev": reviewed, "class": "test-run", "ref": "ci:5",
+    });
+    let refused = server.write(
+        "evidence/add",
+        &evidence,
+        As::agent("implementer", "rev-two"),
+    );
+    let error = refused.json()["error"].clone();
+    assert_eq!(error["code"], "EVIDENCE_DENIED", "{error}");
+    assert_eq!(error["reason"], "SELF_REVIEW", "{error}");
+    assert_eq!(moved.state(), kept);
+    let taken = server.write("evidence/add", &evidence, IMPLEMENTER);
+    assert!(taken.status < 300, "{}", taken.json());
+}
+
 #[test]
 fn server_front_02_the_run_form_holds_what_canon_prints_byte_for_byte() {
     let moved = moved();
@@ -1552,6 +1590,26 @@ fn server_front_08_no_call_reads_or_places_a_file_of_the_server() {
             answered.code(),
             (422, "INPUT_INVALID".to_string()),
             "{input}"
+        );
+    }
+    // the profile is a setting like canon.yaml, whatever the case of its letters
+    for name in ["canon.project.yaml", "Canon.Project.yaml"] {
+        let answered = server.request(
+            "POST",
+            "evidence/add",
+            &evidence(name),
+            IMPLEMENTER,
+            Form::Envelope,
+            Some("placed"),
+            &[(sha256.as_str(), name)],
+        );
+        assert_eq!(
+            (answered.code(), &answered.json()["error"]["message"]),
+            (
+                (422, "INPUT_INVALID".to_string()),
+                &json!("a file cannot be placed there")
+            ),
+            "{name}"
         );
     }
     assert_eq!(moved.state(), kept);

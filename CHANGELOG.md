@@ -4,14 +4,19 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.68.0 (unreleased)
 
+A repository that moves to a server takes its vocabulary with it (`canon-0-68-import-vocabulary`, #443).
+
 A fix is read once by somebody who did not write it before its blocker ships, and only a reviewer dismisses a finding (`canon-0-68-seen-before-shipping`, #438, #440).
 
 Evidence knows the text it was recorded for: a scenario whose steps changed has to be tested again before it ships (`canon-0-68-seen-before-shipping`, #439).
 
 canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`, `canon-0-63-atip-check-018`).
 
+A machine signs in to a canon server with the identity its platform gives it, without a stored token (`canon-0-68-machine-sign-in`).
+
 ### Before you upgrade
 
+- **A repository that a server imported before 0.68 has no `canon.project.yaml` there**, and takes any domain. Save it with `canon texts put canon.project.yaml` ([how](docs/remote/connect.md#a-repository-imported-without-its-vocabulary)).
 - **Upgrade every checkout and every CI before the first `fixed` close or evidence with 0.68.** An older canon reads the new records and ignores what they add, so an older CI passes what 0.68 refuses: it asks for no look at a fix and does not see that evidence is of other steps. Evidence it records has no digest and is not judged, a finding it closes again is judged by the old rule, and a review it records is no look at a fix.
 - A script that closes a finding as `rejected` or `deferred` without a role is refused with `FINDING_ROLE_DENIED` (exit 2). The reviewer runs it with `--as reviewer`; so does a person.
 - `canon findings close` records the session of the harness it runs under when neither `--session` nor `CANON_SESSION` is given.
@@ -20,6 +25,11 @@ canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` a
 
 ### Added
 
+- `leftInProduct` in the answer of `canon-server import`: the plan and `learn` folders that `canon.yaml` names outside `.canon/`, which the server does not have.
+- `canon.project.yaml` is a settings text of `canon texts list`, `get` and `put`. On a server its `vocabDir` stays inside the repository.
+- **`workloadIssuers`**, a server setting, lists the issuers and Kubernetes namespaces whose pods get in, and the repositories each reaches. The chart mounts the server's own token and the cluster's CA when the settings name them.
+- **`CANON_TOKEN_FILE`** names a file with the pod's token. canon reads it for each request and sends it only to the server it was made for.
+- A pod may do what an agent token may, except `canon purge --kind run`. The records name it `pod:<namespace>/<pod>`.
 - `canon status` and the next step after a write run the checks of `canon subjects move <id> --to shipped` before they name it (#441). When something stands against the move, its first reason and the command that takes the step are named, with the number of the others: a pending workflow step as `canon workflows done`, one that waits for its verification as `canon workflows verify`. Only a subject with nothing else to do is asked.
 - The warning `REVIEW_FIX_ABSENT`: the commit a review names does not contain the fix it is the look at. The review is recorded and counts.
 - `first_fixed` in a finding's record: when it was first closed `fixed`, by whom, and whether that was the look. Later closes keep it. `fixes_seen` in a review's record: the blockers whose fix it is the look at, each with the time of its first close.
@@ -28,7 +38,9 @@ canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` a
 
 - **Writing evidence and reviews opens the records they turn on** (#374). `canon evidence add`, `add-all`, `audit` and `canon reviews scenario`, `change` take the records of the subjects concerned, told apart by the index under `.canon/index/`; the number of a new record, every refusal and every answer are as before. `add-all` still reads all evidence and every scenario, since it lists the scenarios its reports do not name. The first write after the upgrade reads the archived records once.
 - `canon changes list` keeps the code trees it works out, `canon tasks done` reads only what names the task, `canon report` parses each record once, and `canon plugins sync` writes its files to disk together. Their answers are as before.
-- **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer never recorded evidence of that scenario, superseded evidence included, and did not close the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself, with the role declared, has looked already. Evidence and review count in either order, and one review settles several blockers. A look is decided when it is recorded and written on the record; one whose author then records the first new evidence does not count. Once somebody else recorded that evidence none is asked a second time, whatever is recorded, edited, moved or deleted later. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
+- A vocabulary plugin's `exports` name files and folders below the plugin's folder, links followed (`E-PLUGIN-EXPORT-OUTSIDE`), in local mode too. On a server the loader reads no `vocabDir` outside the repository's folder or in `.git`.
+- `canon-server import` takes `canon.project.yaml` and a `vocabDir` outside `.canon/`, `files` counts them and `export` gives them back. It refuses a `vocabDir` that is not a folder inside the repository. The pull request that connects a repository deletes both from the product.
+- **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer never recorded evidence of that scenario, superseded evidence included, and did not close the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself, with the role declared, has looked already. Evidence and review count in either order, and one review settles several blockers. A look is decided when it is recorded, written on the record and stands: none is asked a second time, whatever is recorded, edited, moved or deleted later. So whoever looked does not record the first new evidence the blocker waits for: `canon evidence add` refuses it (`EVIDENCE_DENIED`, reason `SELF_REVIEW`), and `evidence add-all` skips that scenario (`data.lookSkipped`, `EVIDENCE_SCENARIO_SKIPPED`), until somebody else or CI has recorded it. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
 - A blocker of a brief review is settled by a later approving brief review, as before. New evidence settles it only together with that look.
 - Blockers closed before 0.68 are judged as before. There is no new setting: the look is asked where `require_review` and `block_on_findings` are on, `distinct_actor: false` compares nobody, and `--override-reason` waives it.
 - `canon status` shows the close of an open blocker to the role that fixes it: the planner for a blocker of a brief review, the implementer for any other (#442). It was shown to the reviewer alone.

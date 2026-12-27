@@ -300,6 +300,8 @@ pub enum Kind {
     Person,
     /// A CI job's identity token.
     Ci,
+    /// A pod, by the identity token its platform bound to it: an agent's rights, but it removes nothing for good.
+    Machine,
 }
 
 /// The repositories a caller reaches.
@@ -737,12 +739,25 @@ fn permit(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Error> {
         ));
     }
     if facts.writes
-        && call.caller.kind == Kind::Agent
+        && matches!(call.caller.kind, Kind::Agent | Kind::Machine)
         && actor.is_none_or(|actor| actor.trim().is_empty())
     {
         return Err(error("INPUT_INVALID", "name the actor of the call")
             .reason("MISSING_ARGUMENT")
             .field("/actor"));
+    }
+    // run records lie in `progress.db`, outside the records' history; a purge of the ledger's kind comes back from it
+    if call.caller.kind == Kind::Machine
+        && call.operation == "purge"
+        && text(&call.input, "kind") != Some("trajectory")
+    {
+        return Err(error(
+            "ACTOR_DENIED",
+            "a pod's identity does not delete run records: they cannot be brought back",
+        )
+        .hint(atip::Hint::text(
+            "an agent token may: whoever runs the server makes one with `canon-server tokens create`",
+        )));
     }
     // a person's own answer reaches the records only relayed or under delegation
     if facts.writes {
@@ -816,7 +831,7 @@ fn check_paths(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Err
             .find(|part| *part != Component::CurDir)
             .and_then(|part| part.as_os_str().to_str());
         let records = first.is_none_or(|first| {
-            [".canon", ".git", "canon.yaml"]
+            [paths::CANON_DIR, ".git", "canon.yaml", paths::PROJECT_FILE]
                 .iter()
                 .any(|held| first.eq_ignore_ascii_case(held))
         });

@@ -693,7 +693,10 @@ scenario with its briefs (`change`, `subject`, `code`) and each one has a
 without evidence. When every scenario is skipped the batch is refused with
 the code of the most urgent reason and writes nothing; run the same batch
 again once the human has answered the brief. `canon status` shows how many
-scenarios a brief holds (`heldScenarios`). Each record binds only what the
+scenarios a brief holds (`heldScenarios`). A scenario with a blocker whose fix
+the recorder looked at, and which waits for this evidence, is skipped the same
+way (0.68, `data.lookSkipped[]`, `EVIDENCE_SCENARIO_SKIPPED`): somebody else, or
+CI, records it. Each record binds only what the
 batch names (nothing is carried forward).
 `--scenario`, `--task`,
 `--report-case`, `canon evidence audit` and the approval flags name one subject

@@ -363,7 +363,7 @@ fn evidence_add_126_a_batch_records_what_its_briefs_allow_and_reports_the_rest()
         );
     }
     assert_eq!(warnings(&doc, "BRIEF_SCENARIO_SKIPPED"), 2);
-    assert_eq!(doc["meta"]["schemaVersion"], "1.4");
+    assert_eq!(doc["meta"]["schemaVersion"], "1.5");
     assert_eq!(tree_state(repo).1, 1, "the report is stored once");
 
     let after = json(&ok(repo, &["status", "--json"]));

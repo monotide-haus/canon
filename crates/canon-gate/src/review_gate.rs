@@ -85,11 +85,11 @@
 //!   it, superseded evidence included, or closed the blocker `fixed` without
 //!   the reviewer's role: by actor or session.
 //!
-//! One thing is only known later: who records the evidence the blocker
-//! still waits for. Whoever looked and then records the first of it had
-//! written the fix, so that look does not count ([`FixedBlocker::standing`]).
-//! From that evidence on the look is final, and nothing recorded after it
-//! takes it back; so no settled blocker opens again.
+//! A look once recorded stands, whatever is recorded later. So whoever took
+//! it does not record the first evidence the blocker still waits for: that
+//! would make them the author of what they read. `canon evidence add`
+//! refuses it ([`looks_by`]) until somebody else, or CI, has recorded that
+//! evidence.
 //!
 //! Only the records are compared, never the commits, so a squash merge asks
 //! nothing again. A finding without the mark (closed before 0.68, or by an
@@ -138,7 +138,8 @@ use canon_model::{
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
 use crate::freshness::{
-    current_checks, drift, scenario_evidence, scenarios_without_evidence_after, Drift,
+    current_checks, drift, no_evidence_after, scenario_evidence, scenarios_without_evidence_after,
+    Drift,
 };
 use crate::history::{archived_evidence_naming, archived_findings, archived_reviews};
 use crate::policy::{subject_status_name, RequireReview, SpecCoverage};
@@ -960,104 +961,62 @@ impl FixedBlocker<'_> {
             "a reviewer"
         };
         let stamp = |at: DateTime<Utc>| at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-        let own_look = self
-            .looks(ctx, first)
-            .find(|look| self.standing(ctx, first, look) == Standing::Void)
-            .map(|look| {
+        let earlier = ctx
+            .reviews
+            .iter()
+            .filter(|review| {
+                review.outcome.is_signed()
+                    && review.envelope.at <= first.at
+                    && asked.takes(ctx, self.finding, review)
+            })
+            .max_by_key(|review| review.envelope.at)
+            .map_or_else(String::new, |review| {
                 format!(
-                    " (`{}` looked at it and then recorded the new evidence itself, so that look does not count)",
-                    look.by()
-                )
-            });
-        let earlier = own_look.unwrap_or_else(|| {
-            ctx.reviews
-                .iter()
-                .filter(|review| {
-                    review.outcome.is_signed()
-                        && review.envelope.at <= first.at
-                        && asked.takes(ctx, self.finding, review)
-                })
-                .max_by_key(|review| review.envelope.at)
-                .map_or_else(String::new, |review| {
-                    format!(
                     " (the review of {}, by `{}`, is of {}, before the finding was closed at {})",
                     review.target(),
                     review.reviewer,
                     stamp(review.envelope.at),
                     stamp(first.at)
                 )
-                })
-        });
+            });
         Some(Look {
             text: format!("{who} reads the fix{commit} and records one signed review: `{command}`{others}{earlier}; new evidence does not stand in for it, and one review settles every blocker closed before it that asks about that scenario"),
             command,
         })
     }
 
-    /// The mark of a fix nobody but its author is on record as having read.
+    /// The mark of a fix nobody is on record as having read.
     fn owed(&self, ctx: &GateContext) -> Option<&FirstFixed> {
         let first = self.finding.first_fixed.as_ref()?;
-        self.looks(ctx, first)
-            .all(|look| self.standing(ctx, first, &look) == Standing::Void)
-            .then_some(first)
+        (!first.looked && self.looks(ctx, first).next().is_none()).then_some(first)
     }
 
-    /// The looks on record at the fix `first` marks. The archive is asked last: an older canon moves a look there when its
-    /// reviewer reviews the scenario again.
+    /// The reviews on record that are the look at the fix `first` marks. The archive is asked last: an older canon moves a look
+    /// there when its reviewer reviews the scenario again.
     fn looks<'s>(
-        &'s self,
+        &self,
         ctx: &'s GateContext,
-        first: &'s FirstFixed,
-    ) -> impl Iterator<Item = Taken<'s>> {
+        first: &FirstFixed,
+    ) -> impl Iterator<Item = &'s Review> {
         let seen = FixSeen {
             finding: self.id(),
             first_fixed: first.at,
         };
-        first
-            .looked
-            .then_some(Taken::Close(first))
-            .into_iter()
-            .chain(
-                ctx.reviews
-                    .iter()
-                    .chain(std::iter::once_with(move || archived_reviews(ctx)).flatten())
-                    .filter(move |review| review.fixes_seen.contains(&seen))
-                    .map(Taken::Review),
-            )
-    }
-
-    /// Whether `look` counts, now that evidence came after it (module doc). Only a scenario the blocker waits for is asked, one
-    /// evidenced before the fix: until its first evidence after the fix the blocker is unsettled, so no answer reopens it.
-    fn standing(&self, ctx: &GateContext, first: &FirstFixed, look: &Taken<'_>) -> Standing {
-        if !apart(ctx) {
-            return Standing::Final;
-        }
-        let asked = Asked::of(ctx, self.finding);
-        let reviewed = match look {
-            Taken::Review(review) => reviewed_scenario(ctx, review),
-            Taken::Close(_) => None,
-        };
-        let about: &[&Scenario] = match (look, &reviewed) {
-            // Its scenario is gone: nothing is evidenced any more.
-            (Taken::Review(review), None) if review.scenario_id.is_some() => &[],
-            (_, Some(scenario)) => std::slice::from_ref(scenario),
-            (_, None) => asked.scenarios.as_slice(),
-        };
-        about
+        ctx.reviews
             .iter()
-            .filter(|scenario| self.waits_for_evidence_of(ctx, scenario))
-            .map(|scenario| first_evidence(ctx, scenario, first.at, look))
-            .min()
-            .unwrap_or(Standing::Final)
+            .chain(std::iter::once_with(move || archived_reviews(ctx)).flatten())
+            .filter(move |review| review.fixes_seen.contains(&seen))
     }
 
-    /// Whether the blocker asks evidence of `scenario` ([`Self::unmet`]).
+    /// Whether the blocker still waits for evidence of `scenario`, as [`Self::unmet`] says of a whole subject.
     fn waits_for_evidence_of(&self, ctx: &GateContext, scenario: &Scenario) -> bool {
         (!self.is_scoped() || self.finding.scenario_ids.contains(&scenario.scenario_id))
             && scenario
                 .subject_id
                 .as_ref()
                 .is_some_and(|subject| holders(ctx, self.finding).contains(&subject))
+            && no_evidence_after(ctx, scenario, self.closed)
+            && self.brief_review(ctx) != Some(BriefReview::Settled)
     }
 
     /// The scenarios of `subject` that still wait on evidence recorded
@@ -1152,46 +1111,9 @@ fn holders<'c>(ctx: &'c GateContext, finding: &Finding) -> Vec<&'c SubjectId> {
         .collect()
 }
 
-/// A record that was the look at a fix when it was made.
-enum Taken<'c> {
-    Close(&'c FirstFixed),
-    Review(&'c Review),
-}
-
-impl Taken<'_> {
-    fn by(&self) -> &str {
-        match self {
-            Self::Close(first) => first.by.agent_id.as_str(),
-            Self::Review(review) => review.reviewer.as_str(),
-        }
-    }
-
-    fn is_by(&self, actor: &Actor) -> bool {
-        match self {
-            Self::Close(first) => same_hand(&first.by, actor),
-            Self::Review(review) => wrote(review, actor),
-        }
-    }
-}
-
-/// What the evidence after a fix says of a look at it; of several scenarios the least counts.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Standing {
-    /// Its author recorded that evidence first.
-    Void,
-    /// There is none yet, so it counts for now.
-    Open,
-    /// It counts for good.
-    Final,
-}
-
 /// Whether `actor` wrote `review`: as its reviewer, as its author, or from its session.
 fn wrote(review: &Review, actor: &Actor) -> bool {
     review.reviewer == actor.agent_id || same_hand(&review.envelope.actor, actor)
-}
-
-fn reviewed_scenario<'c>(ctx: &'c GateContext, review: &Review) -> Option<&'c Scenario> {
-    latest_scenario(ctx, &review.project_id, review.scenario_id.as_ref()?)
 }
 
 impl<'c> Asked<'c> {
@@ -1250,20 +1172,8 @@ fn is_of(evidence: &EvidenceRecord, scenario: &Scenario) -> bool {
             .is_none_or(|project| *project == scenario.project_id)
 }
 
-/// Whether `test` holds of an evidence record of `scenario`, superseded and archived ones included: what somebody else
-/// recorded later does not make its author another person. The archive is read only when no other record answers.
-fn any_evidence(
-    ctx: &GateContext,
-    scenario: &Scenario,
-    mut test: impl FnMut(&EvidenceRecord) -> bool,
-) -> bool {
-    scenario_evidence(ctx, scenario).into_iter().any(&mut test)
-        || archived_evidence_naming(ctx, &scenario.scenario_id)
-            .iter()
-            .any(|e| is_of(e, scenario) && test(e))
-}
-
-/// Whether evidence of `scenario` was ever recorded by an actor `own` knows. `staged` is the evidence that waits for
+/// Whether evidence of `scenario` was ever recorded by an actor `own` knows, superseded and archived records included: what
+/// somebody else recorded later does not make its author another person. `staged` is the evidence that waits for
 /// `canon gate promote`: it is recorded too.
 fn evidenced_by(
     ctx: &GateContext,
@@ -1271,37 +1181,12 @@ fn evidenced_by(
     scenario: &Scenario,
     own: &impl Fn(&Actor) -> bool,
 ) -> bool {
-    staged
-        .iter()
-        .any(|e| is_of(e, scenario) && own(&e.envelope.actor))
-        || any_evidence(ctx, scenario, |e| own(&e.envelope.actor))
-}
-
-/// What the evidence of `scenario` says of `look` at a fix closed at `fixed`: its first record after that decides. With none
-/// before it either, no old review of the scenario counts and the blocker waits for nothing there.
-fn first_evidence(
-    ctx: &GateContext,
-    scenario: &Scenario,
-    fixed: DateTime<Utc>,
-    look: &Taken<'_>,
-) -> Standing {
-    let mut before = false;
-    let mut first: Option<(DateTime<Utc>, bool)> = None;
-    any_evidence(ctx, scenario, |e| {
-        let at = e.envelope.at;
-        if at <= fixed {
-            before = true;
-        } else if first.is_none_or(|(earliest, _)| at < earliest) {
-            first = Some((at, look.is_by(&e.envelope.actor)));
-        }
-        false
-    });
-    match first {
-        _ if !before => Standing::Final,
-        None => Standing::Open,
-        Some((_, true)) => Standing::Void,
-        Some((_, false)) => Standing::Final,
-    }
+    let theirs = |e: &EvidenceRecord| is_of(e, scenario) && own(&e.envelope.actor);
+    staged.iter().any(theirs)
+        || scenario_evidence(ctx, scenario).into_iter().any(theirs)
+        || archived_evidence_naming(ctx, &scenario.scenario_id)
+            .iter()
+            .any(theirs)
 }
 
 /// Whether an actor `own` knows closed `finding` as `fixed` without declaring the reviewer's role, at any time.
@@ -1368,9 +1253,33 @@ pub fn closed_after_reading(
                     .any(|s| evidenced_by(ctx, staged, s, &own))))
 }
 
-/// The blockers closed `fixed` whose fix `review`, not recorded yet, is a look at (module doc): what it records as
-/// [`Review::fixes_seen`]. One that has a look is among them only while that look, of somebody else, may still turn out to be
-/// the author's. `staged` is the evidence that waits for promotion.
+/// The blockers closed `fixed` that `recorder` looked at and that still wait for evidence of `scenario`: whoever read a fix does
+/// not record that evidence first (module doc). Empty where the gate asks for no look by somebody apart from the author.
+pub fn looks_by<'c>(
+    ctx: &'c GateContext,
+    scenario: &Scenario,
+    recorder: &Actor,
+) -> Vec<FixedBlocker<'c>> {
+    if !active_require_review(ctx).is_some_and(|(rr, _)| rr.distinct_actor && rr.block_on_findings)
+    {
+        return Vec::new();
+    }
+    fixed_blockers(ctx)
+        .into_iter()
+        .filter(|fixed| {
+            fixed.finding.first_fixed.as_ref().is_some_and(|first| {
+                fixed.waits_for_evidence_of(ctx, scenario)
+                    && ((first.looked && same_hand(&first.by, recorder))
+                        || fixed
+                            .looks(ctx, first)
+                            .any(|review| wrote(review, recorder)))
+            })
+        })
+        .collect()
+}
+
+/// The blockers closed `fixed` whose fix `review`, not recorded yet, is the one look at (module doc): what it records as
+/// [`Review::fixes_seen`]. `staged` is the evidence that waits for promotion.
 pub fn fixes_read<'c>(
     ctx: &'c GateContext,
     staged: &[EvidenceRecord],
@@ -1380,23 +1289,14 @@ pub fn fixes_read<'c>(
         return Vec::new();
     }
     let own = |actor: &Actor| wrote(review, actor);
-    let reviewed = reviewed_scenario(ctx, review);
+    let reviewed = review
+        .scenario_id
+        .as_ref()
+        .and_then(|id| latest_scenario(ctx, &review.project_id, id));
     let apart = apart(ctx);
     fixed_blockers(ctx)
         .into_iter()
-        .filter(|fixed| {
-            fixed.finding.first_fixed.as_ref().is_some_and(|first| {
-                fixed
-                    .looks(ctx, first)
-                    .all(|look| match fixed.standing(ctx, first, &look) {
-                        Standing::Void => true,
-                        Standing::Open => {
-                            !(look.by() == review.reviewer || look.is_by(&review.envelope.actor))
-                        }
-                        Standing::Final => false,
-                    })
-            })
-        })
+        .filter(|fixed| fixed.owed(ctx).is_some())
         .filter(|fixed| {
             let asked = Asked::of(ctx, fixed.finding);
             let about = reviewed

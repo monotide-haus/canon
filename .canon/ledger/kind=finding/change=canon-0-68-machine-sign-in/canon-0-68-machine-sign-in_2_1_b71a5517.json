@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T01:01:28.358668850Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-machine-sign-in",
+  "code_tree": "11526e2af7cb0fc2637aed86e90e76610b9916d5",
+  "digest": "sha256:9c261ff5a01c41662e2bd471520a25d9180b38a15ca65e40d2d04c8831491d76",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 권한은 에이전트 토큰(읽기 전용이 아닌 것)과 같다. 읽기, gate, 기록 쓰기와 업로드, 일의 claim·save·hand·close, 사람의 답을 `--relayed-via`로 옮겨 적기, 정책이 위임한 승인이다. 기록을 덜어 내는 `purge`, `artifacts prune`, `ledger compact`도 지금 에이전트 토큰에 열려 있어 기계에도 열린다. 덜어 낸 것은 서버의 기록 이력에서 되살릴 수 있다. 사람의 직접 답(`--approver`만 적기, `--signature-file`, `approval`)은 `ACTOR_DENIED`이고, 웹의 승인은 사인온한 사람만 한다. ==**지금 사람만 하는 일은 하나도 더 열리지 않는다.**==",
+    "prefix": "은 네임스페이스나 저장소면 `OWNER_DENIED`다.\n",
+    "suffix": "\n- 이름 `pod:<namespace>/<pod>`는 에"
+  },
+  "file_ref": ".canon/changes/canon-0-68-machine-sign-in/brief.md:85",
+  "kind": "finding",
+  "review_id": "01MATG8D65PKD67E09PRHGQGNE",
+  "reviewed_sha": "2fa2d35755a15410892948913846e69a1cb982af",
+  "reviewer": "plan-reviewer-068",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "36, 47, 84, 85, 115: These lines do not newly delete or end a person's data or credential, because they say nothing stored is removed, keep token revocation out of a pod's reach, refuse an expired or unlisted caller without touching what is stored, and give a machine only the removing operations an agent token already has on the server. One correction to line 85 and to my round 1 note: a purge of run records works on progress.db, which the server's record history leaves out and the next backup overwrites, so that kind does not come back from the history; no served operation creates run records, so a server holds them only after an import or a restore, and this does not hold the approval.",
+  "worktree_dirty": false
+}

@@ -4,23 +4,27 @@
 
 #[path = "support/fixture.rs"]
 mod fixture;
+#[path = "support/issuer.rs"]
+mod issuer;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use canon_server::code::{Code, Source};
+use canon_server::config::Config;
+use canon_server::identity::Identities;
 use canon_server::import::{import, Request};
-use canon_server::run::Repository;
+use canon_server::run::{Identify as _, Repository};
 use canon_server::store::Store;
 use fixture::{canon, canon_binary, git, junit, Fixture, REPOSITORY};
-use ring::signature::KeyPair as _;
+use issuer::{b64, now, pod_claims, Key};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -67,55 +71,17 @@ A person signs out and the next one sees no name.
 Signing out other browsers.
 ";
 
-fn b64(bytes: &[u8]) -> String {
-    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
-}
+/// What the server sends to read the platform's keys.
+const PLATFORM_READER: &str = "platform-reader";
 
-fn now() -> i64 {
-    chrono::Utc::now().timestamp()
-}
-
-/// A signing key of the test's issuer.
-struct Key {
-    pair: ring::signature::EcdsaKeyPair,
-    rng: ring::rand::SystemRandom,
-    kid: &'static str,
-}
-
-impl Key {
-    fn new(kid: &'static str) -> Key {
-        let rng = ring::rand::SystemRandom::new();
-        let algorithm = &ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING;
-        let pkcs8 = ring::signature::EcdsaKeyPair::generate_pkcs8(algorithm, &rng).expect("a key");
-        let pair = ring::signature::EcdsaKeyPair::from_pkcs8(algorithm, pkcs8.as_ref(), &rng)
-            .expect("the key");
-        Key { pair, rng, kid }
-    }
-
-    fn jwks(&self) -> Value {
-        let point = self.pair.public_key().as_ref();
-        json!({"keys": [{"kty": "EC", "crv": "P-256", "kid": self.kid, "alg": "ES256", "use": "sig",
-            "x": b64(&point[1..33]), "y": b64(&point[33..])}]})
-    }
-
-    fn sign(&self, claims: &Value) -> String {
-        let header = json!({"alg": "ES256", "kid": self.kid});
-        let signed = format!(
-            "{}.{}",
-            b64(header.to_string().as_bytes()),
-            b64(claims.to_string().as_bytes())
-        );
-        let signature = self.pair.sign(&self.rng, signed.as_bytes()).expect("sign");
-        format!("{signed}.{}", b64(signature.as_ref()))
-    }
-}
-
-/// The sign-on and GitHub Actions of the test: their key lists on one loopback port.
+/// The sign-on, GitHub Actions and the platform of the test: their key lists on one loopback port.
 struct Issuer {
     key: Key,
     url: String,
     /// The key list it publishes now.
     jwks: Arc<Mutex<String>>,
+    /// How often the platform's keys were asked for.
+    reads: Arc<AtomicUsize>,
 }
 
 impl Issuer {
@@ -126,10 +92,29 @@ impl Issuer {
         let jwks = Arc::new(Mutex::new(key.jwks().to_string()));
         let published = Arc::clone(&jwks);
         let discovery = json!({"jwks_uri": format!("{url}/ci/jwks")}).to_string();
+        let reads = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&reads);
+        let elsewhere = format!("{url}/ci/jwks");
         std::thread::spawn(move || {
             for request in server.incoming_requests() {
+                let reads_platform = request.headers().iter().any(|header| {
+                    header.field.equiv("Authorization")
+                        && header.value.as_str() == format!("Bearer {PLATFORM_READER}")
+                });
+                if request.url() == "/pod/jwks" {
+                    counted.fetch_add(1, Ordering::SeqCst);
+                    // long enough that callers who ask together find a read under way
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                if request.url() == "/pod/moved" {
+                    let to = tiny_http::Header::from_bytes("Location", elsewhere.as_str())
+                        .expect("a header");
+                    let _ = request.respond(tiny_http::Response::empty(302).with_header(to));
+                    continue;
+                }
                 let (status, body) = match request.url() {
-                    "/person/jwks" | "/ci/jwks" => {
+                    "/pod/jwks" if !reads_platform => (401, String::new()),
+                    "/person/jwks" | "/ci/jwks" | "/pod/jwks" => {
                         (200, published.lock().expect("the keys").clone())
                     }
                     "/ci/.well-known/openid-configuration" => (200, discovery.clone()),
@@ -139,7 +124,12 @@ impl Issuer {
                     .respond(tiny_http::Response::from_string(body).with_status_code(status));
             }
         });
-        Issuer { key, url, jwks }
+        Issuer {
+            key,
+            url,
+            jwks,
+            reads,
+        }
     }
 
     /// Replace the published key list with `key` alone.
@@ -161,6 +151,15 @@ impl Issuer {
 
     fn job(&self, repository: &str) -> String {
         self.key.sign(&self.job_claims(repository))
+    }
+
+    /// The claims of the pod `worker-1` of `namespace`.
+    fn pod_claims(&self, namespace: &str) -> Value {
+        pod_claims(&format!("{}/pod", self.url), URL, namespace, "worker-1")
+    }
+
+    fn pod(&self, namespace: &str) -> String {
+        self.key.sign(&self.pod_claims(namespace))
     }
 }
 
@@ -229,6 +228,34 @@ impl Setup {
 
     fn data(&self) -> PathBuf {
         self.dir.path().join("data")
+    }
+
+    /// Change the settings before a server starts.
+    fn settings(&self, change: impl FnOnce(&mut Value)) {
+        let file = self.dir.path().join("settings.yaml");
+        let text = std::fs::read_to_string(&file).expect("the settings");
+        let mut settings: Value = serde_json::from_str(&text).expect("JSON");
+        change(&mut settings);
+        std::fs::write(file, settings.to_string()).expect("the settings");
+    }
+
+    /// The file of the token the server reads the platform's keys with.
+    fn platform_token(&self) -> PathBuf {
+        self.dir.path().join("platform-token")
+    }
+
+    /// The settings with the platform as an issuer, which takes the pods of `sandboxes`.
+    fn with_pods() -> Setup {
+        let setup = Setup::new();
+        std::fs::write(setup.platform_token(), format!("{PLATFORM_READER}\n")).expect("a file");
+        let platform = json!({
+            "issuer": format!("{}/pod", setup.issuer.url),
+            "jwksUrl": format!("{}/pod/jwks", setup.issuer.url),
+            "tokenFile": setup.platform_token(),
+            "allow": [{"namespace": "sandboxes", "repositories": [REPOSITORY]}],
+        });
+        setup.settings(|settings| settings["workloadIssuers"] = json!([platform]));
+        setup
     }
 
     /// `canon-server <arguments> --config <settings>`.
@@ -1608,4 +1635,389 @@ fn server_web_21_a_file_no_person_wrote_runs_no_script() {
     // without a sign-on there is nothing at all
     let path = format!("{REPOSITORY}/attachments/{sha256}/page.txt");
     assert_eq!(fetch(&server, "", &path, &[]).0, 401);
+}
+
+#[test]
+fn server_workload_02_a_pods_token_that_does_not_fit_is_refused_and_writes_nothing() {
+    let setup = Setup::with_pods();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let (before, digest) = setup.waiting_brief();
+    let good = setup.issuer.pod("sandboxes");
+    let answer = server.repos(&good, "reviewer", "status", None);
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    // the namespace admits, not the service account the pod runs as
+    let mut other = setup.issuer.pod_claims("sandboxes");
+    other["sub"] = json!("system:serviceaccount:sandboxes:builder");
+    let answer = server.repos(&setup.issuer.key.sign(&other), "reviewer", "status", None);
+    assert_eq!(answer.0, 200, "{}", answer.1);
+
+    let claims = |change: &dyn Fn(&mut Value)| {
+        let mut claims = setup.issuer.pod_claims("sandboxes");
+        change(&mut claims);
+        setup.issuer.key.sign(&claims)
+    };
+    let unsigned = format!(
+        "{}.{}.",
+        b64(br#"{"alg":"none","kid":"k1"}"#),
+        b64(setup.issuer.pod_claims("sandboxes").to_string().as_bytes())
+    );
+    // signed HS256 with what everybody may read: the bytes of the issuer's public key
+    let published = setup.issuer.key.jwks();
+    let coordinate = |name: &str| {
+        base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(published["keys"][0][name].as_str().expect("a coordinate"))
+            .expect("base64url")
+    };
+    let public = [vec![4], coordinate("x"), coordinate("y")].concat();
+    let unsigned_part = format!(
+        "{}.{}",
+        b64(br#"{"alg":"HS256","kid":"k1"}"#),
+        b64(setup.issuer.pod_claims("sandboxes").to_string().as_bytes())
+    );
+    let secret = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, &public);
+    let shared = format!(
+        "{unsigned_part}.{}",
+        b64(ring::hmac::sign(&secret, unsigned_part.as_bytes()).as_ref())
+    );
+    let refused = [
+        (
+            "another audience",
+            claims(&|c| c["aud"] = json!(["https://other.example.com"])),
+            401,
+            "INVALID",
+        ),
+        (
+            "another issuer",
+            claims(&|c| c["iss"] = json!("https://id.example.com/pod")),
+            401,
+            "INVALID",
+        ),
+        (
+            "expired",
+            claims(&|c| c["exp"] = json!(now() - 1)),
+            401,
+            "EXPIRED",
+        ),
+        (
+            "not valid yet",
+            claims(&|c| c["nbf"] = json!(now() + 3600)),
+            401,
+            "INVALID",
+        ),
+        (
+            "bound to no pod",
+            claims(&|c| c["kubernetes.io"] = json!({"namespace": "sandboxes"})),
+            401,
+            "INVALID",
+        ),
+        (
+            "a pod name no platform gives",
+            claims(&|c| c["kubernetes.io"]["pod"]["name"] = json!("a/b")),
+            401,
+            "INVALID",
+        ),
+        ("unsigned", unsigned, 401, "INVALID"),
+        (
+            "signed with the public key as a secret",
+            shared,
+            401,
+            "INVALID",
+        ),
+        (
+            "another key",
+            Key::new("k1").sign(&setup.issuer.pod_claims("sandboxes")),
+            401,
+            "INVALID",
+        ),
+        (
+            "a namespace nobody listed",
+            setup.issuer.pod("elsewhere"),
+            403,
+            "NOT_ALLOWED",
+        ),
+    ];
+    let passed_on = relayed(&digest);
+    for (what, token, status, why) in &refused {
+        let answer = server.repos(token, "orchestrator", "briefs/approve", Some(&passed_on));
+        assert_eq!(reason(&answer), (*status, *why), "{what}: {}", answer.1);
+    }
+    // a listed pod reaches the repositories of its namespace and no other
+    let bearer = format!("Bearer {good}");
+    let url = format!("{}/repos/acme/gadget/v2/status", server.base);
+    let answer = send("GET", &url, &[("Authorization", &bearer)], None);
+    assert_eq!(code(&answer), (403, "OWNER_DENIED"), "{}", answer.1);
+    assert_eq!(setup.waiting_brief().0, before);
+
+    let log = server.log.lock().expect("the log").join("\n");
+    assert!(log.contains("pod:sandboxes/worker-1"), "{log}");
+    for token in refused.iter().map(|(_, token, ..)| token).chain([&good]) {
+        let claims = token.split('.').nth(1).expect("claims");
+        assert!(!log.contains(claims), "the log holds a token: {log}");
+    }
+}
+
+#[test]
+fn server_workload_03_a_pod_passes_a_persons_answer_on_and_approves_nothing_itself() {
+    let setup = Setup::with_pods();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let (before, digest) = setup.waiting_brief();
+    let pod = setup.issuer.pod("sandboxes");
+    let direct = json!({"changes": [WAITING], "approver": "Ana", "note": "go"});
+    let answer = server.repos(&pod, "orchestrator", "briefs/approve", Some(&direct));
+    assert_eq!(code(&answer), (403, "ACTOR_DENIED"), "{}", answer.1);
+    // a pod's token is not a person's sign-on
+    assert_eq!(reason(&server.me(&pod)), (401, "INVALID"));
+    assert_eq!(setup.waiting_brief().0, before);
+
+    let answer = server.repos(
+        &pod,
+        "orchestrator",
+        "briefs/approve",
+        Some(&relayed(&digest)),
+    );
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(answer.1["data"]["approvedBy"], "Ana", "{}", answer.1);
+}
+
+#[test]
+fn server_workload_09_a_pod_is_refused_the_purge_of_run_records_which_an_agent_token_may() {
+    let setup = Setup::with_pods();
+    let _fixture = setup.import();
+    let folder = Store::open(&setup.data())
+        .expect("the store")
+        .folder(&Repository::parse(REPOSITORY).expect("a repository"))
+        .expect("the folder");
+    // a run record, which lies in `progress.db` alone
+    let run = json!({"role": "implementer", "regime": "implementer/widget/root/0123456789ab"});
+    let (status, made) = canon(&folder, &[], "runs.create", "implementer", "impl", &run);
+    assert_eq!(status, 0, "{made}");
+    let server = setup.start();
+    let pod = setup.issuer.pod("sandboxes");
+    let agent = setup.token("host-a", "*", &[]);
+    let history = || git(&folder, &["rev-parse", canon_server::run::RECORDS_REF]);
+    let runs = json!({"kind": "run", "before": "2030-01-01T00:00:00Z"});
+    // how many run records a purge would delete now, and the digest of that plan
+    let planned = || {
+        let answer = server.repos(&agent, "orchestrator", "purge", Some(&runs));
+        assert_eq!(answer.0, 200, "{}", answer.1);
+        let data = &answer.1["data"];
+        (
+            data["stores"][0]["matched"].as_u64(),
+            data["planDigest"].clone(),
+        )
+    };
+    let (matched, digest) = planned();
+    assert_eq!(matched, Some(1));
+    let before = history();
+
+    // over HTTP a commit travels in the query
+    let digest = digest.as_str().expect("a plan digest");
+    let commit = format!("purge?commit=true&planDigest={digest}");
+    for path in ["purge", &commit] {
+        let answer = server.repos(&pod, "orchestrator", path, Some(&runs));
+        assert_eq!(code(&answer), (403, "ACTOR_DENIED"), "{}", answer.1);
+        let hint = answer.1["error"]["hint"].to_string();
+        assert!(hint.contains("canon-server tokens create"), "{hint}");
+    }
+    assert_eq!(history(), before, "nothing is written");
+    assert_eq!(
+        planned().0,
+        Some(1),
+        "the run record is still in progress.db"
+    );
+
+    // the ledger's kind reaches canon, which says that this repository has no learn folder
+    let trajectories = json!({"kind": "trajectory", "before": "2030-01-01T00:00:00Z"});
+    let answer = server.repos(&pod, "orchestrator", "purge", Some(&trajectories));
+    assert_eq!(
+        answer.1["error"]["code"], "RETENTION_STORE_INVALID",
+        "{}",
+        answer.1
+    );
+    let answer = server.repos(&agent, "orchestrator", &commit, Some(&runs));
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(planned().0, Some(0), "an agent token deletes it");
+}
+
+/// How many seconds [`later`] is ahead of this process's clock.
+static AHEAD: AtomicU64 = AtomicU64::new(0);
+
+/// The clock of the keys' age in this process.
+fn later() -> Instant {
+    Instant::now() + Duration::from_secs(AHEAD.load(Ordering::SeqCst))
+}
+
+/// The callers as the server of `setup` would know them, in this process.
+fn identities(setup: &Setup) -> Identities {
+    let config = Config::load(&setup.dir.path().join("settings.yaml")).expect("the settings read");
+    Identities::new(&config).on_clock(later)
+}
+
+/// Who `token` is under `/repos/`: the caller's name, or the code and reason of the refusal.
+fn who(identities: &Identities, token: &str) -> String {
+    let headers = [("Authorization".to_string(), format!("Bearer {token}"))];
+    match identities.identify("/repos/acme/widget/v2/status", &headers) {
+        Ok(caller) => caller.name,
+        Err(refusal) => {
+            let refusal = serde_json::to_value(&refusal).expect("serializes");
+            format!(
+                "{} {}",
+                refusal["code"].as_str().unwrap_or_default(),
+                refusal["reason"].as_str().unwrap_or_default()
+            )
+        }
+    }
+}
+
+const WORKER: &str = "pod:sandboxes/worker-1";
+
+#[test]
+fn server_workload_04_the_platforms_keys_are_read_with_the_token_the_file_holds_then() {
+    let setup = Setup::with_pods();
+    let identities = identities(&setup);
+    let pod = setup.issuer.pod("sandboxes");
+    let asked = |token: &str| who(&identities, token);
+    let unreadable = "UPSTREAM_UNAVAILABLE ";
+    // the clock moves past the pause between two reads
+    let wait = |seconds: u64| AHEAD.fetch_add(seconds, Ordering::SeqCst);
+
+    std::fs::write(setup.platform_token(), "stale").expect("a file");
+    assert_eq!(asked(&pod), unreadable);
+    // no other caller fails with it
+    let agent = setup.token("host-a", "*", &[]);
+    assert_eq!(asked(&agent), "host-a");
+    // a read that failed is not begun again at once
+    std::fs::write(setup.platform_token(), PLATFORM_READER).expect("a file");
+    assert_eq!(asked(&pod), unreadable);
+    assert_eq!(setup.issuer.reads.load(Ordering::SeqCst), 1);
+    wait(10);
+    assert_eq!(asked(&pod), WORKER);
+
+    // the platform changes its key while the server cannot read it: the keys just read still hold, and no other does
+    let next = Key::new("k2");
+    setup.issuer.publish(&next);
+    let renewed = next.sign(&setup.issuer.pod_claims("sandboxes"));
+    std::fs::remove_file(setup.platform_token()).expect("remove");
+    wait(10);
+    assert_eq!(asked(&renewed), unreadable);
+    assert_eq!(asked(&pod), WORKER);
+    assert_eq!(asked(&renewed), unreadable);
+
+    std::fs::write(setup.platform_token(), PLATFORM_READER).expect("a file");
+    wait(10);
+    assert_eq!(asked(&renewed), WORKER);
+    assert_eq!(asked(&pod), "AUTHENTICATION_REQUIRED INVALID");
+
+    // keys older than five minutes are not used, though the token names one of them
+    std::fs::remove_file(setup.platform_token()).expect("remove");
+    assert_eq!(asked(&renewed), WORKER);
+    wait(300);
+    assert_eq!(asked(&renewed), unreadable);
+}
+
+#[test]
+fn server_workload_04_callers_that_come_while_the_keys_are_read_share_that_read() {
+    let setup = Setup::with_pods();
+    let identities = identities(&setup);
+    let pod = setup.issuer.pod("sandboxes");
+    std::thread::scope(|scope| {
+        let asked: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| who(&identities, &pod)))
+            .collect();
+        for one in asked {
+            assert_eq!(one.join().expect("an answer"), WORKER);
+        }
+    });
+    assert_eq!(setup.issuer.reads.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn server_workload_04_an_address_of_keys_that_redirects_is_refused() {
+    let setup = Setup::with_pods();
+    let moved = format!("{}/pod/moved", setup.issuer.url);
+    setup.settings(|settings| settings["workloadIssuers"][0]["jwksUrl"] = json!(moved));
+    let pod = setup.issuer.pod("sandboxes");
+    assert_eq!(who(&identities(&setup), &pod), "UPSTREAM_UNAVAILABLE ");
+}
+
+/// `openssl <arguments>` in `dir`.
+fn openssl(dir: &Path, arguments: &str) {
+    let output = Command::new("openssl")
+        .current_dir(dir)
+        .args(arguments.split(' '))
+        .output()
+        .expect("openssl runs");
+    assert!(
+        output.status.success(),
+        "openssl {arguments}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+struct Stopped(Child);
+
+impl Drop for Stopped {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn server_workload_05_keys_behind_the_platforms_own_ca_are_read_with_its_file_alone() {
+    let setup = Setup::with_pods();
+    let _fixture = setup.import();
+    let tls = setup.dir.path().join("tls");
+    std::fs::create_dir(&tls).expect("a folder");
+    let new = "req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1";
+    openssl(
+        &tls,
+        &format!("{new} -keyout ca.key -out ca.crt -subj /CN=platform-ca"),
+    );
+    openssl(
+        &tls,
+        &format!(
+            "{new} -CA ca.crt -CAkey ca.key -keyout tls.key -out tls.crt -subj /CN=platform \
+             -addext subjectAltName=IP:127.0.0.1 -addext basicConstraints=critical,CA:FALSE"
+        ),
+    );
+    std::fs::write(tls.join("jwks"), setup.issuer.key.jwks().to_string()).expect("the keys");
+    let free = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+    let address = free.local_addr().expect("its address");
+    drop(free);
+    // serves the files of its folder over TLS
+    let mut publisher = Command::new("openssl")
+        .current_dir(&tls)
+        .args([
+            "s_server", "-quiet", "-WWW", "-cert", "tls.crt", "-key", "tls.key", "-accept",
+        ])
+        .arg(address.to_string())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("openssl s_server");
+    let started = Instant::now();
+    while std::net::TcpStream::connect(address).is_err() {
+        assert!(publisher.try_wait().expect("the publisher").is_none());
+        assert!(started.elapsed() < Duration::from_secs(10), "no publisher");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let _publisher = Stopped(publisher);
+    setup.settings(|settings| {
+        settings["workloadIssuers"][0]["jwksUrl"] = json!(format!("https://{address}/jwks"));
+    });
+    let pod = setup.issuer.pod("sandboxes");
+
+    let server = setup.start();
+    let answer = server.repos(&pod, "reviewer", "status", None);
+    assert_eq!(code(&answer), (503, "UPSTREAM_UNAVAILABLE"), "{}", answer.1);
+    drop(server);
+
+    setup.settings(|settings| settings["workloadIssuers"][0]["caFile"] = json!(tls.join("ca.crt")));
+    let server = setup.start();
+    let answer = server.repos(&pod, "reviewer", "status", None);
+    assert_eq!(answer.0, 200, "{}", answer.1);
 }

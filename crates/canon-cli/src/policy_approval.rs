@@ -332,7 +332,7 @@ pub(crate) fn unreadable_refusal(detail: &str, command: &str) -> crate::cli_erro
 }
 
 /// What resolves a failed-closed approval, for `command`.
-fn closed_hint(repo: &Path, closed: Closed, command: &str) -> String {
+pub(crate) fn closed_hint(repo: &Path, closed: Closed, command: &str) -> String {
     match (closed, approval_state(repo)) {
         (Closed::Unreadable, ApprovalState::Unreadable { detail }) => {
             unreadable_hint(&detail, command)
