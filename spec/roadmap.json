@@ -1,11 +1,26 @@
 {
   "schemaVersion": 2,
+  "stages": [
+    {
+      "id": "proof",
+      "title": "끝난 일을 증거로 말한다"
+    },
+    {
+      "id": "server",
+      "title": "기록을 서버에 모은다"
+    },
+    {
+      "id": "works",
+      "title": "계획부터 인계까지 하나로 잇는다"
+    }
+  ],
   "milestones": [
     {
       "id": "record-format-and-dsse",
-      "title": "Record format v2, JCS digests, DSSE approvals, and crash-safe migration",
+      "title": "기록의 형식을 하나로 정하고, 누가 승인했는지 서명으로 남긴다",
       "order": 1,
       "priority": "P0",
+      "stage": "proof",
       "links": {
         "canon": [
           "record-format",
@@ -20,12 +35,13 @@
     },
     {
       "id": "atip-and-core-gates",
-      "title": "ATIP/2 L2 CLI contract and core evidence/review/finding gates",
+      "title": "증거와 리뷰와 지적이 갖춰져야 일이 끝난 것으로 본다",
       "order": 2,
       "priority": "P0",
       "dependsOn": [
         "record-format-and-dsse"
       ],
+      "stage": "proof",
       "links": {
         "canon": [
           "atip-contract",
@@ -40,12 +56,13 @@
     },
     {
       "id": "workflow-and-diff-gates",
-      "title": "Path-triggered workflows, multi-verifier all mode, artifact evidence, and diff gate",
+      "title": "바뀐 파일에 맞는 검사만 하고, 바뀐 줄을 함께 본다",
       "order": 3,
       "priority": "P0",
       "dependsOn": [
         "record-format-and-dsse"
       ],
+      "stage": "proof",
       "links": {
         "canon": [
           "workflows"
@@ -61,12 +78,13 @@
     },
     {
       "id": "roadmap-and-coverage-gates",
-      "title": "Declarative roadmap and status v3 verification plus unowned/dangling policy gates",
+      "title": "로드맵을 파일로 두고, 어긋난 곳을 검사가 알린다",
       "order": 4,
       "priority": "P0",
       "dependsOn": [
         "workflow-and-diff-gates"
       ],
+      "stage": "proof",
       "links": {
         "canon": [
           "roadmap"
@@ -78,6 +96,118 @@
           "tagPrefix": "v",
           "version": "0.60.0"
         }
+      }
+    },
+    {
+      "id": "records-on-a-server",
+      "title": "기록을 제품의 저장소에서 떼어 서버에 둔다",
+      "order": 5,
+      "priority": "P1",
+      "stage": "server",
+      "links": {
+        "changes": [
+          "canon-0-63-server",
+          "canon-0-63-1-records-host",
+          "canon-0-63-1-evidence-storage"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.63.1"
+        }
+      }
+    },
+    {
+      "id": "works-on-the-server",
+      "title": "할 일과 이어받기를 같은 서버에서 한다",
+      "order": 6,
+      "priority": "P1",
+      "dependsOn": [
+        "records-on-a-server"
+      ],
+      "stage": "works",
+      "links": {
+        "changes": [
+          "canon-0-64-works",
+          "canon-0-65-moving-in"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.65.0"
+        }
+      }
+    },
+    {
+      "id": "milestones-by-count",
+      "title": "마일스톤이 끝났는지를 사람이 적지 않고 센다",
+      "order": 7,
+      "priority": "P1",
+      "dependsOn": [
+        "works-on-the-server"
+      ],
+      "stage": "works",
+      "links": {
+        "changes": [
+          "canon-0-66-milestones",
+          "canon-0-66-roadmap-stages",
+          "canon-0-66-deleted-tests",
+          "canon-0-66-one-change"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.66.0"
+        }
+      }
+    },
+    {
+      "id": "directives-to-works",
+      "title": "사람의 지시마다 어느 일이 답했는지 보인다",
+      "order": 8,
+      "priority": "P1",
+      "dependsOn": [
+        "milestones-by-count"
+      ],
+      "stage": "works",
+      "links": {
+        "changes": [
+          "canon-0-67-directives",
+          "canon-0-67-approvals"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.67.0"
+        }
+      }
+    },
+    {
+      "id": "seen-before-shipping",
+      "title": "고쳤다고 닫은 문제를 다른 사람이 본 뒤에 내보낸다",
+      "order": 9,
+      "priority": "P1",
+      "stage": "proof",
+      "links": {
+        "changes": [
+          "canon-0-68-seen-before-shipping",
+          "canon-0-68-machine-sign-in",
+          "canon-0-68-import-vocabulary",
+          "canon-0-68-move-gaps",
+          "canon-0-68-roadmap-design"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
+      }
+    },
+    {
+      "id": "read-what-changed",
+      "title": "기록이 많은 저장소에서도 명령이 몇 초 안에 끝난다",
+      "order": 10,
+      "priority": "P1",
+      "stage": "server",
+      "links": {
+        "changes": [
+          "canon-0-68-read-what-changed"
+        ]
       }
     }
   ]
