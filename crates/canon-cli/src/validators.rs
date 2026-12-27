@@ -263,12 +263,16 @@ pub fn refusal(
             ChangeCommand::Get(_) | ChangeCommand::List(_) => return None,
             ChangeCommand::Link(args) => (
                 "canon changes link",
-                crate::links::check_url(&args.url).and_then(|()| {
-                    crate::authors::check_arguments(
-                        args.author.actor.as_deref(),
-                        args.author.session_id.as_ref(),
-                    )
-                }),
+                args.target
+                    .url
+                    .as_deref()
+                    .map_or(Ok(()), crate::links::check_url)
+                    .and_then(|()| {
+                        crate::authors::check_arguments(
+                            args.author.actor.as_deref(),
+                            args.author.session_id.as_ref(),
+                        )
+                    }),
             ),
             ChangeCommand::Unlink(args) => (
                 "canon changes unlink",

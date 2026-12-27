@@ -174,6 +174,8 @@ const ARTIFACT_STORE_CODES: &[&str] = &[
 /// listed by `canon schema <command>` whether the scan reads it as a literal or through one of these.
 const CALL_SITES: &[(&str, &[&str], &[&str])] = &[
     // `dispatch::validate_task_binding` admits a `--task` against the plan corpus; `DispatchError::to_cli_error` gives its codes.
+    // `check_replacing`: the refusal of a replacement, which `changes link` alone records.
+    ("refused(\"CHANGE_CONFLICT\", why)", &["CHANGE_CONFLICT"], &["changes link"]),
     ("dispatch::validate_task_binding(", &["TASK_NOT_FOUND", "PLAN_SOURCES_REQUIRED", "PLAN_CORPUS_DENIED", "PLAN_CORPUS_INVALID", "PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"], &["evidence add", "evidence approval-payload"]),
     // `PlansError::cli_error`: the refusal for a canon.yaml the plan corpus could not read, for the commands that read the corpus and do not go
     // through `validate_task_binding`.

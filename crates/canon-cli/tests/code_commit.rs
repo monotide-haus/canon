@@ -921,3 +921,49 @@ fn server_code_14_a_task_is_not_found_in_a_commit_without_its_plan_document() {
         (Some(2), "TASK_NOT_FOUND".to_string())
     );
 }
+
+/// change.replaced.04: on a server the replacement is recorded with the commit of the call, and the gate of a pull request
+/// judges the replaced change as before.
+#[test]
+fn change_replaced_04_a_server_records_it_and_judges_the_replaced_change_as_before() {
+    let world = world();
+    link(&world, "link", "add-engine", PULL_57);
+    let served = |args: &[&str]| {
+        let out = command(&world.server, Some(&world.first), args)
+            .env("CANON_SERVED", "1")
+            .output()
+            .expect("spawn canon");
+        assert!(
+            out.status.success(),
+            "canon {args:?}: {}{}",
+            text(&out.stdout),
+            text(&out.stderr)
+        );
+        serde_json::from_slice::<Value>(&out.stdout).expect("an envelope")["data"].clone()
+    };
+    let check = ["gate", "check", "--pull-request", "57", "--json"];
+    let before = served(&check);
+    served(&[
+        "changes",
+        "link",
+        "add-engine",
+        "--replaced-by",
+        "half-done",
+        "--reason",
+        "the screen rebuilds the engine",
+        "--actor",
+        "impl",
+        "--session",
+        "s1",
+        "--json",
+    ]);
+    let shown = served(&["changes", "get", "add-engine", "--json"]);
+    assert_eq!(shown["replacedBy"][0]["change"], "half-done", "{shown}");
+    let other = served(&["changes", "get", "half-done", "--json"]);
+    assert_eq!(other["replaces"][0]["change"], "add-engine", "{other}");
+
+    let after = served(&check);
+    for member in ["verdict", "changes", "violations"] {
+        assert_eq!(after[member], before[member], "{member}: {after}");
+    }
+}

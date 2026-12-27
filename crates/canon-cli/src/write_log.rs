@@ -30,7 +30,7 @@ pub enum Kind {
 #[serde(rename_all = "camelCase")]
 pub struct Write {
     pub kind: Kind,
-    /// The path of the file, or the URL of the link.
+    /// The path of the file, the URL of the link, or `replacedBy:<change>` for a change recorded as the replacing one.
     pub target: String,
     /// The change of a brief or a link; absent for a text that belongs to the whole repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]

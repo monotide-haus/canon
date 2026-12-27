@@ -32,7 +32,7 @@ use crate::context::resolve_repo_root;
 use crate::dashboard_briefs::BriefFinding;
 use crate::files::FileEntry;
 use crate::json_out::{LedgerRecord, Report};
-use crate::links::{Link, NotCounted};
+use crate::links::{Link, NotCounted, Replacement};
 use crate::record_scope::{Evidence, Features, Scope};
 
 /// Whether a part of a change could be read.
@@ -135,6 +135,12 @@ pub struct ChangeView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unreadable: Vec<String>,
     pub links: Part<Link>,
+    /// The changes that replaced this one, as agents recorded them (`changes link --replaced-by`). No verdict turns on it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaced_by: Vec<Replacement>,
+    /// The changes this one replaced.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<Replacement>,
     pub brief: BriefPart,
     pub approval: ApprovalPart,
     pub reviews: Part<RecordItem>,
@@ -273,7 +279,7 @@ fn not_found(change: &ChangeId) -> CliError {
 }
 
 /// Every change of the repository that has a directory, sorted.
-fn change_ids(repo: &Path) -> Result<Vec<ChangeId>, CliError> {
+pub(crate) fn change_ids(repo: &Path) -> Result<Vec<ChangeId>, CliError> {
     let entries = match canon_store::eio::read_dir(repo.join(paths::CHANGES_DIR)) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -918,9 +924,12 @@ impl<'a> Reader<'a> {
             }
             Err(why) => part("files", Vec::new(), vec![why], &mut lines),
         };
-        let links = match crate::links::load(self.repo, change.as_str()) {
-            Ok(links) => part("links", links.unwrap_or_default(), Vec::new(), &mut lines),
-            Err(why) => part("links", Vec::new(), vec![why], &mut lines),
+        let (links, replaced_by) = match crate::links::load(self.repo, change.as_str()) {
+            Ok(held) => (
+                part("links", held.links, Vec::new(), &mut lines),
+                held.replaced_by,
+            ),
+            Err(why) => (part("links", Vec::new(), vec![why], &mut lines), Vec::new()),
         };
         let moved_since_approval =
             crate::write_log::since_approval(self.repo, change, &self.ledger.change_states)
@@ -936,6 +945,8 @@ impl<'a> Reader<'a> {
             complete: lines.is_empty(),
             unreadable: lines,
             links,
+            replaced_by,
+            replaces: Vec::new(),
             brief,
             approval,
             reviews,
@@ -1061,7 +1072,7 @@ fn views(repo: &Path, changes: &[ChangeId], fresh: bool) -> Result<Vec<ChangeVie
         return Ok(Vec::new());
     }
     let mut reader = Reader::open(repo, None, fresh)?;
-    let views = view_all(&mut reader, changes);
+    let views = view_all(&mut reader, changes)?;
     reader.freshly.kept.save();
     Ok(views)
 }
@@ -1069,12 +1080,12 @@ fn views(repo: &Path, changes: &[ChangeId], fresh: bool) -> Result<Vec<ChangeVie
 /// The view of `change` alone, from the records it turns on (#374).
 fn view_one(repo: &Path, change: &ChangeId) -> Result<Vec<ChangeView>, CliError> {
     let mut reader = Reader::open(repo, Some(change), true)?;
-    let views = view_all(&mut reader, std::slice::from_ref(change));
+    let views = view_all(&mut reader, std::slice::from_ref(change))?;
     reader.freshly.kept.save();
     Ok(views)
 }
 
-fn view_all(reader: &mut Reader<'_>, changes: &[ChangeId]) -> Vec<ChangeView> {
+fn view_all(reader: &mut Reader<'_>, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError> {
     let repo = reader.repo;
     // the reader is borrowed by each view, so the flow index holds these on its own
     let states = reader.ledger.scenario_states.clone();
@@ -1099,10 +1110,15 @@ fn view_all(reader: &mut Reader<'_>, changes: &[ChangeId]) -> Vec<ChangeView> {
             owners.iter().any(|owner| owner.may_own(name))
         });
     }
-    changes
+    let replacements = crate::links::replacements(repo)?;
+    Ok(changes
         .iter()
-        .map(|change| reader.view(change, &scenarios))
-        .collect()
+        .map(|change| {
+            let mut view = reader.view(change, &scenarios);
+            view.replaces = crate::links::replaced_of(&replacements, change);
+            view
+        })
+        .collect())
 }
 
 fn human(view: &ChangeView) {
@@ -1137,6 +1153,18 @@ fn human(view: &ChangeView) {
                 );
             }
         }
+    }
+    for one in &view.replaced_by {
+        println!(
+            "  replaced by {}, recorded by {}: {}",
+            one.change, one.actor, one.reason
+        );
+    }
+    for one in &view.replaces {
+        println!(
+            "  replaces {}, recorded by {}: {}",
+            one.change, one.actor, one.reason
+        );
     }
     for line in &view.unreadable {
         println!("  unreadable: {line}");

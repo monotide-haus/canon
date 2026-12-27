@@ -83,7 +83,9 @@ pub(crate) static TABLES: Tables = Tables {
         ),
         ("changes defer", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("changes drop", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
+        ("changes link", &[Rule::exactly_one(&["url", "replaced-by"]), Rule::requires("replaced-by", &["reason"]), Rule::requires("reason", &["replaced-by"])]),
         ("changes reopen", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
+        ("changes unlink", &[Rule::exactly_one(&["url", "replaced-by"])]),
         (
             "findings settle",
             &[

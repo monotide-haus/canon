@@ -480,6 +480,25 @@ for it and the scenarios only closed changes made are not asked for.
 - `canon query --kind change_state --change <change>` reads the current state;
   `--history` adds the records before a reopen.
 
+### A change that another one replaced: `canon changes link --replaced-by`
+
+When a later change replaced the plan of an earlier one and no human has decided
+to close it, record the fact; this is an agent's call, not one of the human-only
+leaves:
+
+```text
+canon changes link <replaced> --replaced-by <change> --reason "<why>" --actor <your actor id>
+```
+
+`canon changes get` and `list` show `replacedBy` on the replaced change and
+`replaces` on the other, and `canon status --json` lists both in
+`data.subjects[].replacedChanges`. No verdict moves: the approval stands, `gate
+check` judges the replaced change as before, and it is closed only by the human's
+`changes drop` (`status` names the command while the change is open and has not
+shipped). `changes unlink <replaced> --replaced-by <change>` takes the record off.
+The replacing change must exist; the change itself (`CHANGE_CONFLICT`, reason
+`SELF_REPLACE`) and a circle (`CYCLE`) are refused.
+
 ### Starting a new change: `canon changes create`
 
 For a change that does not exist yet, one command writes it and records
@@ -933,6 +952,8 @@ review }], "gaps" }`.
 that has them: the changes a human closed with `canon changes defer` or `canon changes drop` that the subject adopted (`change`, `state` `deferred` or
 `dropped`, `reason`, `refs`, `approver`, `at`), and the scenarios only closed
 changes made (`scenario`, `project`, `changes`). No check asks for either.
+`replacedChanges` names the adopted changes recorded as replaced or replacing
+(`change`, `replacedBy`, `replaces`, `dropCommand`), and is omitted when empty.
 
 Each `meta.next` entry's `x-canon.actor` is `agent` or `human` (a step only the
 human takes; its `reason` says what to get from them).

@@ -788,6 +788,12 @@ status --json` lists it per subject in `setAsideChanges` and its scenarios in
 `closed_change` for each, and `canon query --kind change_state --change <slug>`
 reads its state (`--history` adds the records before a reopen).
 
+A change whose plan a later change replaced is not yours to close. Record what
+replaced it, `canon changes link <replaced> --replaced-by <change> --reason
+"<why>" --actor <your actor id>`: `changes get`, `list` and `status` show it on
+both, `gate check` judges it as before, and dropping it stays the human's answer
+above.
+
 ## Non-behavior work is a chore
 
 A refactor, dependency, build, CI or infra change that alters nothing a user

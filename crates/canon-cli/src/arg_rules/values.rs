@@ -258,6 +258,7 @@ pub(crate) static TABLES: Tables = Tables {
             &[
                 "changes defer",
                 "changes drop",
+                "changes link",
                 "changes reopen",
                 "scenarios retire",
                 "scenarios supersede",
