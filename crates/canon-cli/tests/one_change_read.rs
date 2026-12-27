@@ -1487,3 +1487,371 @@ Social sign-in.
 
 Approved: Ana 2026-10-14 — \"Go.\"
 ";
+
+/// Before 0.61 a finding stated no stage and only named the review that raised it. One whose review is archived by now
+/// makes a write read no other subject's review; nor does the check of the scenario index read every scenario record.
+#[test]
+fn a_write_over_an_old_finding_opens_no_other_subjects_review_or_scenario_record() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    let shown = canon(r, &["briefs", "get", SAVE, "--body"]);
+    let digest = format!("{SAVE}={}", shown["data"]["digest"].as_str().unwrap());
+    canon(
+        r,
+        &[
+            "reviews",
+            "brief",
+            SAVE,
+            "--round",
+            "1",
+            "--verdict",
+            "revise",
+            "--digest",
+            &digest,
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+        ],
+    );
+    supersede_and_forget_the_stage(r, SAVE);
+    no_briefs(r);
+    let review = |scenario: &'static str, reviewer: &'static str| {
+        [
+            "reviews",
+            "scenario",
+            scenario,
+            "--project",
+            "root",
+            "--actor",
+            reviewer,
+            "--session",
+            reviewer,
+            "--role",
+            "reviewer",
+            "--original-spec-ref",
+            "cart.feature",
+        ]
+    };
+    canon(r, &review("levy.vat.01", "rev-2"));
+    settle(r);
+    canon(r, &["changes", "get", SAVE]);
+
+    let others = r.join(".canon/ledger/kind=review/area=levy");
+    let scenarios = r.join(".canon/ledger/kind=scenario");
+    let own = records::record_files(&scenarios)
+        .iter()
+        .filter(|file| {
+            let held = std::fs::read_to_string(file).unwrap();
+            held.contains("world.cart.01")
+        })
+        .count();
+    assert!(own < records::record_files(&scenarios).len());
+    assert!(!records::record_files(&others).is_empty());
+    let finding = [
+        "findings",
+        "create",
+        "--change",
+        SAVE,
+        "--round",
+        "1",
+        "--seq",
+        "2",
+        "--severity",
+        "note",
+        "--summary",
+        "a note",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+        "--promote",
+    ];
+    let add = [
+        "evidence",
+        "add",
+        "--scenario",
+        "world.cart.01",
+        "--project",
+        "root",
+        "--class",
+        "test-run",
+        "--ref",
+        "a run",
+        "--actor",
+        "dev-1",
+        "--role",
+        "implementer",
+        "--promote",
+    ];
+    for write in [&add[..], &review("world.cart.01", "rev-3")] {
+        here(r, write);
+        assert_eq!(reads_under(&others).files, 0, "{write:?}");
+        let read = reads_under(&scenarios).files;
+        assert!(read <= own, "{write:?} read {read} of {own}");
+    }
+    // a change with no scenario still reads one, to tell that there is any
+    here(r, &finding);
+    assert_eq!(reads_under(&others).files, 0, "{finding:?}");
+    assert_eq!(findings_of(&canon(r, &["changes", "get", SAVE])), 2);
+}
+
+/// Moves the plan review of `change` to the archive and rewrites its one finding as a canon before 0.61 wrote it:
+/// without a stage, naming that review.
+fn supersede_and_forget_the_stage(repo: &Path, change: &str) {
+    let reviews = repo.join(".canon/ledger/kind=review");
+    let (plan, review_id) = records::record_files(&reviews)
+        .into_iter()
+        .find_map(|file| {
+            let body = records::records_in(&file).pop()?;
+            (body["change_id"] == change).then(|| (file, body["review_id"].clone()))
+        })
+        .expect("the plan review");
+    let archived = repo
+        .join(".canon/archive/kind=review")
+        .join(plan.strip_prefix(&reviews).unwrap());
+    std::fs::create_dir_all(archived.parent().unwrap()).unwrap();
+    std::fs::rename(plan, archived).unwrap();
+
+    let folder = repo.join(format!(".canon/ledger/kind=finding/change={change}"));
+    let file = records::record_files(&folder).pop().expect("the finding");
+    let mut body = records::records_in(&file).pop().unwrap();
+    body.as_object_mut().unwrap().remove("stage");
+    body["review_id"] = review_id;
+    canon_model::envelope_check::seal_record(RecordKind::Finding, &mut body).unwrap();
+    let relative =
+        canon_store::partition::expected_relative_path(RecordKind::Finding, &body).unwrap();
+    std::fs::remove_file(file).unwrap();
+    let text = serde_json::to_string_pretty(&body).unwrap();
+    std::fs::write(repo.join(".canon/ledger").join(relative), text).unwrap();
+    settle(repo);
+}
+
+/// The index records of `scenario`, every generation.
+fn indexed(repo: &Path, scenario: &str) -> Vec<Value> {
+    let mut records = records::records_below(&repo.join(".canon/ledger/kind=scenario"));
+    records.retain(|record| record["scenario_id"] == scenario);
+    records
+}
+
+/// The `.feature` file that holds `scenario`, its text up to the scenario's tags, and the rest.
+fn feature_of(repo: &Path, scenario: &str) -> (std::path::PathBuf, String, String) {
+    let tag = format!("@{scenario}");
+    let (file, mut before) = records::files_below(&repo.join(".canon/specs"))
+        .into_iter()
+        .map(|file| {
+            let text = std::fs::read_to_string(&file).unwrap();
+            (file, text)
+        })
+        .find(|(_, text)| text.contains(&tag))
+        .expect("the feature of the scenario");
+    let at = before[..before.find(&tag).unwrap()]
+        .rfind('\n')
+        .map_or(0, |end| end + 1);
+    let block = before.split_off(at);
+    (file, before, block)
+}
+
+/// A write skips the check of the scenario index only while the record index vouches for every file under it.
+#[test]
+fn a_file_changed_by_hand_after_the_index_was_built_is_seen_by_the_next_write() {
+    let edit = |r: &Path| {
+        let (file, before, block) = feature_of(r, "world.cart.01");
+        let block = block.replace("It is kept", "It is kept twice");
+        std::fs::write(file, before + &block).unwrap();
+    };
+    let added = |r: &Path| {
+        let (file, before, block) = feature_of(r, "world.cart.01");
+        let tags = &before[before.rfind("  # canon:").expect("who wrote the scenario")..];
+        let second = block.replace("world.cart.01", "world.cart.02");
+        std::fs::write(file, format!("{before}{block}\n{tags}{second}")).unwrap();
+    };
+    let removed = |r: &Path| {
+        // a feature left with no scenario is refused by the sync, so the file goes
+        std::fs::remove_file(feature_of(r, "levy.vat.01").0).unwrap();
+    };
+    let record_gone = |r: &Path| {
+        let file = records::record_files(&r.join(".canon/ledger/kind=scenario"))
+            .into_iter()
+            .find(|file| {
+                std::fs::read_to_string(file)
+                    .unwrap()
+                    .contains("levy.vat.01")
+            })
+            .expect("the index record");
+        std::fs::remove_file(file).unwrap();
+    };
+    let torn_index = |r: &Path| {
+        let index = r.join(".canon/index/records.json");
+        let held = std::fs::read(&index).unwrap();
+        std::fs::write(index, &held[..held.len() / 2]).unwrap();
+        edit(r);
+    };
+    type Case<'a> = (
+        &'a str,
+        &'a dyn Fn(&Path),
+        &'a dyn Fn(&Path, &[Value]) -> bool,
+    );
+    // a new generation may take the place of the one before it
+    let rewritten = |r: &Path, before: &[Value]| indexed(r, "world.cart.01") != before;
+    let cases: [Case; 5] = [
+        ("a scenario edited", &edit, &rewritten),
+        ("a scenario added", &added, &|r, _| {
+            indexed(r, "world.cart.02").len() == 1
+        }),
+        ("a scenario removed", &removed, &|r, _| {
+            indexed(r, "levy.vat.01")
+                .iter()
+                .any(|record| record["removed"] == true)
+        }),
+        ("an index record removed", &record_gone, &|r, _| {
+            indexed(r, "levy.vat.01").len() == 1
+        }),
+        ("a half-written record index", &torn_index, &rewritten),
+    ];
+    let mut missed = Vec::new();
+    for (case, change, seen) in cases {
+        let dir = with_scenarios();
+        let r = dir.path();
+        no_briefs(r);
+        canon(r, &["changes", "get", SAVE]);
+        let before = indexed(r, "world.cart.01");
+        change(r);
+        canon(
+            r,
+            &[
+                "evidence",
+                "add",
+                "--scenario",
+                "world.cart.01",
+                "--project",
+                "root",
+                "--class",
+                "test-run",
+                "--ref",
+                case,
+                "--role",
+                "implementer",
+                "--promote",
+            ],
+        );
+        if !seen(r, &before) {
+            missed.push(case);
+        }
+    }
+    assert_eq!(missed, Vec::<&str>::new());
+}
+
+/// What a `changes get` says, having said nothing on the error stream.
+fn quietly_got(repo: &Path) -> Value {
+    let out = hermetic::canon()
+        .args(["changes", "get", SAVE, "--json"])
+        .env("CANON_ACTOR", "dev-1")
+        .env("CANON_SESSION", "s-dev")
+        .current_dir(repo)
+        .output()
+        .expect("spawn canon binary");
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stderr), "");
+    serde_json::from_slice::<Value>(&out.stdout).unwrap()["data"].clone()
+}
+
+/// Two versions of canon that take turns in one checkout each build the index anew, saying nothing; a checkout that
+/// cannot be written answers all the same.
+#[cfg(unix)]
+#[test]
+fn an_index_another_canon_wrote_is_built_again_silently_and_a_read_only_checkout_answers() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = repo();
+    let r = dir.path();
+    let answer = quietly_got(r);
+    let index = r.join(".canon/index/records.json");
+    let older = || {
+        let held = std::fs::read_to_string(&index).unwrap();
+        assert!(held.contains(" records 9\""), "this canon's index");
+        std::fs::write(&index, held.replacen(" records 9\"", " records 8\"", 1)).unwrap();
+    };
+    for _ in 0..2 {
+        older();
+        assert_eq!(quietly_got(r), answer);
+    }
+    older();
+    let written = [r.join(".canon"), r.join(".canon/index")];
+    let mode = |mode| {
+        for folder in &written {
+            std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+    };
+    mode(0o555);
+    let read_only = std::panic::catch_unwind(|| quietly_got(r));
+    mode(0o755);
+    assert_eq!(read_only.expect("a read-only checkout answers"), answer);
+}
+
+/// Without a brief no change asks to be approved before evidence of its subject is recorded.
+fn no_briefs(repo: &Path) {
+    for change in [SAVE, PAY, TAX] {
+        std::fs::remove_file(repo.join(format!(".canon/changes/{change}/brief.md"))).unwrap();
+    }
+}
+
+#[test]
+fn a_name_no_review_goes_by_makes_a_write_read_every_review() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    no_briefs(r);
+    canon(
+        r,
+        &[
+            "reviews",
+            "scenario",
+            "levy.vat.01",
+            "--project",
+            "root",
+            "--actor",
+            "rev-2",
+            "--session",
+            "s-rev-2",
+            "--role",
+            "reviewer",
+            "--original-spec-ref",
+            "vat.feature",
+        ],
+    );
+    let folder = r.join(".canon/ledger/kind=finding/change=cart-save");
+    let file = records::record_files(&folder).pop().expect("the finding");
+    let mut body = records::records_in(&file).pop().unwrap();
+    body.as_object_mut().unwrap().remove("stage");
+    body["review_id"] = "01JZZZZZZZZZZZZZZZZZZZZZZZ".into();
+    canon_model::envelope_check::seal_record(RecordKind::Finding, &mut body).unwrap();
+    let relative =
+        canon_store::partition::expected_relative_path(RecordKind::Finding, &body).unwrap();
+    std::fs::remove_file(file).unwrap();
+    let text = serde_json::to_string_pretty(&body).unwrap();
+    std::fs::write(r.join(".canon/ledger").join(relative), text).unwrap();
+    settle(r);
+    canon(r, &["changes", "get", SAVE]);
+
+    here(
+        r,
+        &[
+            "evidence",
+            "add",
+            "--scenario",
+            "world.cart.01",
+            "--project",
+            "root",
+            "--class",
+            "test-run",
+            "--ref",
+            "a run",
+            "--actor",
+            "dev-1",
+            "--role",
+            "implementer",
+            "--promote",
+        ],
+    );
+    assert!(reads_under(&r.join(".canon/ledger/kind=review/area=levy")).files > 0);
+}

@@ -22,13 +22,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
-use canon_model::layout::{split_key, unescape};
+use canon_model::layout::{split_key, split_stem, unescape};
 use canon_model::{
     paths, ChangeId, EvidenceViolation, ProjectId, RawRecord, RecordKind, ScenarioId,
 };
 use canon_store::evidence_files::{self, FileFacts};
 use canon_store::fold::fold_latest_by_key;
-use canon_store::git_tier::{GitTier, Listed, SharedRead};
+use canon_store::git_tier::{GitTier, Listed, RecordNames, SharedRead};
 use canon_store::outline::{ArchivedFacts, EvidenceOutline};
 use canon_store::partition::content_digest;
 use canon_store::snapshot::Snapshot;
@@ -38,7 +38,7 @@ use serde::{Deserialize, Serialize};
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 8");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 9");
 
 /// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
 const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
@@ -132,6 +132,9 @@ struct Keys {
     /// What a scenario's index record is compared with its `.feature` file by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     indexed: Option<Indexed>,
+    /// The id a review goes by: what a finding that states no stage names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    review_id: Option<String>,
 }
 
 /// One generation of a scenario in the scenario index: what says which is the latest, and whether that one is as the
@@ -208,6 +211,9 @@ impl Keys {
             scenarios: list("scenario_ids"),
             first_fixed: !raw.0["first_fixed"].is_null(),
             removed: raw.0["removed"] == true,
+            review_id: (kind == RecordKind::Review)
+                .then(|| text("review_id"))
+                .flatten(),
         }
     }
 }
@@ -750,27 +756,6 @@ impl Picks {
     }
 }
 
-/// Whether every review that a finding of `findings` takes its stage from is among `reviews`. A finding written before
-/// 0.61 states no stage and names a review, which may be another change's.
-fn stages_told(findings: Option<&SharedRead>, reviews: Option<&SharedRead>) -> bool {
-    let id = |raw: &Arc<RawRecord>| raw.0["review_id"].as_str().map(str::to_string);
-    let mut named = findings
-        .into_iter()
-        .flat_map(|read| &read.records)
-        .filter(|raw| raw.0.get("stage").is_none())
-        .filter_map(id)
-        .peekable();
-    if named.peek().is_none() {
-        return true;
-    }
-    let held: HashSet<String> = reviews
-        .into_iter()
-        .flat_map(|read| &read.records)
-        .filter_map(id)
-        .collect();
-    named.all(|review| held.contains(&review))
-}
-
 /// The records of `files` that `takes` picks and every violation the sweep holds of the others, as one scan of `kind`
 /// would return them for those files.
 fn read_picked(
@@ -914,6 +899,8 @@ impl Scope {
         let mut index = Index::open(repo);
         let mut scope = Scope::whole(ledger);
         let mut picked = false;
+        // the archive's reviews, swept only for a finding that states no stage
+        let mut superseded = Vec::new();
 
         let features = sweep_features(repo, &mut index);
         let found: Option<Features> = features.as_ref().map(|files| {
@@ -929,17 +916,6 @@ impl Scope {
             .as_ref()
             .and_then(|found| flows(repo, &[], found).ok());
 
-        let sweep_kind = |index: &mut Index, tier: &GitTier, side: &str, kind: RecordKind| {
-            index.sweep(side, tier.root(), tier.listed(kind).ok()?, |paths| {
-                Some(
-                    tier.read_files(kind, paths)
-                        .ok()?
-                        .into_iter()
-                        .map(|read| Facts::Record(Keys::of(kind, read)))
-                        .collect(),
-                )
-            })
-        };
         let ledger_kinds: Vec<(RecordKind, Option<Vec<Swept>>)> = KINDS
             .into_iter()
             .map(|kind| (kind, sweep_kind(&mut index, &tier, "ledger", kind)))
@@ -1013,7 +989,7 @@ impl Scope {
                     Of::Change => picks.tagged.clone(),
                     Of::Subjects => picks.scenarios.clone(),
                 };
-                scope.hold(&tier, &picks, &ledger_kinds, whole);
+                superseded = scope.hold(&tier, &mut index, &picks, &ledger_kinds, whole);
             }
         }
 
@@ -1024,6 +1000,7 @@ impl Scope {
             .collect();
         swept.extend(features.as_deref());
         swept.push(&evidence);
+        swept.push(&superseded);
         index.save(repo, &swept);
         // a write opens no evidence file for what the index knows of it
         if picked && of == Of::Subjects {
@@ -1035,19 +1012,32 @@ impl Scope {
     }
 
     /// Reads the picked records of the swept kinds into [`Self::records`], and notes the files the view reads; a kind of
-    /// `whole` is left to be read whole.
+    /// `whole` is left to be read whole. The archived reviews it swept into `index` are returned.
     fn hold(
         &mut self,
         tier: &GitTier,
+        index: &mut Index,
         picks: &Picks,
         ledger_kinds: &[(RecordKind, Option<Vec<Swept>>)],
         whole: &[RecordKind],
-    ) {
+    ) -> Vec<Swept> {
         let mut reads = Vec::new();
+        let mut reviews = None;
         for (kind, files) in ledger_kinds {
             let Some(files) = files.as_ref().filter(|_| !whole.contains(kind)) else {
                 continue;
             };
+            match kind {
+                RecordKind::Review => {
+                    self.reviews = Some(viewed(tier, *kind, files, picks));
+                    // read below, once the findings say which other reviews they name
+                    reviews = Some(files);
+                    continue;
+                }
+                RecordKind::Finding => self.findings = Some(viewed(tier, *kind, files, picks)),
+                RecordKind::ChangeState => self.states = Some(viewed(tier, *kind, files, picks)),
+                _ => {}
+            }
             let scenarios = (*kind == RecordKind::Scenario).then(|| picked_scenarios(files, picks));
             let read = read_picked(tier, *kind, files, |at, keys| match &scenarios {
                 Some(picked) => picked.contains(&at),
@@ -1056,38 +1046,142 @@ impl Scope {
             if let Some(read) = read {
                 reads.push((*kind, read));
             }
-            match kind {
-                RecordKind::Review => self.reviews = Some(viewed(tier, *kind, files, picks)),
-                RecordKind::Finding => self.findings = Some(viewed(tier, *kind, files, picks)),
-                RecordKind::ChangeState => self.states = Some(viewed(tier, *kind, files, picks)),
-                _ => {}
-            }
-        }
-        let of = |wanted: RecordKind| {
-            reads
-                .iter()
-                .find(|(kind, _)| *kind == wanted)
-                .map(|(_, read)| read)
-        };
-        let told = stages_told(of(RecordKind::Finding), of(RecordKind::Review));
-        if !told {
-            reads.retain(|(kind, _)| *kind != RecordKind::Review);
-        }
-        for (kind, read) in reads {
-            self.records.hold_ledger(kind, read);
         }
         // The archive is opened only when a check asks for a kind. Its superseded reviews and findings are told apart by
         // name; its other kinds are read as a read of every change reads them.
-        for kind in [RecordKind::Review, RecordKind::Finding] {
-            if kind == RecordKind::Review && !told {
-                continue;
+        let archived = |kind, named: &HashSet<String>| {
+            let mut names = tier.archive_names(kind).ok()?;
+            names.retain(|key| picks.takes_archived(kind, key) || named.contains(key));
+            Some(names)
+        };
+        let findings = archived(RecordKind::Finding, &HashSet::new());
+        let mut swept = Vec::new();
+        let superseded = match reviews {
+            Some(files) => {
+                let held = reads
+                    .iter()
+                    .find(|(kind, _)| *kind == RecordKind::Finding)
+                    .map(|(_, read)| read);
+                let written = ledger_kinds
+                    .iter()
+                    .find(|(kind, _)| *kind == RecordKind::Finding)
+                    .and_then(|(_, files)| files.as_deref())
+                    .unwrap_or_default();
+                let earlier = (written, findings.as_ref());
+                let staged = staged_reviews(tier, index, files, picks, held, earlier, &mut swept);
+                staged.and_then(|(read, named)| {
+                    reads.push((RecordKind::Review, read));
+                    archived(RecordKind::Review, &named)
+                })
             }
-            if let Ok(mut names) = tier.archive_names(kind) {
-                names.retain(|key| picks.takes_archived(kind, key));
+            // every review of the ledger is then read, and the archive's with them
+            None => None,
+        };
+        for (kind, read) in reads {
+            self.records.hold_ledger(kind, read);
+        }
+        for (kind, names) in [
+            (RecordKind::Review, superseded),
+            (RecordKind::Finding, findings),
+        ] {
+            if let Some(names) = names {
                 self.records.keep_archive_to(kind, names);
             }
         }
+        swept
     }
+}
+
+/// The reviews to hold: the picked ones of the ledger, and every review a finding that states no stage names, as one
+/// written before 0.61 takes its stage from it. With them the name keys of the archived reviews so named, and the
+/// archive's reviews in `swept`. `None` when a named review is on neither side, or a file does not read: every review is
+/// then read.
+///
+/// `findings` are the picked ones of the ledger; `earlier` is every finding file of the ledger and the names of the
+/// archived findings asked about.
+fn staged_reviews(
+    tier: &GitTier,
+    index: &mut Index,
+    files: &[Swept],
+    picks: &Picks,
+    findings: Option<&SharedRead>,
+    earlier: (&[Swept], Option<&RecordNames>),
+    swept: &mut Vec<Swept>,
+) -> Option<(SharedRead, HashSet<String>)> {
+    // an archived version of a finding the ledger holds names the review that one names, and is not opened for it
+    let (written, archived) = earlier;
+    let written: HashSet<&str> = written
+        .iter()
+        .filter_map(|file| name_key(&file.path))
+        .collect();
+    let archived = match archived {
+        Some(names) => Some(names.read(|key| !written.contains(key)).ok()?),
+        None => None,
+    };
+    let named: HashSet<&str> = findings
+        .into_iter()
+        .chain(&archived)
+        .flat_map(|read| &read.records)
+        .filter(|raw| raw.0.get("stage").is_none())
+        .filter_map(|raw| raw.0["review_id"].as_str())
+        .collect();
+    let goes_by_one = |file: &Keys| {
+        file.review_id
+            .as_deref()
+            .is_some_and(|id| named.contains(id))
+    };
+    if let Some(archive) = tier.archive_tier().filter(|_| !named.is_empty()) {
+        *swept = sweep_kind(index, &archive, "archive", RecordKind::Review)?;
+        // what is still held of them stands for a file that is gone
+        let held = index.held.len();
+        index
+            .held
+            .retain(|name, _| !name.starts_with("archive/kind=review/"));
+        index.dirty |= index.held.len() != held;
+    }
+    let found: HashSet<&str> = files
+        .iter()
+        .chain(swept.iter())
+        .filter_map(|file| keys(file)?.review_id.as_deref())
+        .collect();
+    if !named.iter().all(|id| found.contains(id)) {
+        return None;
+    }
+    let below = swept
+        .iter()
+        .filter(|file| keys(file).is_some_and(goes_by_one))
+        .filter_map(|file| name_key(&file.path))
+        .map(str::to_string)
+        .collect();
+    let read = read_picked(tier, RecordKind::Review, files, |_, keys| {
+        picks.takes(RecordKind::Review, keys) || goes_by_one(keys)
+    })?;
+    Some((read, below))
+}
+
+/// The name of the record at `path` without its digest: what its versions share.
+fn name_key(path: &Path) -> Option<&str> {
+    let stem = path.file_name()?.to_str()?.strip_suffix(".json")?;
+    Some(split_stem(stem)?.0)
+}
+
+/// The files of `kind` in `tier`, the `side` of the records, with what the index knows of each; `None` when one that
+/// changed does not read.
+fn sweep_kind(
+    index: &mut Index,
+    tier: &GitTier,
+    side: &str,
+    kind: RecordKind,
+) -> Option<Vec<Swept>> {
+    index.sweep(side, tier.root(), tier.listed(kind).ok()?, |paths| {
+        Some(
+            tier.read_files(kind, paths)
+                .ok()?
+                .into_iter()
+                .map(|read| Facts::Record(Keys::of(kind, read)))
+                .collect(),
+        )
+    })
 }
 
 /// The latest generation of each scenario of `records`, those removed left out: what it is compared with its `.feature`
@@ -1149,6 +1243,24 @@ fn index_current(repo: &Path, records: &[Swept], features: &[Swept]) -> bool {
         })
         .collect();
     crate::inventory::index_is_current(repo, &live, &shapes)
+}
+
+/// Whether the derived index alone tells that the scenario index holds what the `.feature` files say: no record file is
+/// opened. `false` also when it cannot tell, as when a record changed since it was indexed.
+pub(crate) fn scenario_index_vouched(repo: &Path, ledger: &Path) -> bool {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("CANON_TEST_WHOLE_READ").is_some() {
+        return false;
+    }
+    let mut index = Index::open(repo);
+    let tier = GitTier::new(ledger);
+    let Some(features) = sweep_features(repo, &mut index) else {
+        return false;
+    };
+    tier.listed(RecordKind::Scenario)
+        .ok()
+        .and_then(|listed| index.sweep("ledger", tier.root(), listed, |_| None))
+        .is_some_and(|records| index_current(repo, &records, &features))
 }
 
 /// The `.feature` files of the spec roots of `repo`, swept; `None` when the roots cannot be told, which the flow rules
