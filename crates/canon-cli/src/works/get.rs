@@ -8,7 +8,7 @@ use super::db::{one_moment, DbError};
 use super::find::{self, Found};
 use super::place::{reader, Place};
 use super::report::{Answered, Branch, WorkReport};
-use super::{claim, found, hold, merged, view};
+use super::{claim, event, found, hold, merged, view};
 use crate::cli::works::WorkGetArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -170,6 +170,7 @@ fn get(args: &WorkGetArgs) -> Result<WorkReport, CliError> {
                 ))
             })
             .collect(),
+        search_not_given: event::assigned(found.work.unsearched()),
         hold_ended,
         brief: brief.map(|(brief, _)| brief),
         draft: draft.map(|(draft, _)| draft),
@@ -218,6 +219,7 @@ pub(crate) fn say(report: &WorkReport) {
     };
     part("about", report.work.about.join(", "));
     part("delivers", report.deliverables.join(", "));
+    part("no search given for", report.search_not_given.join(", "));
     part("directives", report.directives.join(", "));
     part("for", report.given.receiver.clone().unwrap_or_default());
     part("former ids", report.former_ids.join(", "));

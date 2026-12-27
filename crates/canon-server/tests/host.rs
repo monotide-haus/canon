@@ -670,6 +670,79 @@ fn server_host_10_an_empty_volume_is_filled_from_the_host_with_every_answered_wr
     assert_eq!(world.notes(), ["1", "2"]);
 }
 
+#[test]
+fn server_host_37_an_import_onto_an_empty_volume_is_refused_while_the_host_has_the_records() {
+    let (world, server) = World::imported();
+    server.write(&world.note(1)).unwrap();
+    let anew = world.server("anew");
+    let refused = anew.import().unwrap_err();
+    assert!(refused.to_string().contains("git host"), "{refused}");
+    assert!(matches!(
+        anew.store.folder(&widget()),
+        Err(StoreError::Awaited)
+    ));
+}
+
+#[test]
+fn server_host_38_a_named_repository_the_host_has_nothing_of_is_unknown_and_imported_as_before() {
+    let world = World::new();
+    let server = world.server("data");
+    // until the host was asked, it may have the records
+    assert!(matches!(
+        server.store.folder(&widget()),
+        Err(StoreError::Awaited)
+    ));
+    server.look().unwrap();
+    assert!(matches!(
+        server.store.folder(&widget()),
+        Err(StoreError::NotFound)
+    ));
+    server.import().unwrap();
+    assert_eq!(world.tip(), server.tip());
+}
+
+#[test]
+fn server_host_37_records_that_come_back_to_the_host_are_awaited_while_they_are_fetched() {
+    let (world, _) = World::imported();
+    let tip = world.tip();
+    git(&world.bare, &["update-ref", "-d", MAIN]);
+    let anew = world.server("anew");
+    anew.look().unwrap();
+    assert!(matches!(
+        anew.store.folder(&widget()),
+        Err(StoreError::NotFound)
+    ));
+    git(&world.bare, &["update-ref", MAIN, &tip]);
+
+    let manner = &world.host.manner;
+    manner.held_fetch.store(true, Ordering::SeqCst);
+    let (while_fetched, looked) = std::thread::scope(|scope| {
+        let looked = scope.spawn(|| anew.look().map_err(|why| why.to_string()));
+        let since = std::time::Instant::now();
+        while manner.held.load(Ordering::SeqCst) == 0
+            && since.elapsed() < std::time::Duration::from_secs(60)
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let while_fetched = anew.store.folder(&widget()).map_err(|why| why.to_string());
+        manner.held_fetch.store(false, Ordering::SeqCst);
+        (while_fetched, looked.join().unwrap())
+    });
+    assert_eq!(manner.held.load(Ordering::SeqCst), 1, "the fetch was held");
+    assert_eq!(while_fetched, Err(StoreError::Awaited.to_string()));
+    looked.unwrap();
+    anew.store.folder(&widget()).unwrap();
+}
+
+#[test]
+fn server_host_38_what_a_failed_fetch_says_to_the_log_names_the_cause() {
+    let (world, _) = World::imported();
+    let anew = world.server("anew");
+    world.down(true);
+    let why = anew.look().unwrap_err().to_string();
+    assert!(why.contains("the git host gave no answer"), "{why}");
+}
+
 /// This test binary again, as a server on the folder `data` that looks at the git host: its log can be read.
 fn other_process(world: &World, data: &str) -> std::process::Command {
     let mut command = std::process::Command::new(std::env::current_exe().unwrap());
@@ -1949,4 +2022,21 @@ fn server_host_30_a_pointer_without_its_file_is_not_taken() {
     assert_eq!((world.tip(), server.tip()), (before.clone(), before));
     server.write(&world.note(1)).unwrap();
     assert_eq!(world.notes(), ["1"]);
+}
+
+#[test]
+fn a_whole_repository_is_pushed_to_a_host_that_works_through_it_in_silence() {
+    let (world, server) = World::imported();
+    server.write(&world.note(1)).unwrap();
+    let kept = world.tip();
+    git(&world.bare, &["update-ref", "-d", MAIN]);
+    server.look().unwrap_err();
+    // longer than a host that is asked for something may say nothing
+    let working = Duration::from_secs(23);
+    let (published, ()) = world.while_pushed(
+        || publish(&server.store, &widget()).map(drop),
+        |_| std::thread::sleep(working),
+    );
+    published.unwrap();
+    assert_eq!(world.tip(), kept);
 }

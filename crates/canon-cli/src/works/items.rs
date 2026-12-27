@@ -141,6 +141,8 @@ impl Report for ItemListReport {}
 pub struct Items {
     pub items: Vec<Item>,
     pub sources: Vec<Source>,
+    /// Whether `canon.yaml` names a source `issues`, one that did not read too.
+    names_issues: bool,
 }
 
 /// A source that could not be read.
@@ -159,6 +161,12 @@ fn invalid(place: &str, why: impl std::fmt::Display) -> CliError {
 /// Whether `id` can stand behind the `#` of an item's id.
 fn is_item_name(id: &str) -> bool {
     !id.is_empty() && !id.contains(|c: char| c == '#' || c.is_whitespace() || c.is_control())
+}
+
+/// Whether `id` names an issue or pull request of a git host by its number, `issues#<number>`.
+pub(crate) fn is_issue(id: &str) -> bool {
+    let number = id.strip_prefix("issues#");
+    number.is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Reads `--below`: `<source>#<item>`.
@@ -626,6 +634,11 @@ fn sections_of_brief(
 }
 
 impl Items {
+    /// Whether `canon.yaml` names a source `issues`: an `issues#<number>` is then looked up like any other item.
+    pub(crate) fn has_issue_source(&self) -> bool {
+        self.names_issues
+    }
+
     /// The items of the repository at `repo`.
     ///
     /// # Errors
@@ -670,6 +683,7 @@ impl Items {
             reading.leave_out(SCENARIOS, error, &mut left_out);
         }
         reading.standing();
+        reading.found.names_issues = configured.iter().any(|source| source.id == "issues");
         while let Err((source, error)) = reading.found.check(&left_out) {
             reading.leave_out(&source, error, &mut left_out);
         }
@@ -782,7 +796,8 @@ fn list(args: &ItemListArgs) -> Result<(ItemListReport, PageMeta), CliError> {
     let repo = resolve_repo_root(&args.repo);
     let items = Items::read(&repo)?;
     let states = item_state::states(&repo, &items, &[])?;
-    let Items { items, sources } = items.select(args.source.as_deref(), args.below.as_deref())?;
+    let Items { items, sources, .. } =
+        items.select(args.source.as_deref(), args.below.as_deref())?;
     let items = items
         .into_iter()
         .map(|item| ListedItem {

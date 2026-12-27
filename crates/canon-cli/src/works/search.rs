@@ -69,7 +69,8 @@ fn search(args: &WorkSearchArgs) -> Result<WorkSearchReport, CliError> {
     let mut hits: BTreeMap<i64, Hit> = BTreeMap::new();
     if let Some(given) = &args.item {
         let item = ItemRef::parse(given, &place.here);
-        if !may_be_there(&place, &item)? {
+        // an address is what a work of no repository is about, whether or not the item it names is there
+        if !given.contains("://") && !may_be_there(&place, &item)? {
             return Err(
                 refused("ITEM_NOT_FOUND", format!("there is no item `{given}`"))
                     .field("/item")

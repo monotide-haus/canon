@@ -235,6 +235,9 @@ pub struct WorkReport {
     /// The deliverables that are needed, as `<row>=<actor>`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub deliverables: Vec<String>,
+    /// Of those, the ones opened without saying what there is already. None of a brought-in work.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub search_not_given: Vec<String>,
     /// How the last hold ended, when nobody holds the work.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hold_ended: Option<String>,
@@ -274,7 +277,10 @@ pub struct WorkReport {
     pub record: Option<Vec<WorkEvent>>,
 }
 
-impl Report for WorkReport {}
+impl Report for WorkReport {
+    /// 1.1: `searchNotGiven`.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// The brief of the last hand-over.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -386,6 +392,9 @@ pub struct WorkListed {
     /// The waits that stand and whose time is over.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub overdue: Vec<Wait>,
+    /// The rows somebody delivers of which the opening does not say what there was already, as `<row>=<actor>`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub search_not_given: Vec<String>,
 }
 
 /// The `works list` report.
@@ -398,7 +407,10 @@ pub struct WorkListReport {
     pub kept: Vec<KeptCall>,
 }
 
-impl Report for WorkListReport {}
+impl Report for WorkListReport {
+    /// 1.1: `searchNotGiven` of each work.
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
 
 /// An opening or a draft that this machine keeps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]

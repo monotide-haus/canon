@@ -368,7 +368,7 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
             "keep a token for this server with `canon login --server {server} --token-stdin`, then run the command again"
         ),
         "REPOSITORY_NOT_FOUND" => format!(
-            "check the repository name, `{}`; whoever runs the server adds one with `canon-server import`",
+            "check the repository name, `{}`; whoever runs the server adds one with `canon-server import`, and brings one back that a lost volume took with `canon-server restore`",
             address.repository
         ),
         "ROLE_INVALID" => "set CANON_ROLE to planner, implementer, reviewer or orchestrator, or pass it to this command with `--as <role>`".to_string(),

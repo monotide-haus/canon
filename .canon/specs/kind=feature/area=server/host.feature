@@ -348,3 +348,26 @@ Feature: server host
     When a server starts on that volume
     Then the repository is not there until it is whole
     And after the next look it has every record and every held commit
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:17Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-move-gaps.F1
+  @server.host.37
+  Scenario: An empty volume answers that the records are being fetched until they are there
+    Given a repository whose records live on a git host, and a server that starts on an empty volume
+    When a call comes while the records are still being fetched
+    Then it is answered with a retryable 503, UPSTREAM_UNAVAILABLE, reason RECORDS_FETCHING, and names no import
+    And an import of it is refused, because the git host has its records
+    And once the records are there the same call is answered
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:18Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-68-move-gaps.F1
+  @server.host.38
+  Scenario: A fetch that fails says so, and a name the settings lack stays unknown
+    Given a server whose git host does not answer, on an empty volume
+    When a call comes
+    Then it is answered with a retryable 503, reason RECORDS_FETCH_FAILED, and the server's look at the git host fails with the cause
+    And a name that records.repositories does not have is REPOSITORY_NOT_FOUND

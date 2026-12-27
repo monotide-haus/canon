@@ -308,6 +308,8 @@ const AUDIT: &[Row] = &[
     ("SUBJECT_INVALID", "OPEN_BLOCKER", "close the blocker finding"),
     ("SUBJECT_INVALID", "REVIEW_ROUND_CAP", "escalate to the human and record the next round with --escalation"),
     ("UPSTREAM_UNAVAILABLE", "MOVING_IN", "wait until the server's operator opens the repository, then run the same command again"),
+    ("UPSTREAM_UNAVAILABLE", "RECORDS_FETCHING", "wait until the server has the records, then run the same command again"),
+    ("UPSTREAM_UNAVAILABLE", "RECORDS_FETCH_FAILED", "run the same command again later; the server's log has the cause"),
     ("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_MISSING", "create or commit the artifact file inside the repository and pass its repository-relative path"),
     ("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_PATTERN", "pass an --evidence value of the step's evidence kind"),
     ("WORKFLOW_EVIDENCE_INVALID", "WORKFLOW_EVIDENCE_SCHEMA", "fix the artifact file so it parses as JSON/YAML and populates every key in requiredKeys"),
