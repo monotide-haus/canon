@@ -285,6 +285,9 @@ pub struct WorkListArgs {
     /// Only the works done separately that no other agent has looked at
     #[arg(long)]
     pub unread_separate: bool,
+    /// Only the works opened without saying what there is already for a row somebody delivers
+    #[arg(long)]
+    pub search_not_given: bool,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[command(flatten)]

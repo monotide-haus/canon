@@ -2253,3 +2253,152 @@ fn a_database_another_run_holds_is_unavailable_and_one_that_is_damaged_is_named(
     std::fs::remove_file(&file).unwrap();
     shop.ok("bo", &["works", "claim", &id]);
 }
+
+/// The warning of `works open` that the work has no search record, when the answer has it.
+fn unsearched_warning(answer: &Value) -> Option<String> {
+    let warnings = answer["meta"]["warnings"].as_array()?;
+    let found = warnings
+        .iter()
+        .find(|held| held["code"] == "WORK_SEARCH_NOT_GIVEN")?;
+    Some(found["message"].as_str().unwrap().to_string())
+}
+
+#[test]
+fn works_open_24_a_fix_opened_without_a_search_record_says_so() {
+    let server = Server::of(["acme/records", "acme/shop", "acme/web"].map(String::from));
+    let open = |repository: &str, args: &[&str]| {
+        let call = [&["works", "open"], args, &["--title", "Lantern repair"]].concat();
+        let answer = server.run(repository, "ada", &call);
+        assert_eq!(answer["ok"], true, "{answer:#}");
+        answer
+    };
+    let recorded = ["design#payment", "--closest", "code=src/session.rs"];
+    let there = open("acme/records", &recorded);
+    assert_eq!(unsearched_warning(&there), None, "{there:#}");
+    let other = there["data"]["id"].as_str().unwrap();
+
+    let silent = open("acme/shop", &["design#login"]);
+    let warning = unsearched_warning(&silent).unwrap_or_else(|| panic!("{silent:#}"));
+    for expected in [
+        "`code`",
+        "--closest code=<place>",
+        "--looked code=<place>",
+        "--words code='<words>'",
+        &format!("acme/records:{other}"),
+    ] {
+        assert!(warning.contains(expected), "{expected}: {warning}");
+    }
+
+    // where nothing was found, the places alone say nothing: the words go with them
+    let places = open("acme/shop", &["design#payment", "--looked", "code=src"]);
+    assert!(unsearched_warning(&places).is_some(), "{places:#}");
+    let looked = [
+        "design#login",
+        "--looked",
+        "code=src",
+        "--words",
+        "code=login",
+    ];
+    let nothing = open("acme/web", &looked);
+    assert_eq!(unsearched_warning(&nothing), None, "{nothing:#}");
+
+    // a row with its record beside one without: the warning names the second alone
+    let partly = [
+        "design#shop",
+        "--work-kind",
+        "documentation",
+        "--deliver",
+        "text=ada",
+        "--deliver",
+        "review=none",
+        "--closest",
+        "text=docs/design.md",
+    ];
+    let fix = [
+        "design#lockout",
+        "--deliver",
+        "code=ada",
+        "--deliver",
+        "tests=ada",
+        "--closest",
+        "code=src/session.rs",
+    ];
+    let alone = shop();
+    let answer = alone.answer("ada", &[&["works", "open"], &fix[..]].concat());
+    let warning = unsearched_warning(&answer).unwrap_or_else(|| panic!("{answer:#}"));
+    assert!(
+        warning.contains("`tests`") && !warning.contains("`code`"),
+        "{warning}"
+    );
+    let answer = alone.answer("ada", &[&["works", "open"], &partly[..]].concat());
+    assert_eq!(unsearched_warning(&answer), None, "{answer:#}");
+
+    // a work of another kind is refused as before, and nothing is recorded
+    let larger = [
+        "works",
+        "open",
+        "design#login",
+        "--work-kind",
+        "documentation",
+        "--deliver",
+        "text=ada",
+        "--deliver",
+        "review=none",
+    ];
+    shop().refused("ada", &larger, "WORK_SEARCH_REQUIRED");
+}
+
+#[test]
+fn works_list_02_a_list_picks_the_works_opened_without_a_search_record() {
+    let shop = shop();
+    let silent = shop.opened("ada", &["design#login"]);
+    let recorded = shop.opened("bo", &["design#payment", "--closest", "code=src/session.rs"]);
+    // a record of an earlier canon, which kept what it was given: here nothing
+    shop.record(
+        "earlier",
+        1,
+        &json!({"event": "open", "work_kind": "fix", "title": "Shop", "targets": ["design#shop"],
+            "deliverables": [{"row": "code", "performer": "cy"}, {"row": "review"}]}),
+    );
+
+    let picked = shop.ok("ada", &["works", "list", "--search-not-given"]);
+    let mut rows: Vec<(&str, Value)> = picked["works"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| (row["id"].as_str().unwrap(), row["searchNotGiven"].clone()))
+        .collect();
+    rows.sort_unstable_by_key(|(id, _)| *id != "earlier");
+    assert_eq!(
+        rows,
+        [
+            ("earlier", json!(["code=cy"])),
+            (silent.as_str(), json!(["code=ada"]))
+        ],
+        "{picked:#}"
+    );
+    let text = shop.run("ada", &["works", "list", "--search-not-given"]);
+    assert!(
+        works_shop::said(&text).contains("no search given for: code=ada"),
+        "{}",
+        works_shop::said(&text)
+    );
+
+    let shown = shop.ok("ada", &["works", "get", &silent]);
+    assert_eq!(shown["searchNotGiven"], json!(["code=ada"]), "{shown:#}");
+    let shown = shop.ok("ada", &["works", "get", &recorded]);
+    assert_eq!(shown["searchNotGiven"], Value::Null, "{shown:#}");
+
+    // a private work is counted for whoever may read it, and for nobody else
+    let mut server = Server::of(["acme/shop"].map(String::from));
+    server.private = true;
+    let open = ["works", "open", "design#login", "--private"];
+    let opened = server.run("acme/shop", "ada", &open);
+    assert_eq!(opened["ok"], true, "{opened:#}");
+    let picked = ["works", "list", "--search-not-given"];
+    let seen = server.run("acme/shop", "ada", &picked);
+    assert_eq!(seen["data"]["works"][0]["id"], opened["data"]["id"]);
+    server.read_only = Some("acme/shop");
+    let unseen = server.run("acme/shop", "bo", &picked);
+    assert_eq!(unseen["data"]["works"], json!([]), "{unseen:#}");
+}

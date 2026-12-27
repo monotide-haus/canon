@@ -19,6 +19,7 @@ use super::compare::{
     compare, forget_opening, note_opening, works_with, Asked, Comparison, ItemRef, Overlap,
 };
 use super::db::one_moment;
+use super::event::without_search;
 use super::find::{self, Found};
 use super::place::{db_error, writer, Place};
 use super::record::{self, Ids, Recorder};
@@ -868,6 +869,14 @@ pub(crate) fn open(
     };
     let trial = trials(args)?;
 
+    // a description of a brought-in work is asked for none
+    let unsearched: Vec<Deliverable> = match there {
+        Some(_) => Vec::new(),
+        None => without_search(&deliverables, &search)
+            .map(|(row, _)| row)
+            .collect(),
+    };
+
     let asked = Asked {
         targets: targets.iter().map(|named| named.item.clone()).collect(),
         list: list.iter().map(target::rows(&place, whose)).collect(),
@@ -1003,6 +1012,7 @@ pub(crate) fn open(
     drop(moment);
     if repeat {
         place.answered()?;
+        warn_unsearched(&unsearched, report.same_words.as_ref());
         return Ok((report, false));
     }
     record::require_writable(&place, id.as_str(), args.private)?;
@@ -1069,7 +1079,33 @@ pub(crate) fn open(
         let _ = forget_opening(place.db.conn(), &place.here, id.as_str());
         return Err(error);
     }
+    warn_unsearched(&unsearched, report.same_words.as_ref());
     Ok((report, true))
+}
+
+/// Says of which rows an opening has no search record, and how an opening says it.
+fn warn_unsearched(rows: &[Deliverable], same_words: Option<&SameWords>) {
+    let Some(first) = rows.first() else {
+        return;
+    };
+    let row = first.as_str();
+    let mut message = format!(
+        "the work is opened without saying what there is already for {}; an open work takes no search record. When you open a work, say it with `--closest {row}=<place>` for the closest thing there is, or `--looked {row}=<place>` with `--words {row}='<words>'` where you found nothing",
+        names(rows)
+    );
+    if let Some(same) = same_words {
+        let works: Vec<String> = same
+            .works
+            .iter()
+            .map(|work| match &work.repository {
+                Some(repository) => format!("{repository}:{}", work.id),
+                None => work.id.clone(),
+            })
+            .collect();
+        message.push_str(". Works with the same words: ");
+        message.push_str(&works.join(", "));
+    }
+    crate::json_out::warn_at("WORK_SEARCH_NOT_GIVEN", Some("/closest"), message);
 }
 
 /// Notes the opening for the runs that cannot see its record yet, when nothing about the same thing came in between.
