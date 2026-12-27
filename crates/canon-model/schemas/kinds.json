@@ -79,7 +79,7 @@
         "path": "crates/canon-model/schemas/work_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:c6926bdaca3cfba3f4d238bae553ab76cb69f28e998b23ddc042bf8e66b27fb3",
+      "schema_digest": "sha256:fd2d64326d8895ca3077fd1fe51444f98a3b97a1e8b21aa319cf49033aba68a4",
       "decision": "change:canon-0-67-directives"
     },
     {
@@ -93,7 +93,7 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:2ec0a33b94b0ac75febc2ff798cecc4e8f813ceff41156222fe4ac24bd52d077",
+      "schema_digest": "sha256:8f468400f0fe15d0476af97bf11b0273e94271526f6b683e4379c6f581c30c8a",
       "decision": "change:canon-0-67-directives"
     },
     {
@@ -191,7 +191,7 @@
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:dcdf31ba99ef887e56cad152f60ec03cbcceaedd82852d850d3dba7d03fe0df1",
+      "schema_digest": "sha256:95d1f0b184ee3eb4ded60228e450fb4921c64dae7c5c41223af9f7b69abd3e85",
       "decision": "change:canon-0-67-directives"
     },
     {
