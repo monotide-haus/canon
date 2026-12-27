@@ -392,6 +392,7 @@ fn gate_fix_look_01_new_evidence_alone_does_not_ship_a_fix_nobody_else_read() {
     assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
     let error = &json_of(&refused)["error"];
     assert_eq!(error["reason"], "OPEN_BLOCKER", "{error}");
+    assert!(error["message"].as_str().unwrap().contains(&fix), "{error}");
     let hint = error["hint"]["text"].as_str().unwrap();
     assert!(
         hint.contains("canon reviews scenario shop.cart.01") && !hint.contains("canon evidence"),
@@ -669,6 +670,14 @@ fn gate_fix_look_13_a_person_ships_over_the_missing_look() {
         ],
     );
     assert_settled(repo, "the waiver covers it");
+    let gate = json_of(&run(repo, &["gate", "check", "--json"]));
+    let waived = gate["data"]["advisories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|advisory| advisory["kind"] == "review_waivers")
+        .unwrap_or_else(|| panic!("no waiver is listed: {gate}"));
+    assert!(waived.to_string().contains("a#1.1"), "{waived}");
     let subject = records(repo, "subject")
         .into_iter()
         .map(|(_, body)| body)

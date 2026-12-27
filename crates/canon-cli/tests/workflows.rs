@@ -5384,6 +5384,7 @@ fn context_status_90_an_unverified_step_is_named_after_a_write_too() {
     let said = text(&write);
     assert!(write.status.success(), "{said}");
     assert!(said.contains(&format!("next: {verify}")), "{said}");
+    assert!(!said.contains(SHIP), "{said}");
 }
 
 #[test]
@@ -5419,7 +5420,7 @@ fn context_status_94_an_approval_that_cannot_be_read_is_not_asked_for_again() {
     }
     let status = status_text(r);
     assert!(
-        status.contains("human: give this user read permission"),
+        status.contains("human: give this user read permission on .canon/policy.approval.json"),
         "{status}"
     );
     assert!(!status.contains("human: canon policy approve"), "{status}");

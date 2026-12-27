@@ -332,7 +332,11 @@ fn atip_memory_07_words_added_at_the_commit_get_the_finished_call() {
     );
     let finished = [added.as_slice(), &["--plan-digest", &digest]].concat();
     ok(dir.path(), "a", &finished);
-    let (code, _, body) = refused(dir.path(), "a", &[&RETIRE[..], &["--commit"]].concat());
+    let (code, field, body) = refused(dir.path(), "a", &[&RETIRE[..], &["--commit"]].concat());
+    assert_eq!(
+        field, "/planDigest",
+        "a note left over asks for the words alone: {body}"
+    );
     assert_eq!(code, "INPUT_INVALID", "{body}");
     assert!(
         body["meta"]["next"][0]["arguments"]

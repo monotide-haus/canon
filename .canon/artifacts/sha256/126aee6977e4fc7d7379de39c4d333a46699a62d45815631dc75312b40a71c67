@@ -1,0 +1,1 @@
+Read the scenario text, the named test and, where it leaves a doubt, the code; cases passed in run 52093091884 of the Test workflow; no test run by the reviewer. Limit: the empty effects of the second preview is not asserted here; it follows from a stale-file count of 0 in a store with no blob, as the effects are built from those two.

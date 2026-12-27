@@ -1,0 +1,45 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-068b",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-068-b/server.txt",
+      "sha256": "848f6519a309b1fc43897726ddd792dd4a4791266f6a8381d1cf4325421c2406"
+    }
+  ],
+  "at": "2026-12-27T12:25:25.388195729Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "08124f39652b04edfcfc8219c170b8ebf31af44a",
+  "digest": "sha256:56e378d837487f738937de3bf58af5c6ca98342477119ec77fdfbcd7f3299f02",
+  "kind": "review",
+  "pin": "0b6e75305c2b00dc120301945bf4d2f32d939322",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server_host_37_an_empty_volume_answers_that_the_records_are_being_fetched_until_they_are_there",
+          "junit:server_host_37_an_import_onto_an_empty_volume_is_refused_while_the_host_has_the_records",
+          "junit:server_host_37_records_that_come_back_to_the_host_are_awaited_while_they_are_fetched"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "76c16794e3c2d1c5ce1c4918eb125e889527e9cb643713f4329d9373a510996c",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "0b6e75305c2b00dc120301945bf4d2f32d939322"
+  },
+  "review_id": "01MAVQCZ4C626K1QHXDN3875YG",
+  "reviewer": "scenario-reviewer-068b",
+  "reviewer_harness": "omp",
+  "scenario_id": "server.host.37",
+  "schema": 3,
+  "worktree_dirty": false
+}

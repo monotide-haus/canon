@@ -1,0 +1,45 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-068b",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-068-b/host38.txt",
+      "sha256": "3702c8b0b2c606a41bb68f4b845c4d2487434836b36a43e47822c3606c79cb62"
+    }
+  ],
+  "at": "2026-12-27T12:25:28.173414523Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "08124f39652b04edfcfc8219c170b8ebf31af44a",
+  "digest": "sha256:9cae44c675c2ea5b65cb712be1a4dd2b71d11c45bf0ada280f83047688c4b831",
+  "kind": "review",
+  "pin": "0b6e75305c2b00dc120301945bf4d2f32d939322",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server_host_38_a_fetch_that_fails_says_so_and_a_name_the_settings_lack_stays_unknown",
+          "junit:server_host_38_a_named_repository_the_host_has_nothing_of_is_unknown_and_imported_as_before",
+          "junit:server_host_38_what_a_failed_fetch_says_to_the_log_names_the_cause"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "46bddf916c47445dd9dc0024733f20b4897cb470b147496584b2f04eb393b837",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "0b6e75305c2b00dc120301945bf4d2f32d939322"
+  },
+  "review_id": "01MAVQD1VDSSZGRVCK06YYY1QD",
+  "reviewer": "scenario-reviewer-068b",
+  "reviewer_harness": "omp",
+  "scenario_id": "server.host.38",
+  "schema": 3,
+  "worktree_dirty": false
+}

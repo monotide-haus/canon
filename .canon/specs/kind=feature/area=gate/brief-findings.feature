@@ -164,7 +164,7 @@ Feature: gate brief-findings
     And an independent round 2 approve settled it
     When the author record holds a merge conflict marker or bytes that are not text, or the approving review or the brief cannot be read
     Then the blocker is reported again each time, and settles once the file is restored
-    And with a corrupt author record, new evidence for both scenarios still settles it
+    And with a corrupt author record, new evidence for both scenarios and a look at the fix still settle it
 
   # canon: {"schema":1,"at":"2026-12-23T00:09:21Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:gate-trust-spine
