@@ -699,6 +699,54 @@ fn a_check_of_a_pull_request_builds_the_code_tree_once() {
     assert_eq!(built, 1, "{calls:?}");
 }
 
+/// What this process has read of the files that lie in `.canon` itself: records lie in folders under it.
+fn reads_of_settings(repo: &Path) -> u64 {
+    let canon = repo.join(".canon");
+    let in_folders: u64 = std::fs::read_dir(&canon)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir())
+        .map(|folder| reads_under(&folder).files)
+        .sum();
+    reads_under(&canon).files - in_folders
+}
+
+/// A check that lays stale scenarios over the index reads the policy no more for six than for two.
+#[test]
+fn a_check_reads_the_policy_once_for_every_stale_scenario() {
+    let reads = |scenarios: usize| {
+        let dir = repo();
+        let r = dir.path();
+        canon(
+            r,
+            &["features", "create", "--id", "shop.cart", "--title", "cart"],
+        );
+        for number in 1..=scenarios {
+            let id = format!("shop.cart.{number:02}");
+            canon(
+                r,
+                &[
+                    "scenarios",
+                    "create",
+                    "--id",
+                    &id,
+                    "--title",
+                    &id,
+                    "--subject",
+                    "shop",
+                    "--case",
+                    "happy",
+                ],
+            );
+        }
+        let before = reads_of_settings(r);
+        let line = ["canon", "gate", "check", "--repo", r.to_str().unwrap()];
+        let _exit = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
+        reads_of_settings(r) - before
+    };
+    assert_eq!(reads(6), reads(2));
+}
+
 #[cfg(unix)]
 #[test]
 fn a_warm_read_of_one_change_builds_no_tree() {

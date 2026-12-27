@@ -33,6 +33,7 @@
 //! foreign-namespace overlay record), never a core sync-populated
 //! field.
 
+use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
@@ -1264,6 +1265,8 @@ fn plan_one_root<'f>(
     // never abort it (see `RootSyncOutcome::tag_diagnostics`).
     let mut tag_diagnostics = Vec::new();
     let enums = VocabEnums::lazy(repo);
+    // one policy for one plan, read when the first record needs it
+    let authority = LazyCell::new(|| crate::authority::for_policy(repo));
     for candidate in scanned
         .iter()
         .filter(|candidate| only.is_none_or(|only| only.contains(&candidate.path)))
@@ -1342,10 +1345,9 @@ fn plan_one_root<'f>(
         if unchanged {
             continue;
         }
-        let authority = crate::authority::for_policy(repo);
         let mut record = Scenario::new(
             Envelope::current(RecordKind::Scenario, Utc::now(), actor.clone())
-                .with_authority(authority),
+                .with_authority(String::clone(&authority)),
             spec_root.id.clone(),
             candidate.scenario_id.clone(),
             candidate.title.clone(),
@@ -1369,7 +1371,7 @@ fn plan_one_root<'f>(
     for gone in removed_from_corpus(&folded, &spec_root.id, project_corpus) {
         let mut tombstone = gone.clone();
         tombstone.envelope = Envelope::current(RecordKind::Scenario, Utc::now(), actor.clone())
-            .with_authority(crate::authority::for_policy(repo));
+            .with_authority(String::clone(&authority));
         tombstone.removed = true;
         records.push(tombstone);
         removed += 1;

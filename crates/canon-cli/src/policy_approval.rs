@@ -142,7 +142,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
 
 /// Read the policy and its approval under an already-resolved repo root.
 pub fn approval_state(repo: &Path) -> ApprovalState {
-    let Ok(policy) = canon_store::eio::read(repo.join(paths::POLICY_FILE)) else {
+    let Ok(policy) = canon_store::git_tier::read_counted(&repo.join(paths::POLICY_FILE)) else {
         return ApprovalState::NoPolicy;
     };
     let text = match canon_store::eio::read_to_string(repo.join(paths::POLICY_APPROVAL_FILE)) {

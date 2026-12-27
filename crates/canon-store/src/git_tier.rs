@@ -417,8 +417,11 @@ pub fn reads_under(root: &Path) -> Reads {
         })
 }
 
-/// The bytes of one record file, counted.
-fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
+/// The bytes of one record file, or of a file that says how records are judged, counted.
+///
+/// # Errors
+/// What reading the file fails with.
+pub fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
     let bytes = crate::eio::read(absolute)?;
     count_read(absolute, &bytes);
     Ok(bytes)
