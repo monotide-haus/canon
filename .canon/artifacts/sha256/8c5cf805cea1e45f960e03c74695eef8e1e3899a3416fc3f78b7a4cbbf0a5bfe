@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="server-release" tests="1"><testcase classname="server-release" name="server_workload_10_the_chart_mounts_the_platforms_files_only_when_the_settings_name_them" /></testsuite>

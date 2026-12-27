@@ -1,0 +1,44 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-068b",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-068-b/server.txt",
+      "sha256": "848f6519a309b1fc43897726ddd792dd4a4791266f6a8381d1cf4325421c2406"
+    }
+  ],
+  "at": "2026-12-27T12:25:25.388195729Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "08124f39652b04edfcfc8219c170b8ebf31af44a",
+  "digest": "sha256:804610eb2eb411cd9ac52df2a42ec8565a4a22b45ef02ce4d255a91e15edc804",
+  "kind": "review",
+  "pin": "0b6e75305c2b00dc120301945bf4d2f32d939322",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server_store_36_an_import_keeps_a_doubled_record_under_another_name_once_and_names_one_that_differs",
+          "junit:server_store_36_an_import_stops_at_a_renamed_evidence_file_and_says_how_to_put_it_right"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "53191985b0763d6b36d385df2748f9d6318bf36a93c49174d8839df51590e15f",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "0b6e75305c2b00dc120301945bf4d2f32d939322"
+  },
+  "review_id": "01MAVQCZ4C626K1QHXDN3875YG",
+  "reviewer": "scenario-reviewer-068b",
+  "reviewer_harness": "omp",
+  "scenario_id": "server.store.36",
+  "schema": 3,
+  "worktree_dirty": false
+}

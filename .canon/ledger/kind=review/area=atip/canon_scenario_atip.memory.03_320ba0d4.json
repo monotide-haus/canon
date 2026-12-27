@@ -1,0 +1,46 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-068b",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-068-b/atip.txt",
+      "sha256": "da649fe08350b96739e03c1e5deed999a94b3458d5e9b8b7df9663ed675e96f7"
+    }
+  ],
+  "at": "2026-12-27T12:25:18.402852611Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "08124f39652b04edfcfc8219c170b8ebf31af44a",
+  "digest": "sha256:6de63ed1a46f9d2fd71f224bf8021ab936f0a3133df2f5fb33a55a3480436ff7",
+  "kind": "review",
+  "pin": "0b6e75305c2b00dc120301945bf4d2f32d939322",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_memory_03_an_empty_digest_migrates_nothing",
+          "junit:atip_memory_03_an_empty_digest_prunes_nothing",
+          "junit:atip_memory_03_an_empty_digest_settles_nothing",
+          "junit:atip_memory_03_commit_alone_carries_out_the_shown_plan"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "258d3ff96e6795b25ccd6300534bfb4a80f46e7c52939b8dfe6b5095abdd2364",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "0b6e75305c2b00dc120301945bf4d2f32d939322"
+  },
+  "review_id": "01MAVQCRA21N9H2GECST25R1MA",
+  "reviewer": "scenario-reviewer-068b",
+  "reviewer_harness": "omp",
+  "scenario_id": "atip.memory.03",
+  "schema": 3,
+  "worktree_dirty": false
+}
