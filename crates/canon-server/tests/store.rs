@@ -2201,7 +2201,12 @@ fn server_store_35_a_profile_that_does_not_pass_the_check_is_refused_and_taken_b
         let input = json!({"id": "probe", "domain": "nosuchteam", "title": "Probe"});
         let env = [("CANON_SERVED", "1")];
         let (_, answer) = canon(&folder, &env, "subjects.create", "planner", "plan", &input);
-        assert!(!answer.to_string().contains("only-elsewhere"), "{dir}: {answer}");
-        drop(fs::remove_dir_all(folder.join(".canon/ledger/kind=subject")));
+        assert!(
+            !answer.to_string().contains("only-elsewhere"),
+            "{dir}: {answer}"
+        );
+        drop(fs::remove_dir_all(
+            folder.join(".canon/ledger/kind=subject"),
+        ));
     }
 }

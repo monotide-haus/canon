@@ -395,7 +395,11 @@ mod tests {
     #[test]
     fn an_export_that_leaves_the_plugin_folder_is_refused_and_not_read() {
         let tmp = tempfile::TempDir::new().unwrap();
-        write(tmp.path(), "outside.yaml", "enums:\n  domain:\n    - told\n");
+        write(
+            tmp.path(),
+            "outside.yaml",
+            "enums:\n  domain:\n    - told\n",
+        );
         let plugin = tmp.path().join("plugin");
         let manifest = |export: &str| {
             format!("id: a.b\nversion: \"0.1.0\"\nkind: project\nexports:\n  {export}\n")
