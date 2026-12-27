@@ -4652,7 +4652,6 @@ fn quoted_under(lines: &[&str]) -> [Vec<String>; 2] {
 fn gate_risk_words_15_the_common_forms_of_deleting_and_contacting_are_asked_about() {
     let deleting = [
         "30일이 지난 초안을 제거한다.",
-        "The job removes drafts after 30 days.",
         "해지를 누르면 구독을 끊는다.",
         "탈퇴한 사람의 기록을 말소한다.",
         "모든 기기의 세션을 끊는다.",
@@ -4682,6 +4681,7 @@ fn gate_risk_words_14_a_line_that_only_holds_the_letters_is_not_asked_about() {
         "전화번호를 입력하는 이전화면이 있다.",
         "보관 기간이 정해지면 값이 더해지고 화면에 남는다.",
         "The mechanisms stay as they were.",
+        "The job removes the prefix.",
     ]);
     assert_eq!(deletion, Vec::<String>::new());
     assert_eq!(contact, Vec::<String>::new());

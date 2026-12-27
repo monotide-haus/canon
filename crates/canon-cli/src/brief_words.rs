@@ -33,8 +33,7 @@ pub const TOUCHES_MISSING_RULE: &str = "brief.touches-missing";
 pub const WHOLE_BRIEF: &str = "brief";
 
 // Each kind's forms (0.69, #434): one is listed when the lines it finds in this repository's briefs are mostly worth asking
-// about, or when it is seldom in ordinary text; `removes` is the exception, the form of the issue's own English line. So a
-// verb is listed where its noun or its bare stem finds other talk.
+// about, or when it is seldom in ordinary text. So a verb is listed where its noun or its bare stem finds other talk.
 const DELETION: &[&str] = &[
     "delet",
     "destroy",
@@ -49,8 +48,7 @@ const DELETION: &[&str] = &[
     "drop column",
     "truncate table",
     "logout",
-    // The one form of `remove` kept: most lines with `remove`, `removing` or `removed` delete nothing.
-    "removes",
+    // No form of `remove`: most lines with one delete nothing.
     "삭제",
     "파기",
     "폐기",
