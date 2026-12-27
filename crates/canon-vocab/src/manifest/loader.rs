@@ -366,4 +366,40 @@ mod tests {
         assert!(reg.by_id.is_empty());
         assert!(errs.is_empty());
     }
+
+    #[test]
+    fn an_export_that_leaves_the_plugin_folder_is_refused_and_not_read() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        write(tmp.path(), "outside.yaml", "enums:\n  domain:\n    - told\n");
+        let plugin = tmp.path().join("plugin");
+        let manifest = |export: &str| {
+            format!("id: a.b\nversion: \"0.1.0\"\nkind: project\nexports:\n  {export}\n")
+        };
+        write(&plugin, "kept/keep", "");
+        std::os::unix::fs::symlink("../outside.yaml", plugin.join("linked.yaml")).unwrap();
+        std::fs::create_dir_all(plugin.join("within")).unwrap();
+        std::os::unix::fs::symlink("../../outside.yaml", plugin.join("within/linked.yaml"))
+            .unwrap();
+        let absolute = tmp.path().join("outside.yaml").display().to_string();
+        for export in [
+            "enums: ../outside.yaml".to_string(),
+            format!("enums: {absolute}"),
+            "enums: kept/../../outside.yaml".to_string(),
+            "enums: linked.yaml".to_string(),
+            // a link among the files of a folder
+            "enums: within".to_string(),
+        ] {
+            write(&plugin, "plugin.yaml", &manifest(&export));
+            let errs = load_plugin_dir(&plugin).unwrap_err();
+            assert_eq!(errs.len(), 1, "{export}: {errs:?}");
+            assert_eq!(errs[0].code(), "E-PLUGIN-EXPORT-OUTSIDE", "{export}");
+        }
+        write(&plugin, "enums.yaml", "enums:\n  domain:\n    - auth\n");
+        std::os::unix::fs::symlink("enums.yaml", plugin.join("again.yaml")).unwrap();
+        for export in ["enums: ./enums.yaml", "enums: again.yaml"] {
+            write(&plugin, "plugin.yaml", &manifest(export));
+            let loaded = load_plugin_dir(&plugin).unwrap();
+            assert_eq!(loaded.enums["domain"], ["auth"], "{export}");
+        }
+    }
 }
