@@ -24,7 +24,7 @@ Every violation carries one of these stable, grep-able strings:
 | `uncovered-cell` | Either a policy-required evidence cell (role × artifact) with no matching record, or — with `spec_coverage` enabled — a spec scenario that is unimplemented or mismatched, or a feature surface missing a `require_cases` case. The detail string distinguishes them. Coverage means "a test exists", not "a test passed": even a `Divergent` verdict satisfies the role-cell form. At `verifying → shipped`, a `Divergent` latest verdict is `uncovered-cell` unless a reviewer accepted it (see Accepted divergence below), and a chore's approval, like a blocker closed `fixed`, needs every evidenced scenario evidenced again afterwards (see Re-verification below). |
 | `unreviewed-promotion` | An artifact tagged `reviewed` has no matching ledger review record — or, with `spec_coverage.require_review` set, an in-scope scenario has no qualifying `Review`: none at all, only self-reviews, only stale reviews (the spec or evidence it pinned changed since), or only `indeterminate`/`unavailable` ones. Also, subject `policy`: the policy changed since its approval or its approval is unreadable (fails closed; see `canon-policy`). See `canon-review`. |
 | `trust-below-required` | Achieved trust level is below `policy.yaml`'s `trust_required` for its class — RELEASE-scoped only (`canon gate check --release`); never fires on an ordinary run. |
-| `stale-evidence` | A passing record degraded to stale: a path that changed since its `evidence_sha` matches its declared surface (`--surface-ref`, a path pattern read from the repository root; the detail names the declarations and paths that matched), or HEAD moved past `staleness.max_commits_behind` (both only while `staleness.mode` is `require`, the default; under `warn` they are the `stale_evidence` advisory, under `off` they are not checked: see `canon-policy`). Only degrades an already-green record. Also, in every mode: a file bound to a latest evidence record whose bytes are gone — no intact blob in `.canon/artifacts/sha256/` and no working-tree copy with the recorded digest — or a file bound to an in-effect review with no intact blob (see Bound evidence stays provable below). |
+| `stale-evidence` | A passing record degraded to stale: a path that changed since its `evidence_sha` matches its declared surface (`--surface-ref`, a path pattern read from the repository root; the detail names the declarations and paths that matched), or HEAD moved past `staleness.max_commits_behind` (both only while `staleness.mode` is `require`, the default; under `warn` they are the `stale_evidence` advisory, under `off` they are not checked: see `canon-policy`). Only degrades an already-green record. Also, in every mode: a file bound to a latest evidence record whose bytes are gone — no intact blob in `.canon/artifacts/sha256/` and no working-tree copy with the recorded digest — or a file bound to an in-effect review with no intact blob (see Bound evidence stays provable below). Also, in every mode (0.68, `reason` `steps_changed`): the newest verification evidence of a scenario is of other steps than the scenario has now (see "Evidence of other steps"). |
 | `malformed-evidence` | A candidate record doesn't parse, is misfiled, or carries an unparseable interim tag. Malformed evidence is no evidence. |
 | `flagged` | The human-only `flagged` overlay is set — never green regardless of passing evidence. |
 | `unevidenced-flip` | `canon tasks done <n> --parent <change>` was asked to flip a checkbox with no matching, non-`Divergent` evidence record. |
@@ -914,6 +914,23 @@ working-tree file still matches its digest is copied in, and everything
 else is listed as not stored, with both digests. It exits `0` whenever it
 ran (the gate decides whether an unstored file matters), `2` when the
 ledger cannot be read or a write fails.
+
+## Evidence of other steps (0.68)
+
+An evidence record holds a digest of the steps its scenario had: the inherited
+`Background`, the scenario's `Given`/`When`/`Then` lines, their tables and doc
+strings, and `Examples` rows. The title, the description, the tags, comments and
+layout are no part of it. With `--rev <commit>` it is the text of that commit.
+
+When the newest verification evidence of a scenario holds another digest than
+the text has now, the evidence is `stale-evidence` with `reason`
+`steps_changed`: `canon gate check` fails on it, the ship guard refuses, and
+`canon status` names the `evidence add` to run. `staleness.mode` does not switch
+it off (this is not about commits), and `--override-reason` does not waive it.
+Test the steps as they are now and record that; a review stays current when the
+verdict and the checks are the same. Setting the text back also makes the old
+evidence hold. A record without the digest (written before 0.68, or by an older
+canon) is not judged.
 
 ## The test behind a record (0.66)
 

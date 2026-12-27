@@ -37,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 3");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 4");
 
 /// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
 const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;

@@ -734,8 +734,8 @@ the gate does with that check:
 
 Under `off`, `canon status` asks git nothing for staleness either and prints no `STALENESS_UNRESOLVABLE`;
 `max_commits_behind` and `surface_scoped` may stay in the file and are ignored. The mode does not change the
-`stale-evidence` that is not about commits (a bound file whose bytes are gone, `spec_coverage.require_ci_run`'s
-`other_code_tree`), and it does not change the risk-tier check: with `risk_tiers` declared, an approval older than
+`stale-evidence` that is not about commits (a bound file whose bytes are gone, evidence of other steps than its
+scenario has now, `spec_coverage.require_ci_run`'s `other_code_tree`), and it does not change the risk-tier check: with `risk_tiers` declared, an approval older than
 a commit that changed its paths does not count in any mode, and that check still reads git.
 
 A `mode` other than `off`, `warn` or `require`, or an unknown key under `staleness:` (`enabled`, say), is an

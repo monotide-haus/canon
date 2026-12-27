@@ -6,11 +6,21 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 A fix is read once by somebody who did not write it before its blocker ships, and only a reviewer dismisses a finding (`canon-0-68-seen-before-shipping`, #438, #440).
 
+Evidence knows the text it was recorded for: a scenario whose steps changed has to be tested again before it ships (`canon-0-68-seen-before-shipping`, #439).
+
 ### Before you upgrade
 
 - **Upgrade every checkout and every CI before the first `fixed` close with 0.68.** An older canon reads the new records and asks for no look at the fix, so an older CI passes what 0.68 refuses. One that closes a finding again drops the mark, and the finding is then judged by the old rule.
 - A script that closes a finding as `rejected` or `deferred` without a role is refused with `FINDING_ROLE_DENIED` (exit 2). The reviewer runs it with `--as reviewer`; so does a person.
 - `canon findings close` records the session of the harness it runs under when neither `--session` nor `CANON_SESSION` is given.
+- **Upgrade every checkout and every CI first.** An older canon records evidence without the new digest, which is not judged, and ignores the digest on a record it reads, so it passes what 0.68 refuses.
+- Records written before 0.68 have no digest and are judged as before. No scenario turns red by upgrading.
+- The first read after the upgrade rewrites the scenario index, which is not committed, to hold the digest of each scenario's steps.
+
+### Added
+
+- The warning `REVIEW_FIX_ABSENT`: the commit a review names does not contain the fix it is the look at. The review is recorded and counts.
+- `first_fixed` in a finding's record: when it was first closed `fixed`, and by whom.
 
 ### Changed
 
@@ -19,11 +29,9 @@ A fix is read once by somebody who did not write it before its blocker ships, an
 - Blockers closed before 0.68 are judged as before. There is no new setting: the look is asked where `require_review` and `block_on_findings` are on, `distinct_actor: false` compares nobody, and `--override-reason` waives it.
 - **`rejected` and `deferred` need the reviewer's role** (#440): a call that declares none is refused like one that declares another. Even as reviewer, the session that recorded the evidence cannot dismiss a blocker that another session raised (reason `SELF_REVIEW`); its own findings, and those below `blocker`, it can. `fixed` needs no role, as before.
 - The same review at the same commit is written again, no longer `unchanged`, when a blocker it is about was closed `fixed` in between.
-
-### Added
-
-- The warning `REVIEW_FIX_ABSENT`: the commit a review names does not contain the fix it is the look at. The review is recorded and counts.
-- `first_fixed` in a finding's record: when it was first closed `fixed`, and by whom.
+- An evidence record holds `steps_digest`, a digest of the steps of its scenario: the inherited `Background`, `Given`, `When`, `Then`, tables, doc strings and `Examples`. The title, description, tags, comments and layout are no part of it. With `--rev <commit>` it is taken from the text at that commit.
+- The newest verification evidence of a scenario with another digest than the text has now is `stale-evidence`, `reason` `steps_changed`: `canon gate check` fails on it, `subjects move --to shipped` refuses it and `--override-reason` does not waive it, and `canon status` names the `evidence add` to run. `staleness.mode` does not switch it off. Setting the text back makes it hold again.
+- `canon reviews scenario` on such a scenario records the review and warns with `EVIDENCE_STALE` that the evidence is older than the text.
 
 ## 0.67.0 (2026-12-29)
 

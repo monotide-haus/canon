@@ -2627,6 +2627,24 @@ fn subject_steps(
                 ),
             });
         }
+        // The evidence gate check calls stale because the steps changed (0.68).
+        let other: Vec<&Scenario> = counted
+            .iter()
+            .copied()
+            .filter(|s| canon_gate::freshness::evidence_of_other_steps(ctx, s).is_some())
+            .collect();
+        if let Some(first) = other.first() {
+            next.push(NextStep {
+                actor: StepActor::Agent,
+                role: Some(Role::Implementer),
+                command: format!(
+                    "canon evidence add --scenario {} --project {} --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\"",
+                    first.scenario_id.as_str(),
+                    first.project_id.as_str()
+                ),
+                why: format!("{id}: {} scenario(s) have other steps than their newest evidence is of (first: {}); test the steps they have now and record that", other.len(), first.scenario_id.as_str()),
+            });
+        }
         // A fixed blocker or an approved chore asks for the whole suite
         // again (0.22 D2); the re-review follows the new evidence.
         if let Some(gap) = summary.reverify.first() {

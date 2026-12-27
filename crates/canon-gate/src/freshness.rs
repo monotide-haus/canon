@@ -11,6 +11,10 @@
 //!   chore trigger in `canon-cli`) waits for evidence newer than a moment
 //!   ([`scenarios_without_evidence_after`]).
 //!
+//! Evidence itself is pinned to the text it is of (0.68): a record holds the digest of the steps its scenario had,
+//! and [`text_violations`] calls the newest one stale once the steps are others. The gate, the ship guard, `status`,
+//! `subjects get` and the items built by scenarios all read that one rule.
+//!
 //! # What evidence says
 //! Not which record it is. Evidence is pinned by its **verdict** and the
 //! **identity of its checks** ([`CheckPin`]): for a record bound to a test
@@ -34,10 +38,12 @@ use std::collections::BTreeSet;
 use canon_model::{
     CheckPin, EvidenceRecord, PinnedSpec, ReviewPins, Scenario, SpecDigest, SubjectId,
 };
+use chrono::SecondsFormat;
 use chrono::{DateTime, Utc};
 
 use crate::context::GateContext;
 use crate::derived::latest_of;
+use crate::failure_class::{FailureClass, Violation};
 use crate::spec_coverage::subject_scenarios;
 
 /// Every evidence record for the scenario's id whose `project_id`
@@ -67,6 +73,53 @@ fn scenario_evidence_at(ctx: &GateContext, scenario: &Scenario) -> Vec<usize> {
             .is_none_or(|p| *p == scenario.project_id)
     })
     .collect()
+}
+
+/// The `reason` of the `stale-evidence` violation of [`text_violations`].
+pub const STEPS_CHANGED: &str = "steps_changed";
+
+/// The newest verification evidence of `scenario`, when it was recorded for other steps than the scenario has now
+/// ([`EvidenceRecord::steps_digest`]). A record with no digest (written before 0.68) is not judged, nor is a scenario a
+/// person retired or superseded.
+pub fn evidence_of_other_steps<'a>(
+    ctx: &'a GateContext,
+    scenario: &Scenario,
+) -> Option<&'a EvidenceRecord> {
+    let now = scenario.steps_digest.as_ref()?;
+    let verifications = scenario_evidence_at(ctx, scenario)
+        .into_iter()
+        .filter(|&i| ctx.evidence[i].verification_verdict().is_some());
+    let newest = latest_of(&ctx.evidence_index().stamps, verifications, |_| ());
+    let record = &ctx.evidence[*newest.first()?];
+    let held = record.steps_digest.as_ref()?;
+    (held != now && !ctx.is_scenario_closed(&scenario.project_id, &scenario.scenario_id))
+        .then_some(record)
+}
+
+/// One `stale-evidence` violation, reason [`STEPS_CHANGED`], for each of `scenarios` whose newest evidence is of other
+/// steps ([`evidence_of_other_steps`]); `prefix` leads each detail. A missing step of a true record, so advisory mode
+/// only tells of it. No setting of `staleness:` turns it off: this is not about commits.
+pub fn text_violations<'a>(
+    ctx: &GateContext,
+    scenarios: impl IntoIterator<Item = &'a Scenario>,
+    prefix: &str,
+) -> Vec<Violation> {
+    scenarios
+        .into_iter()
+        .filter_map(|scenario| {
+            let record = evidence_of_other_steps(ctx, scenario)?;
+            let (id, project) = (scenario.scenario_id.as_str(), scenario.project_id.as_str());
+            let at = record.envelope.at.to_rfc3339_opts(SecondsFormat::Secs, true);
+            let detail = format!(
+                "{prefix}the newest evidence of scenario `{id}` of spec root `{project}`, recorded {at}, is of other steps than the scenario has now; test these steps and record that: `canon evidence add --scenario {id} --project {project} --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\"`"
+            );
+            Some(
+                Violation::new(FailureClass::StaleEvidence, id, detail)
+                    .with_reason(STEPS_CHANGED)
+                    .process(),
+            )
+        })
+        .collect()
 }
 
 /// The identity of the checks `record` bound: `<format>:<case>` for each

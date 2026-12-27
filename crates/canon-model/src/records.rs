@@ -599,6 +599,12 @@ pub struct Scenario {
     /// scenario digest never covers it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<ScenarioStep>,
+    /// What a test of the scenario runs (0.68): the steps of the inherited Backgrounds and of the scenario, with their
+    /// tables, doc strings and `Examples:`, and no title, description or tag (`canon_fmt::gherkin::FeatureDigests::steps`
+    /// defines it exactly). Evidence records it ([`EvidenceRecord::steps_digest`]). Part of the index's "unchanged" check,
+    /// so a record written before 0.68 is rewritten by the next sync.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps_digest: Option<SpecDigest>,
 }
 
 /// One step of a [`Scenario`] (0.30 `record-links`): the keyword as written
@@ -647,6 +653,7 @@ impl Scenario {
             subject_id: None,
             removed: false,
             steps: Vec::new(),
+            steps_digest: None,
         }
     }
 }
@@ -2206,6 +2213,12 @@ pub struct EvidenceRecord {
     /// Skipped when empty, and an older canon ignores it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub approval_carried: Vec<PassedRefusal>,
+    /// The digest of the steps its scenario had when this was recorded (0.68, [`Scenario::steps_digest`]): of the commit
+    /// the call named, else of the files as they stood. The newest verification evidence of a scenario whose digest is not
+    /// the one of the steps now is `stale-evidence`. Absent on a record of no scenario and on one written before 0.68,
+    /// which are not judged; an older canon ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps_digest: Option<SpecDigest>,
 }
 
 impl EvidenceRecord {
@@ -2255,6 +2268,7 @@ impl EvidenceRecord {
             workflow: None,
             step: None,
             approval_carried: Vec::new(),
+            steps_digest: None,
         }
     }
 
@@ -2294,6 +2308,7 @@ impl EvidenceRecord {
             workflow: None,
             step: None,
             approval_carried: Vec::new(),
+            steps_digest: None,
         }
     }
 
@@ -2338,6 +2353,12 @@ impl EvidenceRecord {
     pub fn with_proof(mut self, proof: ProofLevel, environment: Option<String>) -> Self {
         self.proof = Some(proof);
         self.environment = environment;
+        self
+    }
+
+    /// Record the steps the scenario had ([`Self::steps_digest`]).
+    pub fn with_steps_digest(mut self, digest: Option<SpecDigest>) -> Self {
+        self.steps_digest = digest;
         self
     }
 

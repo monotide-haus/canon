@@ -161,7 +161,9 @@ Subject with no tagged scenario is refused rather than shipped on an
 empty set; so is one whose `scenario` records route away from the
 gate's rung. A `Divergent` latest verdict is refused as `uncovered-cell`
 unless a reviewer accepted it (`canon divergences accept`, see
-`canon-gate`): the hint names both ways out. Re-verification: a blocker
+`canon-gate`): the hint names both ways out. Newest evidence of other steps
+than the scenario has now is `stale-evidence` (0.68, `EVIDENCE_STALE`;
+`--override-reason` does not waive it). Re-verification: a blocker
 closed `fixed` keeps blocking, and a chore's approval keeps the subject
 from shipping, until every evidenced scenario has evidence recorded after
 the close or the approval; the refusal names the scenarios and the

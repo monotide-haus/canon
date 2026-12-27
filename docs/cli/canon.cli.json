@@ -38873,6 +38873,7 @@
                 "status_reason",
                 "step",
                 "steps",
+                "steps_digest",
                 "strategy_id",
                 "subject_id",
                 "subject_ids",
@@ -39542,6 +39543,9 @@
               },
               "steps": {
                 "description": "a member of the records of: scenario"
+              },
+              "steps_digest": {
+                "description": "a member of the records of: scenario, evidence"
               },
               "strategy_id": {
                 "description": "a member of the records of: strategy_item"
@@ -83143,7 +83147,7 @@
           {
             "code": "EVIDENCE_STALE",
             "fix": "Record the evidence again (`canon evidence add`); after the mode ends `canon gate check` fails on the subject until it is there.",
-            "meaning": "the evidence a review or an approval rests on is out of date: the spec, the code or the report changed since it was recorded; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
+            "meaning": "the evidence a review or an approval rests on is out of date: the spec, the code or the report changed since it was recorded; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it; `reviews scenario` warns with it that the review it records is of a scenario whose newest evidence is of other steps"
           },
           {
             "code": "LAYOUT_MIGRATION_REQUIRED",

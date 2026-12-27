@@ -215,7 +215,7 @@
 //! grade matches what `canon tasks done` returns for the SAME condition,
 //! so the operator sees one verdict, earlier.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::advisory::Tolerance;
@@ -238,7 +238,8 @@ use canon_model::{
     Actor, AuditResult, BriefOverride, ChangeId, Envelope, EvidenceApproval, EvidenceAudit,
     EvidenceRecord, EvidenceVerdict, PreservationEvent, PreservationEventType, PreservationObject,
     PreservationOutcome, ProjectId, ProofLevel, ProvenanceRef, RawRecord, RecordKind, ReportFormat,
-    Review, RoleId, RunId, Scenario, ScenarioId, SessionId, Sha, TaskId, WaivedViolation,
+    Review, RoleId, RunId, Scenario, ScenarioId, SessionId, Sha, SpecDigest, TaskId,
+    WaivedViolation,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::evidence_files::file_of;
@@ -291,6 +292,16 @@ fn bind_refusal(error: &crate::evidence_attach::BindError) -> CliError {
         }
         BindError::Contradiction(message) => crate::cli_error::failed("EVIDENCE_REPORT_CONFLICT", message.as_str()).hint(atip::Hint::text("make the claim match the report: re-run the suite, or correct the outcome you declared (`canon schema evidence.add` lists the flags)")),
     }
+}
+
+/// [`crate::inventory::steps_digests`] of the text evidence about `commit` is of (0.68).
+fn steps_digests(
+    repo: &Path,
+    commit: &crate::git_rev::Bound,
+    project: &ProjectId,
+) -> Result<BTreeMap<String, SpecDigest>, crate::cli_error::CliError> {
+    let at = commit.named.then(|| commit.sha.as_str());
+    crate::inventory::steps_digests(repo, project, at)
 }
 
 /// The gate's view of the repository, as every check here reads it.
@@ -1584,6 +1595,13 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Ok(session) => session,
         Err(error) => return error.emit(&args.full(), args.json),
     };
+    let steps_digest = match (&args.project_id, &args.scenario_id) {
+        (Some(project), Some(scenario)) => match steps_digests(&repo, &args.commit, project) {
+            Ok(mut digests) => digests.remove(scenario.as_str()),
+            Err(error) => return error.emit(&args.full(), args.json),
+        },
+        _ => None,
+    };
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
     if let Some(session_id) = resolved_session {
@@ -1610,7 +1628,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     }
     .with_attachments(bound.attachments.clone())
     .with_evidence_sha(args.commit.sha.clone())
-    .with_code(&args.commit.code_tree, args.commit.worktree_dirty);
+    .with_code(&args.commit.code_tree, args.commit.worktree_dirty)
+    .with_steps_digest(steps_digest);
     if let Some(brief_override) = brief_override {
         record = record.with_brief_override(brief_override);
     }
@@ -3068,6 +3087,10 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     }
     let authority = crate::authority::for_policy(repo);
     let recorded: Vec<ScenarioId> = kept.iter().map(|&i| scenario_ids[i].clone()).collect();
+    let steps = match steps_digests(repo, &args.commit, project_id) {
+        Ok(steps) => steps,
+        Err(error) => return error.emit(operation, args.json),
+    };
     let records: Vec<EvidenceRecord> = kept
         .iter()
         .zip(&refusals)
@@ -3084,7 +3107,8 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             .with_attachments(binding.attachments.clone())
             .with_project_id(project_id.clone())
             .with_evidence_sha(args.commit.sha.clone())
-            .with_code(&args.commit.code_tree, args.commit.worktree_dirty);
+            .with_code(&args.commit.code_tree, args.commit.worktree_dirty)
+            .with_steps_digest(steps.get(scenario_ids[i].as_str()).cloned());
             record = with_proof_of(record, args);
             if let Some(ci) = &ci {
                 record = record.with_ci(ci.clone());
@@ -3982,6 +4006,7 @@ mod tests {
                 sha: canon_model::Sha::parse("a".repeat(40)).expect("a literal sha"),
                 code_tree: "t".repeat(40),
                 worktree_dirty: false,
+                named: false,
             },
             artifacts: Vec::new(),
             reports: Vec::new(),
