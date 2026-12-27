@@ -130,3 +130,23 @@ Feature: gate risk-words
     Given a served repository whose entry keeps deletion for a person
     When a delegated approval is asked before and after the answer is reviewed
     Then it is refused with UNANSWERED_WORDS and then recorded
+
+  # canon: {"schema":1,"at":"2026-12-27T17:21:51Z","actor":{"agent_id":"BriefReading","role":"planner"}}
+  @subject:delegated-words
+  @case:failure
+  @flow:canon-0-69-brief-reading.F3
+  @gate.risk-words.14
+  Scenario: A line that only holds the letters of a word is not asked about
+    Given lines that tell of an interruption or of finishing, or only hold the letters of a listed word
+    When canon briefs check runs
+    Then none of them is quoted
+
+  # canon: {"schema":1,"at":"2026-12-27T17:22:02Z","actor":{"agent_id":"BriefReading","role":"planner"}}
+  @subject:delegated-words
+  @case:happy
+  @flow:canon-0-69-brief-reading.F3
+  @gate.risk-words.15
+  Scenario: The common forms of deleting and contacting are asked about
+    Given an entry whose untouched holds deletion and contact, and lines that remove, withdraw, sign out or notify in Korean and English
+    When canon briefs check runs
+    Then each line is quoted under the rule of its kind

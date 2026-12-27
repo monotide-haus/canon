@@ -283,8 +283,10 @@ another with no open blocker. Under any `untouched`, so does a `touches` that na
 `briefs check` reports those lines, `brief.no-kind` and `brief.touches-missing` as advisories only where some delegation
 entry has `untouched`: a repository without one meets none of them.
 
-The built-in words are English and Korean. A repository replaces the list of a kind in the policy, and an empty list turns
-the kind off; like every change of the policy it needs `canon policy approve`:
+The built-in words are English and Korean. Where a bare stem finds other talk they are verb forms (`제거한` and `removes`,
+not `제거` or `removed`), and a few English ones are found only as words of their own (`wipe`, `sms`, `sign out`), so
+`swipe` or `design output` asks nothing. A word of the policy is found wherever its letters stand. A repository replaces
+the list of a kind in the policy, and an empty list turns the kind off; like every change of the policy it needs `canon policy approve`:
 
 ```yaml
 briefs:
