@@ -8,6 +8,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -73,9 +75,11 @@ impl World {
                     continue;
                 }
                 if path.is_dir() {
-                    out.insert(format!("{label}/{rel}/"), Vec::new());
+                    if !records::is_derived_index(&path) {
+                        out.insert(format!("{label}/{rel}/"), Vec::new());
+                    }
                     walk(root, &path, label, out);
-                } else {
+                } else if !records::is_derived_index(&path) {
                     out.insert(
                         format!("{label}/{rel}"),
                         std::fs::read(&path).unwrap_or_default(),
