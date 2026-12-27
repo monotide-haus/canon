@@ -50,3 +50,5 @@ User names: `archive`, `canon-server archive`
 
 - 재시도 간격을 설정으로 여는 일.
 - 증거를 읽을 때(`--history`)의 재시도.
+
+Approved: journey 2026-12-27T21:42:28Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAWQ5TERFC3ZNCGB7P09BB2V)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAWQ5TERFC3ZNCGB7P09BB2V) (code tree 1bb865bb81205d0875de792c7f049907930d3cff) (brief sha256:eb8962bd2c0104845ea00fee0bdf6213312ede2bb93acd2706d974ad023fe82d)
