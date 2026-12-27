@@ -5,6 +5,7 @@
 //! | agent | a token of its host, stored hashed | `/repos/` | what its scope says, never a direct approval |
 //! | person | the sign-on's ID token, in the header the settings name | `/web/` | read; approve when listed |
 //! | CI | GitHub Actions' identity token | `/repos/` | read, add evidence and ask the gate, for its repository |
+//! | machine | the identity token its platform binds to the pod | `/repos/` | what an agent may but `purge --kind run`, for the repositories of its namespace |
 //!
 //! A path takes only its own proof: a person's token sent to `/repos/`, where no `Origin` is checked, is refused.
 
@@ -16,7 +17,7 @@ use ring::rand::SecureRandom as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::config::{is_name, Approver, Config, SignOn};
+use crate::config::{is_name, Approver, Config, SignOn, WorkloadIssuer};
 use crate::errors::error;
 use crate::oidc::{self, Expected, Keys, Rejected};
 use crate::run::{Caller, Identify, Kind, Repositories, Repository};
@@ -62,6 +63,7 @@ pub struct Identities {
     sign_on: Option<SignOn>,
     approvers: Vec<Approver>,
     github_actions: Option<String>,
+    workload_issuers: Vec<WorkloadIssuer>,
     keys: Keys,
 }
 
@@ -78,6 +80,7 @@ impl Identities {
             sign_on: config.sign_on.clone(),
             approvers: config.approvers.clone(),
             github_actions: config.github_actions.clone(),
+            workload_issuers: config.workload_issuers.clone(),
             keys: Keys::default(),
         }
     }
@@ -104,6 +107,8 @@ impl Identities {
             issuer: &sign_on.issuer,
             audience: &sign_on.audience,
             jwks_url: sign_on.jwks_url.as_deref(),
+            token_file: None,
+            ca_file: None,
         };
         let claims = oidc::verify(token, &expected, &self.keys, now)
             .map_err(|rejected| refused("the sign-on token", rejected))?;
@@ -122,7 +127,7 @@ impl Identities {
         })
     }
 
-    /// An agent's token, or the identity token of a GitHub Actions job.
+    /// An agent's token, the identity token of a pod, or that of a GitHub Actions job.
     fn machine(&self, headers: &[(String, String)], now: i64) -> Result<Caller, atip::Error> {
         let Some(token) = header(headers, "Authorization")
             .and_then(|value| value.strip_prefix("Bearer "))
@@ -136,6 +141,16 @@ impl Identities {
         if token.starts_with(TOKEN_PREFIX) {
             return self.agent(token);
         }
+        if !self.workload_issuers.is_empty() {
+            let claimed = oidc::claimed_issuer(token);
+            if let Some(trusted) = self
+                .workload_issuers
+                .iter()
+                .find(|held| claimed.as_deref() == Some(held.issuer.as_str()))
+            {
+                return self.workload(trusted, token, now);
+            }
+        }
         let Some(issuer) = &self.github_actions else {
             return Err(unauthenticated(
                 "INVALID",
@@ -146,6 +161,8 @@ impl Identities {
             issuer,
             audience: &self.url,
             jwks_url: None,
+            token_file: None,
+            ca_file: None,
         };
         let claims = oidc::verify(token, &expected, &self.keys, now)
             .map_err(|rejected| refused("the CI identity token", rejected))?;
@@ -167,6 +184,60 @@ impl Identities {
             repositories: Repositories::Named(vec![repository]),
             may_approve: false,
             // its evidence; the front refuses every other write of a CI identity
+            may_write: true,
+        })
+    }
+
+    /// A pod, by the token of `trusted` that its platform bound to it. Its namespace says what it reaches, whatever
+    /// account it runs as, and there it may what an agent may but remove for good.
+    fn workload(
+        &self,
+        trusted: &WorkloadIssuer,
+        token: &str,
+        now: i64,
+    ) -> Result<Caller, atip::Error> {
+        let expected = Expected {
+            issuer: &trusted.issuer,
+            audience: &self.url,
+            jwks_url: Some(&trusted.jwks_url),
+            token_file: trusted.token_file.as_deref(),
+            ca_file: trusted.ca_file.as_deref(),
+        };
+        let claims = oidc::verify(token, &expected, &self.keys, now)
+            .map_err(|rejected| refused("the platform's identity token", rejected))?;
+        let bound = &claims["kubernetes.io"];
+        // the two make the name in the records: nothing but a name may stand in it
+        let named = |value: &Value| {
+            value
+                .as_str()
+                .filter(|text| is_name(text))
+                .map(str::to_string)
+        };
+        let (Some(namespace), Some(pod)) =
+            (named(&bound["namespace"]), named(&bound["pod"]["name"]))
+        else {
+            return Err(unauthenticated(
+                "INVALID",
+                "the platform's identity token is not bound to a pod",
+            ));
+        };
+        let Some(allowed) = trusted
+            .allow
+            .iter()
+            .find(|allowed| allowed.namespace == namespace)
+        else {
+            return Err(error(
+                "OWNER_DENIED",
+                format!("this server takes no pod of the namespace {namespace}"),
+            )
+            .reason("NOT_ALLOWED"));
+        };
+        Ok(Caller {
+            kind: Kind::Machine,
+            // no agent token is named so: a token's name has neither `:` nor `/`
+            name: format!("pod:{namespace}/{pod}"),
+            repositories: Repositories::Named(allowed.repositories.clone()),
+            may_approve: false,
             may_write: true,
         })
     }

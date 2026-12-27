@@ -38,6 +38,13 @@ struct Script {
     placed: Vec<String>,
     /// What each run printed on its standard output.
     printed: Vec<String>,
+    /// The bearer token it takes, in place of the agent token.
+    accepts: Option<String>,
+    /// A token file it writes this into when it next refuses a bearer.
+    renews: Option<(std::path::PathBuf, String)>,
+    /// The requests that arrived, and those of them it refused for their bearer.
+    seen: usize,
+    refused: usize,
 }
 
 struct Double {
@@ -121,8 +128,17 @@ struct Front {
 
 impl Front {
     fn answer(&mut self, request: &mut tiny_http::Request) -> Reply {
-        if header(request, "Authorization") != Some(format!("Bearer {TOKEN}")) {
-            return problem(401, "AUTHENTICATION_REQUIRED");
+        {
+            let mut script = self.script.lock().unwrap();
+            script.seen += 1;
+            let accepted = script.accepts.as_deref().unwrap_or(TOKEN);
+            if header(request, "Authorization") != Some(format!("Bearer {accepted}")) {
+                script.refused += 1;
+                if let Some((file, token)) = script.renews.take() {
+                    std::fs::write(file, token).unwrap();
+                }
+                return problem(401, "AUTHENTICATION_REQUIRED");
+            }
         }
         let mut body = Vec::new();
         request.as_reader().read_to_end(&mut body).expect("a body");
@@ -828,6 +844,134 @@ fn server_client_04_what_keeps_a_command_from_its_server_has_a_code_of_its_own()
     let half = client(dir.path(), home, status, &[("CANON_SERVER", &server.url)]);
     assert_eq!(code(&half), (Some(2), "REMOTE_SETTINGS_REQUIRED".into()));
     assert!(is_empty(dir.path()));
+}
+
+/// A token as a platform writes one, for `audience`; `name` tells two apart. The client checks no signature.
+fn platform_token(audience: Option<&str>, name: &str) -> String {
+    use base64::Engine as _;
+    let part =
+        |value: &Value| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(value.to_string());
+    let mut claims = json!({"sub": name});
+    if let Some(audience) = audience {
+        claims["aud"] = json!([audience]);
+    }
+    format!(
+        "{}.{}.c2ln{name}",
+        part(&json!({"alg": "RS256", "kid": "k1"})),
+        part(&claims)
+    )
+}
+
+/// `canon status` in `dir`, told the server at `url` and the token file `file`.
+fn with_token_file(server: &Double, dir: &Path, url: &str, file: &str) -> Output {
+    client(
+        dir,
+        server.home.path(),
+        &["status", "--json"],
+        &[
+            ("CANON_SERVER", url),
+            ("CANON_REPOSITORY", REPOSITORY),
+            ("CANON_TOKEN_FILE", file),
+        ],
+    )
+}
+
+#[test]
+fn server_workload_07_the_token_file_is_read_at_each_call_and_a_renewed_token_is_sent_once_more() {
+    let server = Double::start();
+    // a kept token, which the file takes the place of
+    server.login();
+    let dir = TempDir::new().unwrap();
+    let file = server.home.path().join("platform-token");
+    let named = file.display().to_string();
+    let [first, second, third] =
+        ["first", "second", "third"].map(|name| platform_token(Some(&server.url), name));
+    let run = || with_token_file(&server, dir.path(), &server.url, &named);
+    let script = || server.script.lock().unwrap();
+
+    std::fs::write(&file, format!("  {first}\n\n")).unwrap();
+    script().accepts = Some(first);
+    let out = run();
+    assert!(out.status.success(), "{}", said(&out));
+
+    // renewed between two calls
+    std::fs::write(&file, &second).unwrap();
+    script().accepts = Some(second);
+    let out = run();
+    assert!(out.status.success(), "{}", said(&out));
+    assert_eq!(script().refused, 0);
+
+    // renewed while the call was on its way
+    script().accepts = Some(third.clone());
+    script().renews = Some((file, third.clone()));
+    let out = run();
+    assert!(out.status.success(), "{}", said(&out));
+    assert_eq!(script().refused, 1);
+
+    // refused and not renewed: asked once, and told where the token came from
+    script().accepts = Some("another".to_string());
+    script().refused = 0;
+    let out = run();
+    assert_eq!(code(&out), (Some(2), "AUTHENTICATION_REQUIRED".into()));
+    assert_eq!(script().refused, 1);
+    let told = said(&out);
+    assert!(told.contains(&named), "{told}");
+    assert!(!told.contains(third.split('.').nth(1).unwrap()), "{told}");
+}
+
+#[test]
+fn server_workload_08_a_token_file_that_holds_none_for_this_server_sends_nothing() {
+    let server = Double::start();
+    // the kept token would be taken: a fall-back to it would succeed
+    server.login();
+    let dir = TempDir::new().unwrap();
+    let scratch = TempDir::new().unwrap();
+    let own = platform_token(Some(&server.url), "own");
+    let held = [
+        ("missing", None),
+        ("empty", Some("  \n".to_string())),
+        ("two", Some(format!("{own} {own}"))),
+        ("opaque", Some("canon_0123456789".to_string())),
+        (
+            "elsewhere",
+            Some(platform_token(Some("https://canon.example.com"), "far")),
+        ),
+        ("unbound", Some(platform_token(None, "free"))),
+    ];
+    let refused = |url: &str, file: &str, value: Option<&str>| {
+        let out = with_token_file(&server, dir.path(), url, file);
+        assert_eq!(
+            code(&out),
+            (Some(2), "REMOTE_CREDENTIALS_INVALID".into()),
+            "{file}: {}",
+            said(&out)
+        );
+        for word in value.unwrap_or_default().split_whitespace() {
+            let part = word.split('.').nth(1).unwrap_or(word);
+            assert!(!said(&out).contains(part), "{file}: {}", said(&out));
+        }
+    };
+    for (name, value) in &held {
+        let file = scratch.path().join(name);
+        if let Some(value) = value {
+            std::fs::write(&file, value).unwrap();
+        }
+        refused(&server.url, &file.display().to_string(), value.as_deref());
+    }
+    std::fs::write(dir.path().join("relative"), &own).unwrap();
+    refused(&server.url, "relative", Some(&own));
+    std::fs::remove_file(dir.path().join("relative")).unwrap();
+    // never over plain http to another machine
+    let far = "http://canon.example.invalid";
+    let value = platform_token(Some(far), "far");
+    let file = scratch.path().join("far");
+    std::fs::write(&file, &value).unwrap();
+    refused(far, &file.display().to_string(), Some(&value));
+    assert_eq!(server.script.lock().unwrap().seen, 0);
+
+    // an empty variable names no file
+    let out = with_token_file(&server, dir.path(), &server.url, "");
+    assert!(out.status.success(), "{}", said(&out));
 }
 
 /// `canon init` in a repository that points to a server writes the instructions that are true there, those of the storage

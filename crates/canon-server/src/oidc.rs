@@ -1,14 +1,16 @@
-//! Identity tokens: a JWT verified against its issuer's published keys. A person's ID token of the single sign-on and
-//! GitHub Actions' token of a CI job go through this one verification.
+//! Identity tokens: a JWT verified against its issuer's published keys. A person's ID token of the single sign-on,
+//! GitHub Actions' token of a CI job and a platform's token of a pod go through this one verification.
 //!
 //! Keys are kept for five minutes and read again when a token names one that is not held.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use serde_json::Value;
+use ureq::tls::{parse_pem, PemItem, RootCerts, TlsConfig};
 
 /// Why a token is not accepted.
 #[derive(Debug, PartialEq, Eq)]
@@ -28,6 +30,10 @@ pub struct Expected<'a> {
     pub audience: &'a str,
     /// Where the keys are. `None`: named by the issuer's discovery document.
     pub jwks_url: Option<&'a str>,
+    /// A file with the bearer token `jwks_url` is read with.
+    pub token_file: Option<&'a Path>,
+    /// A file with the only certificate authorities trusted for `jwks_url`.
+    pub ca_file: Option<&'a Path>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,15 +125,47 @@ fn signs(jwk: &Value, algorithm: Algorithm) -> bool {
         })
 }
 
-/// The JSON document at `url`. `redirects` is how many the server may send.
-fn fetch(url: &str, redirects: u32) -> Result<Value, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
+/// The JSON document at `url`. `redirects` is how many the server may send; `token_file` and `ca_file` are those of
+/// [`Expected`], both read now, since the platform rewrites them.
+fn fetch(
+    url: &str,
+    redirects: u32,
+    token_file: Option<&Path>,
+    ca_file: Option<&Path>,
+) -> Result<Value, String> {
+    let read = |file: &Path| {
+        std::fs::read_to_string(file)
+            .map_err(|problem| format!("cannot read {}: {problem}", file.display()))
+    };
+    let mut config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(10)))
         .max_redirects(redirects)
-        .http_status_as_error(false)
-        .build()
-        .into();
-    let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
+        .http_status_as_error(false);
+    // what takes a token or an authority of its own is asked directly: a proxy would be told the token
+    if token_file.is_some() || ca_file.is_some() {
+        config = config.proxy(None);
+    }
+    if let Some(file) = ca_file {
+        let pem = read(file)?;
+        let authorities = parse_pem(pem.as_bytes())
+            .filter_map(|item| match item {
+                Ok(PemItem::Certificate(certificate)) => Some(Ok(certificate)),
+                Ok(_) => None,
+                Err(problem) => Some(Err(format!("{}: {problem}", file.display()))),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        config = config.tls_config(
+            TlsConfig::builder()
+                .root_certs(RootCerts::Specific(Arc::new(authorities)))
+                .build(),
+        );
+    }
+    let agent: ureq::Agent = config.build().into();
+    let mut request = agent.get(url);
+    if let Some(file) = token_file {
+        request = request.header("Authorization", format!("Bearer {}", read(file)?.trim()));
+    }
+    let mut response = request.call().map_err(|e| e.to_string())?;
     if response.status().as_u16() != 200 {
         return Err(format!("answered {}", response.status()));
     }
@@ -141,11 +179,12 @@ fn fetch(url: &str, redirects: u32) -> Result<Value, String> {
 
 /// The keys of `expected`'s issuer, from its own address or the one its discovery document names.
 fn read_keys(expected: &Expected<'_>) -> Result<Vec<Value>, String> {
-    let at =
-        |url: &str, redirects: u32| fetch(url, redirects).map_err(|why| format!("{url}: {why}"));
-    // a redirect of the address the operator named is not followed
+    let at = |url: &str, redirects: u32, token_file, ca_file| {
+        fetch(url, redirects, token_file, ca_file).map_err(|why| format!("{url}: {why}"))
+    };
+    // a redirect of the address the operator named is not followed, and what reads it is for that address alone
     let mut jwks = if let Some(url) = expected.jwks_url {
-        at(url, 0)?
+        at(url, 0, expected.token_file, expected.ca_file)?
     } else {
         let discovery = at(
             &format!(
@@ -153,11 +192,13 @@ fn read_keys(expected: &Expected<'_>) -> Result<Vec<Value>, String> {
                 expected.issuer.trim_end_matches('/')
             ),
             10,
+            None,
+            None,
         )?;
         let url = discovery["jwks_uri"]
             .as_str()
             .ok_or("the issuer names no jwks_uri")?;
-        at(url, 10)?
+        at(url, 10, None, None)?
     };
     match jwks.get_mut("keys").map(Value::take) {
         Some(Value::Array(keys)) => Ok(keys),
@@ -216,6 +257,13 @@ impl Keys {
             );
         Ok(keys)
     }
+}
+
+/// The `iss` that `token` claims, before anything of it is verified: it says only what to verify it against.
+#[must_use]
+pub fn claimed_issuer(token: &str) -> Option<String> {
+    let claims: Value = serde_json::from_slice(&decode(token.split('.').nth(1)?).ok()?).ok()?;
+    claims["iss"].as_str().map(str::to_string)
 }
 
 /// The claims of `token`, once its signature, `iss`, `aud`, `exp` and `nbf` hold at the time `now` (unix seconds).
@@ -331,6 +379,8 @@ mod tests {
             issuer: "https://id.example.com",
             audience: "canon",
             jwks_url: Some(&url),
+            token_file: None,
+            ca_file: None,
         };
         let keys = Keys::default();
         let held = |claims: &str| {

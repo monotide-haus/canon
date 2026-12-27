@@ -50,7 +50,7 @@
 
 use std::path::{Path, PathBuf};
 
-use canon_model::server::UPLOAD_MAX_MIB;
+use canon_model::server::{is_private_address, UPLOAD_MAX_MIB};
 use serde::Deserialize;
 
 use crate::identity;
@@ -338,6 +338,32 @@ pub struct SignOn {
     pub jwks_url: Option<String>,
 }
 
+/// An issuer whose machines' identity tokens are taken, and which of its machines.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorkloadIssuer {
+    /// The tokens' `iss`, exactly.
+    pub issuer: String,
+    /// Where its keys are.
+    pub jwks_url: String,
+    /// A file with the bearer token the keys are read with.
+    #[serde(default)]
+    pub token_file: Option<PathBuf>,
+    /// A file with the certificate authorities trusted for `jwks_url`, in PEM.
+    #[serde(default)]
+    pub ca_file: Option<PathBuf>,
+    pub allow: Vec<Allowed>,
+}
+
+/// The repositories the pods of one namespace reach.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Allowed {
+    pub namespace: String,
+    /// `<owner>/<name>`, lowercase.
+    pub repositories: Vec<String>,
+}
+
 /// One person who may approve: the name an approval records, and the `sub` of the sign-on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Approver {
@@ -389,6 +415,8 @@ struct Written {
     github_actions: bool,
     #[serde(default)]
     github_actions_issuer: Option<String>,
+    #[serde(default)]
+    workload_issuers: Vec<WorkloadIssuer>,
 }
 
 /// The server's settings, resolved.
@@ -418,6 +446,8 @@ pub struct Config {
     pub approvers: Vec<Approver>,
     /// The issuer whose CI identity tokens are taken; `None`: none are.
     pub github_actions: Option<String>,
+    /// The issuers whose machines' identity tokens are taken.
+    pub workload_issuers: Vec<WorkloadIssuer>,
 }
 
 /// Where the image puts the web pages.
@@ -565,6 +595,69 @@ fn check_sign_on(
     Ok(())
 }
 
+/// Checks the issuers of machines and writes their repositories lowercase; the first key that is wrong, and what is wrong
+/// with it. No issuer stands twice, so that a token proves one kind of caller.
+fn check_workload_issuers(
+    issuers: &mut [WorkloadIssuer],
+    owners: &[Owner],
+    sign_on: Option<&SignOn>,
+    actions_issuer: &str,
+) -> Result<(), (String, &'static str)> {
+    let bare = |issuer: &str| issuer.trim_end_matches('/').to_string();
+    let mut taken = vec![bare(actions_issuer)];
+    taken.extend(sign_on.map(|sign_on| bare(&sign_on.issuer)));
+    for (index, held) in issuers.iter_mut().enumerate() {
+        let key = |field: &str| format!("workloadIssuers[{index}].{field}");
+        if held.issuer.trim().is_empty() {
+            return Err((key("issuer"), "is empty"));
+        }
+        if taken.contains(&bare(&held.issuer)) {
+            return Err((
+                key("issuer"),
+                "is named a second time, or is that of `signOn` or of GitHub Actions",
+            ));
+        }
+        taken.push(bare(&held.issuer));
+        // whoever changes the keys on the way signs as any pod
+        if !is_http_url(&held.jwks_url) || !is_private_address(&held.jwks_url) {
+            return Err((
+                key("jwksUrl"),
+                "is not an https URL, or an http URL of this machine, without user information",
+            ));
+        }
+        if held.allow.is_empty() {
+            return Err((key("allow"), "names no namespace"));
+        }
+        for at in 0..held.allow.len() {
+            let (earlier, rest) = held.allow.split_at_mut(at);
+            let allowed = &mut rest[0];
+            let key = |field: &str| format!("workloadIssuers[{index}].allow[{at}].{field}");
+            if !is_name(&allowed.namespace) {
+                return Err((key("namespace"), "is not a namespace's name"));
+            }
+            if earlier.iter().any(|one| one.namespace == allowed.namespace) {
+                return Err((key("namespace"), "is named a second time"));
+            }
+            if allowed.repositories.is_empty() {
+                return Err((key("repositories"), "names no repository"));
+            }
+            for name in &mut allowed.repositories {
+                let repository = Repository::parse(name)
+                    .ok()
+                    .filter(|one| owners.iter().any(|owner| owner.name == one.owner()))
+                    .ok_or_else(|| {
+                        (
+                            key("repositories"),
+                            "names one that is not `<owner>/<name>` of an owner under `owners`",
+                        )
+                    })?;
+                *name = repository.to_string();
+            }
+        }
+    }
+    Ok(())
+}
+
 impl Config {
     /// Read the settings file at `path`.
     ///
@@ -676,6 +769,14 @@ impl Config {
                 approvers(&text).map_err(|problem| invalid("approversFile", &problem))?
             }
         };
+        let mut workload_issuers = file.workload_issuers;
+        check_workload_issuers(
+            &mut workload_issuers,
+            &owners,
+            file.sign_on.as_ref(),
+            &actions_issuer,
+        )
+        .map_err(|(field, problem)| invalid(&field, problem))?;
         let mut url = file.url;
         url.truncate(url.trim_end_matches('/').len());
         Ok(Config {
@@ -694,6 +795,7 @@ impl Config {
             sign_on: file.sign_on,
             approvers,
             github_actions: file.github_actions.then_some(actions_issuer),
+            workload_issuers,
         })
     }
 
@@ -777,6 +879,76 @@ mod tests {
             ),
         ] {
             assert_eq!(read(text), Err(expected.to_string()), "{text}");
+        }
+    }
+
+    #[test]
+    fn server_workload_06_an_issuer_of_machines_is_refused_by_the_key_that_is_wrong() {
+        let issuer = "{issuer: https://platform.example.com, jwksUrl: https://platform.example.com/jwks, allow: [{namespace: sandboxes, repositories: [Acme/Widget]}]}";
+        let with = |list: &str| format!("{GOOD}workloadIssuers: [{list}]\n");
+        let held = Config::parse(&with(issuer), "c.yaml")
+            .expect("it reads")
+            .workload_issuers;
+        assert_eq!(held[0].allow[0].repositories, ["acme/widget"]);
+        let local = issuer.replace(
+            "https://platform.example.com/jwks",
+            "http://127.0.0.1:1/jwks",
+        );
+        Config::parse(&with(&local), "c.yaml").expect("a loopback address may be plain");
+
+        let wrong = [
+            (
+                issuer.replace("https://platform.example.com, ", "' ', "),
+                "workloadIssuers[0].issuer",
+            ),
+            (
+                issuer.replace(
+                    "https://platform.example.com, ",
+                    "https://token.actions.githubusercontent.com/, ",
+                ),
+                "workloadIssuers[0].issuer",
+            ),
+            (format!("{issuer}, {issuer}"), "workloadIssuers[1].issuer"),
+            (
+                issuer.replace(
+                    "https://platform.example.com/jwks",
+                    "http://platform.example.com/jwks",
+                ),
+                "workloadIssuers[0].jwksUrl",
+            ),
+            (
+                issuer.replace(
+                    "[{namespace: sandboxes, repositories: [Acme/Widget]}]",
+                    "[]",
+                ),
+                "workloadIssuers[0].allow",
+            ),
+            (
+                issuer.replace("sandboxes", "'*'"),
+                "workloadIssuers[0].allow[0].namespace",
+            ),
+            (
+                issuer.replace("[Acme/Widget]", "['acme/*']"),
+                "workloadIssuers[0].allow[0].repositories",
+            ),
+            (
+                issuer.replace("[Acme/Widget]", "[]"),
+                "workloadIssuers[0].allow[0].repositories",
+            ),
+            (
+                issuer.replace("[Acme/Widget]", "[other/widget]"),
+                "workloadIssuers[0].allow[0].repositories",
+            ),
+            (
+                issuer.replace(
+                    "]}]}",
+                    "]}, {namespace: sandboxes, repositories: [acme/gear]}]}",
+                ),
+                "workloadIssuers[0].allow[1].namespace",
+            ),
+        ];
+        for (list, key) in wrong {
+            assert_eq!(field(&with(&list)), key, "{list}");
         }
     }
 }

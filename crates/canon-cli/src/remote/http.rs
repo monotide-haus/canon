@@ -8,6 +8,7 @@ use canon_model::server;
 use serde_json::Value;
 
 use super::address::Address;
+use super::credentials::{Credential, TOKEN_FILE_ENV};
 use crate::cli_error::{refused, CliError};
 
 /// How long an answer is waited for, a read's too: the server may take 45 seconds to fetch a commit and 60 to run canon, and a
@@ -72,7 +73,7 @@ pub struct Answer {
 #[derive(Debug)]
 pub struct Server<'a> {
     address: &'a Address,
-    token: Option<String>,
+    credential: Credential,
     agent: ureq::Agent,
     wait: Duration,
 }
@@ -119,7 +120,7 @@ struct Lost {
 
 impl<'a> Server<'a> {
     /// The server at `address`, each of whose answers is waited for as long as `wait`.
-    pub fn new(address: &'a Address, token: Option<String>, wait: Duration) -> Server<'a> {
+    pub fn new(address: &'a Address, credential: Credential, wait: Duration) -> Server<'a> {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(wait))
             .timeout_connect(Some(CONNECT_TIMEOUT))
@@ -131,7 +132,7 @@ impl<'a> Server<'a> {
             .into();
         Server {
             address,
-            token,
+            credential,
             agent,
             wait,
         }
@@ -142,15 +143,32 @@ impl<'a> Server<'a> {
         format!("/repos/{}", self.address.repository)
     }
 
-    /// Sends `request` until it is answered, three times at most.
+    /// Sends `request` with the credential of the server, once more when the server refused a token of a file that holds
+    /// another one by then.
     ///
     /// # Errors
-    /// `REMOTE_UNAVAILABLE` without an answer, `REMOTE_SERVER_UNSUPPORTED` when what answered is no canon server of this
+    /// `REMOTE_CREDENTIALS_INVALID` for a token file that holds no token of the server, and those of an answer that did
+    /// not come: `REMOTE_UNAVAILABLE`, and `REMOTE_SERVER_UNSUPPORTED` when what answered is no canon server of this
     /// surface.
     pub fn send(&self, request: &Request) -> Result<Answer, NoAnswer> {
+        let server = &self.address.server;
+        let token = self.credential.token(server)?;
+        let answer = self.answered(request, token.as_deref())?;
+        // a request refused for its token did nothing, so sending it again repeats nothing
+        if answer.status == 401 && matches!(self.credential, Credential::File(_)) {
+            let renewed = self.credential.token(server)?;
+            if renewed != token {
+                return self.answered(request, renewed.as_deref());
+            }
+        }
+        Ok(answer)
+    }
+
+    /// Sends `request` until it is answered, three times at most.
+    fn answered(&self, request: &Request, token: Option<&str>) -> Result<Answer, NoAnswer> {
         let mut sent = false;
         for pause in PAUSES.into_iter().map(Some).chain([None]) {
-            let lost = match self.once(request) {
+            let lost = match self.once(request, token) {
                 Ok(answer) => return answer.map_err(NoAnswer::Refused),
                 Err(lost) => lost,
             };
@@ -168,12 +186,16 @@ impl<'a> Server<'a> {
         unreachable!("the last pause is none, which returns")
     }
 
-    fn once(&self, request: &Request) -> Result<Result<Answer, CliError>, Lost> {
+    fn once(
+        &self,
+        request: &Request,
+        token: Option<&str>,
+    ) -> Result<Result<Answer, CliError>, Lost> {
         let mut built = ureq::http::Request::builder()
             .method(request.method)
             .uri(format!("{}{}", self.address.server, request.path))
             .header(server::VERSION_HEADER, env!("CARGO_PKG_VERSION"));
-        if let Some(token) = &self.token {
+        if let Some(token) = token {
             built = built.header("Authorization", format!("Bearer {token}"));
         }
         for (name, value) in &request.headers {
@@ -373,9 +395,15 @@ pub fn refusal(answer: &Answer, address: &Address) -> CliError {
     let error = crate::input::error_from(body);
     let server = &address.server;
     let hint = match code {
-        "AUTHENTICATION_REQUIRED" => format!(
-            "keep a token for this server with `canon login --server {server} --token-stdin`, then run the command again"
-        ),
+        "AUTHENTICATION_REQUIRED" => match std::env::var_os(TOKEN_FILE_ENV).filter(|file| !file.is_empty()) {
+            Some(file) => format!(
+                "the token sent is that of {} (`{TOKEN_FILE_ENV}`); see why the server did not take it, then run the command again",
+                std::path::Path::new(&file).display()
+            ),
+            None => format!(
+                "keep a token for this server with `canon login --server {server} --token-stdin`, then run the command again"
+            ),
+        },
         "REPOSITORY_NOT_FOUND" => format!(
             "check the repository name, `{}`; whoever runs the server adds one with `canon-server import`",
             address.repository
@@ -461,7 +489,7 @@ mod tests {
                 stream.write_all(answer.as_bytes()).expect("answer");
             }
         });
-        Server::new(&address, None, Duration::from_secs(20))
+        Server::new(&address, Credential::Kept(None), Duration::from_secs(20))
             .send(&Request {
                 method: "PUT",
                 path: "/repos/acme/widget/uploads/0".to_string(),
@@ -494,7 +522,7 @@ mod tests {
             server: format!("http://{}", listener.local_addr().expect("an address")),
             repository: "acme/widget".to_string(),
         };
-        let server = Server::new(&address, None, Duration::from_millis(300));
+        let server = Server::new(&address, Credential::Kept(None), Duration::from_millis(300));
         let error = server
             .send(&Request {
                 method: "GET",

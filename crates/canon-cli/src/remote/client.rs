@@ -333,7 +333,7 @@ pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswe
     }
     let server = Server::new(
         address,
-        super::credentials::token(&address.server)?,
+        super::credentials::Credential::of(&address.server)?,
         call.wait,
     );
     let http = atip::Step::new(call.operation.to_string(), document)

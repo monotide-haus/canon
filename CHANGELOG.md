@@ -2,6 +2,14 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.68.0 (2026-12-31)
+
+A machine signs in to a canon server with the identity its platform gives it, without a stored token (`canon-0-68-machine-sign-in`).
+
+- **`workloadIssuers`**, a server setting, lists the issuers and Kubernetes namespaces whose pods get in, and the repositories each reaches. The chart mounts the server's own token and the cluster's CA when the settings name them.
+- **`CANON_TOKEN_FILE`** names a file with the pod's token. canon reads it for each request and sends it only to the server it was made for.
+- A pod may do what an agent token may, except `canon purge --kind run`. The records name it `pod:<namespace>/<pod>`.
+
 ## 0.67.0 (2026-12-29)
 
 canon says what became of the directives a team was given, from the works and items about them, counts a list of recommendations as built by evidence alone, and tells which milestones a work belongs to (`canon-0-67-directives`).
