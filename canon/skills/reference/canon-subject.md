@@ -165,7 +165,8 @@ unless a reviewer accepted it (`canon divergences accept`, see
 closed `fixed` keeps blocking, and a chore's approval keeps the subject
 from shipping, until every evidenced scenario has evidence recorded after
 the close or the approval; the refusal names the scenarios and the
-`canon evidence add-all` command. Each refusal prints by
+`canon evidence add-all` command. A blocker also waits for one review of the fix
+by somebody who did not write it (0.68), and the refusal names that review. Each refusal prints by
 failure class (`uncovered-cell`), carries a `hint`,
 exits 2, and the status stays `verifying`. `retired` is not gated.
 

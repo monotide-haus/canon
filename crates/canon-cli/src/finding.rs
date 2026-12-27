@@ -283,11 +283,13 @@
 //! grading a code nothing can produce would be a claim about a check
 //! that does not exist.
 
-use canon_gate::GateCtx;
+use canon_gate::history::archived_findings;
+use canon_gate::review_gate::{active_require_review, session_attested};
+use canon_gate::{GateContext, GateCtx};
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{
     Actor, ChangeId, Envelope, Finding, FindingDisposition, FindingSeverity, FindingStage,
-    RawRecord, RecordKind, ReviewId, RoleId, ScenarioId, SessionId, Sha,
+    FirstFixed, RawRecord, RecordKind, ReviewId, RoleId, ScenarioId, SessionId, Sha,
 };
 use canon_store::fold::fold_latest_by_key;
 use canon_store::git_tier::GitTier;
@@ -800,14 +802,19 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     // Constructed through the builder that makes the pair above
     // unconstructible: `fixed_by` is the ONLY path to `Fixed` and takes
     // the sha by value, `rejected`/`deferred` clear it.
+    let raised = Envelope::current(
+        RecordKind::Finding,
+        Utc::now(),
+        authoring_actor(&args.actor_id, &args.role, args.session_id.as_ref()),
+    );
+    let first_fixed = FirstFixed {
+        at: raised.at,
+        by: raised.actor.clone(),
+    };
     let mut finding = Finding::new(
-        Envelope::current(
-            RecordKind::Finding,
-            Utc::now(),
-            authoring_actor(&args.actor_id, &args.role, args.session_id.as_ref()),
-        )
-        .with_authority(authority)
-        .with_activity(canon_model::envelope::RecordActivity::FindingRaised),
+        raised
+            .with_authority(authority)
+            .with_activity(canon_model::envelope::RecordActivity::FindingRaised),
         args.change_id.clone(),
         args.round,
         args.seq,
@@ -818,7 +825,8 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     finding = match (args.disposition, commits.resolution) {
         (FindingDisposition::Fixed, Some(resolution)) => finding
             .fixed_by(resolution.sha)
-            .with_resolution_code(&resolution.code_tree, resolution.worktree_dirty),
+            .with_resolution_code(&resolution.code_tree, resolution.worktree_dirty)
+            .with_first_fixed(first_fixed),
         (FindingDisposition::Rejected, _) => finding.rejected(),
         (FindingDisposition::Deferred, _) => finding.deferred(),
         // `Open` is what `Finding::new` already produced.
@@ -1149,20 +1157,116 @@ fn closing_role(
     }
 }
 
-/// The refusal of a `rejected` or `deferred` close made under a role other than `reviewer`: overturning the judgement of whoever raised the
-/// finding is the reviewer's, and the refusal writes nothing, so the finding stays open and a blocker keeps blocking the gate.
-fn closer_not_reviewer(args: &FindingCloseArgs, role: &RoleId) -> CliError {
+/// The refusal of a `rejected` or `deferred` close made under a role other than `reviewer`, or under none (0.68): overturning the
+/// judgement of whoever raised the finding is the reviewer's, and the refusal writes nothing, so the finding stays open and a blocker
+/// keeps blocking the gate.
+fn closer_not_reviewer(args: &FindingCloseArgs, role: Option<&RoleId>) -> CliError {
+    let declares = role.map_or_else(
+        || "no role (--as, CANON_ROLE or --role)".to_string(),
+        |role| format!("the `{role}` role"),
+    );
     crate::cli_error::refused(
         "FINDING_ROLE_DENIED",
-        format!("`findings close --disposition {}` is the reviewer's, and this call declares the `{role}` role; the finding stays open", args.disposition.as_str()),
+        format!("`findings close --disposition {}` is the reviewer's, and this call declares {declares}; the finding stays open", args.disposition.as_str()),
     ).hint(atip::Hint::text(format!(
-        "leave the finding to a reviewer (`canon findings close {}_{}_{} --disposition {} --reason \"<why>\" --as reviewer`), or, if you fixed it, close it with --disposition fixed",
+        "leave the finding to a reviewer (`{}`), or, if you fixed it, close it with `{}`",
+        dismissal_shape(args, ""),
+        fixed_shape(args)
+    )))
+    .field("/disposition")
+}
+
+/// The reviewer's own close, with `more` options after it.
+fn dismissal_shape(args: &FindingCloseArgs, more: &str) -> String {
+    format!(
+        "canon findings close {}_{}_{} --disposition {} --reason \"<why>\" --as reviewer{more}",
         args.change_id,
         args.round,
         args.seq,
         args.disposition.as_str()
-    )))
-    .field("/disposition")
+    )
+}
+
+fn fixed_shape(args: &FindingCloseArgs) -> String {
+    format!(
+        "canon findings close {}_{}_{} --disposition fixed",
+        args.change_id, args.round, args.seq
+    )
+}
+
+/// The refusal of a `rejected` or `deferred` close of another's blocker by the session that recorded evidence of what the blocker is
+/// about (0.68, #440), whatever role it declares: it would drop the objection to its own work. `None` when the close may go on: below
+/// `blocker`, with no session to compare, for a blocker of one's own, and where the policy asks for no reviewer apart from the author
+/// (`require_review` with `distinct_actor`).
+fn dismisses_own_blocker(
+    repo: &Path,
+    args: &FindingCloseArgs,
+    existing: &Finding,
+    session: Option<&SessionId>,
+) -> Option<CliError> {
+    let session = session?;
+    if existing.severity != FindingSeverity::Blocker {
+        return None;
+    }
+    // The records of the change's subjects are enough, and all of them where those cannot be told apart (#374).
+    let ledger = GateCtx::from_repo(repo).ledger_root;
+    let picked = Scope::of_subjects(repo, &ledger, &args.change_id);
+    let whole = picked.is_none();
+    let records = picked.map_or_else(|| Snapshot::new(&ledger), |scope| scope.records);
+    let mut ctx = match crate::delegation::load_context_over(repo, records) {
+        Ok(ctx) => ctx,
+        Err(e) => return Some(e),
+    };
+    if whole {
+        crate::inventory::overlay_stale_index(&mut ctx);
+    } else {
+        crate::set_aside::attach(&mut ctx);
+    }
+    if !active_require_review(&ctx).is_some_and(|(rr, _)| rr.distinct_actor)
+        || !session_attested(&ctx, existing, session)
+        || raised_by(&ctx, existing, session, &args.actor_id)
+    {
+        return None;
+    }
+    Some(
+        crate::cli_error::refused(
+            "FINDING_ROLE_DENIED",
+            format!("session `{session}` recorded evidence of what this blocker is about, and another session raised it: the author of a fix does not close the objection to it as `{}`; the finding stays open", args.disposition.as_str()),
+        )
+        .reason("SELF_REVIEW")
+        .hint(atip::Hint::text(format!(
+            "an independent reviewer closes it from its own session (`{}`): one started from this session inherits its session variables and names its own with --session; if you fixed it, close it with `{}`",
+            dismissal_shape(args, " --session <the reviewer's session>"),
+            fixed_shape(args)
+        )))
+        .field("/session"),
+    )
+}
+
+/// Whether `session` raised `finding`, by the record that raised it: a close carries the session of whoever closed. A record with no
+/// session, or none on record, is one's own only under the name that raised it.
+fn raised_by(ctx: &GateContext, finding: &Finding, session: &SessionId, actor_id: &str) -> bool {
+    let identity = finding.identity_key();
+    let raised = ctx
+        .findings
+        .iter()
+        .chain(archived_findings(ctx))
+        .find(|version| {
+            (&version.change_id, version.round, version.seq)
+                == (&finding.change_id, finding.round, finding.seq)
+                && (version.disposition() == FindingDisposition::Open
+                    || version.envelope.activity
+                        == Some(canon_model::envelope::RecordActivity::FindingRaised))
+                && version.identity_key() == identity
+        });
+    match raised.and_then(|raised| raised.envelope.actor.session_id.as_ref()) {
+        Some(raiser) => raiser == session,
+        None => {
+            raised.map_or(finding.reviewer.as_str(), |raised| {
+                raised.envelope.actor.agent_id.as_str()
+            }) == actor_id
+        }
+    }
 }
 
 /// The command shape `FINDING_REASON_REQUIRED`'s hint shows: this close,
@@ -1237,16 +1341,25 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         Ok(role) => role,
         Err(refusal) => return refusal.emit("canon findings close", args.json),
     };
-    if let Some(role) = &closer {
-        if role.as_str() != "reviewer"
-            && matches!(
-                args.disposition,
-                FindingDisposition::Rejected | FindingDisposition::Deferred
-            )
-        {
-            return closer_not_reviewer(args, role).emit("canon findings close", args.json);
+    let dismisses = matches!(
+        args.disposition,
+        FindingDisposition::Rejected | FindingDisposition::Deferred
+    );
+    if let Some(role) = closer.as_ref().filter(|role| role.as_str() != "reviewer") {
+        if dismisses {
+            return closer_not_reviewer(args, Some(role)).emit("canon findings close", args.json);
         }
     }
+    // The session the record carries: the one named, else the harness's (0.68). A harness id canon does not accept stops only the close
+    // that is judged by it.
+    let session = match &args.session_id {
+        Some(named) => Some(named.clone()),
+        None => match crate::authors::resolve_optional_session(None) {
+            Ok(session) => session,
+            Err(refusal) if dismisses => return refusal.emit("canon findings close", args.json),
+            Err(_) => None,
+        },
+    };
 
     // The same coherence pair `add` enforces, in this command's own
     // voice. It runs BEFORE the lookup so a caller who named the wrong
@@ -1262,12 +1375,8 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
 
     // `--reason`, refused before any lookup or write: owed by `rejected`
     // and `deferred`, never blank, always one line.
-    let owed = matches!(
-        args.disposition,
-        FindingDisposition::Rejected | FindingDisposition::Deferred
-    );
     match args.reason.as_deref() {
-        None if owed => {
+        None if dismisses => {
             return crate::cli_error::refused("FINDING_REASON_REQUIRED", format!("--disposition {0} requires --reason; a {0} finding with no recorded why leaves the next reader nothing to go on", args.disposition.as_str())).hint(atip::Hint::text(format!("run `{}`", reason_shape(args)))).field("/reason").emit("canon findings close", args.json);
         }
         Some(reason) if reason.trim().is_empty() => {
@@ -1285,6 +1394,10 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
             }
         }
         None => {}
+    }
+    // After the options are complete, so a call that lacks one of them is told that first.
+    if dismisses && closer.is_none() {
+        return closer_not_reviewer(args, None).emit("canon findings close", args.json);
     }
 
     let resolution = match (args.disposition, args.resolution_rev.as_deref()) {
@@ -1427,20 +1540,36 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         return 0;
     }
 
+    if dismisses {
+        if let Some(refusal) = dismisses_own_blocker(&repo, args, &existing, session.as_ref()) {
+            return refusal.emit("canon findings close", args.json);
+        }
+    }
+
     // Rebuilt FROM the committed record, so every content field survives
     // byte-identically and only the disposition pair moves. The envelope
     // is fresh: the transition happened NOW, authored by whoever ran
     // this, and stamping the original author's `at` would lose exactly
     // the fact that makes the pair a history.
     let close_authority = crate::authority::for_policy(&repo);
+    let closed = Envelope::current(
+        RecordKind::Finding,
+        Utc::now(),
+        closing_actor(&args.actor_id, closer.as_ref(), session.as_ref()),
+    );
+    // The first `fixed` close stays the first when only the commit moves, and a finding an older canon closed gets none.
+    let first_fixed = if updating_fixed_sha {
+        existing.first_fixed.clone()
+    } else {
+        Some(FirstFixed {
+            at: closed.at,
+            by: closed.actor.clone(),
+        })
+    };
     let mut transitioned = Finding::new(
-        Envelope::current(
-            RecordKind::Finding,
-            Utc::now(),
-            closing_actor(&args.actor_id, closer.as_ref(), args.session_id.as_ref()),
-        )
-        .with_authority(close_authority)
-        .with_activity(canon_model::envelope::RecordActivity::FindingClosed),
+        closed
+            .with_authority(close_authority)
+            .with_activity(canon_model::envelope::RecordActivity::FindingClosed),
         existing.change_id.clone(),
         existing.round,
         existing.seq,
@@ -1458,7 +1587,10 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
             {
                 next = next.with_fixed_at(existing.fixed_at.unwrap_or(existing.envelope.at));
             }
-            next
+            match first_fixed {
+                Some(first_fixed) => next.with_first_fixed(first_fixed),
+                None => next,
+            }
         }
         (FindingDisposition::Rejected, _) => transitioned.rejected(),
         (FindingDisposition::Deferred, _) => transitioned.deferred(),
@@ -2559,9 +2691,14 @@ mod tests {
     use super::*;
     use canon_store::git::GitCall;
 
-    /// A close by a caller who declared no role, whoever runs the tests: the role of the environment is never read here.
+    /// A close by a caller who declared the role its disposition needs (`rejected` and `deferred` are the reviewer's), else none, whoever
+    /// runs the tests: the role of the environment is never read here.
     fn run_close(repo: &Path, args: &FindingCloseArgs) -> u8 {
-        run_close_as(repo, args, None)
+        let dismisses = matches!(
+            args.disposition,
+            FindingDisposition::Rejected | FindingDisposition::Deferred
+        );
+        run_close_as(repo, args, dismisses.then_some(crate::role::Role::Reviewer))
     }
 
     #[test]

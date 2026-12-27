@@ -201,6 +201,7 @@ fn close(seq: u64, disposition: &str) -> Value {
     let mut item = json!({"id": format!("add-login_1_{seq}"), "disposition": disposition});
     if matches!(disposition, "rejected" | "deferred") {
         item["reason"] = json!("decided in review");
+        item["role"] = json!("reviewer");
     }
     item
 }
@@ -248,7 +249,7 @@ fn atip_input13_01_a_document_supplies_the_required_options_and_argv_gives_the_o
             "close",
             "add-login_1_1",
             "--input",
-            r#"{"disposition":"deferred","reason":"decided in review"}"#,
+            r#"{"disposition":"deferred","reason":"decided in review","role":"reviewer"}"#,
             "--json",
         ],
     );
@@ -275,7 +276,7 @@ fn atip_input13_01_a_document_supplies_the_required_options_and_argv_gives_the_o
             "--disposition",
             "rejected",
             "--input",
-            r#"{"id":"add-login_1_2","disposition":"rejected","reason":"decided in review"}"#,
+            r#"{"id":"add-login_1_2","disposition":"rejected","reason":"decided in review","role":"reviewer"}"#,
             "--json",
         ],
     );

@@ -95,6 +95,17 @@
         "null"
       ]
     },
+    "first_fixed": {
+      "description": "The first `fixed` close (0.68). Its presence is what asks for a look at the fix by somebody else: a finding closed\nby a canon before 0.68 has none and is asked for nothing new. Only a `fixed` finding carries it.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FirstFixed"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "fixed_at": {
       "description": "Preserved close timestamp when a `fixed` finding's `resolution_sha` is updated to a\nsquash-merged or rebased commit with the same `resolution_code_tree` (0.58 F2 / #288).\n`canon_gate::review_gate::fixed_blockers` uses `fixed_at.unwrap_or(envelope.at)` so\npost-fix evidence recorded before the SHA update stays valid. Absent on ordinary closes.",
       "type": [
@@ -380,6 +391,23 @@
       "enum": [
         "plan",
         "code"
+      ]
+    },
+    "FirstFixed": {
+      "description": "When a finding was first closed `fixed`, and by whom (0.68): what the one look at a fix is judged against\n(`canon_gate::review_gate::FixedBlocker::waits`). Closing it again with another commit keeps it, so a look that was\ntaken is not asked for again.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "$ref": "#/$defs/Actor"
+        }
+      },
+      "required": [
+        "at",
+        "by"
       ]
     },
     "PassedRefusal": {

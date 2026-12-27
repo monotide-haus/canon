@@ -68,6 +68,7 @@
 use std::path::{Path, PathBuf};
 
 use canon_gate::freshness::current_pins;
+use canon_gate::review_gate::{active_require_review, fixes_in_view};
 use canon_gate::{GateContext, GateCtx};
 use canon_ingest::contract::{self, Standing};
 use canon_model::ids::JoinKeyError;
@@ -76,6 +77,7 @@ use canon_model::{
     ReviewArtifact, ReviewId, ReviewOutcome, ReviewPins, RoleId, ScenarioId, SessionId, SpecDigest,
 };
 use canon_policy::SchemaRegistry;
+use canon_store::git::GitCall;
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::Utc;
@@ -194,6 +196,38 @@ impl ReviewAddArgs {
     fn full(&self) -> String {
         format!("canon {}", self.command())
     }
+}
+
+/// The blockers closed `fixed` that `reviews` are about to be the look at (0.68) and whose fix commit the reviewed commit does not
+/// contain, each with that commit: the reviewer may have read the code from before the fix. Said, never refused, since a squash merge
+/// leaves the fix commit behind.
+fn fixes_unseen_at(repo: &Path, ctx: &GateContext, reviews: &[Review]) -> Vec<String> {
+    let distinct_actor = active_require_review(ctx).is_some_and(|(rr, _)| rr.distinct_actor);
+    let mut unseen = Vec::new();
+    for review in reviews.iter().filter(|review| review.outcome.is_signed()) {
+        for fixed in fixes_in_view(ctx, review) {
+            let Some(fix) = fixed.finding.resolution_sha() else {
+                continue;
+            };
+            let named = format!("{} ({})", fixed.id(), fix.as_str());
+            if unseen.contains(&named) || fixed.look(ctx, distinct_actor).is_none() {
+                continue;
+            }
+            let absent = GitCall::new(repo)
+                .args([
+                    "merge-base",
+                    "--is-ancestor",
+                    fix.as_str(),
+                    review.pin.as_str(),
+                ])
+                .run()
+                .is_err_and(|error| error.is_exit());
+            if absent {
+                unseen.push(named);
+            }
+        }
+    }
+    unseen
 }
 
 /// Collects all non-empty session ids from the latest evidence of `target_scenarios`
@@ -634,6 +668,17 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         .iter()
         .map(|(review, _)| {
             let body = serde_json::to_value(review).expect("a Review always serializes");
+            // A blocker closed `fixed` since that review waits for a look (0.68): the same words now say another thing.
+            let fixes = fixes_in_view(&gate_context, review);
+            let closes = |later: &serde_json::Value| {
+                fixes.iter().any(|fixed| {
+                    later.get("change_id").and_then(serde_json::Value::as_str)
+                        == Some(fixed.finding.change_id.as_str())
+                        && later.get("round") == Some(&fixed.finding.round.into())
+                        && later.get("seq") == Some(&fixed.finding.seq.into())
+                        && later.get("first_fixed").is_some()
+                })
+            };
             crate::retry::repeats_latest(
                 ledger_root,
                 None,
@@ -645,7 +690,10 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
                         .all(|key| stored.get(key) == body.get(key))
                         && same_review_kind(stored, &body)
                 },
-                None,
+                (!fixes.is_empty()).then_some((
+                    RecordKind::Finding,
+                    &closes as &dyn Fn(&serde_json::Value) -> bool,
+                )),
             )
         })
         .collect();
@@ -705,6 +753,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     // store lacks. All or nothing (0.18 D1): a failed write removes what
     // this call wrote and stored.
     let only_reviews: Vec<Review> = reviews.iter().map(|(review, _)| review.clone()).collect();
+    let unseen = fixes_unseen_at(&repo, &gate_context, &only_reviews);
     let (stored, written) = match write_reviews(
         &repo,
         &cmd,
@@ -727,6 +776,14 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         }
     };
     tolerance.say(&cmd);
+    if !unseen.is_empty() {
+        crate::warn_err!(
+            "REVIEW_FIX_ABSENT",
+            "{cmd}: the reviewed commit {} does not contain the fix of {}: the review is recorded and counts as the look at it; when the fix was not in what was read, review the commit that has it",
+            commit.sha.as_str(),
+            unseen.join(", ")
+        );
+    }
     for (_, pinned) in &reviews {
         crate::say!(args.json, "{pinned}");
     }

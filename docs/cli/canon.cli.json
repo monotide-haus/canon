@@ -24010,7 +24010,7 @@
             "domain": {
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
             },
-            "help": "The role the close is recorded under: the declared one (--as, CANON_ROLE), and --role only when it names that role or none is declared; no role is recorded when neither is given. Only a reviewer closes as rejected or deferred",
+            "help": "The role the close is recorded under: the declared one (--as, CANON_ROLE), and --role only when it names that role or none is declared; no role is recorded when neither is given. Only a reviewer closes as rejected or deferred: with no role, or another one, the call is refused",
             "name": "role",
             "x-canon": {
               "option": "--role"
@@ -24018,12 +24018,13 @@
           },
           {
             "cli": {
+              "env": "CANON_SESSION",
               "valueName": "SESSION_ID"
             },
             "domain": {
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
             },
-            "help": "The session that authored the TRANSITION (recorded as actor.session_id)",
+            "help": "The session that authored the TRANSITION (recorded as actor.session_id): --session, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID or ANTIGRAVITY_CONVERSATION_ID). A session that recorded evidence of what another session's blocker is about cannot close it as rejected or deferred; a reviewer started from the author's harness names its own",
             "name": "session",
             "x-canon": {
               "option": "--session"
@@ -24149,6 +24150,7 @@
         ],
         "examples": [
           {
+            "as": "reviewer",
             "disposition": "rejected",
             "id": "add-login_1_1",
             "reason": "works as designed"
@@ -24409,12 +24411,12 @@
                 "type": "string"
               },
               "role": {
-                "description": "The role the close is recorded under: the declared one (--as, CANON_ROLE), and --role only when it names that role or none is declared; no role is recorded when neither is given. Only a reviewer closes as rejected or deferred",
+                "description": "The role the close is recorded under: the declared one (--as, CANON_ROLE), and --role only when it names that role or none is declared; no role is recorded when neither is given. Only a reviewer closes as rejected or deferred: with no role, or another one, the call is refused",
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                 "type": "string"
               },
               "session": {
-                "description": "The session that authored the TRANSITION (recorded as actor.session_id)",
+                "description": "The session that authored the TRANSITION (recorded as actor.session_id): --session, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID or ANTIGRAVITY_CONVERSATION_ID). A session that recorded evidence of what another session's blocker is about cannot close it as rejected or deferred; a reviewer started from the author's harness names its own",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
@@ -38790,6 +38792,7 @@
                 "file_quote",
                 "file_ref",
                 "finding_identity",
+                "first_fixed",
                 "fixed_at",
                 "flagged",
                 "from",
@@ -39296,6 +39299,9 @@
               },
               "finding_identity": {
                 "description": "a member of the records of: finding_settlement"
+              },
+              "first_fixed": {
+                "description": "a member of the records of: finding"
               },
               "fixed_at": {
                 "description": "a member of the records of: finding"
@@ -80898,8 +80904,15 @@
           },
           {
             "code": "FINDING_ROLE_DENIED",
-            "fix": "Leave the finding to a reviewer, who closes it with `--as reviewer`; close it as `fixed` if you fixed it.",
-            "meaning": "`findings close` was asked for `rejected` or `deferred` by a call that declares a role other than `reviewer` (--as or CANON_ROLE); overturning a finding is the reviewer's, nothing was written and the finding stays open",
+            "fix": "Leave the finding to a reviewer, who closes it with `--as reviewer` from its own session; close it as `fixed` if you fixed it.",
+            "meaning": "`findings close` was asked for `rejected` or `deferred` by a call that declares no role, or one other than `reviewer` (--as, CANON_ROLE or --role), or by the session that recorded evidence of what another session's blocker is about (the reason says so); overturning a finding is the reviewer's, nothing was written and the finding stays open",
+            "reasons": [
+              {
+                "fix": "Have an independent reviewer close it from its own session (`--as reviewer --session <the reviewer's session>`), or close it as `fixed` if you fixed it.",
+                "meaning": "the session recorded evidence of what the blocker is about and another session raised the blocker, so it would drop the objection to its own work, whatever role it declares; the finding stays open",
+                "reason": "SELF_REVIEW"
+              }
+            ],
             "refused": true,
             "retryable": false
           },
@@ -83246,6 +83259,11 @@
             "code": "RETRIEVE_REGIME_FELL_BACK",
             "fix": "Pass the regime that holds the guidance you want with --regime, or record guidance under the requested regime.",
             "meaning": "`retrieve` served guidance from a regime derived by fallback instead of the one asked for"
+          },
+          {
+            "code": "REVIEW_FIX_ABSENT",
+            "fix": "Check that what you read has the fix; if it did not, review the commit that has it (`canon reviews scenario <SCENARIO_ID> --rev <commit>`).",
+            "meaning": "a signed review is the look at the fix of a blocker closed `fixed`, and the reviewed commit does not contain the commit the close names; the review is recorded and counts"
           },
           {
             "code": "REVIEW_RECORDS_UNMIGRATED",

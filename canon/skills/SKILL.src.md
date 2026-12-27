@@ -128,7 +128,8 @@ a feature, a one-line request included. A human is needed once per scope:
   (`canon subjects move <id> --to verifying --reason "<why>"`); a fix
   closed `fixed`, and an approved chore, then need evidence again for every
   scenario whose code changed (see "Evidence follows the code" below) before
-  it ships, and a chore also needs one change-level review
+  it ships. The fixed blocker also needs one review by a session that did not
+  write the fix, and a chore one change-level review
   (`canon reviews change <slug>`).
 - When no human can answer one of the brief's questions, write your
   assumption into the brief's Questions and assumptions, build on it, and say
@@ -300,7 +301,7 @@ A role is guidance, not enforcement: `--role` on `evidence add` and
   (`--actor`, `--approver`, `--relayed-via`) and a sentence (`--reason`, `--summary`, `--override-reason`) are one line of text:
   the white space around it is trimmed (what is recorded, and what a signature is made of, is the trimmed text), and a value
   that is empty once trimmed, or has a control character (a tab, an escape) or a line break inside it, is refused (`INPUT_INVALID`, reason `INVALID_VALUE`, or the operation's own code). `--round` and `--limit` start at 1, and `--regime` is the four-part key `retrieve` and
-  `runs create` both take. `findings close` takes `fixed`, `rejected` or `deferred`, never `open`.
+  `runs create` both take. `findings close` takes `fixed`, `rejected` or `deferred`, never `open`; the last two are the reviewer's (`--as reviewer`).
 - Pass `--json` and read stdout as one document, nothing on stderr. Success is
   `{"ok":true,"data":…,"meta":…}`; failure is
   `{"ok":false,"error":{…},"meta":…}` (a check that fails keeps its report in

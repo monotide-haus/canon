@@ -7,7 +7,8 @@
 //!   half lives in the gate's `require_review` rule
 //!   ([`canon_gate::review_gate::FixedBlocker::waits`]) and keeps blocking
 //!   under `block_on_findings`. One that a brief review raised can wait for a
-//!   brief review instead ([`brief_waits`], [`crate::brief_findings`]);
+//!   brief review instead ([`brief_waits`], [`crate::brief_findings`]), and one
+//!   closed since 0.68 also waits for a look at its fix ([`look_waits`]);
 //! - an approved chore change on the subject (trigger: its approval time,
 //!   [`crate::brief::approved_at`]); this half needs the change's
 //!   `brief.md`, so it is read here, from the repo.
@@ -49,8 +50,8 @@ use canon_gate::freshness::{
 };
 use canon_gate::review_gate::{
     active_require_review, batch_commands, brief_review_step, change_review_gap, is_reverify,
-    is_scoped_reverify, reverify_remedy, reverify_scenarios, scoped_reverify_remedy,
-    waiting_blockers, BriefStep, Waits,
+    is_scoped_reverify, look_step, reverify_remedy, reverify_scenarios, scoped_reverify_remedy,
+    waiting_blockers, BriefStep, FixedBlocker, Look, Waits,
 };
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{FailureClass, GateContext, Violation};
@@ -704,11 +705,8 @@ pub fn gaps(
     subject: &Subject,
 ) -> Vec<Gap> {
     let mut gaps = chore_gaps(repo, ctx, code_tree, subject);
-    if active_require_review(ctx).is_some_and(|(rr, _)| rr.block_on_findings) {
-        for (fixed, waits) in waiting_blockers(ctx, subject) {
-            let Waits::Evidence(unmet) = waits else {
-                continue;
-            };
+    for (fixed, waits) in waiting(ctx, subject) {
+        if let Waits::Evidence(unmet, _) = waits {
             gaps.push(Gap::new(
                 repo,
                 ctx,
@@ -737,17 +735,44 @@ pub struct BriefWait {
 /// The blockers on `subject`'s changes that wait for a brief review, when
 /// `require_review.block_on_findings` is on.
 pub fn brief_waits(ctx: &GateContext, subject: &Subject) -> Vec<BriefWait> {
-    if active_require_review(ctx).is_none_or(|(rr, _)| !rr.block_on_findings) {
-        return Vec::new();
-    }
-    waiting_blockers(ctx, subject)
+    waiting(ctx, subject)
         .into_iter()
         .filter_map(|(fixed, waits)| match waits {
             Waits::BriefReview(step) => Some(BriefWait {
                 finding: fixed.id(),
                 step,
             }),
-            Waits::Evidence(_) => None,
+            Waits::Evidence(..) | Waits::Look(_) => None,
+        })
+        .collect()
+}
+
+/// The blockers closed `fixed` on `subject`'s changes that still wait, when `require_review.block_on_findings` is on.
+fn waiting<'c>(ctx: &'c GateContext, subject: &Subject) -> Vec<(FixedBlocker<'c>, Waits<'c>)> {
+    match active_require_review(ctx) {
+        Some((rr, _)) if rr.block_on_findings => waiting_blockers(ctx, subject, rr.distinct_actor),
+        _ => Vec::new(),
+    }
+}
+
+/// A blocker closed `fixed` whose fix nobody else looked at yet, for `canon status`.
+#[derive(Debug, Clone)]
+pub struct LookWait {
+    /// `<change>#<round>.<seq>`, as `canon gate check` names it.
+    pub finding: String,
+    pub look: Look,
+}
+
+/// The blockers on `subject`'s changes that wait for a look at their fix, whether or not they wait for evidence too.
+pub fn look_waits(ctx: &GateContext, subject: &Subject) -> Vec<LookWait> {
+    waiting(ctx, subject)
+        .into_iter()
+        .filter_map(|(fixed, waits)| match waits {
+            Waits::Look(look) | Waits::Evidence(_, Some(look)) => Some(LookWait {
+                finding: fixed.id(),
+                look,
+            }),
+            Waits::Evidence(_, None) | Waits::BriefReview(_) => None,
         })
         .collect()
 }
@@ -755,8 +780,20 @@ pub fn brief_waits(ctx: &GateContext, subject: &Subject) -> Vec<BriefWait> {
 /// The brief review steps `violations` name, each once: what a refused
 /// `canon subjects move` hints for the blockers that wait for one.
 pub fn brief_review_hints<'a>(violations: impl IntoIterator<Item = &'a Violation>) -> Vec<String> {
+    each_once(violations, brief_review_step)
+}
+
+/// The looks `violations` name, each once, for the same refusal.
+pub fn look_hints<'a>(violations: impl IntoIterator<Item = &'a Violation>) -> Vec<String> {
+    each_once(violations, look_step)
+}
+
+fn each_once<'a>(
+    violations: impl IntoIterator<Item = &'a Violation>,
+    step_of: impl Fn(&'a Violation) -> Option<&'a str>,
+) -> Vec<String> {
     let mut hints: Vec<String> = Vec::new();
-    for step in violations.into_iter().filter_map(brief_review_step) {
+    for step in violations.into_iter().filter_map(step_of) {
         if !hints.iter().any(|known| known == step) {
             hints.push(step.to_string());
         }

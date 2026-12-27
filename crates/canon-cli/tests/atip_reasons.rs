@@ -218,6 +218,7 @@ const AUDIT: &[Row] = &[
     ("FINDING_CONFLICT", "SOURCES_UNREADABLE", "fix or remove what keeps the sources from being read"),
     ("FINDING_CONFLICT", "STAGED", "run gate promote to commit the staged finding, then close it"),
     ("FINDING_INCOMPLETE", "PROMOTION_INVALID", "fix the staged record, then run gate promote"),
+    ("FINDING_ROLE_DENIED", "SELF_REVIEW", "have an independent reviewer in another session close the finding"),
     ("HOOKS_INSTALL_INCOMPLETE", "WRITE_FAILED", "finish the write the message names, then install the hooks again"),
     ("INIT_INCOMPLETE", "CONFIG_INVALID", "fix the skills: section, then run skills install"),
     ("INIT_INCOMPLETE", "SKILLS_SOURCE_NOT_FOUND", "name the skill source directory, then run skills install"),
