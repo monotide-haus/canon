@@ -353,13 +353,8 @@ fn shown(
     let Some(noted) = note.read() else {
         return Err(nothing_shown(Some(&note), operation, arguments));
     };
-    contract::gate(
-        &Mode::Commit(noted.clone()),
-        current,
-        operation,
-        arguments,
-    )
-    .map_err(|stale| refuse_stale(stale).field("/commit"))?;
+    contract::gate(&Mode::Commit(noted.clone()), current, operation, arguments)
+        .map_err(|stale| refuse_stale(stale).field("/commit"))?;
     Ok((note, noted))
 }
 
