@@ -1665,6 +1665,12 @@ class TestCacheTests(unittest.TestCase):
         for old, new in ((save, ""), (save, mutate(save, "!= 'true'", "== 'true'")), (save, mutate(save, "key: canon-test-", "key: canon-tests-"))):
             self.assertTrue(self.check(mutate(text, old, new)), new)
 
+    def test_rejects_built_record_tests_kept_under_another_key_or_saved_again(self) -> None:
+        text = workflow("test.yml")
+        save = next(step for step in CHECKER._steps(CHECKER._job_block(text, "corpus")) if CHECKER.CACHE_SAVE in step)
+        for old, new in (("steps.built.outputs.key", "steps.deps.outputs.key"), ("!= 'true'", "== 'true'"), ("path: target/corpus-tests.tar.zst", "path: target/corpus-tests.tar.zst\n" + save)):
+            self.assertTrue(self.check(mutate(text, save, mutate(save, old, new))), new)
+
     def test_rejects_another_job_that_saves(self) -> None:
         text = workflow("test.yml")
         self.assertTrue(self.check(mutate(text, "actions/cache/restore@", "actions/cache@")))
@@ -1807,7 +1813,7 @@ class ReuseTests(unittest.TestCase):
 
     def test_rejects_an_offline_run_that_leaves_out_other_tests_than_corpus_runs(self) -> None:
         self.assertTrue(self.check("test.yml", mutate(workflow("test.yml"), "corpus=$(python3 scripts/ci_reuse.py corpus-tests filter)", "corpus='binary(=guide)'")))
-        self.assertTrue(self.check("test.yml", mutate(workflow("test.yml"), '--no-fail-fast "${tests[@]}"', "--no-fail-fast --test docs_generated")))
+        self.assertTrue(self.check("test.yml", mutate(workflow("test.yml"), 'archive --workspace --locked --offline "${tests[@]}"', "archive --workspace --locked --offline --test docs_generated")))
 
 
 class CiCallTests(unittest.TestCase):
