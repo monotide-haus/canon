@@ -121,3 +121,5 @@ workloadIssuers:
 - GitHub Actions의 로그인과 권한을 바꾸는 일.
 - 발급자 설정을 다시 띄우지 않고 읽는 일.
 - `CANON_TOKEN_FILE`에 에이전트 토큰을 담는 일. audience가 없는 값이라 어느 서버의 것인지 가릴 수 없다.
+
+Approved: journey 2026-12-27T01:19:39Z (approval) — "clean plan review: round 4 approve, no open blocker (review 01MATGQPA00MRB7AKMHM96716R)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MATGQPA00MRB7AKMHM96716R) (code tree 11526e2af7cb0fc2637aed86e90e76610b9916d5) (brief sha256:5a0fa463d69e315f42c3cc0c2506754cada4c790dfaf2b9ed75ce6a681b30a88)
