@@ -709,8 +709,6 @@ fn attribute(
 /// How many bytes of text one page of several ids holds. A text larger than this is a page of its own.
 const PAGE_BYTES: u64 = 8 * 1024 * 1024;
 
-/// The page of the ids of `args`: one entry each, in the order asked. An id that names no text, or a text that is not UTF-8,
-/// is that entry's `error`; any other failure is the call's.
 /// Set when the ids of the call are the elements of an `--input` batch.
 pub(crate) static IDS_OF_A_BATCH: AtomicBool = AtomicBool::new(false);
 
@@ -725,6 +723,8 @@ fn pointer(place: usize) -> String {
     }
 }
 
+/// The page of the ids of `args`: one entry each, in the order asked. An id that names no text, or a text that is not UTF-8,
+/// is that entry's `error`; any other failure is the call's.
 fn get_many(repo: &Path, args: &TextGetArgs) -> Result<(TextManyReport, PageMeta), CliError> {
     let page = Page {
         limit: args
