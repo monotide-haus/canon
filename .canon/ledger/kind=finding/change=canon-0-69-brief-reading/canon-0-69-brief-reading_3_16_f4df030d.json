@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T21:45:23.820944354Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-brief-reading",
+  "code_tree": "1bb865bb81205d0875de792c7f049907930d3cff",
+  "digest": "sha256:a21c1fd9f0e8440094906e4bcbd6d0a58b3f6291eae0174db24c257d36e5ef8e",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-brief-reading/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWQE6467T6Y7DFN8QHSFTQ7",
+  "reviewed_sha": "8839e6ef5db3444992c971272f10aab645de7180",
+  "reviewer": "plan-reviewer-069",
+  "round": 3,
+  "schema": 3,
+  "seq": 16,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "101: This line does not newly delete or end a person's data or credential, because it lists contact words that canon will ask about; adding them sends no message to anyone.",
+  "worktree_dirty": false
+}

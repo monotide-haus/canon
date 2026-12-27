@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T21:45:21.699620428Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-brief-reading",
+  "code_tree": "1bb865bb81205d0875de792c7f049907930d3cff",
+  "digest": "sha256:0c35f4386e4735b51217702c81435022126e28d891f1b0e241a6a9d3375c53a4",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-brief-reading/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWQE6467T6Y7DFN8QHSFTQ7",
+  "reviewed_sha": "8839e6ef5db3444992c971272f10aab645de7180",
+  "reviewer": "plan-reviewer-069",
+  "round": 3,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "46: This line does not newly delete or end a person's data or credential, because it says canon briefs check asks about lines with such words; the command reads the brief and changes no data, and contacts nobody.",
+  "worktree_dirty": false
+}

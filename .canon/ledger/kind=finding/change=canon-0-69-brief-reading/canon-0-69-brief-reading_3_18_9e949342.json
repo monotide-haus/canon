@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T21:45:24.242182670Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-brief-reading",
+  "code_tree": "1bb865bb81205d0875de792c7f049907930d3cff",
+  "digest": "sha256:7a8592468314652070340b20b7a82e0222afd4c6a47c81adfe78f2e11681ded9",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-brief-reading/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWQE6467T6Y7DFN8QHSFTQ7",
+  "reviewed_sha": "8839e6ef5db3444992c971272f10aab645de7180",
+  "reviewer": "plan-reviewer-069",
+  "round": 3,
+  "schema": 3,
+  "seq": 18,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "104: This line does not newly delete or end a person's data or credential, because it counts how many briefs of this repository would be asked about; it also contacts nobody.",
+  "worktree_dirty": false
+}
