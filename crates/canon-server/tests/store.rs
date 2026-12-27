@@ -1996,6 +1996,24 @@ impl Moved {
         answer
     }
 
+    /// A write with a file of the request at `path`.
+    fn place(&self, path: &str) -> Result<u64, StoreError> {
+        let sent = self.fixture.scratch("sent").join("file");
+        fs::write(&sent, "x").unwrap();
+        let placed = [Placed {
+            path: path.to_string(),
+            source: sent,
+        }];
+        self.store.write(
+            &widget(),
+            &self.fixture.main,
+            &WRITER,
+            "evidence.add",
+            &placed,
+            &mut |_| true,
+        )
+    }
+
     /// The code `subjects.create` refuses a domain outside the vocabulary with; null when it takes it.
     fn foreign_domain(&self, id: &str) -> Value {
         let input = json!({"id": id, "domain": "nosuchteam", "title": "Elsewhere"});
@@ -2026,20 +2044,7 @@ fn server_store_31_an_import_takes_the_vocabulary_profile_and_an_export_gives_it
         PROFILE.as_bytes()
     );
 
-    let sent = fixture.scratch("sent").join("file");
-    fs::write(&sent, "x").unwrap();
-    let placed = [Placed {
-        path: "canon.project.yaml".to_string(),
-        source: sent,
-    }];
-    let refused = moved.store.write(
-        &widget(),
-        &fixture.main,
-        &WRITER,
-        "evidence.add",
-        &placed,
-        &mut |_| true,
-    );
+    let refused = moved.place("canon.project.yaml");
     assert!(
         matches!(refused, Err(StoreError::Invalid { .. })),
         "{refused:?}"
@@ -2069,6 +2074,22 @@ fn server_store_32_a_vocabulary_folder_outside_canon_is_taken_and_a_plan_folder_
         .records()
         .contains_key("tools/vocab/acme.vocab/enums.yaml"));
     assert!(!moved.records().contains_key("docs/plans/first.md"));
+    let fixture = &moved.fixture;
+    let out = fixture.scratch("out");
+    export(&moved.store, &widget(), &out).unwrap();
+    for file in ["plugin.yaml", "enums.yaml"] {
+        let path = format!("tools/vocab/acme.vocab/{file}");
+        assert_eq!(
+            fs::read(out.join(&path)).unwrap(),
+            fs::read(fixture.work().join(&path)).unwrap(),
+            "{path}"
+        );
+    }
+    let refused = moved.place("tools/vocab/acme.vocab/more.yaml");
+    assert!(
+        matches!(refused, Err(StoreError::Invalid { .. })),
+        "{refused:?}"
+    );
     assert_eq!(
         moved.foreign_domain("elsewhere"),
         "SUBJECT_ARGUMENT_INVALID"
@@ -2123,6 +2144,8 @@ fn server_store_35_a_profile_that_does_not_pass_the_check_is_refused_and_taken_b
         "profiles:\n  default:\n    plugins:\n      acme.other: true\n",
         "profiles: [\n",
         "vocabDir: ../../elsewhere\n",
+        "vocabDir: /etc\n",
+        "vocabDir: .\n",
     ] {
         let refused = moved.planned(
             "texts.put",

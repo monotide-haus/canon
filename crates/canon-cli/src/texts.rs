@@ -4,7 +4,7 @@
 //! answer says so; only a brief that cannot be judged is taken back.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use canon_model::family::FamilyKind;
 use canon_model::{paths, ChangeId};
@@ -559,7 +559,10 @@ fn project_leading_out(repo: &Path) -> Option<String> {
     let text = std::fs::read_to_string(repo.join(paths::PROJECT_FILE)).ok()?;
     let project: serde_yaml::Value = serde_yaml::from_str(&text).ok()?;
     let dir = project["vocabDir"].as_str()?;
-    crate::served::leads_out(repo, dir).then(|| {
+    // the rule of the server's record places: names alone, and not the repository itself
+    let parts = || Path::new(dir).components().filter(|part| *part != Component::CurDir);
+    let below = parts().next().is_some() && parts().all(|part| matches!(part, Component::Normal(_)));
+    (!below || crate::served::leads_out(repo, dir)).then(|| {
         format!(
             "{} `vocabDir: {dir}` is not a folder inside the repository",
             paths::PROJECT_FILE

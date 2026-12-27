@@ -93,7 +93,7 @@ If the repository was in the remote mode of 0.51 to 0.62, its records are not in
 
 ## 2. Leave a pointer in the product
 
-In a pull request, delete `.canon/` and `canon.project.yaml` from the product repository, and a vocabulary folder outside `.canon/`, and replace its `canon.yaml` with:
+In a pull request, delete `.canon/` and `canon.project.yaml` from the product repository and replace its `canon.yaml` with the text below. When `vocabDir` names a folder outside `.canon/`, delete its plugin files (`<vocabDir>/<plugin id>/`) too, and nothing else: the folder may hold other files.
 
 ```yaml
 remote:
@@ -117,7 +117,9 @@ A canon server before 0.68 imported `.canon/vocab/` and left `canon.project.yaml
 canon texts put canon.project.yaml --expected none --content "$(git show <imported commit>:canon.project.yaml)" --actor <your id> --session <any id>
 ```
 
-The next command reads it. This does not bring the plugins of a `vocabDir` outside `.canon/`: [move the server's copy aside](backup.md#bring-a-repository-back) and import again, before anybody writes.
+The next command reads it. This keeps every record written since the import, also where the records [live on a git host](records-host.md).
+
+`texts put` brings no plugin files. A repository whose `vocabDir` lies outside `.canon/` needs another import, and that works only while nobody has written to the server and its records are on no git host: [move the server's copy aside](backup.md#bring-a-repository-back) and import again. A second import does not hold what was written since the first. With a git host the server refuses it, because the host has the records and [the host wins](records-host.md#switch-it-off-or-go-back-to-an-older-version). canon has no command that adds plugin files to such a repository.
 
 ## 3. Link a change to its pull request
 
@@ -134,4 +136,4 @@ The gate judges the changes linked to that pull request, at that commit. With no
 canon-server export --config /etc/canon/canon-server.yaml --repository acme/widget --out /tmp/widget
 ```
 
-`--out` names a new or empty folder. It gets everything the import takes. Copy it into the product repository in place of the pointer, and canon works locally again. The server keeps its copy.
+`--out` names a new or empty folder. It gets everything the import takes. Copy it into the product repository in place of the pointer, and canon works locally again. The server keeps its copy. A vocabulary folder outside `.canon/` comes back as it was imported: keep the product's newer versions of files in it that are no plugin's.

@@ -1369,11 +1369,11 @@ mod tests {
         let yaml = |root: &str| format!("specs:\n  roots:\n    - {{id: a, root: {root}}}\n");
         assert_eq!(
             record_places(&yaml("./specs/web"), None).unwrap(),
-            ["canon.yaml", ".canon", "specs/web"]
+            ["canon.yaml", ".canon", "canon.project.yaml", "specs/web"]
         );
         assert_eq!(
             record_places(&yaml(".canon/specs"), None).unwrap(),
-            ["canon.yaml", ".canon"]
+            ["canon.yaml", ".canon", "canon.project.yaml"]
         );
         for outside in [
             "specs: {roots: [{id: a, former_roots: [../specs]}]}\n",
