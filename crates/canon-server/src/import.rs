@@ -138,7 +138,13 @@ pub fn import(
         let commit = clone(folder, &remote, request.commit)?;
         let settings = text(folder, &format!("{commit}:{CANON_YAML}"))?
             .ok_or_else(|| invalid("commit", format!("{commit} has no canon.yaml")))?;
-        let profile = text(folder, &format!("{commit}:{}", paths::PROJECT_FILE))?;
+        let profile = format!("{commit}:{}", paths::PROJECT_FILE);
+        // the files of a folder of that name would be imported, and no write could read the profile after
+        let kind = Git::new(folder, ["cat-file", "-t", &profile]).answer()?;
+        if kind.as_deref() == Some("tree") {
+            return Err(invalid(paths::PROJECT_FILE, "is a folder, not a file"));
+        }
+        let profile = text(folder, &profile)?;
         let places = record_places(&settings, profile.as_deref())?;
         let mut taken = match &request.records {
             None => from_product(folder, &commit, &settings, &places)?,
@@ -160,7 +166,7 @@ pub fn import(
         let remote = &hosts[hosts.len() - 1];
         no_pointers(folder, &files)?;
         let (commits, missing) = bring_named(folder, remote, &files)?;
-        let left_in_product = left_in_product(folder, &commit, &settings, &places)?;
+        let left_in_product = left_in_product(folder, &commit, &settings, &places, &files)?;
         // the settings and the profile are those of the default branch, whatever another branch says
         let of_records: Vec<String> = places
             .into_iter()
@@ -251,13 +257,16 @@ pub(crate) fn records_elsewhere(settings: &str) -> Result<bool, StoreError> {
     Ok(!settings["remote"].is_null() || settings["storage"]["mode"].as_str() == Some("remote"))
 }
 
-/// The folders of [`STAYS_IN_PRODUCT`] outside `places` that `commit` has files in, so that an import says what it leaves.
+/// The folders of [`STAYS_IN_PRODUCT`] outside `places` that `commit` has files in which are not among the `taken`, so that
+/// an import says what it leaves.
 fn left_in_product(
     folder: &Path,
     commit: &str,
     settings: &str,
     places: &[String],
+    taken: &[Entry],
 ) -> Result<Vec<Value>, StoreError> {
+    let taken: HashSet<&str> = taken.iter().map(|file| file.path.as_str()).collect();
     let settings: serde_yaml::Value = serde_yaml::from_str(settings)
         .map_err(|cause| invalid(CANON_YAML, format!("is not YAML: {cause}")))?;
     let mut left = Vec::new();
@@ -269,7 +278,10 @@ fn left_in_product(
             continue;
         };
         let path = path.to_string_lossy().into_owned();
-        let files = entries(folder, commit, std::slice::from_ref(&path))?.len();
+        let files = entries(folder, commit, std::slice::from_ref(&path))?
+            .iter()
+            .filter(|file| !taken.contains(file.path.as_str()))
+            .count();
         if files > 0 {
             left.push(json!({"setting": setting, "path": path, "files": files}));
         }

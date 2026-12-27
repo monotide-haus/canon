@@ -2174,6 +2174,8 @@ fn server_store_35_a_profile_that_does_not_pass_the_check_is_refused_and_taken_b
         outside("."),
         outside(".git/vocab"),
         outside("../../elsewhere") + TWICE,
+        // no plugin is asked for, so nothing but the folder itself can be refused
+        format!("defaultProfile: default\nvocabDir: ../../elsewhere\n{TWICE}"),
     ] {
         let refused = moved.planned(
             "texts.put",

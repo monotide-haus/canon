@@ -4,7 +4,7 @@
 //! answer says so; only a brief that cannot be judged is taken back.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use canon_model::family::FamilyKind;
 use canon_model::{paths, ChangeId};
@@ -475,20 +475,13 @@ fn problems(
                 found.insert(e.message().to_string());
             }
         }
-        TextKind::Settings if path == paths::PROJECT_FILE => {
-            // A server reads nothing outside the repository's folder, so such a folder is refused before it is read.
-            match project_leading_out(repo) {
-                Some(said) => {
-                    found.insert(said);
-                }
-                None => found.extend(
-                    canon_vocab::resolve_snapshot(repo, None)
-                        .1
-                        .into_iter()
-                        .map(|diagnostic| format!("{}: {}", diagnostic.code, diagnostic.message)),
-                ),
-            }
-        }
+        // the loader says what it does not take, on a server a folder outside the repository's too
+        TextKind::Settings if path == paths::PROJECT_FILE => found.extend(
+            canon_vocab::resolve_snapshot(repo, None)
+                .1
+                .into_iter()
+                .map(|diagnostic| format!("{}: {}", diagnostic.code, diagnostic.message)),
+        ),
         TextKind::Workflow | TextKind::Settings => {
             match crate::workflow::define::Definitions::load(repo) {
                 Ok(definitions) => {
@@ -549,30 +542,6 @@ fn problems(
         }
     }
     (found, blockers)
-}
-
-/// On a server, what is said of a `vocabDir` of `canon.project.yaml` that names a place outside the repository's folder.
-fn project_leading_out(repo: &Path) -> Option<String> {
-    if !crate::served::served() {
-        return None;
-    }
-    let text = std::fs::read_to_string(repo.join(paths::PROJECT_FILE)).ok()?;
-    let project: serde_yaml::Value = serde_yaml::from_str(&text).ok()?;
-    let dir = project["vocabDir"].as_str()?;
-    // the rule of the server's record places: names alone, and not the repository itself
-    let parts = || {
-        Path::new(dir)
-            .components()
-            .filter(|part| *part != Component::CurDir)
-    };
-    let below =
-        parts().next().is_some() && parts().all(|part| matches!(part, Component::Normal(_)));
-    (!below || crate::served::leads_out(repo, dir)).then(|| {
-        format!(
-            "{} `vocabDir: {dir}` is not a folder inside the repository",
-            paths::PROJECT_FILE
-        )
-    })
 }
 
 /// Puts `path` back to `previous`, removing a file that was not there.

@@ -25,6 +25,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
+use canon_model::project::named_vocab_dir;
 use parking_lot::{FairMutex, RwLock};
 use serde_json::json;
 
@@ -799,11 +800,8 @@ pub(crate) fn record_places(
         }
     }
     // a profile that does not read is canon's to say, as in local mode, and its folder is the usual one
-    let project: serde_yaml::Value = project
-        .and_then(|text| serde_yaml::from_str(text).ok())
-        .unwrap_or_default();
-    if let Some(value) = project["vocabDir"].as_str() {
-        let Some(clean) = inside(value) else {
+    if let Some(value) = project.and_then(named_vocab_dir) {
+        let Some(clean) = inside(&value) else {
             return Err(invalid(
                 format!("{} `vocabDir`", paths::PROJECT_FILE),
                 format!("names `{value}`, which is not a folder inside the repository"),

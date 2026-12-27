@@ -14,13 +14,13 @@ Merge or finish open work on `.canon/` first: the import takes one commit, by de
 canon-server import --config /etc/canon/canon-server.yaml --repository acme/widget
 ```
 
-The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflow folders and the scale file the settings name, the evidence schemas the workflows name, and `canon.project.yaml` with the vocabulary folder its `vocabDir` names, and compares the hash of every file. A `vocabDir` that is not a folder inside the repository stops the import. Read these parts of the answer:
+The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflow folders and the scale file the settings name, the evidence schemas the workflows name, and `canon.project.yaml` with the vocabulary folder its `vocabDir` names, and compares the hash of every file. A `vocabDir` that is not a folder inside the repository stops the import, and so does a `canon.project.yaml` that is a folder. Read these parts of the answer:
 
 | field | meaning |
 |---|---|
 | `files` | how many files were taken |
 | `notTaken` | files left out, such as local databases |
-| `leftInProduct` | folders that `canon.yaml` names (`plans.sources`, `learn.root`, `learn.demotion.strategies_root`) outside `.canon/`, with their number of files. They stay in the product and are not on the server: `tasks done` and `evidence add --task` find no task of a plan there |
+| `leftInProduct` | folders that `canon.yaml` names (`plans.sources`, `learn.root`, `learn.demotion.strategies_root`) outside `.canon/`, with the number of their files that were not imported. They stay in the product and are not on the server: `tasks done` and `evidence add --task` find no task of a plan there |
 | `otherBranches` | branches with records (under `.canon/`, or in a spec or workflow root outside it) that the imported commit and its history lack: how many, and the changes they belong to |
 | `missingCommits` | commits a record names and the code host does not have; evidence for them keeps its verdict, and `canon gate check` warns that it could not be checked |
 

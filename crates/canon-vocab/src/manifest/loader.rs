@@ -16,6 +16,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use canon_model::paths;
+
 use crate::manifest::schema::{
     DirectiveDecl, DirectivesFile, EnumsFile, ExportKind, PluginManifest,
 };
@@ -37,6 +39,8 @@ pub enum LoadError {
     DuplicateId { kind: String, id: String },
     #[error("export `{export}` points at a missing directory: {path}")]
     MissingExportDir { export: String, path: String },
+    #[error("export `{export}` leaves the plugin's folder: {path}")]
+    ExportOutside { export: String, path: String },
     #[error("failed to read {path}: {msg}")]
     Io { path: String, msg: String },
     /// A directive manifest bug ([`crate::manifest::schema::duplicate_attr_names`]).
@@ -53,6 +57,7 @@ impl LoadError {
             LoadError::Parse { .. } => "E-PLUGIN-PARSE",
             LoadError::DuplicateId { .. } => "E-PLUGIN-DUP-ID",
             LoadError::MissingExportDir { .. } => "E-PLUGIN-MISSING-EXPORT",
+            LoadError::ExportOutside { .. } => "E-PLUGIN-EXPORT-OUTSIDE",
             LoadError::Io { .. } => "E-PLUGIN-IO",
             LoadError::DuplicateAttr { .. } => "E-PLUGIN-DUP-ATTR",
         }
@@ -89,6 +94,19 @@ pub fn load_plugin_dir(dir: &Path) -> Result<LoadedPlugin, Vec<LoadError>> {
 
     for (export, rel) in &manifest.exports {
         let path = dir.join(rel);
+        // the export itself and every file it gives, links followed
+        let outside = !paths::names_below(dir, rel)
+            || yaml_files(&path).iter().any(|file| {
+                file.strip_prefix(dir)
+                    .map_or(true, |below| paths::leads_out(dir, below))
+            });
+        if outside {
+            errs.push(LoadError::ExportOutside {
+                export: export.as_str().to_string(),
+                path: rel.clone(),
+            });
+            continue;
+        }
         if !path.exists() {
             errs.push(LoadError::MissingExportDir {
                 export: export.as_str().to_string(),
@@ -288,6 +306,13 @@ mod tests {
                     path: "p".into(),
                 },
                 "export `directives` points at a missing directory: p",
+            ),
+            (
+                LoadError::ExportOutside {
+                    export: "enums".into(),
+                    path: "../p".into(),
+                },
+                "export `enums` leaves the plugin's folder: ../p",
             ),
             (
                 LoadError::Io {
