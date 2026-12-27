@@ -25,6 +25,7 @@ packs:
     # the lints canon allows repo-wide, one row each with its reason
     decisions: docs/rust-lint-decisions.md
     config:
+      baseline: .config/rust-baseline.json
       # Crate layers, read from the normal and build dependencies of `cargo metadata` (dev-dependencies are not in the graph).
       # Crates of one layer may depend on each other. `store` holds the crates that rest on the model alone. `gate`, `report` and
       # `plugin` are one layer each, so canon-gate cannot depend on canon-report or canon-plugin and canon-report cannot depend

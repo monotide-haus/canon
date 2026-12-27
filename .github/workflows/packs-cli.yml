@@ -1,0 +1,48 @@
+name: Packs (CLI design)
+
+# `pack-cli-design` runs the binary built from this tree (`config.tool`), so it runs only when that can change.
+on:
+  push:
+    branches: [main]
+    paths: &surface
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "docs/design/cli-vocabulary.jsonl"
+      - ".agent-packs.yaml"
+      - ".cli-design-baseline.json"
+      - ".github/workflows/packs-cli.yml"
+  pull_request:
+    paths: *surface
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cli-design:
+    name: cli-design pack check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Build canon
+        run: cargo build --locked -p canon-cli
+
+      - uses: monotide-haus/ci/actions/pack-check@975ef876b2d48d44cdef31cccd12128ff46cca6b # v1.9.0
+        with:
+          pack: cli-design
