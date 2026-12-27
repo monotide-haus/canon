@@ -123,3 +123,5 @@ User names: `evidence add`, `evidence add-all`, `evidence audit`, `reviews scena
 - `briefs list`, `trace`, `search`의 읽는 범위: 모든 기록이 답에 들어간다. 지금 3초와 440MB 안이다.
 - `policy approve`, `briefs approve`, `ledger compact`: 지금 2.1초와 212MB 안이다.
 - 상주 프로세스, 서버 코드, works 명령, 기록의 형식과 자리.
+
+Approved: journey 2026-12-27T03:55:05Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MATNMFN5FCS0Y6EYCJ8S4TYF)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MATNMFN5FCS0Y6EYCJ8S4TYF) (code tree 11526e2af7cb0fc2637aed86e90e76610b9916d5) (brief sha256:a0a08fb50b2957e7dced65578f278cdcf258ce7f358231de49c2e4d9ec4e4642)
