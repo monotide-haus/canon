@@ -66,7 +66,7 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 
 ### F3 낱말
 
-- 흔한 말의 모양은 이 저장소의 브리프에서 센 뒤에, 걸린 줄이 대부분 지움이나 연락인 것만 넣는다. 의심스러우면 뺀다. 예외는 removes 하나다. 이슈의 영어 재현 문장이 이 모양이라, 소음이 더 많아도 넣는다.
+- 흔한 말의 모양은 이 저장소의 브리프에서 센 뒤에, 걸린 줄이 대부분 지움이나 연락인 것만 넣는다. 의심스러우면 뺀다.
 - 동사는 이름꼴이나 어간만으로는 다른 말이 많이 걸리므로 동사 모양으로 넣는다. `제거`, `해지`, `전화`, `공지`, `끊`, `끝내`가 그렇다.
 - 다른 낱말의 일부가 되는 영어 몇은 낱말 하나로만 찾는다. `sms`, `wipe`, `sign out`, `log out`, `end all`, `end every`와 그 활용이다. 뒤에 조사가 붙는 것은 괜찮다.
 - 센 표는 아래와 같다. 줄 수는 그 낱말이 걸린 줄이고, 새 줄은 지금 목록이 묻지 않던 줄이다. 소음은 새 줄을 읽고 지움이나 연락과 무관하다고 본 줄이다.
@@ -75,8 +75,8 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 |---|---|---|---|---|
 | 제거 | 49 | 46 (0) | 약 29: 이름 표, 중복을 뺌, 복제를 뺌 | 동사 모양만. 새 줄 5, 소음 1 |
 | 없앤 | 44 | 38 (3) | 지난 일을 가리키는 말이 많음 | `없앤다`, `없앴`, `없앨`, `없앱`만. `없앤다` 새 줄 31(2), 코드 정리가 약 3분의 1 |
-| remov | 142 | 111 (21) | 파일·표 이름, removed spellings | removes만 |
-| removes | 16 | 15 (6) | 약 11 | 넣음. 재현의 문장이 이 모양이다 |
+| remov | 142 | 111 (21) | 파일·표 이름, removed spellings | 모두 뺌 |
+| removes | 16 | 15 (6) | 약 11 | 뺌. 이슈의 재현 문장이 이 모양이지만 헛물음이 더 많다 |
 | remove | 15 | 12 (3) | 약 7: 설정 줄, 면제, 핀 | 뺌 |
 | removing | 13 | 12 (5) | 약 8: 지움이 아닌 뺌 | 뺌 |
 | are removed, be removed | 1 | 1 (0) | 0, 한 줄뿐 | 뺌 |
@@ -101,7 +101,7 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 - 드문 연락의 말로 더 넣은 것: 통지, 통보, 초대, 전화를 거는 모양, 문자 메시지.
 - 영어는 unsubscrib, invit, remind, text message, direct message를 넣었다.
 - `끊`만으로는 이제 묻지 않는다. 구독이나 계정을 끊는 말은 `구독을 끊`, `계정을 끊`으로 계속 묻는다. 그 밖의 것을 끊는다는 말("멤버십을 끊는다", "구독 끊기")은 묻지 않는다.
-- 셀 때의 이 저장소 브리프 208건에서 묻는 브리프는 ==**112건에서 118건**==이 된다. 새로 묻는 것이 9건이고, 더 묻지 않는 것이 3건이다. 새로 묻는 9건 가운데 8건이 지움이고, 그중 6건은 removes다. 재현의 영어 문장을 묻는 값이다.
+- 셀 때의 이 저장소 브리프 208건에서 묻는 브리프는 ==**112건 그대로**==다. 새로 묻는 것이 3건이고, 더 묻지 않는 것이 3건이다. 새로 묻는 3건 가운데 2건이 지움이고 1건이 연락이다.
 
 ## Acceptance
 
@@ -109,15 +109,15 @@ User names: `canon ingest-plans`, `canon subjects adopt`, `canon briefs check`, 
 - F1 실패 경로: 가져오기 전에 채택하면 `CHANGE_NOT_FOUND`이고, 답이 말한 `canon ingest-plans` 뒤에는 받아들여진다.
 - F2: 있는 계획을 가리키는 브리프는 기록이 생기지 않고, 첫 번째와 건너뛴 두 번째 답에 모두 이름이 있다. 계획의 폴더를 `plans.sources`에 올리면 채택까지 된다.
 - F2 실패 경로: ==**없는 `.md` 경로를 가리켜도 canon의 변경이 생기지 않고, 답이 그렇다고 말한다.**== 채택의 거절이 말한 대로 하면 받아들여진다.
-- F3: "30일이 지난 초안을 제거한다"와 "The job removes drafts after 30 days"를 묻는다. 지금은 묻지 않는다.
-- F3 실패 경로: "대응이 끊긴다", "빌드를 끝내는 단계", "design output", "인공지능"이 든 줄은 묻지 않는다.
+- F3: "30일이 지난 초안을 제거한다"와 "모든 기기의 세션을 끊는다"를 묻는다. 앞의 줄은 지금 묻지 않는다.
+- F3 실패 경로: "The job removes the prefix", "대응이 끊긴다", "빌드를 끝내는 단계", "design output", "인공지능"이 든 줄은 묻지 않는다.
 
 ## Questions and assumptions
 
 - Assumption: 없는 경로 가운데 `.md`만 가리키는 것으로 본다. 외부 계획의 방언이 읽는 것이 `.md` 문서이고, 이슈 번호 같은 `소유자/이름#번호`는 빗금이 있어도 경로가 아니다.
 - Assumption: 문서의 경로 하나만 적은 Source 줄은 지금처럼 맡긴다. 이 저장소에서는 1건이고, 이제 이름이 답에 나온다.
 - Assumption: `review_holds: later-edits`에서 앞 판의 canon이 남긴 심사는 새 낱말로 센 문단을 적지 않았다. 그 뒤 같은 절을 고치면 새 낱말이 든 문단 때문에 새 심사를 한 번 물을 수 있다. `Approved:` 줄은 바뀌지 않는다. 심사 기록에 낱말의 판을 더하는 것은 기록의 모양을 바꾸는 일이라 하지 않는다.
-- Assumption: 영어 `removes`는 소음이 많아도 넣는다. 이슈의 재현 문장이 이 모양이다. remove, removing, removed는 넣지 않아 "Users can remove a saved address" 같은 줄은 묻지 않는다.
+- Assumption: 영어 `remove`는 어느 모양도 넣지 않는다. 이슈의 재현 문장 "The job removes drafts after 30 days"도 묻지 않는다. 이 모양을 넣으면 새 줄 15 가운데 11이 헛물음이고, 놓친 삭제가 실제로 있었다는 기록은 없다.
 - Assumption: 화면 낭독의 announce와 섞이는 announc는, 이슈가 드문 말로 적었어도 넣지 않는다.
 
 ## Out of scope
