@@ -86,3 +86,5 @@ User names: `works open`, `works describe`, `works get`, `works list`, `works se
 ## Out of scope
 
 열린 일에 검색 기록을 나중에 더하는 것(`works describe`는 옮겨 온 일에만 쓰고 검색을 받지 않는다. 지금 길은 일을 거두고 다시 여는 것뿐이다). 검색 기록 없는 fix를 거절하는 것. 이 저장소의 일을 제목의 낱말로 찾아 경고에 적는 것(지금 비교는 이 저장소는 항목으로, 다른 저장소만 낱말로 찾는다. 조회를 더해야 한다). 모든 행이 `none`인 일에 검색을 묻는 것. 이슈가 있는지 호스트에 묻는 것. 목록(`--rows`)의 행 표기를 바꾸는 것.
+
+Approved: journey 2026-12-27T12:43:56Z (approval) — "clean plan review: round 3 approve, no open blocker (review 01MAVRCW8G827ZWADVJDXYST1J)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAVRCW8G827ZWADVJDXYST1J) (code tree 6a474f471004ee8a7619ce735599002b9046a02e) (brief sha256:392a3ad09d24dd0c174bc99d95e408757985d81a753fc8ba9f86c44bd812c088)
