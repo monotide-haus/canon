@@ -82093,8 +82093,8 @@
           },
           {
             "code": "SCENARIO_NOT_FOUND",
-            "fix": "Pass a --scenario that the scenario index knows; run `canon inventory sync` if the scenario is new. With --rev, name a commit that has the scenario.",
-            "meaning": "--scenario names a scenario the index does not know, or evidence names a commit (--rev) that has no text of its scenario that reads",
+            "fix": "Pass a --scenario that the scenario index knows; run `canon inventory sync` if the scenario is new.",
+            "meaning": "--scenario names a scenario the index does not know",
             "refused": true,
             "retryable": false
           },

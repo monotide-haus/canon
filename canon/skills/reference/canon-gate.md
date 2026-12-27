@@ -920,9 +920,9 @@ ledger cannot be read or a write fails.
 An evidence record holds a digest of the steps its scenario had: the inherited
 `Background`, the scenario's `Given`/`When`/`Then` lines, their tables and doc
 strings, and `Examples` rows. The title, the description, the tags, comments and
-layout are no part of it. With `--rev <commit>` it is the text of that commit, and
-evidence about a commit that has no readable text of the scenario is refused
-(`SCENARIO_NOT_FOUND`).
+layout are no part of it. With `--rev <commit>` it is of the text in that commit, or
+of the text as it stands when that commit has none that reads. A canon server
+always takes the text it holds.
 
 When the newest verification evidence of a scenario holds another digest than
 the text has now, the evidence is `stale-evidence` with `reason`

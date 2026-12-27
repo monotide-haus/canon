@@ -108,8 +108,19 @@ Feature: evidence knows the steps it was recorded for
   @case:failure
   @flow:canon-0-68-seen-before-shipping.F2
   @evidence.steps.10
-  Scenario: Evidence about a commit that has no readable text of the scenario is refused
+  Scenario: Evidence about a commit that has no readable text of the scenario is of the text as it stands
     Given a commit from before the scenario was written, and one whose .feature file is not UTF-8
     When canon evidence add or add-all names the commit with --rev
-    Then it is refused with SCENARIO_NOT_FOUND, which names the scenario, and nothing is written
-    And without --rev the evidence is recorded
+    Then the evidence is recorded and canon gate check reports no stale-evidence
+    And a step changed after that makes it stale-evidence
+
+  # canon: {"schema":1,"at":"2026-12-27T04:20:00Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F2
+  @evidence.steps.11
+  Scenario: A canon server takes the steps from its records and not from a copy left in the product's commit
+    Given a product commit that still holds an older text of the scenario
+    When evidence is added on the server with --rev naming that commit
+    Then canon gate check reports no stale-evidence
