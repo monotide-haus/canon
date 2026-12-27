@@ -629,8 +629,8 @@ pub struct BriefStatus {
     pub brief: Option<String>,
     /// Whether [`Self::brief`] exists.
     pub brief_exists: bool,
-    /// The external plan document the change comes from: the `Source:`
-    /// line of the canon `brief.md`.
+    /// What the `Source:` line of the canon `brief.md` says: where the change
+    /// comes from, the plan's path for a change from an external plan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
     /// The approval line's text after `Approved:`.
