@@ -5,6 +5,8 @@
 mod before_0631;
 #[path = "support/fixture.rs"]
 mod fixture;
+#[path = "support/issuer.rs"]
+mod issuer;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -48,6 +50,11 @@ fn start() -> Server {
 
 /// The server over the repository of `fixture`, moved in as its `main` is now.
 fn serve(fixture: Fixture) -> Server {
+    serve_as(fixture, "http://127.0.0.1:1", "", &own_address())
+}
+
+/// [`serve`], at `listen`, with `url` as its own address and `more` settings.
+fn serve_as(fixture: Fixture, url: &str, more: &str, listen: &str) -> Server {
     let data = fixture.scratch("data");
     let store = Arc::new(Store::open(&data).unwrap());
     let source = Source {
@@ -71,8 +78,8 @@ fn serve(fixture: Fixture) -> Server {
     fs::write(
         &settings,
         format!(
-            "url: http://127.0.0.1:1\ndata: {}\ncanon: {}\nowners: [{{name: acme, code: mirror}}]\n\
-             mirror: {{url: \"http://127.0.0.1:9\", usernameFile: {}, tokenFile: {}}}\n",
+            "url: {url}\ndata: {}\ncanon: {}\nowners: [{{name: acme, code: mirror}}]\n\
+             mirror: {{url: \"http://127.0.0.1:9\", usernameFile: {}, tokenFile: {}}}\n{more}",
             data.display(),
             canon_binary().display(),
             scratch.join("name").display(),
@@ -89,7 +96,7 @@ fn serve(fixture: Fixture) -> Server {
         .unwrap();
     let report: Value = serde_json::from_slice(&made.stdout).unwrap();
     let token = report["data"]["token"].as_str().unwrap().to_string();
-    let (child, listen, log) = listening(&settings, &own_address());
+    let (child, listen, log) = listening(&settings, listen);
     Server {
         child,
         url: format!("http://{listen}"),
@@ -1375,4 +1382,64 @@ fn remote_release051_29_a_folder_of_a_server_refuses_migrate_and_no_file_changes
         );
         assert_eq!(files(&dir, |_| true), before, "{command}");
     }
+}
+
+#[test]
+fn server_workload_01_a_pod_claims_saves_and_hands_a_work_with_its_token_file_alone() {
+    // the platform's published keys
+    let key = issuer::Key::new("k1");
+    let platform = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let iss = format!("http://{}", platform.server_addr());
+    let jwks = key.jwks().to_string();
+    std::thread::spawn(move || {
+        for request in platform.incoming_requests() {
+            let _ = request.respond(tiny_http::Response::from_string(jwks.clone()));
+        }
+    });
+    // the token's audience is the server's own address, so it is chosen before the server starts
+    let free = std::net::TcpListener::bind(own_address()).unwrap();
+    let listen = free.local_addr().unwrap().to_string();
+    drop(free);
+    let url = format!("http://{listen}");
+    let settings = format!(
+        "workloadIssuers: [{{issuer: \"{iss}\", jwksUrl: \"{iss}/jwks\", \
+         allow: [{{namespace: sandboxes, repositories: [{REPOSITORY}]}}]}}]\n"
+    );
+    let server = serve_as(Fixture::new(), &url, &settings, &listen);
+    let token = server.folder("platform").join("token");
+    let claims = issuer::pod_claims(&iss, &url, "sandboxes", "worker-1");
+    fs::write(&token, format!("{}\n", key.sign(&claims))).unwrap();
+
+    let pod = |args: &[&str]| -> Value {
+        let args = [&["works"], args, &["--json"]].concat();
+        let out = server
+            .works(ADA, &args)
+            .env("CANON_TOKEN_FILE", &token)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {}", said(&out));
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let opened = pod(&["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    pod(&["release", &id]);
+    pod(&["claim", &id]);
+    let draft = server.draft("draft.md", "what the pod found");
+    pod(&["save", &id, "--file", &draft]);
+    let brief = server.draft("brief.md", "go on here");
+    pod(&["hand", &id, "--receiver", "bo", "--file", &brief]);
+    assert_eq!(pod(&["get", &id])["data"]["brief"]["text"], "go on here");
+
+    let folder = Store::open(&server.fixture.scratch("data"))
+        .unwrap()
+        .folder(&Repository::parse(REPOSITORY).unwrap())
+        .unwrap();
+    let history = git(
+        &folder,
+        &["log", canon_server::run::RECORDS_REF, "--format=%B"],
+    );
+    assert!(
+        history.contains("Canon-Token: pod:sandboxes/worker-1"),
+        "{history}"
+    );
 }

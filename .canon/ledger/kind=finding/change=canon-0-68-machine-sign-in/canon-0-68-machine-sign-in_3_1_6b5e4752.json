@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T01:03:28.099120310Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-machine-sign-in",
+  "code_tree": "aad57ceda83713b773869f8a52bf18f7e026a8c0",
+  "digest": "sha256:e409b47ab65d39feb7a2644acb7c988518b34ffe73e8279637733540a9ab5997",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 권한은 에이전트 토큰(읽기 전용이 아닌 것)과 같다. 읽기, gate, 기록 쓰기와 업로드, 일의 claim·save·hand·close, 사람의 답을 `--relayed-via`로 옮겨 적기, 정책이 위임한 승인이다. 기록을 덜어 내는 `purge`, `artifacts prune`, `ledger compact`도 지금 에이전트 토큰에 열려 있어 기계에도 열린다. `artifacts prune`이 지운 파일과 `ledger compact`가 archive로 옮긴 판, `purge`가 원장에서 지운 기록은 서버의 기록 이력에 남아 되살릴 수 있다. `purge`가 `progress.db`에서 지운 것은 그 이력에 없어 이력으로는 되돌릴 수 없다. 서버 backup은 다음 번에 덮어쓰므로, 그 전의 backup이나 따로 떠 둔 볼륨 사본이 있을 때만 거기서 꺼낸다. 사람의 직접 답(`--approver`만 적기, `--signature-file`, `approval`)은 `ACTOR_DENIED`이고, 웹의 승인은 사인온한 사람만 한다. ==**지금 사람만 하는 일은 하나도 더 열리지 않는다.**==",
+    "prefix": "은 네임스페이스나 저장소면 `OWNER_DENIED`다.\n",
+    "suffix": "\n- 이름 `pod:<namespace>/<pod>`는 에"
+  },
+  "file_ref": ".canon/changes/canon-0-68-machine-sign-in/brief.md:85",
+  "kind": "finding",
+  "review_id": "01MATGC208AHW4ZSCG1H2153YY",
+  "reviewed_sha": "9c5258e7c8eed66ba14938d318b7f2410df2ff2e",
+  "reviewer": "plan-reviewer-068",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "36, 47, 84, 115: These lines do not newly delete or end a person's data or credential, because they say nothing stored is removed, keep token revocation out of a pod's reach, and refuse an expired or unlisted caller without touching what is stored. Line 85 is the one line that does reach deletion: it gives a pod the removing operations of an agent token, and what a purge takes from progress.db does not come back from the record history; the line now says so, so the act is named and this does not hold the approval.",
+  "worktree_dirty": true
+}

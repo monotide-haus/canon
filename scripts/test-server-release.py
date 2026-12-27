@@ -130,6 +130,22 @@ class ReleaseTests(unittest.TestCase):
         for absent in ("githubApp", "approversFile", "signOn", "/var/backup/canon"):
             self.assertNotIn(absent, text)
 
+    def test_server_workload_10_the_chart_mounts_the_platforms_files_only_when_the_settings_name_them(self) -> None:
+        lines = self.rendered(*EXAMPLE).splitlines()
+        for line in (
+            "      automountServiceAccountToken: false",
+            "            - {name: platform, mountPath: /etc/canon/platform, readOnly: true}",
+            "              - serviceAccountToken: {path: token, expirationSeconds: 3600}",
+            "                  name: kube-root-ca.crt",
+            "      caFile: /etc/canon/platform/ca.crt",
+        ):
+            self.assertIn(line, lines)
+        own = ("--set", "settings.workloadIssuers[0].tokenFile=/etc/other/token", "--set", "settings.workloadIssuers[0].issuer=https://platform.example.com")
+        for args in (MIRROR_ONLY, (*MIRROR_ONLY, *own)):
+            text = self.rendered(*args)
+            self.assertNotIn("name: platform", text, args)
+            self.assertNotIn("kube-root-ca.crt", text, args)
+
     def test_volumes_that_exist_are_used_and_none_is_made(self) -> None:
         text = self.rendered(*MIRROR_ONLY, "--set", "storage.existingClaim=mine", "--set", "backup.existingClaim=share")
         self.assertNotIn("kind: PersistentVolumeClaim", text)

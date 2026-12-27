@@ -10,6 +10,8 @@ Evidence knows the text it was recorded for: a scenario whose steps changed has 
 
 canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`, `canon-0-63-atip-check-018`).
 
+A machine signs in to a canon server with the identity its platform gives it, without a stored token (`canon-0-68-machine-sign-in`).
+
 ### Before you upgrade
 
 - **Upgrade every checkout and every CI before the first `fixed` close or evidence with 0.68.** An older canon reads the new records and ignores what they add, so an older CI passes what 0.68 refuses: it asks for no look at a fix and does not see that evidence is of other steps. Evidence it records has no digest and is not judged, a finding it closes again is judged by the old rule, and a review it records is no look at a fix.
@@ -20,6 +22,9 @@ canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` a
 
 ### Added
 
+- **`workloadIssuers`**, a server setting, lists the issuers and Kubernetes namespaces whose pods get in, and the repositories each reaches. The chart mounts the server's own token and the cluster's CA when the settings name them.
+- **`CANON_TOKEN_FILE`** names a file with the pod's token. canon reads it for each request and sends it only to the server it was made for.
+- A pod may do what an agent token may, except `canon purge --kind run`. The records name it `pod:<namespace>/<pod>`.
 - `canon status` and the next step after a write run the checks of `canon subjects move <id> --to shipped` before they name it (#441). When something stands against the move, its first reason and the command that takes the step are named, with the number of the others: a pending workflow step as `canon workflows done`, one that waits for its verification as `canon workflows verify`. Only a subject with nothing else to do is asked.
 - The warning `REVIEW_FIX_ABSENT`: the commit a review names does not contain the fix it is the look at. The review is recorded and counts.
 - `first_fixed` in a finding's record: when it was first closed `fixed`, by whom, and whether that was the look. Later closes keep it. `fixes_seen` in a review's record: the blockers whose fix it is the look at, each with the time of its first close.
