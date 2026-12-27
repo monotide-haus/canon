@@ -114,7 +114,7 @@
 //! (`canon-plan-import-<dialect>`, set by the adapter, never here).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use canon_ingest::plan_adapter::{MalformedEntry, PlanParseOutcome, PlanSourceConfig};
 use canon_ingest::plan_adapters::canon::{left_to_external_plans, LeftBrief};
@@ -235,15 +235,23 @@ impl PlanSource {
 
     /// The folder to read this source from: its own, or, where a commit is named (a server has none of the product's
     /// files), a copy of that commit's. `None` when that commit has no such folder: what lies on the disk is not its plan.
+    /// A folder among the records or outside the repository is in no commit of the product, and is read from the disk.
     pub(crate) fn read_root(&self, repo: &Path) -> Option<ReadRoot> {
         let of_the_product = self
             .root
             .strip_prefix(repo)
             .ok()
-            .filter(|root| !root.starts_with(canon_model::paths::CANON_DIR));
+            .map(|root| {
+                let named = root.components().filter(|part| *part != Component::CurDir);
+                named.collect::<PathBuf>()
+            })
+            .filter(|root| {
+                !root.starts_with(canon_model::paths::CANON_DIR)
+                    && !root.components().any(|part| part == Component::ParentDir)
+            });
         match (canon_store::code_commit::named(), of_the_product) {
             (Some(_), Some(root)) => {
-                crate::git_rev::committed_dir(repo, root).map(ReadRoot::Committed)
+                crate::git_rev::committed_dir(repo, &root).map(ReadRoot::Committed)
             }
             _ => Some(ReadRoot::Disk(self.root.clone())),
         }

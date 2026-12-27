@@ -901,6 +901,29 @@ fn server_code_13_evidence_for_a_task_of_a_plan_document_is_recorded_on_a_server
     assert!(!world.server.join("docs").exists());
 }
 
+/// A folder of plans among the records is no part of the product's commit, however the setting spells it.
+#[test]
+fn server_code_13_a_plan_among_the_records_is_read_from_the_records() {
+    let world = world();
+    plan(&world);
+    let config = std::fs::read_to_string(world.server.join("canon.yaml")).unwrap();
+    let document = std::fs::read_to_string(world.local.join("docs/plans/login.md")).unwrap();
+    write(&world.server, ".canon/plans/login.md", &document);
+    for root in [".canon/plans", "./.canon/plans"] {
+        let spelled = config.replacen("root: docs/plans", &format!("root: {root}"), 1);
+        write(&world.server, "canon.yaml", &spelled);
+        assert_eq!(
+            answer(
+                &world.server,
+                Some(&world.last),
+                &["tasks", "done", "1", "--parent", "login"]
+            ),
+            (Some(2), "TASK_UNSUPPORTED".to_string()),
+            "{root}"
+        );
+    }
+}
+
 #[test]
 fn server_code_14_a_task_is_not_found_in_a_commit_without_its_plan_document() {
     let world = world();
