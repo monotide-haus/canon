@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T12:15:53.921524913Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-unsearched-works",
+  "code_tree": "6d48d0b480c6a035e9b96c930a612c44106d370c",
+  "digest": "sha256:d9c4d1d10dd34ef52063a4f96ed4e0214355ee02685a59d1af73a574a32f5d60",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 맡는 이가 있는 행 가운데 검색 기록(`--closest`, 또는 `--looked`와 `--words`, 또는 `--able`)이 없는 것이 있으면 `works open`의 답에 경고 `WORK_SEARCH_NOT_GIVEN`이 있다. 그런 일은 fix만 열린다. 다른 종류는 지금처럼 `WORK_SEARCH_REQUIRED`로 거절한다.",
+    "prefix": " `fix`, `none`\n\n### F1 열 때 알린다\n\n",
+    "suffix": "\n- 경고는 행의 이름과, 여는 때에 적는 옵션을 말한다."
+  },
+  "file_ref": ".canon/changes/canon-0-68-unsearched-works/brief.md:41",
+  "introduced_by": "1f7f5c2ee5802a837b06bb80b241c9f734d090ff",
+  "kind": "finding",
+  "resolution_code_tree": "75adcdfe9bc7d48f036bef4a751b2a34a03d8743",
+  "resolution_sha": "fa534773af43b442882f7286f7b1245421b15356",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAVMW0DTGJ5889PYVK99R6FK",
+  "reviewed_sha": "98e48965933381614e261b4cec91a78c425fa405",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "41: The line says the comparison finds works in other repositories by the words of the title. words_of in works/open.rs uses the words of --words when any row gives them and the title only without them. Say 'the words the comparison used', so a test does not expect the title.",
+  "worktree_dirty": false
+}
