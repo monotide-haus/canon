@@ -270,7 +270,7 @@ Feature: works open
   Scenario: The spellings of one issue are one item
     Given a work on an issue, one recorded as `acme/shop#7` and one opened as `acme/shop#2382`
     When others open a work on the same issue as `acme/shop:issues#<number>` or by its issue or pull request address
-    Then each is refused with `WORK_ANSWER_REQUIRED`, `works list` and `works search` find the work by any spelling and show `acme/shop:issues#<number>`
+    Then each is refused with `WORK_ANSWER_REQUIRED`, `works list` and `works search` find the work by any spelling, and `works list` shows `acme/shop:issues#<number>`
 
   # canon: {"schema":1,"at":"2026-12-27T12:15:43Z","actor":{"agent_id":"canon-roadmap-068","role":"implementer"}}
   @subject:works

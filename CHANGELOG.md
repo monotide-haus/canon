@@ -14,11 +14,7 @@ canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` a
 
 A machine signs in to a canon server with the identity its platform gives it, without a stored token (`canon-0-68-machine-sign-in`).
 
-Four gaps of the way to a server are closed (`canon-0-68-move-gaps`, #446, #447, #448, #449).
-
-A fix opened without saying what there is already says so (`canon-0-68-unsearched-works`, #453): the answer of `canon works open` warns `WORK_SEARCH_NOT_GIVEN`, `canon works get` and each row of `canon works list` have `searchNotGiven`, and `canon works list --search-not-given` picks such works. The work is opened as before.
-
-One issue is one item, however it is spelled (`canon-0-68-unsearched-works`, #455): `canon works` reads `<owner/name>#<number>` and the address of an issue or pull request on github.com as `<owner/name>:issues#<number>`, at opening, describing, searching and in filters, and answers show that spelling. Records are not rewritten; a work already recorded in another spelling is found too. Where no source of items is named `issues`, the number is taken as an item canon could not look at, also for a repository the server holds; it was refused with `ITEM_NOT_FOUND`.
+Three more gaps of the way to a server are closed (`canon-0-68-move-gaps`, #447, #448, #449).
 
 ### Before you upgrade
 
@@ -48,7 +44,6 @@ One issue is one item, however it is spelled (`canon-0-68-unsearched-works`, #45
 - `canon changes list` keeps the code trees it works out, `canon tasks done` reads only what names the task, `canon report` parses each record once, and `canon plugins sync` writes its files to disk together. Their answers are as before.
 - `canon gate check --pull-request` builds the code tree once and opens no other change's record to say which parts of the linked changes do not read, and a check reads the policy once however many scenarios its index is behind by. Their answers are as before.
 - A vocabulary plugin's `exports` name files and folders below the plugin's folder, links followed (`E-PLUGIN-EXPORT-OUTSIDE`), in local mode too. On a server the loader reads no `vocabDir` outside the repository's folder or in `.git`.
-- **A server that fetches a repository's records back from the git host says so** (#446): every call to it answers a retryable `UPSTREAM_UNAVAILABLE` with the reason `RECORDS_FETCHING`, or `RECORDS_FETCH_FAILED` after a fetch that failed, where it answered `REPOSITORY_NOT_FOUND` with the hint to import. The hint of `REPOSITORY_NOT_FOUND` names `canon-server restore` beside `import`.
 - **`texts get` reads many texts in one call** (#447): ids as arguments, or `--input` with an array or NDJSON of them, which is one request also to a server. `data.texts` has one entry for each in the order asked, the text or its `error` (`TEXT_NOT_FOUND`, `TEXT_INVALID`); a page holds up to 8 MiB of text, and `--limit` and `--cursor` page as other reads do. One id answers as before. It answered `BATCH_UNSUPPORTED`.
 - The canon block `canon init` writes in `AGENTS.md` has a blank line after its opening marker, as Prettier and oxfmt leave it (#448). `init` writes a block of an earlier canon again once.
 - `canon migrate` and `canon-server import` remove a record file whose name is not that of its content when a file of the right name is byte-equal to it, count it among the doubled records and name it (#449); it failed the gate after the import. One no file of the right name equals stays and is named by the warning `RECORD_MISNAMED`; an evidence file of that sort stops the migration with `MIGRATION_INVALID` as before.
@@ -95,10 +90,6 @@ One issue is one item, however it is spelled (`canon-0-68-unsearched-works`, #45
 - The preview of `artifacts prune` with nothing to delete leads `meta.next` with the commit of the empty plan, as every preview does.
 - The commit step after a preview of `workflows retire` and `findings settle` no longer carries an actor or session that only the environment gave.
 - `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
-
-### Fixed
-
-- The first push of a large repository to the git host of the records is no longer given up after 20 seconds in which the host says nothing (#456). It ends at its own limit, which is 30 minutes.
 
 ## 0.67.0 (2026-12-29)
 
@@ -178,6 +169,17 @@ canon knows where an item of a design went when the design changes (`canon-0-66-
 - `canon-server create --closed`, and `canon-server restore` of a closed repository, no longer leave it open when the server that runs finds its records on the git host while it is being made.
 - Reads of works on a volume that was just filled from the git host no longer stay about four times slower until somebody writes there. There is nothing to do: the server's first read after the upgrade puts an older volume right.
 - `canon briefs approve` refuses a read-only `.canon/ledger/kind=change_state/` before anything is written, with `WRITE_DENIED` (exit 2), as it does a read-only `brief.md`. Before, the write itself failed with `BRIEF_WRITE_FAILED` (exit 1).
+
+## 0.65.1 (2026-12-28)
+
+A fix opened without saying what there is already says so (`canon-0-68-unsearched-works`, #453): the answer of `canon works open` warns `WORK_SEARCH_NOT_GIVEN`, `canon works get` and each row of `canon works list` have `searchNotGiven`, and `canon works list --search-not-given` picks such works. The work is opened as before.
+
+One issue is one item, however it is spelled (`canon-0-68-unsearched-works`, #455): `canon works` reads `<owner/name>#<number>` and the address of an issue or pull request on github.com as `<owner/name>:issues#<number>`, at opening, describing, searching and in filters, and answers show that spelling. Records are not rewritten; a work already recorded in another spelling is found too. Where no source of items is named `issues`, the number is taken as an item canon could not look at, also for a repository the server holds; it was refused with `ITEM_NOT_FOUND`.
+
+### Fixed
+
+- **A server that fetches a repository's records back from the git host says so** (#446): every call to it answers a retryable `UPSTREAM_UNAVAILABLE` with the reason `RECORDS_FETCHING`, or `RECORDS_FETCH_FAILED` after a fetch that failed, where it answered `REPOSITORY_NOT_FOUND` with the hint to import. The hint of `REPOSITORY_NOT_FOUND` names `canon-server restore` beside `import`.
+- The first push of a large repository to the git host of the records is no longer given up after 20 seconds in which the host says nothing (#456).
 
 ## 0.65.0 (2026-12-27)
 
