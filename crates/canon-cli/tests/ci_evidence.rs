@@ -733,8 +733,8 @@ fn evidence_ci_run_10_a_batch_says_how_many_cases_each_report_held() {
     );
     assert_eq!(
         json_of(&out)["meta"]["schemaVersion"],
-        "1.4",
-        "the answer of a batch that carries `reports`, `briefSkipped` and `unnamed`"
+        "1.5",
+        "the answer of a batch that carries `reports`, `briefSkipped`, `unnamed` and `lookSkipped`"
     );
 
     // Nothing about the counts is recorded without --from-ci.
