@@ -3,10 +3,11 @@
 //! text, code and tests alone. It is computed from the records each time, nothing is stored, and canon closes nothing: whoever
 //! it is meant for withdraws the work or claims it.
 //!
-//! What a work said it does another part than, with `separately`, `rest` or `split`, counts for neither.
+//! What a work said it does another part than, with `separately`, `rest` or `split`, counts for neither, and so does the work it
+//! reopens.
 
 use std::cell::OnceCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use canon_model::work_event::{AnswerKind, Deliverable, WorkKind, WorkOpening, WorkState};
 use canon_model::WorkContent;
@@ -19,6 +20,7 @@ use super::find::Found;
 use super::item_state::{Ground, States};
 use super::items::SCENARIOS;
 use super::notices;
+use super::open::{is_row_done, same_version};
 use super::place::Place;
 use super::report::{AlreadyDone, Holder};
 use super::view;
@@ -59,6 +61,8 @@ pub(crate) struct Leftovers<'p> {
     place: &'p Place,
     below: OnceCell<HashMap<String, Vec<String>>>,
     states: OnceCell<States>,
+    /// The ids of the items of this repository.
+    ids: OnceCell<HashSet<&'p str>>,
 }
 
 /// Whether nobody is at the work: nobody holds it, or its holder is silent, so that anybody may claim it.
@@ -71,24 +75,47 @@ fn time(text: Option<String>) -> Option<DateTime<Utc>> {
     Some(at.to_utc())
 }
 
-/// The works this one said it does something else than.
-fn apart(found: &Found) -> BTreeSet<String> {
-    found
-        .work
-        .events
-        .iter()
-        .filter_map(|event| match &event.content {
-            WorkContent::Answer(answer)
-                if matches!(
-                    answer.answer,
-                    AnswerKind::Separately | AnswerKind::Rest | AnswerKind::Split
-                ) =>
-            {
-                Some(answer.other.to_string())
+/// The works that count for nothing for one work.
+struct Apart<'f> {
+    /// Those it said it does something else than, each by its repository and id.
+    other: BTreeSet<(&'f str, &'f str)>,
+    /// The one it reopens, which it names by its id alone.
+    reopened: Option<&'f str>,
+}
+
+impl<'f> Apart<'f> {
+    fn of(found: &'f Found) -> Apart<'f> {
+        let other = found.work.events.iter().filter_map(|event| {
+            let WorkContent::Answer(answer) = &event.content else {
+                return None;
+            };
+            if !matches!(
+                answer.answer,
+                AnswerKind::Separately | AnswerKind::Rest | AnswerKind::Split
+            ) {
+                return None;
             }
-            _ => None,
-        })
-        .collect()
+            let id = answer.other.as_str();
+            // the reference names the repository of a work of another one, before its id
+            let of = answer.reference.strip_suffix(id);
+            let of = of.and_then(|of| of.strip_suffix(':'));
+            Some((of.unwrap_or(&found.repository), id))
+        });
+        let opening = found.work.opening().map(|(_, opening)| opening);
+        let reopened = opening.and_then(|opening| opening.reopens.as_ref());
+        Apart {
+            other: other.collect(),
+            reopened: reopened.map(|reopening| reopening.result.as_str()),
+        }
+    }
+
+    fn holds(&self, repository: &str, id: &str) -> bool {
+        self.reopened == Some(id)
+            || self
+                .other
+                .iter()
+                .any(|&(of, other)| of == repository && other == id)
+    }
 }
 
 impl<'p> Leftovers<'p> {
@@ -97,6 +124,7 @@ impl<'p> Leftovers<'p> {
             place,
             below: OnceCell::new(),
             states: OnceCell::new(),
+            ids: OnceCell::new(),
         }
     }
 
@@ -110,10 +138,11 @@ impl<'p> Leftovers<'p> {
         if found.hidden || found.state() != WorkState::Open || !is_free(holder) {
             return Ok(None);
         }
-        let (Some((_, opening)), Some(opened_at)) = (found.work.opening(), found.work.opened_at())
-        else {
+        let Some((said, opening)) = found.work.opening() else {
             return Ok(None);
         };
+        // of a work brought in this is when it was described: the time another tool gave it says nothing of what it is about
+        let since = said.envelope.at;
         let needed: Vec<&str> = opening
             .deliverables
             .iter()
@@ -125,11 +154,11 @@ impl<'p> Leftovers<'p> {
         if needed.is_empty() || targets.is_empty() {
             return Ok(None);
         }
-        let apart = apart(found);
+        let apart = Apart::of(found);
         let mut by = BTreeSet::new();
         let mut unseen = BTreeSet::new();
         for (target, look) in &targets {
-            let delivered = self.delivered(found, target, &apart, opened_at)?;
+            let delivered = self.delivered(found, target, &apart, since)?;
             let did = delivered.by.iter();
             let did = did.filter(|(_, row)| needed.contains(&row.as_str()));
             by.extend(did.map(|(work, _)| work.clone()));
@@ -164,8 +193,10 @@ impl<'p> Leftovers<'p> {
                         unseen.insert(name());
                         continue;
                     }
-                    let mut grounds = states.built_aside(&target.names[0], &apart);
-                    grounds.retain(|(at, _)| *at > opened_at);
+                    let mut grounds = states.built_aside(&target.names[0], |of, id| {
+                        apart.holds(of.unwrap_or(&self.place.here), id)
+                    });
+                    grounds.retain(|(at, _)| *at > since);
                     if grounds.is_empty() {
                         return Ok(None);
                     }
@@ -179,7 +210,7 @@ impl<'p> Leftovers<'p> {
                 }
             }
         }
-        if !self.is_list_done(found, opening, &apart, opened_at)? {
+        if !self.is_list_done(found, opening, &apart, since, &mut by)? {
             return Ok(None);
         }
         Ok(Some(if unseen.is_empty() {
@@ -240,7 +271,14 @@ impl<'p> Leftovers<'p> {
             };
             // a line that does not read may say anything of an item
             let is_unread = lines.is_some_and(|lines| !lines.unread().is_empty());
-            let is_there = || self.place.items.items.iter().any(|held| held.id == now);
+            let place: &'p Place = self.place;
+            let is_there = || {
+                let ids = self.ids.get_or_init(|| {
+                    let items = place.items.items.iter();
+                    items.map(|held| held.id.as_str()).collect()
+                });
+                ids.contains(now.as_str())
+            };
             let look = match look {
                 Look::Seen if is_unread || !is_there() => Look::Unseen,
                 look => look,
@@ -259,7 +297,7 @@ impl<'p> Leftovers<'p> {
         &self,
         found: &Found,
         target: &Target,
-        apart: &BTreeSet<String>,
+        apart: &Apart<'_>,
         since: DateTime<Utc>,
     ) -> Result<Delivered, DbError> {
         let mut finished = self.place.db.conn().prepare_cached(
@@ -274,7 +312,7 @@ impl<'p> Leftovers<'p> {
             let mut rows = finished.query(params![target.item.repository, name, found.key])?;
             while let Some(row) = rows.next()? {
                 let (id, repository): (String, String) = (row.get(0)?, row.get(1)?);
-                if apart.contains(&id)
+                if apart.holds(&repository, &id)
                     || !self.place.shows(&repository, row.get(2)?)
                     || time(row.get(3)?).is_none_or(|ended| ended <= since)
                 {
@@ -325,43 +363,51 @@ impl<'p> Leftovers<'p> {
     }
 
     /// Whether every row of the list of the work was finished after `since`: the last work that says something of a row
-    /// counts. A work without a list has none left.
+    /// counts, and one that did another version of it did not finish it. The works that finished rows are added to `by`. A
+    /// work without a list has none left.
     fn is_list_done(
         &self,
         found: &Found,
         opening: &WorkOpening,
-        apart: &BTreeSet<String>,
+        apart: &Apart<'_>,
         since: DateTime<Utc>,
+        by: &mut BTreeSet<String>,
     ) -> Result<bool, DbError> {
         if opening.list.is_empty() {
             return Ok(true);
         }
         let mut said = self.place.db.conn().prepare_cached(
-            "SELECT work.id, repository.name, work.private, work.ended_at, row.state
+            "SELECT work.id, repository.name, work.private, work.ended_at, row.state, row.version
              FROM row JOIN work ON work.key = row.work JOIN repository ON repository.id = work.repository
              WHERE row.repository = ?1 AND row.id = ?2 AND work.key <> ?3 AND work.state = 'closed' AND row.state IS NOT NULL
              ORDER BY work.ended_at DESC, work.key DESC",
         )?;
         let of_rows = found.work.repository_of_rows(&found.repository);
-        for row in &opening.list {
-            let row = ItemRef::of_row(&row.id, of_rows);
-            let mut rows = said.query(params![row.repository, row.item, found.key])?;
-            let mut is_done = false;
+        for listed in &opening.list {
+            let item = ItemRef::of_row(&listed.id, of_rows);
+            let mut rows = said.query(params![item.repository, item.item, found.key])?;
+            let mut finished = None;
             while let Some(row) = rows.next()? {
                 let (id, repository): (String, String) = (row.get(0)?, row.get(1)?);
-                if apart.contains(&id)
+                if apart.holds(&repository, &id)
                     || !self.place.shows(&repository, row.get(2)?)
                     || time(row.get(3)?).is_none_or(|ended| ended <= since)
                 {
                     continue;
                 }
                 let state: String = row.get(4)?;
-                is_done = state != "open";
+                let version: Option<String> = row.get(5)?;
+                if is_row_done(Some(&state))
+                    && same_version(version.as_deref(), listed.version.as_deref()) != Some(false)
+                {
+                    finished = Some(self.named(Some(&repository), id));
+                }
                 break;
             }
-            if !is_done {
+            let Some(work) = finished else {
                 return Ok(false);
-            }
+            };
+            by.insert(work);
         }
         Ok(true)
     }

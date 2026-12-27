@@ -2707,6 +2707,118 @@ fn works_list_04_and_06_a_work_that_is_not_done_is_not_named() {
 }
 
 #[test]
+fn works_list_06_another_part_of_a_work_of_another_repository_is_not_done_by_it() {
+    let mut server = Server::of(["acme/records", "acme/shop"].map(String::from));
+    server.without_code = Some("acme/records");
+    // a scenario below the section, so that it can show that the section is built
+    let shop = server.shop("acme/shop").repo();
+    write(
+        shop,
+        ".canon/changes/add-login/brief.md",
+        "# Login\n\nSource: [Login](docs/design.md#login)\n\n## Intent\n\nLogin.\n",
+    );
+    write(
+        shop,
+        ".canon/specs/kind=feature/area=auth/login.feature",
+        "Feature: auth login\n\n  @flow:add-login.F1\n  @auth.login.01\n  Scenario: A sign-in\n    Given a visitor\n",
+    );
+    let ok = |repository: &str, args: &[&str]| {
+        let answer = server.run(repository, "ada", args);
+        assert_eq!(answer["ok"], true, "{args:?}: {answer:#}");
+        answer["data"].clone()
+    };
+    let far = ["works", "open", "acme/shop:design#login", "--title", "One"];
+    let whose = ["--for-repository", "acme/shop"];
+    let far = ok("acme/records", &[&far[..], &whose].concat())["id"].clone();
+    let far = far.as_str().unwrap();
+    let part = format!("split:{far}");
+    let open = ["works", "open", "design#login", "--answer", &part];
+    ok("acme/shop", &[&open[..], &["--no-claim"]].concat());
+    let close = ["works", "close", far, "--delivered", "code=acme/shop#7"];
+    ok("acme/records", &close);
+    let picked = ok("acme/shop", &["works", "list", "--already-done"]);
+    assert_eq!(picked["works"], json!([]), "{picked:#}");
+}
+
+#[test]
+fn works_list_06_what_was_done_before_a_brought_in_work_was_described_does_not_count() {
+    let server = Server::of(["acme/shop".to_string()]);
+    let shop = server.shop("acme/shop");
+    let line = json!({
+        "id": "w1", "title": "Login again", "openedAt": "2020-01-01T10:00:00Z",
+        "forRepositories": ["acme/shop"], "lastNumber": 1
+    });
+    write(shop.repo(), ".home/works.ndjson", &format!("{line}\n"));
+    let ok = |who: &str, args: &[&str]| {
+        let answer = server.run("acme/shop", who, args);
+        assert_eq!(answer["ok"], true, "{args:?}: {answer:#}");
+        answer["data"].clone()
+    };
+    ok(
+        "importer",
+        &["works-import", "--file", ".home/works.ndjson"],
+    );
+    let done = |who: &str, more: &[&str]| {
+        let open = [&["works", "open", "design#login"][..], more].concat();
+        let id = ok(who, &open)["id"].as_str().unwrap().to_string();
+        let close = ["works", "close", &id, "--delivered", "code=docs/design.md"];
+        ok(who, &close);
+        id
+    };
+    let earlier = done("ada", &[]);
+    let because = format!("wrong:{earlier}");
+    let wrong = done("bo", &["--because", &because]);
+    let because = format!("wrong:{wrong}");
+    let describe = ["works", "describe", "w1", "design#login", "--because"];
+    ok("cy", &[&describe[..], &[&because]].concat());
+    let picked = || ok("cy", &["works", "list", "--already-done"])["works"].clone();
+    assert_eq!(picked(), json!([]), "both ended before w1 was described");
+    // a clone whose clock is ahead records its end after the description: it is still the work w1 reopens
+    let db = rusqlite::Connection::open(server.db.path().join("works.db")).unwrap();
+    let ahead = "UPDATE work SET ended_at = '2099-01-01T00:00:00Z' WHERE id = ?1";
+    assert_eq!(db.execute(ahead, [&wrong]).unwrap(), 1);
+    assert_eq!(picked(), json!([]), "the work it reopens never counts");
+}
+
+#[test]
+fn works_list_06_a_row_done_at_another_version_is_not_done() {
+    let shop = shop();
+    let open = |who: &str, item: &str, version: &str, more: &[&str]| {
+        let list = shop.list(version, [format!("r1\t{version}")]);
+        let args = [&[item, "--rows", &list][..], more, &LISTED[..]].concat();
+        shop.opened(who, &args)
+    };
+    let done = |who: &str, id: &str| {
+        shop.ok(who, &["works", "claim", id]);
+        let states = shop.list("states", ["r1\tdone\tseen".to_string()]);
+        let close = ["works", "close", id, "--rows", &states];
+        shop.ok(
+            who,
+            &[&close[..], &["--delivered", "rows=docs/design.md"]].concat(),
+        );
+    };
+    let waiting = open("ada", "design#login", "v2", &[]);
+    let answer = format!("separately:{waiting}");
+    let more = ["--answer", &answer, "--reason", "urgent"];
+    let older = open("bo", "design#login", "v1", &more);
+    done("bo", &older);
+    assert_eq!(leftovers(&shop), [], "r1 was never done at v2");
+    // the row done at its version, by a work about another item: both works are named
+    let after = format!("after:{older}");
+    let newer = open(
+        "cy",
+        "design#payment",
+        "v2",
+        &[&["--because", &after][..], &more].concat(),
+    );
+    done("cy", &newer);
+    let mut by = [older, newer];
+    by.sort();
+    let done = json!({"answer": "yes", "by": by});
+    assert_eq!(leftovers(&shop), [(waiting, done)]);
+}
+
+#[test]
 fn works_open_30_what_was_looked_for_is_said_after_the_opening() {
     let shop = shop();
     let opened = shop.answer(

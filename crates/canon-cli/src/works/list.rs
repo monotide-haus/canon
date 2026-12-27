@@ -109,7 +109,9 @@ fn listed(
     let keys: Vec<i64> = conn
         .prepare_cached("SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND (?2 IS NULL OR work.state = ?2) ORDER BY work.opened_at DESC, work.key DESC")
         .and_then(|mut keys| {
+            // only an open work can be done already: the others are not read for it
             let state = args.work_state.map(|state| state_of(state).as_str());
+            let state = state.or(args.already_done.then_some("open"));
             let keys = keys.query_map(params![place.here, state], |row| row.get(0))?;
             keys.collect()
         })

@@ -15,8 +15,8 @@ use super::report::WorkEventReport;
 use crate::cli::works::WorkSearchedArgs;
 use crate::cli_error::{refused, CliError};
 
-/// The notes `args` give. Every row they name has to be delivered by the work and to have its record whole: nothing is
-/// dropped without a word.
+/// The notes `args` give. Every row they name has to be delivered by the work and to have its record whole. Beside a
+/// `--closest` of the same row, `--looked` and `--words` are not recorded, as an opening records none.
 fn said(args: &WorkSearchedArgs, deliverables: &[Assignment]) -> Result<Vec<SearchNote>, CliError> {
     let given: [&[String]; 4] = [&args.closest, &[], &args.looked, &args.searched];
     let named: BTreeSet<Deliverable> = given

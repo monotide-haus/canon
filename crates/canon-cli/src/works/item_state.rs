@@ -426,17 +426,17 @@ impl States {
         }
     }
 
-    /// The grounds of `built` for `item` whatever is open on it, each with when it came about, without the works `but`:
-    /// for a work that is itself about the item, whose state is then `in_work`. None of an item that is dropped or has
-    /// nothing to build.
+    /// The grounds of `built` for `item` whatever is open on it, each with when it came about, without the works `is_apart`
+    /// says of, by their repository, `None` for that of the item, and id: for a work that is itself about the item, whose state
+    /// is then `in_work`. None of an item that is dropped or has nothing to build.
     pub(crate) fn built_aside(
         &self,
         item: &str,
-        but: &BTreeSet<String>,
+        is_apart: impl Fn(Option<&str>, &str) -> bool,
     ) -> Vec<(DateTime<Utc>, Ground)> {
         let names = self.lines.names(item);
         let mut works = self.about(&names);
-        works.retain(|about| !(about.repository.is_none() && but.contains(&about.id)));
+        works.retain(|about| !is_apart(about.repository.as_deref(), &about.id));
         if self.lines.dropped(item).is_some()
             || self.lines.is_retired(item)
             || matches!(

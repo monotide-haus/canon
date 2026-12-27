@@ -677,6 +677,16 @@ fn taken_on(
     Ok(earlier)
 }
 
+/// Whether a work finished a row it says `state` of.
+pub(super) fn is_row_done(state: Option<&str>) -> bool {
+    matches!(state, Some("done" | "not_applicable"))
+}
+
+/// Whether a row at `now` is the one that was at `before`; `None` when either names no version.
+pub(super) fn same_version(before: Option<&str>, now: Option<&str>) -> Option<bool> {
+    Some(before? == now?)
+}
+
 /// What the first of the works that have a row says of it.
 struct Known {
     /// Its place among those works.
@@ -719,7 +729,7 @@ fn rest_of(
             known.entry(id).or_insert(Known {
                 by,
                 version,
-                is_done: matches!(state.as_deref(), Some("done" | "not_applicable")),
+                is_done: is_row_done(state.as_deref()),
             });
         }
     }
@@ -742,13 +752,13 @@ fn rest_of(
             kept.push(row.clone());
             continue;
         }
-        match (&known.version, &row.version) {
-            (Some(before), Some(now)) if before == now => {}
-            (Some(_), Some(_)) => {
+        match same_version(known.version.as_deref(), row.version.as_deref()) {
+            Some(true) => {}
+            Some(false) => {
                 changed += 1;
                 kept.push(row.clone());
             }
-            _ => cannot_be_told += 1,
+            None => cannot_be_told += 1,
         }
     }
     let mut also: Vec<String> = counted.iter().map(|by| earlier[*by].id.clone()).collect();

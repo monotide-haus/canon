@@ -52,8 +52,9 @@ User names: `works list`, `works get`, `works open`, `works searched`, `works de
   - 다른 일이 같은 항목에 그 산출물의 결과를 냈고 그 일이 이 일을 연 뒤에 끝났다. 다른 일에 넘긴 결과(passed)는 그 일이 낸 것이 아니다.
   - 산출물이 `text`, `code`, `tests` 가운데 하나이고, 그 항목이 이 일을 연 뒤에 지어졌다. 코드나 글을 낸 build, fix, documentation 일이 그 뒤에 끝났거나, 항목 아래 시나리오의 change가 그 뒤에 나갔다. 다시 적은 증거와 survey의 행은 아무것도 짓지 않는다.
 - ==**짓는 일이 내지 않는 산출물(`measurement`, `review`, `release`, `table`, `decision`, `rows`)은 같은 산출물을 낸 다른 일이 있어야 한다.**==
-- 이 일이 `rest`, `split`, `separately`로 답한 일은 위의 어느 쪽에도 세지 않는다.
-- 목록(`--rows`)이 있는 일은 그 목록의 모든 행도 그 뒤에 끝난 일들이 done이나 not applicable로 적었어야 한다.
+- 이 일이 `rest`, `split`, `separately`로 답한 일과, `--because`로 다시 연다고 한 일은 위의 어느 쪽에도 세지 않는다.
+- 가져온 일의 "연 뒤"는 `describe`한 뒤다. 다른 도구가 적은 시각에는 무엇에 대한 일인지가 없다.
+- 목록(`--rows`)이 있는 일은 그 목록의 모든 행도 그 뒤에 끝난 일들이 done이나 not applicable로 적었어야 한다. 다른 버전에서 끝낸 행은 끝난 것으로 치지 않는다.
 - `by`는 그렇게 한 일의 번호(다른 저장소의 것은 저장소 이름과 함께)와 시나리오의 id다.
 - 그 항목이 지어졌는지에 답이 달려 있는데 canon이 그 항목을 들여다보지 못하면 `{"answer": "unknown", "items": [...]}`다. 다른 저장소의 항목, `issues` 원천이 없는 `issues#<number>`, 그 항목의 선이 읽히지 않는 때다. 들여다보지 못한 항목을 지어졌다고 하지 않는다. 산출물마다 결과가 있는 것은 기록이라 그대로 센다.
 - 그 밖의 일에는 `alreadyDone`이 없다. `directive:`나 주소를 대상으로 하는 일은 산출물 쪽으로만 본다.
