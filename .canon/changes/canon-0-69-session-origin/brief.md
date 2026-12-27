@@ -14,7 +14,6 @@ Source: 이 저장소의 이슈 #379, #454. 설계: [Identity](docs/design/serve
 | "With a token shared by a host, a false session can be traced, not prevented." ([설계](docs/design/server.md#identity)) | F1. 기록이 세션 id를 하네스에게서 읽었는지, 부른 이가 말한 것인지 함께 남긴다 | 더한다. 지금은 기록만 보고는 둘을 가릴 수 없어 추적이 거기서 끊긴다. 막지는 않는다 |
 | "An author does not review their own work: canon refuses the same actor or the same session." ([설계](docs/design/server.md#identity)) | 바꾸지 않는다 | 거절은 더하지도 빼지도 않는다. 세션을 하네스가 주었든 부른 이가 말했든 비교는 지금과 같다 |
 | "The client sends the actor and the session of its environment and uploads files." ([설계](docs/design/server.md#client)) | F3. 세션을 어떻게 알았는지도 함께 보내고, 서버의 canon이 그대로 적는다 | 더한다. 보내지 않으면 서버의 canon은 환경 변수 하나만 보아 하네스가 준 세션도 말한 것으로 적게 된다 |
-| "This records an attestation, not a claim that an external identity system has verified a person." ([설계](ARCHITECTURE.md#five-architecture-invariants)) | F1. `harness`는 canon이 하네스 변수에서 읽었다는 뜻이지 본인 확인이 아니다 | 맞춘다. 그 변수는 부른 이가 바꿀 수 있고, 참고 문서가 그렇게 말한다 |
 
 ## Intent
 
@@ -45,10 +44,11 @@ User names: `workflows done`, `workflows skip`, `workflows judge`, `workflows ve
     - `declared`: 하네스 변수가 없고 `--session`이나 `CANON_SESSION`이 id를 주었다.
     - 없음: 모른다. 앞선 canon의 기록과, 세션을 이 길로 읽지 않는 쓰기(발견, 사람의 승인 등)가 그렇다.
 - `workflows done`, `skip`, `judge`, `verify`, `waive`, `reviews scenario`, `change`, `brief`, `evidence add`, `add-all`은 모두 세션을 한 곳에서 읽고, 그 곳이 두 값을 함께 준다. 같은 길로 세션을 읽는 다른 결정 기록도 함께 갖는다.
-- ==**거절은 바뀌지 않는다.**== 하네스 변수와 다른 `--session`은 지금처럼 `INPUT_INVALID`고 아무것도 적지 않는다.
+- 거절은 바뀌지 않는다. 하네스 변수와 다른 `--session`은 지금처럼 `INPUT_INVALID`고 아무것도 적지 않는다.
 - 같은 내용을 다시 부르면 지금처럼 `unchanged`다. 세션을 안 길만 다른 것은 새 기록이 되지 않는다. 앞선 canon의 기록을 같은 내용으로 되풀이해도 새로 쓰지 않는다.
 - 하네스가 서브에이전트에게 제 세션 id를 주면(omp가 그렇다) 그 id가 기록의 세션이고 `harness`다. 따로 적을 것이 없다.
-- 서브에이전트가 부모의 id를 함께 쓰는 하네스에서는 canon이 둘을 가리지 못한다. canon이 읽는 변수 가운데 부모 세션과 따로 서브에이전트를 말하는 것은 없어서 그런 칸은 만들지 않는다. 참고 문서의 `independent` 옆에 그렇게 적는다.
+- 서브에이전트가 부모의 id를 함께 쓰는 하네스에서는 canon이 둘을 가리지 못한다. canon이 읽는 변수 가운데 부모 세션과 따로 서브에이전트를 말하는 것은 없어서 그런 칸은 만들지 않는다.
+- ==**참고 문서는 `independent` 옆에 두 가지를 적는다.**== 부른 이가 말하기만 한 actor와 세션은 새로 지어 낸 것이라도 검사를 통과한다. 서브에이전트가 부모의 id를 함께 쓰면 canon은 작성자와 가리지 못한다.
 
 ### F2 읽을 때
 
