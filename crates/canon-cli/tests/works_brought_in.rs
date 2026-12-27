@@ -807,7 +807,11 @@ fn works_open_29_what_canon_can_look_up_is_still_refused_when_it_is_not_there() 
     // a source `issues` of the repository's own is looked up
     let own = "    - {id: issues, json: issues.json, title: title}\n";
     write(shop.repo(), "canon.yaml", &format!("{SETTINGS}{own}"));
-    write(shop.repo(), "issues.json", r#"[{"id":"1","title":"Known"}]"#);
+    write(
+        shop.repo(),
+        "issues.json",
+        r#"[{"id":"1","title":"Known"}]"#,
+    );
     let known = shop.ok("ada", &["works", "open", "issues#1"]);
     assert_eq!(known["title"], "Known", "{known:#}");
     shop.refused("bo", &["works", "open", "issues#2"], "ITEM_NOT_FOUND");

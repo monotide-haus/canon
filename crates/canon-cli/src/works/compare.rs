@@ -69,28 +69,25 @@ impl ItemRef {
     /// `issues#<number>` of that repository, since the two share one number space. An address of another host is none.
     /// An earlier canon recorded `<owner/name>#<number>` with a repository before it, `<owner/name>:`, which says nothing.
     pub(crate) fn issue(text: &str) -> Option<ItemRef> {
-        let (repository, number) = match text.strip_prefix("https://github.com/") {
-            Some(path) => {
-                let path = path.split(['#', '?']).next()?;
-                let mut parts = path.strip_suffix('/').unwrap_or(path).splitn(3, '/');
-                let (owner, name) = (parts.next()?, parts.next()?);
-                let number = match parts.next()?.split_once('/')? {
-                    ("issues", number) => number,
-                    // the tabs of a pull request are its address too
-                    ("pull", tab) => (tab.strip_suffix("/files"))
-                        .or_else(|| tab.strip_suffix("/commits"))
-                        .unwrap_or(tab),
-                    _ => return None,
-                };
-                (&path[..owner.len() + 1 + name.len()], number)
-            }
-            None => {
-                let text = match text.split_once(':') {
-                    Some((before, rest)) if is_repository(before) => rest,
-                    _ => text,
-                };
-                text.split_once('#')?
-            }
+        let (repository, number) = if let Some(path) = text.strip_prefix("https://github.com/") {
+            let path = path.split(['#', '?']).next()?;
+            let mut parts = path.strip_suffix('/').unwrap_or(path).splitn(3, '/');
+            let (owner, name) = (parts.next()?, parts.next()?);
+            let number = match parts.next()?.split_once('/')? {
+                ("issues", number) => number,
+                // the tabs of a pull request are its address too
+                ("pull", tab) => (tab.strip_suffix("/files"))
+                    .or_else(|| tab.strip_suffix("/commits"))
+                    .unwrap_or(tab),
+                _ => return None,
+            };
+            (&path[..owner.len() + 1 + name.len()], number)
+        } else {
+            let text = match text.split_once(':') {
+                Some((before, rest)) if is_repository(before) => rest,
+                _ => text,
+            };
+            text.split_once('#')?
         };
         let is_number = number.starts_with(|c| matches!(c, '1'..='9'))
             && number.bytes().all(|b| b.is_ascii_digit());
