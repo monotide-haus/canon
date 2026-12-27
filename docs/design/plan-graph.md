@@ -55,7 +55,9 @@ items:
 3. **The search record**: for each deliverable, the closest thing that exists, or the places searched and the words used. "There is none" without places and words is refused.
 4. **The trial**, only when the search found something that may already do it: the same input given to it, and what came back.
 
-A fix that says nothing of what there is already is opened all the same, and it is not silent: the answer warns (`WORK_SEARCH_NOT_GIVEN`) and names the rows, `works get` shows them, and `works list --search-not-given` picks such works, so that a team sees how often it happens and whose works they are. Nothing new is recorded: the rows somebody delivers that have no search record in the opening. A brought-in work is not asked, and is not counted.
+A fix that says nothing of what there is already is opened all the same, and it is not silent: the answer warns (`WORK_SEARCH_NOT_GIVEN`) and names the rows, `works get` shows them, and `works list --search-not-given` picks such works, so that a team sees how often it happens and whose works they are. Nothing new is recorded for that: they are the rows somebody delivers that have no search record. A brought-in work is not asked, and is not counted.
+
+The record can be said later. `works searched` adds to an open work what `--closest`, or `--looked` with `--words`, say, as an event of its own (`search`); whoever may write in the repository can, holding the work or not. `works get` shows the whole record. A row it names that the work does not deliver, or places without words, is refused, so that nothing is dropped unsaid.
 
 `works search` prepares the third part. For the given words it answers one line per repository the server knows, and the matching works and results. It answers with places to open, not with a verdict: in a trial, words alone found mostly noise, and a reader who opened the places found what was there.
 
@@ -102,6 +104,7 @@ A work about a list has a state for each row, done, open or not applicable, with
 - Handing over is an event with a brief. Closing names the result of each deliverable, or says who took it over. For a merged branch canon offers the commit, or says that it found none. It asks no code host: it looks for the merge, and for a squash compares the whole change of the branch with the commits of the default branch. A branch that came in by a fast-forward looks like one without a commit of its own, and nothing is offered.
 - A hand-over names which of `Next`, `Facts`, `Changes` and `References` its brief has neither as a heading with text nor as a filled front-matter member, in English or in the language of the repository. It is made either way.
 - Asking a person, waiting for something and blocking another work are events too, and so is what ends them.
+- An open work that nobody holds, a silent holder counting as nobody, can be done already. `works list` and `works get` say so (`alreadyDone`), and `works list --already-done` picks such works, so that a leftover does not look like a work that waits for its receiver. It is done when, for each of its items, every deliverable somebody owes was delivered by another work that ended since; for `text`, `code` and `tests`, which building delivers, it is enough that the item was built since. A measurement, a review, a release, a table, a decision and the rows of a survey take the same deliverable from another work: that an item was built says nothing of them. "Built since" is what it is for a directive ([What decides](#directive-state)): a delivering work ended, or the change of a scenario shipped; an item built before the work was opened is what a fix is about. What the work answered with `separately`, `rest` or `split` counts for neither, and a list has to be finished too. An item of another repository, an issue no source holds and an item whose lines do not read cannot be looked at, so for them it is never "built": where the answer hangs on that, it is `unknown`. It is computed from the records each time, and canon closes nothing.
 
 ## Replacing a design {#replacement}
 
@@ -268,6 +271,7 @@ kind=work_event/work=<work>/<work>_<event>_<digest>.json
 | `look` | what the second reader of a "separately" found |
 | `import` | everything another tool knew of a work: title, former ids, repositories, holder, number, draft, brief, questions, waits, how it ended |
 | `describe` | of a work that was brought in: what `open` says, without the search record |
+| `search` | what was looked for, said after the opening: notes of the search record |
 | `hand_over` | to whom, the brief, the rows left, the number of the hold; for a take-over the reason |
 | `ask`, `wait`, `block`, and `settle`, which ends one | whom or what, a reference |
 | `close` | the result of each deliverable, the state of each row, the time and commit it was true for, and whether it is the current result |

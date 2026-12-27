@@ -17,6 +17,7 @@ Source: 이 저장소의 이슈 #452(F1, F2), #458(F3). 설계: [Holding and han
 | "**join** the other work, **use** its result, do only the **rest**, **split** the deliverables, or do it **separately** with a reason" ([설계](docs/design/plan-graph.md#comparison)) | F1. 이 일이 `rest`, `split`, `separately`로 답한 일이 낸 것은 이 일이 된 것으로 세지 않는다 | 더한다. 그 일과 다른 몫을 한다고 스스로 적었다. 세면 남은 몫을 끝난 일로 말한다 |
 | "A private work is read with a token that may write in its repository." ([설계](docs/design/plan-graph.md#works-storage)) | F1, F2. 볼 수 없는 private 일은 표시하지 않고, 근거로도 대지 않고 세지도 않는다 | 바꾸지 않는다 |
 | "A fix that says nothing of what there is already is opened all the same, and it is not silent" ([설계](docs/design/plan-graph.md#opening)) | F3. 연 뒤에도 적는 길을 연다 | 더한다. 지금은 일을 거두고 다시 여는 것뿐이다 |
+| "Nothing new is recorded: the rows somebody delivers that have no search record in the opening." ([설계](docs/design/plan-graph.md#opening)) | F3. 기록이 없는 행은 여는 때와 그 뒤 어느 쪽에도 검색 기록이 없는 행이다 | 바꾼다. 나중에 적은 행이 계속 없는 것으로 남지 않게 한다. 설계 문장도 같이 고친다 |
 | `describe`: "of a work that was brought in: what `open` says, without the search record" ([설계](docs/design/plan-graph.md#work-records)) | F3. `describe`를 넓히지 않고 `works searched`를 더한다 | `describe`는 항목을 반드시 받고, 이미 무엇에 대한 일인지 적힌 일은 거절한다. 한 옵션에 두 모양을 두면 다른 인자가 모두 조건부가 된다 |
 | "An event never replaces another." ([설계](docs/design/plan-graph.md#work-records)) | F3. 새 이벤트 `search`를 더한다. 여는 기록은 고치지 않는다 | 바꾸지 않는다 |
 
@@ -42,18 +43,19 @@ Source: 이 저장소의 이슈 #452(F1, F2), #458(F3). 설계: [Holding and han
 
 ## Step detail
 
-User names: `works list`, `works get`, `works open`, `works searched`, `works describe`, `works withdraw`, `works claim`, `--already-done`, `--search-not-given`, `--closest`, `--looked`, `--words`, `--idempotency-key`, `alreadyDone`, `answer`, `yes`, `unknown`, `by`, `items`, `search`, `searchNotGiven`, `WORK_SEARCH_NOT_GIVEN`, `WORK_STATE_CONFLICT`, `WORK_DESCRIPTION_REQUIRED`, `WORK_NOT_FOUND`, `INPUT_INVALID`, `issues#<number>`, `directive:`, `design#login`, `separately`, `split`, `rest`, `code`, `tests`
+User names: `works list`, `works get`, `works open`, `works searched`, `works describe`, `works withdraw`, `works claim`, `--already-done`, `--search-not-given`, `--closest`, `--looked`, `--words`, `--idempotency-key`, `alreadyDone`, `answer`, `yes`, `unknown`, `by`, `items`, `search`, `searchNotGiven`, `WORK_SEARCH_NOT_GIVEN`, `WORK_STATE_CONFLICT`, `WORK_DESCRIPTION_REQUIRED`, `WORK_NOT_FOUND`, `INPUT_INVALID`, `issues#<number>`, `directive:`, `design#login`, `separately`, `split`, `rest`, `code`, `tests`, `text`, `measurement`, `review`, `release`, `table`, `decision`, `rows`
 
 ### F1 이미 된 일이라고 말한다
 
 - 대상은 열려 있고, 맡은 이가 없고, 무엇에 대한 일인지와 산출물이 적힌 일이다. 조용해진 지 오래인 맡은 이(silent)는 없는 것으로 친다. 누구나 `works claim`할 수 있기 때문이다.
-- 다음 가운데 하나면 `alreadyDone`이 `{"answer": "yes", "by": [...]}`다.
-  - 모든 항목이 이 일을 연 뒤에 지어졌다. 코드나 글을 낸 build, fix, documentation 일이 그 뒤에 끝났거나, 항목 아래 시나리오의 change가 그 뒤에 나갔다. 다시 적은 증거와 survey의 행은 아무것도 짓지 않는다.
-  - 모든 항목에서, 맡는 이가 있는 산출물마다 다른 일이 같은 항목에 결과를 냈고 그 일이 이 일을 연 뒤에 끝났다. 다른 일에 넘긴 결과(passed)는 그 일이 낸 것이 아니다.
+- 모든 항목에서 맡는 이가 있는 산출물이 하나하나 다음 가운데 하나로 채워지면 `alreadyDone`이 `{"answer": "yes", "by": [...]}`다.
+  - 다른 일이 같은 항목에 그 산출물의 결과를 냈고 그 일이 이 일을 연 뒤에 끝났다. 다른 일에 넘긴 결과(passed)는 그 일이 낸 것이 아니다.
+  - 산출물이 `text`, `code`, `tests` 가운데 하나이고, 그 항목이 이 일을 연 뒤에 지어졌다. 코드나 글을 낸 build, fix, documentation 일이 그 뒤에 끝났거나, 항목 아래 시나리오의 change가 그 뒤에 나갔다. 다시 적은 증거와 survey의 행은 아무것도 짓지 않는다.
+- ==**짓는 일이 내지 않는 산출물(`measurement`, `review`, `release`, `table`, `decision`, `rows`)은 같은 산출물을 낸 다른 일이 있어야 한다.**==
 - 이 일이 `rest`, `split`, `separately`로 답한 일은 위의 어느 쪽에도 세지 않는다.
 - 목록(`--rows`)이 있는 일은 그 목록의 모든 행도 그 뒤에 끝난 일들이 done이나 not applicable로 적었어야 한다.
 - `by`는 그렇게 한 일의 번호(다른 저장소의 것은 저장소 이름과 함께)와 시나리오의 id다.
-- 위로 yes가 아닌데 canon이 들여다보지 못하는 항목이 있으면 `{"answer": "unknown", "items": [...]}`다. 다른 저장소의 항목, `issues` 원천이 없는 `issues#<number>`, 그 항목의 선이 읽히지 않는 때다. ==**들여다보지 못한 항목을 지어졌다고 하지 않는다.**== 산출물마다 결과가 있는 것은 기록이라 그대로 센다.
+- 그 항목이 지어졌는지에 답이 달려 있는데 canon이 그 항목을 들여다보지 못하면 `{"answer": "unknown", "items": [...]}`다. 다른 저장소의 항목, `issues` 원천이 없는 `issues#<number>`, 그 항목의 선이 읽히지 않는 때다. 들여다보지 못한 항목을 지어졌다고 하지 않는다. 산출물마다 결과가 있는 것은 기록이라 그대로 센다.
 - 그 밖의 일에는 `alreadyDone`이 없다. `directive:`나 주소를 대상으로 하는 일은 산출물 쪽으로만 본다.
 - 따로 저장하는 것은 없다. 기록에서 계산한다. canon은 닫지도 거두지도 않는다.
 
@@ -76,6 +78,7 @@ User names: `works list`, `works get`, `works open`, `works searched`, `works de
 - F1: 일 A를 항목에 열어 넘긴 뒤, 같은 항목에 `separately`로 일 B를 열어 결과와 함께 닫으면 `works list`의 A에 `alreadyDone`이 있고 `by`에 B가 있다. ==**지금은 A가 전과 똑같이 보인다.**==
 - F1 실패 경로: A를 누가 쥐고 있으면 `alreadyDone`이 없다.
 - F1 실패 경로: B가 산출물을 다 내지 않았고 항목도 지어지지 않았으면 없다.
+- F1 실패 경로: A가 X의 `release`를 맡고 B가 X의 `code`를 냈으면, X가 지어졌어도 A는 된 일이 아니다.
 - F1 실패 경로: B가 A를 열기 전에 끝났으면 없다. 지어진 것을 고치려고 연 fix가 그렇다.
 - F1 실패 경로: A가 `split`이나 `rest`로 답한 일이 닫혀도 A는 된 일이 아니다.
 - F1 실패 경로: 볼 수 없는 private 일이 낸 것은 A를 된 일로 만들지 않고, 그 번호가 어디에도 나오지 않는다.
@@ -88,7 +91,7 @@ User names: `works list`, `works get`, `works open`, `works searched`, `works de
 ## Questions and assumptions
 
 - Assumption: silent인 맡은 이는 "맡은 이 없음"이다. `works withdraw`와 `works describe`가 이미 그렇게 본다.
-- Assumption: documentation 일이 글을 내면 항목 상태로는 지어진 것이라, 같은 항목의 build 일도 된 일로 보인다. 항목 상태의 뜻을 따로 바꾸지 않는다. 받는 이가 `by`를 열어 보고 거두거나 잡는다.
+- Assumption: documentation 일이 글을 내면 항목 상태로는 지어진 것이라, 같은 항목의 `code`만 맡은 fix도 된 일로 보인다. 항목 상태의 뜻을 따로 바꾸지 않는다. 받는 이가 `by`를 열어 보고 거두거나 잡는다.
 - Assumption: `--able`, `--tried`, `--gave`는 `works searched`에 두지 않는다. 시험은 여는 때의 물음이다.
 - Assumption: 앞선 canon은 `search` 기록 한 파일을 읽지 못한다고 말한다. 저장소에 쓰기 전에 서버와 checkout을 먼저 올린다.
 
