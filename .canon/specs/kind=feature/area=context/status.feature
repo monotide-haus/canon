@@ -430,6 +430,6 @@ Feature: context status
   @flow:canon-0-68-seen-before-shipping.F4
   @context.status.94
   Scenario: An approval of the policy that cannot be read is named with what to do about its cause
-    Given a verifying subject with nothing left and a policy approval file this user may not read
+    Given a verifying subject with a workflow step left and a policy approval file this user may not read
     When canon status runs
     Then the step asks for read permission on that file, not for a new approval, and no step moves the subject to shipped
