@@ -72,3 +72,5 @@ User names: `import`, `export`, `files`, `leftInProduct`, `texts put`, `texts ge
 ## Out of scope
 
 `plans.sources`의 문서를 서버에서 읽는 것. 옮긴 저장소를 서버가 스스로 고치는 것.
+
+Approved: journey 2026-12-27T03:55:26Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MATSVMGJHFQ7GW7F43J2PWBA)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MATSVMGJHFQ7GW7F43J2PWBA) (code tree f5a97ae4de8ec695362998d756a5963ec56f1a42) (brief sha256:3714a098ce60f9f8093bbd4be529294b84b65e466c6acf0207105ffc60043699)
