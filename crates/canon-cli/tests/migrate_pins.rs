@@ -164,9 +164,37 @@ fn write_review(repo: &Path, mut review: serde_json::Value) {
     std::fs::write(&path, serde_json::to_vec_pretty(&review).unwrap()).unwrap();
 }
 
+/// Rewrite the ledger's evidence as a canon before 0.68 wrote it: with no
+/// digest of the steps it is of. Such evidence is never compared with the
+/// scenario's text, so the review alone says that the text changed.
+fn as_evidence_before_068(repo: &Path) {
+    let ledger = repo.join(".canon/ledger");
+    for (path, bytes) in files(&ledger.join("kind=evidence")) {
+        let records: Vec<Value> = String::from_utf8(bytes)
+            .unwrap()
+            .lines()
+            .map(|line| {
+                let mut record: Value = serde_json::from_str(line).unwrap();
+                let fields = record.as_object_mut().unwrap();
+                fields
+                    .remove("steps_digest")
+                    .expect("this canon records the digest of the steps");
+                fields.remove("digest");
+                let digest = canon_model::jcs::record_jcs_digest(&record).unwrap();
+                record["digest"] = serde_json::json!(digest);
+                record
+            })
+            .collect();
+        let (relative, bytes) = canon_store::evidence_files::file_of(&records).unwrap();
+        std::fs::remove_file(path).unwrap();
+        std::fs::write(ledger.join(relative), bytes).unwrap();
+    }
+}
+
 /// A git repo with `require_review` over every scenario: `BASE` committed
-/// (the returned sha), both scenarios attested by `impl-agent`, and both
-/// reviewed by `reviewer-2` before review pinning, pinned to that commit.
+/// (the returned sha), both scenarios attested by `impl-agent` with a canon
+/// before 0.68, and both reviewed by `reviewer-2` before review pinning,
+/// pinned to that commit.
 fn legacy_repo() -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
@@ -180,6 +208,7 @@ fn legacy_repo() -> (tempfile::TempDir, String) {
         attest(repo, id);
         plant_legacy_review(repo, id, &pin);
     }
+    as_evidence_before_068(repo);
     (dir, pin)
 }
 

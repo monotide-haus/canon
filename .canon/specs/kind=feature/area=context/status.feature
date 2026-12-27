@@ -370,3 +370,56 @@ Feature: context status
     When canon status --json runs
     Then the brief's entry in briefs[] has heldScenarios equal to the length of the batch's briefSkipped, and the human form names canon briefs approve and the count
     And an approved brief has no heldScenarios, an approved brief in the 0.30 format that holds scenarios has it, and statusVersion is 4
+
+  # canon: {"schema":1,"at":"2026-12-27T02:20:01Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F4
+  @context.status.89
+  Scenario: The pending workflow step is the next step until the move to shipped would be made
+    Given a verifying subject with nothing left but one step of its workflow
+    When canon status runs, the step is recorded done, and canon status runs again
+    Then the first names canon workflows done of that step and no command that ships
+    And the second names the move to shipped, which is made
+
+  # canon: {"schema":1,"at":"2026-12-27T02:20:02Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F4
+  @context.status.90
+  Scenario: A step that waits for its verification is named as canon workflows verify, after a write too
+    Given a verifying subject whose one open step is done and not verified
+    When a write of its change ends and canon status runs
+    Then each names canon workflows verify of that step from another session and no command that ships
+
+  # canon: {"schema":1,"at":"2026-12-27T02:20:03Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F4
+  @context.status.91
+  Scenario: A workflow definition that does not read withholds the move and says why
+    Given a verifying subject with nothing left but steps of a workflow whose definition does not read
+    When canon status runs
+    Then no next step moves the subject to shipped, and the step names the file that does not read
+
+  # canon: {"schema":1,"at":"2026-12-27T02:20:04Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F4
+  @context.status.92
+  Scenario: Several reasons against the move are the first one and a count, and advisory mode names a move it lets past
+    Given a verifying subject with two workflow steps pending
+    When canon status runs, then advisory mode is switched on and it runs again
+    Then the first names the step to take now and counts the other
+    And the second names the move to shipped, which is made
+
+  # canon: {"schema":1,"at":"2026-12-27T02:20:05Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:happy
+  @flow:canon-0-68-seen-before-shipping.F4
+  @context.status.93
+  Scenario: An open blocker is shown to the role that fixes it, not to the reviewer
+    Given a subject with an open blocker of a brief review and one of a code review
+    When canon status runs as the planner, as the implementer and as the reviewer
+    Then the planner is shown the close of the first, and the implementer the close of the second
+    And the reviewer is shown neither, and the two are counted for the roles that fix them

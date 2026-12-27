@@ -141,7 +141,7 @@ canon files put receipt.json --parent add-login --file out/receipt.json --json
 usage: canon findings close <ID> --disposition <fixed|rejected|deferred> [--resolution-rev <REV>] [--reason <TEXT>] [--actor <ACTOR_ID>] [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
 ```
 ```bash
-canon findings close add-login_1_1 --disposition rejected --reason "works as designed" --json
+canon findings close add-login_1_1 --disposition rejected --reason "works as designed" --as reviewer --json
 ```
 ```text
 # Record one code-review finding
@@ -160,6 +160,7 @@ canon findings list --change add-login --json
 ```text
 # Settle committed findings whose change or review is gone
 usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon findings settle --json
@@ -363,6 +364,7 @@ canon workflows get delivery@1.0.0 --effective --json
 ```text
 # Retire a workflow version the changes moved off, for a newer version of the same id
 usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json
@@ -532,7 +534,7 @@ canon reviews scenario auth.login.01 --actor reviewer-1 --session session-7 --re
 canon reviews change add-login --actor reviewer-1 --session session-7 --original-spec-ref docs/prd.md
 canon findings create --change add-login --round 1 --seq 2 --severity blocker --actor reviewer-1 --session session-7 --summary "No rate limit" --scenario auth.login.01 --scenario auth.login.02 --introduced-rev HEAD~3
 canon findings close add-login_1_2 --disposition fixed --resolution-rev HEAD
-canon findings close add-login_1_3 --disposition rejected --reason "works as designed"
+canon findings close add-login_1_3 --disposition rejected --reason "works as designed" --as reviewer --session session-7
 canon findings list --change add-login --open
 ```
 
@@ -691,7 +693,7 @@ Record every defect with `canon findings create --change add-login --review <rev
 scenario is about the brief's text, so a later approving brief review settles it with no new evidence. So a defect of the brief's
 text names the review and never a scenario. A defect of the code you find while reading a brief is another matter, since no brief
 review shows that code was fixed: record it without `--review`, or name each affected scenario with `--scenario`, and new evidence
-is asked for.
+and one look at the fix are asked for.
 
 `--verdict approve` is for a brief with no P0 or P1 left in your view; `revise` otherwise. The review counts while the brief's
 contract is the one you read: when the planner edits a decision section, record the next round (`--round 2`) on the new digest.
@@ -719,21 +721,27 @@ a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until
   (`FINDING_REASON_REQUIRED`), and `findings list` shows it as
   `[reason: …]` so the next reader sees why it was not fixed. Closing a
   finding that already has that disposition is `unchanged`.
-  Only you close a finding `rejected` or `deferred`: another role is refused
-  (`FINDING_ROLE_DENIED`), so declare `--as reviewer`; the close records
-  that role.
+  Only you close a finding `rejected` or `deferred`: another role, or none, is
+  refused (`FINDING_ROLE_DENIED`), so declare `--as reviewer`; the close records
+  that role. Pass your own `--session`: the session that recorded the evidence is
+  refused for a blocker it did not raise, and a reviewer started from the author's
+  harness inherits that harness's session.
 - Sign off in one batch with `reviews scenario <ids>`, all or nothing. It writes
   directly; nothing to promote. canon stores and re-checks attached bytes
   and never compares images.
 - Pass `--scenario` for each scenario a finding is about. A blocker you
   close `fixed` then stays blocking until the implementer records evidence
   again for those scenarios alone (`evidence add --scenario <id>`); the
-  close inherits the list. A blocker naming no scenario asks for the whole
+  close inherits the list. It also waits for one look at the fix (0.68): read the
+  commit the close names and sign one of its scenarios (`canon reviews scenario`),
+  even when the evidence says the same as before. Closing the blocker `fixed`
+  yourself, `--as reviewer` from a session that recorded no evidence, is that
+  look. A blocker naming no scenario asks for the whole
   suite again (`evidence add-all`), which on a big suite is
   a long e2e run for a one-scenario fix, so name them. The one exception is a
   defect of a brief's text raised with `--review <brief review id>`: it names no
   scenario, and a later approving brief review settles it. Your pinned review
-  stays current when the new evidence says the same, otherwise look again.
+  of a scenario stays current when the new evidence says the same, otherwise look again.
 - Fixes you ask for return as a re-review of the same change. When new
   evidence changes a verdict or the checks and so stales your review, look
   again before you sign it again.

@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon-planner-068",
+    "role": "planner"
+  },
+  "at": "2026-12-26T22:17:31.440823356Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-68-seen-before-shipping"
+  ],
+  "digest": "sha256:0a29fdedcda2d751f3500808e1d5b7e73b18a70a3c092e391ed81813f61a0fec",
+  "domain": "planning",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "seen-before-shipping",
+  "summary": "A fixed blocker needs one look by another session, evidence counts for the steps it was run on, only a reviewer rejects a finding, and status names a move only when it would pass",
+  "title": "What was fixed or reworded is looked at again before it ships"
+}

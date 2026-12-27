@@ -25,7 +25,7 @@ publish = false
 
 [workspace.dependencies]
 # The atip/2 contract crate from crates.io. The checker is its pre-built npm package, pinned in `tools/atip-check/`.
-atip = "0.8.0"
+atip = "0.13.0"
 
 # Internal crates
 canon-model = { path = "crates/canon-model" }
@@ -62,9 +62,9 @@ thiserror = "2"
 
 # Shared workspace dependencies (STD-DEP-2)
 arrow = "59.1.0"
-base64 = "0.22"
+base64 = "0.23.1"
 chrono = "0.4.45"
-jsonschema = { version = "0.47.0", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 parking_lot = "0.12"
 parquet = "59.1.0"
 # JUnit XML test reports: read by `canon evidence add` and by the gate. A pure-Rust pull parser.

@@ -134,7 +134,7 @@ const REFUSALS: &[Row] = &[
     lit("export", &["export", "--kind", "evidence", "--output", "missing-dir/out.json"], "WRITE_INVALID"),
     lit("features create", &["features", "create", "--id", "auth.login", "--title", "Again"], "FEATURE_EXISTS"),
     lit("findings create", &["findings", "create", "--change", "add-login", "--round", "1", "--seq", "1", "--severity", "note", "--actor", "alice", "--summary", "Again"], "FINDING_EXISTS"),
-    lit("findings close", &["findings", "close", "add-login_9_9", "--disposition", "rejected", "--reason", "no such finding"], "FINDING_NOT_FOUND"),
+    lit("findings close", &["findings", "close", "add-login_9_9", "--disposition", "rejected", "--as", "reviewer", "--reason", "no such finding"], "FINDING_NOT_FOUND"),
     // `.claude/settings.json` is written first: a refusal on the second file must leave the first alone.
     lit("gate install-hooks", &["gate", "install-hooks"], "HOOKS_FILE_CONFLICT").setup(HOOKS_JSON_IS_A_DIRECTORY),
     lit("gate promote", &["gate", "promote"], "CONFIG_INVALID").setup(BROKEN_CONFIG),

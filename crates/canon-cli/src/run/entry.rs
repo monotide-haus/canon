@@ -149,6 +149,106 @@ pub fn usage_error(error: &clap::Error) -> ExitCode {
     ExitCode::from(usage.emit(label.trim(), json))
 }
 
+/// The refusal of a malformed command line (ATIP-0033 2.4 and 2.5): an option without its value, a value on a switch, an
+/// option given twice, an element that is no option, an operand too many. [`atip::argv_refusal`] finds it in `args`
+/// (the program first) before clap reads them; its other refusals (a command word or an option the tree lacks) are left
+/// to [`usage_error`], which names canon's replacements and close matches. The message and hint name the option as canon
+/// declares it and never a value.
+pub(crate) fn malformed_argv(args: &[std::ffi::OsString]) -> Option<ExitCode> {
+    let words: Vec<String> = args
+        .iter()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let (atip::help::Resolved::Operation(operation), error) = atip::argv_refusal(
+        crate::spec::structure().for_crate(),
+        &as_long_options(&words),
+    )?
+    else {
+        return None;
+    };
+    // A removed spelling keeps naming its replacement: `canon schema evidence add` (0.48), and an option canon dropped,
+    // however it is written (`export -oout.json`).
+    if error.reason_name() != Some("SYNTAX")
+        || crate::removed::schema_words(&words).is_some_and(|(_, hint)| hint.operation.is_some())
+        || crate::removed::find(&crate::cli::command(), &words)
+            .is_some_and(|removed| !removed.is_bare())
+    {
+        return None;
+    }
+    let schema = format!("canon schema {operation} --json");
+    let text = match error
+        .message()
+        .strip_prefix('`')
+        .and_then(|rest| rest.split_once('`'))
+    {
+        Some((option, _)) => format!("give `{option}` as `{schema}` declares it"),
+        None => format!("`{schema}` lists the arguments the operation takes"),
+    };
+    let label = format!("canon {}", operation.replace('.', " "));
+    let arguments = serde_json::Map::from_iter([(
+        "operation".to_string(),
+        serde_json::Value::String(operation),
+    )]);
+    Some(ExitCode::from(
+        error
+            .hint(atip::Hint::operation("schema", arguments).with_text(text))
+            .emit(&label, atip::argv_wants_json()),
+    ))
+}
+
+/// `words` with each `--Name` whose name no option of the contract can have (`--planDigest`, the `--input` key typed as an
+/// option) spelled as one no operation takes: [`atip::argv_refusal`] would call it no option at all (`SYNTAX`), and it is
+/// an unknown argument, which [`usage_error`] names with the option to type.
+fn as_long_options(words: &[String]) -> Vec<String> {
+    let end = words
+        .iter()
+        .position(|word| word == "--")
+        .unwrap_or(words.len());
+    words
+        .iter()
+        .enumerate()
+        .map(|(at, word)| {
+            let name = word
+                .strip_prefix("--")
+                .map(|rest| rest.split_once('=').map_or(rest, |(name, _)| name));
+            match name {
+                Some(name) if at < end && !name.is_empty() && !atip::id::is_word(name) => {
+                    "--unknown-option".to_string()
+                }
+                _ => word.clone(),
+            }
+        })
+        .collect()
+}
+
+/// The refusal of the `--input` source of a call whose value clap refused: the source is judged first (ATIP-0033 2.5).
+pub(crate) fn framing_refusal(
+    root: &clap::Command,
+    args: &[std::ffi::OsString],
+    error: &clap::Error,
+) -> Option<ExitCode> {
+    use clap::error::ErrorKind;
+    if !matches!(
+        error.kind(),
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation | ErrorKind::InvalidUtf8
+    ) {
+        return None;
+    }
+    let path = command_path(error, root);
+    let spec = crate::spec::input_spec(&path.join("."))?;
+    let words: Vec<String> = args
+        .iter()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    let refusal = atip::input::framing_refusal(&spec, &words, &atip::Process)?;
+    Some(ExitCode::from(refusal.emit(
+        &format!("canon {}", path.join(" ")),
+        atip::argv_wants_json(),
+    )))
+}
+
 /// `--help` or `--version` with `--json` (spec 4.4.1, a 1.4 rule canon applies at every minor): the answer is the failure
 /// envelope, never text. `--help` is text for people and `canon schema` is the machine description, so the call is refused with
 /// `INPUT_INVALID` (`field` `""`, the `hint` naming the `schema` call of the path the call named), and `--version` with
@@ -293,16 +393,23 @@ pub(crate) fn usage_parts(error: &clap::Error, root: &clap::Command) -> (String,
         format!("canon {joined}")
     };
     let mut usage =
-        crate::cli_error::refused("INPUT_INVALID", message.clone()).reason(reason_of(error.kind()));
+        crate::cli_error::refused("INPUT_INVALID", message).reason(reason_of(error.kind()));
     let mut suggested: Vec<String> = Vec::new();
     // For an unknown option: what the leaf does take, and why an attribution flag cannot apply to a read leaf.
     let mut unknown_option: Option<String> = None;
     // The option an unknown one is the schema name of: the hint leads with it.
     let mut schema_named: Option<String> = None;
-    let missing_command = matches!(
-        error.kind(),
-        ErrorKind::MissingSubcommand | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
-    ) && !children.is_empty();
+    // A group given no command is answered for that, whatever option it holds (ATIP-0033 2.5).
+    let missing_command = match error.kind() {
+        ErrorKind::MissingSubcommand | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
+            !children.is_empty()
+        }
+        ErrorKind::UnknownArgument => {
+            node.get_subcommands().any(|sub| sub.get_name() != "help")
+                && string(ContextKind::InvalidArg).is_some_and(|arg| arg.starts_with('-'))
+        }
+        _ => false,
+    };
     match error.kind() {
         ErrorKind::InvalidSubcommand => {
             let word = string(ContextKind::InvalidSubcommand).unwrap_or_default();
@@ -324,16 +431,22 @@ pub(crate) fn usage_parts(error: &clap::Error, root: &clap::Command) -> (String,
         }
         ErrorKind::UnknownArgument => {
             let arg = first_word(string(ContextKind::InvalidArg).unwrap_or_default());
-            if arg.starts_with("--") {
-                suggested = crate::suggest::options(root, &path, &arg);
-                schema_named = crate::suggest::schema_named(node, &arg);
-                unknown_option = Some(arg.clone());
+            if arg.len() > 1 && arg.starts_with('-') {
+                // A short option (`-z`) has no long spelling to suggest: its pointer is the letter.
+                let field = if arg.starts_with("--") {
+                    suggested = crate::suggest::options(root, &path, &arg);
+                    schema_named = crate::suggest::schema_named(node, &arg);
+                    crate::input::field_for_body(&arg).into_owned()
+                } else {
+                    atip::pointer([arg.trim_start_matches('-')])
+                };
+                unknown_option = Some(arg);
                 usage = crate::cli_error::refused(
                     "INPUT_INVALID",
                     format!("`{at}` takes no option of that name"),
                 )
                 .reason("UNKNOWN_ARGUMENT")
-                .field(crate::input::field_for_body(&arg).into_owned());
+                .field(field);
             } else {
                 // A word the operation has no operand for: the command line does not parse.
                 usage = crate::cli_error::refused(
@@ -343,15 +456,6 @@ pub(crate) fn usage_parts(error: &clap::Error, root: &clap::Command) -> (String,
                 .reason("SYNTAX")
                 .field("");
             }
-        }
-        // `--input` twice is a framing failure of the request (`SYNTAX` at the document), not two arguments held exclusive.
-        ErrorKind::ArgumentConflict
-            if string(ContextKind::InvalidArg)
-                .is_some_and(|arg| first_word(arg).starts_with("--input")) =>
-        {
-            usage = crate::cli_error::refused("INPUT_INVALID", message)
-                .reason("SYNTAX")
-                .field("");
         }
         _ => {
             let raw = string(ContextKind::InvalidArg).map(first_word);
@@ -491,7 +595,7 @@ pub fn hoist_tool_wide_options(
         let word = args[at].to_string_lossy().into_owned();
         let is_group = node.get_subcommands().any(|sub| sub.get_name() != "help");
         // An option with no value (`canon finding --repo --json`) is not hoisted: the next word is another option,
-        // not its value, and the option stays where it was so the parser refuses it (`INPUT_INVALID`, `field` the option).
+        // not its value, and the option stays where it was for the parser to refuse.
         let valueless = is_tool_wide(&word) == Some(true)
             && args.get(at + 1).is_some_and(|next| {
                 at + 1 < end && next.to_string_lossy().starts_with('-') && next != "-"

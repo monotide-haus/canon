@@ -10,7 +10,9 @@ import type { PageState } from "./boot";
 // It can be neither dismissed nor collapsed. The states replace one another
 // in place: each is a node of its own from the first frame of the change, so
 // a failure is inserted as a new alert and announced, and the provenance is
-// not an alert.
+// not an alert. None of them fades in either: the part's own entrance would draw the first frame with no banner.
+const STANDING = "motion-safe:animate-none";
+
 export function SnapshotBanner({ state }: { state: PageState }) {
   return (
     <Swap view={state.status}>
@@ -22,10 +24,10 @@ export function SnapshotBanner({ state }: { state: PageState }) {
 function Banner({ state }: { state: PageState }) {
   switch (state.status) {
     case "loading":
-      return <AlertBanner>Loading snapshot…</AlertBanner>;
+      return <AlertBanner className={STANDING}>Loading snapshot…</AlertBanner>;
     case "ready":
       return (
-        <AlertBanner>
+        <AlertBanner className={STANDING}>
           <div className="flex flex-col gap-2">
             <p>
               Numbers below match canon report for the snapshot recorded at the timestamp below —
@@ -46,7 +48,7 @@ function Banner({ state }: { state: PageState }) {
       );
     case "error":
       return (
-        <AlertBanner tone="destructive">
+        <AlertBanner className={STANDING} tone="destructive">
           {/* The part mutes its body: the ink is set here, or the button reads as one that cannot be pressed. */}
           <div className="flex flex-col items-start gap-2 text-foreground wrap-anywhere">
             <p>Failed to load snapshot: {state.message}</p>
@@ -66,7 +68,7 @@ function Banner({ state }: { state: PageState }) {
     // and the fix, in place of panels.
     case "no-snapshot":
       return (
-        <AlertBanner tone="destructive" title="No snapshot to show.">
+        <AlertBanner className={STANDING} tone="destructive" title="No snapshot to show.">
           <div className="flex flex-col gap-2 text-foreground wrap-anywhere">
             <p>{state.reason ?? "The repo's snapshot is not available."}</p>
             <p>{state.fix}</p>

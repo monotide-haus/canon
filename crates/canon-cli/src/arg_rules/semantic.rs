@@ -1,5 +1,5 @@
 //! The validators clap's value parsers used to run: the calendar of a `<TIMESTAMP>` option, the forms of `--surface-ref` and
-//! `--introduced-rev`. The parsers take the text now, and the checks run here, in the stateless stage after the declared domains and
+//! `--introduced-rev`, and an empty `--plan-digest`. The parsers take the text now, and the checks run here, in the stateless stage after the declared domains and
 //! constraints (ATIP 11.7 step 6: required, domains, constraints, validators), whatever the argument order of the call. A validator
 //! judges the argument object: the value given, else the one an environment variable fills, else the default.
 
@@ -39,7 +39,15 @@ pub fn check(root: &Command, matches: &ArgMatches) -> Option<(String, CliError)>
             continue;
         }
         let Some(long) = arg.get_long() else { continue };
-        let judge: fn(&str) -> Result<(), String> = if long == "approval-at" {
+        let judge: fn(&str) -> Result<(), String> = if long == "plan-digest" {
+            |text| {
+                if text.is_empty() {
+                    Err("it is empty".to_string())
+                } else {
+                    Ok(())
+                }
+            }
+        } else if long == "approval-at" {
             |text| {
                 canon_model::timestamp::parse_date_time(text)
                     .map(|_| ())

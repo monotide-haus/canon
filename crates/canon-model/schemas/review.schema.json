@@ -87,6 +87,13 @@
         "null"
       ]
     },
+    "fixes_seen": {
+      "description": "The blockers closed `fixed` whose fix this review is the look at (0.68). Decided when the review is recorded, from what\nwas on record then. Absent when none waited for it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/FixSeen"
+      }
+    },
     "kind": {
       "$ref": "#/$defs/RecordKind"
     },
@@ -463,6 +470,25 @@
         "faithful",
         "not_applicable",
         "divergent"
+      ]
+    },
+    "FixSeen": {
+      "description": "A fix a [`Review`] looked at (0.68).",
+      "type": "object",
+      "properties": {
+        "finding": {
+          "description": "The blocker, as `<change>#<round>.<seq>`.",
+          "type": "string"
+        },
+        "first_fixed": {
+          "description": "`first_fixed.at` of the blocker: the same blocker fixed on another branch is another fix.",
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "finding",
+        "first_fixed"
       ]
     },
     "Kind": {

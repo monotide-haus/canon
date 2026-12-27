@@ -432,6 +432,40 @@ fn waits_for_evidence(repo: &Path, scenarios: &[&str]) {
     }
 }
 
+/// The one `open-blocker` of the gate, [`FINDING`], evidenced again and waiting for a look at its fix alone.
+fn waits_for_a_look(repo: &Path) {
+    let found = open_blockers(repo);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let (subject, message) = &found[0];
+    assert_eq!(subject, FINDING, "{message}");
+    assert!(
+        message.contains("canon reviews scenario ") && !message.contains("canon evidence"),
+        "{message}"
+    );
+}
+
+/// The one look at a fix (0.68): a scenario review by a reviewer who recorded no evidence and closed nothing.
+fn look(repo: &Path) {
+    ok(
+        repo,
+        &[
+            "reviews",
+            "scenario",
+            SCENARIOS[0],
+            "--project",
+            "root",
+            "--original-spec-ref",
+            "specs/cart.feature",
+            "--actor",
+            "scenario-reviewer",
+            "--role",
+            "reviewer",
+            "--session",
+            "s-scenario-reviewer",
+        ],
+    );
+}
+
 /// The steps of `canon status --json`, each its operation and its reason.
 fn status_steps(repo: &Path) -> Vec<(String, String)> {
     let status = json_of(&ok(repo, &["status", "--json"]));
@@ -699,15 +733,17 @@ fn gate_brief_findings_06_an_approve_settles_it_on_a_brief_with_no_author_record
     assert_settled(repo, "with no author record");
 }
 
-/// F2: new evidence for every evidenced scenario settles it with no approve, as before 0.61.4.
+/// F2: new evidence for every evidenced scenario settles it with no approve, once somebody else looked at the fix (0.68).
 #[test]
-fn gate_brief_findings_07_new_evidence_settles_it_without_an_approve() {
+fn gate_brief_findings_07_new_evidence_and_a_look_settle_it_without_an_approve() {
     let (fixture, _) = fixed_brief_blocker();
     let repo = fixture.repo();
     evidence(repo, SCENARIOS[0], "second run");
     waits_for_review(repo, 2);
     evidence(repo, SCENARIOS[1], "second run");
-    assert_settled(repo, "both scenarios evidenced again");
+    waits_for_review(repo, 2);
+    look(repo);
+    assert_settled(repo, "both scenarios evidenced again, and a look");
 }
 
 /// F2: once the change shipped, neither a brief edit nor a later `revise` brings the report back.
@@ -785,7 +821,7 @@ fn gate_brief_findings_13_an_edit_before_the_ship_reopens_it_until_a_round_3_app
 }
 
 /// F2 step 5, failure: a corrupt author record, an approving review that does not read, or a brief that does not read stops the
-/// review from settling; new evidence still does.
+/// review from settling; new evidence with a look at the fix still does.
 #[test]
 fn gate_brief_findings_14_what_cannot_be_read_settles_nothing_and_new_evidence_still_does() {
     let (fixture, _) = fixed_brief_blocker();
@@ -814,6 +850,8 @@ fn gate_brief_findings_14_what_cannot_be_read_settles_nothing_and_new_evidence_s
     for id in SCENARIOS {
         evidence(repo, id, "second run");
     }
+    assert_eq!(open_blockers(repo).len(), 1, "nobody else looked yet");
+    look(repo);
     assert_settled(repo, "new evidence, with a corrupt author record");
 }
 
@@ -839,7 +877,8 @@ fn gate_brief_findings_16_a_blocker_naming_a_scenario_review_waits_for_new_evide
     assert_only_evidence_settles(repo);
 }
 
-/// Closes [`FINDING`] on a fixed brief: an approving brief review leaves it waiting for both scenarios, whose evidence settles it.
+/// Closes [`FINDING`] on a fixed brief: an approving brief review leaves it waiting for both scenarios, whose evidence settles it with a
+/// look at the fix (0.68).
 fn assert_only_evidence_settles(repo: &Path) {
     edit_brief(repo, "Social sign-in and passkeys.");
     close(repo, 1);
@@ -849,7 +888,9 @@ fn assert_only_evidence_settles(repo: &Path) {
     for id in SCENARIOS {
         evidence(repo, id, "second run");
     }
-    assert_settled(repo, "both scenarios evidenced again");
+    waits_for_a_look(repo);
+    look(repo);
+    assert_settled(repo, "both scenarios evidenced again, and a look");
 }
 
 /// F3: a brief-review blocker naming evidenced scenario A asks evidence for A alone, with an approving brief review or without.
@@ -869,7 +910,9 @@ fn gate_brief_findings_17_a_brief_review_blocker_naming_a_scenario_asks_its_evid
     review(repo, "r2", 2, "approve");
     waits_for_evidence(repo, &SCENARIOS[..1]);
     evidence(repo, SCENARIOS[0], "second run");
-    assert_settled(repo, "A evidenced again");
+    waits_for_a_look(repo);
+    look(repo);
+    assert_settled(repo, "A evidenced again, and a look");
 }
 
 /// F3 step 1, failure: when the review the blocker names cannot be read, no brief review settles it.
@@ -891,7 +934,8 @@ fn gate_brief_findings_19_a_finding_evidence_settled_is_never_reported_again() {
     for id in SCENARIOS {
         evidence(repo, id, "second run");
     }
-    assert_settled(repo, "settled by evidence");
+    look(repo);
+    assert_settled(repo, "settled by evidence and a look");
     review(repo, "r3", 2, "revise");
     assert_settled(repo, "after a revise");
     write_brief(repo, "Social sign-in, passkeys and magic links.");

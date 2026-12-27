@@ -190,6 +190,8 @@ fn finding_close_of_an_unknown_seq_is_refused() {
             "some-change_1_9",
             "--disposition",
             "rejected",
+            "--as",
+            "reviewer",
             "--reason",
             "by design",
         ],

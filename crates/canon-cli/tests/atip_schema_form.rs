@@ -332,12 +332,14 @@ fn atip_claim14_02_schema_answers_the_same_bytes_without_a_repository_and_the_fo
 // ===========================================================================
 // atip.claim14.03 - 06 (F2)
 
-const DESTRUCTIVE: [&str; 5] = [
+const DESTRUCTIVE: [&str; 7] = [
     "artifacts.prune",
+    "findings.settle",
     "ledger.compact",
     "migrate",
     "migrate-revert",
     "purge",
+    "workflows.retire",
 ];
 
 fn argument_names(operation: &str) -> Vec<String> {
@@ -913,7 +915,7 @@ fn atip_claim14_09_no_schema_answer_and_no_envelope_has_whitespace_outside_a_str
     // The envelopes of a success, a refusal and a batch.
     let dir = repo();
     let at = dir.path();
-    let batch = r#"[{"id":"add-login_1_1","disposition":"rejected","reason":"works as designed"},{"id":"add-login_1_9","disposition":"rejected","reason":"no such finding"}]"#;
+    let batch = r#"[{"id":"add-login_1_1","disposition":"rejected","role":"reviewer","reason":"works as designed"},{"id":"add-login_1_9","disposition":"rejected","role":"reviewer","reason":"no such finding"}]"#;
     let calls: [(&str, Vec<&str>); 5] = [
         (
             "a success",

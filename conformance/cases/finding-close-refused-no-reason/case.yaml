@@ -1,4 +1,4 @@
-description: "0.25 D4 (#98): `canon finding close` refuses a rejected or deferred close with no --reason (FINDING_REASON_REQUIRED, exit 2, nothing staged); with --reason the close is written and `finding list` shows it"
+description: "0.25 D4 (#98): `canon finding close` refuses a rejected or deferred close with no --reason (FINDING_REASON_REQUIRED, exit 2, nothing staged); with --reason the reviewer's close is written and `finding list` shows it"
 steps:
   - args: [findings, create, --change, c-cart, --round, "1", --seq, "1", --severity, blocker, --introduced-unknown, --actor, rev-a, --summary, "teardown races HMR"]
     exit: 0
@@ -8,7 +8,7 @@ steps:
     exit: 2
   - args: [findings, close, c-cart_1_1, --disposition, deferred, --json]
     exit: 2
-  - args: [findings, close, c-cart_1_1, --disposition, deferred, --reason, "next release"]
+  - args: [findings, close, c-cart_1_1, --disposition, deferred, --reason, "next release", --as, reviewer]
     exit: 0
   - args: [gate, promote]
     exit: 0

@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-26T22:23:34.477532152Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-seen-before-shipping",
+  "code_tree": "11526e2af7cb0fc2637aed86e90e76610b9916d5",
+  "digest": "sha256:502475c957d8a420359187069b9d5b6ef79e013985aba6d38ea48a6d8ffd5fb0",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `fixed`로 닫은 blocker에는 지금처럼 닫은 뒤의 증거가 필요하다. 여기에 닫은 뒤의 리뷰 하나를 더한다. 둘의 순서는 상관없다.\n- 그 blocker가 증거를 다시 묻는 시나리오 가운데 하나를 리뷰하면 된다. 지금 유효한 서명된 리뷰여야 한다. chore의 blocker는 `reviews change`로도 된다.\n- 리뷰하는 이는 고친 이가 아니어야 한다. 그 시나리오의 증거를 남긴 행위자와 세션, blocker를 닫은 행위자와 세션이 모두 아니어야 한다. 리뷰어 역할로 닫은 이는 예외다. `distinct_actor`를 끈 저장소에서는 이것을 묻지 않는다.\n- 증거를 남기지 않은 세션이 리뷰어 역할로 직접 `fixed`로 닫았으면 그것이 읽은 것이다. 리뷰를 더 묻지 않는다. 닫은 기록에 세션이 없으면 이렇게 세지 않는다.",
+    "prefix": "SESSION`\n\n### F1 고친 것을 한 번 읽는다\n\n",
+    "suffix": "\n- 리뷰 하나로 그 전에 닫힌 blocker가 모두 끝난"
+  },
+  "file_ref": ".canon/changes/canon-0-68-seen-before-shipping/brief.md:70-73",
+  "introduced_by": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "kind": "finding",
+  "review_id": "01MAT76K3Y3NNT1VA79QG5SFE6",
+  "reviewed_sha": "012e2cf7dbb0e0473cb716ebce03451c54c54038",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Lines 70-73: the review need not have seen the fix: only its time after the close is judged, so a reviewer on a checkout without the resolution commit ends the blocker, and canon records no author of a fix (closer and evidence writer stand in for 'not the fixer'). A blocker born fixed by 'findings create' is asked for evidence today and has no close to mark. Suggested: the review's recorded commit holds the resolution commit, with later commits still not asking again (say what a squash does); say whether a born-fixed record is marked",
+  "worktree_dirty": false
+}

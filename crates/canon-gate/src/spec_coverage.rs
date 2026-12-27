@@ -471,6 +471,33 @@ pub fn subject_scenarios<'a>(ctx: &'a GateContext, subject: &SubjectId) -> Vec<&
         .collect()
 }
 
+/// The scenarios `canon gate check` requires evidence of: [`latest_scenarios`] less those outside `spec_coverage.scope` or in
+/// one of its `exclude_lanes`. All of them where the policy has no `spec_coverage` that reads.
+pub(crate) fn covered_scenarios(ctx: &GateContext) -> Vec<&Scenario> {
+    let mut scenarios = latest_scenarios(ctx);
+    if let Some(SpecCoverage::Active {
+        scope,
+        exclude_lanes,
+        ..
+    }) = &ctx.policy.spec_coverage
+    {
+        let status: BTreeMap<&str, SubjectStatus> = latest_subjects(ctx)
+            .into_iter()
+            .map(|s| (s.subject_id.as_str(), s.status))
+            .collect();
+        scenarios.retain(|s| {
+            !s.lane
+                .as_ref()
+                .is_some_and(|lane| exclude_lanes.contains(lane))
+                && matches!(
+                    scope_decision(scope, s.subject_id.as_ref(), &status),
+                    ScopeDecision::InScope
+                )
+        });
+    }
+    scenarios
+}
+
 /// The LATEST generation of every `(project_id, scenario_id)` in the
 /// corpus, ordered by that key (the fold's own key order) — the fold
 /// [`subject_scenarios`] filters, exposed so a reader that needs the whole

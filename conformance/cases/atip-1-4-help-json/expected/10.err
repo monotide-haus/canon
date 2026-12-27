@@ -1,4 +1,2 @@
-canon: INPUT_INVALID: `canon search` takes no option of that name
-  field: /json
-  expected: text, nodeKind, expand, top, repo, as
-  hint: a working call: canon search timeout --node-kind finding; `canon schema search --json` lists every argument; `canon search` takes only: --node-kind --expand --top --repo (and the global --as)
+canon: INPUT_INVALID: an operand the operation has no position for
+  hint: `canon schema search --json` lists the arguments the operation takes

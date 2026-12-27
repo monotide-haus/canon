@@ -208,6 +208,7 @@ canon findings list --change add-login --json
 ```text
 # Settle committed findings whose change or review is gone
 usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon findings settle --json
@@ -418,6 +419,7 @@ canon workflows get delivery@1.0.0 --effective --json
 ```text
 # Retire a workflow version the changes moved off, for a newer version of the same id
 usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json
@@ -675,7 +677,9 @@ canon evidence add --input '[{"scenario":"auth.login.01","class":"test-run","ref
 7. **After a fix or a chore, record again only where the code changed.**
    A blocker the reviewer closed `fixed` is not done until the scenarios it
    names (the whole suite when it names none) have evidence newer than the
-   close. A blocker of a brief review that names no scenario is the exception:
+   close and somebody else has reviewed the fix once (0.68): hand the fix commit to
+   a reviewer in another session. You do not close a finding you disagree with as
+   `rejected` or `deferred`; the reviewer does. A blocker of a brief review that names no scenario is the exception:
    the gate names `canon reviews brief`, another session's approving review of
    the brief settles it, and you record nothing. An approved chore asks for new evidence only on the scenarios whose
    latest evidence was recorded on a different `codeTree` than the current

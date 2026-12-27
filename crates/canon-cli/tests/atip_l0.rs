@@ -1071,9 +1071,9 @@ fn atip_l0_26_the_spec_and_the_conformance_corpus_are_the_new_contract() {
     // The one declaration: the constant, the fixture the checker reads and the spec the documents are generated into say the same minor, and the crate knows it.
     let declared = canon_cli::json_out::DECLARED_MINOR;
     assert_eq!(
-        declared,
-        atip::CONTRACT_VERSION,
-        "the constant is the crate's contract version"
+        Some(&declared),
+        atip::schema::MINORS.last(),
+        "the constant is the newest minor the crate knows"
     );
     let spec = canon_cli::spec::generate();
     assert_eq!(spec["contractVersion"], declared, "the spec declares it");

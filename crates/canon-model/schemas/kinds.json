@@ -51,7 +51,7 @@
         "path": "crates/canon-model/schemas/scenario.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:8dfcdc06e74767ccabff7dde5a81e5d54d983d0b38f13e1ef34e0568e076dab9",
+      "schema_digest": "sha256:1b04dc5bcc743c23c489cedd4f69c9c6634617d021a12b3bd2752b8aff354fe8",
       "decision": "change:canon-0-67-directives"
     },
     {
@@ -93,7 +93,7 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:2e4b562abffa0393aa84edcb1a13439c8af6c53f0e8157d360a8e07fe536fd14",
+      "schema_digest": "sha256:2ec0a33b94b0ac75febc2ff798cecc4e8f813ceff41156222fe4ac24bd52d077",
       "decision": "change:canon-0-67-directives"
     },
     {
@@ -149,7 +149,7 @@
         "path": "crates/canon-model/schemas/evidence.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:8a5b32c8bc05ef3cca49e67bc89609c2ab420dd128973e0fa3c60d93e1a19034",
+      "schema_digest": "sha256:057d3a6ebeb33d40f0be245c3c7575c69a6f00da9712ec8861737122a40c0766",
       "decision": "change:canon-0-67-directives"
     },
     {
@@ -177,7 +177,7 @@
         "path": "crates/canon-model/schemas/finding.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:3d6a01e48b5d9f8381768fedc7c18206c70dff805aa633b86ba1383da74f29a2",
+      "schema_digest": "sha256:03797e10c27ecef9a4f3dc81a8ce1ee31a078e9bcc5ff89517a30edab2c03680",
       "decision": "change:canon-0-67-directives"
     },
     {

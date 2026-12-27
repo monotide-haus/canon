@@ -161,11 +161,16 @@ Subject with no tagged scenario is refused rather than shipped on an
 empty set; so is one whose `scenario` records route away from the
 gate's rung. A `Divergent` latest verdict is refused as `uncovered-cell`
 unless a reviewer accepted it (`canon divergences accept`, see
-`canon-gate`): the hint names both ways out. Re-verification: a blocker
+`canon-gate`): the hint names both ways out. Newest evidence of other steps
+than the scenario has now is `stale-evidence` (0.68, `EVIDENCE_STALE`;
+`--override-reason` does not waive it). Re-verification: a blocker
 closed `fixed` keeps blocking, and a chore's approval keeps the subject
 from shipping, until every evidenced scenario has evidence recorded after
 the close or the approval; the refusal names the scenarios and the
-`canon evidence add-all` command. Each refusal prints by
+`canon evidence add-all` command. A blocker also waits for one review of the fix
+by somebody who did not write it (0.68), and the refusal names that review.
+`canon status` names the move only when it would be made; otherwise it names the
+first reason against it and the command that takes the step (0.68). Each refusal prints by
 failure class (`uncovered-cell`), carries a `hint`,
 exits 2, and the status stays `verifying`. `retired` is not gated.
 
@@ -586,7 +591,8 @@ warn, and a command that writes and judges it is refused
   invariants/checks that say only "none". Once the subject is `building`
   or later, a flow step no scenario points at (`brief.flow-uncovered`) or
   one with no failure scenario (`brief.flow-no-failure`): these two
-  **gate shipping, never approval**. With `briefs.require_refs` set (0.56), a
+  **gate shipping, never approval**. `canon status` names the scenario to
+  write from `proposed` on, before it is a blocker. With `briefs.require_refs` set (0.56), a
   feature brief that cites no design anchor, no module of the module map or
   no imported code (`brief.design-ref`, `brief.module-place`,
   `brief.imports`; below); these stop approval. On a brief neither approved nor

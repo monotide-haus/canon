@@ -198,6 +198,8 @@ pub struct Bound {
     pub code_tree: String,
     /// The working tree's code differs from `HEAD`'s.
     pub worktree_dirty: bool,
+    /// A commit other than the working tree was named.
+    pub named: bool,
 }
 
 /// Resolve a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).
@@ -224,6 +226,7 @@ pub fn bind(repo: &Path, rev: &str) -> Result<Bound, CliError> {
         sha,
         code_tree: tree,
         worktree_dirty: dirty,
+        named: rev != DEFAULT_REV,
     })
 }
 

@@ -215,6 +215,17 @@
         "null"
       ]
     },
+    "steps_digest": {
+      "description": "The digest of the steps its scenario had when this was recorded (0.68, [`Scenario::steps_digest`]): of the commit\nthe call named, else of the files as they stood. The newest verification evidence of a scenario whose digest is not\nthe one of the steps now is `stale-evidence`. Absent on a record of no scenario and on one written before 0.68,\nwhich are not judged; an older canon ignores it.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SpecDigest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "surface_ref": {
       "type": "array",
       "items": {
@@ -944,6 +955,10 @@
     },
     "Sha": {
       "description": "git commit SHA-1: exactly 40 lowercase hex characters — joins: reward signals ↔ trajectory",
+      "type": "string"
+    },
+    "SpecDigest": {
+      "description": "sha256-hex: exactly 64 lowercase hex characters, over a `.feature` file's raw bytes, or over one scenario's normalized block and inherited context — joins: not a join-spine key; Scenario.source_digest (the inventory-sync freshness signal) and Scenario.scenario_digest (what a review pins)",
       "type": "string"
     },
     "TaskId": {
