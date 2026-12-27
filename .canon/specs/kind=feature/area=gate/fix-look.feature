@@ -219,21 +219,21 @@ Feature: gate fix-look
   @case:failure
   @flow:canon-0-68-seen-before-shipping.F1
   @gate.fix-look.22
-  Scenario: Whoever looks at a fix and then records the first new evidence has not looked
-    Given a blocker with evidence from before the fix, closed fixed by somebody who did not write the fix
-    When its author reviews the scenario, or closes it as the reviewer, and then records the new evidence
-    Then the blocker is open until that evidence, and waits for a look after it, whoever records evidence later
-    And the violation says that this look does not count, and an independent review settles it
+  Scenario: Whoever looked at a fix does not record the first new evidence it waits for
+    Given a blocker closed fixed whose fix one session read, by a review or by closing it as the reviewer
+    When that session records evidence of a scenario the blocker waits for, committed or staged
+    Then canon refuses with EVIDENCE_DENIED, SELF_REVIEW, and nothing is written
+    And once somebody else has recorded that evidence it may record too, and with distinct_actor false nobody is compared
 
   # canon: {"schema":1,"at":"2026-12-27T02:40:11Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
   @subject:seen-before-shipping
   @case:happy
   @flow:canon-0-68-seen-before-shipping.F1
   @gate.fix-look.23
-  Scenario: A fix two people read before the new evidence is not read a third time
-    Given a blocker closed fixed, reviewed by the author of the fix and then by an independent reviewer
-    When the author records the new evidence
-    Then the blocker is settled
+  Scenario: A settled blocker stays settled whatever evidence comes later
+    Given a blocker whose fix was read and whose new evidence somebody else recorded
+    When the reader's staged evidence is promoted, the reader records evidence for another subject that holds the change, or a branch with the reader's evidence is merged
+    Then the blocker is settled, and a subject that shipped does not turn red
 
   # canon: {"schema":1,"at":"2026-12-27T02:40:12Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
   @subject:seen-before-shipping
@@ -264,3 +264,14 @@ Feature: gate fix-look
     Given a settled blocker whose look lies in the archive
     When canon gate check runs
     Then the blocker is settled
+
+  # canon: {"schema":1,"at":"2026-12-27T02:40:30Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}
+  @subject:seen-before-shipping
+  @case:failure
+  @flow:canon-0-68-seen-before-shipping.F1
+  @gate.fix-look.27
+  Scenario: A batch skips the scenario whose fix its recorder looked at and records the others
+    Given a blocker of one scenario closed fixed, read by the session that records a report of two scenarios
+    When it runs canon evidence add-all, then again with a report of that scenario alone
+    Then the first records the other scenario, names the skipped one with its blocker and exits 0
+    And the second is refused with EVIDENCE_DENIED and writes nothing

@@ -18292,6 +18292,7 @@
           "EVIDENCE_BINDING_NOT_FOUND",
           "EVIDENCE_BINDING_UNAVAILABLE",
           "EVIDENCE_CONTRACT_CONFLICT",
+          "EVIDENCE_DENIED",
           "EVIDENCE_INCOMPLETE",
           "EVIDENCE_NOTE_INVALID",
           "EVIDENCE_REPORT_CONFLICT",
@@ -18368,7 +18369,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAddReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           },
           {
             "batch": true,
@@ -18567,6 +18568,16 @@
                   "null"
                 ]
               },
+              "lookSkipped": {
+                "description": "`evidence add-all` only: the scenarios the batch skipped because the recorder looked at a fix that waits for their evidence, empty when none.",
+                "items": {
+                  "$ref": "#/schemas/LookSkipped"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
               "overrides": {
                 "description": "The refusals `--override-reason` waived for these records (D12); empty when nothing was waived.",
                 "items": {
@@ -18737,6 +18748,16 @@
                 "minimum": 0,
                 "type": [
                   "integer",
+                  "null"
+                ]
+              },
+              "lookSkipped": {
+                "description": "`evidence add-all` only: the scenarios the batch skipped because the recorder looked at a fix that waits for their evidence, empty when none.",
+                "items": {
+                  "$ref": "#/schemas/LookSkipped"
+                },
+                "type": [
+                  "array",
                   "null"
                 ]
               },
@@ -19113,6 +19134,26 @@
                 "type": "string"
               }
             ]
+          },
+          "LookSkipped": {
+            "description": "A scenario of `evidence add-all` that was not recorded because its recorder looked at the fix of a blocker that waits for\nthis evidence (0.68).",
+            "properties": {
+              "blockers": {
+                "description": "The blockers, as `<change>#<round>.<seq>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId",
+              "blockers"
+            ],
+            "type": "object"
           },
           "Override": {
             "description": "A refusal that `--override-reason` waived (0.28 D12): the error code the\ncommand would have refused with, and the reason given. Listed in\n`data.overrides[]` of every command that accepts the option, and recorded\non the record the waiver let through.",
@@ -19540,6 +19581,7 @@
           "EVIDENCE_BINDING_NOT_FOUND",
           "EVIDENCE_BINDING_UNAVAILABLE",
           "EVIDENCE_CONTRACT_CONFLICT",
+          "EVIDENCE_DENIED",
           "EVIDENCE_INCOMPLETE",
           "EVIDENCE_NOTE_INVALID",
           "EVIDENCE_REPORT_CONFLICT",
@@ -19615,7 +19657,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAddReport",
-            "schemaVersion": "1.4",
+            "schemaVersion": "1.5",
             "when": "evidence is recorded without a promotion failure"
           },
           {
@@ -19746,6 +19788,16 @@
                 "minimum": 0,
                 "type": [
                   "integer",
+                  "null"
+                ]
+              },
+              "lookSkipped": {
+                "description": "`evidence add-all` only: the scenarios the batch skipped because the recorder looked at a fix that waits for their evidence, empty when none.",
+                "items": {
+                  "$ref": "#/schemas/LookSkipped"
+                },
+                "type": [
+                  "array",
                   "null"
                 ]
               },
@@ -19919,6 +19971,16 @@
                 "minimum": 0,
                 "type": [
                   "integer",
+                  "null"
+                ]
+              },
+              "lookSkipped": {
+                "description": "`evidence add-all` only: the scenarios the batch skipped because the recorder looked at a fix that waits for their evidence, empty when none.",
+                "items": {
+                  "$ref": "#/schemas/LookSkipped"
+                },
+                "type": [
+                  "array",
                   "null"
                 ]
               },
@@ -20254,6 +20316,26 @@
                 "type": "string"
               }
             ]
+          },
+          "LookSkipped": {
+            "description": "A scenario of `evidence add-all` that was not recorded because its recorder looked at the fix of a blocker that waits for\nthis evidence (0.68).",
+            "properties": {
+              "blockers": {
+                "description": "The blockers, as `<change>#<round>.<seq>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId",
+              "blockers"
+            ],
+            "type": "object"
           },
           "Override": {
             "description": "A refusal that `--override-reason` waived (0.28 D12): the error code the\ncommand would have refused with, and the reason given. Listed in\n`data.overrides[]` of every command that accepts the option, and recorded\non the record the waiver let through.",
@@ -21189,6 +21271,7 @@
           "EVIDENCE_BINDING_NOT_FOUND",
           "EVIDENCE_BINDING_UNAVAILABLE",
           "EVIDENCE_CONTRACT_CONFLICT",
+          "EVIDENCE_DENIED",
           "EVIDENCE_INCOMPLETE",
           "EVIDENCE_NOTE_INVALID",
           "EVIDENCE_REPORT_CONFLICT",
@@ -21254,7 +21337,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/EvidenceAuditReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           },
           {
             "batch": true,
@@ -21468,6 +21551,16 @@
                   "null"
                 ]
               },
+              "lookSkipped": {
+                "description": "`evidence add-all` only: the scenarios the batch skipped because the recorder looked at a fix that waits for their evidence, empty when none.",
+                "items": {
+                  "$ref": "#/schemas/LookSkipped"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
               "overrides": {
                 "description": "The refusals `--override-reason` waived for these records (D12); empty when nothing was waived.",
                 "items": {
@@ -21544,6 +21637,16 @@
                 "minimum": 0,
                 "type": [
                   "integer",
+                  "null"
+                ]
+              },
+              "lookSkipped": {
+                "description": "`evidence add-all` only: the scenarios the batch skipped because the recorder looked at a fix that waits for their evidence, empty when none.",
+                "items": {
+                  "$ref": "#/schemas/LookSkipped"
+                },
+                "type": [
+                  "array",
                   "null"
                 ]
               },
@@ -21869,6 +21972,26 @@
                 "type": "string"
               }
             ]
+          },
+          "LookSkipped": {
+            "description": "A scenario of `evidence add-all` that was not recorded because its recorder looked at the fix of a blocker that waits for\nthis evidence (0.68).",
+            "properties": {
+              "blockers": {
+                "description": "The blockers, as `<change>#<round>.<seq>`.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "scenarioId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scenarioId",
+              "blockers"
+            ],
+            "type": "object"
           },
           "Override": {
             "description": "A refusal that `--override-reason` waived (0.28 D12): the error code the\ncommand would have refused with, and the reason given. Listed in\n`data.overrides[]` of every command that accepts the option, and recorded\non the record the waiver let through.",
@@ -80815,6 +80938,20 @@
             "retryable": false
           },
           {
+            "code": "EVIDENCE_DENIED",
+            "fix": "Have somebody else, or CI, record the run, as the reason says.",
+            "meaning": "the evidence was refused because its recorder may not be the one to record it: the reason says why; nothing was written",
+            "reasons": [
+              {
+                "fix": "Whoever fixed it, or CI, records this run; after that the same recorder may record evidence of the scenario. A recorder that wrote the fix has another session look at it.",
+                "meaning": "the recorder, by actor or session, is on record as having looked at the fix of a blocker that still waits for its first evidence of this scenario since it was closed; that evidence would make them the author of what they read; nothing was written",
+                "reason": "SELF_REVIEW"
+              }
+            ],
+            "refused": true,
+            "retryable": false
+          },
+          {
             "code": "EVIDENCE_INCOMPLETE",
             "fix": "Follow the first `meta.next` step, fix the named record or promotion error, then run `canon gate promote` to finish; do not add the evidence again.",
             "meaning": "promotion stopped after evidence was staged; `evidence add-all` leaves earlier promotions committed and the remaining records staged, and `reason` names the error that stopped promotion",
@@ -83240,6 +83377,11 @@
             "code": "EVIDENCE_ARTIFACT_UNREADABLE",
             "fix": "Restore the artifact (`canon artifacts store`, or the file at its recorded path) or record the evidence again with `canon evidence add --report junit:<path>`.",
             "meaning": "a JUnit artifact bound to a subject's evidence cannot be read (or is no JUnit report), so its tests are not in the subject's `evidence` totals"
+          },
+          {
+            "code": "EVIDENCE_SCENARIO_SKIPPED",
+            "fix": "Whoever fixed it, or CI, records that scenario; after that the same recorder may record it too.",
+            "meaning": "a batch (`canon evidence add-all`) did not record a scenario because its recorder looked at the fix of a blocker that waits for the first evidence of it since the close; the others are recorded"
           },
           {
             "code": "EVIDENCE_STALE",
