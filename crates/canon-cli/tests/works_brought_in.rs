@@ -662,7 +662,10 @@ fn works_open_26_the_spellings_of_one_issue_are_one_item() {
     let about = |item: &str| {
         let listed = run("ada", &["works", "list", "--item", item]);
         let works = listed["data"]["works"].as_array().unwrap();
-        works.iter().map(|work| work["about"].clone()).collect::<Vec<_>>()
+        works
+            .iter()
+            .map(|work| work["about"].clone())
+            .collect::<Vec<_>>()
     };
 
     let asked = open("bo", "acme/shop:issues#7");
@@ -680,7 +683,11 @@ fn works_open_26_the_spellings_of_one_issue_are_one_item() {
         assert_eq!(again["error"]["code"], "WORK_ANSWER_REQUIRED", "{again:#}");
         assert_eq!(about(spelling), [json!(["acme/shop:issues#2382"])]);
         let found = run("ada", &["works", "search", "--item", spelling]);
-        assert_eq!(found["data"]["works"].as_array().unwrap().len(), 1, "{found:#}");
+        assert_eq!(
+            found["data"]["works"].as_array().unwrap().len(),
+            1,
+            "{found:#}"
+        );
     }
     let id = first["data"]["id"].as_str().unwrap();
     assert_eq!(

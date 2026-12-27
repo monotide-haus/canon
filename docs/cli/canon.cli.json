@@ -74633,7 +74633,7 @@
             "domain": {
               "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$"
             },
-            "help": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; for a work of no repository `directive:<number>` or an address",
+            "help": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; an issue or pull request, `issues#<number>`, also as `<owner/name>#<number>` or its address on github.com; for a work of no repository `directive:<number>` or an address",
             "name": "items",
             "repeatable": true,
             "required": true
@@ -75518,7 +75518,7 @@
                 "type": "string"
               },
               "items": {
-                "description": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; for a work of no repository `directive:<number>` or an address",
+                "description": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; an issue or pull request, `issues#<number>`, also as `<owner/name>#<number>` or its address on github.com; for a work of no repository `directive:<number>` or an address",
                 "items": {
                   "pattern": "^([^#\\p{White_Space}\\p{Cc}]+#[^#\\p{White_Space}\\p{Cc}]+|directive:[^#\\p{White_Space}\\p{Cc}]+|[^\\p{White_Space}\\p{Cc}]+://[^\\p{White_Space}\\p{Cc}]+)$",
                   "type": "string"
