@@ -560,8 +560,13 @@ fn project_leading_out(repo: &Path) -> Option<String> {
     let project: serde_yaml::Value = serde_yaml::from_str(&text).ok()?;
     let dir = project["vocabDir"].as_str()?;
     // the rule of the server's record places: names alone, and not the repository itself
-    let parts = || Path::new(dir).components().filter(|part| *part != Component::CurDir);
-    let below = parts().next().is_some() && parts().all(|part| matches!(part, Component::Normal(_)));
+    let parts = || {
+        Path::new(dir)
+            .components()
+            .filter(|part| *part != Component::CurDir)
+    };
+    let below =
+        parts().next().is_some() && parts().all(|part| matches!(part, Component::Normal(_)));
     (!below || crate::served::leads_out(repo, dir)).then(|| {
         format!(
             "{} `vocabDir: {dir}` is not a folder inside the repository",
