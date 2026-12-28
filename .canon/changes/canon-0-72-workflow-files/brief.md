@@ -67,3 +67,5 @@ User names: `canon texts get`, `canon texts list`, `canon texts put`, `canon wor
 
 - 저장으로 텍스트를 지우는 일.
 - 건너뛰기 자체를 막거나 까닭을 심사하는 일.
+
+Approved: journey 2026-12-28T17:51:00Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAYWA3NW28KJTZWVPCHTGPWQ)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAYWA3NW28KJTZWVPCHTGPWQ) (code tree 159671035886e152912a5bc1fcaa39eeab168775) (brief sha256:419841e1be3af689cfed5f69d3fb33f267be0ed0d0ac0918043bb50c0cdcf7ca)
