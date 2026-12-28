@@ -165,7 +165,7 @@ def commit(root, message, date):
 
 
 def code_tree(root, sha):
-    """The tree canon records as `code_tree`: the commit without `.canon/` (git_rev.rs `code_tree`)."""
+    """The tree canon records as `code_tree`: the commit without `.canon/` (git_rev/held.rs `code_tree`)."""
     index = Path(tempfile.mkdtemp(prefix="bench-index-")) / "index"
     try:
         env = {"GIT_INDEX_FILE": str(index)}

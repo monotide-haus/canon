@@ -497,7 +497,22 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("texts.rs", &["texts put"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).
     (
-        "git_rev.rs",
+        "git_rev/mod.rs",
+        &[
+            "reviews scenario",
+            "reviews change",
+            "divergences add",
+            "divergences resolve",
+            "divergences defer",
+            "evidence add",
+            "evidence audit",
+            "evidence approval-payload",
+            "findings create",
+            "findings close",
+        ],
+    ),
+    (
+        "git_rev/files.rs",
         &[
             "reviews scenario",
             "reviews change",
@@ -1342,6 +1357,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "evidence_attach",
         "gate",
         "status",
+        "git_rev",
         "brief_check",
         "brief_approve",
         "brief",
