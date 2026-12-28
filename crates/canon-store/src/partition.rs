@@ -1,7 +1,7 @@
 //! The git-tier name of a record: its components from its own content,
 //! the canonical content digest, and the write/read-shared layout check
 //! (git-tier-layout-enforcement spec; S2 design D2; 0.30
-//! `ledger-naming`, `docs/design/ledger-layout.md`).
+//! `ledger-naming`, `docs/design/010-ledger-layout.md`).
 //!
 //! `canon-model`'s [`canon_model::layout`] is the component TABLE and the
 //! path builder; everything here is the INTERPRETATION half: which digest a

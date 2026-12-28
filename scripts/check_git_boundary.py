@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fails (exit 1, one `file:line` per hit) when crate source starts `git` anywhere but the one path.
 
-Every git call in canon goes through `canon_store::git::GitCall` (docs/design/rust-coding-rules.md, "One git path"):
+Every git call in canon goes through `canon_store::git::GitCall` (docs/design/030-rust-coding-rules.md, "One git path"):
 it clears the environment, pins the configuration and bounds time and output. A `Command::new("git")` anywhere else
 in `crates/*/src` skips that, so this script rejects it.
 
@@ -58,7 +58,7 @@ def main() -> int:
     if hits:
         print("\n".join(hits), file=sys.stderr)
         print(
-            "check_git_boundary: every git call goes through canon_store::git::GitCall (rust-coding-rules.md, one git path)",
+            "check_git_boundary: every git call goes through canon_store::git::GitCall (030-rust-coding-rules.md, one git path)",
             file=sys.stderr,
         )
         return 1

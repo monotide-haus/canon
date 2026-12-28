@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use harness::*;
 use serde_json::Value;
 
-/// D1's placeholders and the names the per-leaf table adds (`docs/design/cli-commands-0.28.md`, "Value names");
+/// D1's placeholders and the names the per-leaf table adds (`docs/design/000-cli-commands-0-28.md`, "Value names");
 /// the table's rows also use `STATUS`, `HASH`, `ID`, `LIMIT`, the typed forms `JSON|FILE|-` and `FORMAT:PATH`, and the concept ids (`*_ID`).
 const PLACEHOLDERS: &[&str] = &[
     "DIR",
@@ -88,7 +88,7 @@ const VERBS: &[&str] = &[
     "update", "get", "delete", "remove", "create", "set",
 ];
 
-/// Leaves with no `--repo`: they need no repo (`docs/design/cli-commands-0.28.md`, Shared; 0.51: `remote login` and `remote
+/// Leaves with no `--repo`: they need no repo (`docs/design/000-cli-commands-0-28.md`, Shared; 0.51: `remote login` and `remote
 /// logout` keep the user's credential for a server, in no repository).
 const NO_REPO: &[&str] = &[
     "schema",

@@ -95,7 +95,7 @@ are code contracts, not merely labels:
   pre-built npm package `@monotide/atip-check` from the lockfile in
   `tools/atip-check/`.
 - [`canon-server`](crates/canon-server/src/lib.rs) serves canon's operations
-  over HTTP, once per repository; see [the design](docs/design/server.md). It owns one
+  over HTTP, once per repository; see [the design](docs/design/040-server.md). It owns one
   folder per repository, its lock, history and backup, the clone of the
   product's commits, and who may ask. It judges nothing itself: every
   operation runs the `canon` binary in that folder. It never depends on
@@ -237,7 +237,7 @@ to `.canon/progress.db`; raw trajectories live in the learn store under
 callers branching on a backend.
 
 Records live in the repository, or on a canon server as
-[the design](docs/design/server.md) describes. A repository on a server
+[the design](docs/design/040-server.md) describes. A repository on a server
 keeps only a `remote:` pointer in `canon.yaml`. The server then holds its
 settings and records, in the same layout, and a client keeps none. With a git
 host for the records that host has the state that counts, and the server's

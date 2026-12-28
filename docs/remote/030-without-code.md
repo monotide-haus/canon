@@ -4,7 +4,7 @@ A canon server can keep records that belong to no code it has: the works of repo
 
 ## Make it
 
-Name it in the [settings](settings.md), under an owner the server serves, and restart the server:
+Name it in the [settings](120-settings.md), under an owner the server serves, and restart the server:
 
 ```yaml
 repositories:
@@ -17,7 +17,7 @@ Then make it:
 canon-server create --config /etc/canon/canon-server.yaml --repository acme/work
 ```
 
-It begins with a `canon.yaml` and no record. Backups, `restore` and tokens are those of every repository. If you name it under `records.repositories`, its records go to the [git host](records-host.md), into a repository there that must be empty.
+It begins with a `canon.yaml` and no record. Backups, `restore` and tokens are those of every repository. If you name it under `records.repositories`, its records go to the [git host](070-records-host.md), into a repository there that must be empty.
 
 Agents work in it like in any other, with `CANON_REPOSITORY=acme/work`. `canon works open` then needs `--for-repository <owner/name>`, or `--for-repository none`. A command that has to name a commit is refused with `COMMIT_NOT_FOUND`, because there is no code.
 
@@ -59,7 +59,7 @@ A holder goes on with its next `canon works save`: the actor, the session and th
 mv /var/lib/canon/repos/acme/work /var/lib/canon/work.first
 ```
 
-With the records on a git host, first rename the repository there and make an empty one: the server fetches again what the host has. A volume that is lost while the repository is closed comes back open from a git host. To have it closed, restore it from a [backup](backup.md) before the server starts, with settings that do not name it under `records.repositories`, since `restore` refuses a repository the host has.
+With the records on a git host, first rename the repository there and make an empty one: the server fetches again what the host has. A volume that is lost while the repository is closed comes back open from a git host. To have it closed, restore it from a [backup](060-backup.md) before the server starts, with settings that do not name it under `records.repositories`, since `restore` refuses a repository the host has.
 
 **To go back to canon 0.64,** which has no such repositories, stop the server first. Take `repositories` out of the settings, because 0.64 does not start with it. Take the repository out of `records.repositories` as well, or 0.64 fetches it from the git host again. Move the folder out of `repos`, as above; do that for a closed one too, because 0.64 does not know the mark. The names of the folders are in lower case, also when the repository's name is not. Then start 0.64. When you return, put the folder and both settings back before you start the newer canon: the works, their holders and their drafts are as they were.
 

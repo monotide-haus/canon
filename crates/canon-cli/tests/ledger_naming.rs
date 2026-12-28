@@ -1,4 +1,4 @@
-//! The 0.30 ledger naming rule (`docs/design/ledger-layout.md`, change
+//! The 0.30 ledger naming rule (`docs/design/010-ledger-layout.md`, change
 //! `canon-0-30-ledger-naming`) through the stores and the built binary:
 //! scenarios `ledger.naming.01`–`ledger.naming.21`
 //! (`.canon/specs/kind=feature/area=ledger/naming.feature`).

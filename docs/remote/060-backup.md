@@ -1,6 +1,6 @@
 # Backup and restore
 
-Without a [git host for the records](records-host.md) the server has the only copy of them. This page shows where the hourly backup goes, how to prove that it can be read, and how to bring a repository back.
+Without a [git host for the records](070-records-host.md) the server has the only copy of them. This page shows where the hourly backup goes, how to prove that it can be read, and how to bring a repository back.
 
 ## What is saved
 
@@ -25,7 +25,7 @@ A backup replaces the one before, and the history inside goes back to the import
 
 With `storage.attachments: lfs` a backup adds the files that are new to `widget@files` and never removes one, so that every backup beside it stays whole. Copy that folder together with `widget`. `restore` checks the hash of every file it puts back, refuses when one has other bytes, and names files it did not find under `missingFiles`.
 
-**Not saved:** the agent tokens, of which the server has only hashes, the settings and Secrets, which you keep where you deploy from, and [the lake](archive.md) with old evidence. The bundle has the originals too, in its history.
+**Not saved:** the agent tokens, of which the server has only hashes, the settings and Secrets, which you keep where you deploy from, and [the lake](080-archive.md) with old evidence. The bundle has the originals too, in its history.
 
 The server's log has a line for each run: `{"event":"backup","repositories":1}`, or an `error`. Watch for the error, and for a `madeAt` in `backup.json` that is older than two hours.
 
@@ -66,7 +66,7 @@ To rehearse with the hourly backup itself, leave the `backup` line out and resto
 
 For a repository whose records live on a git host you need no `restore`: the server fetches them from there, and `restore` is refused while the host has them.
 
-`restore` refuses a repository the server has, so nothing is overwritten. Move a damaged one aside first; until the restore is done its requests get 404. A repository that was [closed](without-code.md#bring-in-the-works-of-another-tool) comes back closed.
+`restore` refuses a repository the server has, so nothing is overwritten. Move a damaged one aside first; until the restore is done its requests get 404. A repository that was [closed](030-without-code.md#bring-in-the-works-of-another-tool) comes back closed.
 
 ```sh
 kubectl -n canon exec -i deploy/canon-server -- sh -eu <<'EOF'
@@ -77,7 +77,7 @@ EOF
 
 The answer names `madeAt` and the number of files. Records written after `madeAt` are only in the damaged folder: keep it until you have looked.
 
-If the whole volume is lost, install the server on an empty one, run the `restore` line for each repository, and [make the tokens again](clients.md).
+If the whole volume is lost, install the server on an empty one, run the `restore` line for each repository, and [make the tokens again](040-clients.md).
 
 ## The database of the works is lost
 
@@ -101,7 +101,7 @@ kubectl -n canon rollout restart deploy/canon-server
 
 ## The lake is lost
 
-This is about servers with [`archive`](archive.md) in the settings. The gate, `canon status` and every write go on without the lake. Only `canon query --kind evidence --history` answers `UPSTREAM_UNAVAILABLE`.
+This is about servers with [`archive`](080-archive.md) in the settings. The gate, `canon status` and every write go on without the lake. Only `canon query --kind evidence --history` answers `UPSTREAM_UNAVAILABLE`.
 
 The originals are still in the history of the records. Give the server an empty database and a bucket, in the settings or behind the same addresses, and fill the lake again:
 

@@ -1,4 +1,4 @@
-# The canon server's settings for deploy/compose. Every key is in docs/remote/settings.md.
+# The canon server's settings for deploy/compose. Every key is in docs/remote/120-settings.md.
 url: http://localhost:8080
 data: /var/lib/canon
 backup: {dir: /var/backup/canon}

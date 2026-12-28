@@ -1,5 +1,5 @@
 //! What a range of commits takes away from the items of a design, and what the change has to say of it
-//! (`docs/design/plan-graph.md`, "Replacing a design"). [`compare`] is the rule and reads nothing; [`judge`] is what
+//! (`docs/design/020-plan-graph.md`, "Replacing a design"). [`compare`] is the rule and reads nothing; [`judge`] is what
 //! `canon gate check --diff` says of a range; [`run_moved`] and [`run_back`] write the lines of `canon items replace --moved`
 //! and `--back`.
 //!

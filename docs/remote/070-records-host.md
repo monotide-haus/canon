@@ -97,7 +97,7 @@ Reads answer while the host is down, from the last state it confirmed, and say s
 
 ## The volume is lost
 
-Start the server on an empty volume with the same settings. It fetches the records by itself. [Make the tokens again](clients.md): only the server had them.
+Start the server on an empty volume with the same settings. It fetches the records by itself. [Make the tokens again](040-clients.md): only the server had them.
 
 Until a repository is there, every call to it answers a retryable `UPSTREAM_UNAVAILABLE` (503) with the reason `RECORDS_FETCHING`. After a fetch that failed the reason is `RECORDS_FETCH_FAILED`: the server's log has the cause and the fetch is tried again every minute. A client treats both as it treats a repository that is moving in: a command about a hold waits, and an opening or a draft is kept on its machine. Do not import: the newest records are on the git host, and `canon-server import` refuses the repository while the host has records.
 
@@ -109,7 +109,7 @@ When the host comes back from an older backup, its records are the ones that cou
 {"event":"records-replaced","repository":"acme/widget","writes":2,"kept":"<commit>"}
 ```
 
-1. `canon records missing` lists the missing records and marks those that could have stopped a change. Everybody who may read the repository can run it: [Records are missing](records-missing.md) explains the list and what the gate stops.
+1. `canon records missing` lists the missing records and marks those that could have stopped a change. Everybody who may read the repository can run it: [Records are missing](090-records-missing.md) explains the list and what the gate stops.
 2. Have the marked ones written again, and look at the edits of the policy and the settings yourself.
 3. End the notice as the server's operator. The server refuses while a marked record of an open change has no newer one of its kind:
 

@@ -10,7 +10,7 @@ status: Accepted
   `P-*`, `F-*`). The analyses live outside the repo, under
   `projects/lute/2026-10-23-rust-guidelines-research/` in the `journey-temp`
   artifact area. Lute's decisions (`journeyWorker/lute`,
-  `docs/design/rust-coding-rules.md`, Accepted) are the starting point; this
+  `docs/design/030-rust-coding-rules.md`, Accepted) are the starting point; this
   note keeps them where canon's code agrees and says so where it does not.
 - **Scope:** the Rust code under `crates/` (11 crates, 315 source files,
   125k lines). canon's own `canon fmt` / doc lint check spec corpora and are
@@ -43,7 +43,7 @@ See the summary decisions table in [0. Decisions](rust-coding-rules.gen.md#decis
   `[workspace.lints.clippy]`, and each of the 11 crates gets
   `[lints] workspace = true` (MS M-CARGO-WORKSPACE).
 - Every lint is `warn` except `unsafe_code`, which is `deny`, and the lints
-  allowed repo-wide (each has its row in `docs/rust-lint-decisions.md`, the
+  allowed repo-wide (each has its row in `docs/000-rust-lint-decisions.md`, the
   decisions note of `pack-rust`). The CI job's `-D warnings` turns warnings
   into failures; no crate-level `#![deny]` is added (*Design Patterns*
   "`#![deny(warnings)]`").
@@ -86,7 +86,7 @@ style = { level = "warn", priority = -1 }
 suspicious = { level = "warn", priority = -1 }
 # nursery, one by one
 redundant_clone = "warn"
-# allowed repo-wide, each with a row in docs/rust-lint-decisions.md
+# allowed repo-wide, each with a row in docs/000-rust-lint-decisions.md
 assert_is_empty = "allow"
 case_sensitive_file_extension_comparisons = "allow"
 cast_precision_loss = "allow"
@@ -177,7 +177,7 @@ Total: 1,113 sites in `src` plus 96 in `tests`, plus the 14 production
 
 ### Not enabled, and why
 
-See the lints left off without an `allow` in [Not enabled, and why](rust-coding-rules.gen.md#not-enabled-indexing-slicing) (`rust-coding-rules.json`), and the lints allowed repo-wide in [`docs/rust-lint-decisions.md`](../rust-lint-decisions.md).
+See the lints left off without an `allow` in [Not enabled, and why](rust-coding-rules.gen.md#not-enabled-indexing-slicing) (`rust-coding-rules.json`), and the lints allowed repo-wide in [`docs/000-rust-lint-decisions.md`](../000-rust-lint-decisions.md).
 
 ## 2. Module files {#module-files}
 

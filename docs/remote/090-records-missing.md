@@ -39,6 +39,6 @@ A pull request counts as linked to a change when only a missing write holds the 
    - a withdrawn approval: a newer decision that defers, drops or reopens the change;
    - evidence, a divergence or a verification: a newer one of the same scenario, task or step, by the same role for evidence.
 2. Look at the edits of the rules yourself. They are never in `data.open`, because they belong to no change.
-3. The server's operator [ends it](records-host.md#the-host-was-put-back), with the commit that `data.kept` names. The server refuses while `data.open` has a record of that commit.
+3. The server's operator [ends it](070-records-host.md#the-host-was-put-back), with the commit that `data.kept` names. The server refuses while `data.open` has a record of that commit.
 
 If the change itself is among the missing records, create it again first. If nobody wants it any more, drop it.

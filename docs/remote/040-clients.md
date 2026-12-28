@@ -55,7 +55,7 @@ While the server is away `list --mine` fails too, and its warnings name what is 
 
 ## CI
 
-A GitHub Actions job that can reach the server needs no stored token. Set `githubActions: true` in the [settings](settings.md) and let the job sign in with its identity token, which GitHub makes for a few minutes:
+A GitHub Actions job that can reach the server needs no stored token. Set `githubActions: true` in the [settings](120-settings.md) and let the job sign in with its identity token, which GitHub makes for a few minutes:
 
 ```yaml
 permissions:
@@ -73,7 +73,7 @@ The job may read, add evidence and ask for the gate, for its own repository only
 
 ## Pods {#pods}
 
-A pod that can reach the server needs no stored token. Its platform gives it a short-lived identity token, and the server takes it for the pods of the namespaces that `workloadIssuers` in the [settings](settings.md) lists. On Kubernetes:
+A pod that can reach the server needs no stored token. Its platform gives it a short-lived identity token, and the server takes it for the pods of the namespaces that `workloadIssuers` in the [settings](120-settings.md) lists. On Kubernetes:
 
 ```yaml
 workloadIssuers:

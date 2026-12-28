@@ -24,7 +24,7 @@ packs:
   rust:
     version: 9.0.2
     # the lints canon allows repo-wide, one row each with its reason
-    decisions: docs/rust-lint-decisions.md
+    decisions: docs/000-rust-lint-decisions.md
     config:
       # vendor/tiny_http is somebody else's code that canon carries (vendor/tiny_http/CANON.md): it is outside the workspace,
       # and its lint levels stay as its authors wrote them. The last three lines are the pack's own defaults, which a list replaces.

@@ -1,4 +1,4 @@
-//! The works of all repositories, as far as the server has to do with them (`docs/design/plan-graph.md`, "How it is built").
+//! The works of all repositories, as far as the server has to do with them (`docs/design/020-plan-graph.md`, "How it is built").
 //!
 //! The database is one SQLite file, `<data>/works.db`. The server never opens it: the `canon` it runs does, and is told where it
 //! is ([`WorksPlace`]). What the server does is

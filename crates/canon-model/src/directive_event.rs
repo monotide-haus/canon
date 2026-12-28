@@ -1,5 +1,5 @@
 //! `DirectiveEvent`: one line about a directive from outside, the record kind `directive_event`
-//! (`docs/design/plan-graph.md`, "Directives").
+//! (`docs/design/020-plan-graph.md`, "Directives").
 //!
 //! Whoever keeps the directives has a ledger of his own. canon knows a directive by its number and never holds its text. That a
 //! work is at it, or finished it, follows from the works; what no work can say is a line: that an item is what was asked for,

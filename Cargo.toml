@@ -105,7 +105,7 @@ style = { level = "warn", priority = -1 }
 suspicious = { level = "warn", priority = -1 }
 # nursery, one by one
 redundant_clone = "warn"
-# Allowed repo-wide. Each has its reason in a row of docs/rust-lint-decisions.md,
+# Allowed repo-wide. Each has its reason in a row of docs/000-rust-lint-decisions.md,
 # the decisions note of pack-rust (`packs.rust.decisions` in .agent-packs.yaml).
 assert_is_empty = "allow"
 case_sensitive_file_extension_comparisons = "allow"

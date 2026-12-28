@@ -1,4 +1,4 @@
-//! The works of a repository and the items they are about (`docs/design/plan-graph.md`).
+//! The works of a repository and the items they are about (`docs/design/020-plan-graph.md`).
 
 pub(crate) mod act;
 pub(crate) mod arguments;
