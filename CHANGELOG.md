@@ -2,6 +2,154 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.68.0 (2026-12-28)
+
+0.66.0 and 0.67.0 were not published on their own; what was made for them is in here.
+
+A repository that moves to a server takes its vocabulary with it (`canon-0-68-import-vocabulary`, #443).
+
+A fix is read once by somebody who did not write it before its blocker ships, and only a reviewer dismisses a finding (`canon-0-68-seen-before-shipping`, #438, #440).
+
+Evidence knows the text it was recorded for: a scenario whose steps changed has to be tested again before it ships (`canon-0-68-seen-before-shipping`, #439).
+
+canon speaks ATIP 2.1: a session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`, `canon-0-63-atip-check-018`).
+
+A machine signs in to a canon server with the identity its platform gives it, without a stored token (`canon-0-68-machine-sign-in`).
+
+Three more gaps of the way to a server are closed (`canon-0-68-move-gaps`, #447, #448, #449).
+
+canon says what became of the directives a team was given, from the works and items about them, counts a list of recommendations as built by evidence alone, and tells which milestones a work belongs to (`canon-0-67-directives`).
+
+A repository can let a plan review that approved count for later edits of the brief, and a delegated approval no longer replaces a person's own (`canon-0-67-approvals`, #431, #416).
+
+canon knows where an item of a design went when the design changes (`canon-0-66-milestones`).
+
+`canon gate check` notices that the test behind a record was deleted or renamed, also where the report named no file (`canon-0-66-deleted-tests`, #417).
+
+### Before you upgrade
+
+- **A repository that a server imported before 0.68 has no `canon.project.yaml` there**, and takes any domain. Save it with `canon texts put canon.project.yaml` ([how](docs/remote/connect.md#a-repository-imported-without-its-vocabulary)).
+- **Upgrade every checkout and every CI before the first `fixed` close or evidence with 0.68.** An older canon reads the new records and ignores what they add, so an older CI passes what 0.68 refuses: it asks for no look at a fix and does not see that evidence is of other steps. Evidence it records has no digest and is not judged, a finding it closes again is judged by the old rule, and a review it records is no look at a fix.
+- A script that closes a finding as `rejected` or `deferred` without a role is refused with `FINDING_ROLE_DENIED` (exit 2). The reviewer runs it with `--as reviewer`; so does a person.
+- `canon findings close` records the session of the harness it runs under when neither `--session` nor `CANON_SESSION` is given.
+- Records written before 0.68 have no digest and are judged as before. No scenario turns red by upgrading.
+- The first read after the upgrade rewrites the scenario index, which is not committed, to hold the digest of each scenario's steps.
+- A canon older than 0.68 refuses a roadmap that has `design` on a milestone. Upgrade every checkout and CI that reads the roadmap first, and only then write it.
+- **Upgrade every checkout and every CI before you write the new settings.** A canon older than 0.68 refuses a `canon.yaml` whose `items.sources` has `built_by`, `scenarios` or `open_while`. It does not know the new kind of record either, so upgrade before the first `canon directives mark` too.
+- `--directive directive:41` is refused: the number stands alone, `--directive 41`. Records that have the prefix are read without it.
+- A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=directive_event/` before it can use `canon directives mark`, which refuses and names the line until it is there. A repository that uses no such line is told nothing.
+- A canon older than 0.68 refuses a `canon.yaml` that has `roadmap.works` too.
+- With a roadmap, the answers of `works list` and `works get` have the milestones of each work. With or without one, a row of `works list` also has when the work moved and what stands.
+- Upgrade every checkout and every CI before you write `review_holds` in a `delegation:` entry too. A canon older than 0.68 reads the entry as invalid: it gives no authority, `canon status` names the unknown key, and `canon policy approve` refuses the policy. A person approves the changed policy.
+- `canon briefs approve --delegated` on a brief a person approved is refused with `PERSON_APPROVED` (exit 2) while that approval holds. A script that ran it anyway can take the refusal as "already approved".
+- A repository whose `.gitignore` leaves out `.canon/ledger/*` needs the line `!.canon/ledger/kind=item_event/`. `canon init` and `canon migrate` add it, and `canon init-check` says when it is missing.
+- A repository with `items.sources` whose CI runs `canon gate check --diff` now fails on a change that takes an item away without saying where it went. `canon items replace --moved --diff <base>..<head>` says it for sections that only moved.
+- A canon older than 0.68 refuses a roadmap that has `links.items`, `links.works`, `stages`, `stage` or `lacks`. Upgrade every checkout and CI that reads the roadmap first, and only then write these members.
+- **Read the `missing_tests` advisory of `canon gate check`.** A repository that was green stays green: what 0.68 finds is an advisory until you ask for more. `canon gate check --json` lists every scenario; record fresh evidence or retire it.
+- **Then set `test_targets: {mode: require}`** in `.canon/policy.yaml` and run `canon policy approve`, to make a missing test `stale-evidence`. Upgrade every checkout and CI first: an older canon refuses a policy with this key.
+
+### Added
+
+- A milestone of `spec/roadmap.json` may name the documents that explain it in `design`, each `<path>.md` or `<path>.md#<section>`. `canon milestones get` shows them and no state counts them. `canon roadmap check` tells a document or section that is not there under `advisories` (`ROADMAP_DESIGN_NOT_FOUND`) and does not fail for it.
+- `leftInProduct` in the answer of `canon-server import`: the plan and `learn` folders that `canon.yaml` names outside `.canon/`, which the server does not have.
+- `canon.project.yaml` is a settings text of `canon texts list`, `get` and `put`. On a server its `vocabDir` stays inside the repository.
+- **`workloadIssuers`**, a server setting, lists the issuers and Kubernetes namespaces whose pods get in, and the repositories each reaches. The chart mounts the server's own token and the cluster's CA when the settings name them.
+- **`CANON_TOKEN_FILE`** names a file with the pod's token. canon reads it for each request and sends it only to the server it was made for.
+- A pod may do what an agent token may, except `canon purge --kind run`. The records name it `pod:<namespace>/<pod>`.
+- `canon status` and the next step after a write run the checks of `canon subjects move <id> --to shipped` before they name it (#441). When something stands against the move, its first reason and the command that takes the step are named, with the number of the others: a pending workflow step as `canon workflows done`, one that waits for its verification as `canon workflows verify`. Only a subject with nothing else to do is asked.
+- The warning `REVIEW_FIX_ABSENT`: the commit a review names does not contain the fix it is the look at. The review is recorded and counts.
+- `first_fixed` in a finding's record: when it was first closed `fixed`, by whom, and whether that was the look. Later closes keep it. `fixes_seen` in a review's record: the blockers whose fix it is the look at, each with the time of its first close.
+- `canon directives list <number>…` says of each directive you name whether it is `in_work`, `done`, `settled`, `answered`, `nothing`, `open` or `unknown`, with the works and the line that say so and when it last moved. `--left` shows those that are `open`, `settled` or `unknown`, and `--directive-state` those in one state. A long list goes into a request document. canon keeps no list of directives and no word of what they say. `canon directives get` shows all that one state stands on; it takes `41/2` as the id `41~2`.
+- A number that ends in `/<n>` is the nth thing a directive asks for, and is followed on its own. A finished work on the whole directive finishes none of them.
+- `canon directives mark` says what no work can say: `settled --into <item>`, `answered --decision <reference>`, `nothing --reason <why>`, and `open --reason <why>` to open it again. A settled directive is done by itself once each item is built after that line. Each is one record of the new kind `directive_event`.
+- On a canon server the works, lines and items of all repositories count. Where something could not be read the state is `unknown`: each line says how many things that are, and the answer names each once; of one the caller may not read it says only that there is one, and only when that repository names the number.
+- A `json` source of `items.sources` can say what its entries are built by. `scenarios: <member>` lists the scenarios of an entry, and a brief that names `<source>#<id>` puts its scenarios below it. `built_by: scenarios` builds an entry by the evidence of its scenarios alone: finished works and survey rows are shown and are no ground, evidence the gate refuses as stale is none, and a test the gate only says is missing counts. `open_while: <member>` keeps an entry open while that member says what is still missing. `canon items list` names what holds such an entry back as `rowEvidence`, and `canon gate check` tells, without failing, of an id that is no scenario (`unknown_scenarios`).
+- `canon works list` and `works get` name the milestones of a work: those whose roadmap names it or counts an item it is about, scenarios below a named item included. `milestonesUnknown` says when not everything was read; neither command waits for another repository to be read. `canon works list --milestone <id|none|unknown>` picks, `<owner/name>:<id>` for a milestone of another repository; an id no roadmap has is refused.
+- `roadmap.works: require` in `canon.yaml`: `canon works open` and `works describe` refuse a work of no milestone with `WORK_MILESTONE_REQUIRED` until `--off-roadmap <reason>` says why; `works get` shows the reason.
+- Each row of `canon works list` has `movedAt` and the `waits` that stand, and a question, wait or block says `at`, when it was asked or began. They belong to the work on a board of works, which this release does not build: they come ahead of it, for a screen that reads the list often.
+- `review_holds: later-edits` in a `delegation:` entry with `requires: clean-plan-review` (#431): a plan review that approved counts for every later edit of the brief until its change ends. `canon briefs approve --delegated` is refused with `EDITS_UNSHOWN` until the call names the digest of the text read, and tells the sections changed since the review; `canon briefs get` lists them, and `canon briefs get --body` warns with `BRIEF_EDITED_SINCE_REVIEW`. The approval record keeps the digest reviewed, the digest approved and the sections changed. An edit that adds a value to `touches`, leaves the brief without `touches`, or adds a passage about deleting or contacting, or changes the item or the step one stands in, needs a new review (`EDITS_NEED_REVIEW`), and so does a `blocker` closed as `fixed` after the review (`OPEN_BLOCKER`); canon does not search the text for spending or for a person's hands. A blocker a later approving review settled stays settled for `canon gate check` through the edits that need no new review. Without the line, or with `this-text`, reviews count as before.
+- The holder of a work about an item that was marked changed or dropped is told once, with its next answer; `works open` and `works list` say nothing of it. For a work recorded in another repository of the server what there is to say is kept, so that whoever holds the work at his next call hears it, also when nobody held it as the line was written; it is not said to a caller who may not read the repository of the item. A `retired` mark in another repository is told to nobody.
+- `briefs check`, `briefs get` and the approval record show a line of `Decisions this replaces` that does not read `<record>: <the answer then>`, and `works hand` names which of `Next`, `Facts`, `Changes` and `References` the brief lacks. Neither refuses anything.
+- `canon items replace` says where an item went: `--same` when only its name or place changed, `--changed`, `--split` or `--dropped` with a decision. `--source` drops a whole source that is gone. `--diff <base>..<head>` names the range an item left in when the default branch has that change already. `canon items defer` puts an item off until a day is over. `canon items mark` says that there is nothing to build, that an item means something else now, or that somebody looked at it since. Each is one record of the new kind `item_event`.
+- `canon items list` knows six states instead of three: `dropped`, `note` and `deferred` are new, for the option `--item-state` too. `grounds` names what a state stands on, and `notLookedAtSince` the works and scenarios nobody looked at since the item changed.
+- `canon gate check --diff <base>..<head>` compares the items of both commits. It refuses an id that is gone with no line and no retired mark (`ITEM_GONE_UNSAID`) and a gone id on an item again (`ITEM_ID_REUSED`), and tells, without failing, what a milestone names no more and the sentences and table rows of a section that are in no item file any more, listing a section only when it lost more than a tenth of its own and counting what the others lost.
+- `canon items replace --moved --diff <base>..<head>` writes the `same` lines of the sections that moved to exactly one place. With `--dry-run`, every form of `items replace` says what it would write and writes nothing.
+- `canon items replace --source <id> --back` says that the items of a dropped source that is in the settings again are back, in one call.
+- `canon milestones list` and `canon milestones get` compute the state of each milestone of `spec/roadmap.json` (`planned`, `in_progress`, `done`, `unknown`) from the first of these it names: items, works and chains, subjects and changes, a release. `get` names what is left with what each state stands on. The new members `links.items` and `links.works` are optional. `canon roadmap check` reports an item id that leads to no item, and calls a work id none only on a server that read every repository; elsewhere it lists it as not checked.
+- `spec/roadmap.json` may say the stages of a product (`stages`, each with `id`, `title` and an optional `held: {basis}`), the `stage` of a milestone and, in one line, what it `lacks`. All three are optional and canon computes nothing from them. `canon roadmap check` reports a `stage` that no stage has as `ROADMAP_UNKNOWN_STAGE`.
+- A test of a `cargo nextest` report, which names no file, is looked up by name among the `.rs` files of the package the report names. Until now such evidence was never checked.
+- The `untold_tests` advisory counts the scenarios whose test canon could not look up (another runner's report that names no file, a name only a macro writes, a test that moved to another package). It never fails the check.
+- A record that names a Rust file is also reported when its function's name is now only part of a longer one (`adds_items` renamed to `adds_items_twice`).
+
+### Changed
+
+- **Writing evidence and reviews opens the records they turn on** (#374). `canon evidence add`, `add-all`, `audit` and `canon reviews scenario`, `change` take the records of the subjects concerned, told apart by the index under `.canon/index/`; the number of a new record, every refusal and every answer are as before. `add-all` still reads all evidence and every scenario, since it lists the scenarios its reports do not name. The first write after the upgrade reads the archived records once.
+- `canon changes list` keeps the code trees it works out, `canon tasks done` reads only what names the task, `canon report` parses each record once, and `canon plugins sync` writes its files to disk together. Their answers are as before.
+- `canon gate check --pull-request` builds the code tree once and opens no other change's record to say which parts of the linked changes do not read, and a check reads the policy once however many scenarios its index is behind by. Their answers are as before.
+- A vocabulary plugin's `exports` name files and folders below the plugin's folder, links followed (`E-PLUGIN-EXPORT-OUTSIDE`), in local mode too. On a server the loader reads no `vocabDir` outside the repository's folder or in `.git`.
+- **`texts get` reads many texts in one call** (#447): ids as arguments, or `--input` with an array or NDJSON of them, which is one request also to a server. `data.texts` has one entry for each in the order asked, the text or its `error` (`TEXT_NOT_FOUND`, `TEXT_INVALID`); a page holds up to 8 MiB of text, and `--limit` and `--cursor` page as other reads do. One id answers as before. It answered `BATCH_UNSUPPORTED`.
+- The canon block `canon init` writes in `AGENTS.md` has a blank line after its opening marker, as Prettier and oxfmt leave it (#448). `init` writes a block of an earlier canon again once.
+- `canon migrate` and `canon-server import` remove a record file whose name is not that of its content when a file of the right name is byte-equal to it, count it among the doubled records and name it (#449); it failed the gate after the import. One no file of the right name equals stays and is named by the warning `RECORD_MISNAMED`; an evidence file of that sort stops the migration with `MIGRATION_INVALID` as before.
+- `canon-server import` takes `canon.project.yaml` and a `vocabDir` outside `.canon/`, `files` counts them and `export` gives them back. It refuses a `vocabDir` that is not a folder inside the repository. The pull request that connects a repository deletes both from the product.
+- **A blocker closed `fixed` waits for one review of the fix, besides the new evidence** (#438). One signed `canon reviews scenario` after the close, of a scenario the blocker is about, settles it; `canon reviews change` does for a chore. The reviewer never recorded evidence of that scenario, superseded evidence included, and did not close the blocker, by actor or session. A reviewer that recorded no evidence and closes the blocker itself, with the role declared, has looked already. Evidence and review count in either order, and one review settles several blockers. A look is decided when it is recorded, written on the record and stands: none is asked a second time, whatever is recorded, edited, moved or deleted later. So whoever looked does not record the first new evidence the blocker waits for: `canon evidence add` refuses it (`EVIDENCE_DENIED`, reason `SELF_REVIEW`), and `evidence add-all` skips that scenario (`data.lookSkipped`, `EVIDENCE_SCENARIO_SKIPPED`), until somebody else or CI has recorded it. `canon gate check`, `canon status` and the refused `canon subjects move` name the fix commit and the command.
+- A blocker of a brief review is settled by a later approving brief review, as before. New evidence settles it only together with that look.
+- Blockers closed before 0.68 are judged as before. There is no new setting: the look is asked where `require_review` and `block_on_findings` are on, `distinct_actor: false` compares nobody, and `--override-reason` waives it.
+- `canon status` shows the close of an open blocker to the role that fixes it: the planner for a blocker of a brief review, the implementer for any other (#442). It was shown to the reviewer alone.
+- **`rejected` and `deferred` need the reviewer's role** (#440): a call that declares none is refused like one that declares another. Even as reviewer, the session that recorded the evidence cannot dismiss a blocker that another session raised (reason `SELF_REVIEW`); its own findings, and those below `blocker`, it can. `fixed` needs no role, as before.
+- The same review at the same commit is written again, no longer `unchanged`, when a blocker it is about was closed `fixed` in between.
+- An evidence record holds `steps_digest`, a digest of the steps of its scenario: the inherited `Background`, `Given`, `When`, `Then`, tables, doc strings and `Examples`. The title, description, tags, comments and layout are no part of it. With `--rev <commit>` it is taken from the text at that commit, or from the text as it stands when that commit has none that reads. A canon server always takes the text it holds.
+- The newest verification evidence of a scenario with another digest than the text has now is `stale-evidence`, `reason` `steps_changed`: `canon gate check` fails on it where `spec_coverage` requires evidence (its `scope` and `exclude_lanes`), `subjects move --to shipped` refuses it and `--override-reason` does not waive it, and `canon status` names the `evidence add` to run. `staleness.mode` does not switch it off. Setting the text back makes it hold again.
+- `canon reviews scenario` on such a scenario records the review and warns with `EVIDENCE_STALE` that the evidence is older than the text.
+- A session commits the plan it was shown with `--commit` alone (`canon-0-63-remembered-plan`). A preview notes its plan for the session (`CANON_SESSION`, else the harness's own), and `--commit` without `--plan-digest` carries it out, once. Applies to `purge`, `ledger compact`, `artifacts prune`, `migrate`, `migrate-revert`, `workflows retire` and `findings settle`.
+
+  | | 0.65 | Now |
+  |---|---|---|
+  | `meta.contractVersion` | `2.0` | `2.1` |
+  | `--commit` without `--plan-digest` | always `INPUT_INVALID` `CONSTRAINT` at `/planDigest` | that only where this session was shown no plan of the request |
+  | the commit step printed after a preview | names `--plan-digest` | leaves it out where the plan is noted; keeps it without a session, outside git and on a canon server. `data.planDigest` stays |
+  | the plan changed after a `--commit` without digest was previewed | — | `PLAN_STALE` at `/commit` |
+  | effect of `workflows retire` and `findings settle`, which cannot be undone | `write` | `destructive`; a harness that confirms destructive operations may now ask |
+  | their stale `--plan-digest` | `WORKFLOW_RETIRE_CONFLICT` or `FINDING_CONFLICT`, reason `PLAN_STALE` | `PLAN_STALE` |
+  | `meta.next` of their preview | empty | the commit step, also when `findings settle` has nothing to settle |
+  | the schema of these commands | `commit` requires `planDigest` | `planMemory`; `commit` does not require it |
+
+- Where only the words of a decision (`--reason`, `--rationale`, `--approver`, the relay options) are added at the commit, the refusal gives the finished call, with the digest the preview showed.
+
+- A malformed command line has one refusal (`canon-0-63-atip-check-018`): `INPUT_INVALID`, reason `SYNTAX`, `field` `""`, a hint at the operation's schema, and no value the caller sent. All exit 2 as before. Write a value that starts with `-`, a negative number included, joined to its option: `--option=value`.
+
+  | Command line | 0.65 | Now |
+  |---|---|---|
+  | an option that takes a value is given none | `INVALID_VALUE` at the option | `SYNTAX` at `""` |
+  | an option that takes one value is given twice | `CONSTRAINT` at the option | `SYNTAX` at `""` |
+  | a value is joined to a switch | `SYNTAX` at the switch | `SYNTAX` at `""` |
+  | a value given apart starts with `-` | refused at `""` or at the option | `SYNTAX` at `""` |
+
+- An option and no command (`canon changes --bogus`, `canon findings --repo`) is `OPERATION_REQUIRED`, not `INPUT_INVALID` `UNKNOWN_ARGUMENT`.
+- A switch given twice is accepted and means what it means once.
+- An unknown option, a short one (`-z`) too, is `INPUT_INVALID` `UNKNOWN_ARGUMENT` at the option.
+- A `canon roadmap check` that finds violations answers `ok: false` with `ROADMAP_CHECK_FAILED` and the report in `data` (exit 1 as before; it answered `ok: true`).
+- `canon findings settle --commit` with nothing left to settle is `PLAN_STALE` for a digest that is not that empty plan's, so a repeat of the commit that settled them is refused; it answered ok.
+- `--plan-digest ""` is `INPUT_INVALID` at `/planDigest`; it committed the plan the session was shown.
+- The preview of `artifacts prune` with nothing to delete leads `meta.next` with the commit of the empty plan, as every preview does.
+- The commit step after a preview of `workflows retire` and `findings settle` no longer carries an actor or session that only the environment gave.
+- `canon roadmap check` fails with `ROADMAP_MISSING` (exit 1) when `canon.yaml` configures a roadmap whose file is missing. `canon gate check` passes as before and names the file in an advisory (`roadmap_missing`); with `roadmap.require_present` it still fails.
+- A command about one change (`changes get`, `briefs get`, `briefs check`, `findings create`, `findings close`, `workflows status`, `reviews brief`) opens the records of that change, and a write also those of the subjects the change belongs to, instead of every record in the repository (#374). What canon answers is as before. To know which files to open, canon keeps derived files in `.canon/index/`, which git ignores: never commit them. The first call after a clone or an upgrade opens every record once, and so does the next call after the files are deleted.
+- An item is `built` also when every scenario right below it has evidence and a review and its change shipped, or when the last survey says it is done and gives a proof. Before, only a finished work counted.
+
+### Fixed
+
+- A delegated approval replaced a person's own approval of the same brief and said nothing of it (#416). It is refused with `PERSON_APPROVED`, which names the person and the time, and nothing is written for any brief of the call. A person still replaces their own answer or a delegated one with `--approver`.
+- A delegated decision went on when an approval record of the change did not read, so it could replace a person's approval nobody saw. It is refused with `RECORD_CORRUPT`, which names the file; a person is only warned.
+- `canon briefs approve --delegated` did not see a `blocker` recorded with `--no-promote` and not promoted yet. It counts as open now (`OPEN_BLOCKER`).
+- `canon briefs approve` read the brief more than once, so a file saved in that moment could be approved under a `--digest` of the text before. It reads the brief once.
+- `canon evidence add` and `canon evidence approval-payload` answered `COMMIT_REQUIRED` for a `canon.yaml` the system refuses to read, and pointed at git. They answer `CONFIG_DENIED`, as every other reader of the file does.
+- A canon server reads several files named in one `Canon-File` header with commas between them. A proxy may join the lines of one header like that, and the call was refused with `INPUT_INVALID`.
+- A refusal by a relay in front of a canon server is told in the relay's own words, as `REMOTE_CALL_DENIED` with its hint. canon said before that another version had to be installed.
+- With `storage.attachments: lfs` a canon server that started on an empty or a copied volume no longer moves the files from before git LFS there with its next write. [Attached files](docs/remote/records-host.md#attached-files) says how to switch it on and off.
+- `canon-server create --closed`, and `canon-server restore` of a closed repository, no longer leave it open when the server that runs finds its records on the git host while it is being made.
+- Reads of works on a volume that was just filled from the git host no longer stay about four times slower until somebody writes there. There is nothing to do: the server's first read after the upgrade puts an older volume right.
+- `canon briefs approve` refuses a read-only `.canon/ledger/kind=change_state/` before anything is written, with `WRITE_DENIED` (exit 2), as it does a read-only `brief.md`. Before, the write itself failed with `BRIEF_WRITE_FAILED` (exit 1).
+
 ## 0.65.1 (2026-12-28)
 
 A fix opened without saying what there is already says so (`canon-0-68-unsearched-works`, #453): the answer of `canon works open` warns `WORK_SEARCH_NOT_GIVEN`, `canon works get` and each row of `canon works list` have `searchNotGiven`, and `canon works list --search-not-given` picks such works. The work is opened as before.
@@ -1086,7 +1234,6 @@ canon deletes nothing in the bucket.
 - **Postgres, S3 and their CI are gone** (`canon-0-47-storage-local-mode`). `canon-store` loses `object_store`, `arrow` and `parquet` (`canon-learn` and `canon-report` keep their own), `bytes`, `futures`, `zstd` and the dev dependencies `async-trait` and `uuid`; `sqlx` keeps only `sqlite`, `chrono`, `json` and `runtime-tokio`, so `object_store` and the trees only it and the Postgres client held (78 of the 425 locked packages) leave `Cargo.lock` (`sqlx-postgres` stays in the lock as the unactivated optional dependency every `sqlx` 0.9 lists, and is not built); the features `live-pg` and `live-r2` do not exist. `test.yml` loses the job `live-tier` (and its entry in the path filter, in the `needs` of `record` and the live step of `clippy`), `publish.yml` loses the job `smoke-network`, and `docker-compose.yml`, `docker/`, the `justfile` recipe `live` and variable `live_env`, `scripts/release-smoke.sh network` and `scripts/lint-counts.sh`'s live pass are deleted. `scripts/check-release-workflow-safety.py`, its test and its fixtures no longer require `smoke-network`; `publish` waits for `smoke-binary` and `smoke-install`. The static binary makes no network call.
 - **Scenarios.** 52 scenarios are retired and 2 move (the rung/backend pairing `tier.storage.01-07`, aging and move, unconnected tiers `tier.purge-preview.01-03`, object-store evidence `artifacts.object-zstd.01-10` and `evidence.add.118-120`, the old-key cases of `tier.retired` and `tier.retired-keys`, the report boundary warnings, `artifacts move` and `tier age`), the rest that spoke of tiers are reworded, and `tier.local.01-14`, `dispatch.manifest.33-34` and `authoring.init.103-104` are added (subject `tier-storage`, one success and one failure for each of the seven steps of the brief). `artifacts.object-zstd.11` and `.12` moved to `artifacts.prune.30` and `.31`, reworded to the local store.
 - **Diff size.** About 440 files changed, +5.6k and −21.7k lines against 0.46.0 (the generated CLI spec, the conformance corpus and the skills copies included); the net is 16k lines fewer, most of it the Postgres, S3 and R2 tiers, the object store and the blob store.
-
 
 ## 0.46.0 — 2026-12-01
 
@@ -2215,7 +2362,6 @@ Upgrade note: **a cursor 0.34 issued is refused after the upgrade** (`CURSOR_INV
 
 `--fields` is checked the same with and without `--json` (an unknown path is `USAGE`, `field` `--fields`, in both modes); this was true in 0.34 and is held by a scenario now (`atip.canoncursor.08`). The reasons of `CURSOR_INVALID` in `canon schema --error CURSOR_INVALID` are the crate's (`atip::CURSOR_INVALID_REASONS`); their wording changed, their names did not.
 
-
 **The digest of a destructive plan is `sha256:` and the JCS of its effects and inputs, a commit holds the repository write lock, and the `purge` preview lists its audit line** (`canon-0-35-plan-jcs`, scenarios `atip.planjcs.01-15`; atip/1 1.2 spec 12.4-12.8). `purge`, `artifacts move`, `migrate`, `migrate --revert`, `ledger compact` and `tier age` plan with `atip::plan`: the plan, the digest, the gate, the `meta.next` entries of the preview and of `PLAN_STALE` and the commit call are the crate's, and `canon-cli/src/safety.rs` keeps what is canon's (the effect kinds, `Reads`, how a handler reaches the crate). The digest that `safety.rs` made (the hex SHA-256 of the effects' serde JSON, no prefix, in serde's field order, over the effects alone) is gone and so is `safety::command`: the commit call is written from the call's own arguments.
 
 | | 0.34 | 0.35 |
@@ -2521,7 +2667,6 @@ The relations declared in 0.34 (every command with a rule or a validator; a doma
 | `meta.schemaVersion` of a failure without `data` was the version of the alphabetically first output of the command | the version of the first output its command document lists (`export`: `ExportReport`; `init`: `InitReport`) |
 | `export`'s `when` said the manifest was the answer when neither `--output` nor `--dry-run` was given | `ExportReport` is the answer when `--dry-run` is not given and `--output` is not given or `--json` is not (in text mode the manifest goes to stdout, or to the `--output` file); `ExportWrittenReport` when `--json` and `--output` are given and `--dry-run` is not; `ExportPreviewReport` with `--dry-run`. `export --fields` help says which output it is read against |
 | `query`'s `data.count` and `export`'s `data.recordCount` look like `meta.page.returned` | unchanged, and deliberate: they are report content (the records of the answer), not paging state; removing them would break consumers for no gain. The reports hold no `page`, `nextCursor`, `returned`, `hasMore` or `meta` member |
-
 
 ### Added
 - `atip check --level L1` (31 checks over `canon schema`, arguments and data) and 28 L0 checks for a 1.1 claim; `--contract <MAJOR.MINOR>`; `data.contractVersion` and `data.prepare` in a run; the reasons `PREPARE_FAILED` and `SHOULD_FAILED` (warning).

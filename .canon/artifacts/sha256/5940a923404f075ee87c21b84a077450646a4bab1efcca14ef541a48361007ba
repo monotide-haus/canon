@@ -1,0 +1,1 @@
+Read scripts/test-start-cost.py, start-cost.json and the bound outputs at 3abf35174: dev and release counts are under their limits and each failure of the judging functions is asserted. The reviewer did not run any test.

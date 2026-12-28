@@ -179,6 +179,18 @@
       "description": "When evidence goes stale.",
       "$ref": "#/$defs/StalenessSection"
     },
+    "test_targets": {
+      "description": "What a test that evidence names by name only, and that is gone, does (0.68); parsed into\n[`TestTargetsSection`]. Kept as YAML, `null` included, so `test_targets: null` is a malformed section.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TestTargetsSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "trust_required": {
       "description": "The trust level an evidence kind needs (`test-run: agent`).",
       "type": "object",
@@ -316,6 +328,10 @@
         "requires": {
           "description": "The condition: `clean-plan-review`, or `approver-reading` for the approver's own reading with no plan review (0.61.3).",
           "type": "string"
+        },
+        "review_holds": {
+          "description": "What an approving plan review counts for (0.68), under `requires: clean-plan-review` alone; `this-text` without it.",
+          "$ref": "#/$defs/ReviewHolds"
         },
         "to": {
           "description": "The canon role the approval is delegated to.",
@@ -608,6 +624,14 @@
       },
       "additionalProperties": false
     },
+    "ReviewHolds": {
+      "description": "`delegation[].review_holds` (0.68): under `this-text` a plan review counts for the text it read, under `later-edits`\nfor every later edit of the brief too, until its change ends, as an approval does. An edit that adds a risk still\nneeds a new review.",
+      "type": "string",
+      "enum": [
+        "this-text",
+        "later-edits"
+      ]
+    },
     "ReviewsSection": {
       "description": "`reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1, and\na `since` that names no time or a time later than now are each a malformed section, which the gate reports and the two round-taking write commands refuse.",
       "type": "object",
@@ -830,6 +854,24 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "TestTargetsMode": {
+      "description": "`test_targets.mode`: under `warn` a test that is gone is the `missing_tests` advisory of `canon gate check`; under\n`require` it is `stale-evidence`.",
+      "type": "string",
+      "enum": [
+        "warn",
+        "require"
+      ]
+    },
+    "TestTargetsSection": {
+      "description": "`test_targets:` (0.68).",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/TestTargetsMode"
         }
       },
       "additionalProperties": false

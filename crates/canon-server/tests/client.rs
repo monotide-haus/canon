@@ -5,6 +5,8 @@
 mod before_0631;
 #[path = "support/fixture.rs"]
 mod fixture;
+#[path = "support/issuer.rs"]
+mod issuer;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -15,11 +17,12 @@ use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
+use canon_model::paths;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::import::{import, Request};
 use canon_server::run::{Records as _, Repository, Writer};
 use canon_server::store::Store;
-use fixture::{canon, canon_binary, git, Fixture, CHANGE, FINDINGS, REPOSITORY};
+use fixture::{canon, canon_binary, files, git, Fixture, CHANGE, FINDINGS, REPOSITORY};
 use serde_json::{json, Value};
 
 /// `canon-server serve` over the fixture's repository, stopped when it is dropped.
@@ -47,6 +50,11 @@ fn start() -> Server {
 
 /// The server over the repository of `fixture`, moved in as its `main` is now.
 fn serve(fixture: Fixture) -> Server {
+    serve_as(fixture, "http://127.0.0.1:1", "", &own_address())
+}
+
+/// [`serve`], at `listen`, with `url` as its own address and `more` settings.
+fn serve_as(fixture: Fixture, url: &str, more: &str, listen: &str) -> Server {
     let data = fixture.scratch("data");
     let store = Arc::new(Store::open(&data).unwrap());
     let source = Source {
@@ -70,8 +78,8 @@ fn serve(fixture: Fixture) -> Server {
     fs::write(
         &settings,
         format!(
-            "url: http://127.0.0.1:1\ndata: {}\ncanon: {}\nowners: [{{name: acme, code: mirror}}]\n\
-             mirror: {{url: \"http://127.0.0.1:9\", usernameFile: {}, tokenFile: {}}}\n",
+            "url: {url}\ndata: {}\ncanon: {}\nowners: [{{name: acme, code: mirror}}]\n\
+             mirror: {{url: \"http://127.0.0.1:9\", usernameFile: {}, tokenFile: {}}}\n{more}",
             data.display(),
             canon_binary().display(),
             scratch.join("name").display(),
@@ -88,7 +96,7 @@ fn serve(fixture: Fixture) -> Server {
         .unwrap();
     let report: Value = serde_json::from_slice(&made.stdout).unwrap();
     let token = report["data"]["token"].as_str().unwrap().to_string();
-    let (child, listen, log) = listening(&settings, &own_address());
+    let (child, listen, log) = listening(&settings, listen);
     Server {
         child,
         url: format!("http://{listen}"),
@@ -323,6 +331,60 @@ fn server_front_23_the_client_pages_a_list_and_commits_a_previewed_command() {
     let commit = ["ledger", "compact", "--commit", "--plan-digest", digest];
     let committed = answered(&[&commit[..], &["--json"]].concat());
     assert_eq!(committed["data"]["committed"], true, "{committed}");
+}
+
+/// The feature file of the surface `many-<n>`, about 6 KiB: 420 of them are more than 2 MB.
+fn many(n: usize) -> String {
+    let by = r#"# canon: {"schema":1,"at":"2026-10-12T00:00:00Z","actor":{"agent_id":"canon"}}"#;
+    format!(
+        "Feature: many {n}\n  {by}\n\n  {by}\n  @auth.many-{n:03}.01\n  Scenario: One\n    When it is read\n    Then it is whole\n{}",
+        "  # a line of a feature\n".repeat(230)
+    )
+}
+
+#[test]
+fn server_front_31_the_client_reads_420_texts_in_one_request() {
+    let server = serve(Fixture::with(|work, reviewed| {
+        fixture::records(work, reviewed);
+        let area = work.join(".canon/specs/kind=feature/area=auth");
+        for n in 0..420 {
+            fs::write(area.join(format!("many-{n:03}.feature")), many(n)).unwrap();
+        }
+    }));
+    let dir = server.folder("many");
+    server.login(&dir);
+    let answered = |args: &[&str]| -> Value {
+        let out = server.canon(&dir, LEAD, args);
+        assert!(out.status.success(), "{args:?}: {}", said(&out));
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let listed = answered(&["texts", "list", "--all", "--json"]);
+    let ids: Vec<&str> = listed["data"]["texts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|text| text["id"].as_str())
+        .filter(|id| id.contains("many-"))
+        .rev()
+        .collect();
+    assert_eq!(ids.len(), 420);
+    let asked: Vec<Value> = ids.iter().map(|id| json!({"id": id})).collect();
+    fs::write(dir.join("ids.json"), json!(asked).to_string()).unwrap();
+
+    let read = answered(&["texts", "get", "--input", "ids.json", "--json"]);
+    let texts = read["data"]["texts"].as_array().unwrap();
+    assert_eq!(texts.len(), ids.len());
+    // asked from the last file to the first
+    for ((text, id), n) in texts.iter().zip(&ids).zip((0..420).rev()) {
+        assert_eq!((&text["id"], &text["body"]), (&json!(id), &json!(many(n))));
+    }
+    let requests = |log: &str| log.matches("\"operation\":\"texts.get\"").count();
+    let since = std::time::Instant::now();
+    while requests(&server.log.lock().unwrap()) == 0 {
+        assert!(since.elapsed() < std::time::Duration::from_secs(10));
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(requests(&server.log.lock().unwrap()), 1);
 }
 
 /// The change whose delegated approval is tried in every way, and one more for the reviewer's own session.
@@ -823,6 +885,8 @@ fn works_hold_07_a_draft_that_comes_too_late_stays_on_the_machine() {
     assert_eq!(fs::read_to_string(place).unwrap(), "what ada found");
     let told = warned(&list, "WORK_KEPT_REFUSED");
     assert!(told.len() == 1 && told[0].contains(place), "{list:#}");
+    // the refused run was the one that told of the take-over
+    assert_eq!(warned(&list, "WORK_TAKEN_OVER").len(), 1, "{list:#}");
     let work = server.done(BO, &["get", &id]);
     assert_eq!(work["data"]["draft"]["text"], "what bo found", "{work:#}");
 
@@ -835,6 +899,53 @@ fn works_hold_07_a_draft_that_comes_too_late_stays_on_the_machine() {
     assert_eq!(server.kept(ADA), Vec::<PathBuf>::new());
     let work = server.done(BO, &["get", &id]);
     assert_eq!(work["data"]["state"], "open", "{work:#}");
+}
+
+/// The same for a draft of a person who reads the answers: what was told stands on standard error, before the refusal.
+#[test]
+fn a_refused_kept_draft_of_a_person_passes_on_what_was_told_and_not_the_refusal() {
+    let mut server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap();
+    let mine = server.draft("ada.md", "what ada found");
+    server.stop();
+    let save = ["works", "save", id, "--file", &mine];
+    let away = server.works(ADA, &save).output().unwrap();
+    assert!(said(&away).contains("the draft is kept"), "{}", said(&away));
+    server.start_again();
+    server.done(BO, &["take-over", id, "--reason", "ada is away"]);
+    let list = server.mine(ADA);
+    let told = warned(&list, "WORK_TAKEN_OVER");
+    assert!(
+        told.len() == 1 && told[0].starts_with("bo took over the work "),
+        "{list:#}"
+    );
+}
+
+/// The read with which the client keeps a copy is not what tells the claimer of a changed item.
+#[test]
+fn a_claim_through_a_server_says_that_an_item_of_the_work_changed() {
+    let server = Server::with_machines();
+    let opened = server.done(ADA, &["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap();
+    server.done(ADA, &["release", id]);
+    let mark = [
+        "items",
+        "mark",
+        ITEM,
+        "changed",
+        "--decision",
+        "#1",
+        "--json",
+    ];
+    let marked = server.works(ADA, &mark).output().unwrap();
+    assert!(marked.status.success(), "{}", said(&marked));
+    let claimed = server.done(BO, &["claim", id]);
+    assert_eq!(
+        warned(&claimed, "WORK_ITEM_CHANGED").len(),
+        1,
+        "{claimed:#}"
+    );
 }
 
 /// A draft that is refused while its holder waits for the answer stays as well.
@@ -1220,4 +1331,169 @@ fn without_a_server_nothing_is_kept_outside_the_folder() {
         .unwrap();
     assert!(out.status.success(), "{}", said(&out));
     assert!(!server.home(ADA).join(".local/state/canon/works").exists());
+}
+
+/// The refusal of `out` as an exit status 2 naming `code`.
+fn assert_refused(out: &Output, code: &str) {
+    assert_eq!(out.status.code(), Some(2), "{}", said(out));
+    assert!(said(out).contains(code), "not {code}: {}", said(out));
+}
+
+#[test]
+fn remote_release051_12_a_write_is_refused_without_a_server_credential_or_write_access() {
+    let mut server = start();
+    let dir = server.folder("refused");
+    let reviewed = server.fixture.reviewed.clone();
+    let review = [
+        "reviews",
+        "scenario",
+        "auth.sign-in.01",
+        "--actor",
+        "rev",
+        "--review-outcome",
+        "signed",
+        "--original-spec-ref",
+        "never-recorded",
+        "--rev",
+        &reviewed,
+        "--json",
+    ];
+    assert_refused(
+        &server.canon(&dir, REVIEWER, &review),
+        "AUTHENTICATION_REQUIRED",
+    );
+
+    let made = Command::new(env!("CARGO_BIN_EXE_canon-server"))
+        .args(["tokens", "create", "--name", "reader", "--read-only"])
+        .args(["--repositories", REPOSITORY, "--config"])
+        .arg(&server.settings)
+        .output()
+        .unwrap();
+    let report: Value = serde_json::from_slice(&made.stdout).unwrap();
+    server.token = report["data"]["token"].as_str().unwrap().to_string();
+    server.login(&dir);
+    assert_refused(&server.canon(&dir, REVIEWER, &review), "OWNER_DENIED");
+    let watch = ["ingest-records", "--watch", "--json"];
+    assert_refused(
+        &server.canon(&dir, LEAD, &watch),
+        "REMOTE_OPERATION_UNSUPPORTED",
+    );
+    let kept = server.canon(&dir, LEAD, &["query", "--kind", "review", "--json"]);
+    assert!(kept.status.success(), "{}", said(&kept));
+    assert!(!said(&kept).contains("never-recorded"), "{}", said(&kept));
+
+    server.stop();
+    assert_refused(&server.canon(&dir, REVIEWER, &review), "REMOTE_UNAVAILABLE");
+    assert_refused(
+        &server.canon(&dir, LEAD, &["gate", "check", "--json"]),
+        "REMOTE_UNAVAILABLE",
+    );
+    let hook = |advisory: &str| {
+        Command::new("/bin/sh")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../canon-gate/scripts/canon-gate-pre-commit.sh"
+            ))
+            .current_dir(&dir)
+            .env_clear()
+            .env("PATH", canon_binary().parent().unwrap())
+            .env("HOME", server.fixture.scratch("home"))
+            .env("CANON_SERVER", &server.url)
+            .env("CANON_REPOSITORY", REPOSITORY)
+            .env("CANON_GATE_ADVISORY", advisory)
+            .output()
+            .unwrap()
+    };
+    for (advisory, passes) in [("1", true), ("0", false)] {
+        let ran = hook(advisory);
+        assert_eq!(ran.status.success(), passes, "{advisory}: {}", said(&ran));
+        assert!(said(&ran).contains("REMOTE_UNAVAILABLE"), "{}", said(&ran));
+    }
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "{}", dir.display());
+}
+
+#[test]
+fn remote_release051_29_a_folder_of_a_server_refuses_migrate_and_no_file_changes() {
+    let server = start();
+    let dir = server.folder("old");
+    server.login(&dir);
+    fs::create_dir_all(dir.join(".canon")).unwrap();
+    fs::write(
+        dir.join(".gitignore"),
+        format!("{}\n", paths::LEGACY_PROGRESS_DB_GITIGNORE),
+    )
+    .unwrap();
+    fs::write(
+        dir.join(paths::LEGACY_PROGRESS_DB),
+        "an old progress database",
+    )
+    .unwrap();
+    let before = files(&dir, |_| true);
+    for command in ["migrate", "migrate-revert"] {
+        assert_refused(
+            &server.canon(&dir, LEAD, &[command, "--json"]),
+            "REMOTE_OPERATION_UNSUPPORTED",
+        );
+        assert_eq!(files(&dir, |_| true), before, "{command}");
+    }
+}
+
+#[test]
+fn server_workload_01_a_pod_claims_saves_and_hands_a_work_with_its_token_file_alone() {
+    // the platform's published keys
+    let key = issuer::Key::new("k1");
+    let platform = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let iss = format!("http://{}", platform.server_addr());
+    let jwks = key.jwks().to_string();
+    std::thread::spawn(move || {
+        for request in platform.incoming_requests() {
+            let _ = request.respond(tiny_http::Response::from_string(jwks.clone()));
+        }
+    });
+    // the token's audience is the server's own address, so it is chosen before the server starts
+    let free = std::net::TcpListener::bind(own_address()).unwrap();
+    let listen = free.local_addr().unwrap().to_string();
+    drop(free);
+    let url = format!("http://{listen}");
+    let settings = format!(
+        "workloadIssuers: [{{issuer: \"{iss}\", jwksUrl: \"{iss}/jwks\", \
+         allow: [{{namespace: sandboxes, repositories: [{REPOSITORY}]}}]}}]\n"
+    );
+    let server = serve_as(Fixture::new(), &url, &settings, &listen);
+    let token = server.folder("platform").join("token");
+    let claims = issuer::pod_claims(&iss, &url, "sandboxes", "worker-1");
+    fs::write(&token, format!("{}\n", key.sign(&claims))).unwrap();
+
+    let pod = |args: &[&str]| -> Value {
+        let args = [&["works"], args, &["--json"]].concat();
+        let out = server
+            .works(ADA, &args)
+            .env("CANON_TOKEN_FILE", &token)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {}", said(&out));
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let opened = pod(&["open", ITEM]);
+    let id = opened["data"]["id"].as_str().unwrap().to_string();
+    pod(&["release", &id]);
+    pod(&["claim", &id]);
+    let draft = server.draft("draft.md", "what the pod found");
+    pod(&["save", &id, "--file", &draft]);
+    let brief = server.draft("brief.md", "go on here");
+    pod(&["hand", &id, "--receiver", "bo", "--file", &brief]);
+    assert_eq!(pod(&["get", &id])["data"]["brief"]["text"], "go on here");
+
+    let folder = Store::open(&server.fixture.scratch("data"))
+        .unwrap()
+        .folder(&Repository::parse(REPOSITORY).unwrap())
+        .unwrap();
+    let history = git(
+        &folder,
+        &["log", canon_server::run::RECORDS_REF, "--format=%B"],
+    );
+    assert!(
+        history.contains("Canon-Token: pod:sandboxes/worker-1"),
+        "{history}"
+    );
 }

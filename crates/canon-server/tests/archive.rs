@@ -679,6 +679,9 @@ fn server_archive_06_the_address_and_the_keys_are_in_no_argument_environment_log
         ),
         "{refused}"
     );
+    // the script of the sending, before the query below writes its own over it
+    let sending = fs::read_to_string(dir.join("script")).unwrap();
+    assert!(sending.contains("INSERT INTO lake.evidence"), "{sending}");
     let asked = dir.join("asked.jsonl");
     let unanswered = lake
         .fetch(&widget(), None, &asked, Duration::from_secs(20))
@@ -702,16 +705,28 @@ fn server_archive_06_the_address_and_the_keys_are_in_no_argument_environment_log
         .filter(|name| !["PWD", "SHLVL", "_", "OLDPWD"].contains(name))
         .collect();
     assert_eq!(names, BTreeSet::from(["HOME", "PATH", "TMPDIR"]));
-    // it needs them, on stdin; and what a record or a request says is no part of the script
-    let script = read("script");
-    assert!(
-        script.contains("password=hunter''2") && script.contains("s3cr3t/+key"),
-        "{script}"
-    );
-    assert!(
-        !script.contains(REPOSITORY) && !script.contains("DROP TABLE"),
-        "{script}"
-    );
+    // it needs them, on stdin; and what a record or a request says is no part of either script
+    let records = World::lines(&world.archived(false));
+    assert!(!records.is_empty());
+    let digests: Vec<String> = records
+        .iter()
+        .map(|record| {
+            let record: Value = serde_json::from_str(record).unwrap();
+            record["digest"].as_str().expect("a digest").to_string()
+        })
+        .collect();
+    for (what, script) in [("sending", sending), ("a query", read("script"))] {
+        assert!(
+            script.contains("password=hunter''2") && script.contains("s3cr3t/+key"),
+            "{what}: {script}"
+        );
+        for said in [REPOSITORY, "DROP TABLE", "auth.sign-in."]
+            .into_iter()
+            .chain(digests.iter().map(String::as_str))
+        {
+            assert!(!script.contains(said), "{what} has {said}: {script}");
+        }
+    }
 }
 
 #[test]
@@ -1044,14 +1059,7 @@ fn server_archive_10_without_the_setting_nothing_changes() {
     let answer = query(&world.operations(false), &history()).unwrap();
     assert_eq!(answer["count"], 3 * SCENARIOS);
     assert_eq!(world.archived(false), before);
-    let names: BTreeSet<String> = fs::read_dir(&data)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    assert_eq!(
-        names,
-        BTreeSet::from(["new".to_string(), "repos".to_string()])
-    );
+    assert!(!data.join("archive").exists(), "nothing of a lake is kept");
 }
 
 #[test]

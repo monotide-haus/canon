@@ -1,0 +1,1 @@
+Read the changed case, git_rev.rs and the bound report at 372b160f22: all five readers must exit 2 with CONFIG_DENIED for a canon.yaml that may not be read; that part is skipped for a user who can still read it. The reviewer did not run any test.

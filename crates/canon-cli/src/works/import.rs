@@ -274,6 +274,11 @@ fn check(import: &WorkImport, wrong: &mut Wrong) {
                 format!("directives.{at}"),
                 "it is the number of a directive, one word, and never what somebody said",
             );
+        } else if crate::directives::bare(number) != number {
+            say(
+                format!("directives.{at}"),
+                "it is the number of a directive alone, without `directive:` before it",
+            );
         }
     }
     for (at, branch) in import.branches.iter().enumerate() {

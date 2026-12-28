@@ -78,6 +78,17 @@
         "null"
       ]
     },
+    "edits_since_review": {
+      "description": "What changed in the brief between the plan review a delegated approval rests on and the approval (0.68): the\napprover was shown it. Absent when the review read the text approved.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EditsSinceReview"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "kind": {
       "$ref": "#/$defs/RecordKind"
     },
@@ -156,6 +167,13 @@
           "type": "null"
         }
       ]
+    },
+    "replaced_unrecorded": {
+      "description": "The lines of the brief's `Decisions this replaces` that named no record or no answer then: whoever approved was shown\nthem. They blocked nothing.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "review_id": {
       "description": "Clean plan review ULID when approved via delegation (0.58b F4).",
@@ -378,6 +396,19 @@
             "type": "string"
           }
         },
+        "risk_lines": {
+          "description": "Contract section name → `sha256:<hex>` of each of its paragraphs and list items that held a word of deleting or\ncontacting, with the headings and the items it stands under (0.68): present, also when empty, on an approving plan\nreview recorded under a delegation with `review_holds: later-edits`. What tells such a passage an edit added to a\nsection, or gave another meaning, from one the review read there.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
         "touches": {
           "description": "The frontmatter's `touches`; `None` when the brief had no such key.",
           "type": [
@@ -413,6 +444,31 @@
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
+    },
+    "EditsSinceReview": {
+      "description": "How the brief a delegated approval covers differs from the text its plan review read (0.68, `review_holds:\nlater-edits`). The digest approved is the record's `brief_digest`.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "The brief went from feature to chore, or back.",
+          "type": "boolean"
+        },
+        "reviewed": {
+          "description": "The digest of the text the plan review read (`sha256:<hex>`).",
+          "type": "string"
+        },
+        "sections": {
+          "description": "The sections edited, added or removed since, in a brief's order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "reviewed",
+        "sections"
+      ]
     },
     "Kind": {
       "description": "What a change is: a `chore` changes how the subject is built or kept, never what it does.",
@@ -520,7 +576,9 @@
         "workflow_event",
         "preservation_event",
         "scenario_state",
-        "finding_settlement"
+        "finding_settlement",
+        "item_event",
+        "directive_event"
       ]
     },
     "ReferenceWaiver": {

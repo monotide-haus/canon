@@ -6,8 +6,9 @@
 //! Without a server a run reads and checks on a copy of that database in memory. It goes on with the file ([`Place::settle`])
 //! when every check has passed and it writes, so a refused call leaves nothing behind. A read has nothing to keep, unless its
 //! session holds a work or lost one: that a holder is not silent, and that a former one was told, is known by the note alone
-//! ([`Place::answered`]).
+//! ([`Place::answered`]). So is what a holder was told of the items of its works ([`super::notices`]).
 
+use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 
 use canon_model::files::canon_yaml::WorksSection;
@@ -19,10 +20,12 @@ use chrono::Utc;
 use super::compare::Covered;
 use super::db::{Db, DbError};
 use super::hold::{self, Caller};
-use super::index::{index, index_with, IndexError, Indexed};
+use super::index::{index_with, IndexError, Indexed};
 use super::items::{Items, LeftOut};
+use super::notices;
 use crate::cli::AuthorArgs;
 use crate::cli_error::{refused, CliError};
+use crate::items::Lines;
 
 /// What a run knows of the works.
 #[derive(Debug)]
@@ -48,6 +51,13 @@ pub(crate) struct Place {
     caller: Option<Caller>,
     /// What the caller was told by this run.
     told: Vec<String>,
+    /// The items of `here`, as the run that entered read them ([`Place::enter`]).
+    pub(crate) items: Items,
+    /// The lines about the items of `here`, once a notice or a roadmap asked for them.
+    pub(crate) lines: OnceCell<Option<Lines>>,
+    /// Whether this run says what became of the items of the works its caller holds. `works open` and `works list` say
+    /// nothing of it.
+    tells_items: bool,
     /// Whether the call of `caller` has to be noted in the file.
     is_due: bool,
 }
@@ -185,6 +195,9 @@ impl Place {
                 is_copy: false,
                 caller: None,
                 told: Vec::new(),
+                items: Items::default(),
+                lines: OnceCell::new(),
+                tells_items: true,
                 is_due: false,
             }
         } else {
@@ -212,6 +225,9 @@ impl Place {
                 is_copy: as_copy,
                 caller: None,
                 told: Vec::new(),
+                items: Items::default(),
+                lines: OnceCell::new(),
+                tells_items: true,
                 is_due: false,
             }
         };
@@ -221,22 +237,39 @@ impl Place {
     /// The place, with the records of this repository read and the call of `caller` noted. What `caller` has not been told yet
     /// is said as a warning.
     pub(crate) fn enter(repo: &Path, caller: Option<&Caller>) -> Result<Place, CliError> {
+        Place::entered(repo, caller, true)
+    }
+
+    /// [`Self::enter`] for `works open` and `works list`, which say nothing of items.
+    pub(crate) fn enter_without_items(
+        repo: &Path,
+        caller: Option<&Caller>,
+    ) -> Result<Place, CliError> {
+        Place::entered(repo, caller, false)
+    }
+
+    fn entered(repo: &Path, caller: Option<&Caller>, tells_items: bool) -> Result<Place, CliError> {
         let mut place = Place::open(repo, true)?;
-        place.read_records()?;
+        place.tells_items = tells_items;
+        let (_, items) = place.read_records()?;
         place.caller = caller.cloned();
-        place.note_call()?;
+        place.note_call(&items)?;
+        place.items = items;
         Ok(place)
     }
 
-    fn note_call(&mut self) -> Result<(), CliError> {
+    fn note_call(&mut self, items: &Items) -> Result<(), CliError> {
         let Some(caller) = &self.caller else {
             return Ok(());
         };
+        if self.tells_items {
+            notices::of_caller(self, caller, items)?;
+        }
         let called = hold::called(self.db.conn(), caller, Utc::now())?;
         self.is_due = called.noted || !called.told.is_empty();
         for said in called.told {
             if !self.told.contains(&said) {
-                crate::json_out::warn("WORK_TAKEN_OVER", said.clone());
+                crate::json_out::say(notices::warning_of(said.clone()));
                 self.told.push(said);
             }
         }
@@ -251,8 +284,9 @@ impl Place {
         }
         self.db = Db::of_repository(&self.repo, &self.here)?;
         self.is_copy = false;
-        self.read_records()?;
-        self.note_call()?;
+        let (_, items) = self.read_records()?;
+        self.note_call(&items)?;
+        self.items = items;
         Ok(true)
     }
 
@@ -283,14 +317,46 @@ impl Place {
         Ok(place)
     }
 
-    fn read_records(&mut self) -> Result<Indexed, CliError> {
-        let indexed = index(
+    /// [`Self::enter`] with the `items` of the repository, which the caller has read.
+    pub(crate) fn enter_with(
+        repo: &Path,
+        items: &Items,
+        left_out: &[LeftOut],
+        caller: &Caller,
+    ) -> Result<Place, CliError> {
+        let mut place = Place::with_items(repo, items, left_out)?;
+        place.note_seen()?;
+        place.caller = Some(caller.clone());
+        place.note_call(items)?;
+        Ok(place)
+    }
+
+    fn read_records(&mut self) -> Result<(Indexed, Items), CliError> {
+        let (items, left_out) = Items::read_apart(&self.repo)?;
+        let indexed = self.read_records_with(&items, &left_out)?;
+        Ok((indexed, items))
+    }
+
+    fn read_records_with(
+        &mut self,
+        items: &Items,
+        left_out: &[LeftOut],
+    ) -> Result<Indexed, CliError> {
+        let indexed = index_with(
             &mut self.db,
             &self.here,
             &self.repo,
             self.private.as_deref(),
+            items,
+            left_out,
         )
         .map_err(index_error)?;
+        self.note_seen()?;
+        Ok(indexed)
+    }
+
+    /// Notes the sessions that called the server lately.
+    fn note_seen(&self) -> Result<(), CliError> {
         for seen in &self.seen {
             hold::seen(
                 self.db.conn(),
@@ -299,7 +365,7 @@ impl Place {
                 seen.at.timestamp(),
             )?;
         }
-        Ok(indexed)
+        Ok(())
     }
 
     /// Whether this repository has no code, so that its works are for others.
@@ -323,7 +389,8 @@ impl Place {
             .any(|held| held.name == repository && held.shows(private))
     }
 
-    /// The place on the file itself, what was read of the records of this repository, and whether that changed the file.
+    /// The place on the file itself, what was read of the records of this repository, and whether that changed the file. Of the
+    /// items a line settles a directive into, what only the files of this repository say is noted for the others.
     /// `afresh`: nothing the file had of the repository counts any more.
     pub(crate) fn indexed(repo: &Path, afresh: bool) -> Result<(Place, Indexed, bool), CliError> {
         let mut place = Place::open(repo, false)?;
@@ -334,7 +401,10 @@ impl Place {
                 .forget(&place.here)
                 .map_err(|error| db_error(&error))?;
         }
-        let indexed = place.read_records()?;
+        let (items, left_out) = Items::read_apart(repo)?;
+        let indexed = place.read_records_with(&items, &left_out)?;
+        crate::directives::note::bring(&mut place, &items, &left_out)?;
+        crate::roadmap::membership::bring(&place, &items)?;
         let changed = place.db.conn().total_changes() > before;
         Ok((place, indexed, changed))
     }

@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:46.396769570Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:6f1c4db39f744c497327ef9169c2bbf941715d34741506b3419935e67140f4f1",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "| \"Items come from files\" (The three things) | F4. JSON의 줄에 시나리오의 번호가 적혀 있으면 그것도 근거로 읽는다 | 더한다. 지금은 브리프가 부른 절에만 시나리오가 이어진다 |",
+    "prefix": "정한다. 목록을 canon에도 두면 원장이 둘이 된다 |\n",
+    "suffix": "\n| \"`built` stands on a finished"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:21",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 28,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "21: The quotation \"Items come from files\" (The three things) is not in the design. The sentence there is \"read from the files that already hold it; nobody keeps a second list\". Fix: quote that one. The other quotations of the table were found where it says.",
+  "worktree_dirty": false
+}

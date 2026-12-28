@@ -92,16 +92,16 @@ pub const META: &[CommandMeta] = &[
     row("artifacts prune", Destructive, &[O]),
     row("artifacts verify", Read, &[O]),
     row("briefs approve", Write, &[P, O]).note("--delegated approves under the policy's delegation: it writes only the brief, never the policy approval; a refused call writes nothing"),
-    row("briefs get", Read, &[P, R]).note("`--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing in the work tree changes, and a refused call writes nothing"),
-    row("briefs check", Read, &[P, R]),
+    row("briefs get", Read, &[P, R]).note("keeps the derived index of the record files and `.feature` files (writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing) so that it opens only the change's own records; `--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing else in the work tree changes, and a refused call writes no record"),
+    row("briefs check", Read, &[P, R]).note("keeps the derived index of the record files and `.feature` files so that it opens only the change's own records: writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing; a current file is not written, and one that cannot be written changes no answer"),
     row("briefs attribute", Write, &[P]).note("appends an author record only when the brief's approval digest differs from the last record's; a refused call writes nothing"),
     row("changes create", Write, &[P]),
     row("changes defer", Write, HUMAN),
     row("changes drop", Write, HUMAN),
     row("changes reopen", Write, HUMAN),
-    row("briefs list", Read, &[P, O]),
-    row("changes get", Read, EVERYONE),
-    row("changes list", Read, EVERYONE),
+    row("briefs list", Read, &[P, O]).note("keeps the code trees it computed so that git is not asked for them again (writes the gitignored .canon/index/code.json, .canon/index/code.git-index and .canon/index/.gitignore when one changed or it is missing); a current file is not written, and one that cannot be written changes no answer"),
+    row("changes get", Read, EVERYONE).note("keeps a derived index of the record files and `.feature` files so that it opens only the change's own, and the code trees it computed so that git is not asked for them again: writes the gitignored .canon/index/records.json, .canon/index/code.json, .canon/index/code.git-index and .canon/index/.gitignore when what one says changed or it is missing; a current file is not written, and one that cannot be written changes no answer"),
+    row("changes list", Read, EVERYONE).note("keeps the code trees it computed so that git is not asked for them again (writes the gitignored .canon/index/code.json, .canon/index/code.git-index and .canon/index/.gitignore when one changed or it is missing); a current file is not written, and one that cannot be written changes no answer"),
     row("changes link", Write, &[P, I, O]),
     row("changes unlink", Write, &[P, I, O]),
     row("texts get", Read, &[P, I, R]),
@@ -111,6 +111,12 @@ pub const META: &[CommandMeta] = &[
     row("files list", Read, &[P, I, R]),
     row("files put", Write, &[P, I, R]),
     row("items list", Read, EVERYONE),
+    row("items replace", Write, EVERYONE),
+    row("items defer", Write, EVERYONE),
+    row("items mark", Write, EVERYONE),
+    row("directives list", Read, EVERYONE),
+    row("directives get", Read, EVERYONE),
+    row("directives mark", Write, EVERYONE),
     row("works search", Read, EVERYONE)
         .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works open", Write, EVERYONE),
@@ -163,19 +169,21 @@ pub const META: &[CommandMeta] = &[
     row("findings create", Write, &[R]),
     row("findings close", Write, &[R]),
     row("findings list", Read, EVERYONE),
-    row("findings settle", Write, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
+    row("findings settle", Destructive, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
     row("workflows check", Read, EVERYONE),
     row("workflows lock", Write, &[P, O]),
     row("workflows get", Read, EVERYONE),
-    row("workflows status", Read, EVERYONE),
+    row("workflows status", Read, EVERYONE).note("keeps the derived index of the record files and `.feature` files so that it opens only the change's own records: writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing; a current file is not written, and one that cannot be written changes no answer"),
     row("workflows done", Write, EVERYONE),
     row("workflows skip", Write, EVERYONE),
     row("workflows judge", Write, &[P, O]),
     row("workflows verify", Write, &[R, O]),
     row("workflows waive", Write, &[R, O]),
-    row("workflows retire", Write, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
+    row("workflows retire", Destructive, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
     row("records missing", Read, EVERYONE),
     row("roadmap check", Read, EVERYONE),
+    row("milestones list", Read, EVERYONE),
+    row("milestones get", Read, EVERYONE),
     row("format", Read, EVERYONE),
     row("gate check", Read, EVERYONE),
     row("gate install-hooks", Write, &[O]),
@@ -301,7 +309,7 @@ impl schemars::JsonSchema for SchemaReport {
 
 impl crate::json_out::Report for SchemaReport {
     /// A schema answer's `meta.schemaVersion` is the contract's version: the catalog is the contract's document, not a report of canon's.
-    const SCHEMA_VERSION: &'static str = atip::CONTRACT_VERSION;
+    const SCHEMA_VERSION: &'static str = crate::json_out::DECLARED_MINOR;
 }
 
 /// The stable error codes `path` can emit, sorted: its row of the table (derived from the sources and kept in step by

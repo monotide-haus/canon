@@ -42,6 +42,11 @@ steps:
     title: Design
     requires: []
     evidence: { required: false, kind: path }
+    next: [build]
+  - id: build
+    title: Build
+    requires: []
+    evidence: { required: false, kind: path }
     next: []
 ";
 
@@ -911,6 +916,44 @@ fn server_front_01_each_daily_operation_answers_as_the_same_call_run_in_the_fold
     );
 }
 
+/// `gate.fix-look.22` on a server, where the actor and the session are those of the call.
+#[test]
+fn gate_fix_look_22_a_server_refuses_the_first_evidence_of_whoever_looked() {
+    let moved = moved_with(true);
+    let server = serving(&moved);
+    let reviewed = moved.fixture.reviewed.clone();
+    let mut blocker = fixture::finding(2, 1, &reviewed);
+    blocker["severity"] = json!("blocker");
+    blocker["introducedUnknown"] = json!(true);
+    let raised = server.write("findings", &blocker, REVIEWER);
+    assert!(raised.status < 300, "{}", raised.json());
+    let fixed = json!({"disposition": "fixed", "resolutionRev": reviewed, "actor": "impl"});
+    let closed = server.write(&format!("findings/{CHANGE}_2_1/close"), &fixed, IMPLEMENTER);
+    assert!(closed.status < 300, "{}", closed.json());
+    let look = json!({
+        "scenarios": ["auth.sign-in.01"], "rev": reviewed, "reviewOutcome": "signed", "originalSpecRef": "brief",
+        "actor": "rev-two",
+    });
+    let looked = server.write("reviews/scenario", &look, As::agent("reviewer", "rev-two"));
+    assert!(looked.status < 300, "{}", looked.json());
+
+    let kept = moved.state();
+    let evidence = json!({
+        "scenario": "auth.sign-in.01", "rev": reviewed, "class": "test-run", "ref": "ci:5",
+    });
+    let refused = server.write(
+        "evidence/add",
+        &evidence,
+        As::agent("implementer", "rev-two"),
+    );
+    let error = refused.json()["error"].clone();
+    assert_eq!(error["code"], "EVIDENCE_DENIED", "{error}");
+    assert_eq!(error["reason"], "SELF_REVIEW", "{error}");
+    assert_eq!(moved.state(), kept);
+    let taken = server.write("evidence/add", &evidence, IMPLEMENTER);
+    assert!(taken.status < 300, "{}", taken.json());
+}
+
 #[test]
 fn server_front_02_the_run_form_holds_what_canon_prints_byte_for_byte() {
     let moved = moved();
@@ -1352,6 +1395,51 @@ fn server_front_07_an_upload_is_kept_by_its_hash_for_a_day() {
     assert!(!path.exists(), "an upload a day old is still there");
 }
 
+/// HTTP lets whatever stands between join the header lines of one name with a comma: both files still reach canon.
+#[test]
+fn files_named_in_one_header_line_are_each_found() {
+    let moved = moved();
+    let body = format!(
+        "case \"$1\" in works) ;; works-*) exit 0 ;; *) exec '{}' \"$@\" ;; esac\ncat > /dev/null\n\
+         case \"$CANON_REQUEST_FILES\" in *'\"draft.md\"'*'\"one,two.json\"'*|*'\"one,two.json\"'*'\"draft.md\"'*) ;; *) exit 9 ;; esac\n\
+         echo '{{\"ok\":true,\"data\":{{}}}}'",
+        canon_binary().display()
+    );
+    let canon = script(&moved, "works", &body);
+    let server = start(&moved, canon, Duration::from_secs(60));
+    let save = |files: &[(&str, &str)]| {
+        let input = json!({"file": "draft.md", "rows": "one,two.json"});
+        let route = "works/w1/save";
+        server.request(
+            "POST",
+            route,
+            &input,
+            IMPLEMENTER,
+            Form::Envelope,
+            Some("k"),
+            files,
+        )
+    };
+    for joined in [false, true] {
+        let (draft, _) = server.upload(b"# a draft\n");
+        let (rows, _) = server.upload(b"[]");
+        let both = format!("draft.md, {rows} one%2Ctwo.json");
+        let answered = if joined {
+            save(&[(&draft, &both)])
+        } else {
+            save(&[(&draft, "draft.md"), (&rows, "one%2Ctwo.json")])
+        };
+        assert_eq!(
+            answered.status,
+            200,
+            "joined: {joined}: {}",
+            answered.json()
+        );
+    }
+    let cut = save(&[("0", "draft.md,")]);
+    assert_eq!(cut.code(), (400, "INPUT_INVALID".to_string()));
+}
+
 #[test]
 fn a_file_sent_for_a_work_is_gone_when_the_call_ends_however_it_ends() {
     const TITLE: &str = "the-hidden-title";
@@ -1502,6 +1590,26 @@ fn server_front_08_no_call_reads_or_places_a_file_of_the_server() {
             answered.code(),
             (422, "INPUT_INVALID".to_string()),
             "{input}"
+        );
+    }
+    // the profile is a setting like canon.yaml, whatever the case of its letters
+    for name in ["canon.project.yaml", "Canon.Project.yaml"] {
+        let answered = server.request(
+            "POST",
+            "evidence/add",
+            &evidence(name),
+            IMPLEMENTER,
+            Form::Envelope,
+            Some("placed"),
+            &[(sha256.as_str(), name)],
+        );
+        assert_eq!(
+            (answered.code(), &answered.json()["error"]["message"]),
+            (
+                (422, "INPUT_INVALID".to_string()),
+                &json!("a file cannot be placed there")
+            ),
+            "{name}"
         );
     }
     assert_eq!(moved.state(), kept);
@@ -2883,6 +2991,9 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
         "workflows.retire",
         "a newer locked version of the workflow; .23 retires one",
     ),
+    ("items.defer", "the design section it is about; the tests of the works put one off"),
+    ("items.mark", "the design section it is about"),
+    ("items.replace", "the design sections it is about"),
     ("works.ask", "the work of its number; the tests of the works ask a person"),
     ("works.block", "the work of its number"),
     ("works.claim", "the work of its number; the tests of the works claim one"),
@@ -2951,6 +3062,10 @@ const WRITES: &[&str] = &[
     "changes.reopen",
     "changes.drop",
     "policy.approve",
+    "items.replace",
+    "items.defer",
+    "items.mark",
+    "directives.mark",
     "works.open",
     "works.describe",
     "works.claim",
@@ -2981,9 +3096,12 @@ fn story(work: &Path, _reviewed: &str) {
     fs::write(&settings, format!("{workflows}{config}")).expect("write canon.yaml");
     let delivery = "schema: workflow/1\nid: delivery\nversion: 1.0.0\ntitle: Delivery\nsteps:\n  - {id: build, title: Build, requires: [], evidence: {required: true, kind: command}, next: [design]}\n  - {id: design, title: Design, requires: [], skippable: true, evidence: {required: false, kind: path}, next: [ship]}\n  - {id: ship, title: Ship, evidence: {required: false, kind: path}, next: []}\n";
     let scale = "schema: scale/1\nversion: 1.0.0\nlevels:\n  - id: standard\n    title: Standard\n    criteria:\n      - {id: touches-users, text: Does the change touch what users see?, yes: true}\n      - {id: files, text: How many files change?, atLeast: 3}\n    steps: all\n";
+    // the milestone the schema example of `milestones get` names
+    let roadmap = r#"{"schemaVersion":2,"milestones":[{"id":"first-release","title":"First release","order":1,"links":{"release":{"tagPrefix":"v","version":"1.0.0"}}}]}"#;
     for (path, text) in [
         ("workflows/delivery/1.0.0.yaml", delivery),
         ("workflows-scale/1.0.0.yaml", scale),
+        ("spec/roadmap.json", roadmap),
     ] {
         let path = work.join(path);
         fs::create_dir_all(path.parent().expect("a folder")).expect("make the folder");
@@ -3756,4 +3874,169 @@ fn server_front_26_the_operator_sets_how_large_one_file_may_be() {
     assert_eq!(stopped.status.code(), Some(2));
     let said = String::from_utf8_lossy(&stopped.stdout).into_owned();
     assert!(said.contains("uploads.maxMib"), "{said}");
+}
+
+/// The answers of two writes that set out at the same moment.
+fn at_once(server: &Server, writes: [(&str, &Value, As); 2]) -> [Answered; 2] {
+    let start = std::sync::Barrier::new(2);
+    std::thread::scope(|scope| {
+        writes
+            .map(|(route, input, caller)| {
+                let start = &start;
+                scope.spawn(move || {
+                    start.wait();
+                    server.write(route, input, caller)
+                })
+            })
+            .map(|write| write.join().expect("the write"))
+    })
+}
+
+/// The records of `kind` the repository holds of the second change.
+fn records_of(moved: &Moved, kind: &str) -> Vec<Value> {
+    let folder = format!("kind={kind}/");
+    moved
+        .state()
+        .0
+        .iter()
+        .filter(|(name, _)| name.contains(&folder))
+        .flat_map(|(_, bytes)| serde_json::Deserializer::from_slice(bytes).into_iter::<Value>())
+        .map(|record| record.expect("a record"))
+        .filter(|record| record["change_id"] == SECOND)
+        .collect()
+}
+
+/// An agent passes on `sam`'s approval of the second change's brief, as said at `reference`.
+fn approval_of_second(digest: &str, note: &str, reference: &str) -> Value {
+    json!({"changes": [SECOND], "approver": "sam", "note": note, "relayedVia": "chat", "relayRef": reference,
+        "digest": [digest]})
+}
+
+#[test]
+fn remote_any_worktree_09_two_steps_of_one_change_at_once_are_both_kept_under_their_own_numbers() {
+    let moved = moved();
+    let server = serving(&moved);
+    let done = |step: &str, actor: &str| json!({"change": SECOND, "workflow": "smoke@1.0.0", "step": step, "actor": actor});
+    let (design, build) = (done("design", "plan"), done("build", "lead"));
+    let answers = at_once(
+        &server,
+        [
+            ("workflows/done", &design, PLANNER),
+            ("workflows/done", &build, LEAD),
+        ],
+    );
+    let mut answered: Vec<(u64, String)> = answers
+        .iter()
+        .zip(["design", "build"])
+        .map(|(answer, step)| {
+            assert_eq!(answer.status, 200, "{step}: {}", answer.json());
+            let seq = answer.json()["data"]["event"]["seq"].as_u64();
+            (seq.expect("a number"), step.to_string())
+        })
+        .collect();
+    answered.sort();
+    assert_eq!(
+        answered.iter().map(|(seq, _)| *seq).collect::<Vec<_>>(),
+        [1, 2]
+    );
+    let mut kept: Vec<(u64, String)> = records_of(&moved, "workflow_event")
+        .iter()
+        .map(|event| {
+            (
+                event["seq"].as_u64().expect("a number"),
+                event["step"].as_str().expect("a step").to_string(),
+            )
+        })
+        .collect();
+    kept.sort();
+    assert_eq!(kept, answered);
+}
+
+#[test]
+fn remote_any_worktree_14_two_approvals_at_once_leave_one_line_of_history() {
+    let moved = moved();
+    let server = serving(&moved);
+    assert!(records_of(&moved, "change_state").is_empty());
+    let digest = second_digest(&server);
+    let first = approval_of_second(&digest, "yes", "chat:4");
+    let second = approval_of_second(&digest, "go ahead", "chat:5");
+    let answers = at_once(
+        &server,
+        [
+            ("briefs/approve", &first, LEAD),
+            ("briefs/approve", &second, LEAD),
+        ],
+    );
+    for answer in &answers {
+        assert_eq!(answer.status, 200, "{}", answer.json());
+    }
+    let states = records_of(&moved, "change_state");
+    assert_eq!(states.len(), 2, "{states:?}");
+    let (starts, follows): (Vec<&Value>, Vec<&Value>) = states
+        .iter()
+        .partition(|state| state["supersedes"].is_null());
+    assert_eq!((starts.len(), follows.len()), (1, 1), "{states:?}");
+    assert!(starts[0]["digest"].is_string(), "{states:?}");
+    assert_eq!(follows[0]["supersedes"], starts[0]["digest"], "{states:?}");
+}
+
+#[test]
+fn remote_any_worktree_30_a_write_killed_before_it_is_kept_leaves_nothing_and_runs_once() {
+    let moved = moved();
+    let marks = moved.fixture.scratch("once");
+    let (killed, wrote) = (marks.join("killed"), marks.join("wrote"));
+    // canon is killed once, when it has written the approval and its own note of the key
+    let body = format!(
+        "if [ \"$1 $2\" = 'briefs approve' ] && [ ! -e '{killed}' ]; then : > '{killed}'; '{canon}' \"$@\" > '{wrote}'; kill -9 $$; fi\nexec '{canon}' \"$@\"",
+        killed = killed.display(),
+        wrote = wrote.display(),
+        canon = canon_binary().display(),
+    );
+    let server = start(
+        &moved,
+        script(&moved, "dies-once", &body),
+        Duration::from_secs(60),
+    );
+    let approval = approval_of_second(&second_digest(&server), "yes", "chat:4");
+    let send = || {
+        server.request(
+            "POST",
+            "briefs/approve",
+            &approval,
+            LEAD,
+            Form::Envelope,
+            Some("approval-1"),
+            &[],
+        )
+    };
+    // the lock files that are never in the history stay where a run made them
+    let held = || {
+        files(&moved.folder(), |path| {
+            !canon_server::store::is_left_out(path)
+        })
+    };
+    let before = (moved.state(), held());
+
+    let lost = send();
+    assert_eq!(lost.code(), (500, "INTERNAL".to_string()));
+    let said_it = fs::read_to_string(&wrote).expect("canon ran");
+    assert!(
+        said_it.contains("\"ok\":true"),
+        "canon had written: {said_it}"
+    );
+    assert_eq!(
+        (moved.state(), held()),
+        before,
+        "something of the write was kept"
+    );
+
+    let again = send();
+    assert_eq!(again.status, 200, "{}", again.json());
+    assert_eq!(records_of(&moved, "change_state").len(), 1);
+    let kept = moved.state();
+
+    let replayed = send();
+    assert_eq!(replayed.status, 200, "{}", replayed.json());
+    assert_eq!(said(&replayed.json()), said(&again.json()));
+    assert_eq!(moved.state(), kept, "a repeat recorded something");
 }

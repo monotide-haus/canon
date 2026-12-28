@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use canon_gate::staleness::Unresolvable;
 use canon_model::paths;
@@ -15,7 +15,7 @@ use crate::remote::client::answers_anywhere;
 /// Whether a canon server runs this call: it says so on every call, a person's and its own included. The token's name
 /// (`CANON_TOKEN_NAME`) does not: it says who writes, and only an agent has one.
 pub(crate) fn served() -> bool {
-    std::env::var_os("CANON_SERVED").is_some()
+    std::env::var_os(paths::SERVED_ENV).is_some()
 }
 
 /// Whether this call is a signed-on person's click on the server's web page: a server runs it and no token signed in.
@@ -86,35 +86,6 @@ pub(crate) fn may_cite(repo: &Path, file: &Path) -> bool {
             .any(|kept| file.starts_with(repo.join(kept)))
 }
 
-/// Whether `value`, a path relative to the folder `repo`, is refused as a place of a served run: outside the folder or in
-/// git's own, links followed as far as it exists. A link that leads to nothing is refused too.
-pub(crate) fn leads_out(repo: &Path, value: impl AsRef<Path>) -> bool {
-    let Ok(repo) = repo.canonicalize() else {
-        return true;
-    };
-    let mut at = repo.clone();
-    for part in value.as_ref().components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                at.pop();
-            }
-            Component::RootDir | Component::Prefix(_) => at = PathBuf::from(part.as_os_str()),
-            Component::Normal(name) => {
-                at.push(name);
-                if at.symlink_metadata().is_ok_and(|meta| meta.is_symlink()) {
-                    // a link that leads nowhere is refused
-                    let Ok(followed) = at.canonicalize() else {
-                        return true;
-                    };
-                    at = followed;
-                }
-            }
-        }
-    }
-    at.strip_prefix(&repo).map_or(true, paths::names_git_folder)
-}
-
 /// The settings of `canon.yaml`, the file's `text`, that name a place outside the repository's folder `repo` or in git's
 /// own, each said with its value. A file that does not parse is said too: its settings cannot be judged.
 pub(crate) fn settings_leading_out(repo: &Path, text: &str) -> Vec<String> {
@@ -124,7 +95,7 @@ pub(crate) fn settings_leading_out(repo: &Path, text: &str) -> Vec<String> {
     };
     paths::named_places(&settings)
         .into_iter()
-        .filter(|(_, value)| leads_out(repo, value))
+        .filter(|(_, value)| paths::leads_out(repo, value))
         .map(|(setting, value)| {
             format!("canon.yaml `{setting}: {value}` is not a place inside the repository")
         })
@@ -391,8 +362,8 @@ fn how_to_edit(path: &str) -> String {
         .extension()
         .and_then(|_| crate::texts::id_of(path).ok());
     match id {
-        Some(id) => format!("the text `{id}` (read it with `canon texts get {id}`, save it with `canon texts put {id} --content <text> --expected <sha256>`)"),
-        None => "the text (`canon texts list` names its id; read it with `canon texts get <id>`, save it with `canon texts put <id> --content <text> --expected <sha256>`)".to_string(),
+        Some(id) => format!("the text `{id}` (read it with `canon texts get {id}`, save it with `canon texts put {id} --content=<text> --expected <sha256>`)"),
+        None => "the text (`canon texts list` names its id; read it with `canon texts get <id>`, save it with `canon texts put <id> --content=<text> --expected <sha256>`)".to_string(),
     }
 }
 

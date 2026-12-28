@@ -190,9 +190,71 @@ fn damage(repo: &Path) {
 #[test]
 fn asking_about_one_change_opens_no_archived_record() {
     let dir = repo();
-    for args in [["briefs", "get", CHANGE], ["briefs", "check", CHANGE]] {
-        let (_, reads) = archive_reads(dir.path(), &args);
-        assert_eq!(reads, 0, "canon {args:?}");
+    let shown = canon(dir.path(), &["briefs", "get", CHANGE, "--body", "--json"]);
+    let shown: Value = serde_json::from_slice(&shown.stdout).unwrap();
+    let digest = format!("{CHANGE}={}", shown["data"]["digest"].as_str().unwrap());
+    let review = [
+        "reviews",
+        "brief",
+        CHANGE,
+        "--round",
+        "1",
+        "--verdict",
+        "revise",
+        "--digest",
+        &digest,
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+    ];
+    let raised = canon(
+        dir.path(),
+        &[
+            "findings",
+            "create",
+            "--change",
+            CHANGE,
+            "--round",
+            "1",
+            "--seq",
+            "9",
+            "--severity",
+            "note",
+            "--summary",
+            "a note",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+            "--promote",
+        ],
+    );
+    assert!(raised.status.success(), "{raised:?}");
+    let close = [
+        "findings",
+        "close",
+        "cart-save_1_9",
+        "--disposition",
+        "rejected",
+        "--role",
+        "reviewer",
+        "--reason",
+        "not so",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+    ];
+    // the brief is unwritten, so the check says so
+    for (args, exit) in [
+        (&["briefs", "get", CHANGE][..], ExitCode::SUCCESS),
+        (&["briefs", "check", CHANGE][..], ExitCode::from(1)),
+        (&review[..], ExitCode::SUCCESS),
+        (&close[..], ExitCode::SUCCESS),
+        (&["workflows", "status", CHANGE][..], ExitCode::SUCCESS),
+    ] {
+        assert_eq!(archive_reads(dir.path(), args), (exit, 0), "canon {args:?}");
     }
 }
 
@@ -953,7 +1015,7 @@ fn recording_one_record_reads_the_archived_evidence_once_and_its_own_reviews_and
     let dir = history();
     let r = dir.path();
     settle(r);
-    let held = archived(r).len();
+    let (held, own) = (archived(r).len(), versions(r, ONE));
     assert!([ONE, LONGER, VIEW].iter().all(|id| versions(r, id) > 0));
     assert_eq!(files(r, "archive", "finding", "").len(), 2);
     assert_eq!(files(r, "archive", "review", "").len(), 2);
@@ -977,8 +1039,9 @@ fn recording_one_record_reads_the_archived_evidence_once_and_its_own_reviews_and
         ],
     );
     assert_eq!(code, ExitCode::SUCCESS);
-    // The name of an evidence file says nothing of its records, so the archive's are searched for the scenario, in one pass.
-    assert_eq!(reads, held, "a test result of {ONE}");
+    // The name of an evidence file says nothing of its records, so each of the archive's is read once for the index; the
+    // scenario's own are then opened for their lines.
+    assert_eq!(reads, held + own, "a test result of {ONE}");
 
     let (code, reads) = record_reads(
         r,
@@ -1008,6 +1071,8 @@ fn recording_one_record_reads_the_archived_evidence_once_and_its_own_reviews_and
             "cart-save_1_1",
             "--disposition",
             "rejected",
+            "--role",
+            "reviewer",
             "--reason",
             "not a defect",
             "--actor",
@@ -1068,7 +1133,6 @@ fn a_test_result_under_an_unapproved_change_adopted_later_opens_no_other_subject
     archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_cart.view.10_"));
     archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_bill.pay.10_"));
     settle(r);
-    let subject = files(r, "archive", "evidence", "_scenario_cart.").len();
     assert_eq!(versions(r, "bill.pay.10"), 1);
     let (held, own) = (archived(r).len(), versions(r, ONE));
     let (code, reads) = record_reads(
@@ -1090,9 +1154,9 @@ fn a_test_result_under_an_unapproved_change_adopted_later_opens_no_other_subject
         ],
     );
     assert_eq!(code, ExitCode::SUCCESS);
-    // The archive's text is searched three times: for the brief's scenarios, for the brief that then holds the result, and for the
-    // highest number. What is opened after that is the subject's records, and the scenario's own once more; nothing of bill.pay.
-    assert_eq!(reads, 3 * held + subject + own);
+    // Each archived file is read once, for the index, which answers for the subject's other scenarios. The scenario's own are
+    // then opened twice: for the brief that holds the result, and for the highest number.
+    assert_eq!(reads, held + 2 * own);
 }
 
 /// `--review` asks which review carries an id; a review the ledger holds answers without the archive.
@@ -1138,6 +1202,7 @@ fn a_batch_written_at_once_reads_the_archive_once_a_pass() {
         };
         settle(r);
         let held = archived(r).len();
+        let own = versions(r, ONE) + versions(r, VIEW);
         assert!(versions(r, LONGER) > 0);
         let archive = r.join(".canon/archive/kind=evidence");
         let walks = |dir: &Path| scans_on_this_thread().get(dir).copied().unwrap_or(0);
@@ -1147,10 +1212,16 @@ fn a_batch_written_at_once_reads_the_archive_once_a_pass() {
         let (code, reads) = record_reads(r, args);
 
         assert_eq!(code, ExitCode::SUCCESS, "{command}");
-        // Never one per item: `gate promote` judges the whole batch before it writes, so it lists once for that and once to write.
-        let listings = if command == "add-all" { 1 } else { 2 };
-        assert_eq!(walks(&archive) - walked, listings, "{command}");
-        assert_eq!(reads, listings * held, "{command}");
+        // Never one per item: `gate promote` judges the whole batch before it writes, so it lists once for that and once to
+        // write; `add-all` lists once for the index and once for the history its numbers are taken beside.
+        assert_eq!(walks(&archive) - walked, 2, "{command}");
+        // `add-all` reads each file once for the index, and then those of the batch's scenarios.
+        let opened = if command == "add-all" {
+            held + own
+        } else {
+            2 * held
+        };
+        assert_eq!(reads, opened, "{command}");
         assert!(highest(r, "ledger", "cart.") > before, "{command}");
     }
 }
@@ -1175,6 +1246,7 @@ fn the_next_number_is_right_when_an_archived_record_alone_holds_the_highest() {
     archive_by_hand(r, files(r, "ledger", "evidence", "_scenario_cart.save."));
     settle(r);
     let held = archived(r).len();
+    let surface = files(r, "archive", "evidence", "_scenario_cart.save.").len();
     let (code, reads) = record_reads(
         r,
         &[
@@ -1195,7 +1267,11 @@ fn the_next_number_is_right_when_an_archived_record_alone_holds_the_highest() {
     );
     assert_eq!(code, ExitCode::SUCCESS);
     assert_eq!(highest(r, "ledger", "cart.save.10_"), sibling + 1);
-    assert_eq!(reads, held, "the archive in one pass");
+    assert_eq!(
+        reads,
+        held + surface,
+        "each file once for the index, then the surface's"
+    );
 }
 
 #[test]
@@ -1282,6 +1358,8 @@ fn a_damaged_record_of_another_scenario_or_finding_stops_no_write_and_the_gate_r
             "cart-save_1_1",
             "--disposition",
             "rejected",
+            "--role",
+            "reviewer",
             "--reason",
             "not a defect",
             "--actor",

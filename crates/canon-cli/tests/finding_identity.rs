@@ -98,7 +98,7 @@ fn state(repo: &Path) -> Vec<(PathBuf, Vec<u8>)> {
         for p in entries {
             if p.is_dir() {
                 walk(&p, out);
-            } else {
+            } else if !records::is_derived_index(&p) {
                 out.push((p.clone(), std::fs::read(&p).unwrap()));
             }
         }

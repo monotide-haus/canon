@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T03:49:35.955787601Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-import-vocabulary",
+  "code_tree": "f5a97ae4de8ec695362998d756a5963ec56f1a42",
+  "digest": "sha256:705ed3157553002a88cf1ad58706e0e5dedd9deb6cf31b76ec4384fded89102b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| \"In a pull request, delete `.canon/` from the product repository and replace its `canon.yaml`\" (`docs/remote/connect.md`, 2) | F1. 같은 pull request에서 `canon.project.yaml`도 지운다 | 더한다. 남겨 두면 아무도 읽지 않는 사본이 된다 |",
+    "prefix": "t) | F1. `export`가 돌려준다 | 맞춘다 |\n",
+    "suffix": "\n| \"`texts.put` saves a brief, a"
+  },
+  "file_ref": ".canon/changes/canon-0-68-import-vocabulary/brief.md:17",
+  "kind": "finding",
+  "review_id": "01MATSVMGJHFQ7GW7F43J2PWBA",
+  "reviewed_sha": "685c543080fa542a969ed2f20984625ddfec7180",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "45, 54, 55, 56: These lines do not newly delete or end a person's data or credential: a refused import creates nothing, a refused save restores the text that was there, line 55 reads the file from git after it left the product, and line 56 moves the server's copy aside, which keeps it. Line 17 does add one deletion, of canon.project.yaml in a pull request of the product repository; it is named, git history keeps the file and the server holds a copy that export gives back, so it is not irreversible.",
+  "worktree_dirty": false
+}

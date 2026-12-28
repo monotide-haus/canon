@@ -65,6 +65,13 @@
 //! override is listed as a warning ([`crate::brief::override_lines`]).
 //! Every other step is the agent's.
 //!
+//! # The move to shipped is named only when it would be made (0.68)
+//! A `verifying` subject no gap rule has a step for is asked what `canon
+//! subjects move <id> --to shipped` would refuse it on
+//! ([`crate::subject::ship_refusals`], the move's own checks): the first
+//! reason and its command are the step, the rest a count. A subject with
+//! another step pays for none of it.
+//!
 //! # A shipped subject whose gate went red (0.18 D3)
 //! Evidence, specs and reviews keep moving after a subject ships. A
 //! `shipped` subject that the `verifying → shipped` guard would now
@@ -107,10 +114,10 @@ use std::path::{Path, PathBuf};
 
 use canon_gate::audit;
 use canon_gate::policy::subject_status_name;
+use canon_gate::remedy::{brief_review_step, is_reverify, look_step};
 use canon_gate::review_gate::active_require_review;
-use canon_gate::review_gate::{
-    brief_review_step, open_blockers, review_gap, BriefStep, ReviewGapKind,
-};
+use canon_gate::review_gate::{open_blockers, review_gap, BriefStep, Look, ReviewGapKind};
+use canon_gate::review_round_cap::{plan_review_ids, stage_of};
 use canon_gate::spec_coverage::{
     case_gaps, latest_scenarios, latest_subjects, subject_change_ids, subject_scenarios,
 };
@@ -119,8 +126,8 @@ use canon_gate::{
     PolicyResolution, RequireReview, SpecCoverage,
 };
 use canon_model::{
-    AuditResult, ChangeId, EvidenceVerdict, Finding, ProjectId, RecordKind, Scenario, Subject,
-    SubjectStatus,
+    AuditResult, ChangeId, EvidenceVerdict, Finding, FindingStage, ProjectId, RecordKind, Scenario,
+    ScenarioId, Subject, SubjectStatus,
 };
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
@@ -394,6 +401,9 @@ pub struct SubjectSummary {
     /// The blockers closed `fixed` that wait for a brief review (0.61.4): the next step's input, not part of the report.
     #[serde(skip)]
     pub brief_waits: Vec<crate::reverify::BriefWait>,
+    /// The blockers closed `fixed` whose fix nobody else looked at yet (0.68): the next step's input, not part of the report.
+    #[serde(skip)]
+    pub look_waits: Vec<crate::reverify::LookWait>,
     /// How many of the subject's counted `@proof:live` scenarios still wait for live evidence (0.56): their newest declared evidence is
     /// not `live` with an environment, or they have none yet. Read whatever the policy says. Omitted when none waits.
     #[serde(skip_serializing_if = "is_zero")]
@@ -931,7 +941,7 @@ pub fn split_by_role(steps: Vec<NextStep>, role: Role) -> (Vec<NextStep>, BTreeM
 /// refreshed a stale scenario index (a writer that reports does, first);
 /// `canon status` itself reads it in memory, as [`resolve_for_next`] does.
 pub fn resolve(repo: &Path) -> StatusReport {
-    resolve_with(repo, false, false, None)
+    resolve_with(repo, false, false, None, None)
 }
 
 /// The report behind the `next:` of a write that touched `scope` ([`crate::next`]). The write may have changed `.feature`
@@ -940,14 +950,38 @@ pub fn resolve(repo: &Path) -> StatusReport {
 /// subjects the write joins to are summarised, and what only a status prints (warnings, audits, roadmap) is not worked out:
 /// [`crate::next::scoped`] keeps the same steps of this report as of one that summarises every subject.
 pub fn resolve_for_next(repo: &Path, scope: &Scope) -> StatusReport {
-    resolve_with(repo, true, false, Some(scope))
+    // one that cannot be picked is answered from every record
+    let ledger = || GateCtx::from_repo(repo).ledger_root;
+    let picked = match scope {
+        Scope::ChangeAlone(change) => ChangeId::parse(change)
+            .ok()
+            .and_then(|change| crate::record_scope::Scope::of_subjects(repo, &ledger(), &change)),
+        Scope::Scenarios(ids) => ids
+            .iter()
+            .map(ScenarioId::parse)
+            .collect::<Result<Vec<_>, _>>()
+            .ok()
+            .and_then(|ids| crate::record_scope::Scope::of_scenarios(repo, &ledger(), &ids)),
+        _ => None,
+    };
+    let narrowed = picked.is_some() && matches!(scope, Scope::Scenarios(_));
+    let report = resolve_with(repo, true, false, Some(scope), picked);
+    // No scenario asked about has an owner: the steps of every subject are kept, and those take every record.
+    if narrowed
+        && scope
+            .subjects(&report.change_subjects, &report.scenario_owner)
+            .is_none()
+    {
+        return resolve_with(repo, true, false, Some(scope), None);
+    }
+    report
 }
 
 /// The report of `canon status` itself: it also checks the references of findings, evidence and subjects against the
 /// committed sources ([`crate::references`]) and counts the plugin overlays that do not read, which the commands that only
 /// need the next steps do not pay for: neither names a step.
 fn resolve_for_status(repo: &Path) -> StatusReport {
-    resolve_with(repo, true, true, None)
+    resolve_with(repo, true, true, None, None)
 }
 
 fn resolve_with(
@@ -955,6 +989,8 @@ fn resolve_with(
     pending_index: bool,
     whole: bool,
     next_of: Option<&Scope>,
+    // the records the steps of `next_of` turn on, when they were picked: the scenario index is then current
+    picked: Option<crate::record_scope::Scope>,
 ) -> StatusReport {
     // The report reads the repository and writes nothing.
     let _one_answer = crate::one_answer::hold();
@@ -980,8 +1016,16 @@ fn resolve_with(
         });
     }
 
-    let loaded = GateContext::load(GateCtx::from_repo(repo), &registry, Utc::now())
-        .map_err(|e| e.to_string());
+    let loaded = match &picked {
+        Some(picked) => GateContext::load_over(
+            GateCtx::from_repo(repo),
+            picked.records.clone(),
+            &registry,
+            Utc::now(),
+        ),
+        None => GateContext::load(GateCtx::from_repo(repo), &registry, Utc::now()),
+    }
+    .map_err(|e| e.to_string());
     let mut ctx = match loaded {
         Ok(ctx) => ctx,
         Err(e) => {
@@ -1011,7 +1055,7 @@ fn resolve_with(
         }
     };
 
-    if pending_index {
+    if pending_index && picked.is_none() {
         crate::inventory::overlay_stale_index(&mut ctx);
     } else {
         crate::set_aside::attach(&mut ctx);
@@ -1048,7 +1092,14 @@ fn resolve_with(
         code_tree,
         flow_changes: &flow_changes,
         workflows: crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
-        flow_scenarios: crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
+        flow_scenarios: match picked.as_ref().and_then(|picked| picked.features.as_ref()) {
+            Some(features) => crate::brief_check::FlowScenarios::made(
+                repo,
+                &ctx.scenario_states,
+                crate::record_scope::flows(repo, &ctx.scenario_states, features),
+            ),
+            None => crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
+        },
         junit_evidence: junit_index(&ctx),
         junit_totals: std::cell::RefCell::new(BTreeMap::new()),
         unreadable: std::cell::RefCell::new(BTreeSet::new()),
@@ -1057,6 +1108,21 @@ fn resolve_with(
         code_warnings(repo, &ctx, &derived.code_tree, &mut warnings);
     }
     let scenarios = latest_scenarios(&ctx);
+    // the numbers in use: of picked records only those of the joined subjects are held, so every scenario on record
+    let taken: Vec<(&ProjectId, &ScenarioId)> = match picked
+        .as_ref()
+        .and_then(|picked| picked.on_record.as_deref())
+    {
+        Some(on_record) => on_record
+            .iter()
+            .filter(|s| !s.closed && !ctx.set_aside.is_set_aside(&s.project, &s.scenario))
+            .map(|s| (&s.project, &s.scenario))
+            .collect(),
+        None => scenarios
+            .iter()
+            .map(|s| (&s.project_id, &s.scenario_id))
+            .collect(),
+    };
     let scenario_owner: BTreeMap<String, String> = scenarios
         .iter()
         .filter_map(|s| {
@@ -1126,7 +1192,11 @@ fn resolve_with(
     // every count below would describe specs the files no longer say, so
     // the step that unblocks it is the only step. A root still on the
     // pre-0.17 layout is never read: `canon migrate` moves it (0.17 D1).
-    let unrefreshable = crate::inventory::unrefreshable_roots(repo, ctx.records());
+    let unrefreshable = if picked.is_some() {
+        Vec::new()
+    } else {
+        crate::inventory::unrefreshable_roots(repo, ctx.records())
+    };
     if !unrefreshable.is_empty() {
         let quote = |roots: &[&crate::inventory::UnrefreshableRoot]| {
             roots
@@ -1239,7 +1309,8 @@ fn resolve_with(
         Ok(canon_model::files::canon_yaml::PromoteMode::Auto)
     );
     let mut owners: Vec<(std::ops::Range<usize>, String)> = Vec::new();
-    if scenarios.is_empty() && !subjects.is_empty() && corpus_has_scenarios() {
+    // picked records hold no scenario of other subjects, and a current index none only where the files hold none
+    if picked.is_none() && scenarios.is_empty() && !subjects.is_empty() && corpus_has_scenarios() {
         warnings.push(Warning::new(
             "LEDGER_NO_SCENARIOS",
             "the ledger holds no scenario records, so every subject reads as owning none",
@@ -1275,11 +1346,18 @@ fn resolve_with(
             ctx: &ctx,
             joins: &joins,
             all: &scenarios,
+            taken: &taken,
             roots: &roots,
             policy_never_approved: matches!(
                 crate::policy_approval::approval_state(repo),
                 crate::policy_approval::ApprovalState::Unapproved
             ),
+            ship: crate::subject::ShipReads {
+                code_tree: &derived.code_tree,
+                flow_changes: derived.flow_changes,
+                workflows: &derived.workflows,
+                flow_scenarios: &derived.flow_scenarios,
+            },
         };
         for (subject, summary) in by_priority {
             let start = next.len();
@@ -1774,22 +1852,30 @@ fn summarize(
     });
     let stale_reviews = gap_count(ReviewGapKind::Stale);
     let red = gate_red(repo, ctx, derived, subject);
-    let mut brief_waits = if matches!(
+    let (mut brief_waits, mut look_waits) = if matches!(
         subject.status,
         SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
     ) {
-        crate::reverify::brief_waits(ctx, subject)
+        (
+            crate::reverify::brief_waits(ctx, subject),
+            crate::reverify::look_waits(ctx, subject),
+        )
     } else {
-        Vec::new()
+        (Vec::new(), Vec::new())
     };
     // A shipped subject's gate reports what its policy scope covers and its waiver does not.
     if subject.status == SubjectStatus::Shipped {
-        brief_waits.retain(|wait| {
+        let reported = |finding: &str, step: fn(&canon_gate::Violation) -> Option<&str>| {
             red.iter()
-                .any(|v| brief_review_step(v).is_some() && v.subject == wait.finding)
-        });
+                .any(|v| step(v).is_some() && v.subject == finding)
+        };
+        brief_waits.retain(|wait| reported(&wait.finding, brief_review_step));
+        look_waits.retain(|wait| reported(&wait.finding, look_step));
     }
-    let reopens = red.iter().any(|v| brief_review_step(v).is_none());
+    // A review alone clears these two; anything else needs the subject open.
+    let reopens = red
+        .iter()
+        .any(|v| brief_review_step(v).is_none() && (look_step(v).is_none() || is_reverify(v)));
 
     // The subject answers for its tagged, approved and chore changes (0.31);
     // a pending draft is shown, never judged.
@@ -1871,6 +1957,7 @@ fn summarize(
         red: red_phrases(red),
         reopens,
         brief_waits,
+        look_waits,
         live_proof_waiting: canon_gate::proof::live_waiting(ctx, &subject.subject_id).len(),
         flow,
         reverify: if matches!(
@@ -2084,12 +2171,12 @@ pub(crate) fn reopen_command(id: &str) -> String {
     format!("canon subjects move {id} --to verifying --reason \"<why it reopens>\" --actor <unit> --session <session>")
 }
 
-/// The next scenario number free on `surface` within spec root `project`.
-fn next_number(scenarios: &[&Scenario], project: &str, surface: &str) -> String {
-    let max = scenarios
+/// The next scenario number free on `surface` within spec root `project`, beside the `(project, id)` in `taken`.
+fn next_number(taken: &[(&ProjectId, &ScenarioId)], project: &str, surface: &str) -> String {
+    let max = taken
         .iter()
-        .filter(|s| s.project_id.as_str() == project)
-        .filter_map(|s| s.scenario_id.as_str().rsplit_once('.'))
+        .filter(|(of, _)| of.as_str() == project)
+        .filter_map(|(_, id)| id.as_str().rsplit_once('.'))
         .filter(|(prefix, _)| *prefix == surface)
         .filter_map(|(_, n)| n.parse::<u32>().ok())
         .max()
@@ -2116,6 +2203,7 @@ fn project_flag(roots: &[ProjectId], project: Option<&str>) -> String {
 fn flow_step(
     id: &str,
     all: &[&Scenario],
+    taken: &[(&ProjectId, &ScenarioId)],
     roots: &[ProjectId],
     summary: &SubjectSummary,
     hint: Option<(String, String)>,
@@ -2143,7 +2231,7 @@ fn flow_step(
         })
         .or(hint);
     let (suggested, project) = match located {
-        Some((project, surface)) => (next_number(all, &project, &surface), Some(project)),
+        Some((project, surface)) => (next_number(taken, &project, &surface), Some(project)),
         None => ("<area>.<surface>.01".to_string(), None),
     };
     Some(NextStep {
@@ -2253,15 +2341,70 @@ fn brief_review_steps(id: &str, summary: &SubjectSummary) -> Vec<NextStep> {
         .collect()
 }
 
+/// Who fixes the open `blockers`, each with the first one that waits for them (0.68, #442): the planner one of a brief review, the
+/// implementer any other. Whoever fixes a blocker closes it `fixed`; the reviewer's part is the look that comes after.
+fn blocker_fixers<'a>(ctx: &GateContext, blockers: &[&'a Finding]) -> Vec<(Role, &'a Finding)> {
+    let unstaged = blockers
+        .iter()
+        .any(|finding| finding.stage.is_none() && finding.review_id.is_some());
+    let plan_ids = if unstaged {
+        plan_review_ids(canon_gate::history::review_history(ctx))
+    } else {
+        BTreeSet::new()
+    };
+    let mut fixers: Vec<(Role, &Finding)> = Vec::new();
+    for &finding in blockers {
+        let role = match stage_of(finding, &plan_ids) {
+            FindingStage::Plan => Role::Planner,
+            FindingStage::Code => Role::Implementer,
+        };
+        if fixers.iter().all(|(known, _)| *known != role) {
+            fixers.push((role, finding));
+        }
+    }
+    fixers
+}
+
+/// The review that is the look at the fix of a blocker closed `fixed` (0.68), one step per command: one review settles every blocker
+/// that asks about its scenario.
+fn look_steps(id: &str, summary: &SubjectSummary) -> Vec<NextStep> {
+    let mut groups: Vec<(&Look, Vec<&str>)> = Vec::new();
+    for wait in &summary.look_waits {
+        match groups
+            .iter_mut()
+            .find(|(look, _)| look.command == wait.look.command)
+        {
+            Some((_, findings)) => findings.push(wait.finding.as_str()),
+            None => groups.push((&wait.look, vec![wait.finding.as_str()])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(look, findings)| NextStep {
+            actor: StepActor::Agent,
+            role: Some(Role::Reviewer),
+            command: look.command.clone(),
+            why: format!(
+                "{id}: blocker finding(s) {} closed `fixed` wait for one look at the fix: {}",
+                findings.join(", "),
+                look.text
+            ),
+        })
+        .collect()
+}
+
 /// What every subject's `next:` rules ([`subject_steps`]) read alike.
 #[derive(Clone, Copy)]
-struct StepInputs<'a> {
+struct StepInputs<'a, 'r> {
     ctx: &'a GateContext,
     joins: &'a Joins<'a>,
     all: &'a [&'a Scenario],
+    taken: &'a [(&'a ProjectId, &'a ScenarioId)],
     roots: &'a [ProjectId],
     /// One answer approves a brief and the policy only while the policy was never approved.
     policy_never_approved: bool,
+    /// What the checks of the move to shipped read, asked only of a subject that move is the next step of.
+    ship: crate::subject::ShipReads<'a, 'r>,
 }
 
 /// The per-subject `next:` rules (module doc), each producing at most one
@@ -2270,7 +2413,7 @@ struct StepInputs<'a> {
 /// `may_advance` (no blocking policy gap). `promote_manual` is whether
 /// `canon.yaml` keeps writes staged for `canon gate promote`.
 fn subject_steps(
-    inputs: &StepInputs<'_>,
+    inputs: &StepInputs<'_, '_>,
     may_advance: bool,
     promote_manual: bool,
     subject: &Subject,
@@ -2281,8 +2424,10 @@ fn subject_steps(
         ctx,
         joins,
         all,
+        taken,
         roots,
         policy_never_approved,
+        ship,
     } = *inputs;
     let id = subject.subject_id.as_str();
     let status = subject.status;
@@ -2459,7 +2604,7 @@ fn subject_steps(
     }
 
     if summary.scenarios + summary.excluded == 0 {
-        if let Some(step) = flow_step(id, all, roots, summary, None) {
+        if let Some(step) = flow_step(id, all, taken, roots, summary, None) {
             next.push(step);
             return;
         }
@@ -2503,7 +2648,7 @@ fn subject_steps(
                     .map(|(surface, _)| (s.project_id.as_str().to_string(), surface.to_string()))
             })
         });
-    if let Some(step) = flow_step(id, all, roots, summary, hint) {
+    if let Some(step) = flow_step(id, all, taken, roots, summary, hint) {
         next.push(step);
     } else if let Some(gap) = summary.missing_cases.first() {
         next.push(NextStep {
@@ -2511,7 +2656,7 @@ fn subject_steps(
             role: Some(Role::Implementer),
             command: format!(
                 "canon scenarios create --id {} --title \"<what happens on this path>\" --subject {id} --case {} --actor <unit> --session <session>{}",
-                next_number(all, &gap.project_id, &gap.surface),
+                next_number(taken, &gap.project_id, &gap.surface),
                 gap.case,
                 project_flag(roots, Some(&gap.project_id))
             ),
@@ -2535,6 +2680,24 @@ fn subject_steps(
                     summary.scenarios,
                     if promote_manual { ", then `canon gate promote` (`write.promote: manual`)" } else { "" }
                 ),
+            });
+        }
+        // The evidence gate check calls stale because the steps changed (0.68).
+        let other: Vec<&Scenario> = counted
+            .iter()
+            .copied()
+            .filter(|s| canon_gate::freshness::evidence_of_other_steps(ctx, s).is_some())
+            .collect();
+        if let Some(first) = other.first() {
+            next.push(NextStep {
+                actor: StepActor::Agent,
+                role: Some(Role::Implementer),
+                command: format!(
+                    "canon evidence add --scenario {} --project {} --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\"",
+                    first.scenario_id.as_str(),
+                    first.project_id.as_str()
+                ),
+                why: format!("{id}: {} scenario(s) have other steps than their newest evidence is of (first: {}); test the steps they have now and record that", other.len(), first.scenario_id.as_str()),
             });
         }
         // A fixed blocker or an approved chore asks for the whole suite
@@ -2566,10 +2729,12 @@ fn subject_steps(
         }
     }
 
-    if let Some(blocker) = joins.blockers_of(&subject_change_ids(ctx, subject)).first() {
+    for (role, blocker) in
+        blocker_fixers(ctx, &joins.blockers_of(&subject_change_ids(ctx, subject)))
+    {
         next.push(NextStep {
             actor: StepActor::Agent,
-            role: Some(Role::Reviewer),
+            role: Some(role),
             command: format!(
                 "canon findings close {}_{}_{} --disposition fixed --actor <unit> --session <session>",
                 blocker.change_id.as_str(),
@@ -2592,6 +2757,8 @@ fn subject_steps(
         });
     }
 
+    // One review is the look at a fix and the scenario's own: named once.
+    let looks = look_steps(id, summary);
     if summary.review_due {
         let distinct_actor = review_rule(ctx).is_some_and(|rr| rr.distinct_actor);
         if let Some(first) = counted
@@ -2613,6 +2780,14 @@ fn subject_steps(
                     review_breakdown(summary)
                 ),
             });
+        }
+    }
+    for look in looks {
+        if !next[before..]
+            .iter()
+            .any(|step| step.command == look.command)
+        {
+            next.push(look);
         }
     }
 
@@ -2657,36 +2832,57 @@ fn subject_steps(
     if next.len() > before || !summary.brief_waits.is_empty() || !may_advance {
         return;
     }
-    // A review round past the policy's cap with no escalation refuses the ship and no override waives it (0.61): name the
-    // escalation instead of a move the guard refuses.
+    // The move to shipped is named only when it would be made (0.68, #441): its own checks run here, and the first thing one of them
+    // finds is the step instead.
     if status == SubjectStatus::Verifying {
-        if let Some(first) = canon_gate::ledger::unread_evidence(ctx).next() {
-            next.push(NextStep {
-                actor: StepActor::Agent,
-                role: Some(Role::Orchestrator),
-                command: "canon gate check".to_string(),
-                why: format!(
-                    "{id}: evidence of the ledger does not read (first: {}): `canon subjects move {id} --to shipped` refuses while it does not, and no override waives that",
-                    first.subject
+        if let Some((closed, detail)) = crate::policy_approval::closed_failure(&ctx.ctx.repo) {
+            // A file that does not read may still hold an approval, so its cause says what to do.
+            let command = match closed {
+                crate::policy_approval::Closed::Changed => {
+                    "canon policy approve --approver <human> --note \"<words>\"".to_string()
+                }
+                crate::policy_approval::Closed::Unreadable => crate::policy_approval::closed_hint(
+                    &ctx.ctx.repo,
+                    closed,
+                    &format!("canon subjects move {id} --to shipped"),
                 ),
+            };
+            next.push(NextStep {
+                actor: StepActor::Human,
+                role: None,
+                command,
+                why: format!("{id}: `canon subjects move {id} --to shipped` refuses now: {detail}"),
             });
             return;
         }
-        let capped = crate::round_cap::ship_violations(
-            &ctx.ctx.repo,
-            ctx,
-            &subject_change_ids(ctx, subject),
-        );
-        if let Some(first) = capped.first() {
-            next.push(NextStep {
-                actor: StepActor::Agent,
-                role: Some(Role::Orchestrator),
-                command: "canon gate check".to_string(),
-                why: format!(
-                    "{id}: {} review-round-cap violation(s) (first: {}): `canon subjects move {id} --to shipped` refuses them and no override waives them; escalate the open P0/P1 findings to the human, then record the next round of that stage with `--escalation <ref>` ({})",
-                    capped.len(),
+        let refusals = crate::subject::ship_refusals(&ctx.ctx.repo, ctx, &ship, subject);
+        if let Some(first) = refusals.first() {
+            let more = match refusals.len() - 1 {
+                0 => String::new(),
+                more => format!(" (and {more} more)"),
+            };
+            // A round is past the cap, or a record its count needs does not read, which the gate tells with the digests.
+            let reason = if first.class == canon_gate::FailureClass::ReviewRoundCap {
+                format!(
+                    "{} {}: no override waives it; restore a record that does not read, else escalate the open P0/P1 findings to the human and record the next round of that stage with `--escalation <ref>` ({})",
+                    first.class.as_str(),
                     first.subject,
                     crate::round_cap::ESCALATION_SHAPES
+                )
+            } else {
+                first.line()
+            };
+            next.push(NextStep {
+                actor: StepActor::Agent,
+                role: Some(
+                    first
+                        .role()
+                        .and_then(Role::parse)
+                        .unwrap_or(Role::Orchestrator),
+                ),
+                command: first.command().unwrap_or("canon gate check").to_string(),
+                why: format!(
+                    "{id}: `canon subjects move {id} --to shipped` refuses now: {reason}{more}"
                 ),
             });
             return;

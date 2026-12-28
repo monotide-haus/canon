@@ -71,6 +71,47 @@ steps:
 
 The job may read, add evidence and ask for the gate, for its own repository only. canon does not renew the token: when a later step answers `AUTHENTICATION_REQUIRED`, sign in again.
 
+## Pods {#pods}
+
+A pod that can reach the server needs no stored token. Its platform gives it a short-lived identity token, and the server takes it for the pods of the namespaces that `workloadIssuers` in the [settings](settings.md) lists. On Kubernetes:
+
+```yaml
+workloadIssuers:
+  - issuer: https://kubernetes.default.svc.cluster.local
+    jwksUrl: https://kubernetes.default.svc/openid/v1/jwks
+    tokenFile: /etc/canon/platform/token
+    caFile: /etc/canon/platform/ca.crt
+    allow:
+      - {namespace: sandboxes, repositories: [acme/widget]}
+```
+
+The issuer is your cluster's own: `kubectl get --raw /.well-known/openid-configuration` names it. The chart mounts the server's token and the cluster's CA under `/etc/canon/platform/` when the settings name a file there.
+
+Give the pod a token whose audience is the server's `url`, and name the file to canon:
+
+```yaml
+spec:
+  containers:
+    - name: agent
+      env:
+        - {name: CANON_SERVER, value: https://canon.example.com}
+        - {name: CANON_TOKEN_FILE, value: /var/run/canon/token}
+      volumeMounts:
+        - {name: canon-token, mountPath: /var/run/canon, readOnly: true}
+  volumes:
+    - name: canon-token
+      projected:
+        sources:
+          - serviceAccountToken: {path: token, audience: https://canon.example.com, expirationSeconds: 3600}
+```
+
+- `CANON_TOKEN_FILE` is an absolute path. canon reads the file for each request, so a renewed token is used at once. It sends the token only over `https` (or to its own machine), and only when the token's audience is that server. With the variable set, no kept token is used.
+- A pod may do what an agent token of those repositories may, except `canon purge --kind run`, which is refused with `ACTOR_DENIED`: run records do not come back. It approves nothing in its own right.
+- The records name it `pod:<namespace>/<pod>`.
+- The token is of the pod, not of the session: the sessions of one pod share the name, so a false session is traced to the pod and no further. An actor or a session still cannot review its own work.
+- Whoever can create a pod in a listed namespace, run a command in one, or ask for a token bound to one, gets in with these rights.
+- One token cannot be revoked; it ends by itself. To shut a namespace out, take it from `allow` and restart the server.
+
 ## People
 
 People open `https://canon.example.com/web/` behind your single sign-on. Everyone who gets through it can read. Only the people in the approvers file can approve, and the approval stands in the name listed there. A click on the web approves the brief alone: a policy that is new or changed stays unapproved until someone runs `canon policy approve --approver <name>`. After you change the file, restart the server.
@@ -80,3 +121,7 @@ To find a person's `sub`, look them up in your sign-on's user list.
 ## Versions
 
 A client and a server of the same surface work together even when their versions differ; canon then prints one line, such as `canon 0.63.1, server 0.63.0`. A client before 0.63 and a server before 0.63 speak another surface, and canon refuses with `REMOTE_SERVER_UNSUPPORTED`.
+
+## A relay in front of the server
+
+A relay that lets some calls through and refuses others answers a refusal like the server does: an HTTP status of 400 or more, the header `Canon-Surface` of the server, and `{"error": {"code": "…", "message": "…", "hint": "…"}}`. canon ends with `REMOTE_CALL_DENIED`, prints the code and the message, and shows the hint as it is. A code that the server uses itself keeps its meaning.

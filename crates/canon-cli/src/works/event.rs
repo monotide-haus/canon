@@ -31,6 +31,8 @@ pub struct Stop<'w> {
     pub reference: Option<&'w str>,
     pub note: Option<&'w str>,
     pub until: Option<DateTime<Utc>>,
+    /// When it was asked or began; `None` for one of another tool that said no time.
+    pub at: Option<DateTime<Utc>>,
 }
 
 fn end_of(event: &WorkEvent) -> Option<End<'_>> {
@@ -70,6 +72,7 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
             reference: question.reference.as_deref(),
             note: question.note.as_deref(),
             until: None,
+            at: Some(event.envelope.at),
         }],
         WorkContent::Wait(stop) | WorkContent::Block(stop) => vec![Stop {
             id,
@@ -78,6 +81,7 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
             reference: stop.reference.as_deref(),
             note: stop.note.as_deref(),
             until: stop.until,
+            at: Some(event.envelope.at),
         }],
         WorkContent::Import(import) => {
             let asks = import.asks.iter().map(|ask| Stop {
@@ -87,6 +91,7 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
                 reference: ask.question.reference.as_deref(),
                 note: ask.question.note.as_deref(),
                 until: None,
+                at: ask.at,
             });
             let waits = import.waits.iter().map(|wait| Stop {
                 id: wait.id,
@@ -95,6 +100,8 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
                 reference: wait.stop.reference.as_deref(),
                 note: wait.stop.note.as_deref(),
                 until: wait.stop.until,
+                // the file of another tool says no time of a wait
+                at: None,
             });
             asks.chain(waits).collect()
         }
@@ -203,12 +210,35 @@ impl Work {
         self.opening().is_none() && self.import().is_some()
     }
 
-    /// The numbers of the directives the work answers.
-    pub fn directives(&self) -> &[String] {
-        match self.opening() {
+    /// The numbers of the directives the work answers. A record of canon 0.65 can have the prefix `directive:` before one.
+    pub fn directives(&self) -> impl Iterator<Item = &str> {
+        let recorded: &[String] = match self.opening() {
             Some((_, opening)) => &opening.directives,
             None => self.import().map_or(&[], |import| &import.directives),
-        }
+        };
+        recorded
+            .iter()
+            .map(|number| crate::directives::bare(number))
+    }
+
+    /// When something was last said of the work. Of what another tool knew, when it ended there, else the latest of when it was
+    /// opened, when its brief was written and when its questions were asked: that it was brought in moved nothing.
+    pub fn moved_at(&self) -> Option<DateTime<Utc>> {
+        let moved = self.events.iter().map(|event| match &event.content {
+            WorkContent::Import(import) => import.ended.as_ref().map_or_else(
+                || {
+                    let brief = import.brief.as_ref().map(|brief| brief.at);
+                    let asked = import.asks.iter().filter_map(|ask| ask.at);
+                    brief
+                        .into_iter()
+                        .chain(asked)
+                        .fold(import.opened_at, Ord::max)
+                },
+                |ended| ended.at,
+            ),
+            _ => event.envelope.at,
+        });
+        moved.max()
     }
 
     /// [`without_search`] of the opening. A description of a brought-in work is asked for no search, so it has none to miss.

@@ -1,17 +1,40 @@
 {
   "schemaVersion": 2,
+  "stages": [
+    {
+      "id": "proof",
+      "title": "끝난 일을 증거로 말한다"
+    },
+    {
+      "id": "server",
+      "title": "기록을 서버에 모은다"
+    },
+    {
+      "id": "works",
+      "title": "계획부터 인계까지 하나로 잇는다"
+    }
+  ],
   "milestones": [
     {
-      "id": "record-format-and-dsse",
-      "title": "Record format v2, JCS digests, DSSE approvals, and crash-safe migration",
+      "id": "atip-and-core-gates",
+      "title": "증거와 리뷰와 지적이 갖춰져야 일이 끝난 것으로 본다",
       "order": 1,
       "priority": "P0",
+      "stage": "proof",
       "links": {
-        "canon": [
-          "record-format",
-          "format-corpus",
-          "vocab-typed"
-        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.49.0"
+        }
+      }
+    },
+    {
+      "id": "record-format-and-dsse",
+      "title": "기록의 형식을 하나로 정하고, 누가 승인했는지 서명으로 남긴다",
+      "order": 2,
+      "priority": "P0",
+      "stage": "proof",
+      "links": {
         "release": {
           "tagPrefix": "v",
           "version": "0.58.0"
@@ -19,40 +42,15 @@
       }
     },
     {
-      "id": "atip-and-core-gates",
-      "title": "ATIP/2 L2 CLI contract and core evidence/review/finding gates",
-      "order": 2,
-      "priority": "P0",
-      "dependsOn": [
-        "record-format-and-dsse"
-      ],
-      "links": {
-        "canon": [
-          "atip-contract",
-          "atip-schema",
-          "atip-input",
-          "gate-trust-spine",
-          "evidence-attestation",
-          "review-attestation",
-          "finding-lifecycle"
-        ]
-      }
-    },
-    {
       "id": "workflow-and-diff-gates",
-      "title": "Path-triggered workflows, multi-verifier all mode, artifact evidence, and diff gate",
+      "title": "바뀐 파일에 맞는 검사만 하고, 바뀐 줄을 함께 본다",
       "order": 3,
       "priority": "P0",
       "dependsOn": [
         "record-format-and-dsse"
       ],
+      "stage": "proof",
       "links": {
-        "canon": [
-          "workflows"
-        ],
-        "changes": [
-          "canon-0-59-workflow-gates"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.59.0"
@@ -61,22 +59,104 @@
     },
     {
       "id": "roadmap-and-coverage-gates",
-      "title": "Declarative roadmap and status v3 verification plus unowned/dangling policy gates",
+      "title": "로드맵을 파일로 두고, 어긋난 곳을 검사가 알린다",
       "order": 4,
       "priority": "P0",
       "dependsOn": [
         "workflow-and-diff-gates"
       ],
+      "stage": "proof",
       "links": {
-        "canon": [
-          "roadmap"
-        ],
-        "changes": [
-          "canon-0-60-roadmap-gates"
-        ],
         "release": {
           "tagPrefix": "v",
           "version": "0.60.0"
+        }
+      }
+    },
+    {
+      "id": "records-on-a-server",
+      "title": "기록을 제품의 저장소에서 떼어 서버에 둔다",
+      "order": 5,
+      "priority": "P1",
+      "stage": "server",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.63.1"
+        }
+      }
+    },
+    {
+      "id": "works-on-the-server",
+      "title": "할 일과 이어받기를 같은 서버에서 한다",
+      "order": 6,
+      "priority": "P1",
+      "dependsOn": [
+        "records-on-a-server"
+      ],
+      "stage": "works",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.65.0"
+        }
+      }
+    },
+    {
+      "id": "milestones-by-count",
+      "title": "마일스톤이 끝났는지를 사람이 적지 않고 센다",
+      "order": 7,
+      "priority": "P1",
+      "dependsOn": [
+        "works-on-the-server"
+      ],
+      "stage": "works",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
+      }
+    },
+    {
+      "id": "directives-to-works",
+      "title": "사람의 지시마다 어느 일이 답했는지 보인다",
+      "order": 8,
+      "priority": "P1",
+      "dependsOn": [
+        "milestones-by-count"
+      ],
+      "stage": "works",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
+      }
+    },
+    {
+      "id": "seen-before-shipping",
+      "title": "고쳤다고 닫은 문제를 다른 사람이 본 뒤에 내보낸다",
+      "order": 9,
+      "priority": "P1",
+      "stage": "proof",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
+      }
+    },
+    {
+      "id": "read-what-changed",
+      "title": "기록이 많은 저장소에서도 명령이 몇 초 안에 끝난다",
+      "order": 10,
+      "priority": "P1",
+      "stage": "server",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
         }
       }
     }

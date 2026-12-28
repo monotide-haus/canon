@@ -7,6 +7,8 @@ advisory: spec_coverage is off — 2 scenario(s) are not checked for evidence; s
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 
+advisory: canon could not look up a test of 1 scenario(s) or task(s): a report that names no file and is not cargo's, or a test the text of the tree does not settle — not counted as found, not failing the gate
+
 experimental evidence binding (require, requires artifact): report 1, artifact 0, attested-only 1
 
 alcoa+: original(report-bound=1, artifact-only=0, no-bound-source=1, no-digest=0) complete(verified=2/2, unverified=0)

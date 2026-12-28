@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:32:08.056358525Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:473f89b235f3d140676af7c24a617569f720a28c8e47c89d9929120370487cac",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `items list`, `works get`, `milestones get`은 그 뒤에 아무도 보지 않은 일과 시나리오를 `notLookedAtSince`로 보인다. 일은 다음 저장이나 `works look`이, 시나리오는 그 뒤의 심사가 표시를 지운다.",
+    "prefix": "을 쥔 이는 다음에 부르는 명령의 답에서 한 번 듣는다.\n",
+    "suffix": "\n- 글자만 고친 것은 아무것도 묻지 않는다. canon은"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:118",
+  "kind": "finding",
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "118, 133: This line does not newly delete or end a person's data or credential, because line 118 only stops showing a computed not-looked-at mark once somebody has looked while the records behind it stay, and line 133 describes a check that refuses the removal of a section until a line records it, so canon itself removes nothing and the removed text stays in git history.",
+  "worktree_dirty": false
+}

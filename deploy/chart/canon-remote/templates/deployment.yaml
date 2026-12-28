@@ -1,5 +1,7 @@
 {{- $name := include "canon-remote.name" . -}}
 {{- $settings := include "canon-remote.settings" . | fromYaml -}}
+{{- $platform := false -}}
+{{- range $settings.workloadIssuers }}{{ if or (hasPrefix "/etc/canon/platform/" (.tokenFile | default "")) (hasPrefix "/etc/canon/platform/" (.caFile | default "")) }}{{ $platform = true }}{{ end }}{{ end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -79,6 +81,9 @@ spec:
             {{- if $settings.githubApp }}
             - {name: github-app, mountPath: /etc/canon/github, readOnly: true}
             {{- end }}
+            {{- if $platform }}
+            - {name: platform, mountPath: /etc/canon/platform, readOnly: true}
+            {{- end }}
       volumes:
         - name: config
           configMap:
@@ -149,6 +154,18 @@ spec:
               - {key: {{ .privateKeyKey }}, path: private-key.pem}
               - {key: {{ .webhookSecretKey }}, path: webhook-secret}
         {{- end }}
+        {{- end }}
+        {{- if $platform }}
+        # the server's own token and the cluster's CA, to read the keys of `workloadIssuers`; nothing else is mounted
+        - name: platform
+          projected:
+            defaultMode: 0440
+            sources:
+              - serviceAccountToken: {path: token, expirationSeconds: 3600}
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - {key: ca.crt, path: ca.crt}
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector: {{- toYaml . | nindent 8 }}

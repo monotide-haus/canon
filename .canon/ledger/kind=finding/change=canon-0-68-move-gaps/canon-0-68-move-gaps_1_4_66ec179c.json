@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T07:11:43.421669320Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-move-gaps",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:9ebf2717bc2d863f4423c04886d48a981e30940564bfe3f57d7fa36767ee2820",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 한 페이지에는 글의 본문이 8 MiB까지 담긴다. 넘으면 다음 페이지가 있고 다른 목록 읽기처럼 `--cursor`로 잇는다. `--limit`으로 개수를 줄일 수 있다.",
+    "prefix": ", UTF-8이 아닌 글은 `TEXT_INVALID`다.\n",
+    "suffix": "\n- id 하나를 인자로 준 호출의 답과 실패는 지금과 같"
+  },
+  "file_ref": ".canon/changes/canon-0-68-move-gaps/brief.md:57",
+  "introduced_by": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "kind": "finding",
+  "review_id": "01MAV5DPTH5QZ4MBJYMNAH034J",
+  "reviewed_sha": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "57: No failure path for one text over 8 MiB in a call with several ids. A page that holds at most 8 MiB could stay empty and its cursor never advance. Say what that id answers and that the cursor moves past it.",
+  "worktree_dirty": false
+}

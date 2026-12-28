@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:09.482465355Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:ecf7231b2b731a1c2747a1c6cc8af876829af67aaa2cd0f61dfdafaa51a7a798",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `scenarios`는 줄에서 시나리오의 번호 목록이 있는 칸의 이름이다. 그 시나리오는 그 줄의 아래가 된다. 브리프가 `research#<번호>`를 부르면 그 브리프의 시나리오도 아래가 된다.",
+    "prefix": "narios, open_while: lacks}\n```\n\n",
+    "suffix": "\n- `built_by: scenarios`이면 아래 시나"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:100",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 25,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "100: What stands in the list of scenarios is not said: `<id>`, `<root>/<id>` or `scenario#<root>/<id>`; a repository may have several spec roots, and the example gives none. Nor is a scenario that was retired or superseded: stage 3 leaves it out, so a row with one scenario evidenced and one superseded is built, though nobody proved its successor. Fix: take the id as `items list` shows it and the bare id where one root has it; leave a retired one out, put the successor in the place of a superseded one, and name both in the answer. Say also whether a source of headings takes `built_by`.",
+  "worktree_dirty": false
+}

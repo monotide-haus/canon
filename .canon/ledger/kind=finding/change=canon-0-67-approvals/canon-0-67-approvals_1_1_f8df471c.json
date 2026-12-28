@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067-b",
+    "role": "reviewer",
+    "session_id": "732768a9-8672-45dc-84fa-d762eef04d5a"
+  },
+  "at": "2026-12-26T13:26:28.071027299Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-approvals",
+  "code_tree": "8c66c837044528dc37ec726b6a4b91c923d9c958",
+  "digest": "sha256:a98440ec50fd4909714945b3ce68c1a454f701147c748578a53ded42f40549b7",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| 삭제와 연락의 말 | 바뀐 절에, 심사한 글에 없던 줄이 그런 말을 담고 있다. 그 줄을 보여 준다 |\n\n- 낱말은 canon이 가진 목록이고, 저장소가 `risk_words`로 바꾼 것이 있으면 그것이다. 낱말이 있던 줄을 고쳐도 새 줄로 친다. 지우지 않는다는 줄이 지운다는 줄로 바뀔 수 있기 때문이다.",
+    "prefix": " 읽을 때 없었다. 값을 적고 심사를 받으라고 답한다 |\n",
+    "suffix": "\n- ==**돈과 사람의 손은 낱말로 찾지 않는다.**=="
+  },
+  "file_ref": ".canon/changes/canon-0-67-approvals/brief.md:91-93",
+  "introduced_by": "2a8d9c2050f08fdaf44be6fb7ed0a9b03cf06e0a",
+  "kind": "finding",
+  "review_id": "01MAS8FK62GHMG2CGW7YK37RYF",
+  "reviewed_sha": "2a8d9c2050f08fdaf44be6fb7ed0a9b03cf06e0a",
+  "reviewer": "plan-reviewer-067-b",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Lines 40, 91-93: under later-edits an edit can add a deletion and pass with no new review: the built-in words match 지우/지운/지워/지웁 but not 지울, 지웠, 제거 or remove; a line copied or moved verbatim from another section (an Out of scope bullet moved into Step detail) has a recorded hash, so it is not new (an entry whose untouched holds deletion still asks for a waive in the new section for words it knows); and in a hard-wrapped sentence an edit of the next line, where Korean puts the negation, is not seen. Suggested: record hashes per section and widen the words for the later-edit search alone, so a repository that chooses nothing is unchanged, or state these limits beside line 94",
+  "worktree_dirty": false
+}

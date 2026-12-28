@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:09.779587821Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:d331e953d4801e7cdb6db0d9bfa404ef21a8ee1f0d5c1df6835943221ff824a8",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| \"Items come from files\" (The three things) | F4. JSON의 줄에 시나리오의 번호가 적혀 있으면 그것도 근거로 읽는다 | 더한다. 지금은 브리프가 부른 절에만 시나리오가 이어진다 |",
+    "prefix": "정한다. 목록을 canon에도 두면 원장이 둘이 된다 |\n",
+    "suffix": "\n| \"`built` stands on a finished"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:21",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 28,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "21: The quotation \"Items come from files\" (The three things) is not in the design. The sentence there is \"read from the files that already hold it; nobody keeps a second list\". Fix: quote that one. The other quotations of the table were found where it says.",
+  "worktree_dirty": false
+}

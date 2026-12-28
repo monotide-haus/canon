@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:07.923869781Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:93223cd5d2f086c10d04390890982a36b0fd9f8ffd80b900b0a18c52b1d4d99c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `--directive-state open`은 열린 것과, 담겼지만 되지 않은 것을 고른다.",
+    "prefix": "아는 것만 보여 주면 아무도 손대지 않은 지시가 빠진다.\n",
+    "suffix": "\n- 지시를 통째로 물었는데 요구 하나하나를 부른 일이나 "
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:86",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "86: The list of the open ones is empty when a repository could not be read. Sequence: nobody works on 41/1 and one repository is not ready; line 88 gives `unknown`, and `--directive-state open` picks the open ones and the settled unbuilt ones only (line 86). The daily list prints nothing, and the reader takes it that all is done. Fix: say that `--directive-state open` also shows the numbers that are `unknown`, each with its reason, or that the answer always says how many numbers were left out as `unknown`.",
+  "worktree_dirty": false
+}

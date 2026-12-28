@@ -6,10 +6,10 @@ Feature: The schemas of the files canon users write
   @case:failure
   @flow:canon-0-57-artifact-schemas.F1
   @format.files.01
-  Scenario: cargo xtask write writes the five file schemas with their ids, and a hand-edited one is drift
+  Scenario: cargo xtask write writes the eight file schemas with their ids, and a hand-edited one is drift
     Given the format types in crates/canon-model/src/files
     When cargo xtask write regenerates crates/canon-model/schemas
-    Then brief, canon-yaml, policy-yaml, policy-approval and approval-relay schemas are written, each JSON Schema 2020-12 with its permanent $id
+    Then brief, canon-yaml, policy-yaml, policy-approval, approval-relay, allowed-signers, workflow and scale schemas are written, each JSON Schema 2020-12 with its permanent $id
     And a committed file schema edited by hand, or an extra schema file, is reported by the drift check that cargo xtask check-generated and the canon-model test run
 
   # canon: {"schema":1,"at":"2026-12-16T09:15:30Z","actor":{"agent_id":"canon-implementer-237","role":"implementer","session_id":"01a27de3-8ba7-7057-a994-efb512b4fe3d"}}

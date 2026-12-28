@@ -1,0 +1,23 @@
+Test run https://github.com/monotide-haus/canon/actions/runs/51966864572 at 0915fb28.
+
+job 160672685030: canon-only conditions, partition 1/2 (no network, fresh HOME, callers, start cost): success
+  log line 897: scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast --partition "hash:$PARTITION/2" -E "$SKIPS and not ($corpus)"
+  log line 899: scripts/ci-no-network.sh cargo test --workspace --doc --locked --offline
+  log line 900: scripts/ci-no-network.sh cargo test -p canon-cli --locked --offline --test no_network -- --ignored
+  log line 3539: Summary [1032.073s] 2613 tests run: 2613 passed (8 slow), 2680 skipped
+
+job 160672684998: canon-only conditions, partition 2/2 (no network, fresh HOME, callers, start cost): success
+  log line 811: scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast --partition "hash:$PARTITION/2" -E "$SKIPS and not ($corpus)"
+  log line 813: scripts/ci-no-network.sh cargo test --workspace --doc --locked --offline
+  log line 814: scripts/ci-no-network.sh cargo test -p canon-cli --locked --offline --test no_network -- --ignored
+  log line 3506: Summary [1175.517s] 2672 tests run: 2672 passed (4 slow), 2621 skipped
+  log line 3578: Summary [  49.195s] 4 tests run: 4 passed, 35 skipped
+
+the sentinel, in job 160672685030 after the suite, run through the same scripts/ci-no-network.sh (a network namespace with loopback only):
+  log line 3615: Running tests/no_network.rs (target/debug/build/canon-cli/7e5a73a3b56fc1ef/out/no_network-7e5a73a3b56fc1ef)
+  log line 3618: test remote_release051_35_the_local_mode_suite_runs_with_no_route_out ... ok
+
+job 160672684685: gate, records and changelog (this tree): the tests that read the records and the changelog (the corpus)
+  log line 494: scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast "${tests[@]}"
+  log line 623: Summary [  31.301s] 116 tests run: 116 passed, 0 skipped
+  the job itself ends red after its tests passed: a later step, the gate check, failed

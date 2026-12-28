@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:45.521165061Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:da68f737618f1e7f9ba1904ad4320c3854718b9ed2db7faf51acc869717ecc19",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 서버에서는 읽을 수 있는 저장소를 모두 센다. 읽을 수 없는 저장소의 열린 일이 이 번호를 부르면 `unknown`이고, 그런 저장소의 수만 말한다. 저장소 하나를 그때 읽지 못했으면 그 이름을 적고, 열림이라고 답할 번호는 `unknown`이라고 답한다.",
+    "prefix": "을 곁에 적는다. 요구가 모두 몇인지는 묻는 쪽이 안다.\n",
+    "suffix": "\n- `directives get <번호>`는 하나의 근거"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:88",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 18,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "88: Private works are not mentioned. Sequence: a private work on 41/1 is open in a repository the caller may read but not write in; the answer is open and nothing more, and the caller starts the same work. The design (Where it is stored) lets such a work go uncounted and has the list say how many private works it did not count. Fix: say that `directives list` and `get` give that number, as `items list` does, and that a caller who may write there has the work counted.",
+  "worktree_dirty": false
+}

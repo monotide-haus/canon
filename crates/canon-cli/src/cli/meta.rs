@@ -2,11 +2,12 @@
 //! (or a group's leaf) without saying which row it is fails to compile.
 
 use super::{
-    ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DispatchCommand,
-    DivergenceCliCommand, EvidenceCommand, FeatureCommand, FileCommand, FindingCommand,
-    GateCommand, InventoryCommand, ItemCommand, LedgerCommand, PluginCommand, PolicyCommand,
-    PromptCommand, RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand,
-    StrategyCommand, SubjectCommand, TaskCommand, TextCommand, WorkCommand, WorkflowCommand,
+    ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DirectiveCommand,
+    DispatchCommand, DivergenceCliCommand, EvidenceCommand, FeatureCommand, FileCommand,
+    FindingCommand, GateCommand, InventoryCommand, ItemCommand, LedgerCommand, MilestoneCommand,
+    PluginCommand, PolicyCommand, PromptCommand, RecordsCommand, ReportCommand, ReviewCommand,
+    RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand, TaskCommand, TextCommand,
+    WorkCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -82,6 +83,14 @@ pub fn path(cmd: &Command) -> &'static str {
         },
         Command::Item { action } => match action {
             ItemCommand::List(_) => "items list",
+            ItemCommand::Replace(_) => "items replace",
+            ItemCommand::Defer(_) => "items defer",
+            ItemCommand::Mark(_) => "items mark",
+        },
+        Command::Directive { action } => match action {
+            DirectiveCommand::List(_) => "directives list",
+            DirectiveCommand::Get(_) => "directives get",
+            DirectiveCommand::Mark(_) => "directives mark",
         },
         Command::Work { action } => match action {
             WorkCommand::Search(_) => "works search",
@@ -147,6 +156,10 @@ pub fn path(cmd: &Command) -> &'static str {
         },
         Command::Roadmap { action } => match action {
             RoadmapCommand::Check(_) => "roadmap check",
+        },
+        Command::Milestone { action } => match action {
+            MilestoneCommand::List(_) => "milestones list",
+            MilestoneCommand::Get(_) => "milestones get",
         },
         Command::Records { action } => match action {
             RecordsCommand::Missing(_) => "records missing",

@@ -215,7 +215,7 @@
 //! grade matches what `canon tasks done` returns for the SAME condition,
 //! so the operator sees one verdict, earlier.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use crate::advisory::Tolerance;
@@ -225,7 +225,7 @@ use crate::context::resolve_repo_root;
 use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
 use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
-use canon_gate::review_gate::{in_effect_reviews, review_gap, ReviewGapKind};
+use canon_gate::review_gate::{in_effect_reviews, looks_by, review_gap, ReviewGapKind};
 use canon_gate::{
     find_signer_by_principal, load_allowed_signers, scan_note_text, verify_and_wrap_signature,
     ApprovalError, FailureClass, GateContext, GateCtx, Violation,
@@ -238,13 +238,14 @@ use canon_model::{
     Actor, AuditResult, BriefOverride, ChangeId, Envelope, EvidenceApproval, EvidenceAudit,
     EvidenceRecord, EvidenceVerdict, PreservationEvent, PreservationEventType, PreservationObject,
     PreservationOutcome, ProjectId, ProofLevel, ProvenanceRef, RawRecord, RecordKind, ReportFormat,
-    Review, RoleId, RunId, Scenario, ScenarioId, SessionId, Sha, TaskId, WaivedViolation,
+    Review, RoleId, RunId, Scenario, ScenarioId, SessionId, Sha, SpecDigest, TaskId,
+    WaivedViolation,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::evidence_files::file_of;
 use canon_store::git_tier::GitTier;
 use canon_store::storage::Attachments;
-use canon_store::tier::{RawWrite, StoredRecord, Tier};
+use canon_store::tier::{RawWrite, StoredRecord, Tier, TierQuery};
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -293,6 +294,76 @@ fn bind_refusal(error: &crate::evidence_attach::BindError) -> CliError {
     }
 }
 
+/// The steps digest of each scenario of `project`, by id, for evidence about `commit` (0.68): of the text in a commit `--rev`
+/// names, and of the text as it stands for a scenario that commit has no readable text of. A server judges every commit by the
+/// text as it stands: the scenarios are among its records, and a copy left in the product's commit is not theirs.
+fn steps_digests(
+    repo: &Path,
+    commit: &crate::git_rev::Bound,
+    project: &ProjectId,
+) -> Result<BTreeMap<String, SpecDigest>, crate::cli_error::CliError> {
+    let mut digests = crate::inventory::steps_digests(repo, project, None)?.unwrap_or_default();
+    if commit.named && !crate::served::served() {
+        let there = crate::inventory::steps_digests(repo, project, Some(commit.sha.as_str()))?;
+        digests.extend(there.unwrap_or_default());
+    }
+    Ok(digests)
+}
+
+/// The declared evidence that waits in staging for `canon gate promote`: recorded, though no gate counts it yet. A record that
+/// does not read is no record, and promotion refuses it.
+pub(crate) fn staged(ledger_root: &Path) -> Result<Vec<EvidenceRecord>, CliError> {
+    let read = GitTier::new(evidence_staging_dir(ledger_root))
+        .read_shared(&TierQuery::kind(RecordKind::Evidence))
+        .map_err(|e| {
+            crate::read_cause::repo_error(format!("the staged evidence cannot be read: {e}"))
+        })?;
+    let (mut records, _) = canon_model::validate_evidence_batch(&read.records);
+    records.retain(|record| !record.is_audit());
+    Ok(records)
+}
+
+/// The blockers whose fix `recorder` looked at and that wait for this evidence of `scenario` (0.68), as `<change>#<round>.<seq>`.
+fn own_looks(
+    ctx: &GateContext,
+    project: &ProjectId,
+    scenario: &ScenarioId,
+    recorder: &Actor,
+) -> Vec<String> {
+    canon_gate::spec_coverage::latest_scenario(ctx, project, scenario).map_or_default(|scenario| {
+        looks_by(ctx, scenario, recorder)
+            .iter()
+            .map(canon_gate::review_gate::FixedBlocker::id)
+            .collect()
+    })
+}
+
+/// What a recorder that looked at a fix is told of `scenario`, one of whose `blockers` waits for this evidence.
+fn own_look_line(scenario: &ScenarioId, blockers: &[String], recorder: &Actor) -> String {
+    let session = recorder
+        .session_id
+        .as_ref()
+        .map_or_else(String::new, |session| format!(" (session `{session}`)"));
+    format!(
+        "`{}`{session} looked at the fix of blocker(s) {}, which wait for the first evidence of `{}` since they were closed; whoever read a fix does not record that evidence",
+        recorder.agent_id,
+        blockers.join(", "),
+        scenario.as_str()
+    )
+}
+
+const OWN_LOOK_HINT: &str = "whoever fixed it, or CI, records this run; after that you may record evidence of it as before. If you wrote the fix yourself, have another session look at it";
+
+/// The refusal of evidence its recorder may not be the first to record ([`own_looks`]), one line for each scenario.
+fn own_look_refusal(lines: &[String]) -> CliError {
+    crate::cli_error::refused(
+        "EVIDENCE_DENIED",
+        format!("{}; no record is written", lines.join("; ")),
+    )
+    .reason("SELF_REVIEW")
+    .hint(atip::Hint::text(OWN_LOOK_HINT))
+}
+
 /// The gate's view of the repository, as every check here reads it.
 fn load_gate_context(repo: &Path) -> Result<GateContext, String> {
     GateContext::load(
@@ -306,8 +377,20 @@ fn load_gate_context(repo: &Path) -> Result<GateContext, String> {
 /// [`load_gate_context`] with the scenario index as a refresh would leave it, in memory ([`crate::inventory::overlay_stale_index`]):
 /// what a writer reads, so that a refusal writes nothing; the refresh itself runs once the call is past its last refusal
 /// (`refresh_stale_index`, before the first record is staged).
-fn load_gate_context_refreshed(repo: &Path) -> Result<GateContext, String> {
-    let mut context = load_gate_context(repo)?;
+fn load_gate_context_refreshed(
+    repo: &Path,
+    picked: Option<&crate::record_scope::Scope>,
+) -> Result<GateContext, String> {
+    let mut context = match picked {
+        Some(picked) => GateContext::load_over(
+            GateCtx::from_repo(repo),
+            picked.records.clone(),
+            &SchemaRegistry::load(),
+            Utc::now(),
+        )
+        .map_err(|e| e.to_string())?,
+        None => load_gate_context(repo)?,
+    };
     crate::inventory::overlay_stale_index(&mut context);
     Ok(context)
 }
@@ -1054,6 +1137,16 @@ pub struct BriefSkipped {
     pub briefs: Vec<HeldBrief>,
 }
 
+/// A scenario of `evidence add-all` that was not recorded because its recorder looked at the fix of a blocker that waits for
+/// this evidence (0.68).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LookSkipped {
+    pub scenario_id: String,
+    /// The blockers, as `<change>#<round>.<seq>`.
+    pub blockers: Vec<String>,
+}
+
 /// A brief that stops a scenario: its change, its subject, and the code a single `evidence add` refuses with.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -1083,6 +1176,9 @@ pub struct EvidenceAddReport {
     /// `evidence add-all` only: the scenarios the batch skipped because a brief of theirs refuses them, empty when none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brief_skipped: Option<Vec<BriefSkipped>>,
+    /// `evidence add-all` only: the scenarios the batch skipped because the recorder looked at a fix that waits for their evidence, empty when none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look_skipped: Option<Vec<LookSkipped>>,
     /// `evidence add-all` only: cases that carry no scenario id.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cases_without_scenario_id: Option<usize>,
@@ -1109,8 +1205,8 @@ pub struct UnnamedScenario {
 
 impl crate::reports::Report for EvidenceAddReport {
     /// 1.1: `reports` (a batch says how many cases each `--report` held). 1.2: `briefSkipped` (a batch says which scenarios a brief stopped).
-    /// 1.3: `unnamed`. `evidence audit` shares the type and never writes any of them.
-    const SCHEMA_VERSION: &'static str = "1.3";
+    /// 1.3: `unnamed`. 1.4: `lookSkipped`. `evidence audit` shares the type and never writes any of them.
+    const SCHEMA_VERSION: &'static str = "1.4";
 }
 
 /// Emit only the exact signable bytes to stdout; never stage or sign.
@@ -1439,7 +1535,17 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     }
     // 0.16 M7: nothing is attested for a subject whose brief awaits the
     // human's answer (module doc). Before anything is bound or staged.
-    let mut gate_context = match load_gate_context_refreshed(&repo) {
+    // What a scenario's evidence turns on is picked, and no other record is opened (#374); what of all the evidence does
+    // not read is told by the index, as an audit asks. A task's `next:` lists every subject, so that reads every record.
+    let picked = match (&args.task_id, &args.scenario_id) {
+        (None, Some(scenario)) => crate::record_scope::Scope::of_scenarios(
+            &repo,
+            &GateCtx::from_repo(&repo).ledger_root,
+            std::slice::from_ref(scenario),
+        ),
+        _ => None,
+    };
+    let mut gate_context = match load_gate_context_refreshed(&repo, picked.as_ref()) {
         Ok(ctx) => ctx,
         Err(e) => {
             return crate::read_cause::repo_error(e).emit(&args.full(), args.json);
@@ -1566,6 +1672,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                             records: Vec::new(),
                             skipped: None,
                             brief_skipped: None,
+                            look_skipped: None,
                             cases_without_scenario_id: None,
                             reports: None,
                             unnamed: None,
@@ -1584,10 +1691,25 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Ok(session) => session,
         Err(error) => return error.emit(&args.full(), args.json),
     };
+    let steps_digest = match (&args.project_id, &args.scenario_id) {
+        (Some(project), Some(scenario)) => match steps_digests(&repo, &args.commit, project) {
+            Ok(mut digests) => digests.remove(scenario.as_str()),
+            Err(error) => return error.emit(&args.full(), args.json),
+        },
+        _ => None,
+    };
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
     if let Some(session_id) = resolved_session {
         actor = actor.with_session(session_id);
+    }
+    if let (Some(project), Some(scenario), None) = (&args.project_id, &args.scenario_id, &audit) {
+        crate::brief_findings::attach(&mut gate_context);
+        let blockers = own_looks(&gate_context, project, scenario, &actor);
+        if !blockers.is_empty() {
+            return own_look_refusal(&[own_look_line(scenario, &blockers, &actor)])
+                .emit(&args.full(), args.json);
+        }
     }
     let authority = crate::authority::for_policy(&repo);
     let env = Envelope::current(RecordKind::Evidence, at, actor).with_authority(authority);
@@ -1610,7 +1732,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     }
     .with_attachments(bound.attachments.clone())
     .with_evidence_sha(args.commit.sha.clone())
-    .with_code(&args.commit.code_tree, args.commit.worktree_dirty);
+    .with_code(&args.commit.code_tree, args.commit.worktree_dirty)
+    .with_steps_digest(steps_digest);
     if let Some(brief_override) = brief_override {
         record = record.with_brief_override(brief_override);
     }
@@ -1893,7 +2016,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Some(result) => format!("audit {}", result.as_str()),
         None => format!("verdict {}", verdict_slug(verdict)),
     };
-    if let Some(existing) = repeat_of_latest(&ledger_root, &body) {
+    if let Some(existing) = repeat_of_latest(&ledger_root, picked.as_ref(), &body) {
         crate::say!(args.json, "canon evidence add: unchanged — an identical record for {subject} ({outcome}) is already {}; nothing written", existing.describe());
         if args.json {
             let entry = EvidenceRecordEntry {
@@ -1910,6 +2033,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                     records: vec![entry],
                     skipped: None,
                     brief_skipped: None,
+                    look_skipped: None,
                     cases_without_scenario_id: None,
                     reports: None,
                     unnamed: None,
@@ -2071,7 +2195,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         let staging = GitTier::new(evidence_staging_dir(&ledger_root));
         match staging.write(&RawWrite(RawRecord(body))) {
             Ok(receipt) => {
-                let settled = crate::gate::promote_after_stage(
+                let settled = crate::gate::promote_after_stage_into(
+                    committed(&ledger_root, picked.as_ref()),
                     &args.full(),
                     "EVIDENCE_INCOMPLETE",
                     &ledger_root,
@@ -2128,6 +2253,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
                     records: vec![record],
                     skipped: None,
                     brief_skipped: None,
+                    look_skipped: None,
                     cases_without_scenario_id: None,
                     reports: None,
                     unnamed: None,
@@ -2147,9 +2273,10 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
 /// the new record says the same).
 fn repeat_of_latest(
     ledger_root: &Path,
+    picked: Option<&crate::record_scope::Scope>,
     body: &serde_json::Value,
 ) -> Option<crate::retry::Existing> {
-    repeats_of_latest(ledger_root, std::slice::from_ref(body))
+    repeats_of_latest(ledger_root, picked, std::slice::from_ref(body))
         .into_iter()
         .next()
         .flatten()
@@ -2160,14 +2287,29 @@ fn repeat_of_latest(
 /// read once for all of them, not once per body.
 fn repeats_of_latest(
     ledger_root: &Path,
+    picked: Option<&crate::record_scope::Scope>,
     bodies: &[serde_json::Value],
 ) -> Vec<Option<crate::retry::Existing>> {
-    let corpus = crate::retry::RepeatCorpus::read(
-        ledger_root,
-        Some(&evidence_staging_dir(ledger_root)),
-        RecordKind::Evidence,
-        Some(RecordKind::Review),
-    );
+    let staging = evidence_staging_dir(ledger_root);
+    let at_hand = picked.and_then(|picked| {
+        let (evidence, _) = picked.evidence.as_ref()?;
+        Some((evidence, picked.reviews.as_deref()?))
+    });
+    let corpus = match at_hand {
+        Some((evidence, reviews)) => crate::retry::RepeatCorpus::picked(
+            ledger_root,
+            &staging,
+            RecordKind::Evidence,
+            evidence,
+            (RecordKind::Review, reviews),
+        ),
+        None => crate::retry::RepeatCorpus::read(
+            ledger_root,
+            Some(&staging),
+            RecordKind::Evidence,
+            Some(RecordKind::Review),
+        ),
+    };
     bodies
         .iter()
         .map(|body| {
@@ -2183,6 +2325,15 @@ fn repeats_of_latest(
             )
         })
         .collect()
+}
+
+/// The ledger a promotion writes to, told what is known of its evidence files.
+fn committed(ledger_root: &Path, picked: Option<&crate::record_scope::Scope>) -> GitTier {
+    let tier = GitTier::new(ledger_root);
+    match picked.and_then(|picked| picked.outline.clone()) {
+        Some(outline) => tier.with_outline(outline),
+        None => tier,
+    }
 }
 
 /// Whether the stored record `stored` attests the same subject as `body`:
@@ -2422,6 +2573,33 @@ fn say_held_back(
                 .join("; ");
             crate::json_out::warn("BRIEF_SCENARIO_SKIPPED", format!("canon evidence add: skipped {id} — {why}; the batch records no evidence for it and `canon gate check` counts it as without evidence; run the same batch again once the brief is answered"));
             BriefSkipped { scenario_id: id.to_string(), briefs: held[i].iter().map(|hold| HeldBrief { change: hold.change.clone(), subject: hold.subject.clone(), code: hold.code }).collect() }
+        })
+        .collect()
+}
+
+/// Says `EVIDENCE_SCENARIO_SKIPPED` for each scenario of the batch its recorder may not record first ([`own_looks`]) and returns
+/// them as `data.lookSkipped`.
+fn say_looked_at(
+    scenario_ids: &[ScenarioId],
+    looked_at: Vec<(usize, Vec<String>)>,
+    recorder: &Actor,
+) -> Vec<LookSkipped> {
+    looked_at
+        .into_iter()
+        .map(|(i, blockers)| {
+            let id = &scenario_ids[i];
+            crate::json_out::warn(
+                "EVIDENCE_SCENARIO_SKIPPED",
+                format!(
+                    "canon evidence add: skipped {} — {}; {OWN_LOOK_HINT}",
+                    id.as_str(),
+                    own_look_line(id, &blockers, recorder)
+                ),
+            );
+            LookSkipped {
+                scenario_id: id.as_str().to_string(),
+                blockers,
+            }
         })
         .collect()
 }
@@ -2843,15 +3021,16 @@ fn say_unnamed(json: bool, project: &ProjectId, unnamed: &[UnnamedScenario]) {
 
 /// `canon evidence add-all` (0.18 D1): one record per indexed
 /// scenario of `--project` that owns a case in the reports
-/// ([`crate::evidence_attach::bind_all_scenarios`]), each with its own
+/// ([`crate::evidence_attach::read_batch`]), each with its own
 /// cases and its own verdict (`--verdict` when given, else derived from
 /// its cases). The checks of the whole batch run first and refuse all of
 /// it: the fabrication scan and a claimed `faithful` verdict over any
 /// failed case. A scenario whose own briefs refuse it (0.48: unapproved,
 /// changed after approval, or in the 0.30 format) is skipped, named in
 /// `data.briefSkipped` and `BRIEF_SCENARIO_SKIPPED`, and the rest are
-/// recorded; when every scenario is skipped the batch is refused and
-/// writes nothing. The records share the stored report blob and
+/// recorded; so is one whose recorder looked at a fix that waits for its
+/// evidence (0.68, `data.lookSkipped`, `EVIDENCE_SCENARIO_SKIPPED`). When
+/// every scenario is skipped the batch is refused and writes nothing. The records share the stored report blob and
 /// `--artifact` files. Prints one line per record, then each unindexed
 /// scenario id it skipped, then any review the batch makes stale.
 fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Attachments) -> u8 {
@@ -2876,7 +3055,36 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     } else {
         None
     };
-    let mut gate_context = match load_gate_context_refreshed(repo) {
+    let scoped_artifacts: Vec<(String, PathBuf)> = args
+        .artifacts
+        .iter()
+        .filter_map(|value| {
+            let (scope, path) = crate::evidence_attach::parse_artifact(value);
+            scope.map(|scope| (scope, path))
+        })
+        .collect();
+    let read = match crate::evidence_attach::read_batch(&crate::evidence_attach::BatchRequest {
+        repo,
+        scoped_artifacts: &scoped_artifacts,
+        reports: &args.reports,
+        verdict: args.verification,
+        max_bytes: args
+            .max_artifact_mib
+            .saturating_mul(canon_gate::artifact_store::MIB),
+    }) {
+        Ok(read) => read,
+        Err(error) => {
+            return bind_refusal(&error).emit(operation, args.json);
+        }
+    };
+    // What the scenarios the reports name turn on is picked (#374).
+    let picked = crate::record_scope::Scope::of_batch(
+        repo,
+        &GateCtx::from_repo(repo).ledger_root,
+        project_id,
+        &|id| read.names(id),
+    );
+    let mut gate_context = match load_gate_context_refreshed(repo, picked.as_ref()) {
         Ok(ctx) => ctx,
         Err(e) => {
             return crate::read_cause::repo_error(e).emit(operation, args.json);
@@ -2889,29 +3097,12 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         .collect();
     indexed.sort();
     let indexed: Vec<&str> = indexed.into_iter().map(ScenarioId::as_str).collect();
-    let batch =
-        match crate::evidence_attach::bind_all_scenarios(&crate::evidence_attach::BatchRequest {
-            repo,
-            scoped_artifacts: &args
-                .artifacts
-                .iter()
-                .filter_map(|value| {
-                    let (scope, path) = crate::evidence_attach::parse_artifact(value);
-                    scope.map(|scope| (scope, path))
-                })
-                .collect::<Vec<_>>(),
-            reports: &args.reports,
-            indexed: &indexed,
-            verdict: args.verification,
-            max_bytes: args
-                .max_artifact_mib
-                .saturating_mul(canon_gate::artifact_store::MIB),
-        }) {
-            Ok(batch) => batch,
-            Err(error) => {
-                return bind_refusal(&error).emit(operation, args.json);
-            }
-        };
+    let batch = match read.bind(&indexed) {
+        Ok(batch) => batch,
+        Err(error) => {
+            return bind_refusal(&error).emit(operation, args.json);
+        }
+    };
     let scenario_ids: Vec<ScenarioId> = match batch
         .scenarios
         .iter()
@@ -2990,6 +3181,36 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             .collect();
         return all_held(&all).emit(operation, args.json);
     }
+    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
+    {
+        Ok(session) => session,
+        Err(error) => return error.emit(operation, args.json),
+    };
+    let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
+    if let Some(session_id) = resolved_session {
+        actor = actor.with_session(session_id);
+    }
+    // A scenario whose recorder looked at a fix that waits for its evidence is skipped like one a brief stops (0.68).
+    crate::brief_findings::attach(&mut gate_context);
+    let mut looked_at: Vec<(usize, Vec<String>)> = Vec::new();
+    let kept: Vec<usize> = kept
+        .into_iter()
+        .filter(|&i| {
+            let blockers = own_looks(&gate_context, project_id, &scenario_ids[i], &actor);
+            let free = blockers.is_empty();
+            if !free {
+                looked_at.push((i, blockers));
+            }
+            free
+        })
+        .collect();
+    if kept.is_empty() {
+        let lines: Vec<String> = looked_at
+            .iter()
+            .map(|(i, blockers)| own_look_line(&scenario_ids[*i], blockers, &actor))
+            .collect();
+        return own_look_refusal(&lines).emit(operation, args.json);
+    }
     let refusals: Vec<Vec<BriefRefusal>> = kept
         .iter()
         .map(|&i| {
@@ -3012,7 +3233,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     crate::brief::say_carried("canon evidence add", kept.iter().flat_map(|&i| &carried[i]));
     // A file only a skipped scenario binds is not stored.
     let mut batch = batch;
-    if !held_back.is_empty() {
+    if kept.len() < scenario_ids.len() {
         let mut kept_digests: std::collections::HashSet<_> = kept
             .iter()
             .flat_map(|&i| &batch.scenarios[i].attachments)
@@ -3024,6 +3245,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         }
         let dropped: std::collections::HashSet<_> = held_back
             .iter()
+            .chain(looked_at.iter().map(|(i, _)| i))
             .flat_map(|&i| &batch.scenarios[i].attachments)
             .map(|attachment| attachment.sha256.clone())
             .filter(|digest| !kept_digests.contains(digest))
@@ -3055,19 +3277,14 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         }
     };
 
-    let resolved_session = match crate::authors::resolve_optional_session(args.session_id.as_ref())
-    {
-        Ok(session) => session,
-        Err(error) => return error.emit(operation, args.json),
-    };
     let at = Utc::now();
     warn_unmatched_surface_refs(repo, &args.surface_ref);
-    let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
-    if let Some(session_id) = resolved_session {
-        actor = actor.with_session(session_id);
-    }
     let authority = crate::authority::for_policy(repo);
     let recorded: Vec<ScenarioId> = kept.iter().map(|&i| scenario_ids[i].clone()).collect();
+    let steps = match steps_digests(repo, &args.commit, project_id) {
+        Ok(steps) => steps,
+        Err(error) => return error.emit(operation, args.json),
+    };
     let records: Vec<EvidenceRecord> = kept
         .iter()
         .zip(&refusals)
@@ -3084,7 +3301,8 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             .with_attachments(binding.attachments.clone())
             .with_project_id(project_id.clone())
             .with_evidence_sha(args.commit.sha.clone())
-            .with_code(&args.commit.code_tree, args.commit.worktree_dirty);
+            .with_code(&args.commit.code_tree, args.commit.worktree_dirty)
+            .with_steps_digest(steps.get(scenario_ids[i].as_str()).cloned());
             record = with_proof_of(record, args);
             if let Some(ci) = &ci {
                 record = record.with_ci(ci.clone());
@@ -3119,7 +3337,8 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         .iter()
         .map(|record| record_body(record, args))
         .collect();
-    let repeats: Vec<Option<crate::retry::Existing>> = repeats_of_latest(&ledger_root, &all_bodies);
+    let repeats: Vec<Option<crate::retry::Existing>> =
+        repeats_of_latest(&ledger_root, picked.as_ref(), &all_bodies);
     let mut unchanged = Vec::new();
     for ((record, id), repeat) in records.iter().zip(&recorded).zip(&repeats) {
         if let Some(existing) = repeat {
@@ -3150,6 +3369,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     let unnamed = unnamed_scenarios(&gate_context, repo, project_id, &scenario_ids);
     if records.is_empty() {
         let brief_skipped = say_held_back(&scenario_ids, &held, &held_back);
+        let look_skipped = say_looked_at(&scenario_ids, looked_at, &actor);
         say_unnamed(args.json, project_id, &unnamed);
         if args.json {
             crate::json_out::mark_unchanged();
@@ -3159,6 +3379,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
                     records: unchanged,
                     skipped: Some(Vec::new()),
                     brief_skipped: Some(brief_skipped),
+                    look_skipped: Some(look_skipped),
                     cases_without_scenario_id: Some(batch.without_id),
                     reports: Some(batch.reports),
                     unnamed: Some(unnamed),
@@ -3174,7 +3395,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
     let bodies_len = bodies.len();
     let landed = match land_batch(
         repo,
-        &ledger_root,
+        &committed(&ledger_root, picked.as_ref()),
         crate::evidence_attach::Attached {
             files: &batch.files,
             attachments,
@@ -3247,6 +3468,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         );
     }
     let brief_skipped = say_held_back(&scenario_ids, &held, &held_back);
+    let look_skipped = say_looked_at(&scenario_ids, looked_at, &actor);
     say_unnamed(json, project_id, &unnamed);
     let stale = print_stale_reviews(&stale_reviews, promote, json);
     // The skipped scenarios are in the scope too: their subject's brief step is what the human `next:` should lead with.
@@ -3266,6 +3488,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             records: written,
             skipped: Some(skipped),
             brief_skipped: Some(brief_skipped),
+            look_skipped: Some(look_skipped),
             cases_without_scenario_id: Some(batch.without_id),
             reports: Some(batch.reports),
             unnamed: Some(unnamed),
@@ -3362,7 +3585,7 @@ type BatchWrite<'a> = dyn FnMut(
 /// [`land_batch_inner`], with the record that stopped promotion (`EVIDENCE_INCOMPLETE`, the only stop with an effect).
 fn land_batch(
     repo: &Path,
-    ledger_root: &Path,
+    committed: &GitTier,
     attached: crate::evidence_attach::Attached<'_>,
     bodies: Vec<serde_json::Value>,
     promote: bool,
@@ -3371,7 +3594,7 @@ fn land_batch(
     let mut stopped = None;
     land_batch_inner(
         repo,
-        ledger_root,
+        committed,
         attached,
         bodies,
         promote,
@@ -3383,7 +3606,7 @@ fn land_batch(
 
 fn land_batch_inner(
     repo: &Path,
-    ledger_root: &Path,
+    committed: &GitTier,
     attached: crate::evidence_attach::Attached<'_>,
     bodies: Vec<serde_json::Value>,
     promote: bool,
@@ -3411,6 +3634,7 @@ fn land_batch_inner(
             ),
         )
     })?;
+    let ledger_root = committed.root();
     let staging_root = evidence_staging_dir(ledger_root);
     let kind_dir = format!("kind={}", RecordKind::Evidence.as_str());
     let mut destinations = vec![staging_root.join(&kind_dir)];
@@ -3475,7 +3699,7 @@ fn land_batch_inner(
     };
     let mut promoted = None;
     if let Some(staged) = staged.as_deref().filter(|_| promote) {
-        match crate::gate::try_promote(ledger_root, staged) {
+        match crate::gate::try_promote_into(committed, ledger_root, staged) {
             Ok(target) => promoted = Some(target),
             Err(refusal) => {
                 let why = if refusal.lines.trim().is_empty() {
@@ -3905,7 +4129,6 @@ fn with_reason(error: CliError, reason: Option<&'static str>) -> CliError {
 
 #[cfg(test)]
 mod tests {
-    use canon_store::tier::TierQuery;
     use tempfile::TempDir;
 
     use super::*;
@@ -3982,6 +4205,7 @@ mod tests {
                 sha: canon_model::Sha::parse("a".repeat(40)).expect("a literal sha"),
                 code_tree: "t".repeat(40),
                 worktree_dirty: false,
+                named: false,
             },
             artifacts: Vec::new(),
             reports: Vec::new(),
@@ -4490,7 +4714,7 @@ mod tests {
         };
         let Err((error, _)) = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4520,7 +4744,7 @@ mod tests {
         ];
         let Err((error, _)) = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4552,7 +4776,7 @@ mod tests {
         std::fs::set_permissions(&staging_kind, readonly).unwrap();
         let outcome = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4571,7 +4795,7 @@ mod tests {
 
         let landed = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4628,7 +4852,7 @@ mod tests {
         ];
         let Err((error, stopped)) = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,
@@ -4685,7 +4909,7 @@ mod tests {
         // The staged file is damaged after it was written, which the gate's earlier judgement of the bodies could not see.
         let Err((error, stopped)) = land_batch(
             repo,
-            &ledger_root,
+            &GitTier::new(&ledger_root),
             crate::evidence_attach::Attached {
                 files: &files,
                 attachments: Attachments::Git,

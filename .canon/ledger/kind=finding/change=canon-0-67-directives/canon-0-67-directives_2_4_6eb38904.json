@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:46.903923997Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:137a6fe86b981a1038c520a24a7f14a8c4902605886c261c79dd32a297ea4807",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "  | 열리거나 미룬 것이 없고, 담은 뒤에 지어진 것이 하나 이상 | `done` |",
+    "prefix": "--|\n  | 하나라도 짓는 중 | `in_work` |\n",
+    "suffix": "\n  | 모두 버려짐 | `open`. 대신하는 항목이 있"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:87",
+  "introduced_by": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJJXG4NQMXMNSM5VJZP968",
+  "reviewed_sha": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "reviewer": "plan-reviewer-067",
+  "round": 2,
+  "schema": 3,
+  "seq": 4,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "87: One later ground for all settled items together lets a named item go that nobody touched. Sequence: 41/1 asks to change the login, which was built in November, and to add a page for codes; it is settled with `--into design#login --into design#code`; only design#code is built. The state is done and the request leaves the list; a reader expects settled. With app#login built before and api#login new it is the same over two repositories. Your chapter is a good case and stays possible. Fix: ask for the later ground of each item named with `--into`, where a ground of anything below it, or of what it was split into, is enough; nothing below may be open or put off, as now. A chapter with three finished sections and one new one is then done. An item that is enough as it is need not be named.",
+  "worktree_dirty": false
+}

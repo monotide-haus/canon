@@ -12,7 +12,7 @@ description: 도구 이름이 음악의 캐논에서 온 이유 — 하나의 �
 **공유된 주제** (하나의 백본, canon-model + canon-store + canon-gate):
 
 - 모든 아티팩트 종류(`Change`, `Task`, `Scenario`, `Subject`,
-  `Run`, `WorkEvent`, `Review`, `Divergence`, `Trajectory`,
+  `Run`, `WorkEvent`, `ItemEvent`, `Review`, `Divergence`, `Trajectory`,
   `StrategyItem`, `EvidenceRecord`)에 대한 하나의 버전 있는 레코드 스키마
 - 모든 역할에 대해 동일한 방식으로 완료를 게이팅하는 하나의 트러스트
   스파인(`canon gate`)
@@ -105,7 +105,7 @@ canon의 핵심 설계 결정:
   닫습니다.
 - **하나의 문법, 하나의 명세.** CLI는 명세 하나(`docs/cli/canon.cli.json`)에서
   생성된 하나의 문법입니다. `--help`, `canon schema`, 문서 표가 같은 명세를 읽고,
-  `--json` 출력은 ATIP 2.0 봉투 하나입니다. 모든 operation은 `--input`으로 JSON 객체를
+  `--json` 출력은 ATIP 2.1 봉투 하나입니다. 모든 operation은 `--input`으로 JSON 객체를
   받고, 배치를 지원하는 operation은 배열이나 NDJSON도 받습니다. 파괴적 명령은 미리보기가 기본입니다.
   에이전트 가이드는 설치한 바이너리에서 `canon skills get <ID>`로 읽습니다.
 

@@ -9,8 +9,10 @@
 
 use std::path::PathBuf;
 
+use crate::directive_event::DirectiveEvent;
 use crate::envelope::RecordKind;
 use crate::evidence::{validate_envelope_shape, validate_evidence, FailureClass, RawRecord};
+use crate::item_event::ItemEvent;
 use crate::records::*;
 use crate::work_event::WorkEvent;
 
@@ -51,6 +53,8 @@ fn round_trip_well_formed(kind: RecordKind, json: &serde_json::Value) {
         RecordKind::PreservationEvent => check!(PreservationEvent),
         RecordKind::ScenarioState => check!(ScenarioState),
         RecordKind::FindingSettlement => check!(FindingSettlement),
+        RecordKind::ItemEvent => check!(ItemEvent),
+        RecordKind::DirectiveEvent => check!(DirectiveEvent),
     }
 }
 

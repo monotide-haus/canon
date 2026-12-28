@@ -182,7 +182,7 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             Ok(operation) => operation,
             Err((_, error)) => return fail(error, &label),
         };
-    let Some(spec) = crate::spec::input_spec(&operation) else {
+    let Some(mut spec) = crate::spec::input_spec(&operation) else {
         return fail(
             crate::cli_error::failed(
                 "INTERNAL",
@@ -214,10 +214,23 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
         );
     };
     let wants_json = leaf.matches.get_flag("json");
+    // `texts get` reads many ids in one run: its `--input` takes a batch, which is one request
+    let gathers = operation == "texts.get";
+    if gathers {
+        spec.input.batch = true;
+        spec.input.max_items = Some(MAX_ELEMENTS as u64);
+    }
     let received = match crate::remote::client::Caller::of(&spec, first) {
         Some(caller) => caller.read(&spec, leaf.command, leaf.matches),
         None => atip::input::read(&spec, leaf.command, leaf.matches, &atip::Process),
     };
+    let received = received.and_then(|received| match received {
+        atip::Received::Batch(requests) if gathers => gathered(requests).map(|request| {
+            crate::texts::IDS_OF_A_BATCH.store(true, std::sync::atomic::Ordering::Relaxed);
+            atip::Received::One(request)
+        }),
+        other => Ok(other),
+    });
     match received {
         // ATIP-0002 4.3, ATIP-0047 1.2 (단두대 #210): a batch element that is not an object is `NOT_OBJECT` at `/<index>`; a document
         // that is neither an object nor an array keeps `""`. The reader of `--input` names the pointer.
@@ -245,6 +258,19 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
                     .is_some_and(|s| s.trim().is_empty())
             {
                 error = crate::finding_settle::reason_required();
+            }
+            if operation == "directives.get"
+                && error.reason_name() == Some("INVALID_VALUE")
+                && error.field_pointer() == Some("/id")
+            {
+                if let Some(given) = leaf.matches.get_one::<String>("id") {
+                    let hint = if crate::directives::id_of(given).is_some() {
+                        "an id holds no `/`: write it `~`, as in `canon directives get 41~2` for `41/2`"
+                    } else {
+                        "no id can hold this number: run `canon directives list <number>`, whose line then shows all that `get` shows"
+                    };
+                    error = error.hint(atip::Hint::text(hint));
+                }
             }
             fail(error, &label)
         }
@@ -278,6 +304,42 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             ))
         }
     }
+}
+
+/// The arguments of an element of a `texts get` batch that are not its ids.
+fn besides(arguments: &Map<String, Value>) -> impl Iterator<Item = (&String, &Value)> {
+    arguments
+        .iter()
+        .filter(|(name, _)| !matches!(name.as_str(), "id" | "each"))
+}
+
+/// The one request a batch of `texts get` is: the ids of its elements in their order, answered with `texts` even when there is
+/// one. Each element names one id, and nothing else may differ between them.
+fn gathered(mut requests: Vec<atip::input::Request>) -> Result<atip::input::Request, CliError> {
+    let mut ids = Vec::with_capacity(requests.len());
+    for (index, request) in requests.iter().enumerate() {
+        if request.arguments.contains_key("also")
+            || !besides(&request.arguments).eq(besides(&requests[0].arguments))
+        {
+            return Err(crate::cli_error::refused(
+                "INPUT_INVALID",
+                "the elements of a `texts get` batch are the ids of one call: each holds one `id`, and nothing else may differ between them",
+            )
+            .reason("CONSTRAINT")
+            .field(format!("/{index}")));
+        }
+        ids.extend(request.arguments.get("id").cloned());
+    }
+    // a batch that holds nothing is refused where it is framed
+    let mut first = requests.swap_remove(0);
+    let also = ids.split_off(1);
+    for arguments in [&mut first.arguments, &mut first.given] {
+        arguments.insert("each".to_string(), Value::Bool(true));
+        if !also.is_empty() {
+            arguments.insert("also".to_string(), Value::Array(also.clone()));
+        }
+    }
+    Ok(first)
 }
 
 /// The command line of the request `arguments` of the leaf `leaf` (whose words are `words`): every argument as the flag

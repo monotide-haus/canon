@@ -223,7 +223,9 @@
         "workflow_event",
         "preservation_event",
         "scenario_state",
-        "finding_settlement"
+        "finding_settlement",
+        "item_event",
+        "directive_event"
       ]
     },
     "RoleId": {

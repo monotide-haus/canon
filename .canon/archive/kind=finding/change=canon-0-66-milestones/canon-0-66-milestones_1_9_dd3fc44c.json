@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:32:10.108003979Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:0f9eee92557500d63cdf5ee9b19fe386f0c550e41c2f430bbce9f38bd32ce1ec",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 줄이 없으면 `ITEM_GONE_UNSAID`로 거절하고, 항목마다 적을 명령을 그대로 준다. 파일이 옮겨졌고 절의 번호가 같은 것이 한 곳에만 있으면 `--same`으로 채운 명령을 준다. `items replace --moved`는 그런 줄을 한 번에 보여 주고, `--commit`을 붙이면 적는다.",
+    "prefix": "sion <근거>` | 짓지 않는다 | 남기만 한다 |\n\n",
+    "suffix": "\n- `<새>`가 없는 항목이거나 `--decision`이"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:107",
+  "kind": "finding",
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 9,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "In the CLI today --commit is reserved for four destructive commands and goes with --plan-digest over a preview; decide whether items replace --moved follows that two-step form (then line 134 is two calls) or takes another flag name.",
+  "worktree_dirty": false
+}

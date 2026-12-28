@@ -104,7 +104,7 @@ canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --ac
 ```
 ```text
 # Write the shell completion script for canon (bash, zsh or fish)
-usage: canon completion <SHELL>
+usage: canon completion <bash|zsh|fish>
 ```
 ```bash
 canon completion zsh --json
@@ -159,6 +159,27 @@ usage: canon demo-review
 canon demo-review --json
 ```
 ```text
+# Show one directive with everything its state stands on
+usage: canon directives get <ID>
+```
+```bash
+canon directives get 41 --json
+```
+```text
+# Say of each directive you name what became of it
+usage: canon directives list <N>+ [--directive-state <in_work|settled|answered|nothing|done|open|unknown> | --left] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon directives list 41 42/1 --left --json
+```
+```text
+# Say of a directive what no work can say
+usage: canon directives mark <N> <settled|answered|nothing|open> --actor <ACTOR_ID> [--into <ITEM_ID> (with settled)]* [--decision <REF> (with answered)] [--reason <TEXT> (with nothing or open)] [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json
+```
+```text
 # List the current divergence burn-down state
 usage: canon divergences list [--as-of <TIMESTAMP>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
@@ -174,7 +195,7 @@ canon evidence approval-payload --project root --scenario auth.login.01 --approv
 ```
 ```text
 # Export a redacted retention manifest without deleting records
-usage: canon export --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement> [--before <TIMESTAMP>] [--after <TIMESTAMP>] [--output <FILE>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>] [--dry-run]
+usage: canon export --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event|directive_event> [--before <TIMESTAMP>] [--after <TIMESTAMP>] [--output <FILE>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>] [--dry-run]
 ```
 ```bash
 canon export --kind evidence --output evidence.json --json
@@ -189,6 +210,7 @@ canon findings list --change add-login --json
 ```text
 # Settle committed findings whose change or review is gone
 usage: canon findings settle [--change <CHANGE_ID>]* [--review <REVIEW_ID>]* [--reason <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon findings settle --json
@@ -250,11 +272,32 @@ usage: canon inventory sync [--spec-root <DIR>] [--dry-run]
 canon inventory sync --json
 ```
 ```text
+# Put an item off until a day is over; then it is open again
+usage: canon items defer <ITEM_ID> --until <TIMESTAMP> --reason <TEXT> --actor <ACTOR_ID> [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon items defer "design#login" --until 2099-01-31 --reason "after the release" --actor ada --session s-1 --json
+```
+```text
 # List what a work can be about
-usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <open|in_work|built>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon items list [--source <SOURCE_ID>] [--below <ITEM_ID>] [--item-state <dropped|note|in_work|built|deferred|open>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon items list --json
+```
+```text
+# Say of an item that there is nothing to build, that it means something else now, or that somebody looked at it since
+usage: canon items mark <ITEM_ID> <note|changed|looked> --actor <ACTOR_ID> [--reason <TEXT> (with note)] [--decision <REF> (with changed)] [--for <WORK_ID> (with looked)] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon items mark "design#login" note --reason "it only explains" --actor ada --session s-1 --json
+```
+```text
+# Say where an item of a design went
+usage: canon items replace [<ITEM_ID>] --actor <ACTOR_ID> (--source <SOURCE_ID> | --moved) (--same <ITEM_ID> | --changed <ITEM_ID> | --split <ITEM_ID> | --dropped | --moved | --back) [--decision <REF> (with --dropped)] [--instead <ITEM_ID> (with --dropped)]* [--diff <REF>] [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon items replace "design#login" --same "design#sign-in" --actor ada --session s-1 --json
 ```
 ```text
 # Move superseded versions of every record out of the ledger into the archive
@@ -295,6 +338,20 @@ usage: canon migrate-revert [--backup <DIR>]
 canon migrate-revert --json
 ```
 ```text
+# Show one milestone
+usage: canon milestones get <ID>
+```
+```bash
+canon milestones get first-release --json
+```
+```text
+# List the milestones of the roadmap with the state of each, computed from what it names
+usage: canon milestones list [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+```
+```bash
+canon milestones list --json
+```
+```text
 # Validate and write a plugin's overlay records
 usage: canon plugins sync <ID> [--spec-root <DIR>] [--dry-run]
 ```
@@ -332,7 +389,7 @@ canon purge --kind run --before 2020-01-01T00:00:00Z --json
 ```
 ```text
 # Read stored records
-usage: canon query --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon query --kind <change|task|scenario|run|work_event|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event|directive_event> [--since <TIMESTAMP>] [--plugin <PLUGIN_ID> | --history] [--change <CHANGE_ID>] [--status <STATUS>] [--domain <NAME>] [--include-sensitive] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon query --kind evidence --json
@@ -416,7 +473,7 @@ canon schema --json
 ```
 ```text
 # Search records, brief sections and scenario text, with each hit's neighbors in the record graph
-usage: canon search <TEXT> [--node-kind <change|task|scenario|run|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|brief>]* [--expand <N>] [--top <N>]
+usage: canon search <TEXT> [--node-kind <change|task|scenario|run|review|divergence|trajectory|strategy_item|evidence|subject|finding|change_state|workflow_event|preservation_event|scenario_state|finding_settlement|item_event|directive_event|brief>]* [--expand <N>] [--top <N>]
 ```
 ```bash
 canon search timeout --node-kind finding --json
@@ -571,6 +628,7 @@ canon workflows lock --json
 ```text
 # Retire a workflow version the changes moved off, for a newer version of the same id
 usage: canon workflows retire <CHANGE_ID>+ --workflow <NAME@VERSION> --successor <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
 canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0 --json
@@ -633,7 +691,7 @@ canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json
 ```
 ```text
 # Say what a work that came from another tool is about and delivers, and compare it with the others
-usage: canon works describe <ID> <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <TEXT>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <TEXT>] [--directive <N>]* [--branch <REF>]* [--for-repository <NAME>]* [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works describe <ID> <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <TEXT>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <TEXT>] [--directive <N>]* [--branch <REF>]* [--for-repository <NAME>]* [--off-roadmap <TEXT>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works describe 5ad569a6 "design#login" --actor ada --session s-1 --json
@@ -654,7 +712,7 @@ canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-
 ```
 ```text
 # List the works of the repository, the last opened first
-usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--search-not-given] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--search-not-given] [--milestone <MILESTONE_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon works list --work-state open --json
@@ -668,7 +726,7 @@ canon works look 5ad569a6 --verdict separate --actor ada --session s-1 --json
 ```
 ```text
 # Open a work on one or more items; whoever opens it holds it
-usage: canon works open <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <TEXT>]* [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--able <TEXT>]* [--tried <TEXT>]* [--gave <TEXT>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <TEXT>] [--directive <N>]* [--branch <REF>]* [--for-repository <NAME>]* [--private] [--no-claim] [--work <WORK_ID>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works open <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <TEXT>]* [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--able <TEXT>]* [--tried <TEXT>]* [--gave <TEXT>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <TEXT>] [--directive <N>]* [--branch <REF>]* [--for-repository <NAME>]* [--off-roadmap <TEXT>] [--private] [--no-claim] [--work <WORK_ID>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works open "design#login" --actor ada --session s-1 --json
@@ -813,8 +871,12 @@ policy is the one a human approved. You never write the entry, and `canon briefs
 When `canon status` or `canon briefs get <slug>` names a delegation step for your role, follow the order and stop for no human:
 
 1. A reviewer in a separate process and session records the plan review: `canon reviews brief <slug> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise` after reading `canon briefs get <slug> --body` (a reviewer started as a child process of your harness inherits its session variables: clear them with `env -u PI_SESSION_ID -u CLAUDE_SESSION_ID -u ANTIGRAVITY_CONVERSATION_ID -u CANON_SESSION` and pass its own `--session`, with `CANON_SESSION=<its session>` on the read too: a review takes only the text its own session was shown), and each finding with `canon findings create --change <slug> --review <review id> --round <n> --seq <k> --severity blocker`: P0 and P1 are `blocker` (with `--introduced-rev` or `--introduced-unknown`), P2 `should-fix`, P3 `note`.
-2. On `revise`, or an open `blocker`, the planner fixes the brief, runs `canon briefs check`, closes the findings (`canon findings close <slug>_<n>_<k> --disposition fixed`, or `rejected --reason "<why>"`), and a new independent reviewer records the next round. A fix that edits the contract leaves the earlier review uncounted: it was of another contract. A fix outside it (Materials, a waive, other frontmatter) leaves the `revise` standing, so that next round is recorded on the same digest. Repeat until the latest review is an `approve` with no open `blocker`. That approve also settles the brief-review blockers closed `fixed`, so `canon gate check` asks for no new evidence for them; a later edit of the contract brings them back until the change ships, and an edit outside it does not. If round 3 still leaves P0 or P1 findings, stop and report to the owner.
-3. Approve with one call: `canon briefs approve <slug> --as orchestrator --actor <your actor id> --session <your session id> --delegated` (`--session`, or CANON_SESSION, or the variable your harness sets (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set); a `--session` that differs from the harness's is `INPUT_INVALID`, as is none at all; several slugs take one call; none is written unless every one is approvable). There is no name, answer or relay tool to give: canon writes them. `--digest <slug>=<digest>` (once for every slug of the call) binds the approval to a text read elsewhere: a brief whose contract was edited since is `RELAY_DIGEST_STALE` and nothing is written for any slug; without it the call is as in 0.56. `DELEGATION_REQUIRED` names the condition not met in its `reason` (`NO_GRANT`, `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`, `POLICY_UNAPPROVED`, `UNATTRIBUTED`, `SELF_APPROVAL`, `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `SELF_REVIEW`, `OPEN_BLOCKER`, in the order canon reads them), and nothing is written. A `SCOPE_*` reason means the brief is outside the entry's scope (`kinds`, `untouched`, `when`): no review or policy approval changes that, so the human approves it (`canon briefs approve --approver <name> --note <words>`), or, for `SCOPE_UNDECLARED`, the planner declares `touches` and a new plan review reads it (once the brief has been approved, only a new approval by the human accepts it); the entry's scope is the owner's to change (`canon policy approve`). `UNATTRIBUTED` means no author record carries the brief's contract as it is now: the planner runs `canon briefs attribute <slug> --actor <planner id> --session <its session>` (the text does not change, so a plan review stays valid); or a line of `authors.jsonl` does not parse (the message names it): fix or remove the line in the file, `briefs attribute` cannot repair it. `SELF_APPROVAL` means the approving actor or session wrote a version of the brief (`authors.jsonl` of the change, named in the message): another session that holds the role approves it, never the author under another actor id. `SELF_REVIEW` means the latest plan review is by an author of the brief (its reviewer actor or session is in `authors.jsonl`; the message names the review and the record, and `briefs get` shows it too): an independent reviewer records a new plan review.
+2. On `revise`, or an open `blocker`, the planner fixes the brief, runs `canon briefs check`, closes the findings (`canon findings close <slug>_<n>_<k> --disposition fixed`; one it does not accept goes back to the reviewer, who alone closes it `rejected --reason "<why>"`, `--as reviewer` from its own session), and a new independent reviewer records the next round. A fix that edits the contract leaves the earlier review uncounted: it was of another contract (an `approve` still counts where the entry has `review_holds: later-edits`, below). A fix outside it (Materials, a waive, other frontmatter) leaves the `revise` standing, so that next round is recorded on the same digest. Repeat until the latest review is an `approve` with no open `blocker`. That approve also settles the brief-review blockers closed `fixed`, so `canon gate check` asks for no new evidence for them; a later edit of the contract brings them back until the change ships, and an edit outside it does not. If round 3 still leaves P0 or P1 findings, stop and report to the owner.
+3. Approve with one call: `canon briefs approve <slug> --as orchestrator --actor <your actor id> --session <your session id> --delegated` (`--session`, or CANON_SESSION, or the variable your harness sets (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set); a `--session` that differs from the harness's is `INPUT_INVALID`, as is none at all; several slugs take one call; none is written unless every one is approvable). There is no name, answer or relay tool to give: canon writes them. `--digest <slug>=<digest>` (once for every slug of the call) binds the approval to a text read elsewhere: a brief whose contract was edited since is `RELAY_DIGEST_STALE` and nothing is written for any slug; without it the call is as in 0.56. `DELEGATION_REQUIRED` names the condition not met in its `reason` (`NO_GRANT`, `PERSON_APPROVED`, `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`, `POLICY_UNAPPROVED`, `UNATTRIBUTED`, `SELF_APPROVAL`, `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `SAME_SESSION`, `SELF_REVIEW`, `OPEN_BLOCKER`, `EDITS_NEED_REVIEW`, `UNANSWERED_WORDS`, `EDITS_UNSHOWN`, in the order canon reads them), and nothing is written. A `SCOPE_*` reason means the brief is outside the entry's scope (`kinds`, `untouched`, `when`): no review or policy approval changes that, so the human approves it (`canon briefs approve --approver <name> --note <words>`), or, for `SCOPE_UNDECLARED`, the planner declares `touches` and a new plan review reads it (once the brief has been approved, only a new approval by the human accepts it); the entry's scope is the owner's to change (`canon policy approve`). `UNATTRIBUTED` means no author record carries the brief's contract as it is now: the planner runs `canon briefs attribute <slug> --actor <planner id> --session <its session>` (the text does not change, so a plan review stays valid); or a line of `authors.jsonl` does not parse (the message names it): fix or remove the line in the file, `briefs attribute` cannot repair it. `SELF_APPROVAL` means the approving actor or session wrote a version of the brief (`authors.jsonl` of the change, named in the message): another session that holds the role approves it, never the author under another actor id. `SELF_REVIEW` means the latest plan review is by an author of the brief (its reviewer actor or session is in `authors.jsonl`; the message names the review and the record, and `briefs get` shows it too): an independent reviewer records a new plan review.
+
+`PERSON_APPROVED` (0.68) means a person approved the brief and that approval holds: go on with the change, and record no other approval.
+
+Where the entry has `review_holds: later-edits` (0.68), an `approve` counts for later edits of the brief too. When the brief changed since, the call without `--digest` is refused (`EDITS_UNSHOWN`) and names the changed sections and the digest: read those sections with `canon briefs get <slug> --body`, then run the call again with that `--digest`. canon finds an added value of `touches` and an added line about deleting or contacting (`EDITS_NEED_REVIEW`: step 1 again). It does not find spending or a step only a person can do in the text. When you read one, or an edit that changes what the reviewer agreed to, have step 1 done again instead of approving.
 
 Under `requires: approver-reading` (0.61.3) skip steps 1 and 2: read `canon briefs get <slug> --body` yourself, judge whether its design and intent are right, and approve with the call of step 3 plus `--note "<your own words>"`, which is required there. An open review only warns (`BRIEF_APPROVED_OVER_REVIEW`). You must have written no version of the brief. Never approve a brief you did not read.
 
@@ -947,7 +1009,9 @@ its latest evidence (the implementer's `evidence add-all`
 batch, which the refusal names with the real report paths); a docs-only
 chore needs the review alone. The order is approval, evidence where the
 code changed, review. A blocker closed `fixed` needs evidence on the
-scenarios it names. The refusal names the scenarios and the command; never
+scenarios it names and, since 0.68, one look at the fix: send a reviewer who
+did not write it to sign one review (`canon-review`, "One look at a fix").
+The refusal names the scenarios and the command; never
 override them. `--override-reason "<why>"` is the one waiver, available to
 every role: it covers only the `require_review` gaps (`unreviewed-promotion`,
 `open-blocker`) and the brief gap, is recorded on the subject, echoed in
@@ -964,10 +1028,15 @@ read the refusal in `error` of `canon subjects move demo --to shipped --json`.
 
 `canon purge`, `canon ledger compact`, `canon artifacts prune` and
 `canon migrate` delete or rewrite existing data. A bare run only
-previews: exit 0, nothing written, a report with `planDigest` and
-`effects[]`. Read the effects, then act with `--commit --plan-digest
-<planDigest>`; it refuses (`PLAN_STALE`, exit 2) when the plan recomputed
-now differs from the one you previewed. The digest is `sha256:` and 64 hex
+previews: exit 0, nothing changed, a report with `planDigest` and
+`effects[]`. Read the effects, then act with `--commit`: it carries out the plan
+your session was last shown for the same arguments (paging and `--fields` aside),
+once. The session is the one `CANON_SESSION` names, else the harness's own;
+agents that share one session id are one caller, so agents that must stay apart
+set `CANON_SESSION` each. Without a session, outside git or on a canon server
+nothing is remembered: pass `--plan-digest <planDigest>`, as the printed next
+step does there. A commit refuses (`PLAN_STALE`, exit 2) when the plan
+recomputed now differs from the one previewed. The digest is `sha256:` and 64 hex
 digits, over the effects and what the plan read, so a file or record the plan
 read that changed since is `PLAN_STALE` too, and `meta.next[0]` is the preview
 to run again. A commit holds the repository write lock for its whole run:

@@ -269,7 +269,21 @@ fn server_ops_02_a_text_that_does_not_pass_its_check_is_taken_back() {
             Some(_) => string(&ok(r, &["texts", "get", id])["data"]["sha256"]),
             None => "none".to_string(),
         };
-        refused(r, &save(id, broken, &expected, "writer-a"), "TEXT_INVALID");
+        // Joined to its option: the front matter of a brief starts with `-`.
+        let content = format!("--content={broken}");
+        let args = [
+            "texts",
+            "put",
+            id,
+            &content,
+            "--expected",
+            &expected,
+            "--actor",
+            "writer-a",
+            "--session",
+            "writer-a",
+        ];
+        refused(r, &args, "TEXT_INVALID");
         assert_eq!(std::fs::read(&file).ok(), before, "{path}");
     }
 
@@ -1285,4 +1299,94 @@ fn server_front_30_a_finding_quotes_no_file_that_lies_outside_the_repository() {
     assert_eq!(line.trim_end(), text.lines().next().unwrap(), "{recorded}");
     let answer = quote("file-link", &[]);
     assert_eq!(answer["ok"], true, "a folder reads it as before: {answer}");
+}
+
+#[test]
+fn gate_review_holds_14_a_server_names_the_edits_before_it_records_the_approval() {
+    let dir = repo();
+    let r = dir.path();
+    let policy = r.join(".canon/policy.yaml");
+    let current = std::fs::read_to_string(&policy).unwrap();
+    std::fs::write(
+        &policy,
+        format!("{current}\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n    review_holds: later-edits\n"),
+    )
+    .unwrap();
+    ok(
+        r,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+    let served = [("CANON_SERVED", "1")];
+    let put = |outcome: &str| {
+        std::fs::write(
+            brief_path(r),
+            format!("---\ntouches: []\n---\n\n{}", brief(outcome)),
+        )
+        .unwrap();
+        ok(
+            r,
+            &[
+                "briefs",
+                "attribute",
+                CHANGE,
+                "--actor",
+                "a1",
+                "--session",
+                "s1",
+            ],
+        );
+    };
+    put("A visitor sees the saved cart.");
+    let reviewed = approval_digest(r);
+    ok_env(
+        r,
+        &[
+            "reviews",
+            "brief",
+            CHANGE,
+            "--as",
+            "reviewer",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev-1",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &reviewed,
+        ],
+        &served,
+    );
+    put("A visitor finds the saved cart.");
+
+    let mut approve = vec![
+        "briefs",
+        "approve",
+        CHANGE,
+        "--as",
+        "orchestrator",
+        "--actor",
+        "orch-1",
+        "--session",
+        "orch-session",
+        "--delegated",
+    ];
+    let (exit, body) = run_env(r, &approve, &served);
+    assert_eq!(exit, Some(2), "{body}");
+    assert_eq!(body["error"]["reason"], "EDITS_UNSHOWN", "{body}");
+    let now = approval_digest(r);
+    assert!(
+        string(&body["error"]["message"]).contains(&format!("--digest {now}")),
+        "{body}"
+    );
+
+    approve.extend(["--digest", &now]);
+    let done = ok_env(r, &approve, &served);
+    assert_eq!(
+        done["data"]["delegation"]["editsSinceReview"]["sections"],
+        serde_json::json!(["Desired outcome"]),
+        "{done}"
+    );
 }

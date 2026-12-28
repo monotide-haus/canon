@@ -19,6 +19,7 @@ use crate::cli::works::{StateArg, WorkListArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::paging::PageMeta;
+use crate::roadmap::membership::Roadmaps;
 
 fn state_of(wanted: StateArg) -> WorkState {
     match wanted {
@@ -27,32 +28,31 @@ fn state_of(wanted: StateArg) -> WorkState {
         StateArg::Withdrawn => WorkState::Withdrawn,
     }
 }
-
-/// The waits of a work that stand and whose time is over.
-fn overdue(found: &Found, now: DateTime<Utc>) -> Vec<Wait> {
-    let is_over = |stop: Stop<'_>| stop.until.is_some_and(|until| until <= now);
-    if found.state() != WorkState::Open || !found.work.stops().any(is_over) {
+/// Those of the standing `waits` of an open work whose time is over.
+fn overdue(found: &Found, waits: &[Wait], now: DateTime<Utc>) -> Vec<Wait> {
+    let is_over = |stop: &Stop<'_>| stop.until.is_some_and(|until| until <= now);
+    if found.state() != WorkState::Open {
         return Vec::new();
     }
     let over: Vec<String> = found
         .work
         .stops()
-        .filter(|stop| is_over(*stop))
+        .filter(is_over)
         .map(|stop| stop.id.to_string())
         .collect();
-    let mut waits = view::waits(found);
-    waits.retain(|wait| wait.settled.is_none() && over.contains(&wait.event));
-    waits
+    let held = waits.iter().filter(|wait| over.contains(&wait.event));
+    held.cloned().collect()
 }
 
-fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
+fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta, String), CliError> {
     let page = args.page.page();
     crate::paging::resume("works list", &page)?;
     let caller = reader();
-    let mut place = Place::enter(&resolve_repo_root(&args.repo), caller.as_ref())?;
+    let mut place = Place::enter_without_items(&resolve_repo_root(&args.repo), caller.as_ref())?;
     let works = listed(&place, caller.as_ref(), args)?;
     let (works, meta) =
         crate::paging::paginate("works list", works, |listed| listed.work.id.clone(), &page)?;
+    let here = place.here.clone();
     place.answered()?;
     Ok((
         WorkListReport {
@@ -61,6 +61,7 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta), CliError> {
             kept: Vec::new(),
         },
         meta,
+        here,
     ))
 }
 
@@ -114,6 +115,12 @@ fn listed(
         .map_err(sql)?;
     let now = Utc::now();
     let mut works = Vec::new();
+    let mut roadmaps = Roadmaps::new(place);
+    let asked = args
+        .milestone
+        .as_deref()
+        .map(|wanted| roadmaps.wanted(wanted))
+        .transpose()?;
     for key in keys {
         let found = find::load(place, key)?;
         let opening = found.work.opening().map(|(_, opening)| opening);
@@ -134,8 +141,8 @@ fn listed(
         let wanted = held.as_ref().is_none_or(|held| held.contains(&found.id))
             && item.as_ref().is_none_or(is_about)
             && (args.directive.is_empty() || {
-                let mut answered = found.work.directives().iter();
-                answered.any(|directive| args.directive.contains(directive))
+                let mut answered = found.work.directives();
+                answered.any(|number| args.directive.iter().any(|wanted| wanted == number))
             })
             && args
                 .receiver
@@ -144,43 +151,60 @@ fn listed(
             && (repositories.is_empty() || repositories.iter().any(is_for))
             && (!args.unread_separate || look::unread(&found.work).next().is_some())
             && (!args.search_not_given || found.work.unsearched().next().is_some());
-        if wanted {
-            works.push(WorkListed {
-                work: view::line(place, &found)?,
-                given: view::given(place, &found)?,
-                former_ids: view::former_ids(&found),
-                opened_at: view::opened_at(&found),
-                directives: found.work.directives().to_vec(),
-                branches: found.work.branches().to_vec(),
-                overdue: overdue(&found, now),
-                search_not_given: event::assigned(found.work.unsearched()),
-            });
+        if !wanted {
+            continue;
         }
+        let membership = roadmaps.of(&found)?;
+        if asked.as_ref().is_some_and(|asked| !membership.is_of(asked)) {
+            continue;
+        }
+        let mut waits = view::waits(&found);
+        waits.retain(|wait| wait.settled.is_none());
+        works.push(WorkListed {
+            membership,
+            work: view::line(place, &found)?,
+            given: view::given(place, &found)?,
+            former_ids: view::former_ids(&found),
+            opened_at: view::opened_at(&found),
+            moved_at: found.work.moved_at().map(view::time),
+            directives: found.work.directives().map(str::to_string).collect(),
+            branches: found.work.branches().to_vec(),
+            overdue: overdue(&found, &waits, now),
+            waits,
+            search_not_given: event::assigned(found.work.unsearched()),
+        });
     }
     Ok(works)
 }
 
 pub(crate) fn run(args: &WorkListArgs) -> u8 {
     match list(args) {
-        Ok((report, meta)) => {
+        Ok((report, meta, here)) => {
             if args.json {
                 crate::json_out::data_with_meta("works list", &report, meta.to_json());
                 return 0;
             }
             for listed in &report.works {
                 crate::say!(false, "{}", view::text(&listed.work));
+                if let Some(milestones) = listed.membership.text(&here) {
+                    crate::say!(false, "  milestones: {milestones}");
+                }
                 // said where the works were picked by it: a team then reads whose rows they are
                 if args.search_not_given {
                     let rows = listed.search_not_given.join(", ");
                     crate::say!(false, "  no search given for: {rows}");
                 }
-                for wait in &listed.overdue {
-                    crate::say!(
-                        false,
-                        "  its wait for {} was over at {}",
-                        wait.on,
-                        wait.until.as_deref().unwrap_or_default()
-                    );
+                for wait in &listed.waits {
+                    if listed.overdue.iter().any(|over| over.event == wait.event) {
+                        crate::say!(
+                            false,
+                            "  its wait for {} was over at {}",
+                            wait.on,
+                            wait.until.as_deref().unwrap_or_default()
+                        );
+                    } else {
+                        crate::say!(false, "  {}: {}", wait.kind, wait.on);
+                    }
                 }
             }
             if report.works.is_empty() {

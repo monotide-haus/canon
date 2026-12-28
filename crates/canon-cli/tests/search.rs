@@ -345,7 +345,7 @@ fn search_index_01_a_search_with_no_index_builds_it_and_writes_an_ignore_file_th
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);
-    assert!(!r.join(".canon/index").exists());
+    assert!(!r.join(".canon/index/search.db").exists());
 
     let first = search_in(r, &["token"]);
     let doc = data(&first);
@@ -498,7 +498,11 @@ fn search_index_06_a_record_input_that_cannot_be_read_exits_1_with_the_cause_and
         assert_eq!(out.status.code(), Some(1), "{}", text(&out));
         let doc = json_of(&out);
         assert_eq!(doc["error"]["code"], "SEARCH_INDEX_FAILED");
-        assert!(doc["error"]["message"].is_string(), "{doc}");
+        let message = doc["error"]["message"].as_str().unwrap_or_default();
+        assert!(
+            message.contains(".canon/progress.db") && message.contains("file is not a database"),
+            "the store and why it cannot be read: {message}"
+        );
         assert!(!r.join(".canon/index/search.db").exists());
     }
 }
@@ -608,6 +612,28 @@ fn search_index_07_a_full_rebuild_of_a_stale_index_over_2300_records_finishes_wi
         "every record is a node: {}",
         doc["index"]
     );
+    // one node for each record, the one added after the first build too; a brief's nodes and placeholders are no records
+    let index = rusqlite::Connection::open(r.join(".canon/index/search.db")).unwrap();
+    let mut counted = index
+        .prepare("SELECT kind, count(*) FROM node WHERE placeholder = 0 AND kind <> 'brief' GROUP BY kind ORDER BY kind")
+        .unwrap();
+    let records: Vec<(String, i64)> = counted
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let expected = [
+        ("change", 19 + 1), // the fixture's own change
+        ("evidence", 515),
+        ("finding", 175 + 1),
+        ("review", 945),
+        ("scenario", 612 + 2), // the two of the fixture's feature file
+        ("subject", 34),
+    ];
+    assert_eq!(
+        records,
+        expected.map(|(kind, held)| (kind.to_string(), held))
+    );
     assert!(
         elapsed < std::time::Duration::from_secs(5),
         "the rebuild took {elapsed:?}"
@@ -693,6 +719,9 @@ fn search_index_10_searches_that_run_at_the_same_time_on_a_stale_index_all_succe
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);
+    assert_eq!(data(&search_in(r, &["token"]))["index"]["rebuilt"], true);
+    // a record written after the index was built: the index the eight runs find is stale
+    finding(r, "1", "2", "Token is kept", &[]);
     let children: Vec<_> = (0..8)
         .map(|_| {
             hermetic::canon()
@@ -711,7 +740,9 @@ fn search_index_10_searches_that_run_at_the_same_time_on_a_stale_index_all_succe
         .collect();
     for out in &outputs {
         assert!(out.status.success(), "{}", text(out));
-        assert_eq!(hit_ids(&data(out)), ["finding:loop-change_1_1"]);
+        let mut hits = hit_ids(&data(out));
+        hits.sort();
+        assert_eq!(hits, ["finding:loop-change_1_1", "finding:loop-change_1_2"]);
     }
     assert!(std::fs::read(r.join(".canon/index/search.db"))
         .unwrap()
@@ -1335,6 +1366,11 @@ fn search_query_09_only_the_current_version_of_a_record_can_be_a_hit() {
         hit_ids(&data(&search_in(r, &["secondversionword"]))),
         ["evidence:root_scenario_loop.run.01"]
     );
+    let current = hit_ids(&data(&search_in(r, &["newreviewery"])));
+    assert!(
+        matches!(&*current, [only] if only.starts_with("review:") && only.contains("loop.run.01")),
+        "the current review is found by its upstream reference: {current:?}"
+    );
 }
 
 // ── F3: trace ────────────────────────────────────────────────────────────
@@ -1843,7 +1879,7 @@ fn assert_refusal_changes_nothing(r: &Path, args: &[&str], code: &str) {
         "{args:?} refused and changed {changed:?}"
     );
     assert!(
-        !r.join(".canon/index").exists(),
+        !r.join(".canon/index/search.db").exists(),
         "{args:?} refused and left an index"
     );
 }
@@ -1853,7 +1889,7 @@ fn atip_contract11_14_a_trace_of_an_id_no_record_says_is_refused_and_writes_no_i
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);
-    assert!(!r.join(".canon/index").exists());
+    assert!(!r.join(".canon/index/search.db").exists());
     for operand in [
         "loop-change_9_9",
         "deadbeefdead",

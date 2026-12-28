@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:44.490238370Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:b155c0aefa39116afa77bd4c9faf28b3a7cd6be9978b60d87abe40f64e91601a",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 항목은 명령을 부른 저장소의 것이어야 한다. 다른 저장소의 항목이면 `DIRECTIVE_NOT_SETTLED_HERE`로 거절하고 어느 저장소에서 불러야 하는지 적는다.",
+    "prefix": "다. 나머지는 「담김」이고, 열린 것의 목록에도 나온다.\n",
+    "suffix": "\n- 이름이 바뀌거나 나뉜 항목은 끝까지 따라간다. 담았던"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:78",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "78: A request that needs items of two repositories cannot be settled. Line 78 makes each repository take its own items, and by line 59 the later line replaces the earlier. Sequence: 41/1 is settled into app#login in one repository, then into api#login in another; api#login is built, app#login is not. The state is done; a reader expects settled. Fix: say that a `settled` line replaces only an earlier one of its own repository, and that the items of the last `settled` line of each repository are counted together.",
+  "worktree_dirty": false
+}

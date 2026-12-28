@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:49.104194407Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:9c351e3f4107ac3317694bd1371745194ae14395f3241571a91b76d7a41806f5",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "| \"A milestone gets a closing condition\" (The three things) | F2. 마일스톤이 부르는 항목이 모두 지어졌거나 미뤄졌거나 버려지면 끝난다 | 없음 |",
+    "prefix": " 브리프 | 다른 점과 까닭 |\n|---|---|---|\n",
+    "suffix": "\n| \"No status is written by hand"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:17",
+  "kind": "finding",
+  "reason": "The Materials row now matches the F2 table: nothing open, in work or deferred and at least one built; dropped-only and empty milestones are not done.",
+  "resolution_code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "resolution_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The Materials row says a milestone ends when all its items are built, deferred or dropped, while the F2 table (line 83) and line 130 also require at least one built item and leave the nothing-to-build state unnamed; build the F2 table and fix the row.",
+  "worktree_dirty": false
+}

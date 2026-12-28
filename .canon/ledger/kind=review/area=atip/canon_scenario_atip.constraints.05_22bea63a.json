@@ -1,0 +1,45 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f9-7229-bbf9-02fa10dbe279"
+  },
+  "at": "2026-12-26T16:04:20.982741702Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "cbabd35adb9480add9e138f5aa2fef3e5bff993c",
+  "digest": "sha256:6e6c0d6075d830702a756676a6e92cf5943d74049af57bd712cb825f24720f37",
+  "kind": "review",
+  "pin": "e8017cfe11e7e78132a288128180155f043ebcc2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_1_of_8",
+          "junit:atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_2_of_8",
+          "junit:atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_3_of_8",
+          "junit:atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_4_of_8",
+          "junit:atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_5_of_8",
+          "junit:atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_6_of_8",
+          "junit:atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_7_of_8",
+          "junit:atip_constraints_05_every_declared_domain_agrees_with_the_parser_part_8_of_8",
+          "junit:atip_constraints_05_the_parts_cover_every_declared_domain"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7bee8d027514ccea5d897695eb94f4eee97a373cb2b9b193f2d1ebf469779b75",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "e8017cfe11e7e78132a288128180155f043ebcc2"
+  },
+  "review_id": "01MASHH3VPG9CY51ERBXEWT0WH",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "atip.constraints.05",
+  "schema": 3,
+  "worktree_dirty": false
+}

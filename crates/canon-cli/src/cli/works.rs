@@ -138,6 +138,9 @@ pub struct WorkOpenArgs {
     /// The repository a work is for, `<owner/name>`, or `none`; needed where a repository has records and no code. Several times for several
     #[arg(long, value_name = "NAME")]
     pub for_repository: Vec<String>,
+    /// Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub off_roadmap: Option<String>,
     /// Keep in the records only the id, the state and the times; on a canon server alone
     #[arg(long)]
     pub private: bool,
@@ -196,6 +199,9 @@ pub struct WorkDescribeArgs {
     /// The repository a work is for, `<owner/name>`, or `none` (default: as it came). Several times for several
     #[arg(long, value_name = "NAME")]
     pub for_repository: Vec<String>,
+    /// Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub off_roadmap: Option<String>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]
@@ -227,6 +233,7 @@ impl WorkDescribeArgs {
             directive: self.directive.clone(),
             branch: self.branch.clone(),
             for_repository: self.for_repository.clone(),
+            off_roadmap: self.off_roadmap.clone(),
             private: false,
             no_claim: false,
             work: None,
@@ -288,6 +295,9 @@ pub struct WorkListArgs {
     /// Only the works opened without saying what there is already for a row somebody delivers
     #[arg(long)]
     pub search_not_given: bool,
+    /// Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of
+    #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
+    pub milestone: Option<String>,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[command(flatten)]

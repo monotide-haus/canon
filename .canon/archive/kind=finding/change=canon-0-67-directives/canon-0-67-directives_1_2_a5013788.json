@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:07.252642911Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:217d951dfaead35156d01c0046530a1126f6b51a348d9cdb19168b2df1814ace",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| `directives mark <번호> open --reason <까닭>` | 앞의 줄을 거둔다 |",
+    "prefix": "hing --reason <까닭>` | 할 것이 없다 |\n",
+    "suffix": "\n\n- 담긴 요구의 답에는 항목의 상태가 함께 나온다. 버"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:75",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "75: `open` cannot reopen a request that a work finished. Sequence: a work on 41/1 delivers, so it is done; somebody sees that it falls short and writes `mark 41/1 open --reason ...`. Line 75 only takes back an earlier line, there is none, and the table (line 60) still gives done; a reader expects open. After `settled` then `answered` it is also unsaid whether `open` brings back `settled`. Fix: say that `open` is a line of its own: every line and every finished work before it counts no more, and the request is open until a work ends or a line is written after it.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T09:08:30.760761227Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "3c64a6a30398b033588fd7c24391f87379fa2994",
+  "digest": "sha256:f051a80fe338b696b851d5249f5d1e9032ec8b10a5ead7c5126f4ba9b402c4b4",
+  "disposition": "fixed",
+  "file_ref": "crates/canon-cli/tests/milestones.rs",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "937e93f57844af7c4ee18a70b21771b211752829",
+  "resolution_sha": "b4539387a2f7370dfb5ce1e807e905f154c470a6",
+  "resolution_worktree_dirty": false,
+  "reviewed_sha": "6d530d139aaf80568cc7c934b989fb5dd50b0003",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "milestones.state.15"
+  ],
+  "schema": 3,
+  "seq": 24,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "milestones.state.15: only data.milestone is searched for the closed repository's name; the rest of the answer, such as the grounds in 'left', is not checked, so 'only the number of repositories not read is said' can break with the test green.",
+  "worktree_dirty": false
+}

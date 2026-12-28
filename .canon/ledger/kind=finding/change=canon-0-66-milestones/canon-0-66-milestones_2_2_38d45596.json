@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:52.043338878Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:e9c726a7972f04d0ad75543e91a49606de6ab73dbc3da6640d12ad7ed300c1e3",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  | 버림 | F3의 버린 줄이나 은퇴 표시가 있다 |",
+    "prefix": "이긴다.\n\n  | 상태 | 언제 |\n  |---|---|\n",
+    "suffix": "\n  | 지을 것 없음 | 그렇다고 적었다 |\n  | 짓는"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:85",
+  "kind": "finding",
+  "review_id": "01MAQJ54KKKMEDY1K3BS02JEB7",
+  "reviewed_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "reviewer": "plan-reviewer-066",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Dropped winning over an open work is consistent, but nothing says the holder of that work hears of the drop or the retired mark, while the design tells the holders of a decision that changes an item; tell them as F4 does, so nobody goes on building a dropped item.",
+  "worktree_dirty": false
+}

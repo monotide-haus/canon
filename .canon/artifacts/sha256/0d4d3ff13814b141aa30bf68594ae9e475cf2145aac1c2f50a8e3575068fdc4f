@@ -1,0 +1,18 @@
+job canon-only conditions, partition 1/2 (no network, fresh HOME, callers, start cost): success
+  scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast --partition "hash:$PARTITION/2" -E "$SKIPS and not ($corpus)"
+  scripts/ci-no-network.sh cargo test --workspace --doc --locked --offline
+  scripts/ci-no-network.sh cargo test -p canon-cli --locked --offline --test no_network -- --ignored
+  Summary [1035.447s] 2613 tests run: 2613 passed (8 slow), 2680 skipped
+  Running tests/no_network.rs (target/debug/build/canon-cli/7e5a73a3b56fc1ef/out/no_network-7e5a73a3b56fc1ef)
+  running 1 test
+  test remote_release051_35_the_local_mode_suite_runs_with_no_route_out ... ok
+  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+job canon-only conditions, partition 2/2 (no network, fresh HOME, callers, start cost): success
+  scripts/ci-no-network.sh cargo nextest run --workspace --locked --offline --no-fail-fast --partition "hash:$PARTITION/2" -E "$SKIPS and not ($corpus)"
+  scripts/ci-no-network.sh cargo test --workspace --doc --locked --offline
+  scripts/ci-no-network.sh cargo test -p canon-cli --locked --offline --test no_network -- --ignored
+  Summary [1217.151s] 2672 tests run: 2672 passed (4 slow), 2621 skipped
+  Summary [  50.750s] 4 tests run: 4 passed, 35 skipped
+  test result: ok. 663 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.79s
+  test result: ok. 663 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.83s
+  test result: ok. 663 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.88s

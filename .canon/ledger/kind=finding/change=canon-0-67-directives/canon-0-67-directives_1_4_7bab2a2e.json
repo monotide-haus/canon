@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:44.321413719Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:0c10cc8ee7c5d099577f06f87461de4cabc438e8dedd1c6e021a1dae2994c401",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "  | 됨 | 이 요구를 부르던 일이 하나 이상 결과를 내고 끝났다 |",
+    "prefix": ", 담김 | F2의 줄이 있다. 여럿이면 나중 것이다 |\n",
+    "suffix": "\n  | 열림 | 나머지 |\n\n- F2의 줄보다 나중에 연"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:60",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "60: The state of a number asked without a part is not given, and the table read literally hides what is left. Sequence: a work on 41 as a whole delivers; 41/2 was named by a work that was withdrawn, so 41/2 is open. `directives list 41` answers done (line 60) with 41/2 beside it, and `--directive-state open` leaves 41 out, which is the very fault line 28 names. Every work recorded before this change names whole numbers only. Fix: say that a number asked as a whole is done only when no part canon knows of is open, in work or settled and unbuilt; else it has the state of the least finished of its parts.",
+  "worktree_dirty": false
+}

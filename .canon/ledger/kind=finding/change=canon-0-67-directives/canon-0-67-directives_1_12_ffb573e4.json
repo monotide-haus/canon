@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:45.018558137Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:2cb7e5fe549711a894a749c11310d701c20d894490a05847bb3767300050a6b7",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 항목은 명령을 부른 저장소의 것이어야 한다. 다른 저장소의 항목이면 `DIRECTIVE_NOT_SETTLED_HERE`로 거절하고 어느 저장소에서 불러야 하는지 적는다.",
+    "prefix": "다. 나머지는 「담김」이고, 열린 것의 목록에도 나온다.\n",
+    "suffix": "\n- 이름이 바뀌거나 나뉜 항목은 끝까지 따라간다. 담았던"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:78",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 12,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "78: How the state of an item reaches an answer asked in another repository is not said, and nothing carries it today. The shared database holds works and item titles, no lines about items and no evidence; the call gets names of the other repositories and no paths (crates/canon-model/src/works_place.rs), and a milestone refuses to judge an item of another repository (crates/canon-cli/src/roadmap/count.rs, `counted_items`). Fix: say who computes it: the server notes the state of the items named by `settled` lines when it brings a repository up to date, and an item whose state is not there makes the request `unknown`. Add such items to the measurement of line 114.",
+  "worktree_dirty": false
+}

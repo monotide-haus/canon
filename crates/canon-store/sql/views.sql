@@ -474,15 +474,20 @@ raw AS (
         CAST(content AS JSON)       AS j
     FROM read_text(coalesce(nullif(getenv('CANON_ARCHIVE_ROOT'), ''), getenv('CANON_GIT_ROOT') || '/_no_archive') || '/kind=*/**/*.json')
 )
+-- The four fields are taken in one parse of each record: a `->>` for each would parse every record four times over
+-- and hold the copies at once (#374).
 SELECT
     record_path,
-    try_cast(j ->> '$.schema' AS BIGINT)                      AS schema,
-    j ->> '$.kind'                                            AS kind,
-    try_cast(j ->> '$.at' AS TIMESTAMP)                       AS "at",
-    j ->> '$.scenario_id'                                     AS scenario_id,
+    try_cast(f[1] AS BIGINT)                                  AS schema,
+    f[2]                                                      AS kind,
+    try_cast(f[3] AS TIMESTAMP)                               AS "at",
+    f[4]                                                      AS scenario_id,
     digest,
     j                                                         AS body
-FROM raw;
+FROM (
+    SELECT record_path, digest, j, json_extract_string(j, ['$.schema', '$.kind', '$.at', '$.scenario_id']) AS f
+    FROM raw
+);
 
 -- Thin extraction over the sqlite progress store, read the git way: the
 -- caller materializes every `records_history` row as one JSON file

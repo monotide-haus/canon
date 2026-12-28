@@ -5,12 +5,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use canon_model::family::FamilyKind;
 use canon_model::{paths, ChangeId};
 use canon_store::git::GitCall;
 use schemars::JsonSchema;
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::brief_approve::sha256_hex;
 use crate::change_read::{read_failed, write_failed, PartState};
@@ -19,6 +21,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
 use crate::next::After;
+use crate::paging::{Page, PageMeta};
 use crate::role::Role;
 use crate::status::{NextStep, StepActor};
 
@@ -73,6 +76,36 @@ pub struct TextReport {
 }
 
 impl Report for TextReport {}
+
+/// One entry of the answer for several ids: the text as a single read gives it, or why it was not read.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TextResult {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<TextKind>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(schema_with = "crate::cli_error::error_schema")]
+    pub error: Option<Value>,
+}
+
+/// The `texts get` report of several ids.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TextManyReport {
+    /// One entry for each id of the page, in the order asked.
+    pub texts: Vec<TextResult>,
+}
+
+impl Report for TextManyReport {}
 
 /// The `texts put` report.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -158,7 +191,9 @@ impl Layout {
     }
 
     fn kind(&self, path: &str) -> Option<TextKind> {
-        if path == CANON_YAML || path == POLICY_YAML || self.scale.as_deref() == Some(path) {
+        if [CANON_YAML, POLICY_YAML, paths::PROJECT_FILE].contains(&path)
+            || self.scale.as_deref() == Some(path)
+        {
             return Some(TextKind::Settings);
         }
         if brief_change(path).is_some() {
@@ -190,7 +225,7 @@ impl Layout {
     /// Every text there is, by its path.
     fn texts(&self, repo: &Path) -> BTreeMap<String, TextKind> {
         let mut found = BTreeSet::new();
-        found.extend([CANON_YAML.to_string(), POLICY_YAML.to_string()]);
+        found.extend([CANON_YAML, POLICY_YAML, paths::PROJECT_FILE].map(str::to_string));
         found.extend(self.scale.clone());
         if let Ok(entries) = std::fs::read_dir(repo.join(paths::CHANGES_DIR)) {
             found.extend(
@@ -249,11 +284,9 @@ struct Named {
     kind: TextKind,
 }
 
-fn named(repo: &Path, id: &str) -> Result<Named, CliError> {
+fn named(repo: &Path, layout: &Layout, id: &str) -> Result<Named, CliError> {
     let path = path_of(id);
-    let kind = contained(repo, &path)
-        .then(|| Layout::read(repo).kind(&path))
-        .flatten();
+    let kind = contained(repo, &path).then(|| layout.kind(&path)).flatten();
     let Some(kind) = kind else {
         return Err(crate::cli_error::refused(
             "TEXT_NOT_FOUND",
@@ -273,8 +306,8 @@ fn read_bytes(repo: &Path, path: &str) -> Result<Option<Vec<u8>>, CliError> {
     }
 }
 
-fn get(repo: &Path, id: &str) -> Result<TextReport, CliError> {
-    let Named { path, kind } = named(repo, id)?;
+fn get(repo: &Path, layout: &Layout, id: &str) -> Result<TextReport, CliError> {
+    let Named { path, kind } = named(repo, layout, id)?;
     let missing = || {
         crate::cli_error::refused("TEXT_NOT_FOUND", format!("`{path}` does not exist"))
             .field("/id")
@@ -473,6 +506,13 @@ fn problems(
                 found.insert(e.message().to_string());
             }
         }
+        // the loader says what it does not take, on a server a folder outside the repository's too
+        TextKind::Settings if path == paths::PROJECT_FILE => found.extend(
+            canon_vocab::resolve_snapshot(repo, None)
+                .1
+                .into_iter()
+                .map(|diagnostic| format!("{}: {}", diagnostic.code, diagnostic.message)),
+        ),
         TextKind::Workflow | TextKind::Settings => {
             match crate::workflow::define::Definitions::load(repo) {
                 Ok(definitions) => {
@@ -506,7 +546,7 @@ fn problems(
                 (brief_change(path), std::fs::read_to_string(repo.join(path)))
             {
                 let file = repo.join(path);
-                match crate::brief_check::check_text(repo, change, &file, &text, None)
+                match crate::brief_check::check_text(repo, change, &file, &text, None, None)
                     .and_then(|checked| crate::brief_bind::bind(repo, &text).map(|_| checked))
                 {
                     // The save records its writer as the author after this check, so a text nobody is yet named as
@@ -551,7 +591,7 @@ struct Saved {
 }
 
 fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
-    let Named { path, kind } = named(repo, &args.id)?;
+    let Named { path, kind } = named(repo, &Layout::read(repo), &args.id)?;
     let previous = read_bytes(repo, &path)?;
     let current = previous.as_deref().map(sha256_hex);
     let report = |previous: Option<String>| TextPutReport {
@@ -666,9 +706,139 @@ fn attribute(
     .map_err(|e| write_failed(&crate::authors::relative(change), &e))
 }
 
+/// How many bytes of text one page of several ids holds. A text larger than this is a page of its own.
+const PAGE_BYTES: u64 = 8 * 1024 * 1024;
+
+/// Set when the ids of the call are the elements of an `--input` batch.
+pub(crate) static IDS_OF_A_BATCH: AtomicBool = AtomicBool::new(false);
+
+/// Where the id at `place` of those asked stands in the input of the call.
+fn pointer(place: usize) -> String {
+    if IDS_OF_A_BATCH.load(Ordering::Relaxed) {
+        return format!("/{place}/id");
+    }
+    match place.checked_sub(1) {
+        None => "/id".to_string(),
+        Some(further) => format!("/also/{further}"),
+    }
+}
+
+/// The page of the ids of `args`: one entry each, in the order asked. An id that names no text, or a text that is not UTF-8,
+/// is that entry's `error`; any other failure is the call's.
+fn get_many(repo: &Path, args: &TextGetArgs) -> Result<(TextManyReport, PageMeta), CliError> {
+    let page = Page {
+        limit: args
+            .limit
+            .map(|limit| usize::try_from(limit).unwrap_or(usize::MAX)),
+        cursor: args.cursor.clone(),
+        arguments: crate::call::get().map_or_default(|call| call.arguments.clone()),
+    };
+    // a cursor names the place of the last entry it was given with, among the ids it was issued for
+    let start = match crate::paging::resume("texts get", &page)? {
+        None => 0,
+        Some(last) => {
+            last.parse::<usize>()
+                .map_err(|_not_a_place| atip::cursor::expired())?
+                + 1
+        }
+    };
+    let layout = Layout::read(repo);
+    let total = 1 + args.also.len();
+    let mut texts = Vec::new();
+    let mut held = 0;
+    for (place, id) in std::iter::once(&args.id)
+        .chain(&args.also)
+        .enumerate()
+        .skip(start)
+        .take(page.limit.unwrap_or(usize::MAX))
+    {
+        let result = match get(repo, &layout, id) {
+            Ok(text) => {
+                if !texts.is_empty() && held + text.bytes > PAGE_BYTES {
+                    break;
+                }
+                held += text.bytes;
+                TextResult {
+                    id: text.id,
+                    path: Some(text.path),
+                    kind: Some(text.kind),
+                    bytes: Some(text.bytes),
+                    sha256: Some(text.sha256),
+                    body: Some(text.body),
+                    error: None,
+                }
+            }
+            Err(error) if matches!(error.code(), "TEXT_NOT_FOUND" | "TEXT_INVALID") => TextResult {
+                id: id.clone(),
+                path: None,
+                kind: None,
+                bytes: None,
+                sha256: None,
+                body: None,
+                error: Some(
+                    serde_json::to_value(error.field(pointer(place))).expect("an error serializes"),
+                ),
+            },
+            Err(error) => return Err(error),
+        };
+        texts.push(result);
+    }
+    let end = start + texts.len();
+    let next_cursor = match end.checked_sub(1) {
+        Some(last) if end < total => {
+            Some(crate::paging::issue("texts get", &page, &last.to_string())?)
+        }
+        _ => None,
+    };
+    let meta = PageMeta {
+        returned: texts.len(),
+        total,
+        next_cursor,
+    };
+    Ok((TextManyReport { texts }, meta))
+}
+
+fn show_many(args: &TextGetArgs, report: &TextManyReport, meta: &PageMeta) {
+    if args.json {
+        crate::json_out::data_with_meta("texts get", report, meta.to_json());
+        return;
+    }
+    for text in &report.texts {
+        match (&text.body, &text.error) {
+            (Some(body), _) => {
+                println!("==> {} <==", text.id);
+                print!("{body}");
+                if !body.ends_with('\n') {
+                    println!();
+                }
+            }
+            (None, error) => eprintln!(
+                "{}: {}",
+                text.id,
+                error
+                    .as_ref()
+                    .and_then(|error| error["message"].as_str())
+                    .unwrap_or("not read")
+            ),
+        }
+    }
+    if let Some(line) = meta.human_line() {
+        println!("{line}");
+    }
+}
+
 pub(crate) fn run_get(args: &TextGetArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
-    match get(&repo, &args.id) {
+    if args.each || !args.also.is_empty() || args.limit.is_some() || args.cursor.is_some() {
+        return match get_many(&repo, args) {
+            Ok((report, meta)) => {
+                show_many(args, &report, &meta);
+                0
+            }
+            Err(e) => e.emit("canon texts get", args.json),
+        };
+    }
+    match get(&repo, &Layout::read(&repo), &args.id) {
         Ok(report) => {
             if args.json {
                 crate::json_out::data("texts get", &report);

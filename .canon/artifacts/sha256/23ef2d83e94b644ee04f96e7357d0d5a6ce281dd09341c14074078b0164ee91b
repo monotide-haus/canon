@@ -1,0 +1,1 @@
+Read the scenario text, the test and the chart template. The rendered chart is asserted with and without files named under the platform folder; the case passed in run 52107455162, not run by the reviewer.

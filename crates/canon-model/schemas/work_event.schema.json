@@ -705,7 +705,9 @@
         "workflow_event",
         "preservation_event",
         "scenario_state",
-        "finding_settlement"
+        "finding_settlement",
+        "item_event",
+        "directive_event"
       ]
     },
     "ReopenReason": {
@@ -1193,6 +1195,13 @@
           "items": {
             "$ref": "#/$defs/NotCompared"
           }
+        },
+        "off_roadmap": {
+          "description": "Why it was opened although no milestone applied (0.68).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "reopens": {
           "anyOf": [

@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "planner"
+  },
+  "at": "2026-12-26T06:52:15.056973911Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "digest": "sha256:b58531b3142faf117ed6544e5a887013a6abdfd1c13e8763ab1afbfae8970158",
+  "domain": "planning",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "directives",
+  "summary": "The state of a directive is computed from the works and items about it, and a source of items may count as built by its scenarios alone",
+  "title": "The state of what somebody outside asked for, and lists that count as built by evidence alone"
+}

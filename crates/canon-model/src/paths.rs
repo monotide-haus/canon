@@ -14,13 +14,59 @@
 //! is a bug (the pre-`.canon` layout drifted exactly that way, with
 //! `canon/ledger` duplicated across crates).
 
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 /// Whether a part of `path` is git's own folder, in any case of its letters.
 pub fn names_git_folder(path: impl AsRef<Path>) -> bool {
     path.as_ref()
         .components()
         .any(|part| part.as_os_str().eq_ignore_ascii_case(".git"))
+}
+
+/// The variable a canon server sets on every run of canon.
+pub const SERVED_ENV: &str = "CANON_SERVED";
+
+/// Whether `value`, a path relative to the folder `repo`, is refused as a place of a served run: outside the folder or in
+/// git's own, links followed as far as it exists. A link that leads to nothing is refused too.
+#[must_use]
+pub fn leads_out(repo: &Path, value: impl AsRef<Path>) -> bool {
+    let Ok(repo) = repo.canonicalize() else {
+        return true;
+    };
+    let mut at = repo.clone();
+    for part in value.as_ref().components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                at.pop();
+            }
+            Component::RootDir | Component::Prefix(_) => at = PathBuf::from(part.as_os_str()),
+            Component::Normal(name) => {
+                at.push(name);
+                if at.symlink_metadata().is_ok_and(|meta| meta.is_symlink()) {
+                    // a link that leads nowhere is refused
+                    let Ok(followed) = at.canonicalize() else {
+                        return true;
+                    };
+                    at = followed;
+                }
+            }
+        }
+    }
+    at.strip_prefix(&repo).map_or(true, names_git_folder)
+}
+
+/// Whether `value` names a place below the folder `dir`: plain names alone (`./` aside), and still inside it, and in no
+/// folder of git's, when links are followed.
+#[must_use]
+pub fn names_below(dir: &Path, value: &str) -> bool {
+    let mut parts = Path::new(value)
+        .components()
+        .filter(|part| *part != Component::CurDir)
+        .peekable();
+    parts.peek().is_some()
+        && parts.all(|part| matches!(part, Component::Normal(_)))
+        && !leads_out(dir, value)
 }
 
 /// The settings of `canon.yaml` that name a place canon reads or writes: each setting's key, and the path it names.
@@ -100,8 +146,11 @@ pub const LEARN_GITIGNORE: &str = ".canon/learn/";
 /// `learn.demotion.strategies_root`.
 pub const STRATEGIES_DIR: &str = ".canon/strategies";
 
-/// Typed-vocabulary plugin root (authored). Overridable via
-/// `canon.project.yaml`'s `vocabDir`.
+/// The profile that says which vocabulary plugins are active, at the repository's root. A server keeps it beside
+/// `canon.yaml`.
+pub const PROJECT_FILE: &str = "canon.project.yaml";
+
+/// Typed-vocabulary plugin root (authored). Overridable via the `vocabDir` of [`PROJECT_FILE`].
 pub const VOCAB_DIR: &str = ".canon/vocab/";
 
 /// Ledger-overlay plugin root (authored).
@@ -211,6 +260,12 @@ pub const WORKS_DB_GITIGNORE: &str = ".canon/works.db*";
 /// The `.gitignore` line that brings the events of the works back into git where [`LEDGER_IGNORED`] leaves the whole ledger out.
 pub const WORK_EVENTS_KEPT: &str = "!.canon/ledger/kind=work_event/";
 
+/// The same for the lines about items.
+pub const ITEM_EVENTS_KEPT: &str = "!.canon/ledger/kind=item_event/";
+
+/// The same for the lines about directives.
+pub const DIRECTIVE_EVENTS_KEPT: &str = "!.canon/ledger/kind=directive_event/";
+
 /// The `.gitignore` line of a repository that names each kind it keeps in git.
 pub const LEDGER_IGNORED: &str = ".canon/ledger/*";
 
@@ -223,6 +278,17 @@ pub const INDEX_DIR: &str = ".canon/index";
 /// The search index file (a SQLite database; the `-wal` and `-shm` files SQLite adds beside it are in the
 /// same ignored directory).
 pub const INDEX_FILE: &str = ".canon/index/search.db";
+
+/// The derived index of what each record file says about others, which a read of one change (`canon changes get`) picks
+/// its files by (#374): rebuilt from the records and the `.feature` files, file by file, as they change.
+pub const RECORD_INDEX_FILE: &str = ".canon/index/records.json";
+
+/// The code trees a read of one change has computed, kept for the next one (#374): each commit's by its id, and the
+/// working tree's with what it was computed from. Derived from git's repository alone.
+pub const CODE_TREE_FILE: &str = ".canon/index/code.json";
+
+/// `HEAD`'s code in an index of git's format, which [`CODE_TREE_FILE`] names by its digest.
+pub const CODE_INDEX_FILE: &str = ".canon/index/code.git-index";
 
 /// The `.gitignore` line covering [`INDEX_DIR`].
 pub const INDEX_GITIGNORE: &str = ".canon/index/";
@@ -318,6 +384,9 @@ mod tests {
             REPO_WRITE_LOCK_FILE,
             INDEX_DIR,
             INDEX_FILE,
+            RECORD_INDEX_FILE,
+            CODE_TREE_FILE,
+            CODE_INDEX_FILE,
             INDEX_GITIGNORE,
             WORKS_DB_FILE,
             WORKS_DB_GITIGNORE,

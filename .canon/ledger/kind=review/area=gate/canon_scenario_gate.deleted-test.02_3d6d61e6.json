@@ -1,0 +1,42 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b167-4e6b-73e6-afe3-be12cd8365bb"
+  },
+  "at": "2026-12-26T08:13:10.941872626Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "3c64a6a30398b033588fd7c24391f87379fa2994",
+  "digest": "sha256:1848d9534cab37a6e773083265ebef0f8abfb1865d3b2749838d6b056d9b9add",
+  "kind": "review",
+  "pin": "6d530d139aaf80568cc7c934b989fb5dd50b0003",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_deleted_test_02_a_linked_source_reads_the_same_in_both_modes",
+          "junit:gate_deleted_test_02_what_cannot_be_looked_up_is_counted_and_never_fails",
+          "junit:test_tree::tests::gate_deleted_test_02_a_module_beside_a_generator_of_its_name_cannot_be_told",
+          "junit:test_tree::tests::gate_deleted_test_02_a_package_that_composes_names_cannot_be_told",
+          "junit:test_tree::tests::gate_deleted_test_02_a_package_with_files_left_out_hides_nothing_as_gone",
+          "junit:test_tree::tests::gate_deleted_test_02_names_the_text_cannot_give_are_not_gone"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "d64f246d40e92be842d89aaa8a3cf39c0e5561bf3fd5a1a1e8c50eedfd192736",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "6d530d139aaf80568cc7c934b989fb5dd50b0003"
+  },
+  "review_id": "01MARPJCCX068T13AMPB5NW7Y3",
+  "reviewer": "scenario-reviewer-066",
+  "reviewer_harness": "omp",
+  "scenario_id": "gate.deleted-test.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

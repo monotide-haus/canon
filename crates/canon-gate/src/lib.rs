@@ -65,6 +65,7 @@ pub mod policy;
 pub mod policy_keys;
 pub mod promote;
 pub mod proof;
+pub mod remedy;
 pub mod report;
 pub mod review_gate;
 pub mod review_round_cap;
@@ -74,6 +75,7 @@ pub mod selftest;
 pub mod set_aside;
 pub mod spec_coverage;
 pub mod staleness;
+mod test_tree;
 pub mod trust;
 pub mod trust_ladder;
 

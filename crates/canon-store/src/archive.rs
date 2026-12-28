@@ -165,10 +165,18 @@ fn classify(kind: RecordKind, raw: &RawRecord) -> Judged {
             } else {
                 ""
             };
-            vec![(
-                format!("review|{project}|{target}{plan}|{reviewer}"),
-                latest_rank(raw),
-            )]
+            // The one look at a fix (0.68) stays with the finding it settled, whatever its reviewer records later.
+            let looks = raw.0.get("fixes_seen").and_then(Value::as_array);
+            std::iter::once(format!("review|{project}|{target}{plan}|{reviewer}"))
+                .chain(looks.into_iter().flatten().filter_map(|seen| {
+                    Some(format!(
+                        "look|{}|{}",
+                        text(seen, "finding")?,
+                        text(seen, "first_fixed")?
+                    ))
+                }))
+                .map(|group| (group, latest_rank(raw)))
+                .collect()
         }
         RecordKind::Divergence => classify_divergence(raw),
         _ => Judged::new(),
@@ -420,9 +428,17 @@ impl GitTier {
         let Some(archive) = self.archive_root() else {
             return Ok(());
         };
-        let read = self.ledger_evidence()?;
-        let moving = read.superseded_files();
-        report.files = read.files.len();
+        let read;
+        let (files, moving) = if let Some(told) = self.superseded_by_outline()? {
+            told
+        } else {
+            read = self.ledger_evidence()?;
+            (
+                read.files.len(),
+                read.superseded_files().into_iter().cloned().collect(),
+            )
+        };
+        report.files = files;
         report.superseded = moving.len();
         report.live = report.files - moving.len();
         for file in moving {
@@ -430,7 +446,7 @@ impl GitTier {
             if !dry_run && move_between(self.root(), &archive, &file.relative)? {
                 report.moved += 1;
             }
-            report.paths.push(file.relative.clone());
+            report.paths.push(file.relative);
         }
         Ok(())
     }

@@ -1846,7 +1846,8 @@ fn served_settings(repo: &Path, mode: &Mode) -> Result<Option<Migrate058bReport>
         "sha256:{:x}",
         Sha256::digest([text.as_bytes(), step.text.as_bytes()].concat())
     );
-    if let Mode::Commit(named) = mode {
+    let mode = safety::recall_for("migrate", mode, &digest)?;
+    if let Mode::Commit(named) = &mode {
         if *named != digest {
             return Err(refused(
                 "PLAN_STALE",
@@ -1878,13 +1879,20 @@ fn run_with_058b(
         return e.emit("canon migrate", json);
     }
 
+    // a commit that names no digest is of the plan this session was shown (ATIP-0041 1.6)
+    let mut mode = mode.clone();
+
     // 2. If resuming an existing journal, reconcile 3 sets and load the exact persisted plan
     //    (NEVER re-run `build_plan` against a partially mutated tree!).
     let plan = if let Some(journal) = &existing_journal {
         if let Err(e) = reconcile_three_sets(repo, journal) {
             return e.emit("canon migrate", json);
         }
-        if let Mode::Commit(plan_digest) = mode {
+        mode = match safety::recall_for("migrate", &mode, &journal.plan_digest) {
+            Ok(mode) => mode,
+            Err(e) => return e.emit("canon migrate", json),
+        };
+        if let Mode::Commit(plan_digest) = &mode {
             if plan_digest != &journal.plan_digest {
                 return refused(
                     "PLAN_STALE",
@@ -1932,7 +1940,7 @@ fn run_with_058b(
         }
         return 0;
     }
-    run_plan(repo, mode, plan, existing_journal, false, json)
+    run_plan(repo, &mode, plan, existing_journal, false, json)
 }
 
 /// Preview `plan`, or commit it: a new one, or the one `existing_journal` was cut off in.
@@ -1945,8 +1953,13 @@ fn run_plan(
     json: bool,
 ) -> u8 {
     let format = plan.format();
-    match mode {
+    let mode = match safety::recall_for("migrate", mode, &plan.plan_digest) {
+        Ok(mode) => mode,
+        Err(e) => return e.emit("canon migrate", json),
+    };
+    match &mode {
         Mode::Preview => {
+            let held = safety::remember(&plan.plan_digest);
             if json {
                 crate::json_out::data(
                     "migrate",
@@ -1975,10 +1988,12 @@ fn run_plan(
                 for effect in &plan.summary_effects {
                     println!("  {}", safety::effect_line(effect));
                 }
-                println!(
-                    "Run `canon migrate --commit --plan-digest {}` to apply.",
-                    plan.plan_digest
-                );
+                let digest = if held {
+                    String::new()
+                } else {
+                    format!(" --plan-digest {}", plan.plan_digest)
+                };
+                println!("Run `canon migrate --commit{digest}` to apply.");
             }
             0
         }
@@ -1992,6 +2007,10 @@ fn run_plan(
                     ),
                 )
                 .emit("canon migrate", json);
+            }
+            // the note of this plan is used up as its work begins
+            if let Some(note) = crate::plan_memory::Note::of_call() {
+                note.take();
             }
             if let Err(e) =
                 commit_prechecks(repo, existing_journal.is_some(), plan.layout.is_some())

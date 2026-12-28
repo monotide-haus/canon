@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:08.117724010Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:1d6104811ccad7aa038e190586008bdbbd5849b8478cb492a0ae4f6a2f379710",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 서버에서는 읽을 수 있는 저장소를 모두 센다. 읽을 수 없는 저장소의 열린 일이 이 번호를 부르면 `unknown`이고, 그런 저장소의 수만 말한다. 저장소 하나를 그때 읽지 못했으면 그 이름을 적고, 열림이라고 답할 번호는 `unknown`이라고 답한다.",
+    "prefix": "을 곁에 적는다. 요구가 모두 몇인지는 묻는 쪽이 안다.\n",
+    "suffix": "\n- `directives get <번호>`는 하나의 근거"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:88",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 11,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "88: With a repository that could not be read, only the answer open becomes `unknown`. Sequence: 41/1 was delivered here and has an open work in the repository that was not read; the answer is done, in truth it is in work. Stage 3 answers `unknown` whenever anything was not read (line 105 of its brief), and the table does not name the difference. Fix: keep the state and always name the repository beside it, and add the difference to the Materials table; or answer `unknown` for every state but in work.",
+  "worktree_dirty": false
+}

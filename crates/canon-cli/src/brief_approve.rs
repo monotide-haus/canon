@@ -33,7 +33,8 @@
 //! one or more change ids (0.31): one name and answer for all, every id checked
 //! before any is written ([`approve_all`]), and one refused id refuses the call
 //! (the first refused id's code, with `details` for each). canon's approval
-//! line is replaced, so re-approving leaves exactly one; an approval that
+//! line is replaced, so re-approving leaves exactly one; a person's own approval that still stands is replaced by a
+//! person alone: a delegated one over it is refused (`PERSON_APPROVED`, 0.68, #416). An approval that
 //! still stands, with the same answer over the same code, writes nothing.
 //! Canon cannot tell a human from an agent running this command: the
 //! skill makes it a human stop, and `--note` carries their words.
@@ -170,8 +171,8 @@ impl RelayAnswer {
 }
 
 impl Report for Approved {
-    /// 1.1: `title` (0.62.3).
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.2: `delegation.editsSinceReview` (0.68); 1.1: `title` (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// How a human line names the title beside a digest.
@@ -251,8 +252,8 @@ pub struct ApprovedMany {
 }
 
 impl Report for ApprovedMany {
-    /// 1.1: `title` of each approval (0.62.3).
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.2: `delegation.editsSinceReview` of each approval (0.68); 1.1: `title` of each approval (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// The next step for each code [`approve`] refuses with.
@@ -387,6 +388,8 @@ struct Checked {
     quoted_from: Option<canon_model::QuotedFrom>,
     /// Unpaired format-2 entry's `approved_at` reused during entry-first crash recovery (0.58a F2).
     reuse_approved_at: Option<String>,
+    /// The lines of `Decisions this replaces` that name no record or no answer: the approver is shown them.
+    unrecorded: Vec<String>,
     /// The code names the approval passes over because a standing approving review read them (0.62.3), said as a warning.
     passed: Option<String>,
     /// True when the `change_state` approved head already matches this brief and only the
@@ -423,19 +426,22 @@ fn check_one(
     opts: Opts<'_>,
     tree: Option<&str>,
 ) -> Result<Checked, CliError> {
-    let checked = check_to_read(repo, item.change)?;
+    // The one read of the brief: what is checked, what `--digest` names and what the approval binds are one text.
+    let (checked, text) = check_to_read(repo, item.change)?;
     // A deferred or dropped change takes no approval (0.42 `canon changes defer|drop`): refused with nothing written.
     let states = crate::change_state::local_states(repo);
     if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
         return Err(error);
     }
     let path = repo.join(&checked.brief);
+    let (bound, read) = crate::brief_bind::bind(repo, &text)?;
     if let Some(shown) = opts.shown {
         verify_shown(
             repo,
             &checked.change,
             &checked.brief,
             &path,
+            &bound,
             shown,
             match (opts.delegated, opts.relay) {
                 (Some(_), _) => Reader::Delegate,
@@ -445,11 +451,7 @@ fn check_one(
         )?;
     }
     if let Some(expected) = item.expected_sha256 {
-        let now = match std::fs::read_to_string(&path) {
-            Ok(text) => Some(crate::brief_bind::bind(repo, &text)?.0),
-            Err(_) => None,
-        };
-        verify_page(&checked.brief, now.as_deref(), expected)?;
+        verify_page(&checked.brief, &bound, expected)?;
     }
     // Said once per configured path, whatever the number of briefs of the call.
     for found in &checked.evaluation.findings {
@@ -457,12 +459,6 @@ fn check_one(
             crate::json_out::warn("BRIEF_DESIGN_PATH_UNMATCHED", found.hint.clone());
         }
     }
-    let text = canon_store::eio::read_to_string(&path).map_err(|e| {
-        crate::read_cause::brief_unreadable(refuse(
-            crate::read_cause::brief_code(&e),
-            &format!("cannot read `{}`: {e}", checked.brief),
-        ))
-    })?;
     // Coverage rules (a flow step with no scenario or no failure case) gate
     // shipping, not approval: the human approves the scope before its
     // scenarios exist, and re-approves a changed scope mid-build (0.19 D3).
@@ -481,10 +477,15 @@ fn check_one(
         .reason("BLOCKERS").hint(atip::Hint::text(format!("run `canon briefs check`, clear the blockers it lists{}, then ask the human to approve", crate::served::in_brief(checked.change.as_str())))));
     }
     let passed = (!passed.is_empty()).then(|| lines_of(&passed));
-    let (bound, read) = crate::brief_bind::bind(repo, &text)?;
-    if let Some(expected) = item.expected_sha256 {
-        verify_page(&checked.brief, Some(&bound), expected)?;
-    }
+    let unrecorded = crate::brief_parts::unrecorded(&text, &checked.language);
+    let excerpts: Vec<(usize, String)> = unrecorded
+        .iter()
+        .map(|entry| (entry.line, crate::brief_check::excerpt(&entry.text)))
+        .collect();
+    crate::brief_parts::warn_unrecorded(
+        &checked.brief,
+        excerpts.iter().map(|(line, text)| (*line, text.as_str())),
+    );
     // A delegated approval cannot tell an approval file that does not read from a policy nobody approved, so it is refused by
     // that cause before its conditions are judged (0.61.6, #353).
     if let (Some(_), Some(refusal)) = (opts.delegated, &policy.unreadable) {
@@ -504,6 +505,9 @@ fn check_one(
                 session: &call.session,
             },
             call.note.as_deref(),
+            // `verify_shown` compared the digest above: the one given is of this text.
+            opts.shown
+                .is_some_and(|shown| shown.contains_key(checked.change.as_str())),
         )?),
         None => None,
     };
@@ -673,6 +677,13 @@ fn check_one(
         || (unread_concerns(repo, &checked.change), None),
         |granted| (granted.concerns, Some(granted.untouched)),
     );
+    // The approval's `change_state` record is a target too; a repair of the line alone writes none.
+    if write_line && !repair_line_only {
+        crate::write_mode::check_kinds_writable(
+            &repo.join("canon.yaml"),
+            &[canon_model::RecordKind::ChangeState],
+        )?;
+    }
     Ok(Checked {
         change: checked.change,
         brief: checked.brief,
@@ -695,6 +706,7 @@ fn check_one(
         quoted_from: want_quote,
         reuse_approved_at: None,
         repair_line_only,
+        unrecorded: unrecorded.into_iter().map(|entry| entry.text).collect(),
         passed,
         write_line,
     })
@@ -744,12 +756,13 @@ enum Reader {
 }
 
 /// `Err` unless the digest that was read for `change` (`shown`) is the
-/// contract digest of the brief now: an approval is of what was read.
+/// contract digest `now` of the brief: an approval is of what was read.
 fn verify_shown(
     repo: &Path,
     change: &ChangeId,
     brief: &str,
     path: &Path,
+    now: &str,
     shown: &BTreeMap<String, String>,
     reader: Reader,
 ) -> Result<(), CliError> {
@@ -770,14 +783,7 @@ fn verify_shown(
             .field("/digest")
             .hint(atip::Hint::text(stale_hint(delegated))));
     };
-    let text = canon_store::eio::read_to_string(path).map_err(|e| {
-        crate::read_cause::brief_unreadable(refuse(
-            crate::read_cause::brief_code(&e),
-            &format!("cannot read `{brief}`: {e}"),
-        ))
-    })?;
-    let now = crate::brief_bind::bind(repo, &text)?.0;
-    if crate::shown::named(repo, change.as_str(), path, digest, &now)?.eq_ignore_ascii_case(&now) {
+    if crate::shown::named(repo, change.as_str(), path, digest, now)?.eq_ignore_ascii_case(now) {
         return Ok(());
     }
     if reader == Reader::Person {
@@ -945,7 +951,12 @@ fn write_one(
         .and_then(|d| d.review_id.as_deref())
         .and_then(|id| canon_model::ReviewId::parse(id).ok());
     cs.reference_waivers.clone_from(&checked.waivers);
+    cs.replaced_unrecorded.clone_from(&checked.unrecorded);
     cs.untouched.clone_from(&checked.untouched);
+    cs.edits_since_review = checked
+        .delegation
+        .as_ref()
+        .and_then(|delegation| delegation.edits.clone());
     cs.relay = relay.cloned();
     if relay.is_some() {
         cs.on_behalf_of = Some(checked.by.clone());
@@ -1136,6 +1147,9 @@ fn refused_many(refused: Vec<(String, CliError)>) -> CliError {
         if matches!(
             e.code(),
             "POLICY_APPROVAL_CORRUPT" | "POLICY_APPROVAL_DENIED" | "POLICY_APPROVAL_UNAVAILABLE"
+        ) || matches!(
+            e.reason_name(),
+            Some("PERSON_APPROVED" | "EDITS_NEED_REVIEW" | "EDITS_UNSHOWN")
         ) {
             return crate::cli_error::with_message(e, message);
         }
@@ -1501,9 +1515,9 @@ fn lines_of(findings: &[&crate::brief_check::Finding]) -> String {
 
 /// `Err` unless `digest`, the contract digest of the brief as read now, is the one whose hex the page holds
 /// (`expected`): an edit outside the contract is no change of what the page showed.
-fn verify_page(brief: &str, digest: Option<&str>, expected: &str) -> Result<(), CliError> {
+fn verify_page(brief: &str, digest: &str, expected: &str) -> Result<(), CliError> {
     if digest
-        .and_then(|digest| digest.strip_prefix("sha256:"))
+        .strip_prefix("sha256:")
         .is_some_and(|hex| hex.eq_ignore_ascii_case(expected))
     {
         return Ok(());

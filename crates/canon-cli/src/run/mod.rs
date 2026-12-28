@@ -87,6 +87,26 @@ pub fn run(cli: Cli) -> ExitCode {
             crate::cli::ItemCommand::List(args) => {
                 ExitCode::from(crate::works::items::run_list(&args))
             }
+            crate::cli::ItemCommand::Replace(args) => {
+                ExitCode::from(crate::items::replace::run_replace(&args))
+            }
+            crate::cli::ItemCommand::Defer(args) => {
+                ExitCode::from(crate::items::defer::run_defer(&args))
+            }
+            crate::cli::ItemCommand::Mark(args) => {
+                ExitCode::from(crate::items::mark::run_mark(&args))
+            }
+        },
+        Command::Directive { action } => match action {
+            crate::cli::DirectiveCommand::List(args) => {
+                ExitCode::from(crate::directives::list::run_list(&args))
+            }
+            crate::cli::DirectiveCommand::Get(args) => {
+                ExitCode::from(crate::directives::list::run_get(&args))
+            }
+            crate::cli::DirectiveCommand::Mark(args) => {
+                ExitCode::from(crate::directives::mark::run_mark(&args))
+            }
         },
         Command::Work { action } => works::run(action),
         Command::WorksIndex(args) => works::run_index(&args),
@@ -106,6 +126,14 @@ pub fn run(cli: Cli) -> ExitCode {
                     .as_deref()
                     .unwrap_or_else(|| std::path::Path::new("."));
                 crate::roadmap::run_check(repo, args.strict, args.json)
+            }
+        },
+        Command::Milestone { action } => match action {
+            crate::cli::MilestoneCommand::List(args) => {
+                ExitCode::from(crate::roadmap::milestones::run_list(&args))
+            }
+            crate::cli::MilestoneCommand::Get(args) => {
+                ExitCode::from(crate::roadmap::milestones::run_get(&args))
             }
         },
         Command::Records { action } => match action {

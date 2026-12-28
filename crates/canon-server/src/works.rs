@@ -3,10 +3,10 @@
 //! The database is one SQLite file, `<data>/works.db`. The server never opens it: the `canon` it runs does, and is told where it
 //! is ([`WorksPlace`]). What the server does is
 //!
-//! - bring the other repositories up to date in it before a run compares them ([`Works::place`]): a repository whose
-//!   [key](crate::run::Records::works_key) or default branch moved since is read again, by `canon works-index` under the lock of
-//!   its readers. This happens before the run takes the lock of its own repository, so no run holds one lock and waits for
-//!   another;
+//! - bring the other repositories up to date in it ([`Works::place`]): a repository whose [key](crate::run::Records::works_key)
+//!   or default branch moved since is read again, by `canon works-index` under the lock of its readers. A run whose refusal
+//!   depends on them waits for that, before it takes the lock of its own repository, so no run holds one lock and waits for
+//!   another; `works get` and `works list` wait for none and name what is not read as it is;
 //! - remember which session called last ([`Works::saw`]) and hand that on with the next run, so that no other operation touches
 //!   the database;
 //! - copy the database for a backup ([`back_up`]) and put it back where there is none ([`restore`]), at its start too
@@ -58,6 +58,18 @@ const COPY_LOCK: &str = "works-copy.lock";
 /// The folder for the events of private works below the folder `backup` of the settings.
 pub fn private_below(backup: &Path) -> PathBuf {
     backup.join(PRIVATE)
+}
+
+/// What a run is told of the other repositories.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Others {
+    /// Nothing is judged from them.
+    Unasked,
+    /// What the run refuses depends on them: they are brought up to date first, for [`READING`] in all.
+    Awaited,
+    /// The answer is not held up for them: one that the database does not hold as it is now is named as not ready, from what is
+    /// known here alone.
+    AsHeld,
 }
 
 /// Reading one repository into the database. The runs are counted, so that whoever asks can wait for one that began after.
@@ -161,8 +173,8 @@ impl Works {
         self.seen.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// What a run for `caller` in `here` is told. With `compares` the other repositories are brought up to date first, for
-    /// [`READING`] in all; one that is not ready by then is named with the reason.
+    /// What a run for `caller` in `here` is told, of the other repositories what `others` says; one that is not ready is named
+    /// with the reason.
     ///
     /// # Errors
     /// When the repositories cannot be listed.
@@ -170,18 +182,17 @@ impl Works {
         self: &Arc<Self>,
         here: &Repository,
         caller: &Caller,
-        compares: bool,
+        others: Others,
     ) -> Result<WorksPlace, StoreError> {
         let repositories = self.records.repositories()?;
-        let mut not_ready = if compares {
-            let others: Vec<&Repository> =
-                repositories.iter().filter(|held| *held != here).collect();
-            self.bring(&others, READING)
-        } else {
-            HashMap::new()
+        let rest = repositories.iter().filter(|held| *held != here);
+        let mut not_ready = match others {
+            Others::Unasked => HashMap::new(),
+            Others::Awaited => self.bring(&rest.collect::<Vec<_>>(), READING),
+            Others::AsHeld => self.as_held(rest),
         };
         // canon writes a work for an agent alone
-        let writes = caller.may_write && caller.kind == Kind::Agent;
+        let writes = caller.may_write && matches!(caller.kind, Kind::Agent | Kind::Machine);
         let covered = repositories
             .iter()
             .map(|repository| {
@@ -233,6 +244,10 @@ impl Works {
                     asked.push((repository, self.ask(repository)));
                 }
                 Err(why) => {
+                    // what was read of it before cannot be told from what is there now
+                    let mut readings = self.readings();
+                    let reading = readings.entry((*repository).clone()).or_default();
+                    (reading.held, reading.failed) = (None, Some(why));
                     not_ready.insert(*repository, why);
                 }
             }
@@ -257,6 +272,35 @@ impl Works {
                     .unwrap_or_else(PoisonError::into_inner)
                     .0;
             }
+        }
+        not_ready
+    }
+
+    /// Why each of `repositories` is not in the database as it is, as far as is known here: no git runs and nothing is waited
+    /// for. One that was never asked for is read, for a later call; [`Works::keep`] tries the others again.
+    fn as_held<'r>(
+        self: &Arc<Self>,
+        repositories: impl Iterator<Item = &'r Repository>,
+    ) -> HashMap<&'r Repository, &'static str> {
+        let mut not_ready = HashMap::new();
+        let mut never_asked = Vec::new();
+        {
+            let readings = self.readings();
+            for repository in repositories {
+                let why = match readings.get(repository) {
+                    Some(reading) if reading.running => BEING_READ,
+                    Some(reading) if reading.held.is_some() => continue,
+                    Some(reading) => reading.failed.unwrap_or(NOT_YET),
+                    None => {
+                        never_asked.push(repository);
+                        NOT_YET
+                    }
+                };
+                not_ready.insert(repository, why);
+            }
+        }
+        for repository in never_asked {
+            self.ask(repository);
         }
         not_ready
     }
@@ -411,6 +455,12 @@ impl Works {
         self.ask(repository);
     }
 
+    /// A write that said nothing of works went into `repository`, or its code was fetched. When that moved what the database is
+    /// to hold of it, a run is asked for; nobody waits for that run.
+    pub(crate) fn wrote(self: &Arc<Self>, repository: &Repository) {
+        self.bring(&[repository], Duration::ZERO);
+    }
+
     /// Notes that a session called, whatever it asked for.
     pub(crate) fn saw(&self, actor: Option<&str>, session: Option<&str>) {
         let given = |text: Option<&str>| {
@@ -469,32 +519,37 @@ impl Works {
         });
     }
 
-    /// Reads every repository, one after the other, so that the first caller does not wait for that. Then hands on once a minute
-    /// which sessions were seen, when no run about works did. For a thread of the serving process; it does not return.
-    pub fn keep(self: &Arc<Self>) {
-        let all = || {
-            self.records.repositories().unwrap_or_else(|problem| {
-                log_problem("the repositories cannot be listed", &problem);
-                Vec::new()
-            })
-        };
-        let since = Instant::now();
-        let repositories = all();
+    /// Reads every repository that moved, one after the other: how many there are and how many of them are not read.
+    pub fn catch_up(self: &Arc<Self>) -> (usize, usize) {
+        let repositories = self.records.repositories().unwrap_or_else(|problem| {
+            log_problem("the repositories cannot be listed", &problem);
+            Vec::new()
+        });
         let not_read = repositories
             .iter()
             .filter(|repository| !self.bring(&[*repository], self.timeout).is_empty())
             .count();
+        (repositories.len(), not_read)
+    }
+
+    /// Reads every repository, so that the first caller does not wait for that. Then, once a minute, reads those that moved
+    /// with no call that says so, as by a fetch of their code, and hands on which sessions were seen, when no run about works
+    /// did. For a thread of the serving process; it does not return.
+    pub fn keep(self: &Arc<Self>) {
+        let since = Instant::now();
+        let (repositories, not_read) = self.catch_up();
         eprintln!(
             "{}",
-            json!({"event": "works", "repositories": repositories.len(), "notRead": not_read, "ms": u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)})
+            json!({"event": "works", "repositories": repositories, "notRead": not_read, "ms": u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)})
         );
         loop {
             std::thread::sleep(MINUTE);
+            self.catch_up();
             if self.not_noted().is_empty() {
                 continue;
             }
             // any repository will do: the sessions are of none
-            for repository in all() {
+            for repository in self.records.repositories().unwrap_or_default() {
                 if self.index(&repository).is_ok() {
                     break;
                 }
@@ -505,6 +560,8 @@ impl Works {
 
 const TOO_LONG: &str = "the server did not read it in time";
 const NOT_READ: &str = "the server cannot read it now";
+const BEING_READ: &str = "the server is reading it";
+const NOT_YET: &str = "the server has not read it yet";
 
 /// Runs one of canon's commands for the works in `folder`. The problem holds the code of canon's refusal and none of its text.
 fn run_machine(
@@ -878,6 +935,8 @@ mod tests {
         fn tip(&self, _: &Repository) -> Result<Option<String>, StoreError> {
             Ok(Some("0".repeat(40)))
         }
+
+        fn on_fetch(&self, _: &Arc<Works>) {}
     }
 
     #[test]

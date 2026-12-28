@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:49.712402866Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:6e12040ae47b88000bdb28f2b94c1e74076c0dea0f465f76b0ab8bad577a667d",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- `roadmap check`는 두 칸의 번호가 있는 항목과 일인지 본다. 없는 번호는 어긋남으로 적는다.",
+    "prefix": "목> --note --reason <까닭>`으로 적는다.\n",
+    "suffix": "\n\n### F3 사라진 항목\n\n- `gate check -"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:93",
+  "kind": "finding",
+  "reason": "A called id with a line or retired mark is known to roadmap check, renamed, changed, split and dropped ids say what is counted, and unread items are reported apart from the total.",
+  "resolution_code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "resolution_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Say that an id with a recorded line or retired mark is known to roadmap check: its violations already fail a plain gate check, so reading 'no such id' as 'not in the sources' would refuse again after the given command; also say what a milestone that names a renamed, changed, split or retired id counts, and whether unread items are inside the called total of the sum.",
+  "worktree_dirty": false
+}

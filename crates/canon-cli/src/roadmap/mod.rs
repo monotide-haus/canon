@@ -1,16 +1,23 @@
-//! `canon roadmap check` and `canon gate check` / `canon status` integration (0.60 F1 & F2).
+//! `canon roadmap check` and `canon gate check` / `canon status` integration (0.60 F1 & F2), and the state of each milestone
+//! (`canon milestones`, [`milestones`]).
 
+pub(crate) mod count;
+mod document;
+pub(crate) mod membership;
+pub(crate) mod milestones;
 pub mod status_check;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::LazyLock;
 
 use canon_gate::spec_coverage::latest_subjects;
 use canon_gate::{FailureClass, GateContext, Violation};
 use canon_model::files::canon_yaml::RoadmapSection;
 use canon_policy::SchemaRegistry;
 use chrono::{NaiveDate, Utc};
+use regex::Regex;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
@@ -18,6 +25,19 @@ use serde_json::Value;
 use crate::cli_error::{refused, CliError, CliErrorExt};
 use crate::context::resolve_repo_root;
 use crate::gate::checked_ctx;
+use crate::works::compare::ItemRef;
+
+/// The form of one entry of a milestone's `design`, agreed with the other readers of the file: a path ending in `.md`,
+/// with no `:`, no white space and no `.`, `..` or empty folder, and optionally `#<section>`.
+pub(crate) const DESIGN_PATTERN: &str =
+    r"^(\.?[^./:#\s][^/:#\s]*/)*\.?[^./:#\s][^/:#\s]*\.md(#\S+)?$";
+
+/// Whether `text` is an entry of `design` ([`DESIGN_PATTERN`]).
+pub(crate) fn is_design_ref(text: &str) -> bool {
+    static DESIGN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(DESIGN_PATTERN).expect("the design pattern compiles"));
+    DESIGN.is_match(text)
+}
 
 /// Health state of `spec/roadmap.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -68,9 +88,32 @@ pub struct RoadmapCheckReport {
     pub status_health: StatusHealth,
     pub milestones: usize,
     pub violations: Vec<RoadmapViolation>,
+    /// The linked works canon could not look up here; none of them is a violation.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_checked: Vec<RoadmapUnchecked>,
+    /// What canon tells and does not fail for: a `design` entry whose document or section is not found.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub advisories: Vec<RoadmapAdvisory>,
 }
 
-impl crate::reports::Report for RoadmapCheckReport {}
+impl crate::reports::Report for RoadmapCheckReport {
+    const SCHEMA_VERSION: &'static str = "1.1";
+}
+
+/// One thing `canon roadmap check` tells without failing.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RoadmapAdvisory {
+    pub code: String,
+    pub path: String,
+    pub message: String,
+}
+
+/// An id of the roadmap that was not looked up, and why.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct RoadmapUnchecked {
+    pub path: String,
+    pub message: String,
+}
 
 /// Compact roadmap summary embedded in `canon status --json` when `roadmap:` is configured.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -218,7 +261,7 @@ pub(crate) fn contained_text(
             std::io::Error::new(std::io::ErrorKind::InvalidData, e)
         })));
     }
-    Ok(resolve_contained_file(repo, rel)?.map(std::fs::read_to_string))
+    Ok(resolve_contained_file(repo, rel)?.map(canon_store::eio::read_to_string))
 }
 
 /// Normalize a repo-relative path to forward slashes without a leading `./`.
@@ -231,9 +274,9 @@ pub(crate) fn normalize_rel_str(path: &Path) -> String {
 pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
     let repo = resolve_repo_root(repo);
     crate::legacy::announce(&repo);
-    let cfg = match load_roadmap_section(&repo) {
-        Ok(Some(section)) => section,
-        Ok(None) => RoadmapSection::default(),
+    let (cfg, configured) = match load_roadmap_section(&repo) {
+        Ok(Some(section)) => (section, true),
+        Ok(None) => (RoadmapSection::default(), false),
         Err(e) => return ExitCode::from(e.emit("roadmap check", json)),
     };
     let ctx = match checked_ctx(&repo) {
@@ -252,10 +295,9 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
     };
     crate::inventory::overlay_stale_index(&mut gate_context);
 
-    let report = evaluate(&repo, &gate_context, &cfg, strict);
-    if json {
-        crate::json_out::data("roadmap check", &report);
-    } else {
+    // The roadmap `canon.yaml` names is what this command was asked about: without its file there is nothing to answer ok for.
+    let report = evaluate(&repo, &gate_context, &cfg, strict, configured);
+    if !json {
         println!(
             "roadmap: {:?} ({} milestone(s)), status: {:?}",
             report.roadmap_health, report.milestones, report.status_health
@@ -263,12 +305,32 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
         for v in &report.violations {
             println!("  [{}] {}: {}", v.code, v.path, v.message);
         }
+        for unchecked in &report.not_checked {
+            println!("  not checked: {}: {}", unchecked.path, unchecked.message);
+        }
+        for told in &report.advisories {
+            println!(
+                "  advisory: [{}] {}: {}",
+                told.code, told.path, told.message
+            );
+        }
     }
     if report.ok {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::from(1)
+        if json {
+            crate::json_out::data("roadmap check", &report);
+        }
+        return ExitCode::SUCCESS;
     }
+    ExitCode::from(
+        crate::cli_error::failed(
+            "ROADMAP_CHECK_FAILED",
+            format!("{} violation(s)", report.violations.len()),
+        )
+        .hint(atip::Hint::text(
+            "fix each violation named in data.violations, then run `canon roadmap check` again",
+        ))
+        .emit_with_data("canon roadmap check", json, &report),
+    )
 }
 
 /// Violations contributed to `canon gate check` when `canon.yaml` declares `roadmap:`.
@@ -288,7 +350,7 @@ pub(crate) fn gate_violations(repo: &Path, ctx: &GateContext) -> Vec<Violation> 
             )];
         }
     };
-    let report = evaluate(repo, ctx, &cfg, false);
+    let report = evaluate(repo, ctx, &cfg, false, false);
     report
         .violations
         .into_iter()
@@ -308,7 +370,7 @@ pub(crate) fn status_summary(repo: &Path, ctx: &GateContext) -> Option<RoadmapSt
     match load_roadmap_section(repo) {
         Ok(None) => None,
         Ok(Some(cfg)) => {
-            let report = evaluate(repo, ctx, &cfg, false);
+            let report = evaluate(repo, ctx, &cfg, false, false);
             Some(RoadmapStatusSummary {
                 roadmap_health: report.roadmap_health,
                 status_health: report.status_health,
@@ -325,15 +387,29 @@ pub(crate) fn status_summary(repo: &Path, ctx: &GateContext) -> Option<RoadmapSt
     }
 }
 
-/// Evaluate `spec/roadmap.json` (F1) and `spec/status.json` (F2) against git and the canon ledger.
+/// The path of the roadmap `canon.yaml` names whose file is missing, where `gate check` passes it
+/// (no `require_present`).
+pub(crate) fn missing_unrequired(repo: &Path) -> Option<String> {
+    // A section that does not load is a violation of the gate's own ([`gate_violations`]).
+    let cfg = load_roadmap_section(repo).ok()??;
+    let missing =
+        !cfg.require_present && matches!(resolve_contained_file(repo, &cfg.path), Ok(None));
+    missing.then(|| normalize_rel_str(&cfg.path))
+}
+
+/// Evaluate `spec/roadmap.json` (F1) and `spec/status.json` (F2) against git and the canon ledger. A missing roadmap file
+/// is a violation where `require_roadmap` says so or the files are required (`require_present`, `strict`).
 pub(crate) fn evaluate(
     repo: &Path,
     ctx: &GateContext,
     cfg: &RoadmapSection,
     strict: bool,
+    require_roadmap: bool,
 ) -> RoadmapCheckReport {
     let require_present = cfg.require_present || strict;
     let mut violations = Vec::new();
+    let mut not_checked = Vec::new();
+    let mut advisories = Vec::new();
     let roadmap_rel = normalize_rel_str(&cfg.path);
 
     let (roadmap_health, milestones) = match contained_text(repo, &cfg.path) {
@@ -347,7 +423,7 @@ pub(crate) fn evaluate(
             (RoadmapHealth::Invalid, 0)
         }
         Ok(None) => {
-            if require_present {
+            if require_present || require_roadmap {
                 violations.push(RoadmapViolation {
                     code: "ROADMAP_MISSING".to_string(),
                     path: roadmap_rel.clone(),
@@ -357,7 +433,15 @@ pub(crate) fn evaluate(
             }
             (RoadmapHealth::Missing, 0)
         }
-        Ok(Some(read)) => validate_roadmap_file(repo, ctx, read, &roadmap_rel, &mut violations),
+        Ok(Some(read)) => validate_roadmap_file(
+            repo,
+            ctx,
+            read,
+            &roadmap_rel,
+            &mut violations,
+            &mut not_checked,
+            &mut advisories,
+        ),
     };
 
     let status_health = match &cfg.status_path {
@@ -379,6 +463,8 @@ pub(crate) fn evaluate(
         status_health,
         milestones,
         violations,
+        not_checked,
+        advisories,
     }
 }
 
@@ -388,6 +474,8 @@ fn validate_roadmap_file(
     read: std::io::Result<String>,
     rel_label: &str,
     violations: &mut Vec<RoadmapViolation>,
+    not_checked: &mut Vec<RoadmapUnchecked>,
+    advisories: &mut Vec<RoadmapAdvisory>,
 ) -> (RoadmapHealth, usize) {
     let before = violations.len();
     let raw = match read {
@@ -422,7 +510,10 @@ fn validate_roadmap_file(
     };
 
     for key in obj.keys() {
-        if !matches!(key.as_str(), "$schema" | "schemaVersion" | "milestones") {
+        if !matches!(
+            key.as_str(),
+            "$schema" | "schemaVersion" | "stages" | "milestones"
+        ) {
             violations.push(schema_violation(
                 "ROADMAP_INVALID_SCHEMA",
                 format!("{rel_label}#/{key}"),
@@ -447,6 +538,9 @@ fn validate_roadmap_file(
             "`schemaVersion` must be integer `2`",
         )),
     }
+    let stage_ids = obj.get("stages").map_or_else(BTreeSet::new, |stages| {
+        validate_stages(stages, &format!("{rel_label}#/stages"), violations)
+    });
 
     let Some(milestones_arr) = obj.get("milestones").and_then(Value::as_array) else {
         violations.push(schema_violation(
@@ -474,6 +568,8 @@ fn validate_roadmap_file(
     let mut seen_ids = BTreeSet::new();
     let mut seen_orders = BTreeSet::new();
     let mut deps_map: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut named = Named::default();
+    let mut designs = Vec::new();
 
     for (idx, item) in milestones_arr.iter().enumerate() {
         let base_ptr = format!("{rel_label}#/milestones/{idx}");
@@ -503,6 +599,9 @@ fn validate_roadmap_file(
                     | "priority"
                     | "dependsOn"
                     | "links"
+                    | "stage"
+                    | "lacks"
+                    | "design"
                     | "status"
             ) {
                 violations.push(schema_violation(
@@ -608,12 +707,52 @@ fn validate_roadmap_file(
             deps_map.entry(mid.clone()).or_default();
         }
 
+        if let Some(stage_val) = m_obj.get("stage") {
+            match stage_val.as_str() {
+                Some(s) if stage_ids.contains(s) => {}
+                Some(s) => violations.push(schema_violation(
+                    "ROADMAP_UNKNOWN_STAGE",
+                    format!("{base_ptr}/stage"),
+                    format!("`stage` names unknown stage `{s}`"),
+                )),
+                None => violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{base_ptr}/stage"),
+                    "`stage` must be the id of one of `stages`",
+                )),
+            }
+        }
+
+        if let Some(lacks_val) = m_obj.get("lacks") {
+            match lacks_val.as_str() {
+                Some(s) if is_non_empty_trimmed(s) && !s.contains(['\n', '\r']) => {}
+                _ => violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{base_ptr}/lacks"),
+                    "`lacks` must be a non-empty string of one line",
+                )),
+            }
+        }
+
+        if let Some(design_val) = m_obj.get("design") {
+            let pointer = format!("{base_ptr}/design");
+            let entries = parse_unique_string_array(
+                design_val,
+                &pointer,
+                is_design_ref,
+                "Markdown file of the repository (`<path>.md` or `<path>.md#<section>`)",
+                violations,
+            );
+            designs.extend(entries.into_iter().map(|entry| (pointer.clone(), entry)));
+        }
+
         match m_obj.get("links") {
             Some(links_val) => validate_links(
                 links_val,
                 &format!("{base_ptr}/links"),
                 &live_subjects,
                 &live_changes,
+                &mut named,
                 violations,
             ),
             None => violations.push(schema_violation(
@@ -637,6 +776,8 @@ fn validate_roadmap_file(
         }
     }
     detect_dependency_cycles(rel_label, &deps_map, &seen_ids, violations);
+    check_named(repo, rel_label, &named, violations, not_checked);
+    check_designs(repo, &designs, advisories);
 
     let health = if violations.len() == before {
         RoadmapHealth::Ok
@@ -646,11 +787,194 @@ fn validate_roadmap_file(
     (health, milestones_arr.len())
 }
 
+/// Says of the `design` entries, each with its pointer, those whose document or section is not found. A section is looked
+/// for as a brief's design reference is, and a canon server reads the document from the commit. A document is read once.
+fn check_designs(repo: &Path, designs: &[(String, String)], advisories: &mut Vec<RoadmapAdvisory>) {
+    let mut documents = BTreeMap::new();
+    for (pointer, entry) in designs {
+        let (file, section) = match entry.split_once('#') {
+            Some((file, section)) => (file, Some(section)),
+            None => (entry.as_str(), None),
+        };
+        let anchors = documents
+            .entry(file)
+            .or_insert_with(|| anchors_in(repo, file));
+        let message = match (anchors, section) {
+            (Err(why), _) => why.clone(),
+            (Ok(anchors), Some(section))
+                if !anchors.contains(&crate::brief_refs::percent_decoded(section)) =>
+            {
+                format!("`{file}` has no section `#{section}`")
+            }
+            _ => continue,
+        };
+        advisories.push(RoadmapAdvisory {
+            code: "ROADMAP_DESIGN_NOT_FOUND".to_string(),
+            path: pointer.clone(),
+            message,
+        });
+    }
+}
+
+/// The anchors of the Markdown file `file` of the repository; `Err` says why there is none to look in.
+fn anchors_in(repo: &Path, file: &str) -> Result<Vec<String>, String> {
+    let text = contained_text(repo, Path::new(file))?
+        .ok_or_else(|| format!("`{file}` is not in the repository"))?
+        .map_err(|error| format!("`{file}` cannot be read: {error}"))?;
+    let anchors = crate::brief_refs::anchors_of(&text);
+    Ok(anchors.into_iter().map(|(anchor, _)| anchor).collect())
+}
+
+/// The ids of `stages`, for the milestones' `stage` to be looked up in.
+fn validate_stages<'a>(
+    val: &'a Value,
+    ptr: &str,
+    violations: &mut Vec<RoadmapViolation>,
+) -> BTreeSet<&'a str> {
+    let mut ids = BTreeSet::new();
+    let Some(stages) = val.as_array() else {
+        violations.push(schema_violation(
+            "ROADMAP_INVALID_SCHEMA",
+            ptr,
+            "`stages` must be an array",
+        ));
+        return ids;
+    };
+    for (idx, stage) in stages.iter().enumerate() {
+        let ptr = format!("{ptr}/{idx}");
+        let Some(obj) = stage.as_object() else {
+            violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                ptr,
+                "stage entry must be a JSON object",
+            ));
+            continue;
+        };
+        for key in obj.keys() {
+            if !matches!(key.as_str(), "id" | "title" | "held") {
+                violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{ptr}/{key}"),
+                    format!("unknown stage key `{key}`"),
+                ));
+            }
+        }
+        match obj.get("id").and_then(Value::as_str) {
+            Some(id) if is_slug(id) => {
+                if !ids.insert(id) {
+                    violations.push(schema_violation(
+                        "ROADMAP_DUPLICATE_ID",
+                        format!("{ptr}/id"),
+                        format!("duplicate stage id `{id}`"),
+                    ));
+                }
+            }
+            _ => violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                format!("{ptr}/id"),
+                "`id` must be a kebab-case slug (`^[a-z0-9][a-z0-9-]*$`)",
+            )),
+        }
+        if !obj
+            .get("title")
+            .and_then(Value::as_str)
+            .is_some_and(is_non_empty_trimmed)
+        {
+            violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                format!("{ptr}/title"),
+                "`title` must be a non-empty string",
+            ));
+        }
+        let Some(held_val) = obj.get("held") else {
+            continue;
+        };
+        let Some(held) = held_val.as_object() else {
+            violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                format!("{ptr}/held"),
+                "`held` must be an object with `basis`",
+            ));
+            continue;
+        };
+        for key in held.keys() {
+            if key != "basis" {
+                violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{ptr}/held/{key}"),
+                    format!("unknown key `{key}` in `held`"),
+                ));
+            }
+        }
+        if !held
+            .get("basis")
+            .and_then(Value::as_str)
+            .is_some_and(is_non_empty_trimmed)
+        {
+            violations.push(schema_violation(
+                "ROADMAP_INVALID_SCHEMA",
+                format!("{ptr}/held/basis"),
+                "`held.basis` must be a non-empty string",
+            ));
+        }
+    }
+    ids
+}
+
+/// The ids of `links.items` and `links.works` of all milestones, to be looked up once.
+#[derive(Default)]
+struct Named {
+    items: Vec<milestones::Mention>,
+    works: Vec<milestones::Mention>,
+}
+
+/// Says of the named items and works those that are none, and those that were not looked up.
+fn check_named(
+    repo: &Path,
+    rel_label: &str,
+    named: &Named,
+    violations: &mut Vec<RoadmapViolation>,
+    not_checked: &mut Vec<RoadmapUnchecked>,
+) {
+    if named.items.is_empty() && named.works.is_empty() {
+        return;
+    }
+    match milestones::missing(repo, &named.items, &named.works) {
+        Ok((missing, unchecked)) => {
+            violations.extend(
+                missing
+                    .into_iter()
+                    .map(|held| schema_violation(held.code, held.pointer, held.message)),
+            );
+            not_checked.extend(unchecked);
+        }
+        Err(error) => violations.push(schema_violation(
+            "ROADMAP_LINKS_UNREAD",
+            rel_label,
+            format!(
+                "`links.items` and `links.works` could not be looked up: {}",
+                error.message()
+            ),
+        )),
+    }
+}
+
+/// Whether `text` names an item: `<source>#<item>`, or with `<owner/name>:` before it one of another repository.
+fn is_item_ref(text: &str) -> bool {
+    !text.contains("://")
+        && crate::works::items::parse_item_id(&ItemRef::parse(text, "").item).is_ok()
+}
+
+fn is_work_name(text: &str) -> bool {
+    !text.is_empty() && !text.contains(|c: char| c.is_whitespace() || c.is_control())
+}
+
 fn validate_links(
     val: &Value,
     ptr: &str,
     live_subjects: &BTreeSet<String>,
     live_changes: &BTreeSet<String>,
+    named: &mut Named,
     violations: &mut Vec<RoadmapViolation>,
 ) {
     let Some(obj) = val.as_object() else {
@@ -680,6 +1004,8 @@ fn validate_links(
                 | "release"
                 | "directives"
                 | "chains"
+                | "items"
+                | "works"
         ) {
             violations.push(schema_violation(
                 "ROADMAP_INVALID_SCHEMA",
@@ -798,6 +1124,35 @@ fn validate_links(
             "non-empty identifier string",
             violations,
         );
+    }
+
+    if let Some(items_val) = obj.get("items") {
+        let pointer = format!("{ptr}/items");
+        let items = parse_unique_string_array(
+            items_val,
+            &pointer,
+            is_item_ref,
+            "item id (`<source>#<item>`)",
+            violations,
+        );
+        named
+            .items
+            .extend(items.into_iter().map(|name| milestones::Mention {
+                pointer: pointer.clone(),
+                name,
+            }));
+    }
+
+    if let Some(works_val) = obj.get("works") {
+        let pointer = format!("{ptr}/works");
+        let works =
+            parse_unique_string_array(works_val, &pointer, is_work_name, "work id", violations);
+        named
+            .works
+            .extend(works.into_iter().map(|name| milestones::Mention {
+                pointer: pointer.clone(),
+                name,
+            }));
     }
 }
 

@@ -5,15 +5,22 @@
 //! Every line of the body is read, whatever its section: fenced code and the title too, the frontmatter, HTML comments
 //! and canon's `Approved:` line not. A line is asked about when it holds a word of a kind's list, ignoring letter case,
 //! negated or quoted as well: telling what a sentence means is the reader's part.
+//!
+//! Under `review_holds: later-edits` (0.68) the same words find what an edit added after the plan review
+//! ([`risk_lines`]), whether or not the entry has an `untouched`: there a comment and a word over a line break
+//! count too. There is no list for spending or for a person's hands: only `touches` says those.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_ingest::brief::Brief;
+use canon_ingest::contract;
 use canon_model::files::brief::{Touch, Waiver};
 use canon_model::files::policy_yaml::BriefsSection;
 use canon_model::paths;
 use schemars::JsonSchema;
 use serde::Serialize;
+use unicode_normalization::UnicodeNormalization as _;
 
 use crate::cli_error::CliError;
 
@@ -170,7 +177,7 @@ pub struct Asked {
 
 /// The asked lines of the brief `text`, parsed as `brief`, in file order. `text` has `\n` line endings.
 pub fn asked(text: &str, brief: &Brief, words: &Words) -> Vec<Asked> {
-    let approved = canon_ingest::contract::approval_line(text).map(|index| index + 1);
+    let approved = contract::approval_line(text).map(|index| index + 1);
     let mut found = Vec::new();
     for line in canon_ingest::brief::body_lines(text) {
         if line.text.is_empty() || approved == Some(line.no) {
@@ -201,6 +208,119 @@ pub fn asked(text: &str, brief: &Brief, words: &Words) -> Vec<Asked> {
         }
     }
     found
+}
+
+/// A block of the contract that holds a word of deleting or contacting ([`risk_lines`]).
+#[derive(Debug, Clone)]
+pub struct RiskLine {
+    /// The name of its contract section.
+    pub section: String,
+    /// `sha256:<hex>` of the block and of what it stands under ([`contract::Block`]): what a review records of it.
+    pub digest: String,
+    pub touch: Touch,
+    /// The line of the word, or the first of the block where it runs over a line break.
+    pub line: usize,
+    /// That line, or the block.
+    pub text: String,
+}
+
+/// The blocks of the contract that hold a word of deleting or contacting, whatever the policy keeps for a person (0.68), each
+/// once, in file order. A block is a whole paragraph or item, since the word may be on one line and what turns its meaning
+/// on the next; the digest covers the headings and the items above it for the same reason. A word is found in a comment too, and however
+/// it is written ([`plain`]). Materials, the title and the `Source:` line are outside the contract and are left out. `required`
+/// are the sections the repository requires.
+pub fn risk_lines(text: &str, words: &Words, required: &[String]) -> Vec<RiskLine> {
+    let kinds = [
+        (Touch::Deletion, &words.deletion),
+        (Touch::Contact, &words.contact),
+    ]
+    .map(|(touch, list)| {
+        (
+            touch,
+            list.iter()
+                .map(|word| plain(word))
+                .filter(|word| !word.is_empty())
+                .collect::<Vec<_>>(),
+        )
+    });
+    let kind_in = |text: &str| {
+        let text = plain(text);
+        kinds
+            .iter()
+            .find(|(_, list)| list.iter().any(|word| text.contains(word.as_str())))
+            .map(|(touch, _)| *touch)
+    };
+    let raw: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+    // A comment may hold a word, and may stand in the middle of one.
+    let bare = canon_ingest::brief::body_lines(text);
+    contract::blocks(text, required)
+        .into_iter()
+        .filter_map(|block| {
+            let without: Vec<&str> = bare[block.lines.clone()]
+                .iter()
+                .map(|line| line.text.trim())
+                .collect();
+            let touch = kind_in(&block.text).or_else(|| kind_in(&without.join(" ")))?;
+            let at = block.lines.clone().find(|&index| {
+                kind_in(raw[index])
+                    .or_else(|| kind_in(&bare[index].text))
+                    .is_some()
+            });
+            let mut read = String::new();
+            for above in &block.under {
+                read.push_str(above);
+                read.push('\n');
+            }
+            read.push_str(&block.text);
+            Some(RiskLine {
+                section: block.section,
+                digest: format!(
+                    "sha256:{}",
+                    crate::brief_approve::sha256_hex(read.as_bytes())
+                ),
+                touch,
+                line: at.unwrap_or(block.lines.start) + 1,
+                text: at.map_or(block.text, |index| raw[index].to_string()),
+            })
+        })
+        .collect()
+}
+
+/// `text` as a word is looked for in it: compatible forms made one (decomposed Hangul, wide letters), characters nobody sees left out,
+/// lower case, and each run of white space one space.
+fn plain(text: &str) -> String {
+    let seen = text
+        .chars()
+        .filter(|c| !is_invisible(*c))
+        .nfkc()
+        .collect::<String>()
+        .to_lowercase();
+    seen.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A character that takes no room and may stand inside a word: soft hyphen, zero-width and direction marks, variation
+/// selectors, Hangul fillers.
+fn is_invisible(c: char) -> bool {
+    matches!(c,
+        '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{180b}'..='\u{180f}'
+        | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{3164}'
+        | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{ffa0}' | '\u{e0000}'..='\u{e0fff}')
+}
+
+/// [`risk_lines`] as a plan review records them: the digests of each section's blocks, each once.
+pub fn recorded_lines(
+    text: &str,
+    words: &Words,
+    required: &[String],
+) -> BTreeMap<String, Vec<String>> {
+    let mut sections: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for line in risk_lines(text, words, required) {
+        let digests = sections.entry(line.section).or_default();
+        if !digests.contains(&line.digest) {
+            digests.push(line.digest);
+        }
+    }
+    sections
 }
 
 /// The `waive` entries of `brief` that answer an asked line or a `touches` without a kind: the ones a review records.

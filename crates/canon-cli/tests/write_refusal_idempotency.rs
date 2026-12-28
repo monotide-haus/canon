@@ -5,7 +5,7 @@
 //!   itself decides after parsing (an id or file that does not exist, a
 //!   precondition that is unmet, an invalid value the runtime checks). Run on
 //!   a copy of the fixture it exits with the recipe's code, and the whole tree
-//!   (`.git` excluded) and `git status --porcelain` are as they were. A table
+//!   (`.git` and the derived record index excluded) and `git status --porcelain` are as they were. A table
 //!   row is required for every write leaf of the spec;
 //! - no refusal refreshes the scenario index (`canon-0-35-read-writes`): on the
 //!   fixture, whose index is stale, every recipe leaves the index's own
@@ -27,13 +27,17 @@
 mod harness;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Output;
+use std::time::SystemTime;
 
 use canon_cli::cli_error::all_codes;
 use canon_cli::context::needs_config;
+use canon_store::git_tier::FileStamp;
 use harness::*;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -132,7 +136,7 @@ const REFUSALS: &[Row] = &[
     lit("export", &["export", "--kind", "evidence", "--output", "missing-dir/out.json"], "WRITE_INVALID"),
     lit("features create", &["features", "create", "--id", "auth.login", "--title", "Again"], "FEATURE_EXISTS"),
     lit("findings create", &["findings", "create", "--change", "add-login", "--round", "1", "--seq", "1", "--severity", "note", "--actor", "alice", "--summary", "Again"], "FINDING_EXISTS"),
-    lit("findings close", &["findings", "close", "add-login_9_9", "--disposition", "rejected", "--reason", "no such finding"], "FINDING_NOT_FOUND"),
+    lit("findings close", &["findings", "close", "add-login_9_9", "--disposition", "rejected", "--as", "reviewer", "--reason", "no such finding"], "FINDING_NOT_FOUND"),
     // `.claude/settings.json` is written first: a refusal on the second file must leave the first alone.
     lit("gate install-hooks", &["gate", "install-hooks"], "HOOKS_FILE_CONFLICT").setup(HOOKS_JSON_IS_A_DIRECTORY),
     lit("gate promote", &["gate", "promote"], "CONFIG_INVALID").setup(BROKEN_CONFIG),
@@ -176,6 +180,12 @@ const REFUSALS: &[Row] = &[
     lit("findings settle", &["findings", "settle", "--change", "no-such-change"], "FINDING_NOT_FOUND"),
     // canon works (0.64): a work that is not there; `open` has no item to be about, and what a server runs beside the calls meets a broken configuration and a folder that is missing.
     lit("works open", &["works", "open", "design#login", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
+    // the lines about items (0.68): nobody knows the item
+    lit("items replace", &["items", "replace", "design#login", "--same", "design#sign-in", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
+    lit("items defer", &["items", "defer", "design#login", "--until", "2099-01-31", "--reason", "later", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
+    lit("items mark", &["items", "mark", "design#login", "note", "--reason", "why", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
+    // a line about a directive (0.68): the item it is settled into is not there
+    lit("directives mark", &["directives", "mark", "41", "settled", "--into", "design#login", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
     lit("works describe", &["works", "describe", "5ad569a6", "design#login", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works claim", &["works", "claim", "5ad569a6", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works take-over", &["works", "take-over", "5ad569a6", "--reason", "gone", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
@@ -272,12 +282,31 @@ fn trial(base: &Path, setup: &[Setup]) -> Trial {
             }
         }
     }
+    age_records(&repo);
     let scratch = TempDir::new().unwrap();
     std::fs::create_dir(scratch.path().join("empty")).unwrap();
     Trial {
         _guard: guard,
         repo,
         scratch,
+    }
+}
+
+/// Sets the record and `.feature` files of `repo` back past the settle time: a call that reads through the record index
+/// then always writes it, however fast or slow the run is.
+fn age_records(repo: &Path) {
+    let past = SystemTime::now() - FileStamp::SETTLE * 2;
+    for (path, content) in tree(repo) {
+        let record = path.starts_with(".canon/ledger")
+            || path.starts_with(".canon/archive")
+            || path.extension().is_some_and(|e| e == "feature");
+        if record && content.is_some() {
+            let file = std::fs::File::options()
+                .write(true)
+                .open(repo.join(path))
+                .unwrap();
+            file.set_modified(past).unwrap();
+        }
     }
 }
 
@@ -500,9 +529,9 @@ fn a_refused_write_leaves_the_tree_and_git_status_unchanged() {
     let mut found = Vec::new();
     for row in REFUSALS {
         let t = trial(base.path(), row.setup);
-        let before = snap(&t);
+        let mut before = snap(&t);
         let out = run(&t, home.path(), &recipe_argv(row), &[]);
-        let after = snap(&t);
+        let mut after = snap(&t);
         let document = parse(&out);
         let code = document.as_ref().map_or_default(error_code);
         if out.status.code() != Some(row.exit)
@@ -520,6 +549,9 @@ fn a_refused_write_leaves_the_tree_and_git_status_unchanged() {
                 ),
             ));
             continue;
+        }
+        for snap in [&mut before, &mut after] {
+            snap.repo.retain(|path, _| !records::is_derived_index(path));
         }
         let diff = differences(&before, &after);
         if !diff.is_empty() {
@@ -942,11 +974,14 @@ fn a_declared_idempotent_write_leaf_is_a_no_op_the_second_time() {
             continue;
         }
         ran.insert(name.clone());
+        age_records(&c.dir);
         let after_first = tree(&c.dir);
         let second = run_case(&c, home.path());
         let mut diff: Vec<PathBuf> = changed(&after_first, &tree(&c.dir));
         // sqlite's own files (the db, its WAL and shared-memory index) change with every open and close of the progress store, whatever the rows say.
-        diff.retain(|p| !p.to_string_lossy().starts_with(".canon/progress.db"));
+        diff.retain(|p| {
+            !p.to_string_lossy().starts_with(".canon/progress.db") && !records::is_derived_index(p)
+        });
         for (leaf_name, prefix, _) in IDEMPOTENCY_ALLOWED_DIFF {
             if *leaf_name == name {
                 let before = diff.len();

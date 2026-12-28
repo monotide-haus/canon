@@ -123,6 +123,17 @@
         "$ref": "#/$defs/ScenarioStep"
       }
     },
+    "steps_digest": {
+      "description": "What a test of the scenario runs (0.68): the steps of the inherited Backgrounds and of the scenario, with their\ntables, doc strings and `Examples:`, and no title, description or tag (`canon_fmt::gherkin::FeatureDigests::steps`\ndefines it exactly). Evidence records it ([`EvidenceRecord::steps_digest`]). Part of the index's \"unchanged\" check,\nso a record written before 0.68 is rewritten by the next sync.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SpecDigest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "subject_id": {
       "description": "The durable [`Subject`] this scenario is specced against (s36,\nadditive — `#[serde(default, skip_serializing_if =\n\"Option::is_none\")]`, so a pre-s36 `Scenario` is byte-identical\non the wire), mapped from a `.feature` scenario's\n`@subject:<subject-id>` Gherkin tag by `canon inventory sync`\n(mirrors `Change.subject_ids`, which `subjects adopt` appends to). A\nplain `pub` field left `None` by [`Scenario::new`] and populated\noutside this crate; a malformed or absent tag simply leaves it\n`None` (fail-soft), never a hard parse error here.",
       "anyOf": [
@@ -289,7 +300,9 @@
         "workflow_event",
         "preservation_event",
         "scenario_state",
-        "finding_settlement"
+        "finding_settlement",
+        "item_event",
+        "directive_event"
       ]
     },
     "RoleId": {

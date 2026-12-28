@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T08:43:22.755481385Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-roadmap-design",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:da1788fba209a9cc11cf07b271f803e899107835faeeb8d41300a38fdb001736",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "==**마일스톤에서 그 설계 문서를 바로 알 수 있고, 가리키는 곳이 없어지면 알려 준다.**==",
+    "prefix": "는 키로 거절한다.\n\n## Desired outcome\n\n",
+    "suffix": "\n\n## User flow\n\n1. F1 로드맵을 쓰는 이가"
+  },
+  "file_ref": ".canon/changes/canon-0-68-roadmap-design/brief.md:24",
+  "kind": "finding",
+  "review_id": "01MAVANJTW7458SETE9YMJ1CFS",
+  "reviewed_sha": "9fb5fe43a4351166c9c2afc237c85b78659b99e9",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "24, 36: These lines do not newly delete or end a person's data or credential, because line 24 only says that a pointer whose target is gone is reported and line 36 only says that the design member is optional.",
+  "worktree_dirty": false
+}

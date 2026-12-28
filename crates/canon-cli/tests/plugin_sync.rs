@@ -307,10 +307,11 @@ fn rust_files_under(dir: &Path) -> Vec<PathBuf> {
 /// — neither is a reference to the s16 plugin, and a bare-substring
 /// check would false-positive on both), the overlay identity
 /// `porting.coverage`, and the store primitive `scan_namespaced_kind`
-/// canon-gate would need to read ANY overlay record at all. Also
-/// confirms canon-gate's `Cargo.toml` never depends on `canon-plugin` —
-/// canon-gate's own `coverage.rs`/`CoverageCheck`/`uncovered-cell`
-/// authority is untouched and out of this check's scope (spec.md).
+/// canon-gate would need to read ANY overlay record at all. That
+/// canon-gate does not depend on `canon-plugin` is the layer rule of
+/// `.agent-packs.yaml` (the rust pack, in CI). canon-gate's own
+/// `coverage.rs`/`CoverageCheck`/`uncovered-cell` authority is untouched
+/// and out of this check's scope (spec.md).
 #[test]
 fn canon_gate_source_carries_no_porting_plugin_reference() {
     let gate_src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../canon-gate/src");
@@ -336,15 +337,6 @@ fn canon_gate_source_carries_no_porting_plugin_reference() {
             );
         }
     }
-
-    let cargo_toml = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../canon-gate/Cargo.toml"),
-    )
-    .unwrap();
-    assert!(
-        !cargo_toml.contains("canon-plugin"),
-        "canon-gate/Cargo.toml must never depend on canon-plugin (design.md D5 isolation)"
-    );
 }
 
 // ── coverage change supersedes the stale overlay (source-version `at`) ──

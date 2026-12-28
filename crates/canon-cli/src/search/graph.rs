@@ -140,6 +140,25 @@ fn record_title(version: &Version) -> String {
             pick("workflow").unwrap_or_default(),
             pick("step").or_else(|| pick("level")).unwrap_or_default()
         )),
+        RecordKind::ItemEvent => {
+            let about = pick("item").or_else(|| pick("source")).unwrap_or_default();
+            let said = pick("event").unwrap_or_default();
+            let to = match body.get("to") {
+                Some(Value::String(to)) => to.clone(),
+                Some(_) => strings(body, "to").join(", "),
+                None => String::new(),
+            };
+            Some(format!("{about} {said} {to}").trim_end().to_string())
+        }
+        RecordKind::DirectiveEvent => {
+            let into = strings(body, "into").join(", ");
+            let why = pick("decision").or_else(|| pick("reason")).unwrap_or(into);
+            Some(format!(
+                "{} {} {why}",
+                pick("directive").unwrap_or_default(),
+                pick("event").unwrap_or_default()
+            ))
+        }
         RecordKind::Review => {
             let target = pick("scenario_id")
                 .or_else(|| pick("change_id"))
@@ -248,7 +267,9 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
         | RecordKind::Subject
         | RecordKind::Task
         | RecordKind::PreservationEvent
-        | RecordKind::WorkEvent => {}
+        | RecordKind::WorkEvent
+        | RecordKind::ItemEvent
+        | RecordKind::DirectiveEvent => {}
     }
     let lists: &[(&'static str, Target)] = match kind {
         RecordKind::Change => &[("subject_ids", Target::Subject)],

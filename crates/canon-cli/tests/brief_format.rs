@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 #[path = "support/step.rs"]
 mod step;
 mod support;
@@ -284,7 +286,7 @@ fn tree(repo: &Path) -> BTreeMap<String, Vec<u8>> {
             }
             if path.is_dir() {
                 walk(repo, &path, out);
-            } else {
+            } else if !records::is_derived_index(&path) {
                 out.insert(relative, fs::read(&path).unwrap());
             }
         }

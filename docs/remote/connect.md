@@ -14,13 +14,16 @@ Merge or finish open work on `.canon/` first: the import takes one commit, by de
 canon-server import --config /etc/canon/canon-server.yaml --repository acme/widget
 ```
 
-The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflow folders and the scale file the settings name, and the evidence schemas the workflows name, and compares the hash of every file. Read these parts of the answer:
+The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflow folders and the scale file the settings name, the evidence schemas the workflows name, and `canon.project.yaml` with the vocabulary folder its `vocabDir` names, and compares the hash of every file. A `vocabDir` that is not a folder inside the repository stops the import, and so does a `canon.project.yaml` that is a folder. Read these parts of the answer:
 
 | field | meaning |
 |---|---|
 | `files` | how many files were taken |
 | `notTaken` | files left out, such as local databases |
+| `leftInProduct` | folders that `canon.yaml` names (`plans.sources`, `learn.root`, `learn.demotion.strategies_root`) outside `.canon/`, with the number of their files that were not imported. They stay in the product and are not on the server: `tasks done` and `evidence add --task` find no task of a plan there |
 | `otherBranches` | branches with records (under `.canon/`, or in a spec or workflow root outside it) that the imported commit and its history lack: how many, and the changes they belong to |
+| `migrated` | what `canon migrate` did to the record files. A record kept once that stood in two places is counted, and a file removed because its name is not that of its content and a file of the right name is byte-equal to it is named |
+| `warnings` | `RECORD_MISNAMED` for each record file whose name is not that of its content and that no file of the right name equals: it is imported as it is, and `canon gate check` reports it. An evidence file of that sort stops the import, which names it: restore the file in the product repository under its right name (from git history), or remove it, push, and import again |
 | `missingCommits` | commits a record names and the code host does not have; evidence for them keeps its verdict, and `canon gate check` warns that it could not be checked |
 
 Attached files that lie in git LFS are fetched from the git host the records come from, and each must have the hash its pointer names. A file that is not there stops the import, which names it: push it with `git lfs push --all <remote>` from a checkout that has it, and import again.
@@ -44,7 +47,7 @@ cd collect
 git config merge.renames false
 git config core.editor true
 git switch -q -c collect/records --no-track origin/HEAD
-places=".canon" # and the spec and workflow folders that canon.yaml names outside it
+places=".canon" # and the spec, workflow and vocabulary folders that the settings name outside it
 
 # the records of commit $1 as a tree; settings and policy stay those of the default branch
 records() {
@@ -92,7 +95,7 @@ If the repository was in the remote mode of 0.51 to 0.62, its records are not in
 
 ## 2. Leave a pointer in the product
 
-In a pull request, delete `.canon/` from the product repository and replace its `canon.yaml` with:
+In a pull request, delete `.canon/` and `canon.project.yaml` from the product repository and replace its `canon.yaml` with the text below. When `vocabDir` names a folder outside `.canon/`, delete its plugin files (`<vocabDir>/<plugin id>/`) too, and nothing else: the folder may hold other files.
 
 ```yaml
 remote:
@@ -107,6 +110,18 @@ Keep the `skills:` block the file had: `canon skills-install` reads it here. The
 Nothing else goes into the `remote:` block. The settings now live on the server: read them with `canon texts get canon.yaml` and change them with `canon texts put`. Commands that read or write records, and the gate, now work on the server when run in the checkout. A command the server does not run, such as `canon export` or `canon report check`, answers `REMOTE_OPERATION_UNSUPPORTED`. Outside a checkout, name both as [Clients and tokens](clients.md) shows.
 
 Remove canon's own steps from the product's CI, except those that send test reports. A job that cannot reach the server cannot ask it for the gate; an agent does.
+
+### A repository imported without its vocabulary
+
+A canon server before 0.68 imported `.canon/vocab/` and left `canon.project.yaml` behind, so it takes any domain. Save the file from a checkout, taking it from the commit that was imported:
+
+```sh
+canon texts put canon.project.yaml --expected none --content "$(git show <imported commit>:canon.project.yaml)" --actor <your id> --session <any id>
+```
+
+The next command reads it. This keeps every record written since the import, also where the records [live on a git host](records-host.md).
+
+`texts put` brings no plugin files. A repository whose `vocabDir` lies outside `.canon/` needs another import, and that works only while nobody has written to the server and its records are on no git host: [move the server's copy aside](backup.md#bring-a-repository-back) and import again. A second import does not hold what was written since the first. With a git host the server refuses it, because the host has the records and [the host wins](records-host.md#switch-it-off-or-go-back-to-an-older-version). canon has no command that adds plugin files to such a repository.
 
 ## 3. Link a change to its pull request
 
@@ -123,4 +138,4 @@ The gate judges the changes linked to that pull request, at that commit. With no
 canon-server export --config /etc/canon/canon-server.yaml --repository acme/widget --out /tmp/widget
 ```
 
-`--out` names a new or empty folder. It gets everything the import takes. Copy it into the product repository in place of the pointer, and canon works locally again. The server keeps its copy.
+`--out` names a new or empty folder. It gets everything the import takes. Copy it into the product repository in place of the pointer, and canon works locally again. The server keeps its copy. A vocabulary folder outside `.canon/` comes back as it was imported: keep the product's newer versions of files in it that are no plugin's.

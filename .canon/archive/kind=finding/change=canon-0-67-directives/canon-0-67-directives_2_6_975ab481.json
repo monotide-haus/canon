@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:03:35.549437713Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:0c01387b0c16e74c674a1b46ae687f467e81e5ef340ea12d812736825ac6b06c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  | 담은 항목 | 요구의 상태 |",
+    "prefix": "바뀌어 새 항목이 된 것, 나뉜 것은 끝까지 따라간다.\n\n",
+    "suffix": "\n  |---|---|\n  | 하나라도 짓는 중 | `in"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:84",
+  "introduced_by": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "kind": "finding",
+  "review_id": "01MARJJXG4NQMXMNSM5VJZP968",
+  "reviewed_sha": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "reviewer": "plan-reviewer-067",
+  "round": 2,
+  "schema": 3,
+  "seq": 6,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "84: Two rows of the table can fit at once and no order is given. Sequence: 41/1 is settled into A and B; A is built afterwards, B cannot be followed; the second row gives done, the fifth unknown. Fix: say that the first row that fits counts, and put the row of `unknown` right below that of `in_work`, as line 101 has it.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:32:10.381952961Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:84d0c329f608f3d7334902a3ce41a2fe7fc7665b5e9b3de27b1473763aecc77e",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `items list`, `works get`, `milestones get`은 그 뒤에 아무도 보지 않은 일과 시나리오를 `notLookedAtSince`로 보인다. 일은 다음 저장이나 `works look`이, 시나리오는 그 뒤의 심사가 표시를 지운다.",
+    "prefix": "을 쥔 이는 다음에 부르는 명령의 답에서 한 번 듣는다.\n",
+    "suffix": "\n- 글자만 고친 것은 아무것도 묻지 않는다. canon은"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:118",
+  "kind": "finding",
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 10,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "works look already exists as the second reading of a 'separately' answer (verdict required, refused to the author and when there is none), so it cannot clear the mark as written; a save is a database-only draft that clients make on their own, so say what counts as having looked in a repository without a server, and which review clears a scenario.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,1 @@
+Read scripts/test-next-dist-tag.py, the step's safety tests and the bound logs of 13 and 258 passed at 3abf35174: every step is asserted, and publish.yml has not changed since. The reviewer did not run any test.

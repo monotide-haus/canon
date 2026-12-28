@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::json_out::Report;
+use crate::roadmap::membership::Membership;
 
 /// Who holds a work.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -270,6 +271,15 @@ pub struct WorkReport {
     /// What two clones both did, where the first counts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub said_twice: Vec<String>,
+    /// The items it is about that mean something else now and that nobody has looked at for it: `items mark <item> looked
+    /// --for <work>` says so. Those of the repository the command runs in.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_looked_at_since: Vec<String>,
+    #[serde(flatten)]
+    pub membership: Membership,
+    /// Why it was opened or described although no milestone applied, as `--off-roadmap` said it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_roadmap: Option<String>,
     /// How many events the work has.
     pub events: usize,
     /// Every event whole; with `--events`.
@@ -278,8 +288,9 @@ pub struct WorkReport {
 }
 
 impl Report for WorkReport {
-    /// 1.1: `searchNotGiven`.
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1: `notLookedAtSince`. 1.2: `milestones`, `milestonesUnknown`, `offRoadmap` and the `at` of a wait. 1.3:
+    /// `searchNotGiven`.
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// The brief of the last hand-over.
@@ -332,6 +343,10 @@ pub struct Wait {
     /// When a wait ends at the latest.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub until: Option<String>,
+    /// When it was asked or began. Absent for one of another tool that said no time: its file can say one of a question, and
+    /// none of a wait.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
     /// What ended it; absent while it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settled: Option<Settled>,
@@ -385,6 +400,10 @@ pub struct WorkListed {
     pub former_ids: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opened_at: Option<String>,
+    /// When something was last said of it: the time of its last event. Of an imported work that nothing was said of since, when
+    /// it ended there, else when its brief was written or it was opened. A saved draft is no event and does not move it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moved_at: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub directives: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -392,9 +411,14 @@ pub struct WorkListed {
     /// The waits that stand and whose time is over.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub overdue: Vec<Wait>,
+    /// The questions, waits and blocks that stand, as `works get` shows them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waits: Vec<Wait>,
     /// The rows somebody delivers of which the opening does not say what there was already, as `<row>=<actor>`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub search_not_given: Vec<String>,
+    #[serde(flatten)]
+    pub membership: Membership,
 }
 
 /// The `works list` report.
@@ -408,8 +432,8 @@ pub struct WorkListReport {
 }
 
 impl Report for WorkListReport {
-    /// 1.1: `searchNotGiven` of each work.
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1: `milestones`, `milestonesUnknown`, `movedAt` and `waits` of each work. 1.2: `searchNotGiven`.
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// An opening or a draft that this machine keeps.

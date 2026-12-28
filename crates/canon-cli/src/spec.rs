@@ -57,6 +57,7 @@ const ENV_VARS: &[EnvVar] = &[
     EnvVar { name: "CANON_SERVER", about: "The URL of the canon server commands work on instead of the files here; `--server` overrides it, and the `remote:` block of canon.yaml stands behind it. Also the server of `login` and `logout`" },
     EnvVar { name: "CANON_SESSION", about: "Default session id (`--session`) of `changes create` and `briefs attribute` (the author's session) and of `briefs approve --delegated` (the approving session); when it is unset, the harness's own variable fills it (`PI_SESSION_ID`, else `CLAUDE_SESSION_ID`, else `ANTIGRAVITY_CONVERSATION_ID`, the first one set), and a `--session` or `CANON_SESSION` that differs from it is refused. A delegated approval is refused when the actor or the session wrote the brief" },
     EnvVar { name: "CANON_SKILLS_SOURCE", about: "Developer override: a directory `skills-install`, `skills-check` and `skills-doctor` read `SKILL.src.md` and `scripts/` from, when `--skills-source` is not given (default: the text built into the binary)" },
+    EnvVar { name: "CANON_TOKEN_FILE", about: "An absolute path to a file with the identity token a platform gives the machine. When set, a canon server is sent the token of this file, read for each request, and no kept one: only over https (or to this machine), and only a token whose audience is that server" },
 ];
 
 /// Variables canon reads or sets that are not a user's to set: what a canon server tells the binary it runs (`CANON_CODE_COMMIT`, the
@@ -79,7 +80,8 @@ const ENV_VARS: &[EnvVar] = &[
 /// command a debug build runs in that process before each element, so a test writes or stops between two; `CANON_TEST_PANIC_ARG`:
 /// a debug build panics on a call that has this argument, for the test of an element that hits a bug; `CANON_TEST_READS_UNDER`,
 /// `CANON_TEST_READS_TO`: a debug build appends to the second how many record files under the first each process read, for the
-/// test of what a batch reads).
+/// test of what a batch reads; `CANON_TEST_WHOLE_READ`: a debug build reads the records of every change where it would pick
+/// those a command turns on, for the test that compares the two; a release build has no such switch).
 pub const INTERNAL_ENV: &[&str] = &[
     "CANON_ARCHIVE_ROOT",
     "CANON_BATCH_CHILD",
@@ -109,6 +111,7 @@ pub const INTERNAL_ENV: &[&str] = &[
     "CANON_TEST_SERVER_PATIENCE_MS",
     "CANON_TEST_SERVER_WAIT_MS",
     "CANON_TEST_STOP_AT",
+    "CANON_TEST_WHOLE_READ",
     "CANON_TOKEN_NAME",
     "CANON_WITNESS_DIR",
     "CANON_WORKS",
@@ -133,6 +136,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("ITEM_ID", ValueType::String),
     ("KEY", ValueType::String),
     ("MEANING", ValueType::String),
+    ("MILESTONE_ID", ValueType::String),
     ("NAME", ValueType::String),
     ("NAME@VERSION", ValueType::String),
     ("PATH_OR_EFFECT", ValueType::String),
@@ -187,6 +191,7 @@ const DEFAULT_NOTES: &[(&str, &str, &str)] = &[
     ("scenarios create", "change", "the --subject's newest adopted change"),
     ("scenarios create", "feature", "derived from the scenario tag"),
     ("findings create", "resolutionRev", "HEAD when --disposition is fixed"),
+    ("findings create", "role", "`reviewer`, and no declaration of it"),
     ("findings close", "resolutionRev", "HEAD when --disposition is fixed"),
     ("evidence add", "class", "test-run when a --report is given"),
     ("evidence add", "ref", "the --report paths, comma-separated, when one is given"),
@@ -229,6 +234,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("findings", false, None),
     ("gate", true, None),
     ("items", false, None),
+    ("directives", false, None),
     ("works", false, None),
     ("inventory", true, None),
     ("ledger", true, None),
@@ -244,6 +250,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("workflows", false, None),
     ("records", false, None),
     ("roadmap", false, None),
+    ("milestones", false, None),
     ("skills", false, None),
 ];
 
@@ -341,6 +348,13 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         &["change", "round", "seq", "severity", "actor", "summary"],
     ),
     ("findings list", &["change"]),
+    ("items defer", &["item", "until", "reason", "actor"]),
+    ("items mark", &["item", "mark", "actor"]),
+    ("directives get", &["id"]),
+    ("directives list", &["directives"]),
+    ("directives mark", &["directive", "mark", "actor"]),
+    ("milestones get", &["id"]),
+    ("items replace", &["actor"]),
     ("workflows get", &["id"]),
     ("workflows status", &["change"]),
     ("workflows done", &["change", "workflow", "step", "actor"]),
@@ -747,7 +761,10 @@ fn op_of(root: &mut Command, path: &str, stage: Stage) -> Built<Op> {
     let mut op = match meta.effect {
         Effect::Read => Op::read(),
         Effect::Write => Op::write(idempotency()?),
-        Effect::Destructive => Op::destructive(idempotency()?),
+        // every plan command remembers the plan it showed (ATIP-0041 1.6)
+        Effect::Destructive => {
+            Op::destructive(idempotency()?).remembers(crate::plan_memory::DIRECTORY)
+        }
     };
     if let Some(note) = meta.effect_note {
         op = op.note(note);

@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T07:11:56.909276574Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-move-gaps",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:2dc5c26e8825985b69ddb471d3062abb3af2b09bd8f19f4528fccef088f16151",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- ledger의 기록과 바이트가 같은데 이름이 내용과 맞지 않는 파일은 `migrate`와 `import`가 지우고, 다른 겹친 기록과 함께 센다.",
+    "prefix": " 쓰지 않는다.\n\n### F4 이름만 다른 똑같은 기록\n\n",
+    "suffix": "\n- ==**그 내용을 가진 것이 하나뿐인 기록은 지우지 "
+  },
+  "file_ref": ".canon/changes/canon-0-68-move-gaps/brief.md:68",
+  "kind": "finding",
+  "review_id": "01MAV5DPTH5QZ4MBJYMNAH034J",
+  "reviewed_sha": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "23, 36, 69, 74, 75: These lines do not newly delete or end a person's data or credential: 23 and 36 tell of a lost volume, 69 keeps the only copy of a content, 74 and 75 are about an empty folder that the server fills and an import it refuses. Lines 68 and 80 do remove files, and F4 names it: a misnamed file byte-equal to a ledger record. What remains is the equal ledger record, and the file in the product's git history when it was committed, which the server holds as code. The server's first records commit does not hold it, since import migrates before that commit; with --records the old records repository keeps it, which import only reads.",
+  "worktree_dirty": false
+}

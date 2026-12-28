@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:08.308961708Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:9e32e974cad3f1e4cd0906e3e5c0e2678cfc2e691f03d915be6b13d50937acb3",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| `directives mark <번호> settled --into <항목>…` | 이 항목들이 그 요구다 |",
+    "prefix": " 필요 없는 요구\n\n| 명령 | 뜻 |\n|---|---|\n",
+    "suffix": "\n| `directives mark <번호> answere"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:72",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 13,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "72: Where a line is recorded is not said: the record kind, its file name, which repository of a server gets it for `answered`, `nothing` and `open` (only `settled` is bound to the repository of the items), and in what order lines of several repositories stand. Stage 3 orders by a counter for each item, then the time; counters of two repositories say nothing of each other, so the fifth line of one would outweigh a later first line of another. Fix: name the kind and its layout, say that the line goes to the repository the command runs in, that lines are ordered by time and then id, and that a repository which ignores its ledger needs a `.gitignore` line for the kind, as 0.66 did for `item_event`.",
+  "worktree_dirty": false
+}

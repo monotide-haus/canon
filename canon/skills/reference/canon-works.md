@@ -24,7 +24,7 @@ canon works search login --item "design#login"
 canon works get 5ad569a6
 ```
 
-`items list` shows what a work can be about, each with its state: `in_work`, `built` or `open`. `works search` names, for each
+`items list` shows what a work can be about, each with its state and what the state stands on. `works search` names, for each
 word, how many works each repository has, then the works and results themselves. Search with the words of the thing and with
 those of its parts, and open what you find: a title alone does not tell whether it is the same.
 
@@ -39,6 +39,78 @@ items:
 `## Login {#login}` is then `design#login`. A scenario is `scenario#<project>/<scenario>`. When nothing fits, take a standing subject:
 `standing#tests`, `standing#branches`, `standing#issues` (`canon items list --source standing` has all ten). Never change or
 reuse the id of a heading.
+
+An item is also an entry of a list in a JSON file:
+
+```yaml
+items:
+  sources:
+    - {id: design, headings: "docs/design/**/*.md", ids: file}
+    - {id: screens, json: docs/screens.json, list: /screens, title: name, retired: retiredScreens}
+    - {id: states, json: docs/screens.json, list: /screens/*/states, retired: [retiredStates, renamed]}
+```
+
+The entry's `id` member is its name (`item:` names another one), and `parent:` the member that names the entry above.
+
+- `ids: file`, for headings: a name has to be unique in its file only, and the item is `design#docs/design/shelf.md/login`.
+  Without it, one name in two files is refused. The path of such a file holds no white space and no `#`.
+- One `*` in `list` reads the list inside every entry of the list before it. When that list is a source too (`screens` above), a
+  state is below its screen. It goes with no `parent`, and a name is still on one item only, whichever entry holds it. An entry
+  without the member is passed over.
+- `retired` names the members that hold retired ids, on the entries of the list before the `*` or at the top of the file. A
+  member holds a list of ids, a list of entries with an `id`, or an object by id. An id that names another one of the source, as
+  its value or under `to`, `movedTo` or `newId`, went there; several, and it is split; none, and it is dropped. Retired ids
+  are no items; `items list` counts them. A line of `canon items replace` outweighs what is said here.
+
+A `json` source can say what its entries are built by: `scenarios: <member>` lists the scenarios of an entry, `built_by: scenarios`
+lets nothing but their evidence build it (finished works and survey rows are only shown), and `open_while: <member>` keeps it open
+while that member says what is still missing. A canon older than 0.68 refuses a `canon.yaml` with these settings.
+
+| state | when |
+| --- | --- |
+| `dropped`, `note` | a line says that it is not built, or that there is nothing to build |
+| `in_work` | an open work is about it |
+| `built` | a finished work delivered it; or every scenario right below it has evidence and a review, and its change shipped; or the last survey says so with a proof |
+| `deferred` | a line puts it off, and the day is not over |
+| `open` | none of these |
+
+The first that fits counts.
+
+## When the design changes
+
+An item that leaves the design says where it went. Record one line for each:
+
+```bash
+canon items replace "design#login" --same "design#sign-in" --actor ada
+canon items replace "design#login" --changed "design#sign-in" --actor ada
+canon items replace "design#login" --split "design#code" --split "design#link" --actor ada
+canon items replace "design#login" --dropped --decision "#412" --instead "design#sign-in" --actor ada
+canon items replace --source screens --dropped --decision "decision:77" --actor ada
+canon items replace "design#login" --same "design#sign-in" --diff 3f2a91bc..HEAD --actor ada
+```
+
+`--same` is for a new name or place alone: the item keeps its results. Anything else is another item, and what was finished for
+the old one has to be looked at again. A decision is something that can be opened: `decision:<reference>`, an address, `#<number>`,
+`<owner/name>#<number>`, a commit or `evidence:<id>`. A later line wins over an earlier one, and `--same` with the old id says that
+the item came back.
+
+The old id is read where this branch left the default one. When the default branch has the change already, give the range the item
+left in with `--diff <base>..<head>`. `--source` is for a source that is gone: take it out of `items.sources` first. An item that
+stands in the design is never dropped by such a line.
+
+A brief that links the old place of an item keeps its scenarios below the item, wherever the item is now. `defer` and `mark` take
+only an id that is still there; for any other the refusal names the id it has now.
+
+```bash
+canon items defer "design#payment" --until 2027-01-31 --reason "after the first release" --actor ada
+canon items mark "design#principles" note --reason "it only explains" --actor ada
+canon items mark "design#login" changed --decision "#412" --actor ada
+canon items mark "design#login" looked --for 5ad569a6 --actor bo
+```
+
+`mark <item> changed` is for an item that keeps its id and means something else now; a better wording needs no line. Its answer lists the
+works, scenarios and milestones that name the item. Until whoever works on it has looked, or the scenario is reviewed
+again, `items list` names them under `notLookedAtSince`.
 
 ## Open a work in four parts
 
@@ -113,6 +185,11 @@ canon works wait 5ad569a6 --on "the release" --actor ada
 Add `--until 2027-01-15` when the wait has an end: from then on `canon works list` says that it is over. `settle` needs `--event`
 when several stand; `canon works get` lists them. `block --on <what>` says what this work keeps from going on.
 
+Each row of `canon works list --json` has `movedAt`, when something was last said of the work, and `waits`, the questions,
+waits and blocks that stand, each with `at`, when it was asked or began. Whoever keeps a board reads again only the works whose
+`movedAt` changed. A saved draft moves nothing. A work brought in from another tool has `at` on a question when its file said
+one, and none on a wait, whose time no file says.
+
 ## Close it
 
 `works close` asks for each row somebody delivers: `--delivered <row>=<commit>`, `<row>=<file>`, `<row>=evidence:<id>` or
@@ -133,6 +210,89 @@ canon works describe 5ad569a6 "design#login" --actor ada
 
 The kind, the deliverables and the answers are those of `works open`. What you found before is not asked, since the work is
 under way.
+
+## Answer a directive
+
+A directive is something the team was asked for from outside. Its ledger is not canon's: canon knows the number alone, and never
+what was said. `41/2` is the second thing directive 41 asks for. When your work answers one, give its number at the opening, the
+part and not the whole where there are parts:
+
+```bash
+canon works open "design#login" --directive 41/1 --actor ada
+```
+
+It is `in_work` from then on, and `done` once the work closes with its code or text. A work on the whole finishes no part. What no
+work can say is one line:
+
+```bash
+canon directives mark 41/2 settled --into "design#login" --into "design#lockout" --actor ada
+canon directives mark 41/3 answered --decision "#412" --actor ada
+canon directives mark 41/4 nothing --reason "the page has it already" --actor ada
+canon directives mark 41/3 open --reason "the answer leaves out the second screen" --actor ada
+```
+
+- `settled` names items of the repository you call it in; for those of another repository call it there. It turns into `done` once
+  each item, or something below it, was built after the line and nothing of it is open. The answer names an item that was built
+  before under `builtBefore`: when that is enough, say `answered` instead.
+- `open` takes back every earlier line and every work that finished before.
+- `--reason` is your own reason. It stays in the records for good, so never copy into it what somebody said.
+
+Whoever keeps the ledger asks for the state by number, for a long list with `--input` and `{"directives": ["41/1", "42"]}`:
+
+```bash
+canon directives list 41/1 41/2 41/3 42 --left --json
+canon directives get 41~2 --json
+```
+
+`get` takes an id, and an id holds no `/`: write `41~2` for `41/2`, as the list prints it under `id`.
+
+`--left` shows what is `open`, `settled` or `unknown`. `unknown` says that something was not read: never take it for done.
+`notRead` of the answer names each such thing once, and `notReadCount` of a line says how many of them concern it.
+
+A number that holds a character no id can hold, such as `#41`, has no `id`. The list then shows everything about it: run
+`canon directives list '#41'`.
+
+## Which milestone a work belongs to
+
+`works get` and `works list` name the milestones of a work, each with its repository, id and title. Nobody writes it down: a
+milestone of the roadmap names the work in `links.works` or `links.chains`, or it counts an item the work is about, which is
+an item it names or anything below it, scenarios included, under the names it has and had. Of an item of another repository
+(`<owner/name>:<source>#<item>`) it counts the named one alone. The roadmaps asked are those of the repositories of the work's
+items and of the repository that records the work.
+
+```bash
+canon works list --milestone first-release
+canon works list --milestone acme/shop:first-release
+canon works list --milestone none
+canon works list --milestone unknown
+```
+
+An id alone is a milestone of this repository's roadmap; one of another is named with it. An id the roadmap does not have is
+refused (`MILESTONE_NOT_FOUND`), and so is one of a roadmap that was not read (`ROADMAP_UNAVAILABLE`).
+
+`unknown` says that not everything that could name a milestone was read: the roadmap, a source of items or a line about an item
+does not read, the server has not read a repository or is reading it, or you may not read it (then only a count is said). What
+was found is still named, and `none` means that everything was read and nothing applies. `works get` and `works list` wait for
+no other repository; run them again in a moment.
+
+A repository can ask for a reason where no milestone applies:
+
+```yaml
+roadmap:
+  works: require
+```
+
+`works open` on its items, and `works describe` of a brought-in work, are then refused with `WORK_MILESTONE_REQUIRED` when the
+work is of no milestone. Name an item a milestone counts, or say why in one line; `works get` shows it:
+
+```bash
+canon works open "design#payment" --off-roadmap "a customer waits for it" --actor ada
+```
+
+A reason given for a work that a milestone has is not recorded, and the answer warns so (`WORK_OFF_ROADMAP_UNUSED`). When
+something was not read, nothing is asked. A work that is open already is not stopped, and claiming, saving, handing over,
+closing and withdrawing never ask. Link the milestones to their items before you turn it on, or nearly every work needs a
+reason. A canon older than 0.68 refuses a `canon.yaml` with `roadmap.works`: upgrade every checkout and CI first.
 
 ## A repository without code
 

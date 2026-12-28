@@ -23,6 +23,7 @@ const NAME_AT_VERSION: &str = "the id is `NAME@VERSION`: both parts non-empty, a
 const PACK_ID: &str = "the id is a context pack id: `sha256:` and 64 lower-case hex digits.";
 const TASK_NUMBER: &str = "the id is the task's number in its change's plan: digits, with `.` between levels (`3`, `3.1`).";
 const ONE_LINE_TITLE: &str = "the title is one line: it holds no line break.";
+const OFF_ROADMAP: &str = "the reason is one line that says something.";
 const ONE_LINE_FLOW: &str = "the flow step is one line: it holds no line break.";
 /// One `--digest` entry: `<change>=sha256:<digest>`, the change not empty.
 const DIGEST: &str = "^[^=]+=(sha256:[^\u{0}]*|[0-9a-fA-F]{8,63})$";
@@ -33,6 +34,8 @@ const DELIVERS: &str =
 const OF_A_ROW: &str = "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$";
 const BECAUSE: &str = "^(after|omitted|wrong|changed|conflicts):[A-Za-z0-9._~:@-]{1,128}$";
 const WORK_ID: &str = "^[A-Za-z0-9._~:@-]{1,128}$";
+/// The id of a text, as the `id` of a route has it.
+const TEXT_ID: &str = "^[A-Za-z0-9._~:@-]+$";
 /// The number of a directive, never its text.
 const DIRECTIVE: &str = "^[^\\p{White_Space}\\p{Cc}]{1,64}$";
 const BRANCH: &str = "^[^\\p{White_Space}\\p{Cc}-][^\\p{White_Space}\\p{Cc}]*$";
@@ -40,6 +43,16 @@ const FOR_REPOSITORY: &str = "^(none|[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$";
 const ANSWER_OF_A_WORK: &str =
     "an answer is `join`, `use`, `rest`, `split` or `separately`, a colon and the id of a work.";
 const NONE_ALONE: &str = "`none` stands alone: a work of no repository is for no other either.";
+const TWO_PARTS: &str =
+    "an item is split into two or more items; one alone is `--same` or `--changed`.";
+const A_NUMBER_ALONE: &str =
+    "the number of a directive stands alone, without `directive:` before it.";
+const A_REASON: &str =
+    "the reason itself stands there, never the empty place of a printed form, such as `<TEXT>`.";
+const A_DECISION: &str =
+    "the decision itself stands there, never the empty place of a printed form, such as `decision:reference`.";
+/// What somebody can open to read why: a decision, an address, a pull request or an issue, a commit, evidence.
+pub(crate) const DECISION: &str = r"^((decision|evidence):[^<>\p{White_Space}\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\p{White_Space}\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$";
 const LARGER_WORK: &str = "a work about several items or with a list is no fix: it names its kind.";
 const ONE_DELIVERS_A_FIX: &str = "a work that several deliver is no fix: it names its kind.";
 const OF_ROW_INSIDE: &[&str] = &["code=ada", "text=a b", "rows=x=y"];
@@ -87,6 +100,33 @@ pub(crate) static TABLES: Tables = Tables {
         ("policy approve", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"]), Rule::requires("relayed-via", &["note"])]),
         ("scenarios create", &[Rule::requires("change", &["flow"])]),
         ("works search", &[Rule::at_least_one(&["word", "item"])]),
+        ("items replace", &[
+            Rule::exactly_one(&["item", "source", "moved"]),
+            Rule::exactly_one(&["same", "changed", "split", "dropped", "moved", "back"]),
+            Rule::requires("moved", &["diff"]),
+            Rule::requires("back", &["source"]),
+            Rule::forbids("source", &["same", "changed", "split", "instead"]),
+            Rule::requires("dropped", &["decision"]),
+            Rule::requires("decision", &["dropped"]),
+            Rule::requires("instead", &["dropped"]),
+        ]),
+        ("items mark", &[
+            Rule::requires_in("mark", &["note"], &["reason"]),
+            Rule::requires_in("mark", &["changed"], &["decision"]),
+            Rule::requires_in("mark", &["looked"], &["for"]),
+            Rule::forbids_in("mark", &["changed", "looked"], &["reason"]),
+            Rule::forbids_in("mark", &["note", "looked"], &["decision"]),
+            Rule::forbids_in("mark", &["note", "changed"], &["for"]),
+        ]),
+        ("directives list", &[Rule::at_most_one(&["directive-state", "left"])]),
+        ("directives mark", &[
+            Rule::requires_in("mark", &["settled"], &["into"]),
+            Rule::requires_in("mark", &["answered"], &["decision"]),
+            Rule::requires_in("mark", &["nothing", "open"], &["reason"]),
+            Rule::forbids_in("mark", &["answered", "nothing", "open"], &["into"]),
+            Rule::forbids_in("mark", &["settled", "nothing", "open"], &["decision"]),
+            Rule::forbids_in("mark", &["settled", "answered"], &["reason"]),
+        ]),
         ("works open", &[Rule::requires("reason", &["answer"])]),
         ("works describe", &[Rule::requires("reason", &["answer"])]),
         ("works ask", &[Rule::at_least_one(&["ref", "note"])]),
@@ -202,7 +242,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["delegated", "digest", "changes"],
                     code: "INPUT_INVALID",
-                    description: "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then.",
+                    description: "A delegated approval may give `--digest <change>=sha256:<digest>`, the digest the approver read (`canon briefs get <change> --body` prints it), and has to when the brief changed since the plan review it rests on (`EDITS_UNSHOWN`). When it does, it names every change the approval covers once and no digest of a change it does not approve. With no change operand the repo's only live change is read, and its digest is checked then.",
                     rejects: &[
                         "canon briefs approve add-login add-search --as orchestrator --actor impl --session s1 --delegated --digest add-login=sha256:0123456789abcdef",
                         "canon briefs approve add-login --as orchestrator --actor impl --session s1 --delegated --digest add-login=sha256:0123456789abcdef --digest other=sha256:0123456789abcdef",
@@ -386,21 +426,57 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon texts put canon.yaml --content x --expected none --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon texts put canon.yaml --content x --expected none --actor planner"] },
         ]),
+        ("items replace", &[
+            Validator { arguments: &["split"], code: "INPUT_INVALID", description: TWO_PARTS, rejects: &["canon items replace design#login --split design#code --actor ada --session s1"] },
+            Validator { arguments: &["decision"], code: "INPUT_INVALID", description: A_DECISION, rejects: &["canon items replace design#login --dropped --decision decision:reference --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon items replace design#login --same design#code --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon items replace design#login --same design#code --actor ada"] },
+        ]),
+        ("items defer", &[
+            Validator { arguments: &["until"], code: "INPUT_INVALID", description: super::CALENDAR, rejects: &["canon items defer design#login --until 2026-02-30 --reason later --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon items defer design#login --until 2099-01-31 --reason later --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon items defer design#login --until 2099-01-31 --reason later --actor ada"] },
+        ]),
+        ("items mark", &[
+            Validator { arguments: &["decision"], code: "INPUT_INVALID", description: A_DECISION, rejects: &["canon items mark design#login changed --decision decision:reference --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon items mark design#login note --reason why --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon items mark design#login note --reason why --actor ada"] },
+        ]),
+        ("directives list", &[
+            Validator { arguments: &["directives"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon directives list 41 directive:42"] },
+        ]),
+        ("directives get", &[
+            Validator { arguments: &["id"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon directives get directive:41"] },
+        ]),
+        ("directives mark", &[
+            Validator { arguments: &["directive"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon directives mark directive:41 nothing --reason \"it is so\" --actor ada --session s1"] },
+            Validator { arguments: &["decision"], code: "INPUT_INVALID", description: A_DECISION, rejects: &["canon directives mark 41 answered --decision decision:reference --actor ada --session s1"] },
+            Validator { arguments: &["reason"], code: "INPUT_INVALID", description: A_REASON, rejects: &["canon directives mark 41 nothing --reason \"<TEXT>\" --actor ada --session s1", "canon directives mark 41 open --reason why --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon directives mark 41 answered --decision #412 --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon directives mark 41 answered --decision #412 --actor ada"] },
+        ]),
+        ("works list", &[
+            Validator { arguments: &["directive"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon works list --directive directive:41"] },
+        ]),
         ("works open", &[
+            Validator { arguments: &["directive"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon works open design#login --directive directive:41 --actor ada --session s1"] },
             Validator { arguments: &["items", "work-kind", "rows"], code: "INPUT_INVALID", description: LARGER_WORK, rejects: &["canon works open design#login design#payment --actor ada --session s1", "canon works open design#login --work-kind fix --rows rows.txt --actor ada --session s1"] },
             Validator { arguments: &["deliver", "work-kind"], code: "INPUT_INVALID", description: ONE_DELIVERS_A_FIX, rejects: &["canon works open design#login --deliver tests=bo --actor ada --session s1"] },
             Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon works open design#login --title \"Log\nin\" --actor ada --session s1"] },
             Validator { arguments: &["answer"], code: "INPUT_INVALID", description: ANSWER_OF_A_WORK, rejects: &["canon works open design#login --answer later:5ad569a6 --actor ada --session s1", "canon works open design#login --answer join --actor ada --session s1"] },
             Validator { arguments: &["for-repository"], code: "INPUT_INVALID", description: NONE_ALONE, rejects: &["canon works open design#login --for-repository none --for-repository acme/widget --actor ada --session s1"] },
+            Validator { arguments: &["off-roadmap"], code: "INPUT_INVALID", description: OFF_ROADMAP, rejects: &["canon works open design#login --off-roadmap \" \" --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works open design#login --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works open design#login --actor ada"] },
         ]),
         ("works describe", &[
+            Validator { arguments: &["directive"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon works describe 5ad569a6 design#login --directive directive:41 --actor ada --session s1"] },
             Validator { arguments: &["items", "work-kind", "rows"], code: "INPUT_INVALID", description: LARGER_WORK, rejects: &["canon works describe 5ad569a6 design#login design#payment --actor ada --session s1", "canon works describe 5ad569a6 design#login --work-kind fix --rows rows.txt --actor ada --session s1"] },
             Validator { arguments: &["deliver", "work-kind"], code: "INPUT_INVALID", description: ONE_DELIVERS_A_FIX, rejects: &["canon works describe 5ad569a6 design#login --deliver tests=bo --actor ada --session s1"] },
             Validator { arguments: &["title"], code: "INPUT_INVALID", description: ONE_LINE_TITLE, rejects: &["canon works describe 5ad569a6 design#login --title \"Log\nin\" --actor ada --session s1"] },
             Validator { arguments: &["answer"], code: "INPUT_INVALID", description: ANSWER_OF_A_WORK, rejects: &["canon works describe 5ad569a6 design#login --answer later:5ad569a6 --actor ada --session s1"] },
             Validator { arguments: &["for-repository"], code: "INPUT_INVALID", description: NONE_ALONE, rejects: &["canon works describe 5ad569a6 design#login --for-repository none --for-repository acme/widget --actor ada --session s1"] },
+            Validator { arguments: &["off-roadmap"], code: "INPUT_INVALID", description: OFF_ROADMAP, rejects: &["canon works describe 5ad569a6 design#login --off-roadmap \" \" --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works describe 5ad569a6 design#login --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works describe 5ad569a6 design#login --actor ada"] },
         ]),
@@ -535,6 +611,10 @@ pub(crate) static TABLES: Tables = Tables {
     ],
     domains: &[
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "deliver"), Domain::matching(DELIVERS)).inside(&["code=ada", "code=none", "code="]).outside(&["", "code", "size=ada", "code=a\nb"]),
+        DomainRow::new(Scope::Arguments(&["directives mark", "items mark", "items replace"], "decision"), Domain::matching(DECISION))
+            .inside(&["decision:77", "#412", "acme/widget#412", "https://example.com/a", "3f2a91bc", "evidence:run-1"])
+            .outside(&["", "why not", "<decision>", "decision:", "decision:<ref>", "#", "412"]),
+        DomainRow::new(Scope::Arguments(&["items mark"], "for"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),
         of_a_row("closest"),
         of_a_row("looked"),
         of_a_row("words"),
@@ -545,7 +625,9 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["works close"], "passed"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "because"), Domain::matching(BECAUSE)).inside(&["wrong:5ad569a6", "after:hof_1"]).outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),
         DomainRow::new(Scope::Arguments(&["works open"], "work"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),
-        DomainRow::new(Scope::Arguments(&["works describe", "works list", "works open"], "directive"), Domain::matching(DIRECTIVE)).inside(&["41", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["directives mark", "works describe", "works list", "works open"], "directive"), Domain::matching(DIRECTIVE)).inside(&["41", "41/2", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["texts get"], "also"), Domain::matching(TEXT_ID)).inside(&["canon.yaml", ".canon~specs~kind:feature~a.feature"]).outside(&["", "a b", "a/b"]),
+        DomainRow::new(Scope::Arguments(&["directives list"], "directives"), Domain::matching(DIRECTIVE)).inside(&["41", "41/2", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "branch"), Domain::matching(BRANCH)).inside(&["main", "feat/login-2"]).outside(&["", "-x", "a b"]),
         DomainRow::new(Scope::Arguments(&["works describe", "works list", "works open"], "for-repository"), Domain::matching(FOR_REPOSITORY)).inside(&["none", "acme/widget"]).outside(&["", "acme", "acme/", "acme/a b", "a/b/c"]),
         DomainRow::new(Scope::Arguments(&["scenarios create"], "lane"), Domain::matching(KEBAB)).inside(&["a", "a-1"]).outside(&["A", "a_b", "-a", "a-", "a--b", ""]),

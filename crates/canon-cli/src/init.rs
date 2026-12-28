@@ -153,17 +153,32 @@ fn skeleton_yaml() -> String {
 
 /// The [`GITIGNORE_LINES`] entries `<repo>/.gitignore` lacks, as
 /// `(comment, line)`, in order. A missing or unreadable file lacks all. A repository on a canon server lacks none: canon writes
-/// no record there. Where the file leaves the whole ledger out and names the kinds it keeps, the kind of the works is one more.
+/// no record there. Where the file leaves the whole ledger out and names the kinds it keeps, those of the works and of the lines about items are two more,
+/// and that of the lines about directives where there are any: `canon directives mark` asks for it before it writes the first.
 pub(crate) fn missing_gitignore_lines(repo: &Path) -> Vec<(&'static str, &'static str)> {
     if crate::remote::address::points(repo) {
         return Vec::new();
     }
     let existing = fs::read_to_string(repo.join(".gitignore")).unwrap_or_default();
     let has = |line: &str| existing.lines().any(|have| have.trim() == line);
-    let kept = has(paths::LEDGER_IGNORED).then_some((
-        "# the events of the works -- records, always committed.",
-        paths::WORK_EVENTS_KEPT,
-    ));
+    let kept = [
+        (
+            "# the events of the works -- records, always committed.",
+            paths::WORK_EVENTS_KEPT,
+        ),
+        (
+            "# the lines about items -- records, always committed.",
+            paths::ITEM_EVENTS_KEPT,
+        ),
+        (
+            "# the lines about directives -- records, always committed.",
+            paths::DIRECTIVE_EVENTS_KEPT,
+        ),
+    ];
+    let directives = repo.join(paths::LEDGER_DIR).join("kind=directive_event");
+    let kept = kept.into_iter().filter(|(_, line)| {
+        has(paths::LEDGER_IGNORED) && (*line != paths::DIRECTIVE_EVENTS_KEPT || directives.exists())
+    });
     GITIGNORE_LINES
         .iter()
         .copied()
@@ -184,7 +199,14 @@ pub(crate) fn gitignore_gap(repo: &Path) -> Option<String> {
     let (kept, local): (Vec<&str>, Vec<&str>) = missing_gitignore_lines(repo)
         .into_iter()
         .map(|(_, line)| line)
-        .partition(|line| *line == paths::WORK_EVENTS_KEPT);
+        .partition(|line| {
+            [
+                paths::WORK_EVENTS_KEPT,
+                paths::ITEM_EVENTS_KEPT,
+                paths::DIRECTIVE_EVENTS_KEPT,
+            ]
+            .contains(line)
+        });
     let mut gaps = Vec::new();
     if !local.is_empty() {
         gaps.push(format!(
@@ -193,7 +215,10 @@ pub(crate) fn gitignore_gap(repo: &Path) -> Option<String> {
         ));
     }
     if !kept.is_empty() {
-        gaps.push(format!("{}, so git ignores the works", kept.join(", ")));
+        gaps.push(format!(
+            "{}, so git ignores the works or the lines about items or directives",
+            kept.join(", ")
+        ));
     }
     (!gaps.is_empty()).then(|| {
         format!(
@@ -293,9 +318,11 @@ pub(crate) const AGENTS_END: &str = "<!-- canon:end -->";
 
 /// The canon block, markers included, no trailing newline (0.14 D2):
 /// harness-neutral, short, and pointing at `canon status` and the skill
-/// for everything else.
+/// for everything else. It is written as Markdown formatters leave it
+/// (Prettier, oxfmt), so their check passes on the file `init` wrote.
 pub const AGENTS_BLOCK: &str = "\
 <!-- canon:begin -->
+
 ## Canon
 
 Features in this repo are managed with canon. Start with `canon status`,

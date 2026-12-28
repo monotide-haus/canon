@@ -1086,6 +1086,7 @@ mod tests {
                 sha: Sha::parse("a".repeat(40)).unwrap(),
                 code_tree: "t".repeat(40),
                 worktree_dirty: false,
+                named: false,
             },
         )
     }

@@ -460,7 +460,11 @@ fn read_digests<'a>(
 }
 
 /// Every `.feature` file under `root` at `pin`.
-fn list_feature_files(repo: &Path, pin: &str, root: &str) -> Result<Listing, HistoryError> {
+pub(crate) fn list_feature_files(
+    repo: &Path,
+    pin: &str,
+    root: &str,
+) -> Result<Listing, HistoryError> {
     let listed = GitCall::new(repo)
         .args(["ls-tree", "-r", "-z", pin, "--", root])
         .no_lazy_fetch()

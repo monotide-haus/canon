@@ -1,4 +1,4 @@
-//! `canon-0-38-finding-closer`, scenarios `finding.closer.01-12`: a finding is closed `rejected` or `deferred` only by a reviewer, the closing
+//! `canon-0-38-finding-closer`, scenarios `finding.closer.01-10`: a finding is closed `rejected` or `deferred` only by a reviewer, the closing
 //! record carries the role the call declared (none when it declared none), and `canon finding list` names who closed each closed finding.
 //! Against the built `canon` binary. Tests are named by scenario id (`finding_closer_03_…` proves `finding.closer.03`).
 
@@ -428,25 +428,23 @@ fn finding_closer_06_a_reviewer_closing_rejected_without_a_reason_is_refused() {
     assert_eq!(listed(dir.path(), &["--open"]).len(), 1);
 }
 
-/// finding.closer.07
+/// finding.closer.07: `rejected` and `deferred` need the role since 0.68 (`finding.closer.11`, `tests/seen_fixes.rs`).
 #[test]
-fn finding_closer_07_a_call_with_no_role_closes_and_the_record_carries_no_role() {
+fn finding_closer_07_a_call_with_no_role_closes_fixed_and_the_record_carries_no_role() {
     let dir = repo();
-    for (seq, disposition) in [("1", "fixed"), ("2", "rejected"), ("3", "deferred")] {
-        open_finding(dir.path(), seq);
-        let out = close(dir.path(), None, seq, disposition, &[]);
-        assert!(out.status.success(), "{disposition}: {}", stderr(&out));
-        assert!(canon(dir.path(), None, &["gate", "promote"])
-            .status
-            .success());
-        let closed = latest_of(dir.path(), seq.parse().unwrap());
-        assert_eq!(closed["disposition"], disposition);
-        assert!(
-            closed["actor"].get("role").is_none(),
-            "no role is recorded, reviewer least of all: {closed}"
-        );
-        assert_eq!(closed["actor"]["agent_id"], "closer-1");
-    }
+    open_finding(dir.path(), "1");
+    let out = close(dir.path(), None, "1", "fixed", &[]);
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(canon(dir.path(), None, &["gate", "promote"])
+        .status
+        .success());
+    let closed = latest_of(dir.path(), 1);
+    assert_eq!(closed["disposition"], "fixed");
+    assert!(
+        closed["actor"].get("role").is_none(),
+        "no role is recorded, reviewer least of all: {closed}"
+    );
+    assert_eq!(closed["actor"]["agent_id"], "closer-1");
 }
 
 /// finding.closer.08
@@ -480,9 +478,7 @@ fn finding_closer_09_the_list_names_who_closed_each_closed_finding_and_under_whi
     assert!(close(dir.path(), Some("implementer"), "2", "fixed", &[])
         .status
         .success());
-    assert!(close(dir.path(), None, "3", "deferred", &[])
-        .status
-        .success());
+    assert!(close(dir.path(), None, "3", "fixed", &[]).status.success());
     assert!(canon(dir.path(), None, &["gate", "promote"])
         .status
         .success());

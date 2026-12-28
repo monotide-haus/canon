@@ -445,6 +445,24 @@ fn persons_approval<'a>(
     Some((person, person.brief_digest.as_deref()?))
 }
 
+/// The approval in force of `change` that is a person's own answer, one an agent relayed included, while it holds for the
+/// brief `text` (0.68, #416): a delegated approval would take its place and add nothing.
+pub(crate) fn persons_standing(
+    repo: &Path,
+    states: &[canon_model::ChangeState],
+    change: &ChangeId,
+    text: &str,
+) -> Option<canon_model::ChangeState> {
+    let head = crate::change_state::approved_head(states, change)?;
+    let delegated = delegation_from_record(&head, None).is_some()
+        || head
+            .legacy_line
+            .as_deref()
+            .and_then(crate::delegation::parse_marker)
+            .is_some();
+    (!delegated && approval_in(repo, states, change, text).approved()).then_some(head)
+}
+
 /// Reconstruct [`crate::delegation::ApprovalDelegation`] from an authoritative `ChangeState`
 /// record without depending on the display-only `Approved:` line in `brief.md` (0.58b F4). A record
 /// with a delegation's authority and no plan review rests on the approver's own reading (0.61.3).
@@ -491,6 +509,7 @@ pub(crate) fn delegation_from_record(
         policy_digest,
         requires,
         review_id: head.review_id.as_ref().map(ToString::to_string),
+        edits: head.edits_since_review.clone(),
     })
 }
 
@@ -1141,8 +1160,17 @@ pub fn approve_all_call(blockers: &[&BriefStatus]) -> String {
 /// cannot tell.
 fn first_adopted_at(ctx: &GateContext, subject: &Subject) -> Option<DateTime<Utc>> {
     use serde::Deserialize as _;
+    // an outline says what the archived versions do, and none is then opened (#374)
+    let adopted = ctx
+        .records()
+        .ledger_tier()
+        .outline()
+        .and_then(|outline| (*outline.adopted).as_ref());
     let archived = |kind| {
-        let read = ctx.records().archive(kind).ok().flatten();
+        let read = adopted
+            .is_none()
+            .then(|| ctx.records().archive(kind).ok().flatten())
+            .flatten();
         read.into_iter().flat_map(|read| &read.records)
     };
     let subjects: Vec<Subject> = archived(canon_model::RecordKind::Subject)
@@ -1163,7 +1191,8 @@ fn first_adopted_at(ctx: &GateContext, subject: &Subject) -> Option<DateTime<Utc
         .chain(&changes)
         .filter(|c| c.subject_ids.contains(&subject.subject_id))
         .map(|c| c.envelope.at);
-    by_subject.chain(by_change).min()
+    let told = adopted.and_then(|adopted| adopted.get(subject.subject_id.as_str()));
+    by_subject.chain(by_change).chain(told.copied()).min()
 }
 
 /// The briefs in the 0.30 format among every governing change of the subject the scenario (or task) belongs to, not
@@ -1322,14 +1351,20 @@ impl<'a> Answers<'a> {
                     && r.scenario_id.as_ref() == Some(id)
                     && r.envelope.at < first
             };
+            let told = || {
+                let outline = self.ctx.records().ledger_tier().outline()?;
+                outline.attested_before(project.as_str(), id.as_str(), first)
+            };
             self.ctx
                 .evidence
                 .iter()
                 .chain(&self.ctx.audits)
                 .any(attested_before)
-                || canon_gate::history::archived_evidence_naming(self.ctx, id)
-                    .iter()
-                    .any(attested_before)
+                || told().unwrap_or_else(|| {
+                    canon_gate::history::archived_evidence_naming(self.ctx, id)
+                        .iter()
+                        .any(attested_before)
+                })
         })
     }
 }

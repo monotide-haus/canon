@@ -2254,6 +2254,127 @@ fn a_database_another_run_holds_is_unavailable_and_one_that_is_damaged_is_named(
     shop.ok("bo", &["works", "claim", &id]);
 }
 
+#[test]
+fn an_id_with_the_path_of_its_file_is_taken_like_any_other() {
+    let shop = shop();
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &SETTINGS.replace("\"docs/*.md\"", "\"docs/*.md\", ids: file"),
+    );
+    let item = "design#docs/design.md/login";
+    let rows = shop.list("rows", [item.to_string()]);
+    let with_rows: &[&str] = &["--rows", &rows];
+    let first = shop.opened("ada", &[&[item], with_rows, &PAGE[..]].concat());
+    // the same item as a target, and as a row of the list of another target
+    let same_target: &[&str] = &["works", "open", item];
+    let same_row = [
+        &["works", "open", "design#docs/design.md/payment"],
+        with_rows,
+        &PAGE[..],
+    ]
+    .concat();
+    for args in [same_target, &same_row] {
+        let asked = shop.refused("bo", args, "WORK_ANSWER_REQUIRED");
+        assert!(
+            asked["message"].as_str().unwrap().contains(&first),
+            "{asked}"
+        );
+    }
+    let listed = shop.ok(
+        "ada",
+        &["items", "list", "--below", "design#docs/design.md/shop"],
+    );
+    let login = &listed["items"][0];
+    assert_eq!(
+        (&login["id"], &login["state"]),
+        (&json!(item), &json!("in_work"))
+    );
+    let found = shop.ok("ada", &["works", "list", "--item", item]);
+    assert!(found.to_string().contains(&first), "{found}");
+    // a line about it has a record of its own
+    shop.ok(
+        "ada",
+        &[
+            "items",
+            "defer",
+            "design#docs/design.md/payment",
+            "--until",
+            "2099-01-31",
+            "--reason",
+            "later",
+        ],
+    );
+    let deferred = shop.ok("ada", &["items", "list", "--item-state", "deferred"]);
+    assert_eq!(
+        deferred["items"][0]["id"], "design#docs/design.md/payment",
+        "{deferred}"
+    );
+}
+
+#[test]
+fn works_list_01_a_row_says_when_the_work_moved_and_what_stands() {
+    let shop = shop();
+    let line = json!({
+        "id": "w1", "title": "Refunds", "openedAt": "2026-10-01T10:00:00Z", "forRepositories": [], "lastNumber": 1,
+        "asks": [{"whom": "the owner", "at": "2026-10-03T10:00:00Z"}], "waits": [{"what": "the release"}]
+    });
+    write(shop.repo(), ".home/works.ndjson", &format!("{line}\n"));
+    shop.ok(
+        "importer",
+        &["works-import", "--file", ".home/works.ndjson"],
+    );
+    let row = |work: &str| {
+        let list = shop.ok("ada", &["works", "list"]);
+        let mut rows = list["works"].as_array().unwrap().iter();
+        rows.find(|row| row["id"] == work).unwrap().clone()
+    };
+    let stands = |row: &Value| -> Vec<(Value, Value)> {
+        let waits = row["waits"].as_array().into_iter().flatten();
+        waits
+            .map(|wait| (wait["on"].clone(), wait["at"].clone()))
+            .collect()
+    };
+    // of a work of another tool: the time its file gives the question, and none for a wait, whose time no file says
+    let brought = row("w1");
+    assert_eq!(brought["movedAt"], "2026-10-03T10:00:00Z", "{brought:#}");
+    assert_eq!(
+        stands(&brought),
+        [
+            (json!("the owner"), json!("2026-10-03T10:00:00Z")),
+            (json!("the release"), Value::Null)
+        ]
+    );
+
+    let id = shop.opened("ada", &["design#login"]);
+    let asked = shop.ok(
+        "ada",
+        &["works", "ask", &id, "--whom", "sam", "--note", "which one?"],
+    );
+    let asked = asked["event"].as_str().unwrap();
+    shop.ok("ada", &["works", "wait", &id, "--on", "the build"]);
+    shop.ok(
+        "ada",
+        &["works", "settle", &id, "--event", asked, "--note", "yes"],
+    );
+    // to the second, as answers say a time
+    let second = |at: &Value| format!("{}Z", &at.as_str().unwrap()[..19]);
+    let moved = json!(second(&shop.event(&id, "settle")["at"]));
+    let waiting = row(&id);
+    assert_eq!(waiting["movedAt"], moved, "{waiting:#}");
+    // the settled question is left out
+    let began = json!(second(&shop.event(&id, "wait")["at"]));
+    assert_eq!(stands(&waiting), [(json!("the build"), began.clone())]);
+    let shown = shop.ok("ada", &["works", "get", &id]);
+    assert_eq!(shown["waits"][0]["at"], began, "{shown:#}");
+
+    // a saved draft is no event
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    write(shop.repo(), ".home/draft.md", "## Next\n\nGo on.\n");
+    shop.ok("ada", &["works", "save", &id, "--file", ".home/draft.md"]);
+    assert_eq!(row(&id)["movedAt"], moved);
+}
+
 /// The warning of `works open` that the work has no search record, when the answer has it.
 fn unsearched_warning(answer: &Value) -> Option<String> {
     let warnings = answer["meta"]["warnings"].as_array()?;

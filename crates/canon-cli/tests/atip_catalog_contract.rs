@@ -148,13 +148,27 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         operations.insert("works.describe"),
         "duplicate works.describe"
     );
+    // 0.68 added `items replace`, `items defer` and `items mark` (`canon-0-66-milestones`).
+    for id in ["items.replace", "items.defer", "items.mark"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    // 0.68 added `milestones list` and `milestones get` (`canon-0-66-milestones`).
+    for id in ["milestones.list", "milestones.get"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    collections.insert("milestones");
+    // 0.68 added `directives list`, `directives get` and `directives mark` (`canon-0-67-directives`).
+    for id in ["directives.list", "directives.get", "directives.mark"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    collections.insert("directives");
     // 0.62 added `findings settle` (`canon-0-62-dangling-findings`) and `workflows retire` (`canon-0-62-workflow-retire`).
     for id in ["findings.settle", "workflows.retire"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (134, 24, 5)
+        (142, 26, 5)
     );
     assert_eq!(
         tree["data"]["operations"]
@@ -509,7 +523,7 @@ fn check_declaration(contract: &str, fixture: &str, ci: &str) -> Result<(), &'st
     {
         return Err("fixture");
     }
-    if ci.contains("atip/1") || !ci.contains("ATIP 2.0 CLI L2") || !ci.contains("atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json") {
+    if ci.contains("atip/1") || !ci.contains("ATIP 2.1 CLI L2") || !ci.contains("atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json") {
         return Err("CI");
     }
     Ok(())
@@ -518,31 +532,31 @@ fn check_declaration(contract: &str, fixture: &str, ci: &str) -> Result<(), &'st
 #[test]
 fn atip_claim20_19_the_declaration_fixture_and_ci_agree() {
     use canon_cli::json_out::{CONTRACT, DECLARED_MINOR};
-    assert_eq!(DECLARED_MINOR, "2.0");
+    assert_eq!(DECLARED_MINOR, "2.1");
     assert_eq!(canon_cli::spec::LEVEL, atip::doc::Level::L2);
     assert_eq!(check_declaration(CONTRACT, FIXTURE, CI), Ok(()));
     let checker: Value =
         serde_json::from_str(include_str!("../../../tools/atip-check/package.json")).unwrap();
-    assert_eq!(checker["dependencies"]["@monotide/atip-check"], "0.10.1");
+    assert_eq!(checker["dependencies"]["@monotide/atip-check"], "0.18.0");
     let lock = include_str!("../../../Cargo.lock");
     let atip = lock
         .split("[[package]]")
         .find(|package| package.contains("\nname = \"atip\"\n"))
         .unwrap();
-    assert!(atip.contains("\nversion = \"0.8.0\"\n"));
+    assert!(atip.contains("\nversion = \"0.13.0\"\n"));
     // Every place that names a version names the same two: the manifest, both lockfiles, the CI comment and the README.
-    assert!(include_str!("../../../Cargo.toml").contains("\natip = \"0.8.0\"\n"));
+    assert!(include_str!("../../../Cargo.toml").contains("\natip = \"0.13.0\"\n"));
     let bun_lock = include_str!("../../../tools/atip-check/bun.lock");
     assert!(
-        bun_lock.contains("\"@monotide/atip-check\": \"0.10.1\"")
-            && bun_lock.contains("@monotide/atip-check@0.10.1")
+        bun_lock.contains("\"@monotide/atip-check\": \"0.18.0\"")
+            && bun_lock.contains("@monotide/atip-check@0.18.0")
             && !bun_lock.contains("0.7.0")
     );
-    assert!(CI.contains("@monotide/atip-check 0.10.1") && CI.contains("linked with atip 0.8.0"));
+    assert!(CI.contains("@monotide/atip-check 0.18.0") && CI.contains("linked with atip 0.13.0"));
     let readme = include_str!("../../../README.md");
     assert!(
-        readme.contains("`atip` crate at 0.8.0")
-            && readme.contains("`@monotide/atip-check` 0.10.1")
+        readme.contains("`atip` crate at 0.13.0")
+            && readme.contains("`@monotide/atip-check` 0.18.0")
     );
     assert!(atip.contains("\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"));
 }
@@ -552,7 +566,7 @@ fn atip_claim20_20_a_leftover_atip_one_declaration_is_rejected() {
     assert_eq!(check_declaration("atip/1", FIXTURE, CI), Err("constant"));
     let fixture = FIXTURE.replace("\"from-schema\"", "\"atip/1\"");
     assert_eq!(check_declaration("atip/2", &fixture, CI), Err("fixture"));
-    let ci = CI.replace("ATIP 2.0 CLI L2", "atip/1");
+    let ci = CI.replace("ATIP 2.1 CLI L2", "atip/1");
     assert_eq!(check_declaration("atip/2", FIXTURE, &ci), Err("CI"));
 }
 
@@ -642,6 +656,7 @@ fn atip_claim20_11_registry_declares_outcomes_without_exit_codes() {
             "FORMAT_CHECK_FAILED",
             "GATE_CHECK_FAILED",
             "REPORT_CHECK_FAILED",
+            "ROADMAP_CHECK_FAILED",
             "SELFTEST_FAILED",
             "SKILLS_CHECK_FAILED",
             "WORKFLOW_CHECK_FAILED",

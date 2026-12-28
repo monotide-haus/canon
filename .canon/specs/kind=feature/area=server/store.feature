@@ -320,3 +320,70 @@ Feature: server store
     When it is imported
     Then the import is refused and names the link
     And the server has nothing of the repository
+
+  # canon: {"schema":1,"at":"2026-12-27T02:12:34Z","actor":{"agent_id":"vocab-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-import-vocabulary.F1
+  @server.store.31
+  Scenario: An import takes the vocabulary profile and an export gives it back
+    Given a repository with canon.project.yaml and the vocabulary plugin it activates
+    When it is imported
+    Then the answer counts canon.project.yaml among the files
+    And the server refuses a domain outside the vocabulary
+    And an export gives canon.project.yaml back in the same bytes
+    And a file of a request cannot lie at canon.project.yaml
+
+  # canon: {"schema":1,"at":"2026-12-27T02:12:35Z","actor":{"agent_id":"vocab-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-import-vocabulary.F1
+  @server.store.32
+  Scenario: A vocabulary folder outside .canon is taken, and a plan folder left in the product is named
+    Given a canon.project.yaml whose vocabDir lies outside .canon, and a plan folder that canon.yaml names
+    When the repository is imported
+    Then the plugins of that folder are read on the server
+    And the answer names the plan folder in leftInProduct with its number of files
+
+  # canon: {"schema":1,"at":"2026-12-27T02:12:35Z","actor":{"agent_id":"vocab-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-68-import-vocabulary.F1
+  @server.store.33
+  Scenario: An import refuses a vocabulary folder outside the repository
+    Given a canon.project.yaml whose vocabDir leads outside the repository, or is the repository itself
+    When it is imported
+    Then the import is refused and names vocabDir
+    And the server has nothing of the repository
+
+  # canon: {"schema":1,"at":"2026-12-27T02:12:36Z","actor":{"agent_id":"vocab-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-import-vocabulary.F2
+  @server.store.34
+  Scenario: A repository imported without its profile is put right with texts put
+    Given a repository the server has with its plugin folder and without canon.project.yaml
+    When the file is saved with texts put, expecting none
+    Then the next call refuses a domain outside the vocabulary
+    And texts list names canon.project.yaml
+
+  # canon: {"schema":1,"at":"2026-12-27T02:12:36Z","actor":{"agent_id":"vocab-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-68-import-vocabulary.F2
+  @server.store.35
+  Scenario: A profile that does not pass the check is refused and taken back
+    Given a repository the server has
+    When texts put saves a canon.project.yaml that activates a plugin the records do not have, or names a folder outside the repository
+    Then the save is refused with TEXT_INVALID
+    And the records are as before
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:23Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-move-gaps.F4
+  @server.store.36
+  Scenario: An import keeps a doubled record under another name once and names one that differs
+    Given a product repository with a doubled record under another name, and a wrongly named record that differs
+    When it is imported
+    Then the doubled one is kept once and counted, and the answer names the one that differs

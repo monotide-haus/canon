@@ -68,14 +68,16 @@
 use std::path::{Path, PathBuf};
 
 use canon_gate::freshness::current_pins;
+use canon_gate::review_gate::{fixes_read, FixedBlocker};
 use canon_gate::{GateContext, GateCtx};
 use canon_ingest::contract::{self, Standing};
 use canon_model::ids::JoinKeyError;
 use canon_model::{
-    Actor, ChangeId, Envelope, PinnedSpec, ProjectId, ProvenanceRef, RecordKind, Review,
+    Actor, ChangeId, Envelope, FixSeen, PinnedSpec, ProjectId, ProvenanceRef, RecordKind, Review,
     ReviewArtifact, ReviewId, ReviewOutcome, ReviewPins, RoleId, ScenarioId, SessionId, SpecDigest,
 };
 use canon_policy::SchemaRegistry;
+use canon_store::git::GitCall;
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::Utc;
@@ -194,6 +196,22 @@ impl ReviewAddArgs {
     fn full(&self) -> String {
         format!("canon {}", self.command())
     }
+}
+
+/// Whether the reviewed commit lacks the fix commit of `fixed` (0.68): the reviewer may have read the code from before the fix.
+/// Said, never refused, since a squash merge leaves the fix commit behind.
+fn fix_absent(repo: &Path, review: &Review, fixed: &FixedBlocker<'_>) -> bool {
+    fixed.finding.resolution_sha().is_some_and(|fix| {
+        GitCall::new(repo)
+            .args([
+                "merge-base",
+                "--is-ancestor",
+                fix.as_str(),
+                review.pin.as_str(),
+            ])
+            .run()
+            .is_err_and(|error| error.is_exit())
+    })
 }
 
 /// Collects all non-empty session ids from the latest evidence of `target_scenarios`
@@ -372,20 +390,27 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     if let Err(error) = crate::inventory::require_spec_root(&repo, &args.project_id) {
         return error.emit(&args.full(), args.json);
     }
-    let gate_context = match GateContext::load(
-        GateCtx::from_repo(&repo),
-        &SchemaRegistry::load(),
-        Utc::now(),
-    ) {
-        Ok(mut ctx) => {
-            // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
-            crate::inventory::overlay_stale_index(&mut ctx);
-            ctx
-        }
-        Err(e) => {
-            return crate::read_cause::repo_error(e.to_string()).emit(&args.full(), args.json);
-        }
+    // The records the reviewed scenarios or change turn on; every record when those cannot be told apart (#374).
+    let ctx = GateCtx::from_repo(&repo);
+    let scope = match &args.change {
+        Some(change) => crate::record_scope::Scope::of_subjects(&repo, &ctx.ledger_root, change),
+        None => crate::record_scope::Scope::of_scenarios(&repo, &ctx.ledger_root, &scenario_ids),
     };
+    let records = match &scope {
+        Some(scope) => scope.records.clone(),
+        None => canon_store::snapshot::Snapshot::new(&ctx.ledger_root),
+    };
+    let gate_context =
+        match GateContext::load_over(ctx, records, &SchemaRegistry::load(), Utc::now()) {
+            Ok(mut ctx) => {
+                // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
+                crate::inventory::overlay_stale_index(&mut ctx);
+                ctx
+            }
+            Err(e) => {
+                return crate::read_cause::repo_error(e.to_string()).emit(&args.full(), args.json);
+            }
+        };
     if let Some(error) = args
         .change
         .as_ref()
@@ -585,6 +610,9 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         reviews.push((review, pinned));
     }
     reviews.extend(found.into_iter().filter_map(|(_, scenario)| scenario.copied()).map(|scenario| {
+        if canon_gate::freshness::evidence_of_other_steps(&gate_context, scenario).is_some() {
+            crate::warn_err!("EVIDENCE_STALE", "{cmd}: the newest evidence of {} is older than its text: it is of other steps than the scenario has now, so it is stale until evidence of these steps is recorded", scenario.scenario_id.as_str());
+        }
         let pins = current_pins(&gate_context, scenario);
         let mut review = Review::new(
             Envelope::current(RecordKind::Review, at, actor.clone())
@@ -627,26 +655,68 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         }
     }
 
+    // The fixes each review is the one look at (0.68), decided from what is on record now.
+    let staged = match crate::evidence::staged(&gate_context.ctx.ledger_root) {
+        Ok(staged) => staged,
+        Err(e) => return e.emit(&cmd, args.json),
+    };
+    let mut unseen = Vec::new();
+    for (review, _) in &mut reviews {
+        for fixed in fixes_read(&gate_context, &staged, review) {
+            if fix_absent(&repo, review, &fixed) {
+                let fix = fixed
+                    .finding
+                    .resolution_sha()
+                    .map_or("", |sha| sha.as_str());
+                let named = format!("{} ({fix})", fixed.id());
+                if !unseen.contains(&named) {
+                    unseen.push(named);
+                }
+            }
+            if let Some(first) = &fixed.finding.first_fixed {
+                review.fixes_seen.push(FixSeen {
+                    finding: fixed.id(),
+                    first_fixed: first.at,
+                });
+            }
+        }
+    }
+
     // A review that repeats its scenario's latest one by this reviewer is not
     // written again (`crate::retry`); the others are.
     let ledger_root = &gate_context.ctx.ledger_root;
     let repeats: Vec<Option<crate::retry::Existing>> = reviews
         .iter()
         .map(|(review, _)| {
+            // One that is the look at a fix says what no review before it did.
+            if !review.fixes_seen.is_empty() {
+                return None;
+            }
             let body = serde_json::to_value(review).expect("a Review always serializes");
-            crate::retry::repeats_latest(
-                ledger_root,
-                None,
-                RecordKind::Review,
-                &body,
-                |stored| {
-                    ["project_id", "scenario_id", "change_id", "reviewer"]
-                        .iter()
-                        .all(|key| stored.get(key) == body.get(key))
-                        && same_review_kind(stored, &body)
-                },
-                None,
-            )
+            let same = |stored: &serde_json::Value| {
+                ["project_id", "scenario_id", "change_id", "reviewer"]
+                    .iter()
+                    .all(|key| stored.get(key) == body.get(key))
+                    && same_review_kind(stored, &body)
+            };
+            match scope.as_ref().and_then(|scope| scope.reviews.as_deref()) {
+                Some(files) => crate::retry::repeats_latest_in(
+                    files,
+                    ledger_root,
+                    None,
+                    RecordKind::Review,
+                    &body,
+                    same,
+                ),
+                None => crate::retry::repeats_latest(
+                    ledger_root,
+                    None,
+                    RecordKind::Review,
+                    &body,
+                    same,
+                    None,
+                ),
+            }
         })
         .collect();
     // The id a skipped review keeps is the stored review's (module doc).
@@ -727,6 +797,14 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         }
     };
     tolerance.say(&cmd);
+    if !unseen.is_empty() {
+        crate::warn_err!(
+            "REVIEW_FIX_ABSENT",
+            "{cmd}: the reviewed commit {} does not contain the fix of {}: the review is recorded and counts as the look at it; when the fix was not in what was read, review the commit that has it",
+            commit.sha.as_str(),
+            unseen.join(", ")
+        );
+    }
     for (_, pinned) in &reviews {
         crate::say!(args.json, "{pinned}");
     }
@@ -777,7 +855,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             }),
     );
     let scope = match &args.change {
-        Some(change) => crate::next::Scope::Change(change.as_str().to_string()),
+        Some(change) => crate::next::Scope::ChangeAlone(change.as_str().to_string()),
         None => crate::next::Scope::Scenarios(
             scenario_ids
                 .iter()
@@ -1011,11 +1089,14 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         return error.emit(COMMAND, args.json);
     }
     let mut tolerance = Tolerance::of(&repo);
-    let checked = match crate::brief_check::check_for(&repo, Some(&args.change), &mut tolerance) {
-        Ok(checked) => checked,
-        Err(error) => return error.emit(COMMAND, args.json),
-    };
-    let states = crate::change_state::local_states(&repo);
+    // judged on the records the change turns on (#374)
+    let (checked, scope_of_change) =
+        match crate::brief_check::check_change_for(&repo, &args.change, &mut tolerance) {
+            Ok(checked) => checked,
+            Err(error) => return error.emit(COMMAND, args.json),
+        };
+    let records = &scope_of_change.records;
+    let states = crate::change_state::states_in(records);
     if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
         return error.emit(COMMAND, args.json);
     }
@@ -1077,8 +1158,9 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Ok(sha) => sha,
         Err(error) => return error.emit(COMMAND, args.json),
     };
-    let tag = match crate::workflow::commands::check_tag(
+    let tag = match crate::workflow::commands::check_tag_over(
         &repo,
+        records,
         args.workflow.as_deref(),
         args.step.as_deref(),
         std::slice::from_ref(&checked.change),
@@ -1103,7 +1185,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         &args.actor_id,
         "REVIEW_ARGUMENT_INVALID",
         |cap| {
-            crate::round_cap::RoundState::read(&gate_ctx.ledger_root, &checked.change, cap, false)
+            let ledger_root = &gate_ctx.ledger_root;
+            crate::round_cap::RoundState::read(ledger_root, records, &checked.change, cap, false)
         },
     ) {
         Ok(escalation) => escalation,
@@ -1139,9 +1222,12 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let asked = crate::brief_words::with_answers(&unix, &parsed, &words);
     let answers = Some(crate::brief_words::answers(&parsed))
         .filter(|answers| approving && !answers.is_empty());
+    let risk_lines = (approving && crate::delegation::reviews_may_hold(&repo))
+        .then(|| crate::brief_words::recorded_lines(&unix, &words, &read.required));
     review.brief_read = Some(canon_model::files::brief::BriefRead {
         pins,
         answers,
+        risk_lines,
         ..read
     });
     review.reviewer_provider.clone_from(&args.reviewer_provider);
@@ -1153,20 +1239,20 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
 
     let ledger_root = &gate_ctx.ledger_root;
     let body = serde_json::to_value(&review).expect("a Review always serializes");
-    let repeat = crate::retry::repeats_latest(
-        ledger_root,
-        None,
-        RecordKind::Review,
-        &body,
-        |stored| {
-            ["project_id", "scenario_id", "change_id", "reviewer"]
-                .iter()
-                .all(|key| stored.get(key) == body.get(key))
-                && same_review_kind(stored, &body)
-        },
-        None,
-    );
-    let scope = crate::next::Scope::Change(checked.change.as_str().to_string());
+    let same_subject = |stored: &serde_json::Value| {
+        ["project_id", "scenario_id", "change_id", "reviewer"]
+            .iter()
+            .all(|key| stored.get(key) == body.get(key))
+            && same_review_kind(stored, &body)
+    };
+    let kind = RecordKind::Review;
+    let repeat = match &scope_of_change.reviews {
+        Some(files) => {
+            crate::retry::repeats_latest_in(files, ledger_root, None, kind, &body, same_subject)
+        }
+        None => crate::retry::repeats_latest(ledger_root, None, kind, &body, same_subject, None),
+    };
+    let scope = crate::next::Scope::ChangeAlone(checked.change.as_str().to_string());
     let title = crate::brief_approve::brief_title(&text);
     let report = |entry: ReviewEntry, review_id: Option<String>| ReviewBriefReport {
         report: ReviewReport {
@@ -1230,7 +1316,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     let state = match cap {
         // No finding promote follows a plan review, so a staged finding that does not read refuses it.
         Some(cap) => {
-            match crate::round_cap::RoundState::read(ledger_root, ask.change, cap, false) {
+            match crate::round_cap::RoundState::read(ledger_root, records, ask.change, cap, false) {
                 Ok(state) => Some(state),
                 Err(error) => return error.emit(COMMAND, args.json),
             }
@@ -1600,9 +1686,9 @@ mod tests {
     }
 
     /// review.add.20 (0.15 D1, 0.23 D5): the pins are computed from the
-    /// corpus: the scenario's digest, and an empty list of checks when it
-    /// has no evidence, then the latest evidence's verdict (and the identity
-    /// of its checks) once it does.
+    /// corpus: the scenario's own digest, and an empty list of checks when it
+    /// has no evidence, then per role the latest evidence's verdict and the
+    /// identity of its checks once it does.
     #[test]
     fn pins_the_scenario_digest_and_what_its_latest_evidence_says() {
         let dir = repo_with_scenario();
@@ -1612,6 +1698,11 @@ mod tests {
             .clone()
             .expect("review add always pins");
         assert_eq!(pins.scenario_digest, indexed_digest(&dir));
+        assert_eq!(
+            pins.scenario_digest_scope,
+            PinnedSpec::Scenario,
+            "the record's own digest, not the file's"
+        );
         assert_eq!(
             pins.checks,
             Some(Vec::new()),
@@ -1623,21 +1714,43 @@ mod tests {
         );
 
         let a = args();
-        let envelope = Envelope::new(
-            1,
-            RecordKind::Evidence,
-            Utc::now(),
-            Actor::new("impl", RoleId::parse("implementer").unwrap()),
-        );
-        let record = EvidenceRecord::new(
-            envelope,
-            None,
-            Some(a.scenario_ids[0].clone()),
-            None,
+        let attest = |role: &str, seconds: i64, verdict: EvidenceVerdict, cases: &[&str]| {
+            let envelope = Envelope::new(
+                1,
+                RecordKind::Evidence,
+                Utc::now() + chrono::Duration::seconds(seconds),
+                Actor::new(role, RoleId::parse(role).unwrap()),
+            );
+            let mut record = EvidenceRecord::new(
+                envelope,
+                None,
+                Some(a.scenario_ids[0].clone()),
+                None,
+                verdict,
+            )
+            .with_project_id(a.project_id.clone());
+            record.attachments = cases
+                .iter()
+                .map(|case| canon_model::EvidenceAttachment {
+                    path: "reports/junit.xml".into(),
+                    sha256: "a".repeat(64),
+                    format: Some(canon_model::ReportFormat::Junit),
+                    case: Some((*case).to_string()),
+                    outcome: Some(canon_model::ReportOutcome::Passed),
+                    test_file: None,
+                    test_symbol: None,
+                })
+                .collect();
+            ledger(&dir).write(&record).unwrap();
+        };
+        attest("implementer", -60, EvidenceVerdict::Divergent, &["before"]);
+        attest(
+            "implementer",
+            0,
             EvidenceVerdict::Faithful,
-        )
-        .with_project_id(a.project_id.clone());
-        ledger(&dir).write(&record).unwrap();
+            &["opens", "closes"],
+        );
+        attest("reviewer", 0, EvidenceVerdict::Divergent, &["looked"]);
         assert_eq!(
             run_add(
                 dir.path(),
@@ -1652,12 +1765,26 @@ mod tests {
             .into_iter()
             .find(|r| r.reviewer == "reviewer-2")
             .unwrap();
-        let checks = second.pins.unwrap().checks.unwrap();
-        assert_eq!(checks.len(), 1);
+        let pins = second.pins.unwrap();
+        let check = |role: &str, verdict, cases: &[&str]| {
+            canon_model::CheckPin::for_verification(
+                Some(role.to_string()),
+                verdict,
+                cases.iter().map(|case| format!("junit:{case}")).collect(),
+            )
+        };
         assert_eq!(
-            (checks[0].role.as_deref(), checks[0].verification),
-            (Some("implementer"), Some(EvidenceVerdict::Faithful))
+            pins.checks,
+            Some(vec![
+                check(
+                    "implementer",
+                    EvidenceVerdict::Faithful,
+                    &["closes", "opens"]
+                ),
+                check("reviewer", EvidenceVerdict::Divergent, &["looked"]),
+            ])
         );
+        assert!(pins.evidence.is_empty(), "no record id is pinned");
     }
 
     /// review.add.26 (0.15 D4): the outcome and reviewer runtime land on the record.

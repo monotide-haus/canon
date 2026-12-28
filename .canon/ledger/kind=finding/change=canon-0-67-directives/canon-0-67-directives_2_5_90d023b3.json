@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:46.992969659Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:7ccee94382bb1d179f1154c6c26b55c2cfedeec9d3799ab175cc7e57f5572e6f",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "  | 열리거나 미룬 것이 없고, 담은 뒤에 지어진 것이 하나 이상 | `done` |",
+    "prefix": "--|\n  | 하나라도 짓는 중 | `in_work` |\n",
+    "suffix": "\n  | 모두 버려짐 | `open`. 대신하는 항목이 있"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:87",
+  "introduced_by": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJJXG4NQMXMNSM5VJZP968",
+  "reviewed_sha": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "reviewer": "plan-reviewer-067",
+  "round": 2,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "87: When an item counts as built after the line is not said for each ground. Evidence is recorded again after every change of the code, and a survey can list an old item as done; read by the time of the record, both would make an item of November built after a line of December, though nobody built. Fix: the time is that of the end of the work that delivered, or of the shipping of the change of a scenario; evidence that was recorded again and a row of a survey are shown and are no later building.",
+  "worktree_dirty": false
+}

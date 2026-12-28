@@ -289,6 +289,63 @@ fn init_appends_the_block_to_an_existing_agents_md_without_touching_its_text() {
     assert!(agents.ends_with("<!-- canon:end -->\n"), "{agents}");
 }
 
+/// The block an earlier canon wrote: no blank line after the opening marker, which every Markdown formatter puts back.
+fn old_block(block: &str) -> String {
+    block.replacen("<!-- canon:begin -->\n\n", "<!-- canon:begin -->\n", 1)
+}
+
+/// Prettier 3.10.3 and oxfmt 0.84.0, with their defaults, leave the block as `init` writes it: the one line they add to the
+/// block of an earlier canon is the blank line after the opening marker.
+#[test]
+fn authoring_init_105_the_block_init_writes_is_as_markdown_formatters_leave_it() {
+    let pointer = "remote:\n  url: https://canon.example.test\n  repository: acme/app\n";
+    for settings in [None, Some(pointer)] {
+        let dir = tempfile::tempdir().unwrap();
+        if let Some(settings) = settings {
+            write(dir.path(), "canon.yaml", settings);
+        }
+        let init = || {
+            let out = run_canon(&["init", "--repo", ".", "--no-harness"], dir.path());
+            assert!(out.status.success(), "{}", stderr(&out));
+            std::fs::read_to_string(dir.path().join("AGENTS.md")).unwrap()
+        };
+        let written = init();
+        assert_eq!(
+            written.contains(canon_cli::guide::on_a_server()),
+            settings.is_some(),
+            "{written}"
+        );
+        assert!(
+            written.starts_with("<!-- canon:begin -->\n\n## Canon\n"),
+            "{written}"
+        );
+        assert_eq!(init(), written);
+
+        let old = old_block(&written);
+        assert_ne!(old, written);
+        write(dir.path(), "AGENTS.md", &old);
+        assert_eq!(init(), written, "an old block is written again");
+        // what a formatter made of the old block is the block of today: nothing is written over it
+        assert_eq!(init(), written);
+    }
+}
+
+#[test]
+fn authoring_init_106_rewriting_an_old_block_leaves_every_byte_outside_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let before = "# Rules\n\n*  kept   as it is\n\n";
+    let after = "\n## After\ntrailing  spaces  \n\n\n";
+    let block = canon_cli::init::AGENTS_BLOCK;
+    let existing = format!("{before}{}{after}", old_block(block));
+    write(dir.path(), "AGENTS.md", &existing);
+    let out = run_canon(&["init", "--repo", ".", "--no-harness"], dir.path());
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("AGENTS.md")).unwrap(),
+        format!("{before}{block}{after}")
+    );
+}
+
 #[test]
 fn init_refuses_an_agents_md_with_an_unclosed_canon_block_and_writes_nothing() {
     let dir = tempfile::tempdir().unwrap();
@@ -1537,6 +1594,41 @@ fn change_drop_23_a_gitignore_without_the_reinclude_ignores_the_records_and_init
 const WORK_RECORD: &str =
     ".canon/ledger/kind=work_event/work=w1/w1_01m9zzn98kg7c8rr2wp9j5vpk8_0123abcd.json";
 const WORK_LINE: &str = "!.canon/ledger/kind=work_event/";
+const ITEM_RECORD: &str =
+    ".canon/ledger/kind=item_event/design_login_01m9zzn98kg7c8rr2wp9j5vpk9_0123abcd.json";
+const ITEM_LINE: &str = "!.canon/ledger/kind=item_event/";
+const DIRECTIVE_RECORD: &str =
+    ".canon/ledger/kind=directive_event/41_settled_01m9zzn98kg7c8rr2wp9j5vpka_0123abcd.json";
+const DIRECTIVE_LINE: &str = "!.canon/ledger/kind=directive_event/";
+
+/// Proves the scenario `directives.mark.09`.
+#[test]
+fn directives_mark_09_only_a_repository_with_a_line_about_a_directive_is_told_to_keep_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = dir.path();
+    git(repo, &["init", "-q"]);
+    let init = ["init", "--repo", ".", "--no-policy"];
+    assert!(run_canon(&init, repo).status.success());
+    let kept = format!(".canon/ledger/*\n{WORK_LINE}\n{ITEM_LINE}\n");
+    let mut text = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+    text.push_str(&kept);
+    write(repo, ".gitignore", &text);
+    let check = || {
+        let checked = stdout(&run_canon(&["init-check", "--repo", "."], repo));
+        let mut lines = checked.lines();
+        let said = lines.find(|line| line.contains("gitignore"));
+        said.unwrap_or_default().to_string()
+    };
+    assert!(!check().contains(DIRECTIVE_LINE), "{}", check());
+    assert!(run_canon(&init, repo).status.success());
+    let read = || std::fs::read_to_string(repo.join(".gitignore")).unwrap();
+    assert_eq!(read(), text, "nothing is added");
+
+    write(repo, DIRECTIVE_RECORD, "{}");
+    assert!(check().contains(DIRECTIVE_LINE), "{}", check());
+    assert!(run_canon(&init, repo).status.success());
+    assert!(!ignored(repo, DIRECTIVE_RECORD), "{}", read());
+}
 
 /// A `.gitignore` that names the kinds it keeps gets the kind of the works, by `canon init` and by `canon migrate`; this
 /// repository's own has it.
@@ -1558,7 +1650,9 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
             .find(|line| line.starts_with("[WARN] gitignore"))
             .unwrap_or_else(|| panic!("{checked}"));
         assert!(
-            warned.contains(&format!("{WORK_LINE}, so git ignores the works")),
+            warned.contains(&format!(
+                "{WORK_LINE}, {ITEM_LINE}, so git ignores the works"
+            )),
             "{warned}"
         );
         if command == "init" {
@@ -1574,7 +1668,9 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
         let text = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
         assert!(text.starts_with(old), "{text}");
         assert_eq!(text.lines().filter(|line| *line == WORK_LINE).count(), 1);
+        assert_eq!(text.lines().filter(|line| *line == ITEM_LINE).count(), 1);
         assert!(!ignored(repo, WORK_RECORD), "{command}: {text}");
+        assert!(!ignored(repo, ITEM_RECORD), "{command}: {text}");
     }
 
     let own =
@@ -1583,4 +1679,6 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
     git(dir.path(), &["init", "-q"]);
     write(dir.path(), ".gitignore", &own.unwrap());
     assert!(!ignored(dir.path(), WORK_RECORD));
+    assert!(!ignored(dir.path(), ITEM_RECORD));
+    assert!(!ignored(dir.path(), DIRECTIVE_RECORD));
 }

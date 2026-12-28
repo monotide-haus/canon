@@ -389,6 +389,16 @@
         "paths"
       ]
     },
+    "HeadingIds": {
+      "description": "`items.sources[].ids`.",
+      "oneOf": [
+        {
+          "description": "The name has to be unique in its file, and the item is `<id>#<path>/<name>`.",
+          "type": "string",
+          "const": "file"
+        }
+      ]
+    },
     "ImportRefs": {
       "description": "`briefs.require_refs.imports`.",
       "type": "object",
@@ -403,9 +413,16 @@
       "additionalProperties": false
     },
     "ItemSource": {
-      "description": "One `items.sources` entry: `headings` or `json`, never both. The other keys belong to `json`.",
+      "description": "One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.\nA canon older than 0.68 refuses a `canon.yaml` with `built_by`, `scenarios` or `open_while`.",
       "type": "object",
       "properties": {
+        "built_by": {
+          "description": "`scenarios`, the one value: an entry is built by the evidence of the scenarios below it, and by nothing else.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "headings": {
           "description": "A glob of Markdown files, relative to the repository: a `#` heading that ends in one `{#name}` is an item.",
           "type": [
@@ -419,6 +436,17 @@
           "maxLength": 60,
           "minLength": 1,
           "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "ids": {
+          "description": "Where the name of a heading has to be unique; absent: in the whole source, and the item is `<id>#<name>`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HeadingIds"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "item": {
           "description": "The member with an entry's id (default `id`).",
@@ -435,14 +463,39 @@
           ]
         },
         "list": {
-          "description": "The JSON pointer of the list (`/screens`); absent: the document is the list.",
+          "description": "The JSON pointer of the list (`/screens`); absent: the document is the list. One part of it may be `*`\n(`/screens/*/states`): the list inside every row of the list before the `*`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "open_while": {
+          "description": "The member of an entry that says what is still missing: while it holds something, the entry is not built.",
           "type": [
             "string",
             "null"
           ]
         },
         "parent": {
-          "description": "The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`.",
+          "description": "The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`. Not\nwith a `*` in `list`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retired": {
+          "description": "The members that hold retired ids, on a row of the list before the `*` or at the top of the file: a list of ids, a\nlist of entries with the member `item` names, or an object by id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemberNames"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scenarios": {
+          "description": "The member of an entry that lists the ids of its scenarios.",
           "type": [
             "string",
             "null"
@@ -507,6 +560,20 @@
         }
       },
       "additionalProperties": false
+    },
+    "MemberNames": {
+      "description": "One name of a member, or a list of names.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
     },
     "ModuleRefs": {
       "description": "`briefs.require_refs.modules`.",
@@ -720,7 +787,7 @@
           "default": "spec/roadmap.json"
         },
         "require_present": {
-          "description": "When `true`, missing roadmap or configured status files fail closed; when `false`, missing files report `missing` unless `--strict`.",
+          "description": "When `true`, missing roadmap or configured status files fail closed. When `false`, `gate check` passes over a missing file, and `roadmap check` fails on a missing roadmap file but not on a missing status file, unless `--strict`.",
           "type": "boolean",
           "default": false
         },
@@ -745,9 +812,28 @@
           "items": {
             "type": "string"
           }
+        },
+        "works": {
+          "description": "`require`: `works open` on items of this repository asks which milestone of the roadmap the work belongs to, and takes a\nreason with `--off-roadmap` when none applies (0.68). Absent: nothing is asked.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoadmapWorks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "additionalProperties": false
+    },
+    "RoadmapWorks": {
+      "description": "`roadmap.works`.",
+      "type": "string",
+      "enum": [
+        "require"
+      ]
     },
     "SkillsSection": {
       "description": "`skills:`, strict once present (0.17 D5).",

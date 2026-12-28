@@ -48,11 +48,11 @@ Feature: remote ci-jwt
   @case:happy
   @flow:canon-0-62-ci-peltide-exchange.F2
   @remote.ci-jwt.05
-  Scenario: An ES256 or RS256 token pushes a records branch of the named repository only
-    Given two records repositories and a caller with its own signed token
-    When it exchanges the token for one of them, naming the organization in another letter case
-    Then it gets the CI account with an expiry, pushes a branch there and cannot push to the other
-    And the same signed token reads both of the organization's repositories
+  Scenario: A CI identity token signed ES256 or RS256 is taken, for the repository it names only
+    Given CI identity tokens of the issuer the server trusts, signed ES256 or RS256
+    When they are verified and one of them calls the repository it names and then another repository
+    Then each signature is taken and a token whose claims were changed is not
+    And the call to the named repository is answered and the other is refused with OWNER_DENIED
 
   # canon: {"schema":1,"at":"2026-12-23T04:25:42Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:remote-mode
@@ -89,22 +89,23 @@ Feature: remote ci-jwt
   @case:happy
   @flow:canon-0-62-ci-peltide-exchange.F2
   @remote.ci-jwt.09
-  Scenario: The log line of an exchange names the caller and holds no token
-    Given a successful exchange
+  Scenario: The log line of a CI job's call names the job and holds no token
+    Given one call with a CI identity token the server takes and one with a token it refuses
     When the server log is read
-    Then its line names the issuer, subject, organization, repository, account and result
-    And the log holds neither the issued token nor the signature of the signed token
+    Then the taken call's line names the caller, the repository, the operation and the status
+    And the refused call's line names no caller
+    And no line of the log holds a part of either token
 
   # canon: {"schema":1,"at":"2026-12-23T04:25:44Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:remote-mode
   @case:failure
   @flow:canon-0-62-ci-peltide-exchange.F3
   @remote.ci-jwt.10
-  Scenario: Every unacceptable token answers its code and makes no token
-    Given expired, wrong-audience, unknown-issuer, disallowed-algorithm, unknown-key, wrongly signed, not-yet-valid and incomplete tokens, and tokens with no usable organization claim
-    When each is exchanged
-    Then each answers 401 AUTHENTICATION_REQUIRED, EXPIRED for the expired one and INVALID for the rest, without echoing its claims
-    And Forgejo holds no new token
+  Scenario: A CI identity token that is not valid yet or lacks a claim answers its code
+    Given tokens valid only from more than a minute ahead, or without the repository, audience or issuer claim
+    When each calls the server
+    Then each answers 401 AUTHENTICATION_REQUIRED with the reason INVALID
+    And a token valid from within that minute is taken
 
   # canon: {"schema":1,"at":"2026-12-23T04:25:44Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:remote-mode

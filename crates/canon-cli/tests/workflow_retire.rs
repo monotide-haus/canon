@@ -551,6 +551,51 @@ fn workflow_retire_06_the_briefs_tag_holds_the_version_until_a_new_approval_chan
     assert_eq!(open_steps(r, "a", NEW), ["design", "build", "release"]);
 }
 
+/// A delegate is told that the tag a person's approval did not read waits for that person.
+#[test]
+fn a_delegated_approval_over_a_persons_names_the_workflow_changed_since() {
+    let dir = repo();
+    let r = dir.path();
+    set_brief(r, "a", "---\nworkflow: delivery@1.3.0\nstep: plan\n---\n");
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--approver",
+            "Ana",
+            "--note",
+            "ok",
+        ],
+    );
+    set_brief(r, "a", "---\nworkflow: delivery@1.4.0\nstep: design\n---\n");
+    let policy = r.join(".canon/policy.yaml");
+    let delegating = format!(
+        "{}\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n",
+        std::fs::read_to_string(&policy).unwrap_or_default()
+    );
+    std::fs::write(&policy, delegating).unwrap();
+    let refusal = message(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "a",
+            "--as",
+            "orchestrator",
+            "--actor",
+            "orch-1",
+            "--session",
+            "orch-session",
+            "--delegated",
+        ],
+    );
+    for tag in ["`Ana`", "`delivery@1.3.0`", "`delivery@1.4.0`"] {
+        assert!(refusal.contains(tag), "{tag}: {refusal}");
+    }
+}
+
 /// workflow.retire.07 (F1, failure path): a successor that is unknown, unlocked or changed gives today's refusal.
 #[test]
 fn workflow_retire_07_an_unusable_successor_is_refused_as_today() {
@@ -636,7 +681,7 @@ fn workflow_retire_10_a_stale_digest_records_nothing() {
     done(r, "a", OLD, "build");
     assert_eq!(
         refused(r, &commit_args(&["a"], &plan, &BY_ANA)),
-        conflict("PLAN_STALE")
+        ("PLAN_STALE".into(), String::new())
     );
 }
 

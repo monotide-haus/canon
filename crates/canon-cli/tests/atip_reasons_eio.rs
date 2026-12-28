@@ -734,19 +734,14 @@ fn atip_reasons_12_every_reader_of_the_plan_corpus_answers_by_the_cause_of_an_un
         );
         fs::remove_dir(&canon_yaml).unwrap();
         fs::write(&canon_yaml, &original).unwrap();
-        // A read the system refuses (`evidence add` and `evidence approval-payload` take the code tree of the repository first, which git cannot take
-        // with an unreadable file: `COMMIT_REQUIRED`, before the plan corpus is read).
-        if leaf[0] != "evidence" {
-            fs::set_permissions(&canon_yaml, fs::Permissions::from_mode(0o000)).unwrap();
-            let refused = run(d, None, &[], command);
-            fs::set_permissions(&canon_yaml, fs::Permissions::from_mode(0o644)).unwrap();
-            if fs::read(&canon_yaml).is_ok()
-                && fs::File::open(&canon_yaml).is_ok()
-                && refused.status.code() == Some(2)
-            {
-                // The test runs as a user the mode binds (root is not bound by it, and reads the file).
-                refusal(&refused, "CONFIG_DENIED", None, leaf);
-            }
+        // A read the system refuses. A user the mode does not bind (root) reads the file, and there is nothing to refuse.
+        fs::set_permissions(&canon_yaml, fs::Permissions::from_mode(0o000)).unwrap();
+        let refused = fs::File::open(&canon_yaml)
+            .is_err()
+            .then(|| run(d, None, &[], command));
+        fs::set_permissions(&canon_yaml, fs::Permissions::from_mode(0o644)).unwrap();
+        if let Some(refused) = refused {
+            refusal(&refused, "CONFIG_DENIED", None, leaf);
         }
         // An EIO: the same refusal for all five, retryable.
         unavailable(
@@ -929,6 +924,24 @@ fn atip_reasons_12_a_detached_signature_the_system_fails_to_read_is_strategy_sig
     );
 }
 
+/// atip.reasons.12: `ROADMAP_UNAVAILABLE`: the roadmap whose milestone picks the works of a list. A list that names none answers.
+#[test]
+fn atip_reasons_12_a_roadmap_the_system_fails_to_read_is_roadmap_unavailable() {
+    let dir = repo();
+    let d = dir.path();
+    fs::create_dir_all(d.join("spec")).unwrap();
+    let roadmap = r#"{"schemaVersion":2,"milestones":[{"id":"first","title":"First","order":1,"links":{"release":{"tagPrefix":"v","version":"1.0.0"}}}]}"#;
+    fs::write(d.join("spec/roadmap.json"), roadmap).unwrap();
+    let seam = Some("*/spec/roadmap.json");
+    let list = ["works", "list", "--milestone", "first"];
+    let answer = ok(d, &list);
+    assert_eq!(answer["data"]["works"], serde_json::json!([]), "{answer}");
+    let out = run(d, seam, &[], &list);
+    unavailable(&out, "ROADMAP_UNAVAILABLE", &["works", "list"]);
+    let all = run(d, seam, &[], &["works", "list"]);
+    assert!(all.status.success(), "{}", body(&all));
+}
+
 /// atip.reasons.12: every `_UNAVAILABLE` code of the registry is driven above, or is no read: a lock, a port or a warning of a snapshot. A code
 /// of the registry that is neither is a call site with no proof.
 #[test]
@@ -949,6 +962,7 @@ fn atip_reasons_12_every_unavailable_code_is_driven_by_a_test_here_or_is_no_read
         "REPO_UNAVAILABLE",
         "RETENTION_STORE_UNAVAILABLE",
         "REVIEW_ARTIFACT_UNAVAILABLE",
+        "ROADMAP_UNAVAILABLE",
         "SPEC_ROOT_UNAVAILABLE",
         "STRATEGY_SIGNATURE_UNAVAILABLE",
     ];

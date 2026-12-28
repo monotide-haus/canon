@@ -162,6 +162,8 @@ pub enum Scope {
     Subject(String),
     /// A change: the subjects joined to it.
     Change(String),
+    /// [`Self::Change`], with the steps worked out from the records of those subjects alone (#374).
+    ChangeAlone(String),
     /// Scenario ids: their owning subjects.
     Scenarios(Vec<String>),
 }
@@ -177,7 +179,9 @@ impl Scope {
         match self {
             Self::Repo => None,
             Self::Subject(id) => Some(vec![id.clone()]),
-            Self::Change(id) => Some(change_subjects.get(id).cloned().unwrap_or_default()),
+            Self::Change(id) | Self::ChangeAlone(id) => {
+                Some(change_subjects.get(id).cloned().unwrap_or_default())
+            }
             Self::Scenarios(ids) => {
                 let mut owners: Vec<String> = ids
                     .iter()

@@ -136,13 +136,13 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
     )
     .reason("POLICY")
     .hint(atip::Hint::text(
-        format!("drop what the message names from the entry{} (or set `requires: approver-reading`), then approve the policy again", crate::served::within(canon_model::paths::POLICY_FILE)),
+        format!("drop what the message names from the entry{} (or, for another act than `brief-approve`, set `requires: approver-reading`), then approve the policy again", crate::served::within(canon_model::paths::POLICY_FILE)),
     )))
 }
 
 /// Read the policy and its approval under an already-resolved repo root.
 pub fn approval_state(repo: &Path) -> ApprovalState {
-    let Ok(policy) = canon_store::eio::read(repo.join(paths::POLICY_FILE)) else {
+    let Ok(policy) = canon_store::git_tier::read_counted(&repo.join(paths::POLICY_FILE)) else {
         return ApprovalState::NoPolicy;
     };
     let text = match canon_store::eio::read_to_string(repo.join(paths::POLICY_APPROVAL_FILE)) {
@@ -332,7 +332,7 @@ pub(crate) fn unreadable_refusal(detail: &str, command: &str) -> crate::cli_erro
 }
 
 /// What resolves a failed-closed approval, for `command`.
-fn closed_hint(repo: &Path, closed: Closed, command: &str) -> String {
+pub(crate) fn closed_hint(repo: &Path, closed: Closed, command: &str) -> String {
     match (closed, approval_state(repo)) {
         (Closed::Unreadable, ApprovalState::Unreadable { detail }) => {
             unreadable_hint(&detail, command)

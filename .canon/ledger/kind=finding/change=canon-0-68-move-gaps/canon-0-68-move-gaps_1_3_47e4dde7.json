@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T07:11:36.788245903Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-move-gaps",
+  "code_tree": "36cd4fd33e94059e0d2ffe97fe378ee3815bcd89",
+  "digest": "sha256:c1e5c274f073a7590808523ee433b8e4aea4fcd37cd9f25e387e99df1645c673",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 설정에 없는 이름과, git host에 기록이 없다고 확인된 이름은 지금처럼 `REPOSITORY_NOT_FOUND`다.",
+    "prefix": ". 기다리는 명령은 기다리고, 보관하는 호출은 보관한다.\n",
+    "suffix": "\n- git host에 기록이 있는 저장소의 `import"
+  },
+  "file_ref": ".canon/changes/canon-0-68-move-gaps/brief.md:50",
+  "introduced_by": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "kind": "finding",
+  "review_id": "01MAV5DPTH5QZ4MBJYMNAH034J",
+  "reviewed_sha": "431d315be5a9852eb5eced7ce5d45f477b533f35",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "50: Two lost-volume cases still answer REPOSITORY_NOT_FOUND with the hint to import, while newer records may lie in the backup: a repository not named in records.repositories, and a named one whose host repository is empty although it had records. The brief changes neither. Have the hint name canon-server restore too, or say this is left as it is. Nothing is destroyed: docs/remote/backup.md keeps the old backup beside a new import.",
+  "worktree_dirty": false
+}

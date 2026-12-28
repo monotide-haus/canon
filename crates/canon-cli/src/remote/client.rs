@@ -55,6 +55,7 @@ pub(crate) fn answers_anywhere(operation: &str) -> bool {
 /// The codes a call of a canon server is refused with by this side.
 const CODES: &[&str] = &[
     "CONFIG_INVALID",
+    "REMOTE_CALL_DENIED",
     "REMOTE_COPY_CONFLICT",
     "REMOTE_CREDENTIALS_INVALID",
     "REMOTE_FILE_TOO_LARGE",
@@ -332,7 +333,7 @@ pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswe
     }
     let server = Server::new(
         address,
-        super::credentials::token(&address.server)?,
+        super::credentials::Credential::of(&address.server)?,
         call.wait,
     );
     let http = atip::Step::new(call.operation.to_string(), document)

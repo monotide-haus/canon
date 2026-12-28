@@ -32,6 +32,7 @@ use crate::store::{
     at, commit_tree, differing, entries, folder_tree, history, init, inside, is_left_out,
     record_places, records_tip, revision, unavailable, Entry, Note, Store, CANON_YAML,
 };
+use crate::works::Works;
 
 /// The file at the top of an old records repository, and the only layout there is.
 const OLD_LAYOUT_FILE: &str = "canon-layout.json";
@@ -44,6 +45,14 @@ const SERVER_ONLY: [&str; 3] = [
     paths::MIGRATE_GITIGNORE,
     paths::SCENARIO_INDEX_GITIGNORE,
     paths::SCENARIO_ARCHIVE_GITIGNORE,
+];
+
+/// The settings of `canon.yaml` that name a folder whose files are no records, though canon reads or writes it where it
+/// runs: a team's own plans, and what `learn` writes. A server has none of them.
+const STAYS_IN_PRODUCT: [&str; 3] = [
+    "plans.sources[].root",
+    "learn.root",
+    "learn.demotion.strategies_root",
 ];
 
 /// The name the server's own work is recorded under.
@@ -129,9 +138,17 @@ pub fn import(
         let commit = clone(folder, &remote, request.commit)?;
         let settings = text(folder, &format!("{commit}:{CANON_YAML}"))?
             .ok_or_else(|| invalid("commit", format!("{commit} has no canon.yaml")))?;
+        let profile = format!("{commit}:{}", paths::PROJECT_FILE);
+        // the files of a folder of that name would be imported, and no write could read the profile after
+        let kind = Git::new(folder, ["cat-file", "-t", &profile]).answer()?;
+        if kind.as_deref() == Some("tree") {
+            return Err(invalid(paths::PROJECT_FILE, "is a folder, not a file"));
+        }
+        let profile = text(folder, &profile)?;
+        let places = record_places(&settings, profile.as_deref())?;
         let mut taken = match &request.records {
-            None => from_product(folder, &commit, &settings)?,
-            Some(old) => from_old_host(folder, &commit, &settings, old)?,
+            None => from_product(folder, &commit, &settings, &places)?,
+            Some(old) => from_old_host(folder, &commit, &settings, &places, old)?,
         };
         let schemas = evidence_schemas(folder, &commit, &settings, &taken.files)?;
         taken.files.extend(schemas);
@@ -149,11 +166,13 @@ pub fn import(
         let remote = &hosts[hosts.len() - 1];
         no_pointers(folder, &files)?;
         let (commits, missing) = bring_named(folder, remote, &files)?;
-        let places: Vec<String> = record_places(&settings)?
+        let left_in_product = left_in_product(folder, &commit, &settings, &places, &files)?;
+        // the settings and the profile are those of the default branch, whatever another branch says
+        let of_records: Vec<String> = places
             .into_iter()
-            .filter(|place| place != CANON_YAML)
+            .filter(|place| place != CANON_YAML && place != paths::PROJECT_FILE)
             .collect();
-        let others = other_branches(folder, &commit, &files, &places)?;
+        let others = other_branches(folder, &commit, &files, &of_records)?;
         let imported = Folder {
             path: folder,
             commit: &commit,
@@ -170,11 +189,15 @@ pub fn import(
             "files": files.len(),
             "notTaken": dropped.into_iter().map(|file| file.path).collect::<Vec<_>>(),
             "leftBranches": taken.left,
+            "leftInProduct": left_in_product,
             "commits": commits,
             "missingCommits": missing,
         });
-        if let Some(effects) = moved {
+        if let Some(effects) = moved.effects {
             report["migrated"] = json!(effects);
+        }
+        if !moved.warnings.is_empty() {
+            report["warnings"] = json!(moved.warnings);
         }
         if let Some(warning) = warning(&others) {
             report["warning"] = json!(warning);
@@ -237,14 +260,51 @@ pub(crate) fn records_elsewhere(settings: &str) -> Result<bool, StoreError> {
     Ok(!settings["remote"].is_null() || settings["storage"]["mode"].as_str() == Some("remote"))
 }
 
-fn from_product(folder: &Path, commit: &str, settings: &str) -> Result<Taken, StoreError> {
+/// The folders of [`STAYS_IN_PRODUCT`] outside `places` that `commit` has files in which are not among the `taken`, so that
+/// an import says what it leaves.
+fn left_in_product(
+    folder: &Path,
+    commit: &str,
+    settings: &str,
+    places: &[String],
+    taken: &[Entry],
+) -> Result<Vec<Value>, StoreError> {
+    let taken: HashSet<&str> = taken.iter().map(|file| file.path.as_str()).collect();
+    let settings: serde_yaml::Value = serde_yaml::from_str(settings)
+        .map_err(|cause| invalid(CANON_YAML, format!("is not YAML: {cause}")))?;
+    let mut left = Vec::new();
+    for (setting, value) in paths::named_places(&settings) {
+        let Some(path) = inside(value).filter(|path| {
+            STAYS_IN_PRODUCT.contains(&setting)
+                && !places.iter().any(|place| path.starts_with(place))
+        }) else {
+            continue;
+        };
+        let path = path.to_string_lossy().into_owned();
+        let files = entries(folder, commit, std::slice::from_ref(&path))?
+            .iter()
+            .filter(|file| !taken.contains(file.path.as_str()))
+            .count();
+        if files > 0 {
+            left.push(json!({"setting": setting, "path": path, "files": files}));
+        }
+    }
+    Ok(left)
+}
+
+fn from_product(
+    folder: &Path,
+    commit: &str,
+    settings: &str,
+    places: &[String],
+) -> Result<Taken, StoreError> {
     if records_elsewhere(settings)? {
         return Err(invalid(
             "commit",
             format!("{commit} is in remote mode, so its records are not in it; name the old records repository with --records, or a commit from before the move"),
         ));
     }
-    let files = entries(folder, commit, &record_places(settings)?)?;
+    let files = entries(folder, commit, places)?;
     if !files
         .iter()
         .any(|file| Path::new(&file.path).starts_with(paths::CANON_DIR))
@@ -339,6 +399,7 @@ fn from_old_host(
     folder: &Path,
     commit: &str,
     settings: &str,
+    places: &[String],
     old: &OldHost<'_>,
 ) -> Result<Taken, StoreError> {
     let host = old_host(old)?;
@@ -375,9 +436,10 @@ fn from_old_host(
         })
         .collect();
     let settings = server_settings(settings)?;
-    let outside: Vec<String> = record_places(&settings)?
-        .into_iter()
-        .filter(|place| place != CANON_YAML && place != paths::CANON_DIR)
+    let outside: Vec<String> = places
+        .iter()
+        .filter(|place| *place != CANON_YAML && *place != paths::CANON_DIR)
+        .cloned()
         .collect();
     if !outside.is_empty() {
         files.extend(entries(folder, commit, &outside)?);
@@ -817,6 +879,9 @@ impl Commits for Unfinished {
     fn tip(&self, _repository: &Repository) -> Result<Option<String>, StoreError> {
         Ok(Some(self.commit.clone()))
     }
+
+    // nothing is fetched while a repository is moved in
+    fn on_fetch(&self, _works: &Arc<Works>) {}
 }
 
 /// Build the scenario index with `canon inventory sync`, run as every operation of the server is.

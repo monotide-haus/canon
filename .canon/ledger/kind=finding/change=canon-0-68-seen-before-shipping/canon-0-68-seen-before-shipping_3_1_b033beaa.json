@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-26T22:30:54.086534666Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-seen-before-shipping",
+  "code_tree": "11526e2af7cb0fc2637aed86e90e76610b9916d5",
+  "digest": "sha256:ed7fa35c517923e1f97b60ea14b6c22430876d63e96c665c7692689668e2b422",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 한 번 읽은 것은 계속 센다. 뒤에 시나리오의 글이나 결과가 바뀌어 그 리뷰가 낡거나, 그 시나리오가 폐기되어도 blocker가 다시 열리지 않는다. 낡은 리뷰를 다시 받으라는 지금의 규칙은 그대로다.",
+    "prefix": "bject가 함께 쓰는 변경이면 그 가운데 하나면 된다.\n",
+    "suffix": "\n- 리뷰하는 이는 고친 이가 아니어야 한다. 그 시나리오"
+  },
+  "file_ref": ".canon/changes/canon-0-68-seen-before-shipping/brief.md:74",
+  "introduced_by": "bc0d55e55992cd46ab881ac6b2e0dbfe76765a1a",
+  "kind": "finding",
+  "review_id": "01MAT7MPRH0ZTJTDQ50YH49KDP",
+  "reviewed_sha": "bc0d55e55992cd46ab881ac6b2e0dbfe76765a1a",
+  "reviewer": "plan-reviewer-068",
+  "round": 3,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Lines 74, 80: say what a blocker waits for when every scenario it names is retired before anyone looked, since line 74 covers only a look already made and nothing may be left to review; and a scenario review reads the code, not the brief text that line 26 gives as the reason, so for a brief-text blocker only the brief review reads the fix",
+  "worktree_dirty": false
+}

@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:46.307998010Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:2aeaca5b251ae01bb3afe3e4472594379763118406c1fa1f13aca11d60805c98",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- `open_while`은 아직 모자란 것을 적는 칸의 이름이다. 그 칸이 비어 있지 않으면 시나리오가 모두 통과해도 지어진 것이 아니다. 답에 그 칸 때문이라고 적는다.",
+    "prefix": " 곁에 보이기만 한다. 적지 않은 자리는 지금 그대로다.\n",
+    "suffix": "\n- 시나리오의 근거는 가장 나중의 증거다. `not_ap"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:102",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 27,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "102: `open_while` lets a cell written by hand outweigh the computed state. The design says that no status is written by hand (The three things), and row 22 of the Materials table names only the grounds that are left out, not this. Nor is it said what is empty: `null`, `\"\"`, `[]`, `{}`, `false`, `0`. Fix: add the row with the reason (the file says what is missing, not that something is done), and say that an absent member, null, an empty text, an empty list and an empty object are empty and that any other type is refused with its place.",
+  "worktree_dirty": false
+}

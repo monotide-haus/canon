@@ -6,7 +6,7 @@ steps:
     exit: 0
   - args: [gate, promote]
     exit: 0
-  - args: [findings, close, c-cart_1_1, --disposition, rejected, --reason, "works as designed"]
+  - args: [findings, close, c-cart_1_1, --disposition, rejected, --reason, "works as designed", --as, reviewer]
     exit: 0
   - args: [gate, promote]
     exit: 0

@@ -23,8 +23,8 @@ use canon_server::code::{Code, Credential, Credentials, Source, Sources};
 use canon_server::host::Host as RecordsHost;
 use canon_server::import::{import, Request};
 use canon_server::run::{
-    Acting, Caller, Invocation, Kind, Operations, Output, Placed, Repositories, Repository,
-    RECORDS_REF,
+    Acting, Caller, Code as _, Found, Invocation, Kind, Operations, Output, Placed, Repositories,
+    Repository, RECORDS_REF,
 };
 use canon_server::store::Store;
 use canon_server::{backup, works};
@@ -57,6 +57,7 @@ struct World {
     fixture: Fixture,
     host: Option<Host>,
     store: Arc<Store>,
+    code: Arc<Code>,
     operations: Operations,
     tools: PathBuf,
 }
@@ -164,7 +165,11 @@ impl World {
 
     /// `hosted`: the records of the first repository live on a git host. `backed_up`: the settings name a backup folder.
     fn with(hosted: bool, backed_up: bool) -> World {
-        let fixture = Fixture::new();
+        World::over(Fixture::new(), hosted, backed_up)
+    }
+
+    /// The same over the repository `fixture` made.
+    fn over(fixture: Fixture, hosted: bool, backed_up: bool) -> World {
         let of = |name: &str| fixture.hosts().join(format!("{name}.git"));
         let (from, to) = (of(REPOSITORY), of(OTHER));
         let (from, to) = (from.to_str().unwrap(), to.to_str().unwrap());
@@ -212,6 +217,7 @@ impl World {
             fixture,
             host,
             store,
+            code,
             operations,
             tools,
         }
@@ -976,7 +982,12 @@ fn works_open_22_an_opening_says_which_repositories_were_not_compared() {
     let refused = world.asked("works.open", input(), call(OTHER)).unwrap_err();
     assert_eq!(refused.code(), "UPSTREAM_UNAVAILABLE");
     let told = serde_json::to_value(&refused).unwrap();
-    assert!(told.to_string().contains("retry"), "{told:#}");
+    assert!(
+        told["retryAfter"]
+            .as_u64()
+            .is_some_and(|seconds| seconds > 0),
+        "{told:#}"
+    );
 }
 
 /// Ada's hold on a new work about `item`, taken so often that its number is far above the one the records know.
@@ -1250,7 +1261,9 @@ fn a_run_is_told_which_repositories_the_token_covers_and_may_write() {
             ..Call::default()
         };
         world.ok("works.list", json!({}), call);
-        let (_, place) = world.told().pop().unwrap();
+        // a run that reads another repository for a later call may be told of meanwhile
+        let mut told = world.told().into_iter();
+        let (_, place) = told.find(|(command, _)| command == "works list").unwrap();
         assert_eq!(place.here, REPOSITORY);
         place
             .repositories
@@ -1336,6 +1349,43 @@ fn an_item_is_in_work_when_a_work_opened_in_another_repository_is_about_it() {
 }
 
 #[test]
+fn a_line_about_an_item_is_recorded_once_and_counts_in_every_later_list() {
+    let world = World::new();
+    // reads every repository, as a server does at its start
+    for repository in [REPOSITORY, OTHER] {
+        let call = Call {
+            repository,
+            ..Call::default()
+        };
+        world.ok("works.search", json!({"word": ["nothing"]}), call);
+    }
+    let input =
+        json!({"item": "standing#tests", "until": "2099-01-31", "reason": "after the release"});
+    let defer = |caller: Caller, key| {
+        let call = Call {
+            caller,
+            key: Some(key),
+            ..Call::default()
+        };
+        world.asked("items.defer", input.clone(), call)
+    };
+    let first = defer(agent(), "k1").unwrap();
+    assert_eq!(first["ok"], true, "{first:#}");
+    let tip = world.tip();
+    let again = defer(agent(), "k1").unwrap();
+    assert_eq!(again["data"]["id"], first["data"]["id"], "{again:#}");
+    assert_eq!(world.tip(), tip, "a repeat records nothing");
+    assert_eq!(
+        defer(reader(), "k2").unwrap_err().code(),
+        "OWNER_DENIED",
+        "whoever only reads says nothing of an item"
+    );
+    let state = |item| state_of(&world, REPOSITORY, item, &reader());
+    assert_eq!(state("standing#tests"), "deferred");
+    assert_eq!(state("standing#issues"), "open");
+}
+
+#[test]
 fn a_token_that_only_reads_does_not_learn_what_a_private_work_is_about() {
     let world = World::new();
     let input = json!({"items": ["standing#tests"], "title": TITLE, "private": true});
@@ -1357,6 +1407,9 @@ fn a_token_that_only_reads_does_not_learn_what_a_private_work_is_about() {
 #[test]
 fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     let world = World::new();
+    // nobody called yet: every repository is read, so that the calls below start no run but their own
+    world.operations.works().unwrap().catch_up();
+    world.told();
     world.ok("status", json!({}), Call::default());
     assert!(
         world.told().is_empty(),
@@ -1364,8 +1417,8 @@ fn a_call_of_any_operation_marks_its_session_as_seen_once() {
     );
     let seen = || {
         world.ok("works.list", json!({}), Call::default());
-        let (_, place) = world.told().pop().unwrap();
-        place.seen
+        let told = world.told().into_iter();
+        told.flat_map(|(_, place)| place.seen).collect::<Vec<_>>()
     };
     let first = seen();
     assert_eq!(first.len(), 1);
@@ -1605,4 +1658,305 @@ fn works_open_19_an_opening_killed_before_the_index_opens_once() {
 #[test]
 fn works_open_19_an_opening_the_host_took_before_the_kill_opens_once() {
     an_opening_killed(Killed::Answer);
+}
+
+/// The state of the directive `number`, asked in the first repository.
+fn directive(world: &World, number: &str, caller: Caller) -> Value {
+    let call = Call {
+        caller,
+        ..Call::default()
+    };
+    world.ok("directives.get", json!({"id": number}), call)["directive"].clone()
+}
+
+fn settle(world: &World, number: &str, key: &str) -> Value {
+    let input = json!({"directive": number, "mark": "settled", "into": ["standing#tests"]});
+    let call = Call {
+        repository: OTHER,
+        key: Some(key),
+        ..Call::default()
+    };
+    world.ok("directives.mark", input, call)
+}
+
+#[test]
+fn directives_server_06_what_another_repository_settled_is_read_before_the_answer() {
+    let world = World::new();
+    assert_eq!(directive(&world, "41", agent())["state"], "open");
+    let line = settle(&world, "41", "k1");
+    let tip = world.tip();
+    assert_eq!(settle(&world, "41", "k1")["id"], line["id"]);
+    assert_eq!(world.tip(), tip, "a repeat records nothing");
+    let settled = directive(&world, "41", agent());
+    assert_eq!(settled["state"], "settled", "{settled:#}");
+    assert_eq!(settled["into"][0]["repository"], OTHER);
+    // a token for the first repository alone hears that another one names it, and not which
+    let closed = directive(&world, "41", widget_alone());
+    assert_eq!(
+        (&closed["state"], &closed["closedRepositories"]),
+        (&json!("unknown"), &json!(1))
+    );
+    assert!(!closed.to_string().contains(OTHER), "{closed:#}");
+
+    let id = world.open(&format!("{OTHER}:standing#tests"), "k2");
+    assert_eq!(directive(&world, "41", agent())["state"], "in_work");
+    let result = json!({"work": id, "delivered": ["code=decision:issue-7"]});
+    let call = Call {
+        key: Some("k3"),
+        ..Call::default()
+    };
+    world.ok("works.close", result, call);
+    let done = directive(&world, "41", agent());
+    assert_eq!(done["state"], "done", "{done:#}");
+}
+
+#[test]
+fn directives_server_07_only_a_repository_with_a_settled_line_is_read_again_after_a_record_of_another_kind(
+) {
+    let world = World::new();
+    let subject = |id: &str| {
+        let input = json!({"id": id, "domain": "dev", "title": "A subject"});
+        let call = Call {
+            repository: OTHER,
+            key: Some(id),
+            ..Call::default()
+        };
+        world.ok("subjects.create", input, call);
+        directive(&world, "41", agent());
+        world.read_again()
+    };
+    directive(&world, "41", agent());
+    world.told();
+    assert!(!subject("one"), "no line about a directive is there");
+    let answered = json!({"directive": "41", "mark": "answered", "decision": "#12"});
+    let call = Call {
+        repository: OTHER,
+        key: Some("k1"),
+        ..Call::default()
+    };
+    world.ok("directives.mark", answered, call);
+    directive(&world, "41", agent());
+    world.told();
+    assert!(!subject("two"), "no line settles one into an item");
+    settle(&world, "42", "k2");
+    directive(&world, "41", agent());
+    world.told();
+    assert!(
+        subject("three"),
+        "the state of the item can rest on the record"
+    );
+}
+
+/// An opening by Bo in the other repository on an item of the first.
+fn opened_across(world: &World) -> String {
+    let input = json!({"items": [format!("{REPOSITORY}:standing#tests")]});
+    let call = Call {
+        repository: OTHER,
+        who: BO,
+        key: Some("across"),
+        ..Call::default()
+    };
+    id_of(&world.ok("works.open", input, call))
+}
+
+fn from_other() -> Call<'static> {
+    Call {
+        repository: OTHER,
+        who: BO,
+        ..Call::default()
+    }
+}
+
+#[test]
+fn works_milestone_16_a_get_and_a_list_answer_while_another_repository_is_read() {
+    let world = World::new();
+    let work = opened_across(&world);
+    world.operations.works().unwrap().catch_up();
+    world.hold("index", true);
+    // a write has its repository read again, and that run is held
+    world.open("standing#issues", "k2");
+    world.until_held();
+    // had they waited for it, the reason would be that it was not read in time
+    let not_read = json!([{"name": REPOSITORY, "reason": "the server is reading it"}]);
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert_eq!(shown["milestonesUnknown"]["notRead"], not_read, "{shown:#}");
+    let list = world.ok("works.list", json!({}), from_other());
+    assert_eq!(
+        list["works"][0]["milestonesUnknown"]["notRead"], not_read,
+        "{list:#}"
+    );
+    world.hold("index", false);
+    until("the repository is read", || {
+        let shown = world.ok("works.get", json!({"id": work}), from_other());
+        shown["milestonesUnknown"].is_null()
+    });
+}
+
+#[test]
+fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
+    let world = World::new();
+    let work = opened_across(&world);
+    let works = world.operations.works().unwrap();
+    works.catch_up();
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
+
+    // the roadmap comes with a push of code, which the server fetches on its own
+    push_code(
+        &world,
+        &[(
+            "spec/roadmap.json",
+            roadmap_of(&[("first", "standing#tests")]),
+        )],
+    );
+    let host = world.fixture.host().display().to_string();
+    let fetched = "+refs/heads/*:refs/remotes/origin/*";
+    git(&world.folder(REPOSITORY), &["fetch", "-q", &host, fetched]);
+
+    works.catch_up();
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert_eq!(
+        shown["milestones"],
+        json!([{"repository": REPOSITORY, "id": "first", "title": "first"}]),
+        "{shown:#}"
+    );
+}
+
+/// Commits `files` to the code of the first repository and pushes the commit to its code host.
+fn push_code(world: &World, files: &[(&str, String)]) {
+    let checkout = world.fixture.work();
+    for (path, text) in files {
+        let path = checkout.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    for (path, _) in files {
+        git(&checkout, &["add", path]);
+    }
+    git(&checkout, &["commit", "-q", "-m", "more code"]);
+    let host = world.fixture.host().display().to_string();
+    git(&checkout, &["push", "-q", &host, "main"]);
+}
+
+/// A roadmap of one milestone for each `(id, item)`.
+fn roadmap_of(milestones: &[(&str, &str)]) -> String {
+    let milestones: Vec<Value> = milestones
+        .iter()
+        .enumerate()
+        .map(|(n, (id, item))| {
+            json!({"id": id, "title": id, "order": n + 1, "links": {"items": [item]}})
+        })
+        .collect();
+    json!({"schemaVersion": 2, "milestones": milestones}).to_string()
+}
+
+/// Whether a list asked in the other repository names `work` under the milestone `id` of the first one.
+fn is_listed_under(world: &World, work: &str, id: &str) -> bool {
+    let input = json!({"milestone": format!("{REPOSITORY}:{id}")});
+    let answer = world.asked("works.list", input, from_other()).unwrap();
+    let works = answer["data"]["works"].as_array();
+    works.is_some_and(|works| works.iter().any(|listed| listed["id"] == work))
+}
+
+/// Waits until a `works get` from the other repository has read everything.
+fn until_judged(world: &World, work: &str) -> Value {
+    let mut shown = Value::Null;
+    until("every repository is read", || {
+        shown = world.ok("works.get", json!({"id": work}), from_other());
+        shown["milestonesUnknown"].is_null()
+    });
+    shown
+}
+
+#[test]
+fn works_milestone_18_a_list_judges_by_the_roadmap_the_server_fetched() {
+    let world = World::new();
+    let work = opened_across(&world);
+    until_judged(&world, &work);
+
+    // the periodic fetch
+    let first = roadmap_of(&[("first", "standing#tests")]);
+    push_code(&world, &[("spec/roadmap.json", first)]);
+    world.code.refresh(&named(REPOSITORY)).unwrap();
+    until("the milestone of the fetched roadmap is listed", || {
+        is_listed_under(&world, &work, "first")
+    });
+
+    // what a webhook and a named commit fetch: looking for a commit nobody has brings every branch
+    let both = roadmap_of(&[("first", "standing#tests"), ("second", "standing#tests")]);
+    push_code(&world, &[("spec/roadmap.json", both)]);
+    let nobody = "0123456789".repeat(4);
+    let found = world.code.ensure(&named(REPOSITORY), &nobody).unwrap();
+    assert!(matches!(found, Found::NotThere), "{found:?}");
+    until("the new milestone is listed", || {
+        is_listed_under(&world, &work, "second")
+    });
+}
+
+#[test]
+fn works_milestone_19_a_repository_that_cannot_be_read_is_not_judged_by_what_was_read_before() {
+    let world = World::new();
+    let work = opened_across(&world);
+    let first = roadmap_of(&[("first", "standing#tests")]);
+    push_code(&world, &[("spec/roadmap.json", first)]);
+    world.code.refresh(&named(REPOSITORY)).unwrap();
+    let works = world.operations.works().unwrap();
+    works.catch_up();
+    assert_eq!(until_judged(&world, &work)["milestones"][0]["id"], "first");
+
+    // its default branch is not there: nobody can say at which commit it is
+    let head = "refs/remotes/origin/HEAD";
+    git(
+        &world.folder(REPOSITORY),
+        &["symbolic-ref", "--delete", head],
+    );
+    works.catch_up();
+    let shown = world.ok("works.get", json!({"id": work}), from_other());
+    assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
+    assert_eq!(
+        shown["milestonesUnknown"]["notRead"],
+        json!([{"name": REPOSITORY, "reason": "its code was not fetched yet"}]),
+        "{shown:#}"
+    );
+}
+
+#[test]
+fn works_milestone_21_a_superseded_scenario_is_seen_by_a_list_of_another_repository() {
+    // a screen that lists the first scenario, and a milestone that counts the screen
+    let world = World::over(
+        Fixture::with(|work, reviewed| {
+            fixture::records(work, reviewed);
+            let settings = fs::read_to_string(work.join("canon.yaml")).unwrap();
+            let source = "items:\n  sources:\n    - {id: screens, json: screens.json, list: /items, item: id, title: title, scenarios: scenarios}\n";
+            fs::write(work.join("canon.yaml"), format!("{settings}{source}")).unwrap();
+            let screen =
+                json!({"id": "sign-in", "title": "Sign in", "scenarios": ["auth.sign-in.01"]});
+            fs::write(
+                work.join("screens.json"),
+                json!({"items": [screen]}).to_string(),
+            )
+            .unwrap();
+            fs::create_dir_all(work.join("spec")).unwrap();
+            let roadmap = roadmap_of(&[("first", "screens#sign-in")]);
+            fs::write(work.join("spec/roadmap.json"), roadmap).unwrap();
+        }),
+        false,
+        true,
+    );
+    let second = format!("{REPOSITORY}:scenario#root/auth.sign-in.02");
+    let call = Call {
+        key: Some("second"),
+        ..from_other()
+    };
+    let work = id_of(&world.ok("works.open", json!({"items": [second]}), call));
+    world.operations.works().unwrap().catch_up();
+    let shown = until_judged(&world, &work);
+    assert_eq!(shown["milestones"], Value::Null, "{shown:#}");
+
+    // the second stands in the place of the one the screen lists; no line about an item was ever written
+    let decision = json!({"id": "auth.sign-in.01", "by": ["auth.sign-in.02"], "reason": "one case", "approver": "sam", "relayedVia": "chat", "relayRef": "chat:2", "ref": ["chat:2"], "actor": "plan"});
+    world.ok("scenarios.supersede", decision, Call::default());
+    until("the work is of the milestone", || {
+        is_listed_under(&world, &work, "first")
+    });
 }

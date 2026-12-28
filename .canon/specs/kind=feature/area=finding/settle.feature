@@ -33,7 +33,7 @@ Feature: finding settle
     When it is committed with a reason and an approver
     Then one settlement per finding is recorded with the reason, approver, missing reference and time, and every finding record is unchanged
     And canon status counts two fewer dangling references and two settled
-    And a repeated call reports them already settled and writes nothing
+    And a repeated preview reports them already settled and writes nothing
 
   # canon: {"schema":1,"at":"2026-12-23T04:46:01Z","actor":{"agent_id":"canon-owner"}}
   @subject:finding-lifecycle

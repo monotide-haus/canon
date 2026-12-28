@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:32:08.889278431Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:72670cf267108d88ef56b1152be64a0c7420da0a5a721b8feb1bfb8c44a39e3c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `milestones get`은 `부른 항목 = 지어짐 + 짓는 중 + 열림 + 미룸 + 버림 + 지을 것 없음`을 답하고, 남은 항목을 하나씩 댄다. 항목마다 근거가 되는 일, 증거, 줄의 번호가 있다.",
+    "prefix": "끝나지 않았으면 그것도 적는다. 상태를 바꾸지는 않는다.\n",
+    "suffix": "\n- 읽지 못한 것이 있으면 상태는 `unknown`이고 "
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:90",
+  "kind": "finding",
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The six item states have no order of precedence (deferred or dropped or note against an open work or a finished result), a called section also counts the scenarios below it which get no built state from the new grounds, 'all scenarios below' must require at least one, and survey rows need 'the last row counts' and a meaning for not applicable.",
+  "worktree_dirty": false
+}

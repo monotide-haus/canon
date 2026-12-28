@@ -1,0 +1,34 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:51.134307610Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:f51eb6338ff8990a5d6a3e920408af800ed759518bfbc26147bcc3e18e322e6a",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "  | 마일스톤에 있는 것 | 세는 것 | 끝남 |",
+    "prefix": "- 무엇으로 세는지는 위에서부터 처음 있는 것 하나다.\n\n",
+    "suffix": "\n  |---|---|---|\n  | `items` | 항"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:81",
+  "kind": "finding",
+  "reason": "The counting table says that a milestone with only other link members has nothing to count.",
+  "resolution_code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "resolution_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 13,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The counting table leaves out the existing link members specs, statements and directives, so a milestone with only these answers 'nothing to count' and never ends; say that this is meant.",
+  "worktree_dirty": false
+}

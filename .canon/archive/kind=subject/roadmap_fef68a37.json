@@ -1,0 +1,23 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "planner",
+    "session_id": "ses_cb0ce80870bb5cd378bc7126"
+  },
+  "at": "2026-12-26T16:54:00.800667523Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-60-roadmap-gates",
+    "canon-0-61-3-status-default",
+    "canon-0-66-roadmap-stages"
+  ],
+  "digest": "sha256:15d38bf0f26c776efa055105903b25a2193c0a508c39f4c3725f3aabce6025a6",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "roadmap",
+  "summary": "",
+  "title": "Roadmap and Coverage Gates"
+}

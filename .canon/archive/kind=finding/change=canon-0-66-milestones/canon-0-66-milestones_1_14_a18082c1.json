@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:32:11.469729829Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:9961eedd1203998fdbd708d19d1f4f104b960ad419c45efceaf25a2958fdf1d0",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `gate check --diff <기준>`은 기준과 지금의 항목을 비교한다. 시나리오는 지금의 규칙이 따로 보므로 세지 않는다.",
+    "prefix": " 번호는 어긋남으로 적는다.\n\n### F3 사라진 항목\n\n",
+    "suffix": "\n- 사라진 항목마다 줄이 있어야 한다. 넷 가운데 하나다"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:97",
+  "kind": "finding",
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 14,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Say which canon.yaml reads the base and whether removing or renaming a source, or turning on ids: file, counts as items disappearing; whether 'could not compare' (shallow clone, unreadable source) passes or fails; and that only gate check --diff refuses, so continuous integration must pass it.",
+  "worktree_dirty": false
+}

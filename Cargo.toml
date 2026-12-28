@@ -17,7 +17,7 @@ members = [
 exclude = ["vendor/tiny_http"]
 
 [workspace.package]
-version = "0.65.1"
+version = "0.68.0"
 edition = "2021"
 rust-version = "1.100.1"
 license = "MIT"
@@ -25,7 +25,7 @@ publish = false
 
 [workspace.dependencies]
 # The atip/2 contract crate from crates.io. The checker is its pre-built npm package, pinned in `tools/atip-check/`.
-atip = "0.8.0"
+atip = "0.13.0"
 
 # Internal crates
 canon-model = { path = "crates/canon-model" }
@@ -62,11 +62,14 @@ thiserror = "2"
 
 # Shared workspace dependencies (STD-DEP-2)
 arrow = "59.1.0"
-base64 = "0.22"
+base64 = "0.23.1"
 chrono = "0.4.45"
-jsonschema = { version = "0.47.0", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 parking_lot = "0.12"
 parquet = "59.1.0"
+# JUnit XML test reports: read by `canon evidence add` and by the gate. A pure-Rust pull parser.
+quick-xml = "0.42"
+regex = "1.13"
 ring = "0.17"
 schemars = "1.2.1"
 semver = "1.0.28"
@@ -74,6 +77,7 @@ serde_yaml = "0.9"
 tempfile = "3"
 tiny_http = "0.12"
 ulid = { version = "1.2.1", features = ["serde"] }
+unicode-normalization = "0.1.26"
 walkdir = "2"
 
 # canon's own copy, for the limits its server keeps on a request: vendor/tiny_http/CANON.md.

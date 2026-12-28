@@ -33,7 +33,8 @@
 //! foreign-namespace overlay record), never a core sync-populated
 //! field.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::LazyCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use canon_fmt::Violation;
@@ -600,6 +601,88 @@ fn corpus_ids(
     ids
 }
 
+/// What a scenario record and the scan of its scenario are compared by to tell a stale index ([`stale_roots_against`]),
+/// as one digest.
+fn shape(
+    source: &SpecDigest,
+    scenario: Option<&SpecDigest>,
+    tested: Option<&SpecDigest>,
+    steps: &[ScenarioStep],
+) -> String {
+    canon_store::partition::content_digest(&serde_json::json!([source, scenario, tested, steps]))
+}
+
+/// [`shape`] of an index record.
+pub(crate) fn record_shape(record: &Scenario) -> String {
+    shape(
+        &record.source_digest,
+        record.scenario_digest.as_ref(),
+        record.steps_digest.as_ref(),
+        &record.steps,
+    )
+}
+
+/// Each scenario of the `.feature` file at `path` with its [`shape`]; none when the file holds no scenario.
+pub(crate) fn file_shapes(path: &Path) -> Vec<(String, String)> {
+    let Some(file) = feature_file_scan(path) else {
+        return Vec::new();
+    };
+    file.scan
+        .scenarios
+        .iter()
+        .filter(|candidate| ScenarioId::parse(&candidate.scenario_id).is_ok())
+        .map(|candidate| {
+            let id = &candidate.scenario_id;
+            let steps = file.steps.as_ref().ok().and_then(|steps| steps.get(id));
+            let shape = shape(
+                &file.source_digest,
+                file.scenario_digests.get(id),
+                file.steps_digests.get(id),
+                steps.map_or(&[], Vec::as_slice),
+            );
+            (id.clone(), shape)
+        })
+        .collect()
+}
+
+/// Whether the scenario index holds what the `.feature` files say: then [`overlay_stale_index`] adds nothing to a ledger
+/// and [`unrefreshable_roots`] refuses no root. `live` is the [`shape`] of each indexed scenario whose latest record is no
+/// removal, by `(project, scenario)`; `files` what [`file_shapes`] gave of each `.feature` file.
+pub(crate) fn index_is_current(
+    repo: &Path,
+    live: &BTreeMap<(&str, &str), &str>,
+    files: &HashMap<PathBuf, &[(String, String)]>,
+) -> bool {
+    let Ok(sync) = SyncCtx::from_repo(repo) else {
+        return true;
+    };
+    let Ok(roots) = sync.spec_roots(None) else {
+        return true;
+    };
+    let (old, roots) = split_pre_0_17(&sync.repo, roots);
+    if !old.is_empty() {
+        return false;
+    }
+    let mut corpus: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for root in &roots {
+        let id = root.id.as_str();
+        let ids = corpus.entry(id).or_default();
+        for path in canon_fmt::util::feature_files(&root.root) {
+            let Some(shapes) = files.get(&path) else {
+                return false;
+            };
+            for (scenario, shape) in *shapes {
+                if live.get(&(id, scenario.as_str())) != Some(&shape.as_str()) {
+                    return false;
+                }
+                ids.insert(scenario);
+            }
+        }
+    }
+    live.keys()
+        .all(|(project, scenario)| corpus.get(project).is_none_or(|ids| ids.contains(scenario)))
+}
+
 /// The latest generation of every indexed scenario, per `(project_id,
 /// scenario_id)` — tombstones included, since a removed latest
 /// generation is exactly what a re-added scenario must supersede. The
@@ -732,6 +815,7 @@ pub struct ScannedScenario {
     /// This scenario's own digest (0.15 D1); `None` only when the digest
     /// walk found no block for a tag the scan paired.
     pub scenario_digest: Option<SpecDigest>,
+    pub steps_digest: Option<SpecDigest>,
     pub subject_tags: Vec<String>,
     pub lane_tags: Vec<String>,
     pub case_tags: Vec<String>,
@@ -762,6 +846,7 @@ pub fn scan_feature_corpus_detailed(root: &Path) -> Vec<ScannedScenario> {
                     title: candidate.title.clone(),
                     source_digest: file.source_digest.clone(),
                     scenario_digest: file.scenario_digests.get(&candidate.scenario_id).cloned(),
+                    steps_digest: file.steps_digests.get(&candidate.scenario_id).cloned(),
                     subject_tags: candidate.subject_tags.clone(),
                     lane_tags: candidate.lane_tags.clone(),
                     case_tags: candidate.case_tags.clone(),
@@ -788,6 +873,7 @@ pub struct FeatureFileScan {
     pub scan: canon_fmt::gherkin::FeatureScan,
     pub source_digest: SpecDigest,
     pub scenario_digests: BTreeMap<String, SpecDigest>,
+    pub steps_digests: BTreeMap<String, SpecDigest>,
     /// The steps by scenario id, or why the Gherkin parser refused the file.
     pub steps: Result<BTreeMap<String, Vec<ScenarioStep>>, canon_fmt::steps::StepsError>,
 }
@@ -805,6 +891,68 @@ type MemoEntry = (
     std::sync::Arc<FeatureFileScan>,
 );
 
+/// The digest of the steps each scenario of spec root `project` has (0.68), by id: what evidence of it records. In the
+/// files as they stand, or in the commit `at` names; the root's former places are read there too, for a commit from before
+/// `canon migrate` moved it. A scenario that is not there has no entry. `None` where there is no text to read: no such root, or
+/// one outside the repository, which no commit holds.
+pub(crate) fn steps_digests(
+    repo: &Path,
+    project: &ProjectId,
+    at: Option<&str>,
+) -> Result<Option<BTreeMap<String, SpecDigest>>, crate::cli_error::CliError> {
+    let roots = load_spec_roots_with_former(&repo.join("canon.yaml"))
+        .map_err(|e| crate::read_cause::config_error(e.to_string()))?;
+    let Some((root, former)) = roots.into_iter().find(|(root, _)| &root.id == project) else {
+        return Ok(None);
+    };
+    let Some(sha) = at else {
+        return Ok(Some(
+            scan_feature_corpus_detailed(&root.root)
+                .into_iter()
+                .filter_map(|scanned| {
+                    Some((
+                        scanned.scenario_id.as_str().to_string(),
+                        scanned.steps_digest?,
+                    ))
+                })
+                .collect(),
+        ));
+    };
+    if root.root.strip_prefix(repo).is_err() {
+        return Ok(None);
+    }
+    let unread = |error: String| {
+        crate::read_cause::repo_error(format!(
+            "the scenarios at commit {sha} cannot be read: {error}"
+        ))
+    };
+    let mut objects = crate::cat_file::CatFile::spawn(repo).map_err(|e| unread(e.to_string()))?;
+    let mut digests = BTreeMap::new();
+    // where it is now comes last, so that it answers over a former place
+    for dir in former.into_iter().chain([root.root]) {
+        let Ok(dir) = dir.strip_prefix(repo) else {
+            continue;
+        };
+        let dir = match dir.to_string_lossy().replace('\\', "/") {
+            dir if dir.is_empty() => ".".to_string(),
+            dir => dir,
+        };
+        let files = crate::migrate_legacy_pins::list_feature_files(repo, sha, &dir)
+            .map_err(|e| unread(e.to_string()))?
+            .ok_or_else(|| unread(format!("this clone lacks a tree of `{dir}`")))?;
+        for file in files {
+            let (_, bytes) = objects
+                .read(&file)
+                .map_err(|e| unread(e.to_string()))?
+                .ok_or_else(|| unread(format!("this clone lacks a file of `{dir}`")))?;
+            if let Ok(text) = std::str::from_utf8(&bytes) {
+                digests.extend(canon_fmt::gherkin::feature_digests(text).steps);
+            }
+        }
+    }
+    Ok(Some(digests))
+}
+
 /// The scan of the `.feature` file at `path`; `None` when it cannot be
 /// read or is not UTF-8 (the file holds no scenario).
 pub fn feature_file_scan(path: &Path) -> Option<std::sync::Arc<FeatureFileScan>> {
@@ -821,10 +969,12 @@ pub fn feature_file_scan(path: &Path) -> Option<std::sync::Arc<FeatureFileScan>>
     }
     let bytes = canon_store::eio::read(path).ok()?;
     let text = std::str::from_utf8(&bytes).ok()?;
+    let digests = canon_fmt::gherkin::feature_digests(text);
     let file = std::sync::Arc::new(FeatureFileScan {
         scan: canon_fmt::gherkin::scan(text),
         source_digest: canon_fmt::gherkin::source_digest(&bytes),
-        scenario_digests: canon_fmt::gherkin::scenario_digests(text),
+        scenario_digests: digests.scenarios,
+        steps_digests: digests.steps,
         steps: canon_fmt::steps::scenario_steps(text),
     });
     if let Some(stamp) = stamp {
@@ -1115,6 +1265,8 @@ fn plan_one_root<'f>(
     // never abort it (see `RootSyncOutcome::tag_diagnostics`).
     let mut tag_diagnostics = Vec::new();
     let enums = VocabEnums::lazy(repo);
+    // one policy for one plan, read when the first record needs it
+    let authority = LazyCell::new(|| crate::authority::for_policy(repo));
     for candidate in scanned
         .iter()
         .filter(|candidate| only.is_none_or(|only| only.contains(&candidate.path)))
@@ -1181,6 +1333,7 @@ fn plan_one_root<'f>(
             !latest.removed
                 && latest.source_digest == candidate.source_digest
                 && latest.scenario_digest == candidate.scenario_digest
+                && latest.steps_digest == candidate.steps_digest
                 && latest.title == candidate.title
                 && latest.subject_id == subject_id
                 && latest.lane.as_deref() == lane.as_deref()
@@ -1192,10 +1345,9 @@ fn plan_one_root<'f>(
         if unchanged {
             continue;
         }
-        let authority = crate::authority::for_policy(repo);
         let mut record = Scenario::new(
             Envelope::current(RecordKind::Scenario, Utc::now(), actor.clone())
-                .with_authority(authority),
+                .with_authority(String::clone(&authority)),
             spec_root.id.clone(),
             candidate.scenario_id.clone(),
             candidate.title.clone(),
@@ -1205,6 +1357,7 @@ fn plan_one_root<'f>(
         record
             .scenario_digest
             .clone_from(&candidate.scenario_digest);
+        record.steps_digest.clone_from(&candidate.steps_digest);
         record.lane = lane;
         record.case = case;
         record.proof = proof;
@@ -1218,7 +1371,7 @@ fn plan_one_root<'f>(
     for gone in removed_from_corpus(&folded, &spec_root.id, project_corpus) {
         let mut tombstone = gone.clone();
         tombstone.envelope = Envelope::current(RecordKind::Scenario, Utc::now(), actor.clone())
-            .with_authority(crate::authority::for_policy(repo));
+            .with_authority(String::clone(&authority));
         tombstone.removed = true;
         records.push(tombstone);
         removed += 1;
@@ -1516,6 +1669,7 @@ fn stale_roots_against(
                         !record.removed
                             && record.source_digest == candidate.source_digest
                             && record.scenario_digest == candidate.scenario_digest
+                            && record.steps_digest == candidate.steps_digest
                             && record.steps == candidate.steps
                     })
             })
@@ -1602,6 +1756,10 @@ pub fn refresh_stale_index(repo: &Path, command: &str) {
             "{command}: {}; its scenario index is NOT refreshed",
             detail
         );
+    }
+    // the record index mostly answers this without a scenario record being opened
+    if crate::record_scope::scenario_index_vouched(&ctx.repo, &ctx.ledger_root) {
+        return;
     }
     let tier = GitTier::new(&ctx.ledger_root);
     let checked = |tier: &GitTier| match stale_roots(tier, &roots) {

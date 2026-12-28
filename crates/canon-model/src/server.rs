@@ -38,8 +38,27 @@ pub const ROLE_HEADER: &str = "Canon-Role";
 /// Answer to `OPTIONS` on an upload's path: the most bytes one file may hold.
 pub const UPLOAD_LIMIT_HEADER: &str = "Canon-Upload-Limit";
 /// Request, once per file: `<sha256> <percent-encoded relative path>`, a file uploaded before and the name the input
-/// document gives it.
+/// document gives it. Several may stand in one header, with commas between them.
 pub const FILE_HEADER: &str = "Canon-File";
+
+/// Whether nobody on the way reads what is sent to `url`: it is `https`, or `http` to this machine itself. A credential and
+/// an issuer's keys travel no other way.
+#[must_use]
+pub fn is_private_address(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else {
+        return url.starts_with("https://");
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = match authority.strip_prefix('[') {
+        Some(bracketed) => bracketed.split(']').next(),
+        None => authority.split(':').next(),
+    }
+    .unwrap_or_default();
+    host == "localhost"
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|address| address.is_loopback())
+}
 
 /// What a run of the binary printed, byte for byte, and its exit status.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

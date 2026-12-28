@@ -2,6 +2,8 @@
 //! `.canon/ledger`, the store of the ten committed record kinds. It needs no
 //! network and no database.
 
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -159,11 +161,13 @@ impl PlannedWrite {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct GitTier {
     root: PathBuf,
     /// [`GitTier::before_0631`].
     one_file_a_record: bool,
+    /// What is known of the evidence files here and in the archive beside ([`crate::outline`]).
+    outline: Option<Arc<crate::outline::EvidenceOutline>>,
 }
 
 /// Re-anchor a per-record violation on the file that holds the record.
@@ -240,6 +244,23 @@ fn unscannable(dir: &Path, err: walkdir::Error) -> StoreError {
     }
 }
 
+/// A record file found by a walk and not opened.
+#[derive(Debug)]
+pub struct Listed {
+    /// The path below the tier root.
+    pub relative: PathBuf,
+    pub metadata: std::fs::Metadata,
+}
+
+impl Listed {
+    fn of(absolute: &Path, relative: PathBuf) -> Result<Self, StoreError> {
+        Ok(Self {
+            metadata: std::fs::symlink_metadata(absolute)?,
+            relative,
+        })
+    }
+}
+
 /// A record file found by a scan, before it is read.
 struct Candidate {
     absolute: PathBuf,
@@ -252,7 +273,7 @@ struct Candidate {
 /// record through [`RecordNames::read`] and leaves every other file closed (#374). A record's file name starts with its name key
 /// ([`canon_model::layout`]), and a scan accepts a record at no other path (`validate_file`), so the names alone say which files
 /// can hold a given record.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct RecordNames {
     kind: RecordKind,
     root: PathBuf,
@@ -270,6 +291,15 @@ impl RecordNames {
             one_file_a_record: false,
             files: Vec::new(),
         }
+    }
+
+    /// Keeps the names whose key `wanted` accepts.
+    pub fn retain(&mut self, wanted: impl Fn(&str) -> bool) {
+        self.files.retain(|(path, _)| {
+            path.file_name()
+                .and_then(|name| name_key(name.to_str()?))
+                .is_some_and(&wanted)
+        });
     }
 
     /// The records of the files whose name key `wanted` accepts, validated and cached as [`Tier::read`]'s scan does it, in path
@@ -387,8 +417,11 @@ pub fn reads_under(root: &Path) -> Reads {
         })
 }
 
-/// The bytes of one record file, counted.
-fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
+/// The bytes of one record file, or of a file that says how records are judged, counted.
+///
+/// # Errors
+/// What reading the file fails with.
+pub fn read_counted(absolute: &Path) -> std::io::Result<Vec<u8>> {
     let bytes = crate::eio::read(absolute)?;
     count_read(absolute, &bytes);
     Ok(bytes)
@@ -466,9 +499,9 @@ fn load_candidate(kind: RecordKind, candidate: &Candidate) -> Result<Loaded, Sto
 
 /// `load` of every candidate, in order. The files are independent, so a large batch is read by several
 /// threads.
-fn load_each<T: Send>(
-    candidates: &[Candidate],
-    load: impl Fn(&Candidate) -> Result<T, StoreError> + Sync,
+fn load_each<C: Sync, T: Send>(
+    candidates: &[C],
+    load: impl Fn(&C) -> Result<T, StoreError> + Sync,
 ) -> Vec<Result<T, StoreError>> {
     const PARALLEL_FROM: usize = 32;
     let threads = std::thread::available_parallelism()
@@ -539,6 +572,7 @@ impl GitTier {
         Self {
             root: root.into(),
             one_file_a_record: false,
+            outline: None,
         }
     }
 
@@ -549,6 +583,7 @@ impl GitTier {
         Self {
             root: root.into(),
             one_file_a_record: true,
+            outline: None,
         }
     }
 
@@ -557,7 +592,17 @@ impl GitTier {
         Self {
             root,
             one_file_a_record: self.one_file_a_record,
+            outline: self.outline.clone(),
         }
+    }
+
+    pub(crate) fn set_outline(&mut self, outline: Arc<crate::outline::EvidenceOutline>) {
+        self.outline = Some(outline);
+    }
+
+    /// What this tier was told of the record files.
+    pub fn outline(&self) -> Option<&crate::outline::EvidenceOutline> {
+        self.outline.as_deref()
     }
 
     /// Whether `kind` is kept as evidence files here.
@@ -671,6 +716,76 @@ impl GitTier {
             }
         }
         Ok(listed)
+    }
+
+    /// Every file below `kind={kind}/` in path order with its file system state, none opened. A symlink is refused, as a scan
+    /// refuses one. Evidence is listed by [`Self::evidence_listed`].
+    pub fn listed(&self, kind: RecordKind) -> Result<Vec<Listed>, StoreError> {
+        self.candidates(kind)?
+            .into_iter()
+            .map(|found| Listed::of(&found.absolute, found.relative))
+            .collect()
+    }
+
+    /// The evidence files of this tier in path order with their file system state, and the refusal of every other file below
+    /// `kind=evidence/`; none is opened.
+    pub fn evidence_listed(&self) -> Result<(Vec<Listed>, Vec<EvidenceViolation>), StoreError> {
+        let (files, violations) = self.evidence_listing()?;
+        let files = files
+            .into_iter()
+            .map(|file| Listed::of(&file.absolute, file.relative))
+            .collect::<Result<_, _>>()?;
+        Ok((files, violations))
+    }
+
+    /// The files at `relative` below this tier, each read and validated as [`Tier::read`]'s scan does it, in the order given.
+    pub fn read_files(
+        &self,
+        kind: RecordKind,
+        relative: &[&Path],
+    ) -> Result<Vec<Result<Arc<RawRecord>, EvidenceViolation>>, StoreError> {
+        let candidates = relative
+            .iter()
+            .map(|relative| {
+                let absolute = self.absolute(relative);
+                let stamp = std::fs::symlink_metadata(&absolute)
+                    .ok()
+                    .and_then(|metadata| FileStamp::of(&metadata));
+                Candidate {
+                    absolute,
+                    relative: relative.to_path_buf(),
+                    stamp,
+                    one_file_a_record: self.one_file_a_record,
+                }
+            })
+            .collect();
+        Ok(load_candidates(kind, candidates)?
+            .into_iter()
+            .map(|(_, loaded)| loaded)
+            .collect())
+    }
+
+    /// The [`evidence_files::FileFacts`] of the evidence files at `relative` below this tier, in the order given.
+    pub fn evidence_facts(
+        &self,
+        relative: &[&Path],
+    ) -> Result<Vec<evidence_files::FileFacts>, StoreError> {
+        load_each(relative, |relative| {
+            let bytes = read_counted(&self.absolute(relative))?;
+            Ok(evidence_files::file_facts(relative, &bytes))
+        })
+        .into_iter()
+        .collect()
+    }
+
+    /// The records of `wanted`, lines of the evidence file at `relative` below this tier.
+    pub fn evidence_lines(
+        &self,
+        relative: &Path,
+        wanted: &[&evidence_files::LineFacts],
+    ) -> Result<Vec<Result<RawRecord, EvidenceViolation>>, StoreError> {
+        let bytes = read_counted(&self.absolute(relative))?;
+        Ok(evidence_files::lines_of(relative, &bytes, wanted).collect())
     }
 
     /// The record files under `kind={kind}/` in path order, none when the directory is missing or is not
@@ -1060,11 +1175,82 @@ impl GitTier {
         key: &[String],
         body: RawRecord,
     ) -> Result<NamespacedWriteReceipt, StoreError> {
-        let (receipt, absolute, canonical) = self.plan_namespaced(namespaced_kind, key, &body)?;
-        if !receipt.deduped {
-            crate::atomic::write_atomic(&absolute, &canonical)?;
+        self.write_namespaced_batch(namespaced_kind, &[(key, &body)])
+            .pop()
+            .expect("one answer for one record")
+    }
+
+    /// [`GitTier::write_namespaced`] for many records of one kind, `(natural_key, body)`: one answer for each, in order, a
+    /// record that is refused or cannot be written leaving the others as they are. The files are synced together
+    /// ([`crate::atomic::write_atomic_all`]), so none is known to be on disk before the call returns.
+    pub fn write_namespaced_batch(
+        &self,
+        namespaced_kind: &str,
+        records: &[(&[String], &RawRecord)],
+    ) -> Vec<Result<NamespacedWriteReceipt, StoreError>> {
+        // what this call is about to write: a second record of one path is a resubmission of the first, or a conflict
+        let mut planned: BTreeMap<PathBuf, Vec<u8>> = BTreeMap::new();
+        let mut answers: Vec<_> = records
+            .iter()
+            .map(|(key, body)| {
+                let (mut receipt, absolute, canonical) =
+                    self.plan_namespaced(namespaced_kind, key, body)?;
+                if !receipt.deduped {
+                    match planned.entry(absolute) {
+                        Entry::Vacant(free) => {
+                            free.insert(canonical);
+                        }
+                        Entry::Occupied(taken) if *taken.get() == canonical => {
+                            receipt.deduped = true;
+                        }
+                        Entry::Occupied(_) => {
+                            return Err(StoreError::KeyConflict {
+                                location: receipt.location,
+                            })
+                        }
+                    }
+                }
+                Ok(receipt)
+            })
+            .collect();
+        let files: Vec<(&Path, &[u8])> = planned
+            .iter()
+            .map(|(path, bytes)| (path.as_path(), bytes.as_slice()))
+            .collect();
+        let failed: HashMap<&Path, std::io::Error> = files
+            .iter()
+            .zip(crate::atomic::write_atomic_all(&files))
+            .filter_map(|((path, _), written)| written.err().map(|e| (*path, e)))
+            .collect();
+        if !failed.is_empty() {
+            for answer in &mut answers {
+                let Ok(receipt) = answer else { continue };
+                if let Some(e) = failed.get(self.absolute(Path::new(&receipt.location)).as_path()) {
+                    *answer = Err(std::io::Error::new(e.kind(), e.to_string()).into());
+                }
+            }
         }
-        Ok(receipt)
+        // A record found written may be one whose call ended before its directories were synced.
+        let found: BTreeSet<PathBuf> = answers
+            .iter()
+            .flatten()
+            .filter(|receipt| receipt.deduped)
+            .flat_map(|receipt| Path::new(&receipt.location).ancestors().skip(1))
+            .map(|dir| self.root.join(dir))
+            .collect();
+        for dir in &found {
+            let Err(e) = crate::atomic::sync_dir(dir) else {
+                continue;
+            };
+            for answer in &mut answers {
+                if answer.as_ref().is_ok_and(|receipt| {
+                    receipt.deduped && self.absolute(Path::new(&receipt.location)).starts_with(dir)
+                }) {
+                    *answer = Err(std::io::Error::new(e.kind(), e.to_string()).into());
+                }
+            }
+        }
+        answers
     }
 
     /// What [`GitTier::write_namespaced`] would do, without writing: the
@@ -2497,6 +2683,34 @@ mod tests {
             "scenario_id": scenario_id,
             "covered": covered,
         }))
+    }
+
+    /// A call that ended between its renames and its directory syncs left names a power cut can still take: the next one
+    /// syncs the directories of what it finds written.
+    #[cfg(all(unix, debug_assertions))]
+    #[test]
+    fn a_resubmitted_record_has_its_directories_synced_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let tier = GitTier::new(dir.path());
+        let body = overlay_body("root", "world.hotdeal.01", true);
+        let key = ["root".to_string(), "world.hotdeal.01".to_string()];
+        tier.write_namespaced("porting.coverage", &key, body.clone())
+            .unwrap();
+        crate::atomic::trace::take();
+        let again = tier
+            .write_namespaced("porting.coverage", &key, body)
+            .unwrap();
+        assert!(again.deduped);
+        let synced = crate::atomic::trace::take();
+        for folder in [
+            dir.path().join("kind=porting.coverage"),
+            dir.path().to_path_buf(),
+        ] {
+            assert!(
+                synced.contains(&crate::atomic::trace::Event::DirSync(folder.clone())),
+                "{folder:?}: {synced:?}"
+            );
+        }
     }
 
     #[test]

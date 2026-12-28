@@ -283,6 +283,32 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "delegation.rs",
         &["briefs approve", "findings settle", "workflows retire"],
     ),
+    (
+        "directives/mod.rs",
+        &[
+            "directives list",
+            "directives get",
+            "directives mark",
+            "works list",
+            "works open",
+            "works describe",
+        ],
+    ),
+    ("directives/list.rs", &["directives list", "directives get"]),
+    ("directives/mark.rs", &["directives mark"]),
+    (
+        "directives/note.rs",
+        &[
+            "directives list",
+            "directives get",
+            "directives mark",
+            "works-index",
+        ],
+    ),
+    (
+        "directives/read.rs",
+        &["directives list", "directives get", "directives mark"],
+    ),
     ("dispatch.rs", &["runs create", "runs end"]),
     ("divergence.rs", &["divergences"]),
     ("evidence.rs", &["evidence add", "evidence audit"]),
@@ -293,7 +319,28 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("links.rs", &["changes link", "changes unlink"]),
     // Records a server keeps that cannot be read: the list itself, and the gate, which then gives no verdict.
     ("missing.rs", &["records missing", "gate check"]),
-    ("works/items.rs", &["items list"]),
+    // `gate check --diff` and `items replace --moved` compare the items of a range.
+    ("items/gone.rs", &["gate check", "items replace"]),
+    (
+        "items/lines.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
+    (
+        "items/say.rs",
+        &[
+            "items replace",
+            "items defer",
+            "items mark",
+            "directives mark",
+        ],
+    ),
+    ("items/replace.rs", &["items replace"]),
+    ("items/defer.rs", &["items defer"]),
+    ("items/mark.rs", &["items mark"]),
+    (
+        "works/items.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
     (
         "works/act.rs",
         &[
@@ -326,6 +373,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "works/found.rs",
         &[
+            "items mark",
             "works describe",
             "works get",
             "works claim",
@@ -379,6 +427,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "works/record.rs",
         &[
+            "directives mark",
+            "items replace",
+            "items defer",
+            "items mark",
             "works open",
             "works describe",
             "works-import",
@@ -755,6 +807,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("roadmap/mod.rs", &["roadmap check"]),
     ("roadmap/status_check.rs", &["roadmap check"]),
+    (
+        "roadmap/milestones.rs",
+        &["milestones list", "milestones get"],
+    ),
+    ("roadmap/membership.rs", &["works list"]),
 ];
 
 /// An `emit(&format!("canon <prefix> {verb}"), …)` shared by several commands:
@@ -1204,16 +1261,26 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
     let needles: Vec<String> = codes.iter().map(|c| format!("\"{c}\"")).collect();
     let defaults: BTreeMap<&str, &[&str]> = FILE_DEFAULTS.iter().copied().collect();
     let mut problems = Vec::new();
-    let mut files: Vec<PathBuf> = ["", "run", "search", "remote", "workflow", "works"]
-        .iter()
-        .flat_map(|dir| {
-            fs::read_dir(src_dir().join(dir))
-                .expect("read src")
-                .map(|e| e.expect("dir entry").path())
-                .filter(|p| p.extension().is_some_and(|e| e == "rs"))
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    let mut files: Vec<PathBuf> = [
+        "",
+        "run",
+        "search",
+        "remote",
+        "workflow",
+        "works",
+        "items",
+        "roadmap",
+        "directives",
+    ]
+    .iter()
+    .flat_map(|dir| {
+        fs::read_dir(src_dir().join(dir))
+            .expect("read src")
+            .map(|e| e.expect("dir entry").path())
+            .filter(|p| p.extension().is_some_and(|e| e == "rs"))
+            .collect::<Vec<_>>()
+    })
+    .collect();
     files.sort();
     let mut promoters = BTreeSet::new();
     for file in files {

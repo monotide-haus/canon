@@ -751,6 +751,11 @@ fn works_open_28_an_issue_of_a_held_repository_is_taken_without_being_looked_up(
     let place = server.place(WORK, "importer");
     let line = with(held("w1"), "forRepositories", json!(["acme/shop"]));
     works.on_server(&place, "importer", &bring(works, FILE, &[line]));
+    write(
+        server.shop("acme/shop").repo(),
+        "spec/roadmap.json",
+        r#"{"schemaVersion":2,"milestones":[{"id":"first","title":"First","order":1,"links":{"items":["issues#12"]}}]}"#,
+    );
     let run = |who: &str, args: &[&str]| {
         let answer = server.run(WORK, who, args);
         assert_eq!(answer["ok"], true, "{args:?}: {answer:#}");
@@ -782,6 +787,9 @@ fn works_open_28_an_issue_of_a_held_repository_is_taken_without_being_looked_up(
             );
         }
     }
+    let got = run("ada", &["works", "get", opened["id"].as_str().unwrap()]);
+    assert_eq!(got["milestones"][0]["id"], "first", "{got:#}");
+    assert_eq!(got["milestonesUnknown"], Value::Null, "{got:#}");
 
     run("bo", &["works", "describe", "w1", "acme/shop#14"]);
     assert_eq!(
@@ -802,6 +810,12 @@ fn works_open_29_what_canon_can_look_up_is_still_refused_when_it_is_not_there() 
     for item in ["issues#abc", "acme/other:issues#1"] {
         shop.refused("ada", &["works", "open", item], "ITEM_NOT_FOUND");
     }
+    write(
+        shop.repo(),
+        "spec/roadmap.json",
+        r#"{"schemaVersion":2,"milestones":[{"id":"first","title":"First","order":1,"links":{"items":["issues#12"]}}]}"#,
+    );
+    shop.ok("ada", &["roadmap", "check"]);
     shop.opened("ada", &["issues#12"]);
 
     // a source `issues` of the repository's own is looked up

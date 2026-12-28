@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:03:35.748527999Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:06fa0ca2111556614638f6af7f8d41996d0ae9b3acace1f026ba20d6888070c1",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 일은 지금처럼 두 길로 지시를 부른다. 대상으로 적은 `directive:<번호>`와, 근거로 적은 `--directive <번호>`다. 둘 다 센다. `--directive`와 새 명령에는 번호만 적는다. 앞에 `directive:`를 붙이면 거절하고 맞는 꼴을 보인다.",
+    "prefix": "t`, `--all`\n\n### F1 지시와 요구의 상태\n\n",
+    "suffix": "\n- 번호의 끝이 `/<수>`이면 앞 번호의 요구 하나다."
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:58",
+  "kind": "finding",
+  "review_id": "01MARJJXG4NQMXMNSM5VJZP968",
+  "reviewed_sha": "51d300fde0114aa0d5c3d2b4a38b105e3742b6ca",
+  "reviewer": "plan-reviewer-067",
+  "round": 2,
+  "schema": 3,
+  "seq": 8,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "58: 0.66 takes `--directive directive:41`, so a record or an import may hold that text, and no question about 41 would find it. Fix: read a recorded number without the prefix, and refuse the prefix in new calls and imports alike.",
+  "worktree_dirty": false
+}

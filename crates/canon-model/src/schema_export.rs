@@ -6,6 +6,7 @@
 
 use schemars::schema_for;
 
+use crate::directive_event::DirectiveEvent;
 use crate::envelope::RecordKind;
 use crate::family::divergence::DivergenceEvent;
 use crate::family::feature::FeatureProvenance;
@@ -13,6 +14,7 @@ use crate::family::inventory::{InventoryFile, InventoryLock};
 use crate::family::ledger::{LedgerKind, LedgerReviewRecord, LedgerRunRecord};
 use crate::family::policy::PolicyFile;
 use crate::family::FamilyKind;
+use crate::item_event::ItemEvent;
 use crate::records::{
     Change, ChangeState, Divergence, EvidenceRecord, Finding, FindingSettlement, PreservationEvent,
     Review, Run, Scenario, ScenarioState, StrategyItem, Subject, Task, Trajectory, WorkflowEvent,
@@ -39,6 +41,8 @@ pub fn record_schema(kind: RecordKind) -> schemars::Schema {
         RecordKind::PreservationEvent => schema_for!(PreservationEvent),
         RecordKind::ScenarioState => schema_for!(ScenarioState),
         RecordKind::FindingSettlement => schema_for!(FindingSettlement),
+        RecordKind::ItemEvent => schema_for!(ItemEvent),
+        RecordKind::DirectiveEvent => schema_for!(DirectiveEvent),
     }
 }
 
@@ -153,7 +157,7 @@ pub const FILE_SCHEMA_NAMES: &[&str] = &[
     "scale.schema.json",
 ];
 
-/// Build one published file schema by filename without generating the other six (startup cost).
+/// Build one published file schema by filename without generating the others (startup cost).
 pub fn file_schema(name: &str) -> Option<schemars::Schema> {
     use crate::files::{allowed_signers, approval, brief, canon_yaml, policy_yaml, workflow};
     let mut schema = match name {
@@ -225,7 +229,7 @@ mod tests {
     #[test]
     fn tier_retired_12_emits_exactly_one_schema_per_record_kind() {
         let schemas = record_schemas();
-        assert_eq!(schemas.len(), 17);
+        assert_eq!(schemas.len(), 19);
         let mut seen = std::collections::HashSet::new();
         for (kind, _) in &schemas {
             assert!(seen.insert(*kind), "{kind:?} emitted twice");
@@ -251,7 +255,7 @@ mod tests {
         }
     }
 
-    /// format.files.01 (F1): the five file schemas, one per document, each JSON Schema 2020-12 with its permanent `$id`.
+    /// format.files.01 (F1): the eight file schemas, one per document, each JSON Schema 2020-12 with its permanent `$id`.
     #[test]
     fn format_files_01_every_file_schema_carries_its_id() {
         let schemas = file_schemas();

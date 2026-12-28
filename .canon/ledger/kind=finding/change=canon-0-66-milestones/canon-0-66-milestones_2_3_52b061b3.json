@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:52.318791402Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:f1c1ffdeffb7c92795e3d1b96eb1a4357a4430d24d63b4555cec7072fbef6611",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  | 버림 | F3의 버린 줄이나 은퇴 표시가 있다 |",
+    "prefix": "이긴다.\n\n  | 상태 | 언제 |\n  |---|---|\n",
+    "suffix": "\n  | 지을 것 없음 | 그렇다고 적었다 |\n  | 짓는"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:85",
+  "kind": "finding",
+  "review_id": "01MAQJ54KKKMEDY1K3BS02JEB7",
+  "reviewed_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "reviewer": "plan-reviewer-066",
+  "round": 2,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Every retired mark reads as dropped, also one in a member that records moves (the F1 example names one 'moved'), so a milestone does not follow a rename recorded only there and can read done; count a mark that names a new id as same, or keep rename maps out of retired, and let a returned id's --same line outweigh a stale mark.",
+  "worktree_dirty": false
+}

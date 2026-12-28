@@ -1,0 +1,1 @@
+Read the cases in crates/canon-server/tests/archive.rs, now named again: a second run is refused while one sends, and a run another server beat starts over. Passed in Test run 51992258917. The reviewer did not run any test.

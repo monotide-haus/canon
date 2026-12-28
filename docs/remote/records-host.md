@@ -57,6 +57,34 @@ What becomes of a file when something breaks:
 canon-server publish --config /etc/canon/canon-server.yaml --repository acme/widget
 ```
 
+### Switching it on and off in a repository that has files
+
+**On:** save `canon.yaml` with `storage.attachments: lfs`, for example with `canon texts put canon.yaml`. The server need not start again. From the next evidence or review on, attached files go to the file store. The files from before stay in git as they are, and both read as before.
+
+**Off:** taking the line out of `canon.yaml` is not enough. The first file in git LFS brought `.canon/artifacts/.gitattributes`, and while that file is there git goes on making pointers. Taking only that file away is not enough either: a server that starts on an empty volume would then have pointers in place of the files. So put the files back into git in one commit:
+
+1. Save `canon.yaml` with `storage.attachments: git`.
+2. Clone the records' repository, as a user that may push there and with `git-lfs` installed, and fetch all its files:
+
+```sh
+git clone https://git.example.com/canon/acme-widget.git records
+cd records
+git lfs install --local --skip-repo
+git lfs pull
+```
+
+3. Take the attribute away and put the files themselves into a commit:
+
+```sh
+git rm .canon/artifacts/.gitattributes
+git add --renormalize .canon/artifacts/sha256
+git commit -m "Attached files lie in git again"
+```
+
+4. Push it with `git push origin HEAD:main`. When the host refuses it because a write came in between, start again with a new clone. The server takes the commit within a minute. A write that arrives before that is refused with `UPSTREAM_UNAVAILABLE` and goes through when it is run again.
+
+The repository then holds these files for good, so look at their size and at the host's limit for one push first. Leave the files in the file store: the older commits still name them.
+
 ## What clients see
 
 | answer | what happened | what to do |

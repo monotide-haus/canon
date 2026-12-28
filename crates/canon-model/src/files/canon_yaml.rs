@@ -85,7 +85,8 @@ pub struct ItemsSection {
     pub sources: Vec<ItemSource>,
 }
 
-/// One `items.sources` entry: `headings` or `json`, never both. The other keys belong to `json`.
+/// One `items.sources` entry: `headings` or `json`, never both. `ids` belongs to `headings`, the other keys to `json`.
+/// A canon older than 0.68 refuses a `canon.yaml` with `built_by`, `scenarios` or `open_while`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ItemSource {
@@ -94,16 +95,54 @@ pub struct ItemSource {
     pub id: String,
     /// A glob of Markdown files, relative to the repository: a `#` heading that ends in one `{#name}` is an item.
     pub headings: Option<String>,
+    /// Where the name of a heading has to be unique; absent: in the whole source, and the item is `<id>#<name>`.
+    pub ids: Option<HeadingIds>,
     /// A JSON file, relative to the repository, that holds a list.
     pub json: Option<String>,
-    /// The JSON pointer of the list (`/screens`); absent: the document is the list.
+    /// The JSON pointer of the list (`/screens`); absent: the document is the list. One part of it may be `*`
+    /// (`/screens/*/states`): the list inside every row of the list before the `*`.
     pub list: Option<String>,
     /// The member with an entry's id (default `id`).
     pub item: Option<String>,
     /// The member with an entry's title; absent: the id is the title.
     pub title: Option<String>,
-    /// The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`.
+    /// The member that names the entry above: the id of an entry of the same list, or an item as `<source>#<item>`. Not
+    /// with a `*` in `list`.
     pub parent: Option<String>,
+    /// The members that hold retired ids, on a row of the list before the `*` or at the top of the file: a list of ids, a
+    /// list of entries with the member `item` names, or an object by id.
+    pub retired: Option<MemberNames>,
+    /// `scenarios`, the one value: an entry is built by the evidence of the scenarios below it, and by nothing else.
+    pub built_by: Option<String>,
+    /// The member of an entry that lists the ids of its scenarios.
+    pub scenarios: Option<String>,
+    /// The member of an entry that says what is still missing: while it holds something, the entry is not built.
+    pub open_while: Option<String>,
+}
+
+/// `items.sources[].ids`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum HeadingIds {
+    /// The name has to be unique in its file, and the item is `<id>#<path>/<name>`.
+    File,
+}
+
+/// One name of a member, or a list of names.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum MemberNames {
+    One(String),
+    Several(Vec<String>),
+}
+
+impl MemberNames {
+    pub fn as_slice(&self) -> &[String] {
+        match self {
+            MemberNames::One(name) => std::slice::from_ref(name),
+            MemberNames::Several(names) => names,
+        }
+    }
 }
 
 /// `roadmap:` (0.60): verification of the declarative roadmap (`spec/roadmap.json`) and of the status snapshot `status_path` names.
@@ -121,12 +160,23 @@ pub struct RoadmapSection {
     #[serde(default = "default_max_status_age_hours")]
     #[schemars(range(min = 1))]
     pub max_status_age_hours: u64,
-    /// When `true`, missing roadmap or configured status files fail closed; when `false`, missing files report `missing` unless `--strict`.
+    /// When `true`, missing roadmap or configured status files fail closed. When `false`, `gate check` passes over a missing file, and `roadmap check` fails on a missing roadmap file but not on a missing status file, unless `--strict`.
     #[serde(default)]
     pub require_present: bool,
     /// Repository-relative paths considered status-collector outputs for status-only commit freshness.
     #[serde(default = "default_status_self_files")]
     pub status_self_files: Vec<String>,
+    /// `require`: `works open` on items of this repository asks which milestone of the roadmap the work belongs to, and takes a
+    /// reason with `--off-roadmap` when none applies (0.68). Absent: nothing is asked.
+    #[serde(default)]
+    pub works: Option<RoadmapWorks>,
+}
+
+/// `roadmap.works`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RoadmapWorks {
+    Require,
 }
 
 impl Default for RoadmapSection {
@@ -137,6 +187,7 @@ impl Default for RoadmapSection {
             max_status_age_hours: default_max_status_age_hours(),
             require_present: false,
             status_self_files: default_status_self_files(),
+            works: None,
         }
     }
 }

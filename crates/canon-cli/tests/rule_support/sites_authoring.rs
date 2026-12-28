@@ -36,11 +36,18 @@ pub const SITES: &[Site] = &[
     site("works/open.rs:check:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["for-repository"] }),
     site("works/open.rs:check:INPUT_INVALID#2", Kind::Validator { command: "works open", arguments: &["items", "work-kind", "rows"] }),
     site("works/open.rs:check:INPUT_INVALID#3", Kind::Validator { command: "works open", arguments: &["deliver", "work-kind"] }),
+    site("works/open.rs:check:INPUT_INVALID#4", Kind::Validator { command: "works open", arguments: &["off-roadmap"] }),
     site("works/open.rs:open:INPUT_INVALID#1", Kind::Domain { command: "works open", argument: "work" }),
     site("works/open.rs:open:INPUT_INVALID#2", Kind::Precondition("whether a work has the id that --work gives is read from the records")),
     site("works/list.rs:listed:INPUT_INVALID#1", Kind::Precondition("--mine asks who calls: the environment says it, which no catalog example carries")),
     site("works/target.rs:whose:INPUT_INVALID#1", Kind::Precondition("whether --for-repository is taken depends on the repository: only one without code records works for others, and the server says which that is")),
     site("works/target.rs:malformed:INPUT_INVALID#1", Kind::Precondition("what an item may be depends on whose work it is: the repositories come from --for-repository, from the work that was brought in, or are the one it is recorded in")),
+    // canon items: neither a count of values nor a word that is no decision is a rule or a domain of the contract
+    site("items/replace.rs:check_split:INPUT_INVALID#1", Kind::Validator { command: "items replace", arguments: &["split"] }),
+    site("items/say.rs:check_decision:INPUT_INVALID#1", Kind::Validator { command: "items replace", arguments: &["decision"] }),
+    // canon directives: that a number stands alone, and that a reason is one, are no domain either
+    site("directives/mod.rs:check_numbers:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["directive"] }),
+    site("directives/mark.rs:check_reason:INPUT_INVALID#1", Kind::Validator { command: "directives mark", arguments: &["reason"] }),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),
     site("change.rs:run_new:CHANGE_ARGUMENT_INVALID#1", Kind::Unreachable("the staged brief is canon's own template and no --title (blank, several lines, a markdown heading, a colon, a tab) was found to make the plan adapter reject it; what is left is a failure of the staging directory, not an argument")),

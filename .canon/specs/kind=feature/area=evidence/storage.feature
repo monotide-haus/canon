@@ -266,3 +266,25 @@ Feature: evidence storage
     Given an archive with a summary, and the original that came back with an old branch
     When canon migrate runs
     Then the summary has the same bytes, and each record counts once
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:21Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-68-move-gaps.F4
+  @evidence.storage.25
+  Scenario: migrate keeps a byte-equal record under another name once
+    Given a record in the archive that is byte for byte one in the ledger, under a name of another hash
+    When canon migrate runs
+    Then the copy is removed and counted with the doubled records
+    And canon gate check reports what it reported without the copy
+
+  # canon: {"schema":1,"at":"2026-12-27T07:11:22Z","actor":{"agent_id":"gaps-planner-068","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-68-move-gaps.F4
+  @evidence.storage.26
+  Scenario: A record that differs, or is the only one of its content, stays and is named
+    Given a record under a wrong name whose content differs from every ledger record, and two wrongly named copies of one record
+    When canon migrate runs
+    Then the record that differs stays and the warning RECORD_MISNAMED names it
+    And both copies stay and are named, so no content is lost

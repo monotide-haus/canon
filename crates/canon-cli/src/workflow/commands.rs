@@ -629,7 +629,8 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
 pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
     const CMD: &str = "canon workflows status";
     let repo = resolve_repo_root(repo);
-    let records = Snapshot::new(&repo.join(LEDGER_ROOT));
+    // the records of the change alone (#374)
+    let records = crate::record_scope::Scope::of(&repo, &repo.join(LEDGER_ROOT), change).records;
     let flows = FlowChangesIndex::lazy();
     let ctx = match Context::load(&repo, &records, &flows) {
         Ok(ctx) => ctx,
@@ -1525,15 +1526,22 @@ fn change_completion_violations(
     let missing_scale =
         ctx.defs.config.required && ctx.defs.config.scale.is_some() && judge.is_none();
     if missing_scale {
-        out.push(canon_gate::Violation::new(
-            canon_gate::FailureClass::UncoveredCell,
-            format!("workflow {}", change.as_str()),
-            format!(
-                "{prefix}change `{}` has no scale judgement (WORKFLOW_SCALE_REQUIRED) — run `canon workflows judge {} --level <id> --answer <criterion>=<value>`",
-                change.as_str(),
-                change.as_str()
-            ),
-        ).process());
+        let command = format!(
+            "canon workflows judge {} --level <id> --answer <criterion>=<value>",
+            change.as_str()
+        );
+        out.push(
+            canon_gate::Violation::new(
+                canon_gate::FailureClass::UncoveredCell,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}change `{}` has no scale judgement (WORKFLOW_SCALE_REQUIRED) — run `{command}`",
+                    change.as_str()
+                ),
+            )
+            .with_command(command)
+            .process(),
+        );
     }
     let level = match ctx.level(change) {
         Ok(level) => level,
@@ -1564,15 +1572,22 @@ fn change_completion_violations(
         });
     }
     if ctx.defs.config.required && followed.is_empty() && !missing_scale {
-        out.push(canon_gate::Violation::new(
-            canon_gate::FailureClass::UncoveredCell,
-            format!("workflow {}", change.as_str()),
-            format!(
-                "{prefix}change `{}` has no workflow progress while `workflows.required: true` (WORKFLOW_REQUIRED) — run `canon workflows done {} --workflow <id>@<version> --step <step-id>`",
-                change.as_str(),
-                change.as_str()
-            ),
-        ).process());
+        let command = format!(
+            "canon workflows done {} --workflow <id>@<version> --step <step-id>",
+            change.as_str()
+        );
+        out.push(
+            canon_gate::Violation::new(
+                canon_gate::FailureClass::UncoveredCell,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}change `{}` has no workflow progress while `workflows.required: true` (WORKFLOW_REQUIRED) — run `{command}`",
+                    change.as_str()
+                ),
+            )
+            .with_command(command)
+            .process(),
+        );
     }
     for workflow in &followed {
         let Some(effective) = ctx.defs.effective.get(workflow) else {
@@ -1654,36 +1669,83 @@ fn change_completion_violations(
                 )
             }
             .map_or_default(|c| format!("; or record it under {c}"));
-            let detail = match step.status {
+            let of_step = |verb: &str| {
+                format!(
+                    "canon workflows {verb} {} --workflow {workflow} --step {}",
+                    change.as_str(),
+                    step.step
+                )
+            };
+            // The refusal names the step; the next step of `canon status` also names what the definition asks of whoever takes it.
+            let asked = |verb: &str, roles: &[String], evidence: Option<&EvidenceSpec>| {
+                let mut command = of_step(verb);
+                if verb == "verify" {
+                    command.push_str(" --result <pass|fail>");
+                }
+                if let Some(evidence) = evidence.filter(|evidence| evidence.required) {
+                    command.push_str(&format!(" --evidence <{}>", evidence.kind.as_str()));
+                }
+                match roles {
+                    [] => {}
+                    [role] => command.push_str(&format!(" --workflow-role {role}")),
+                    roles => command.push_str(&format!(" --workflow-role <{}>", roles.join("|"))),
+                }
+                command + " --actor <unit> --session <session>"
+            };
+            let defined = effective.step(&step.step);
+            // A workflow names roles of its own; one that is canon's too says whose step it is.
+            let canons = |roles: &[String]| {
+                roles
+                    .iter()
+                    .find(|role| crate::role::Role::parse(role).is_some())
+                    .cloned()
+            };
+            let (detail, command, role) = match step.status {
                 StepStatus::AwaitingVerification => {
                     let pending_note = if step.pending_roles.is_empty() {
                         String::new()
                     } else {
                         format!("; pending roles: {}", step.pending_roles.join(", "))
                     };
-                    format!(
-                        "{prefix}change `{}` has unverified workflow step `{}` in `{workflow}` (awaiting verification{pending_note}) — verify it from another session with `canon workflows verify {} --workflow {workflow} --step {} --result pass`{or_cover}",
-                        change.as_str(),
-                        step.step,
-                        change.as_str(),
-                        step.step
+                    let listed = defined.map_or_else(Vec::new, Step::verify_roles);
+                    let roles = if step.pending_roles.is_empty() {
+                        &listed
+                    } else {
+                        &step.pending_roles
+                    };
+                    let evidence = defined
+                        .and_then(|step| step.verify.as_ref())
+                        .and_then(|verify| verify.evidence.as_ref());
+                    (
+                        format!(
+                            "{prefix}change `{}` has unverified workflow step `{}` in `{workflow}` (awaiting verification{pending_note}) — verify it from another session with `{} --result pass`{or_cover}",
+                            change.as_str(),
+                            step.step,
+                            of_step("verify")
+                        ),
+                        asked("verify", roles, evidence),
+                        canons(roles),
                     )
                 }
-                StepStatus::Reopened => format!(
-                    "{prefix}change `{}` has reopened workflow step `{}` in `{workflow}` (reopened) — settle it again with `canon workflows done {} --workflow {workflow} --step {}`{or_cover}",
-                    change.as_str(),
-                    step.step,
-                    change.as_str(),
-                    step.step
-                ),
-                _ => format!(
-                    "{prefix}change `{}` has incomplete workflow step `{}` in `{workflow}` ({}) — complete it with `canon workflows done {} --workflow {workflow} --step {}`{or_cover}",
-                    change.as_str(),
-                    step.step,
-                    step.status.as_str(),
-                    change.as_str(),
-                    step.step
-                ),
+                status => {
+                    let roles = defined.map_or(&[][..], |step| step.role.as_slice());
+                    let (state, verb) = if status == StepStatus::Reopened {
+                        ("reopened", "settle it again")
+                    } else {
+                        ("incomplete", "complete it")
+                    };
+                    (
+                        format!(
+                            "{prefix}change `{}` has {state} workflow step `{}` in `{workflow}` ({}) — {verb} with `{}`{or_cover}",
+                            change.as_str(),
+                            step.step,
+                            status.as_str(),
+                            of_step("done")
+                        ),
+                        asked("done", roles, defined.map(|step| &step.evidence)),
+                        canons(roles),
+                    )
+                }
             };
             out.push(
                 canon_gate::Violation::new(
@@ -1691,6 +1753,7 @@ fn change_completion_violations(
                     format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
                     format!("{detail}{}", notes.get(workflow).map_or("", String::as_str)),
                 )
+                .with_step(command, role)
                 .process(),
             );
         }
@@ -2397,8 +2460,22 @@ pub fn check_tag(
     changes: &[ChangeId],
     tolerance: &mut Tolerance<'_>,
 ) -> Result<Option<(String, String)>, CliError> {
+    let records = Snapshot::new(&repo.join(LEDGER_ROOT));
+    check_tag_over(repo, &records, workflow, step, changes, tolerance)
+}
+
+/// [`check_tag`] over `records` of the repository's ledger, for who holds those the changes turn on (#374).
+pub(crate) fn check_tag_over(
+    repo: &Path,
+    records: &Snapshot,
+    workflow: Option<&str>,
+    step: Option<&str>,
+    changes: &[ChangeId],
+    tolerance: &mut Tolerance<'_>,
+) -> Result<Option<(String, String)>, CliError> {
     super::record::check_tag(
         repo,
+        records,
         &Tag {
             workflow: workflow.map(str::to_string),
             step: step.map(str::to_string),
@@ -2415,6 +2492,7 @@ pub fn check_tag(
 /// write the brief is read for (`canon reviews brief`); checking or approving a brief lets nothing through.
 pub fn check_brief_tag(
     repo: &Path,
+    records: &Snapshot,
     change: &ChangeId,
     text: &str,
     approved: bool,
@@ -2452,7 +2530,13 @@ pub fn check_brief_tag(
     if !approved {
         return tolerance
             .spelled(spell, |tolerance| {
-                super::record::check_tag(repo, &tag, std::slice::from_ref(change), tolerance)
+                super::record::check_tag(
+                    repo,
+                    records,
+                    &tag,
+                    std::slice::from_ref(change),
+                    tolerance,
+                )
             })
             .map(drop)
             .map_err(in_brief);

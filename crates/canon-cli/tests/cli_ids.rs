@@ -225,7 +225,7 @@ fn unchanged(repo: &Path, before: &BTreeMap<PathBuf, Option<Vec<u8>>>, what: &st
     let changed = harness::changed(before, &harness::tree(repo));
     let changed: Vec<_> = changed
         .iter()
-        .filter(|p| !p.to_string_lossy().contains(".canon/audit"))
+        .filter(|p| !p.to_string_lossy().contains(".canon/audit") && !records::is_derived_index(p))
         .collect();
     assert!(changed.is_empty(), "{what} wrote {changed:?}");
 }

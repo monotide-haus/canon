@@ -1,0 +1,21 @@
+{
+  "actor": {
+    "agent_id": "impl-1",
+    "role": "implementer",
+    "session_id": "0f3a9c"
+  },
+  "at": "2026-12-26T10:00:00Z",
+  "authority": "unapproved-policy",
+  "by": [
+    "design#sign-in"
+  ],
+  "code_commit": "3f2a91bc3f2a91bc3f2a91bc3f2a91bc3f2a91bc",
+  "decision": "acme/shop#412",
+  "digest": "sha256:476b7e61fbe1cb47c798330b9038fc7f5020b579b2a0d56016c537e11715eb77",
+  "event": "dropped",
+  "event_id": "01M9ZZN98KG7C8RR2WP9J5VPK9",
+  "item": "design#login",
+  "kind": "item_event",
+  "schema": 1,
+  "seq": 2
+}

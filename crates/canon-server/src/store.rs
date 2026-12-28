@@ -1,6 +1,7 @@
 //! Where the records live: one git folder per repository, `<data>/repos/<owner>/<name>/`.
 //!
-//! - The folder holds the server's `canon.yaml` and `.canon/` (and spec or workflow folders outside it). `.git` holds the
+//! - The folder holds the server's `canon.yaml`, `.canon/`, `canon.project.yaml` when the repository has one (and the spec,
+//!   workflow or vocabulary folders they name outside `.canon/`). `.git` holds the
 //!   product's commits. No product file is checked out, so **everything in the folder is a record** unless [`LEFT_OUT`]
 //!   names it.
 //! - The records' own history is [`RECORDS_REF`], one commit per write, on top of the product commit the records came with.
@@ -11,7 +12,7 @@
 //! - A write leaves [`MARK`] while it runs. A folder that has the mark when the lock is taken, or when the server starts, is
 //!   put back to the last commit first ([`settle`]), so a write counts from the moment its commit is made and not before.
 //!
-//! A repository is made in `<data>/new/` and moved into place whole ([`Store::create`]).
+//! A repository is made in `<data>/new/` and moved into place whole ([`Store::create`]), by one process at a time.
 //!
 //! Records that live on a git host are written through [`crate::host`]: there the history moves when the host has the commit.
 
@@ -24,6 +25,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::paths;
+use canon_model::project::named_vocab_dir;
 use parking_lot::{FairMutex, RwLock};
 use serde_json::json;
 
@@ -66,6 +68,28 @@ const NOT_OF_WORKS: [&str; 4] = [
     paths::INDEX_DIR,
     paths::MIGRATE_DIR,
 ];
+
+/// The kinds of records that decide which milestone counts a work: where an item went, and which scenarios still stand.
+const OF_MILESTONES: [&str; 2] = ["kind=item_event", "kind=scenario_state"];
+
+/// The kinds of records no state of an item rests on.
+const NOT_OF_ITEMS: [&str; 6] = [
+    "kind=preservation_event",
+    "kind=run",
+    "kind=strategy_item",
+    "kind=task",
+    "kind=trajectory",
+    "kind=workflow_event",
+];
+
+/// Whether one of the lines about directives in the folder `lines` of the last commit settles one into an item: what canon then
+/// notes of the item rests on its evidence, reviews and changes. The names say it.
+fn has_settled(folder: &Path, lines: &str) -> Result<bool, StoreError> {
+    let below = format!("{lines}/");
+    let args = ["ls-tree", "--name-only", RECORDS_REF, "--", &below];
+    let names = Git::new(folder, args).text()?;
+    Ok(names.lines().any(|name| name.contains("_settled_")))
+}
 
 /// The index of the history, kept so that a commit reads only the files that changed.
 const INDEX: &str = ".git/canon-records.index";
@@ -169,6 +193,15 @@ impl Store {
         self.repos()
             .join(repository.owner())
             .join(repository.name())
+    }
+
+    /// The file of one repository's making. [`Store::create`] holds its lock, so that no other process puts the repository in
+    /// place meanwhile: the serving one fetches what a making has sent to the git host, and would put it there open. From
+    /// the records of a closed repository going out until it has its place the file says so, for who makes it after a making
+    /// that was cut off.
+    pub(crate) fn making(&self, repository: &Repository) -> PathBuf {
+        let owner = self.data.join("making").join(repository.owner());
+        owner.join(repository.name())
     }
 
     /// Remove what an import or restore that was cut off left. One that still runs in another process is younger than a day.
@@ -286,6 +319,15 @@ impl Store {
         repository: &Repository,
         build: impl FnOnce(&Path) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
+        let making = self.making(repository);
+        if let Some(owner) = making.parent() {
+            at("make", owner, fs::create_dir_all(owner))?;
+        }
+        let mut options = OpenOptions::new();
+        options.create(true).truncate(false).write(true);
+        let note = at("open", &making, options.open(&making))?;
+        // one that was killed holds nothing
+        at("lock", &making, note.lock())?;
         let place = self.path(repository);
         if at("read", &place, place.try_exists())? {
             return Err(StoreError::Exists);
@@ -308,6 +350,10 @@ impl Store {
                 Err(cause) => return at("make", &place, Err(cause)),
             }
             sync(&owner)?;
+            // the folder says it from here on
+            if let Err(failure) = at("empty", &making, note.set_len(0)) {
+                log_problem("the note of a making stays", &failure);
+            }
             Ok(made)
         });
         if made.is_err() {
@@ -435,22 +481,37 @@ impl Records for Store {
     fn works_key(&self, repository: &Repository) -> Result<String, StoreError> {
         let folder = self.folder(repository)?;
         let events = format!("{}/kind=work_event", paths::LEDGER_DIR);
+        let lines = format!("{}/kind=directive_event", paths::LEDGER_DIR);
         // a spec root may lie outside of `.canon`, which the first list has
         let below = format!("{}/", paths::CANON_DIR);
         let lists: [&[&str]; 2] = [&[], &[&below, &events]];
         let mut key = String::new();
+        let mut of_items = String::new();
+        let mut has_lines = false;
         for named in lists {
             let args = ["ls-tree", RECORDS_REF, "--"].iter().chain(named);
             let listed = Git::new(&folder, args).text()?;
             for line in listed.lines() {
                 let path = line.split_once('\t').map_or("", |(_, path)| path);
                 // git lists what is beside the events too
-                let beside = Path::new(path).starts_with(paths::LEDGER_DIR) && path != events;
-                if path != paths::CANON_DIR && !beside && !NOT_OF_WORKS.contains(&path) {
-                    key.push_str(line);
-                    key.push('\n');
-                }
+                let beside = Path::new(path)
+                    .strip_prefix(paths::LEDGER_DIR)
+                    .ok()
+                    .filter(|_| path != events && path != lines);
+                has_lines |= path == lines;
+                let into = match beside.map(|kind| kind.to_str().unwrap_or_default()) {
+                    None if path == paths::CANON_DIR || NOT_OF_WORKS.contains(&path) => continue,
+                    None => &mut key,
+                    Some(kind) if OF_MILESTONES.contains(&kind) => &mut key,
+                    Some(kind) if kind.is_empty() || NOT_OF_ITEMS.contains(&kind) => continue,
+                    Some(_) => &mut of_items,
+                };
+                into.push_str(line);
+                into.push('\n');
             }
+        }
+        if has_lines && has_settled(&folder, &lines)? {
+            key.push_str(&of_items);
         }
         Ok(key)
     }
@@ -644,8 +705,7 @@ fn place(folder: &Path, files: &[Placed]) -> Result<Placement, StoreError> {
     if files.is_empty() {
         return Ok(placement);
     }
-    let settings = folder.join(CANON_YAML);
-    let roots = record_places(&at("read", &settings, fs::read_to_string(&settings))?)?;
+    let roots = folder_places(folder)?.ok_or_else(|| unavailable("there is no canon.yaml"))?;
     for file in files {
         let invalid = |problem: &str| StoreError::Invalid {
             what: file.path.clone(),
@@ -701,13 +761,37 @@ pub(crate) fn inside(path: &str) -> Option<PathBuf> {
     (plain && !clean.as_os_str().is_empty() && !paths::names_git_folder(&clean)).then_some(clean)
 }
 
-/// Where the settings `canon_yaml` keep records: `canon.yaml`, `.canon`, and each spec root, the workflow folder and the
-/// scale file that is outside `.canon`.
-pub(crate) fn record_places(canon_yaml: &str) -> Result<Vec<String>, StoreError> {
+/// [`record_places`] of the settings and the profile that are in `folder`; `None` when it has no `canon.yaml`.
+fn folder_places(folder: &Path) -> Result<Option<Vec<String>>, StoreError> {
+    let read = |name: &str| {
+        let path = folder.join(name);
+        match fs::read_to_string(&path) {
+            Ok(text) => Ok(Some(text)),
+            Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(cause) => at("read", &path, Err(cause)),
+        }
+    };
+    let Some(settings) = read(CANON_YAML)? else {
+        return Ok(None);
+    };
+    record_places(&settings, read(paths::PROJECT_FILE)?.as_deref()).map(Some)
+}
+
+/// Where the settings `canon_yaml` and the profile `project` (the text of `canon.project.yaml`, when there is one) keep
+/// records: the two files, `.canon`, and each spec root, the workflow folder, the scale file and the vocabulary folder that
+/// is outside `.canon`.
+pub(crate) fn record_places(
+    canon_yaml: &str,
+    project: Option<&str>,
+) -> Result<Vec<String>, StoreError> {
     let invalid = |what: String, problem: String| StoreError::Invalid { what, problem };
     let settings: serde_yaml::Value = serde_yaml::from_str(canon_yaml)
         .map_err(|cause| invalid(CANON_YAML.to_string(), format!("is not YAML: {cause}")))?;
-    let mut places = vec![CANON_YAML.to_string(), paths::CANON_DIR.to_string()];
+    let mut places = vec![
+        CANON_YAML.to_string(),
+        paths::CANON_DIR.to_string(),
+        paths::PROJECT_FILE.to_string(),
+    ];
     for (setting, value) in paths::named_places(&settings) {
         let Some(clean) = inside(value) else {
             return Err(invalid(
@@ -721,6 +805,18 @@ pub(crate) fn record_places(canon_yaml: &str) -> Result<Vec<String>, StoreError>
             "specs.roots[].root" | "workflows.root" | "workflows.scale"
         );
         if kept && !clean.starts_with(paths::CANON_DIR) {
+            places.push(clean.to_string_lossy().into_owned());
+        }
+    }
+    // a profile that does not read is canon's to say, as in local mode, and its folder is the usual one
+    if let Some(value) = project.and_then(named_vocab_dir) {
+        let Some(clean) = inside(&value) else {
+            return Err(invalid(
+                format!("{} `vocabDir`", paths::PROJECT_FILE),
+                format!("names `{value}`, which is not a folder inside the repository"),
+            ));
+        };
+        if !clean.starts_with(paths::CANON_DIR) {
             places.push(clean.to_string_lossy().into_owned());
         }
     }
@@ -830,8 +926,44 @@ pub(crate) fn revision_at(folder: &Path, end: &str) -> Result<u64, StoreError> {
     found.ok_or_else(|| unavailable("the last commits of the records have no revision"))
 }
 
+/// Have git know the attached files that it holds whole, because they are older than `attachments: lfs`. On a volume that was
+/// filled or copied it reads a file again, and the filter of git LFS would put a pointer to each of them into the next write.
+fn keep_whole(folder: &Path) -> Result<(), StoreError> {
+    if !lfs::takes_attached(folder)? {
+        return Ok(());
+    }
+    let args = [
+        "diff-files",
+        "--raw",
+        "--no-abbrev",
+        "--diff-filter=M",
+        "-z",
+        "--",
+        paths::ARTIFACTS_SHA256_DIR,
+    ];
+    let unknown = history(folder, &args).run()?;
+    let unknown = String::from_utf8_lossy(&unknown);
+    // `:<mode> <mode> <blob> <blob> M` and the path, each with a NUL after it
+    let mut fields = unknown.split_terminator('\0');
+    let mut files = Vec::new();
+    while let (Some(facts), Some(path)) = (fields.next(), fields.next()) {
+        files.push((facts.split(' ').nth(2).unwrap_or_default(), path));
+    }
+    let pointers = lfs::pointers(folder, files.iter().map(|(blob, _)| *blob))?;
+    files.retain(|(blob, _)| !pointers.contains_key(*blob));
+    if files.is_empty() {
+        return Ok(());
+    }
+    let whole: String = files.iter().map(|(_, path)| format!("{path}\0")).collect();
+    // git trusts no file that is as young as its index, so the index has to be written anew also when nothing in it changes
+    let args = ["update-index", "--force-write-index", "-z", "--stdin"];
+    lfs::unfiltered(history(folder, &args)).stdin(whole).run()?;
+    Ok(())
+}
+
 /// The git tree of the folder as it is, without [`LEFT_OUT`].
 pub(crate) fn folder_tree(folder: &Path) -> Result<String, StoreError> {
+    keep_whole(folder)?;
     let mut add = vec!["add", "-A", "-f", "--", "."];
     let left_out: Vec<String> = LEFT_OUT
         .iter()
@@ -860,12 +992,7 @@ fn commit_of_folder(
     note: &Note<'_>,
 ) -> Result<Option<String>, StoreError> {
     // no commit takes settings that name a place outside the folder, however they came to stand there
-    let settings = folder.join(CANON_YAML);
-    match fs::read_to_string(&settings) {
-        Ok(text) => drop(record_places(&text)?),
-        Err(cause) if cause.kind() == io::ErrorKind::NotFound => {}
-        Err(cause) => return at("read", &settings, Err(cause)),
-    }
+    folder_places(folder)?;
     let tree = folder_tree(folder)?;
     let named = |what: &str| Git::new(folder, ["rev-parse", &format!("{base}^{{{what}}}")]).text();
     if tree == named("tree")? {
@@ -1248,12 +1375,12 @@ mod tests {
     fn a_root_outside_the_repository_is_refused_and_one_inside_canon_needs_no_place_of_its_own() {
         let yaml = |root: &str| format!("specs:\n  roots:\n    - {{id: a, root: {root}}}\n");
         assert_eq!(
-            record_places(&yaml("./specs/web")).unwrap(),
-            ["canon.yaml", ".canon", "specs/web"]
+            record_places(&yaml("./specs/web"), None).unwrap(),
+            ["canon.yaml", ".canon", "canon.project.yaml", "specs/web"]
         );
         assert_eq!(
-            record_places(&yaml(".canon/specs")).unwrap(),
-            ["canon.yaml", ".canon"]
+            record_places(&yaml(".canon/specs"), None).unwrap(),
+            ["canon.yaml", ".canon", "canon.project.yaml"]
         );
         for outside in [
             "specs: {roots: [{id: a, former_roots: [../specs]}]}\n",
@@ -1265,14 +1392,17 @@ mod tests {
             "briefs: {require_refs: {modules: {map: ../map.md#modules}}}\n",
         ] {
             assert!(
-                matches!(record_places(outside), Err(StoreError::Invalid { .. })),
+                matches!(
+                    record_places(outside, None),
+                    Err(StoreError::Invalid { .. })
+                ),
                 "{outside}"
             );
         }
         for outside in ["../specs", "/specs", ".", ".git/x"] {
             assert!(
                 matches!(
-                    record_places(&yaml(outside)),
+                    record_places(&yaml(outside), None),
                     Err(StoreError::Invalid { .. })
                 ),
                 "{outside}"

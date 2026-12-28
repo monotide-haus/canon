@@ -98,7 +98,7 @@ fn snapshot_tree(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {
                 walk(base, &p, out);
             } else if p.is_file() {
                 let rel = p.strip_prefix(base).unwrap().to_path_buf();
-                if rel.to_string_lossy().ends_with(".lock") {
+                if rel.to_string_lossy().ends_with(".lock") || records::is_derived_index(&rel) {
                     continue;
                 }
                 out.push((rel, std::fs::read(&p).unwrap()));
@@ -1669,6 +1669,8 @@ fn format_pointer_02_finding_pointer_resolves_across_archive_and_refuses_bad_tar
             "add-login_1_1",
             "--disposition",
             "rejected",
+            "--as",
+            "reviewer",
             "--reason",
             "fixed by rerun",
             "--actor",

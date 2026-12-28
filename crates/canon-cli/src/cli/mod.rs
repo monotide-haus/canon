@@ -12,6 +12,7 @@ pub mod brief;
 pub mod change;
 pub mod context_pack;
 pub mod demo;
+pub mod directives;
 pub mod dispatch;
 pub mod divergence;
 pub mod evidence;
@@ -23,6 +24,7 @@ pub mod inventory;
 pub mod items;
 pub mod ledger;
 pub mod meta;
+pub mod milestones;
 pub mod plugin;
 pub mod policy;
 pub mod prompt;
@@ -48,6 +50,7 @@ pub use brief::BriefCommand;
 pub use change::ChangeCommand;
 pub use context_pack::ContextPackCommand;
 pub use demo::DemoCommand;
+pub use directives::DirectiveCommand;
 pub use dispatch::DispatchCommand;
 pub use divergence::DivergenceCliCommand;
 pub use evidence::EvidenceCommand;
@@ -58,6 +61,7 @@ pub use ingest::IngestCommand;
 pub use inventory::InventoryCommand;
 pub use items::ItemCommand;
 pub use ledger::LedgerCommand;
+pub use milestones::MilestoneCommand;
 pub use plugin::PluginCommand;
 pub use policy::PolicyCommand;
 pub use prompt::PromptCommand;
@@ -105,7 +109,10 @@ fn command_without_negatives() -> clap::Command {
             id.help("The guide id; `canon skills list` lists the guides")
         })
     });
+    // A switch given again means what it means once; an option given twice is refused before clap
+    // ([`crate::run::entry::malformed_argv`]).
     let root = Cli::command()
+        .args_override_self(true)
         .subcommand(atip::project::schema_command())
         .subcommand(skills);
     atip::project::point_help_at_schema(root, "canon", atip::doc::Level::L2)
@@ -292,11 +299,20 @@ pub enum Command {
         #[command(subcommand)]
         action: FileCommand,
     },
-    /// What a work can be about, read from the files that hold it
+    /// What a work can be about, read from the files that hold it, and what became of each
     #[command(name = "items")]
     Item {
         #[command(subcommand)]
         action: ItemCommand,
+    },
+    /// What became of the directives a team was given: in work, done, settled into an item, answered, nothing to do, or open
+    #[command(
+        name = "directives",
+        after_help = "Examples:\n  canon directives list 41 42/1 42/2 --left\n  canon directives mark 42/1 settled --into design#login"
+    )]
+    Directive {
+        #[command(subcommand)]
+        action: DirectiveCommand,
     },
     /// Who does what about which item, what came of it, and who holds it now
     #[command(name = "works")]
@@ -375,6 +391,15 @@ pub enum Command {
     Roadmap {
         #[command(subcommand)]
         action: RoadmapCommand,
+    },
+    /// The milestones of the roadmap, each with its state computed from what it names, and what is left of it
+    #[command(
+        name = "milestones",
+        after_help = "Examples:\n  canon milestones list\n  canon milestones get first-release"
+    )]
+    Milestone {
+        #[command(subcommand)]
+        action: MilestoneCommand,
     },
     /// Read what became of records a canon server answered as done
     #[command(

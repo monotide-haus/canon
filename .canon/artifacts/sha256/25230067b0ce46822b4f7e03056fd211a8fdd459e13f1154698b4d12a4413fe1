@@ -1,0 +1,1 @@
+Read the changed cases in canon_059_workflow_gates.rs and workflow_roles.rs: missing keys on done and verify, escaping paths at gate time, the child's version in the text output and a verify with no session are now asserted. The named cases passed in the stored report of the box run at 310b16b200; the reviewer did not run any test.

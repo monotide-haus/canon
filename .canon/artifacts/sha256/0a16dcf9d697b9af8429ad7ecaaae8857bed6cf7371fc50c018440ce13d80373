@@ -1,0 +1,1 @@
+Read the bound CI record and the workflow: the suite, doc tests and record tests pass without a network and only the four named report tests run outside it. The reviewer did not run any test.

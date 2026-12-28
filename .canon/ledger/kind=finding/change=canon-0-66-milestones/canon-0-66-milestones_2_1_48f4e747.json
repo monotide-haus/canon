@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:51.751130996Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:97706c2c10b7edbd67e3fd1bc01cb1b1101e969d9320f8be5399847b1545f6ff",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "4. F4 결정하는 이가 항목의 뜻이 바뀌었다고 적는다 → 그 항목을 부르는 일과 시나리오가 나온다 → 하던 이가 다음 답에서 듣고, 다시 본 뒤에 표시가 사라진다.",
+    "prefix": "적을 명령이 나온다**== → 한 줄씩 적으면 지나간다.\n",
+    "suffix": "\n5. F5 브리프를 쓰는 이가 대신하는 결정에 근거를 적"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:56",
+  "kind": "finding",
+  "review_id": "01MAQJ54KKKMEDY1K3BS02JEB7",
+  "reviewed_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "reviewer": "plan-reviewer-066",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "56, 113, 126, 127, 136, 152, 154: This line does not newly delete or end a person's data or credential, because 56 and 136 only stop showing a computed mark, 113, 126, 152 and 154 make canon refuse a change until a new line says where an item went while canon removes nothing and git keeps the old text, and 127 says the records are only ever added to.",
+  "worktree_dirty": false
+}

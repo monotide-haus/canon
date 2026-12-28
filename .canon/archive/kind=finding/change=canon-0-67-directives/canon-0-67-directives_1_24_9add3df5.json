@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:09.382238276Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:0e0260c783d814beb22509407ea65c701120532543362734f2c173fcdb2b9e0c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `scenarios`는 줄에서 시나리오의 번호 목록이 있는 칸의 이름이다. 그 시나리오는 그 줄의 아래가 된다. 브리프가 `research#<번호>`를 부르면 그 브리프의 시나리오도 아래가 된다.",
+    "prefix": "narios, open_while: lacks}\n```\n\n",
+    "suffix": "\n- `built_by: scenarios`이면 아래 시나"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:100",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 24,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "100: A brief that names `research#<id>` puts its scenarios below that row, and the sentence is not bound to the new settings. Today only headings of a design that are linked as `path#anchor` get scenarios (`linked_parts`, crates/canon-cli/src/brief_refs.rs). Sequence: a repository with a JSON source `screens` and a brief that names screens#home goes from 0.66 to 0.67 and changes nothing; screens#home turns from open to built, against line 117. Fix: say that this holds only for a source with `built_by` or `scenarios`, and in which place of the brief (the `Source:` line and Materials, as for links) and in which form the name counts.",
+  "worktree_dirty": false
+}

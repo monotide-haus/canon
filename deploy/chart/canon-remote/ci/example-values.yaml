@@ -22,6 +22,13 @@ settings:
     emailHeader: X-Auth-Email
     issuer: https://id.example.com
     audience: canon
+  workloadIssuers:
+    - issuer: https://kubernetes.default.svc.cluster.local
+      jwksUrl: https://kubernetes.default.svc/openid/v1/jwks
+      tokenFile: /etc/canon/platform/token
+      caFile: /etc/canon/platform/ca.crt
+      allow:
+        - {namespace: sandboxes, repositories: [widgets/gear]}
 secrets:
   mirror: {name: canon-code-reader}
   records: {name: canon-records-writer}

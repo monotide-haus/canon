@@ -1,0 +1,17 @@
+{
+  "actor": {
+    "agent_id": "canon-planner-067",
+    "role": "planner"
+  },
+  "at": "2026-12-26T13:08:59.997054896Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "digest": "sha256:61e8b12fa7c52fa81bcc458203e15bcc9754605ec1db2a6cf939e91cf4f8e627",
+  "domain": "planning",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "proposed",
+  "subject_id": "approval-edits",
+  "summary": "A repository may let an approving plan review count for later edits of the brief, and a delegated approval never replaces a person's own",
+  "title": "Approvals of a brief that was edited after its review or approval"
+}

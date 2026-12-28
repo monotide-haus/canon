@@ -122,7 +122,7 @@ pub(crate) fn ask(shelf: &Shelf, call: Sending<'_>) -> Result<ExitCode, CliError
             if away.call.output == "json" {
                 json_out::data("works get", &*work);
             } else {
-                crate::works::get::say(&work);
+                crate::works::get::say(&work, &away.call.address.repository);
             }
             Ok(ExitCode::SUCCESS)
         }
@@ -229,7 +229,7 @@ impl Away<'_> {
     }
 
     /// Keeps the work `id` as it is now for `who`, who holds it.
-    fn copy(&self, who: &Who, id: &str) {
+    fn copy(&mut self, who: &Who, id: &str) {
         let files = std::collections::BTreeMap::new();
         let reading = Sending {
             address: self.call.address,
@@ -242,12 +242,18 @@ impl Away<'_> {
             wait: COPY_WAIT,
         };
         // the call itself is done: without an answer the copy stays the one before
-        let Some(run) = client::post(&reading, None)
-            .ok()
-            .filter(|run| run.exit == 0)
-        else {
+        let Ok(run) = client::post(&reading, None) else {
             return;
         };
+        // the server told this read what waited for `who`, and says it no second time
+        for warning in warnings_of(&run, "json") {
+            if crate::works::notices::is_notice(&warning) {
+                self.tell(who, warning);
+            }
+        }
+        if run.exit != 0 {
+            return;
+        }
         let work = serde_json::from_str::<Value>(&run.stdout)
             .ok()
             .and_then(|mut envelope| serde_json::from_value(envelope["data"].take()).ok());
@@ -299,6 +305,10 @@ impl Away<'_> {
                 Ok(run) if run.exit == 0 => self.landed(entry, &run),
                 Ok(run) => {
                     let refusal = refusal_of(&run, &entry.call.output);
+                    // a refused run has told what waited as well
+                    for warning in warnings_of(&run, &entry.call.output) {
+                        self.tell(&entry.call.who, warning);
+                    }
                     if is_final(&refusal.code) {
                         self.keep_refused(&mut entry, refusal);
                     }
@@ -387,7 +397,7 @@ impl Away<'_> {
     }
 
     /// The server took the draft `entry`.
-    fn saved(&self, entry: &Entry, run: &Run) {
+    fn saved(&mut self, entry: &Entry, run: &Run) {
         let work = saved_in(run, &entry.call.output);
         // it becomes the name of a file
         if let Some(work) = work.filter(|work| WorkId::parse(work).is_ok()) {
@@ -420,7 +430,7 @@ impl Away<'_> {
     }
 
     /// Remembers what `run` says of a hold: the number the caller has.
-    fn learn(&self, operation: &str, who: &Who, output: &str, run: &Run) -> Option<u64> {
+    fn learn(&mut self, operation: &str, who: &Who, output: &str, run: &Run) -> Option<u64> {
         if run.exit != 0 {
             return None;
         }
@@ -765,7 +775,7 @@ fn saved_in(run: &Run, output: &str) -> Option<String> {
     rest.split_whitespace().next().map(str::to_string)
 }
 
-/// The warnings beside a success.
+/// The warnings beside an answer.
 fn warnings_of(run: &Run, output: &str) -> Vec<Warning> {
     if output == "json" {
         return serde_json::from_str::<Value>(&run.stdout)
@@ -773,10 +783,16 @@ fn warnings_of(run: &Run, output: &str) -> Vec<Warning> {
             .and_then(|envelope| serde_json::from_value(envelope["meta"]["warnings"].clone()).ok())
             .unwrap_or_default();
     }
-    // a run about works warns of one thing
+    // what a run about works says beside its answer is what its caller was told
     run.stderr
         .lines()
-        .map(|line| Warning::new("WORK_TAKEN_OVER", line))
+        // the error of a refusal comes after them
+        .take_while(|line| {
+            !line
+                .strip_prefix(json_out::TOOL)
+                .is_some_and(|rest| rest.starts_with(": "))
+        })
+        .map(|line| crate::works::notices::warning_of(line.to_string()))
         .collect()
 }
 

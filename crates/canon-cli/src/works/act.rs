@@ -141,6 +141,11 @@ impl<'a> Call<'a> {
         say: impl FnOnce(&Self) -> Result<Said, CliError>,
     ) -> Result<(WorkEventReport, bool), CliError> {
         let (events, new) = self.record(say)?;
+        Ok((self.report(&events)?, new))
+    }
+
+    /// The report of a call that answers with the first of `events`.
+    pub(crate) fn report(&self, events: &[WorkEvent]) -> Result<WorkEventReport, CliError> {
         let event = events
             .first()
             .ok_or_else(|| failed("INTERNAL", "the call recorded no event"))?;
@@ -158,7 +163,7 @@ impl<'a> Call<'a> {
                 .filter(|_| given)
                 .map(|hold| hold.saturating_add(2)),
         };
-        Ok((report, new))
+        Ok(report)
     }
 }
 

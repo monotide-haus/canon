@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:09.004192773Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:9413604215dadb7f8cc48b1597c38b0598ab80b88a352748a08ce207bb5f3cfa",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `--directive-state open`은 열린 것과, 담겼지만 되지 않은 것을 고른다.",
+    "prefix": "아는 것만 보여 주면 아무도 손대지 않은 지시가 빠진다.\n",
+    "suffix": "\n- 지시를 통째로 물었는데 요구 하나하나를 부른 일이나 "
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:86",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 20,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "86: The value `open` of `--directive-state` means more than the state open, while `--item-state open` and `--work-state open` pick exactly the state they name; and the words of the states in the answer are nowhere written, so the values of the option are a guess. Fix: list the words once (`in_work`, `settled`, `answered`, `nothing`, `done`, `open`, `unknown`), let the option take exactly these, and give the daily list a name of its own, for example the flag `--left`: open, settled and not done, and unknown.",
+  "worktree_dirty": false
+}

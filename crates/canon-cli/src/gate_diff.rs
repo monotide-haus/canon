@@ -1,11 +1,12 @@
-//! Git diff reader for `canon gate check --diff <RANGE>` (0.59 F4).
+//! The range of `canon gate check --diff` (0.59 F4) and of `canon items replace --diff`.
 //!
-//! Kept in its own module so `GATE_DIFF_INVALID` is attributed strictly to `gate check`.
+//! Kept in its own module so `GATE_DIFF_INVALID` is attributed only to the commands that take a range.
 //!
 //! A pull request begins where its branch left the default branch of `origin` as the clone records it (0.62.3): when that
 //! is later than the start of the range and the range does not already end on the default branch, the range is read from
 //! there, so what a later merge of the default branch brought in is no part of it.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -24,9 +25,9 @@ pub struct Diff {
     pub unshared: Option<&'static str>,
 }
 
-/// Read the changes of `range` via `GitCall`.
+/// `range` for git, with the commit that is judged where it leaves one out.
 /// Rejects flag-like ranges (starting with `-`), empty ranges, NUL, and whitespace fail-closed.
-pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
+fn checked(range: &str) -> Result<Cow<'_, str>, CliError> {
     let trimmed = range.trim();
     if trimmed.is_empty()
         || trimmed != range
@@ -44,7 +45,85 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
             "pass a range of two full commit ids, `<base>..<head>`",
         ))));
     }
-    let trimmed = &*canon_store::code_commit::range(trimmed);
+    Ok(canon_store::code_commit::range(trimmed))
+}
+
+fn failed(what: String) -> CliError {
+    crate::cli_error::refused("GATE_DIFF_INVALID", what)
+        .field("/diff")
+        .hint(atip::Hint::text(
+            crate::served::or("verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`", "pass a range of two full commit ids the server holds, `<base>..<head>`"),
+        ))
+}
+
+fn run_git(repo: &Path, range: &str, args: &[&str]) -> Result<String, CliError> {
+    let run = GitCall::new(repo).args(args).run();
+    run.map(|out| out.stdout_trimmed())
+        .map_err(|e| failed(format!("git cannot tell where `{range}` begins: {e}")))
+}
+
+/// The commits the sides of the checked `range` name: the left one, and the right one when the range has two sides.
+fn named(repo: &Path, range: &str) -> Result<(String, Option<String>), CliError> {
+    let commit = |name: &str| {
+        let name = if name.is_empty() { "HEAD" } else { name };
+        let name = format!("{name}^{{commit}}");
+        run_git(
+            repo,
+            range,
+            &["rev-parse", "--verify", "--end-of-options", &name],
+        )
+    };
+    let Some((left, right)) = range.split_once("...").or_else(|| range.split_once("..")) else {
+        return Ok((commit(range)?, None));
+    };
+    let right = commit(right)?;
+    Ok((commit(left)?, Some(right)))
+}
+
+/// The commit where `range` begins, as it is written: its left side, or for `...` the commit both sides share. It is not moved to
+/// the fork as in [`read`]: what left the default branch before the fork is what is looked for.
+pub fn start(repo: &Path, range: &str) -> Result<String, CliError> {
+    let range = checked(range)?;
+    match named(repo, &range)? {
+        (left, Some(right)) if range.contains("...") => {
+            run_git(repo, &range, &["merge-base", &left, &right])
+        }
+        (left, _) => Ok(left),
+    }
+}
+
+/// The two commits whose items a range is compared by.
+pub(crate) struct Ends {
+    /// The last commit the two sides of the range share, so that what one side lost since they parted is not the other's
+    /// loss; the left side as it is written when git finds none, which `shared` says.
+    pub base: String,
+    /// Where the range ends; `None` for the working tree, whose side of the history is that of `HEAD`.
+    pub head: Option<String>,
+    pub shared: bool,
+}
+
+pub(crate) fn ends(repo: &Path, range: &str) -> Result<Ends, CliError> {
+    let range = checked(range)?;
+    let (left, head) = named(repo, &range)?;
+    let other = head.as_deref().unwrap_or("HEAD");
+    let base = run_git(repo, &range, &["merge-base", &left, other]).ok();
+    Ok(Ends {
+        shared: base.is_some(),
+        base: base.unwrap_or(left),
+        head,
+    })
+}
+
+/// The refusal of a range whose two sides share no commit git can find, where there are items to compare.
+pub(crate) fn unshared(range: &str) -> CliError {
+    failed(format!(
+        "git finds no commit that the two sides of `{range}` share, so nobody can tell what the change takes away from the items (fetch the history between them)"
+    ))
+}
+
+/// Read the changes of `range` via `GitCall`.
+pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
+    let trimmed = &*checked(range)?;
     let (from_fork, unshared) = match begins(repo, trimmed) {
         Begins::AsGiven => (None, None),
         Begins::AtFork(ends) => (Some(ends), None),
@@ -66,16 +145,10 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
         None => args.push(trimmed),
     }
     args.push("--");
-    let output = GitCall::new(repo).args(args).run().map_err(|e| {
-        crate::cli_error::refused(
-            "GATE_DIFF_INVALID",
-            format!("git diff `{trimmed}` failed: {e}"),
-        )
-        .field("/diff")
-        .hint(atip::Hint::text(
-            crate::served::or("verify that both revisions exist in git and pass a valid range such as `origin/main..HEAD` or `<base>..<head>`", "pass a range of two full commit ids the server holds, `<base>..<head>`"),
-        ))
-    })?;
+    let output = GitCall::new(repo)
+        .args(args)
+        .run()
+        .map_err(|e| failed(format!("git diff `{trimmed}` failed: {e}")))?;
     let mut paths = Vec::new();
     let mut added = BTreeSet::new();
     let mut fields = output

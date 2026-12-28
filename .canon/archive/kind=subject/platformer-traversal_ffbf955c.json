@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "s44-phase0",
+    "role": "implementer"
+  },
+  "at": "2026-12-27T17:11:40.122168463Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_ids": [
+    "canon-0-30-spec-backfill"
+  ],
+  "digest": "sha256:6b57818f9b06ef35bdbac8ebc9db0a2013c131a825e06c9b34b6cec68136766f",
+  "domain": "dev",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "building",
+  "status_reason": {
+    "actor": {
+      "agent_id": "canon-ship",
+      "role": "orchestrator"
+    },
+    "reason": "released by v0.30.0"
+  },
+  "subject_id": "platformer-traversal",
+  "summary": "Red panda locomotion, collision, and moving-platform carry for the platformer example corpus",
+  "title": "Platformer traversal: movement and moving platforms"
+}

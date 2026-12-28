@@ -4,7 +4,9 @@
 //! (`{schema, kind, at, actor}`, never a bare `by` string); the nine
 //! join-spine keys ([`ids`]) tie every kind together; [`evidence`]
 //! implements "malformed evidence is no evidence" (skip + violation,
-//! never panic); [`work_event`] holds the events of a work.
+//! never panic); [`work_event`] holds the events of a work,
+//! [`item_event`] the lines about an item, and [`directive_event`]
+//! those about a directive.
 //!
 //! JSON-schema export ([`schema_export`]) and the generated join-spine
 //! doc ([`join_spine_doc`]) are both driven by [`gen`], which the
@@ -15,6 +17,7 @@
 //! easy-to-forget CI step.
 
 pub mod approval;
+pub mod directive_event;
 pub mod envelope;
 pub mod envelope_check;
 pub mod evidence;
@@ -24,12 +27,14 @@ pub mod files;
 pub mod fold;
 pub mod gen;
 pub mod ids;
+pub mod item_event;
 pub mod jcs;
 pub mod join_spine_doc;
 pub mod kind_registry;
 pub mod layout;
 pub mod path_glob;
 pub mod paths;
+pub mod project;
 pub mod provenance;
 pub mod records;
 pub mod schema_export;
@@ -48,6 +53,7 @@ pub use approval::{
     ED25519_SPKI_PREFIX, RISK_APPROVAL_PAYLOAD_TYPE, STRATEGY_PROMOTION_PAYLOAD_TYPE,
     STRATEGY_ROLLBACK_PAYLOAD_TYPE,
 };
+pub use directive_event::{DirectiveContent, DirectiveEvent};
 pub use envelope::{
     Actor, AdvisoryMark, CanonRecord, Envelope, PassedRefusal, RecordActivity, RecordKind,
 };
@@ -56,10 +62,11 @@ pub use evidence::{
 };
 pub use fold::{fold_to_current_state, BindingSnapshot, FoldedState};
 pub use ids::{
-    regime_key, ChangeId, JoinKeyError, PrNumber, ProjectId, RegimeKey, ReviewId, RoleId, RunId,
-    ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId, TotalOrder, WorkEventId, WorkId,
-    WorkflowEventId,
+    regime_key, ChangeId, DirectiveEventId, ItemEventId, JoinKeyError, PrNumber, ProjectId,
+    RegimeKey, ReviewId, RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId,
+    TotalOrder, WorkEventId, WorkId, WorkflowEventId,
 };
+pub use item_event::{ItemContent, ItemEvent};
 pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};
 pub use provenance::{
     decision_authority, delegation_authority, is_ticket_reference, is_valid_authority,
@@ -69,16 +76,17 @@ pub use provenance::{
 pub use records::{
     ActDelegation, ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState,
     ChangeStatus, CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields,
-    DivergenceStatus, Escalation, EvidenceApproval, EvidenceAttachment, EvidenceAudit, EvidencePin,
-    EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition, FindingSettlement,
-    FindingSeverity, FindingStage, MigrationEventSummary, PinnedSpec, PlanReview, PlanVerdict,
-    PlanVerdictError, PolicySnapshot, PreservationEvent, PreservationEventType, PreservationObject,
-    PreservationOutcome, ProofLevel, ProvenanceRef, ReferenceWaiver, Reopen, ReportFormat,
-    ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run, RunLineage, RunStatus,
-    Scenario, ScenarioDecision, ScenarioState, ScenarioStep, SettledReference, SettledTarget,
-    SkillSnapshot, StatusOverride, StatusReason, StepOrigin, StrategyItem,
-    StrategyPromotionApproval, StrategyRef, StrategyRollbackApproval, Subject, SubjectStatus, Task,
-    TaskStatus, Trajectory, VerifyVerdict, WaivedViolation, WorkflowEvent, WorkflowEventKind,
+    DivergenceStatus, EditsSinceReview, Escalation, EvidenceApproval, EvidenceAttachment,
+    EvidenceAudit, EvidencePin, EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition,
+    FindingSettlement, FindingSeverity, FindingStage, FirstFixed, FixSeen, MigrationEventSummary,
+    PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot, PreservationEvent,
+    PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel, ProvenanceRef,
+    ReferenceWaiver, Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome,
+    ReviewPins, Run, RunLineage, RunStatus, Scenario, ScenarioDecision, ScenarioState,
+    ScenarioStep, SettledReference, SettledTarget, SkillSnapshot, StatusOverride, StatusReason,
+    StepOrigin, StrategyItem, StrategyPromotionApproval, StrategyRef, StrategyRollbackApproval,
+    Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict, WaivedViolation,
+    WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
 pub use work_event::{WorkContent, WorkEvent};

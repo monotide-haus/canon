@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T06:59:07.533236963Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:889fb502d5b7722b56d3567a3de286a394a69d58f2a3948cc877d8716b8a3493",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "  | 답함, 할 것 없음, 담김 | F2의 줄이 있다. 여럿이면 나중 것이다 |",
+    "prefix": " 지시를 통째로 부르는 열린 일이 있어도 하는 중이다 |\n",
+    "suffix": "\n  | 됨 | 이 요구를 부르던 일이 하나 이상 결과를 "
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:59",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "59: What a line on the whole directive says of its parts, and what a line on a part says under an open work on the whole, is missing or wrong. Sequence 1: `mark 41 nothing --reason ...`, then `list 41/1 41/2`: no line names the parts, so both are open for ever; a reader expects nothing to do. Sequence 2: a work on the whole of 41 is open and 41/2 is marked answered; line 58 gives in work, a reader expects answered. Fix: say that a line on the whole holds for each part without a later line of its own, and that a line on a part outweighs an open work that names only the whole.",
+  "worktree_dirty": false
+}

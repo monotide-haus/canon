@@ -290,7 +290,7 @@ Feature: works open
   Scenario: An issue of a held repository is taken without being looked up
     Given a server that holds a repository whose settings name no source `issues`
     When a work on an issue of it is opened, searched, listed, described and closed, by any spelling
-    Then the number is taken as an item canon could not look at, and the answer says so
+    Then the number is taken as an item canon could not look at, the answer says so, and a milestone that names it has the work
 
   # canon: {"schema":1,"at":"2026-12-27T12:39:27Z","actor":{"agent_id":"canon-roadmap-068","role":"implementer"}}
   @subject:works

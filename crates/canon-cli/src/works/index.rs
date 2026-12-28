@@ -5,7 +5,8 @@
 //! its files, so a run reads the folders that changed and no other. The items are read each time and written when they differ.
 //!
 //! A folder with a young file is read each time, since a rewrite could keep the file's time. It is written only when it says
-//! something else, so an index that is brought up to date twice is the same file.
+//! something else, and once more when its files are old enough to be told by their times, so an index that is brought up to
+//! date twice in a row is the same file.
 //!
 //! # What does not read
 //! A file that is no event, and a source of items that cannot be read, is noted with its reason and hides nothing else.
@@ -24,7 +25,7 @@ use canon_model::{WorkContent, WorkEvent};
 use canon_store::git_tier::{FileStamp, GitTier};
 use rusqlite::{params, OptionalExtension as _, Transaction};
 
-use super::compare::ItemRef;
+use super::compare::{ItemRef, DIRECTIVE};
 use super::db::{Db, DbError};
 use super::event::{works, Work};
 use super::items::{Items, LeftOut};
@@ -33,6 +34,10 @@ use crate::cli_error::CliError;
 
 /// How many folders are written in one transaction, so that other runs get their turn while a repository is read from nothing.
 const FOLDERS_A_WRITE: usize = 500;
+
+/// Whether the work of a row of `work` delivered, as the state of an item counts it: a building, documentation or fix that
+/// ended with a result for its code or its text, which no other work took over.
+pub(crate) const DELIVERED: &str = "work.state = 'closed' AND work.kind IN ('build', 'fix', 'documentation') AND EXISTS (SELECT 1 FROM result WHERE result.work = work.key AND result.row IN ('code', 'text') AND result.place <> 'passed_to')";
 
 /// Why a repository could not be indexed. What the database held of it before is still there.
 #[derive(Debug, thiserror::Error)]
@@ -125,7 +130,7 @@ pub(crate) fn index_with(
     items: &Items,
     left_out: &[LeftOut],
 ) -> Result<Indexed, IndexError> {
-    let mut listed = folders(&repo.join(paths::LEDGER_DIR))?;
+    let mut listed = folders(&repo.join(paths::LEDGER_DIR), RecordKind::WorkEvent)?;
     if private.is_some() {
         // what was read without the folder is read again with it
         for folder in listed.values_mut().filter(|held| !held.stamp.is_empty()) {
@@ -150,10 +155,10 @@ fn index_listed(
         "INSERT INTO repository (name) VALUES (?1) ON CONFLICT DO NOTHING",
         [name],
     )?;
-    let (repository, held_items): (i64, Option<String>) = tx.query_row(
-        "SELECT id, items FROM repository WHERE name = ?1",
+    let (repository, held_items, was_indexed): (i64, Option<String>, bool) = tx.query_row(
+        "SELECT id, items, indexed FROM repository WHERE name = ?1",
         [name],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
     )?;
     let held: HashMap<String, String> = tx
         .prepare("SELECT name, stamp FROM folder WHERE repository = ?1")?
@@ -165,7 +170,7 @@ fn index_listed(
         .collect();
     if !gone.is_empty() {
         // one that is there now came after the listing, and the run that indexed it took its opening away
-        let there = folders(&ledger)?;
+        let there = folders(&ledger, RecordKind::WorkEvent)?;
         gone.retain(|folder| !there.contains_key(*folder));
     }
     for folder in &gone {
@@ -231,24 +236,67 @@ fn index_listed(
         }
         tx.commit()?;
     }
-    if writes && !settled.is_empty() {
-        let tx = db.write()?;
-        for (folder, stamp) in &settled {
-            tx.prepare_cached("UPDATE folder SET stamp = ?3 WHERE repository = ?1 AND name = ?2")?
-                .execute(params![repository, folder, stamp])?;
+    // noted also when the run writes nothing else: else a volume that was just filled, all of it young, is read whole each
+    // time until somebody writes
+    if !settled.is_empty() {
+        if writes {
+            note_times(db.write()?, repository, &settled)?;
+        } else {
+            note_times_if_free(db, repository, &settled);
         }
-        tx.commit()?;
     }
-    db.conn().execute(
-        "UPDATE repository SET indexed = 1 WHERE id = ?1 AND indexed = 0",
-        [repository],
-    )?;
+    crate::directives::lines::index(db, repository, &tier)?;
+    if !was_indexed {
+        db.conn().execute(
+            "UPDATE repository SET indexed = 1 WHERE id = ?1",
+            [repository],
+        )?;
+    }
     Ok(indexed)
 }
 
-/// The folders below `kind=work_event/` of `ledger`, by name; a file that lies in none of them is under the empty name.
-fn folders(ledger: &Path) -> Result<BTreeMap<String, Folder>, IndexError> {
-    let kind = PathBuf::from(format!("kind={}", RecordKind::WorkEvent.as_str()));
+/// Notes the names, sizes and times of folders that say what they said, by which a later run leaves them unread.
+fn note_times(
+    tx: Transaction<'_>,
+    repository: i64,
+    settled: &[(String, String)],
+) -> rusqlite::Result<()> {
+    for (folder, stamp) in settled {
+        tx.prepare_cached("UPDATE folder SET stamp = ?3 WHERE repository = ?1 AND name = ?2")?
+            .execute(params![repository, folder, stamp])?;
+    }
+    tx.commit()
+}
+
+/// [`note_times`] for a run that writes nothing else: a favour to the runs after it, which it neither waits for nor fails
+/// by. One of those notes what could not be noted now.
+fn note_times_if_free(db: &Db, repository: i64, settled: &[(String, String)]) {
+    if let Ok(tx) = db.write_if_free() {
+        drop(note_times(tx, repository, settled));
+    }
+}
+
+/// The files of a kind that has no folders.
+pub(crate) struct ListedFiles {
+    /// The names, sizes and times of the files. `None` when one is so young that a rewrite could keep them, or when there is none.
+    pub(crate) stamp: Option<String>,
+    /// Below the ledger's root.
+    pub(crate) files: Vec<PathBuf>,
+}
+
+impl ListedFiles {
+    pub(crate) fn of(ledger: &Path, kind: RecordKind) -> Result<ListedFiles, IndexError> {
+        let folder = folders(ledger, kind)?.remove("").unwrap_or_default();
+        Ok(ListedFiles {
+            stamp: Some(folder.stamp).filter(|stamp| !stamp.is_empty()),
+            files: folder.files,
+        })
+    }
+}
+
+/// The folders below `kind=<kind>/` of `ledger`, by name; a file that lies in none of them is under the empty name.
+fn folders(ledger: &Path, kind: RecordKind) -> Result<BTreeMap<String, Folder>, IndexError> {
+    let kind = PathBuf::from(format!("kind={}", kind.as_str()));
     let unlisted = |path: &Path, error: &std::io::Error| {
         IndexError::Records(format!("`{}`: {error}", path.display()))
     };
@@ -382,7 +430,7 @@ fn is_gone(file: &Path) -> bool {
     std::fs::symlink_metadata(file).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
 }
 
-fn shown(file: &Path) -> String {
+pub(crate) fn shown(file: &Path) -> String {
     format!("{}/{}", paths::LEDGER_DIR, file.display())
 }
 
@@ -518,7 +566,7 @@ fn write_work(
             .ended
             .get_or_insert((row.state, row.proof.as_deref()));
     }
-    tx.prepare_cached("INSERT INTO work (folder, repository, id, state, kind, title, opened_at, ended_at, highest_hold, listed, private) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")?
+    tx.prepare_cached("INSERT INTO work (folder, repository, id, state, kind, title, opened_at, ended_at, moved_at, highest_hold, listed, private) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)")?
         .execute(params![
             folder,
             repository,
@@ -528,6 +576,7 @@ fn write_work(
             title,
             work.opened_at().map(|at| at.to_rfc3339()),
             work.end().map(|end| end.at.to_rfc3339()),
+            work.moved_at().map(|at| at.to_rfc3339()),
             work.highest_hold(),
             number(rows.len())?,
             private,
@@ -574,6 +623,19 @@ fn write_work(
                 deliverable.execute(params![key, assignment.row.as_str(), performer])?;
             }
         }
+    }
+    let mut directive = tx.prepare_cached(
+        "INSERT INTO directive (work, number) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+    )?;
+    let targets = opening
+        .into_iter()
+        .flat_map(|(_, opening)| &opening.targets);
+    let targets = targets.filter(|target| !ItemRef::parse(target, name).is_item());
+    let targets = targets
+        .filter(|target| target.starts_with(DIRECTIVE))
+        .map(|target| crate::directives::bare(target));
+    for number in targets.chain(work.directives()) {
+        directive.execute(params![key, number])?;
     }
     let mut row = tx.prepare_cached(
         "INSERT INTO row (work, repository, id, version, state, proof) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -647,23 +709,69 @@ mod tests {
         let (items, none) = (Items::default(), Vec::new());
         // this run lists, another one opens a work and indexes it, and this run goes on
         open(repo, "w1");
-        let before = folders(&ledger).unwrap();
+        let before = folders(&ledger, RecordKind::WorkEvent).unwrap();
         open(repo, "w2");
         index(&mut db, REPOSITORY, repo, None).unwrap();
         index_listed(&mut db, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         assert_eq!(held(&db), [is_open("w1"), is_open("w2")]);
 
         // the other order: the folder goes after it was listed, and is not read
-        let before = folders(&ledger).unwrap();
+        let before = folders(&ledger, RecordKind::WorkEvent).unwrap();
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w2")).unwrap();
         index_listed(&mut db, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         index(&mut db, REPOSITORY, repo, None).unwrap();
         assert_eq!(held(&db), [is_open("w1")]);
 
         let mut new = Db::open(&repo.join("new.db")).unwrap();
-        let before = folders(&ledger).unwrap();
+        let before = folders(&ledger, RecordKind::WorkEvent).unwrap();
         std::fs::remove_dir_all(ledger.join("kind=work_event/work=w1")).unwrap();
         index_listed(&mut new, REPOSITORY, repo, None, before, (&items, &none)).unwrap();
         assert!(held(&new).is_empty(), "{:?}", held(&new));
+    }
+
+    #[test]
+    fn noting_the_times_of_a_folder_neither_waits_for_the_write_lock_nor_fails_by_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        std::fs::write(repo.join("canon.yaml"), "storage: { mode: local }\n").unwrap();
+        open(repo, "w1");
+        let path = repo.join(paths::WORKS_DB_FILE);
+        let mut db = Db::open(&path).unwrap();
+        // the file is young, so the folder is noted by what it says
+        index(&mut db, REPOSITORY, repo, None).unwrap();
+        let (repository, name): (i64, String) = db
+            .conn()
+            .query_row("SELECT repository, name FROM folder", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap();
+        let stamp = |db: &Db| -> String {
+            db.conn()
+                .query_row("SELECT stamp FROM folder", [], |row| row.get(0))
+                .unwrap()
+        };
+        let waits = |db: &Db| -> i64 {
+            db.conn()
+                .query_row("PRAGMA busy_timeout", [], |row| row.get(0))
+                .unwrap()
+        };
+        let (said, waited) = (stamp(&db), waits(&db));
+        let times = [(name, "the times".to_string())];
+
+        let other = rusqlite::Connection::open(&path).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let asked = std::time::Instant::now();
+        note_times_if_free(&db, repository, &times);
+        assert!(asked.elapsed().as_secs() < 2, "{:?}", asked.elapsed());
+        assert_eq!(stamp(&db), said);
+        assert_eq!(
+            waits(&db),
+            waited,
+            "what writes after it waits as it did before"
+        );
+        other.execute_batch("ROLLBACK").unwrap();
+
+        note_times_if_free(&db, repository, &times);
+        assert_eq!(stamp(&db), "the times");
     }
 }

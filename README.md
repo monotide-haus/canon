@@ -59,8 +59,8 @@ Canon with `canon skills-install --source canon/skills-dev`.
 
 Contributors: run `just` to list the recipes for the build, the tests, the lint,
 canon's own gate and the other CI checks (`just ci` runs every check). Canon
-declares ATIP 2.0 CLI L2 and links the crates.io `atip` crate at 0.8.0, pinned
-by `Cargo.lock`. `just atip-install` installs `@monotide/atip-check` 0.10.1
+declares ATIP 2.1 CLI L2 and links the crates.io `atip` crate at 0.13.0, pinned
+by `Cargo.lock`. `just atip-install` installs `@monotide/atip-check` 0.18.0
 from the lockfile in `tools/atip-check/`. `just atip-static` runs the L2 static
 check against `docs/cli/canon.cli.json` (what PR CI runs); `just atip-deep` runs
 the full L2 check against the built canon binary, as `main` CI does; `just atip`
@@ -90,7 +90,10 @@ line says it was delegated, to which role and actor, under which policy and afte
 review. With a review, canon cannot tell that the
 reviewer was a separate session, only that the actor ids differ. Since 0.53 an entry may be scoped with `kinds`, `untouched` (against the
 brief's frontmatter `touches`) and `when` (a CEL expression over the brief's `Change` record: `record.change_id` and `record.subject_ids`);
-a brief outside the scope is refused with `DELEGATION_REQUIRED` and a `SCOPE_*` reason, and a human approves it.
+a brief outside the scope is refused with `DELEGATION_REQUIRED` and a `SCOPE_*` reason, and a human approves it. Since 0.68 an entry
+may say `review_holds: later-edits`: a review that approved then counts for later edits of the brief too, the approver is told which
+sections changed before the approval is written, and an edit that adds a risk needs a new review. A delegated approval never
+replaces a person's own that still holds.
 
 Knowledge-map and check scripts govern canonical-source/projection ownership;
 they are not substitutes for implementation or runtime enforcement.

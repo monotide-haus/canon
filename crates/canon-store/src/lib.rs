@@ -18,6 +18,7 @@ pub mod file_lock;
 pub mod fold;
 pub mod git;
 pub mod git_tier;
+pub mod outline;
 pub mod partition;
 pub mod snapshot;
 pub mod sqlite_tier;

@@ -1,0 +1,26 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer",
+    "session_id": "b21f5ef5-397d-42f7-8782-1736434233de"
+  },
+  "at": "2026-12-26T01:14:59.420302207Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "c272a2f5e2f3e083045e3449914ec0261f248e36",
+  "digest": "sha256:2a14eae960cda2d84bde673ecec90e3715c89fdb542ae8981f0baf602a99f3f2",
+  "disposition": "open",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAQYMF29XE8RMD3ZB42ZB1X3",
+  "reviewed_sha": "1b72663f29437977f700efec95b9858c488aba60",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Brief (Materials, row 4): #417's third expected item (evidence add fills in the file) is not built. Disclosed, and the 0.66.0 comment on #417 names only the other two, so not blocking. The reason 'the filled file adds nothing' is overstated: a file would catch a deleted test whose name another module of the package still has. Correct the sentence and say on #417 that the item is not done.",
+  "worktree_dirty": false
+}

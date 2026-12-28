@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:52.641173036Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:8fd761d512cfa087bbedcd1644922e53c03a43e6c57c29e40121a18af52d018b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `items replace --moved --diff <기준>..<지금>`은 옮겨 간 절의 「같음」 줄을 한 번에 적는다. `--dry-run`은 적지 않고 보여 준다. 새 자리가 둘 이상인 절은 적지 않고 남긴다.",
+    "prefix": "둔 꼴만 보여 준다. 버리는 명령을 채워서 주지 않는다.\n",
+    "suffix": "\n- `<새>`가 없는 항목이거나, 근거가 비었거나, 보여"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:124",
+  "kind": "finding",
+  "review_id": "01MAQJ54KKKMEDY1K3BS02JEB7",
+  "reviewed_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "reviewer": "plan-reviewer-066",
+  "round": 2,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Line 153 expects one --moved call after ids: file is first turned on, but lines 123-124 find a moved section in one other file only, and here it stays in its file under a new id; define it as exactly one place at the head, the same file included.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,43 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-067",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-067-b/items.txt",
+      "sha256": "e44e9c7ecdc106c1ef6f08f169393cd2cb501b0cdbb1aeff3f5eac9f73b574c2"
+    }
+  ],
+  "at": "2026-12-26T19:44:42.288993907Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "1d108ef958cca25c563e5e478a1a87b57c0e6245",
+  "digest": "sha256:d1d2c7acfc1d1b9961128964176be196662f9f74a21ba56b0d57ecf8f8760d5c",
+  "kind": "review",
+  "pin": "ecd34d621101cfa8830d8f7c00af82da08d1b1cc",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:works_items_13_milestones_the_list_and_a_work_follow_without_a_rule_of_their_own"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "751d808cea17efa3af1228b909103c976437e7e630d382254ce0fce7c5253c6f",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "ecd34d621101cfa8830d8f7c00af82da08d1b1cc"
+  },
+  "review_id": "01MASY4K9HTEHKCC0K59D71SF1",
+  "reviewer": "scenario-reviewer-067",
+  "reviewer_harness": "omp",
+  "scenario_id": "works.items.13",
+  "schema": 3,
+  "worktree_dirty": false
+}

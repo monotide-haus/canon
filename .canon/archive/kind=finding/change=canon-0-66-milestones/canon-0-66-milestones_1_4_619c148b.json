@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:32:08.617217057Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:d4458eb594acfcee9ab8f1071697aadf0a21daa371940a9c816dfc8ec0cbc890",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 상태는 `planned`, `in_progress`, `done`이고, 막힌 일이 있으면 `blocked`를 곁에 적는다. 앞선 마일스톤(`dependsOn`)이 끝나지 않았으면 그것도 적는다. 상태를 바꾸지는 않는다.",
+    "prefix": "없음 | 끝나지 않는다. 「셀 것이 없다」고 답한다 |\n\n",
+    "suffix": "\n- `milestones get`은 `부른 항목 = 지어"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:89",
+  "kind": "finding",
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "No rule says when a milestone is planned and when in_progress (first built item, first open work, deferred or dropped only, remaining zero with nothing built); write the rule for each thing that is counted before building it.",
+  "worktree_dirty": false
+}

@@ -28,7 +28,7 @@ use crate::catalog::{self, Operation, Served, DROPPED_ARGUMENTS};
 use crate::errors::error;
 use crate::line::Line;
 use crate::store::{at, records_held};
-use crate::works::{Running, Works};
+use crate::works::{Others, Running, Works};
 
 /// The git ref that holds the history of the records: `CANON_RECORDS_REF`.
 pub const RECORDS_REF: &str = "refs/canon/records";
@@ -248,7 +248,8 @@ pub trait Records: Send + Sync {
     }
 
     /// What the last commit of `repository` holds of its works, its scenarios and its settings, as one text that changes when they
-    /// do. A review or evidence does not change it. It is read without the repository's lock.
+    /// do. A review or evidence changes it only where a line settles a directive into an item, whose state rests on both. It is
+    /// read without the repository's lock.
     ///
     /// # Errors
     /// When the repository is not there or cannot be read.
@@ -290,6 +291,9 @@ pub trait Code: Send + Sync {
     /// When the repository's clone cannot be used.
     fn tip(&self, repository: &Repository) -> Result<Option<String>, StoreError>;
 
+    /// Has `works` told of each fetch that may have moved the tip of a default branch.
+    fn on_fetch(&self, works: &Arc<Works>);
+
     /// Whether `repository` holds records and no code. Its [`Code::tip`] is then a commit the server made.
     fn is_without(&self, _repository: &Repository) -> bool {
         false
@@ -305,6 +309,8 @@ pub enum Kind {
     Person,
     /// A CI job's identity token.
     Ci,
+    /// A pod, by the identity token its platform bound to it: an agent's rights, but it removes nothing for good.
+    Machine,
 }
 
 /// The repositories a caller reaches.
@@ -750,12 +756,25 @@ fn permit(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Error> {
         ));
     }
     if facts.writes
-        && call.caller.kind == Kind::Agent
+        && matches!(call.caller.kind, Kind::Agent | Kind::Machine)
         && actor.is_none_or(|actor| actor.trim().is_empty())
     {
         return Err(error("INPUT_INVALID", "name the actor of the call")
             .reason("MISSING_ARGUMENT")
             .field("/actor"));
+    }
+    // run records lie in `progress.db`, outside the records' history; a purge of the ledger's kind comes back from it
+    if call.caller.kind == Kind::Machine
+        && call.operation == "purge"
+        && text(&call.input, "kind") != Some("trajectory")
+    {
+        return Err(error(
+            "ACTOR_DENIED",
+            "a pod's identity does not delete run records: they cannot be brought back",
+        )
+        .hint(atip::Hint::text(
+            "an agent token may: whoever runs the server makes one with `canon-server tokens create`",
+        )));
     }
     // a person's own answer reaches the records only relayed or under delegation
     if facts.writes {
@@ -829,7 +848,7 @@ fn check_paths(call: &Invocation<'_>, facts: &Operation) -> Result<(), atip::Err
             .find(|part| *part != Component::CurDir)
             .and_then(|part| part.as_os_str().to_str());
         let records = first.is_none_or(|first| {
-            [".canon", ".git", "canon.yaml"]
+            [paths::CANON_DIR, ".git", "canon.yaml", paths::PROJECT_FILE]
                 .iter()
                 .any(|held| first.eq_ignore_ascii_case(held))
         });
@@ -1179,7 +1198,9 @@ impl Operations {
             timeout: self.timeout,
             line: Arc::clone(&self.line),
         };
-        self.works = Some(Arc::new(Works::new(running, data, backup)));
+        let works = Arc::new(Works::new(running, data, backup));
+        self.code.on_fetch(&works);
+        self.works = Some(works);
         self
     }
 
@@ -1191,17 +1212,29 @@ impl Operations {
     /// What `call` is told of the works; `None` for one that reads nothing of them. The other repositories are read for it here,
     /// before the lock of its own is taken.
     fn works_place(&self, call: &Invocation<'_>) -> Result<Option<WorksPlace>, atip::Error> {
-        // the list of items says of each whether a work is about it
-        if !is_about_works(call.operation) && call.operation != "items.list" {
+        // what is said of an item names the works about it, and a milestone is judged from both
+        let reads_works = is_about_works(call.operation)
+            || call.operation.starts_with("items.")
+            || call.operation.starts_with("milestones.")
+            || call.operation.starts_with("directives.")
+            || call.operation == "roadmap.check";
+        if !reads_works {
             return Ok(None);
         }
         let works = self
             .works
             .as_ref()
             .ok_or_else(|| error("INTERNAL", "this server keeps no works"))?;
-        let compares = matches!(call.operation, "works.open" | "works.search");
+        // what is judged from the works, the lines and the roadmaps of other repositories too. A refusal depends on it for some,
+        // so they are waited for; `works get` and `works list` are read too often to be held up
+        let others = match call.operation {
+            "works.open" | "works.describe" | "works.search" | "directives.list"
+            | "directives.get" => Others::Awaited,
+            "works.get" | "works.list" => Others::AsHeld,
+            _ => Others::Unasked,
+        };
         works
-            .place(call.repository, call.caller, compares)
+            .place(call.repository, call.caller, others)
             .map(Some)
             .map_err(|problem| store_refusal(&problem))
     }
@@ -1558,6 +1591,10 @@ impl Operations {
         }
         if let (true, 0, Some(written)) = (writes, run.exit, &self.written) {
             written.wrote(call.repository, call.operation, &call.input);
+        }
+        // a write that said nothing of works may still have moved an item a milestone counts, or a line about one
+        if let (true, 0, Some(works), None) = (writes, run.exit, &self.works, &place) {
+            works.wrote(call.repository);
         }
         if let Some(notice) = self.records.notice(call.repository) {
             add_notice(&mut run, &notice, call.output);

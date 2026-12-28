@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b248-3e47-74e9-b320-da7021124e30"
+  },
+  "at": "2026-12-26T12:20:43.658438263Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:0e145885b80bdc15b905a4bba4499fd1274031b366255645fd68a50b818c18a8",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "            // clap's value parser first, in process; a value it accepts is then asked of the binary (a handler's own USAGE).",
+    "prefix": "   if code == \"INPUT_INVALID\" {\n",
+    "suffix": "\n            match (inside, rule"
+  },
+  "file_ref": "crates/canon-cli/tests/arg_rules.rs:362",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "atip.constraints.05"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "The domain sweep does not show the answer for values clap refuses: it stops at the in-process parser refusal and never asks the binary, so INPUT_INVALID, INVALID_VALUE and the argument pointer are unchecked for them, --max-artifact-mib 0 (a clap value parser) among them.",
+  "worktree_dirty": false
+}

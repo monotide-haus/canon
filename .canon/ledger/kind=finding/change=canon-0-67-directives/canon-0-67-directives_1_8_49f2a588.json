@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-067",
+    "role": "reviewer"
+  },
+  "at": "2026-12-26T07:05:44.669748892Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-67-directives",
+  "code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "digest": "sha256:d93531baa368e39b0a15ce2b49da5b6bacdc29f2cf045bb025a5231223ed6f48",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 담긴 요구의 답에는 항목의 상태가 함께 나온다. 버린 것과 지을 것 없는 것을 빼고 모두 지어졌고 지어진 것이 하나 이상이면 「됨」이다. 하나라도 짓는 중이면 「하는 중」이다. 나머지는 「담김」이고, 열린 것의 목록에도 나온다.",
+    "prefix": "n --reason <까닭>` | 앞의 줄을 거둔다 |\n\n",
+    "suffix": "\n- 항목은 명령을 부른 저장소의 것이어야 한다. 다른 저"
+  },
+  "file_ref": ".canon/changes/canon-0-67-directives/brief.md:77",
+  "introduced_by": "c921cd348461f5bc007e9137644de599f65643fe",
+  "kind": "finding",
+  "reason": "read again in round 3 against the mended brief: the brief now says it",
+  "resolution_code_tree": "6cfd4bc54f665dba2ce85215a17d537465fcce4c",
+  "resolution_sha": "6f6c24b8abd0a31734b70a90bc920b3011b3c8e5",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MARJ95YAYK9JBT45C5BEEW7H",
+  "reviewed_sha": "c921cd348461f5bc007e9137644de599f65643fe",
+  "reviewer": "plan-reviewer-067",
+  "round": 1,
+  "schema": 3,
+  "seq": 8,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "77: Settling into a section or a screen counts that one item and not what is below it, unlike stage 3 (line 79 of the brief of canon-0-66-milestones: a named section counts with the sections and rows below it), and the Materials table does not name the difference. Sequence: 41/1 is settled into a chapter with four sections; a documentation work on the chapter itself delivers; the four sections are open. The state is done; a reader expects settled. Fix: say that a settled item counts with the sections and rows below it, scenarios apart, as a milestone counts it.",
+  "worktree_dirty": false
+}

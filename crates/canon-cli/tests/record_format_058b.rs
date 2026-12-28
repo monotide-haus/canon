@@ -1741,9 +1741,9 @@ fn format_premis_02_refused_run_lock_contention_corrupt_partial_invalid_type_and
 // ============================================================================
 
 #[test]
-fn format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_skills_audit() {
+fn format_compat_01_every_closed_kind_distinct_058b_decisions_and_zero_ssh_skills_audit() {
     let reg = build_registry();
-    assert_eq!(RecordKind::ALL.len(), 17);
+    assert_eq!(RecordKind::ALL.len(), 19);
     let pe = reg
         .kinds
         .iter()
@@ -1767,24 +1767,17 @@ fn format_compat_01_fifteen_closed_kinds_distinct_058b_decisions_and_zero_ssh_sk
         );
     }
 
-    // Shipped skills carry zero legacy SSH signing instructions
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap();
-    for rel in [
-        "canon/skills/reference/canon-gate.md",
-        "canon/skills/reference/canon-learn.md",
-    ] {
-        let text = std::fs::read_to_string(workspace.join(rel)).unwrap();
+    // Shipped skills carry zero legacy SSH signing instructions: every file the binary ships, not a chosen few.
+    let shipped = canon_cli::guide::files();
+    assert!(!shipped.is_empty());
+    for (path, text) in shipped {
         assert!(
             !text.contains("ssh-keygen"),
-            "{rel} still references retired ssh-keygen"
+            "{path} still references retired ssh-keygen"
         );
         assert!(
             !text.contains("canon-approval-v1") && !text.contains("canon-learning-approval-v1"),
-            "{rel} still references retired SSH namespaces"
+            "{path} still references retired SSH namespaces"
         );
     }
 

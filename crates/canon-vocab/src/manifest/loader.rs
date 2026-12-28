@@ -16,6 +16,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use canon_model::paths;
+
 use crate::manifest::schema::{
     DirectiveDecl, DirectivesFile, EnumsFile, ExportKind, PluginManifest,
 };
@@ -37,6 +39,8 @@ pub enum LoadError {
     DuplicateId { kind: String, id: String },
     #[error("export `{export}` points at a missing directory: {path}")]
     MissingExportDir { export: String, path: String },
+    #[error("export `{export}` leaves the plugin's folder: {path}")]
+    ExportOutside { export: String, path: String },
     #[error("failed to read {path}: {msg}")]
     Io { path: String, msg: String },
     /// A directive manifest bug ([`crate::manifest::schema::duplicate_attr_names`]).
@@ -53,6 +57,7 @@ impl LoadError {
             LoadError::Parse { .. } => "E-PLUGIN-PARSE",
             LoadError::DuplicateId { .. } => "E-PLUGIN-DUP-ID",
             LoadError::MissingExportDir { .. } => "E-PLUGIN-MISSING-EXPORT",
+            LoadError::ExportOutside { .. } => "E-PLUGIN-EXPORT-OUTSIDE",
             LoadError::Io { .. } => "E-PLUGIN-IO",
             LoadError::DuplicateAttr { .. } => "E-PLUGIN-DUP-ATTR",
         }
@@ -89,6 +94,19 @@ pub fn load_plugin_dir(dir: &Path) -> Result<LoadedPlugin, Vec<LoadError>> {
 
     for (export, rel) in &manifest.exports {
         let path = dir.join(rel);
+        // the export itself and every file it gives, links followed
+        let outside = !paths::names_below(dir, rel)
+            || yaml_files(&path).iter().any(|file| {
+                file.strip_prefix(dir)
+                    .map_or(true, |below| paths::leads_out(dir, below))
+            });
+        if outside {
+            errs.push(LoadError::ExportOutside {
+                export: export.as_str().to_string(),
+                path: rel.clone(),
+            });
+            continue;
+        }
         if !path.exists() {
             errs.push(LoadError::MissingExportDir {
                 export: export.as_str().to_string(),
@@ -290,6 +308,13 @@ mod tests {
                 "export `directives` points at a missing directory: p",
             ),
             (
+                LoadError::ExportOutside {
+                    export: "enums".into(),
+                    path: "../p".into(),
+                },
+                "export `enums` leaves the plugin's folder: ../p",
+            ),
+            (
                 LoadError::Io {
                     path: "p".into(),
                     msg: "m".into(),
@@ -365,5 +390,45 @@ mod tests {
         let (reg, errs) = load_plugins_dir(Path::new("/does/not/exist/at/all"));
         assert!(reg.by_id.is_empty());
         assert!(errs.is_empty());
+    }
+
+    #[test]
+    fn an_export_that_leaves_the_plugin_folder_is_refused_and_not_read() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        write(
+            tmp.path(),
+            "outside.yaml",
+            "enums:\n  domain:\n    - told\n",
+        );
+        let plugin = tmp.path().join("plugin");
+        let manifest = |export: &str| {
+            format!("id: a.b\nversion: \"0.1.0\"\nkind: project\nexports:\n  {export}\n")
+        };
+        write(&plugin, "kept/keep", "");
+        std::os::unix::fs::symlink("../outside.yaml", plugin.join("linked.yaml")).unwrap();
+        std::fs::create_dir_all(plugin.join("within")).unwrap();
+        std::os::unix::fs::symlink("../../outside.yaml", plugin.join("within/linked.yaml"))
+            .unwrap();
+        let absolute = tmp.path().join("outside.yaml").display().to_string();
+        for export in [
+            "enums: ../outside.yaml".to_string(),
+            format!("enums: {absolute}"),
+            "enums: kept/../../outside.yaml".to_string(),
+            "enums: linked.yaml".to_string(),
+            // a link among the files of a folder
+            "enums: within".to_string(),
+        ] {
+            write(&plugin, "plugin.yaml", &manifest(&export));
+            let errs = load_plugin_dir(&plugin).unwrap_err();
+            assert_eq!(errs.len(), 1, "{export}: {errs:?}");
+            assert_eq!(errs[0].code(), "E-PLUGIN-EXPORT-OUTSIDE", "{export}");
+        }
+        write(&plugin, "enums.yaml", "enums:\n  domain:\n    - auth\n");
+        std::os::unix::fs::symlink("enums.yaml", plugin.join("again.yaml")).unwrap();
+        for export in ["enums: ./enums.yaml", "enums: again.yaml"] {
+            write(&plugin, "plugin.yaml", &manifest(export));
+            let loaded = load_plugin_dir(&plugin).unwrap();
+            assert_eq!(loaded.enums["domain"], ["auth"], "{export}");
+        }
     }
 }

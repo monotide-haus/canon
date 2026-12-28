@@ -1,0 +1,49 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-067",
+    "role": "reviewer",
+    "session_id": "01a2b311-69f6-7095-a684-e556f434e4b2"
+  },
+  "artifacts": [
+    {
+      "path": ".canon/learn/review-067-b/r2-web.txt",
+      "sha256": "354574ea08597e8bffc488a2c01413e01dfc750d87a17df7b062251041fdad53"
+    }
+  ],
+  "at": "2026-12-26T20:21:29.919844416Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "3c13321421300dba908f1403daf5930063fdcf54",
+  "digest": "sha256:0c4954dcb90f4baa0dd3a7e39fb5aab93ff0dc374aea1b82bdf2d60af6dcc071",
+  "kind": "review",
+  "pin": "d65f6cb44ae6a094a54c68fcf0e01cd2601e44fc",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server.web.03 a click that gets no answer does not say that nothing was approved",
+          "junit:server.web.03 an approval beside a changed policy says the gate stays closed",
+          "junit:server.web.03 an approval that is recorded stays approved when the page cannot be read again",
+          "junit:server.web.03 the approval box does not move in any frame while the approval is shown, on a phone and a wide window",
+          "junit:server.web.03 the click sends the digest the page showed, and the page then says who approved",
+          "junit:server_web_03_a_click_on_the_web_approves_the_brief_alone",
+          "junit:server_web_03_a_listed_person_approves_a_brief_by_one_click"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "44fee89679b48a4a978d335e31ab556d096b8916628cbc8156da5c383dd4454d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "d65f6cb44ae6a094a54c68fcf0e01cd2601e44fc"
+  },
+  "review_id": "01MAT07Z6027T8CV2NMK9K6CC2",
+  "reviewer": "scenario-reviewer-067",
+  "reviewer_harness": "omp",
+  "scenario_id": "server.web.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

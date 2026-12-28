@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T01:10:07.880984114Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-machine-sign-in",
+  "code_tree": "2c808533c864cbcb9c426b0e8f2b6d1b0f700c4c",
+  "digest": "sha256:ff992484c964fe5c8cbd82759954832c7c5d24dd97894d765b45742cc5e24d48",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 새로 생기는 권한: 적힌 네임스페이스에 파드를 만들거나, 그 파드에 들어가 명령을 치거나, 파드에 묶인 토큰을 청할 수 있는 이는 적힌 저장소에서 에이전트 토큰이 하는 일을 한다.",
+    "prefix": " 넘긴다. 기록에는 어느 파드가 썼는지 남는다.**==\n\n",
+    "suffix": "\n- 생기지 않는 권한: 사람의 직접 승인, 다른 저장소,"
+  },
+  "file_ref": ".canon/changes/canon-0-68-machine-sign-in/brief.md:46",
+  "introduced_by": "83b6a2035c5c895c74ad2932952dc82dbfd80ed3",
+  "kind": "finding",
+  "review_id": "01MATGQPA00MRB7AKMHM96716R",
+  "reviewed_sha": "83b6a2035c5c895c74ad2932952dc82dbfd80ed3",
+  "reviewer": "plan-reviewer-068",
+  "round": 4,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "46, 116, 108: The narrowing is stated in lines 22 and 85 only. Lines 46 and 116 still give a machine what an agent token does, and the F2 acceptance line does not name the refusal of purge --kind run with ACTOR_DENIED and nothing written. Say the exception in lines 46 and 116 and add that failure case to F2.",
+  "worktree_dirty": true
+}

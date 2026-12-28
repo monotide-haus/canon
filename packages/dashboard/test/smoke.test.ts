@@ -550,7 +550,11 @@ test.skipIf(!duckdbAvailable())(
     const matrix = "#panel-trust-matrix";
     const input = `${matrix} input`;
     const pages = `${matrix} nav[aria-label='Pages of ${PANELS[0]!.title}']`;
-    const press = (button: string) => page.click(`${pages} button[aria-label='${button}']`);
+    /** The pages stand under the table, so they move while its box glides to another height. */
+    const press = async (button: string) => {
+      await still(page);
+      await page.click(`${pages} button[aria-label='${button}']`);
+    };
     const range = () => page.$eval(pages, (nav) => nav.textContent ?? "");
     const says = (count: string) =>
       page.waitForFunction(

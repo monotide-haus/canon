@@ -1,0 +1,35 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "plan-reviewer-066",
+    "role": "reviewer"
+  },
+  "at": "2026-12-25T21:36:48.911743316Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-milestones",
+  "code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "digest": "sha256:386286b0c1865d07e868b685a518470f19150b15b56105a7bb4439e1dcf24365",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 전체: 두 칸과 새 설정을 쓰지 않는 저장소에서는 0.65의 답과 달라지는 것이 없다.",
+    "prefix": "도 승인은 되고, 승인 기록에 그 줄을 보였다고 남는다.\n",
+    "suffix": "\n\n## Questions and assumptions\n\n"
+  },
+  "file_ref": ".canon/changes/canon-0-66-milestones/brief.md:140",
+  "introduced_by": "7232e443f4dedc703382fa9494a526d86b90f180",
+  "kind": "finding",
+  "reason": "The whole-repository line now names what changes without the new members and settings: the refusal for repositories with item sources, the new grounds for built and the F5 notices.",
+  "resolution_code_tree": "8dcd1848a77dca1293bd3d66fb7366cac99027b2",
+  "resolution_sha": "b1b9fa1fafc4b62ad7bd01482154fe6a2ca673f1",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAQHWJ35SP0F8ZY49FNJVYBC",
+  "reviewed_sha": "04c74347b24d80f0f65ecc1864da9f90a4e9fb6a",
+  "reviewer": "plan-reviewer-066",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "Contradiction: line 140 says a repository that uses neither the two new link members nor the new settings gets the same answers as 0.65, but F3 (lines 97-107) refuses a vanished item for any repository that already has items.sources, F5 (lines 123-124) adds notices to briefs check, briefs get and works hand for every repository, and the new grounds for built (lines 25-26) change item states; say which of these apply to everybody (the design refuses such a merge without an opt-in) and narrow line 140 to what really stays unchanged.",
+  "worktree_dirty": false
+}

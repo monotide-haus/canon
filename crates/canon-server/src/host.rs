@@ -25,6 +25,7 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+use canon_model::paths;
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde_json::{json, Value};
 
@@ -38,8 +39,9 @@ use crate::run::{
     Repositories, Repository, StoreError, Writer, RECORDS_REF,
 };
 use crate::store::{
-    at, commit_object, entries, history, init, record_places, records_tip, refill, revision,
-    set_aside, settle, unavailable, unlock, Note, Store, CANON_YAML, REVISION,
+    at, commit_object, entries, history, init, is_closed, record_places, records_tip, refill,
+    revision, set_aside, set_closed, settle, unavailable, unlock, Note, Store, CANON_YAML,
+    REVISION,
 };
 
 /// The branch of the records on the host.
@@ -727,7 +729,11 @@ fn whole(folder: &Path, commit: &str) -> Result<(), Trouble> {
         return Err(odd("its canon.yaml points to a server".to_string()));
     }
     // a commit pushed by hand brings no settings in that a write may not
-    record_places(&settings).map_err(|why| odd(why.to_string()))?;
+    let profile = match files.iter().find(|file| file.path == paths::PROJECT_FILE) {
+        Some(file) => Some(Git::new(folder, ["cat-file", "blob", &file.blob]).text()?),
+        None => None,
+    };
+    record_places(&settings, profile.as_deref()).map_err(|why| odd(why.to_string()))?;
     Ok(())
 }
 
@@ -1495,6 +1501,10 @@ impl Store {
         let remote = host.remote(repository).map_err(unavailable)?;
         let tips = host_tips(folder, &remote).map_err(unavailable)?;
         no_records(&tips)?;
+        // before the records are there for another process to fetch
+        let making = self.making(repository);
+        let note = if is_closed(folder)? { "closed" } else { "" };
+        at("write", &making, fs::write(&making, note))?;
         self.know_pins(repository, folder, &remote, tips.pins)
             .map_err(unavailable)?;
         let local = records_tip(folder)?;
@@ -1676,6 +1686,11 @@ impl Store {
             // without the code host the records are there all the same; its branches come with the next refresh
             if let Err(why) = code.fetch_into(repository, folder) {
                 log("refresh", repository, &json!({"error": why.to_string()}));
+            }
+            // a closed repository that was cut off in its making stays closed
+            let making = self.making(repository);
+            if at("read", &making, fs::metadata(&making))?.len() > 0 {
+                set_closed(folder, true)?;
             }
             settle(folder)?;
             unchanged(folder, folder, &entries(folder, RECORDS_REF, &[])?)?;

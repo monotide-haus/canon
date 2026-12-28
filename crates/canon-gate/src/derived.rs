@@ -314,14 +314,16 @@ pub struct Derived {
     /// position in `ctx.findings`: asked at most once per finding, and only for one that evidence has not settled.
     pub(crate) brief_reviews: Mutex<HashMap<usize, Option<BriefReview>>>,
     staleness: OnceLock<crate::staleness::Staleness>,
-    /// What git said of many base commits at once ([`GateContext::ask_about_all_bases`]); read from git, not from a
-    /// corpus vector.
-    pub(crate) ahead: OnceLock<crate::staleness::Ahead>,
+    /// What git has said to a read that judges records one at a time ([`GateContext::ask_about_all_bases`]); read from
+    /// git, not from a corpus vector.
+    pub(crate) git: OnceLock<Mutex<crate::staleness::GitMemo>>,
     /// Read from the disk, not from a corpus vector.
     deferred: OnceLock<Vec<EvidenceViolation>>,
     /// Read from the disk too: the walk of the archive for files that do not read, and why it failed.
     archive_unreadable: OnceLock<Result<Vec<EvidenceViolation>, String>>,
     unread_files: OnceLock<Vec<crate::ledger::UnreadFile>>,
+    /// [`crate::scenario_lifecycle::test_targets`]: the tree is listed and read for it.
+    pub(crate) test_targets: OnceLock<crate::scenario_lifecycle::TargetFindings>,
 }
 
 impl Derived {
@@ -358,7 +360,7 @@ impl GateContext {
             archive: std::mem::take(&mut self.derived.archive),
             deferred: std::mem::take(&mut self.derived.deferred),
             archive_unreadable: std::mem::take(&mut self.derived.archive_unreadable),
-            ahead: std::mem::take(&mut self.derived.ahead),
+            git: std::mem::take(&mut self.derived.git),
             ..Derived::default()
         };
     }

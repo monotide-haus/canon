@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-068",
+    "role": "reviewer",
+    "session_id": "0a7a6a2a-d744-46db-9289-d18102b6f786"
+  },
+  "at": "2026-12-27T03:49:22.506227188Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-68-import-vocabulary",
+  "code_tree": "f5a97ae4de8ec695362998d756a5963ec56f1a42",
+  "digest": "sha256:3e91c9b1b52f27de50956fe50255a9ea29e8963a140bc9c8f843e60bfa1f9325",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "## Acceptance",
+    "prefix": " 전이면 서버 사본을 치우고 다시 `import`한다.\n\n",
+    "suffix": "\n\n- F1: 어휘가 있는 저장소를 `import`하면 `"
+  },
+  "file_ref": ".canon/changes/canon-0-68-import-vocabulary/brief.md:58",
+  "introduced_by": "a385652970798e3c80c7731b9fe61b2870a91dd5",
+  "kind": "finding",
+  "review_id": "01MATSVMGJHFQ7GW7F43J2PWBA",
+  "reviewed_sha": "685c543080fa542a969ed2f20984625ddfec7180",
+  "reviewer": "plan-reviewer-068",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "44-47, 54, 58-65: Some stated behaviour has no acceptance line: export giving back a vocabulary folder outside .canon/, the refusal of a vocabDir that is absolute or the whole repository, the refusal of a request file at these two places, and texts put refusing text that is not YAML or a vocabDir outside the repository. Add them.",
+  "worktree_dirty": false
+}

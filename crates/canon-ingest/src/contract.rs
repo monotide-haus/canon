@@ -347,6 +347,17 @@ enum Container {
     Item(usize),
 }
 
+/// What one line is to the blocks of its section.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    /// No text: a blank line, or a quote mark that stands alone.
+    Blank,
+    /// The first line of a paragraph, an item, a heading, a table row or a code block.
+    Starts { heading: bool },
+    /// A later line of the block above.
+    Continues,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct Fence {
     ch: char,
@@ -358,7 +369,13 @@ struct Fence {
 #[derive(Debug, Default)]
 struct Blocks {
     out: String,
+    /// Where in `out` the last block's own text starts, behind its containers.
+    text: usize,
     open: Vec<Container>,
+    /// Of each open container the block that opened it, counted from 0; `None` of a quote, which has no text.
+    openers: Vec<Option<usize>>,
+    /// The blocks started so far.
+    started: usize,
     /// The last block is text a later line may continue.
     paragraph: bool,
     /// A blank line since the last line written.
@@ -375,6 +392,105 @@ fn normalise(lines: &[&str]) -> String {
         blocks.line(line, lines.get(index + 1).copied());
     }
     blocks.out
+}
+
+/// One block of the contract: a paragraph, the text of a list item, a heading, a table row or a whole code block, its
+/// wrapped lines joined.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Block {
+    /// The name of its contract section, or [`WHOLE`].
+    pub section: String,
+    /// Its first line and the one after its last, 0-based.
+    pub lines: Range<usize>,
+    /// What it stands under: each heading below the section's own, then the text of each list item it is part of.
+    pub under: Vec<String>,
+    pub text: String,
+}
+
+/// The blocks of the contract of the brief `text`, in file order. A brief bound whole is one section, without its frontmatter.
+pub fn blocks(text: &str, required: &[String]) -> Vec<Block> {
+    let text = unix_endings(text);
+    let brief = parse(&text);
+    let layout = layout_of(&text, &brief, required);
+    let lines: Vec<&str> = text.lines().collect();
+    let body = brief.frontmatter.as_ref().map_or(0, |front| front.end_line);
+    let outside = [layout.title_line, layout.source_line, layout.approval_line];
+    let parts = if layout.whole {
+        vec![Part {
+            name: WHOLE.to_string(),
+            bound: true,
+            lines: body..lines.len(),
+        }]
+    } else {
+        layout.parts
+    };
+    let mut found = Vec::new();
+    for part in parts.into_iter().filter(|part| part.bound) {
+        let kept: Vec<usize> = part
+            .lines
+            .clone()
+            .filter(|index| !outside.contains(&Some(*index)))
+            .collect();
+        blocks_of(&part, &kept, &lines, &mut found);
+    }
+    found
+}
+
+/// Adds the blocks of `part`, whose lines are those of `lines` at `kept`, to `found`.
+fn blocks_of(part: &Part, kept: &[usize], lines: &[&str], found: &mut Vec<Block>) {
+    let first = found.len();
+    let mut blocks = Blocks::default();
+    // The headings open here: how deep each is, and the block it is.
+    let mut headings: Vec<(usize, usize)> = Vec::new();
+    // Where in `blocks.out` the text of the last block starts.
+    let mut start = 0;
+    for (at, &index) in kept.iter().enumerate() {
+        let next = kept.get(at + 1).map(|&next| lines[next]);
+        let end = blocks.out.len();
+        match blocks.line(lines[index], next) {
+            Step::Blank => {}
+            Step::Continues => {
+                if let Some(block) = found.last_mut() {
+                    block.lines.end = index + 1;
+                }
+            }
+            Step::Starts { heading } => {
+                if let Some(block) = found[first..].last_mut() {
+                    block.text = blocks.out[start..end].trim().to_string();
+                }
+                start = blocks.text;
+                let this = found.len();
+                let governs = heading && blocks.open.is_empty();
+                let depth = blocks.out[start..]
+                    .bytes()
+                    .take_while(|b| *b == b'#')
+                    .count();
+                if governs {
+                    headings.retain(|(above, _)| *above < depth);
+                }
+                let items = blocks.openers.iter().flatten().map(|opener| first + opener);
+                let under = headings
+                    .iter()
+                    .map(|&(_, block)| block)
+                    .chain(items.filter(|&opener| opener != this))
+                    .map(|block| found[block].text.clone())
+                    .collect();
+                // The heading that names the section is no text of it.
+                if governs && (part.name == WHOLE || index != part.lines.start) {
+                    headings.push((depth, this));
+                }
+                found.push(Block {
+                    section: part.name.clone(),
+                    lines: index..index + 1,
+                    under,
+                    text: String::new(),
+                });
+            }
+        }
+    }
+    if let Some(block) = found[first..].last_mut() {
+        block.text = blocks.out[start..].trim().to_string();
+    }
 }
 
 impl Blocks {
@@ -402,7 +518,7 @@ impl Blocks {
         (self.open.len(), rest)
     }
 
-    fn line(&mut self, line: &str, next: Option<&str>) {
+    fn line(&mut self, line: &str, next: Option<&str>) -> Step {
         let (matched, mut rest) = self.enter(line);
         if let Some(fence) = self.fence {
             if matched == self.open.len() {
@@ -415,7 +531,7 @@ impl Blocks {
                 } else {
                     self.out.push_str(dedent(rest, fence.indent));
                 }
-                return;
+                return Step::Continues;
             }
             // The quote or item that held the fence ended, and the fence with it.
             self.fence = None;
@@ -423,7 +539,7 @@ impl Blocks {
         if indented(rest).1.is_empty() {
             self.blank = true;
             self.table = false;
-            return;
+            return Step::Blank;
         }
         let continues = self.paragraph && !self.blank;
         let mut new: Vec<(Container, &str)> = Vec::new();
@@ -467,12 +583,13 @@ impl Blocks {
                 .iter()
                 .all(|(container, _)| *container == Container::Quote)
         {
-            self.open.truncate(matched);
+            self.close_to(matched);
             self.open
                 .extend(new.iter().map(|(container, _)| *container));
+            self.openers.resize(self.open.len(), None);
             self.blank = true;
             self.table = false;
-            return;
+            return Step::Blank;
         }
         let fence = if columns <= 3 { fence_of(text) } else { None };
         let code = columns >= 4 && !(continues && new.is_empty());
@@ -486,11 +603,18 @@ impl Blocks {
         let plain = !block_start && !code && !row && !text.is_empty();
         // Text continues the paragraph above across a blank line in the same containers, and lazily without one.
         if plain && self.paragraph && new.is_empty() && (continues || same) {
-            self.join(&squeeze(text));
+            let parted = self.blank;
             self.blank = false;
-            return;
+            let end = self.out.len();
+            self.join(&squeeze(text));
+            if !parted {
+                return Step::Continues;
+            }
+            self.text = end;
+            self.started += 1;
+            return Step::Starts { heading: false };
         }
-        self.open.truncate(matched);
+        self.close_to(matched);
         self.out.push('\n');
         for container in &self.open {
             self.out.push_str(match container {
@@ -502,7 +626,11 @@ impl Blocks {
             self.out.push_str(marker);
             self.out.push(' ');
             self.open.push(container);
+            self.openers
+                .push((container != Container::Quote).then_some(self.started));
         }
+        self.text = self.out.len();
+        self.started += 1;
         if let Some((ch, run, _)) = fence {
             self.out.push_str(text.trim_end());
             self.fence = Some(Fence {
@@ -520,6 +648,15 @@ impl Blocks {
         self.paragraph = plain || text.is_empty();
         self.table = row && (self.table || opens_table);
         self.blank = false;
+        Step::Starts {
+            heading: columns <= 3 && is_heading(text),
+        }
+    }
+
+    /// Leaves the containers after the first `depth`.
+    fn close_to(&mut self, depth: usize) {
+        self.open.truncate(depth);
+        self.openers.truncate(depth);
     }
 
     /// `text` after the paragraph above: one space, none where Japanese or Chinese wraps.
@@ -765,6 +902,7 @@ pub fn read_of(text: &str, required: &[String]) -> BriefRead {
         pins: None,
         workflow: workflow_of(&brief),
         answers: None,
+        risk_lines: None,
     }
 }
 

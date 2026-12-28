@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "scenario-reviewer-066",
+    "role": "reviewer",
+    "session_id": "01a2b248-3e47-74e9-b320-da7021124e30"
+  },
+  "at": "2026-12-26T12:20:44.042284802Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-66-deleted-tests",
+  "code_tree": "9455d2094c7f220febbc3a35e0df6de32cc0c39b",
+  "digest": "sha256:5a4cba463b91e7707549a762693d9e5ce746d17d98bc0d39dcaba5d87eab8f68",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "fn atip_release050_12_a_relay_file_that_cannot_be_written_refuses_before_the_line_is_written() {",
+    "prefix": "ath(repo).exists());\n}\n\n#[test]\n",
+    "suffix": "\n    use std::os::unix::fs::Perm"
+  },
+  "file_ref": "crates/canon-cli/tests/status_evidence_approval.rs:346",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "reviewed_sha": "750390c0a7ee8c9076ede8c60570ae4726114d9a",
+  "reviewer": "scenario-reviewer-066",
+  "round": 1,
+  "scenario_ids": [
+    "atip.release050.12"
+  ],
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "code",
+  "summary": "The named tests contradict the scenario: an unwritable change_state folder answers BRIEF_WRITE_FAILED exit 1, not WRITE_DENIED exit 2 over approval-relay.json, and a relayed approval without a ref is refused with the ref kept, not dropped. Align the scenario or the tests.",
+  "worktree_dirty": false
+}
