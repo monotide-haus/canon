@@ -13,7 +13,7 @@ Source: 이 저장소의 이슈 #374에 남은 일 가운데 `gate check --pull-
 |---|---|---|
 | "It judges the linked changes and the policy only, so an unfinished change elsewhere cannot turn it red." ([Links and the gate](docs/design/server.md#change-links)) | F1. 판정하는 것만 읽는다 | 없음. 지금은 판정은 그렇게 하고 읽기는 모두 한다 |
 | "답에 원장 전체의 수가 들어 있어 따로 브리프가 있어야 한다" ([0.68 바뀐 것만 읽기](.canon/changes/canon-0-68-read-what-changed/brief.md), 결과 표의 F4) | F2. 이 검사의 수는 판정한 것만 센다 | 바꾼다. 풀 리퀘스트에 대한 답에 저장소 전체의 수가 있을 까닭이 없다. 전체의 수는 `gate check`가 그대로 답한다 |
-| "absent, malformed, stale, or fabricated evidence MUST remain a visible gate failure" ([설계](ARCHITECTURE.md#3-every-completion-has-evidence)) | F1, F3. 읽히지 않는 원장 파일은 어느 변경의 것이든 지금처럼 나온다 | 보관 파일은 이은 변경의 것만 본다. 다른 변경의 보관 파일은 `gate check`가 본다 |
+| "absent, malformed, stale, or fabricated evidence MUST remain a visible gate failure" ([설계](ARCHITECTURE.md#3-every-completion-has-evidence)) | F1, F3. 읽히지 않는 원장 파일은 어느 변경의 것이든 지금처럼 나온다 | 보관 파일은 이은 변경의 것과 `--diff` 범위가 바꾼 것만 본다. 나머지는 `gate check`가 본다 |
 | "**The records win.** The database learns of a recorded event only by reading the committed record" ([One database](docs/design/plan-graph.md#works-database)) | F1. 색인은 파일의 상태가 그대로일 때만 믿는다 | 없음. 색인의 모양과 자리도 그대로다 |
 
 ## Intent
@@ -59,9 +59,11 @@ User names: `canon gate check`, `--pull-request`, `--rev`, `--diff`, `--json`, `
 | 원장의 기록, 이은 변경이나 이름으로 알 수 없는 것 | 막는다 | 막는다 |
 | 원장의 기록, 이름이 다른 변경이라고 말하는 것 | 막지 않는다 | 막지 않는다 |
 | 보관한 기록, 이은 변경의 것 | 막는다 | 막는다 |
-| 보관한 기록, 다른 변경의 것 | 까닭에 나온다 | 이 검사에는 나오지 않고 `gate check`에 나온다 |
+| 보관한 기록, 다른 변경의 것, `--diff` 범위가 바꾼 것 | 까닭에 나온다 | 까닭에 나온다 |
+| 보관한 기록, 다른 변경의 것, 그 밖 | 까닭에 나온다 | 이 검사에는 나오지 않고 `gate check`에 나온다 |
 
 - 읽히지 않는 파일은 색인에 들지 않으므로 부름마다 다시 연다.
+- 기록은 풀 리퀘스트를 거쳐 들어온다. 그래서 `--diff` 범위가 바꾼 기록 파일은 어느 변경의 것이든 열어 본다. 깨진 보관 기록은 그것을 들이는 풀 리퀘스트에서 드러난다.
 
 ## Acceptance
 
@@ -70,7 +72,7 @@ User names: `canon gate check`, `--pull-request`, `--rev`, `--diff`, `--json`, `
 - F1 실패 경로: 색인을 만든 뒤 이은 변경의 증거를 고쳐 어긋나게 하면 검사가 막는다. 색인 없이 부른 답과 같다.
 - F2: 두 변경이 있는 저장소에서 하나를 이은 번호의 수는 그 변경의 것이고, `gate check`의 수는 둘의 것이다.
 - F2 실패 경로: 잇지 않은 변경에 겹쳐 적힌 기록이 있으면 이 검사는 말하지 않고 `gate check`는 말한다.
-- F3: 표의 네 줄을 하나씩 만들어 막는지 아닌지가 표와 같다.
+- F3: 표의 다섯 줄을 하나씩 만들어 막는지 아닌지가 표와 같다.
 
 ## Questions and assumptions
 
