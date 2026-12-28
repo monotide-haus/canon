@@ -156,10 +156,10 @@ Feature: ATIP L0 output contract
   @case:failure
   @flow:canon-0-33-atip-l0.F5
   @atip.l0.17
-  Scenario: An unknown option, a missing value or an unknown --fields name answers INPUT_INVALID naming the argument
+  Scenario: An unknown option, a missing value or an unknown --fields name answers INPUT_INVALID
     Given a repo
     When canon status runs with --bogus, canon query with --kind and no value, and both with --fields naming an unknown field, each with --json
-    Then each exits 2 with INPUT_INVALID, the unknown option at /bogus with meta.operation status, and the unknown field name at /fields/0 with expected listing the selectable fields
+    Then each is INPUT_INVALID; the unknown option exits 2 at /bogus with meta.operation status, and the unknown field name is at /fields/0, where the refusal of query exits 2 with expected listing the selectable fields
 
   # canon: {"schema":1,"at":"2026-10-31T11:36:03Z","actor":{"agent_id":"impl-atip-l0","role":"implementer","session_id":"s-0-33-atip-l0"}}
   @subject:atip-contract

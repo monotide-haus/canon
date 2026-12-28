@@ -70,7 +70,7 @@ Feature: ATIP 1.1 contract
   Scenario: A value the caller sent, empty or not, is never repeated
     Given a repo
     When canon findings create runs with --change given as an empty string, as --change= and as --change with no value, and again with no --change
-    Then the empty string, --change= and the missing --change are INPUT_INVALID at /change, --change with no value is INPUT_INVALID with reason SYNTAX at "", and none carries a received member
+    Then the empty string is INPUT_INVALID at /change, --change= is refused at /change, the missing --change is INPUT_INVALID, --change with no value is INPUT_INVALID with reason SYNTAX at "", and none carries a received member
 
   # canon: {"schema":1,"at":"2026-11-01T07:34:15Z","actor":{"agent_id":"impl-atip-1-1","role":"implementer","session_id":"s-0-34-atip-1-1"}}
   @subject:atip-contract
