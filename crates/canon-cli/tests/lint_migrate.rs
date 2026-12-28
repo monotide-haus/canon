@@ -790,6 +790,7 @@ fn on_a_server_the_policy_waits_for_the_answer_of_a_person() {
     for word in [
         "review-rounds: error (max_rounds: 1)",
         "canon-server migrate --repository <owner/name> --approver <their name> --note",
+        "--relayed-via <the question tool> --relay-ref <source>",
     ] {
         assert!(said.contains(word), "missing {word:?} in: {said}");
     }

@@ -32,10 +32,13 @@ An upgrade replaces one pod. The server is away for a moment. Clients that ask m
    ```sh
    kubectl -n canon exec deploy/canon-server -- \
      canon-server migrate --config /etc/canon/canon-server.yaml --repository acme/widget \
-     --approver "<their name>" --note "<their own words>"
+     --approver "<their name>" --note "<their own words>" \
+     --relayed-via "<the question tool>" --relay-ref "<source>"
    ```
 
-   The policy and its approval are one commit, and the approval stands in that name. When the message says that a key does not read, correct the policy first: `canon texts put .canon~policy.yaml` saves it.
+   All four options are needed. `--relayed-via` is the tool the person was asked with, one word such as `chat`. `--relay-ref` is where they answered: `GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` such as `issue:123`, or an `https://` URL.
+
+   The policy and its approval are one commit. The approval names the person and says that the server recorded their answer, with the tool and the place. When the message says that a key does not read, correct the policy first: `canon texts put .canon~policy.yaml` saves it.
 
    An older canon does not know `lint` and fails on it, so upgrade every client and CI job of the repository before this step.
 

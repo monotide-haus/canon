@@ -21,11 +21,16 @@ const TIMEOUT: Duration = Duration::from_mins(15);
 /// The name the server's own work is recorded under.
 const SERVER: &str = "canon-server";
 
-/// The answer of a person to the move of the policy, which whoever runs the server gives.
+/// The answer of a person to the move of the policy, which whoever runs the server passes on: the options of `canon policy
+/// approve` for a relayed approval.
 #[derive(Debug)]
 pub struct Approval<'a> {
     pub approver: &'a str,
     pub note: &'a str,
+    /// The tool the person was asked with.
+    pub relayed_via: &'a str,
+    /// Where the person answered.
+    pub relay_ref: &'a str,
 }
 
 /// Move the record files of `repository`, and with an `approval` the old keys of its policy: whether there was anything to
@@ -91,6 +96,19 @@ pub(crate) fn move_files(
     let words = approval.map_or_else(Vec::new, |given| {
         vec!["--approver", given.approver, "--note", given.note]
     });
+    // the approval says that the server recorded it for the person
+    let relay = approval.map_or_else(Vec::new, |given| {
+        vec![
+            "--relayed-via",
+            given.relayed_via,
+            "--relay-ref",
+            given.relay_ref,
+            "--as",
+            "orchestrator",
+            "--actor",
+            SERVER,
+        ]
+    });
     let mut effects: Option<Vec<Value>> = None;
     let mut last = Value::Null;
     loop {
@@ -118,7 +136,12 @@ pub(crate) fn move_files(
         let done = run(
             canon,
             folder,
-            &[&["--commit", "--plan-digest", plan], words.as_slice()].concat(),
+            &[
+                &["--commit", "--plan-digest", plan],
+                words.as_slice(),
+                relay.as_slice(),
+            ]
+            .concat(),
         )?;
         // the history of the records is what takes a move back here
         let journal = folder.path.join(paths::MIGRATE_JOURNAL_FILE);

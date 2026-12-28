@@ -624,7 +624,7 @@ pub(crate) fn run_served(repo: &Path, mode: &Mode, relay: &RelayArgs, json: bool
     };
     crate::json_out::warn(
         "POLICY_MIGRATION_WAITS",
-        format!("{state}. Whoever runs the server shows this to that person, and with their answer runs `canon-server migrate --repository <owner/name> --approver <their name> --note \"<their own words>\"`"),
+        format!("{state}. Whoever runs the server shows this to that person, and with their answer runs `canon-server migrate --repository <owner/name> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>`"),
     );
     None
 }

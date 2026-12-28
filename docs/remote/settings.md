@@ -60,7 +60,7 @@ The proxy in front must remove the sign-on headers from requests that come from 
 | `create --repository <owner/name> [--closed]`, `open --repository <owner/name>` | makes [a repository without code](without-code.md), and opens a closed one |
 | `import-works --repository <owner/name> --input <file> [--dry-run]` | [brings in the works](without-code.md#bring-in-the-works-of-another-tool) of another tool |
 | `export --repository <owner/name> --out <dir>` | writes the records as a folder for local mode |
-| `migrate --repository <owner/name> [--approver <name> --note <text>]` | moves the records to [the layout of this version](upgrade.md); with `--approver` and `--note`, the answer of a person, also the old keys of the policy into `lint` |
+| `migrate --repository <owner/name> [--approver <name> --note <text> --relayed-via <tool> --relay-ref <source>]` | moves the records to [the layout of this version](upgrade.md); with these four options, which pass on the answer of a person, also the old keys of the policy into `lint` |
 | `backup --out <dir>`, `restore --repository <owner/name> --from <dir>` | [backup and restore](backup.md) |
 | `publish --repository <owner/name>` | [puts the records on a git host](records-host.md#the-branch-is-gone) that lost its branch, and makes the [attached files](records-host.md#attached-files) whole on both sides |
 | `archive [--repository <owner/name>] [--refill]` | [moves old evidence to the lake](archive.md) now, for one repository or all; `--refill` gives [a lake that was lost](backup.md#the-lake-is-lost) its records again |

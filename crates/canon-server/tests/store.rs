@@ -1789,6 +1789,8 @@ fn the_old_keys_of_a_policy_wait_for_the_answer_of_a_person_and_hold_nothing_up(
     let answer = Approval {
         approver: "Ada",
         note: "yes, move it",
+        relayed_via: "chat",
+        relay_ref: "chat:9",
     };
     let done = migrate(&moved.store, &CANON, &widget(), Some(&answer)).unwrap();
     assert_eq!(done["changed"], true, "{done}");
@@ -1800,7 +1802,12 @@ fn the_old_keys_of_a_policy_wait_for_the_answer_of_a_person_and_hold_nothing_up(
     let held: Value = serde_json::from_slice(&held).unwrap();
     assert_eq!(held["approved_by"], "Ada", "{held}");
     assert_eq!(held["note"], "yes, move it", "{held}");
-    assert!(held.get("relay").is_none_or(Value::is_null), "{held}");
+    let relay = json!({"role": "orchestrator", "actor": "canon-server", "tool": "chat"});
+    assert_eq!(held["relay"], relay, "{held}");
+    assert_eq!(held["on_behalf_of"], "Ada", "{held}");
+    assert_eq!(held["quoted_from"]["source"], "chat:9", "{held}");
+    assert_eq!(held["quoted_from"]["via"], "chat", "{held}");
+    assert_eq!(held["quoted_from"]["exact"], "yes, move it", "{held}");
     let again = migrate(&moved.store, &CANON, &widget(), Some(&answer)).unwrap();
     assert_eq!(again["changed"], false, "{again}");
 }

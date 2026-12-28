@@ -157,7 +157,7 @@ One verdict can change, and the preview says so: with `spec_coverage.scope` and 
 that names a subject without a record becomes a warning.
 
 On a canon server whoever runs the server moves the policy: `canon-server migrate --repository <owner/name> --approver <name> --note
-"<their own words>"`.
+"<their own words>" --relayed-via <tool> --relay-ref <source>`. The approval says that the server recorded that person's answer.
 
 | Before | Now, under `lint.rules` |
 |---|---|
