@@ -11,7 +11,7 @@ use canon_store::snapshot::Snapshot;
 
 use super::corpus::{scan_feature_corpus_detailed, ScannedScenario};
 use super::index::{fold_index, latest_index, lock_index, removed_from_corpus};
-use super::plan::{plan_one_root, root_refusal};
+use super::plan::{plan_checked_root, plan_one_root, root_refusal, subject_of};
 use super::roots::SpecRoot;
 use super::sync::{corpus_ids, sync_one_root, SyncCtx};
 use super::InventoryError;
@@ -24,7 +24,7 @@ use crate::context::resolve_repo_root;
 /// wrote). A root the refresh would refuse is left as it is: the readers
 /// fail closed on it ([`unrefreshable_roots`]).
 pub fn overlay_stale_index(ctx: &mut GateContext) {
-    overlay_index_only(ctx, false);
+    overlay_index_only(ctx, Overlay::Refresh);
     // The same read serves every command that grades requirements: what a closed change sets aside (0.42).
     crate::set_aside::attach(ctx);
 }
@@ -33,27 +33,69 @@ pub fn overlay_stale_index(ctx: &mut GateContext) {
 /// root still on the pre-0.17 layout read where its corpus is now (`<root>/features/`), so the preview judges its reviews
 /// as the run that moves it will.
 pub(crate) fn overlay_migration_index(ctx: &mut GateContext) {
-    overlay_index_only(ctx, true);
+    overlay_index_only(ctx, Overlay::Migration);
     crate::set_aside::attach(ctx);
 }
 
-fn overlay_index_only(ctx: &mut GateContext, migrating: bool) {
+/// The index over a context that holds the scenario records of some changes alone ([`crate::record_scope::Judged`]): every other
+/// scenario is laid over it from the `.feature` files, as its record says it or a refresh would write it. `current` says that
+/// the index on disk holds what those files say: no root is then judged. `false` when one is refused: what it holds is told
+/// only by every record.
+#[must_use]
+pub(crate) fn overlay_picked(ctx: &mut GateContext, current: bool) -> bool {
+    if !overlay_index_only(ctx, Overlay::Picked { current }) {
+        return false;
+    }
+    crate::set_aside::attach(ctx);
+    true
+}
+
+/// The scenarios of the `.feature` files that name a subject, each with it.
+pub(crate) fn scenario_owners(repo: &Path) -> Vec<(String, String)> {
+    let roots = super::load_spec_roots(&repo.join("canon.yaml")).unwrap_or_default();
+    let owner = |root: &SpecRoot, scanned: &ScannedScenario| {
+        let subject = subject_of(scanned, &root.id)?;
+        let scenario = scanned.scenario_id.as_str().to_string();
+        Some((scenario, subject.as_str().to_string()))
+    };
+    let mut owners = Vec::new();
+    for root in &roots {
+        let scanned = scan_feature_corpus_detailed(&root.root);
+        owners.extend(scanned.iter().filter_map(|scanned| owner(root, scanned)));
+    }
+    owners
+}
+
+/// What [`overlay_index_only`] lays an index over a context for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Overlay {
+    /// [`overlay_stale_index`]
+    Refresh,
+    /// [`overlay_migration_index`]
+    Migration,
+    /// [`overlay_picked`]
+    Picked { current: bool },
+}
+
+/// Whether every root could be laid over `ctx`.
+fn overlay_index_only(ctx: &mut GateContext, what: Overlay) -> bool {
     let repo = ctx.ctx.repo.clone();
     let Ok(sync) = SyncCtx::from_repo(&repo) else {
-        return;
+        return true;
     };
     let Ok(roots) = sync.spec_roots(None) else {
-        return;
+        return true;
     };
     let (old, mut roots) = split_pre_0_17(&sync.repo, roots);
-    if migrating {
+    let mut whole = old.is_empty();
+    if what == Overlay::Migration {
         roots.extend(old.into_iter().map(|(root, _)| SpecRoot {
             root: root.root.join(canon_fmt::util::PRE_0_17_FEATURES_DIR),
             id: root.id,
         }));
     }
     let Ok(existing) = ctx.records().ledger(RecordKind::Scenario) else {
-        return;
+        return true;
     };
     let folded = fold_index(existing);
     let (stale, corpus) = stale_roots_against(&folded, &roots);
@@ -66,20 +108,19 @@ fn overlay_index_only(ctx: &mut GateContext, migrating: bool) {
         ..
     } in &stale
     {
-        let Ok(plan) = plan_one_root(
-            || Ok(std::borrow::Cow::Borrowed(&folded)),
-            &repo,
-            root,
-            scanned,
-            &corpus[&root.id],
-            &actor,
-            Some(files),
-        ) else {
+        let (ids, files) = (&corpus[&root.id], Some(files));
+        let plan = if what == (Overlay::Picked { current: true }) {
+            Ok(plan_checked_root(
+                &folded, &repo, root, scanned, ids, &actor, files,
+            ))
+        } else {
+            let folded = || Ok(std::borrow::Cow::Borrowed(&folded));
+            plan_one_root(folded, &repo, root, scanned, ids, &actor, files)
+        };
+        let Some(plan) = plan.ok().filter(|plan| plan.outcome.is_clean()) else {
+            whole = false;
             continue;
         };
-        if !plan.outcome.is_clean() {
-            continue;
-        }
         written.extend(plan.records);
     }
     // One pass: a plan holds one record per `(project_id, scenario_id)`
@@ -104,6 +145,7 @@ fn overlay_index_only(ctx: &mut GateContext, migrating: bool) {
     // The overlay normally runs before any derived read; invalidating keeps
     // that an optimisation, not a precondition (0.29 D2).
     ctx.invalidate_derived();
+    whole
 }
 
 /// One root's stale part of the scenario index ([`stale_roots`]).

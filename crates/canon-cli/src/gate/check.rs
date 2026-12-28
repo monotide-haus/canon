@@ -1,10 +1,11 @@
 //! Running `canon gate check`: every record it reads is read here (and in [`collect_violations`]), then judged and answered.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use canon_gate::staleness::Unresolvable;
 use canon_gate::{GateContext, GateReport};
-use canon_model::{ChangeId, RecordKind};
+use canon_model::{ChangeId, EvidenceRecord, RecordKind};
 use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
 use chrono::Utc;
@@ -23,6 +24,7 @@ use crate::gate::{
     GateWaivedRequirement,
 };
 use crate::pull_request::{PullRequest, Scope, Verdict};
+use crate::record_scope::Judged;
 
 /// How many committed records carry the note of advisory mode. Each kind is asked of the snapshot the check already read.
 fn advisory_records(gate_context: &GateContext) -> usize {
@@ -133,51 +135,85 @@ pub fn run_check(
     // every check this run engages reads `gate_context.now`, never its
     // own wall-clock read.
     let now = Utc::now();
-    // The one load of the ledger: what of the linked changes cannot be read is asked of it too (#374).
-    let load = |judged: bool| {
-        let read = if judged {
-            GateContext::load_to_judge
-        } else {
-            GateContext::load
-        };
+    // Told after what comes before it, but a pull request is asked which files its range brings in.
+    let diff_read = diff.map(|range| crate::gate_diff::read(&repo, range));
+    let brought = match &diff_read {
+        Some(Ok(read)) if asked_for.is_some() => crate::pull_request::brought_in(&read.paths),
+        _ => BTreeSet::new(),
+    };
+    // The records the linked changes turn on, where the index can tell them (#374).
+    let mut judged = asked_for.as_ref().and_then(|asked| {
+        let ledger = checked_ctx(&repo).ok()?.ledger_root;
+        Judged::of(&repo, &ledger, &asked.changes, &brought)
+    });
+    // The one load of the ledger: what of the linked changes cannot be read is asked of it too.
+    let load = |of: Option<&Judged>, every: bool| {
         checked_ctx(&repo).and_then(|ctx| {
-            read(ctx, &registry, now).map_err(|e| crate::read_cause::repo_error(e.to_string()))
+            match (of, every) {
+                (Some(of), true) => {
+                    let (records, promoted) = (of.records.clone(), of.promoted.clone());
+                    GateContext::load_to_judge_over(ctx, records, promoted, &registry, now)
+                }
+                (Some(of), false) => {
+                    GateContext::load_over(ctx, of.records.clone(), &registry, now)
+                }
+                (None, true) => GateContext::load_to_judge(ctx, &registry, now),
+                (None, false) => GateContext::load(ctx, &registry, now),
+            }
+            .map_err(|e| crate::read_cause::repo_error(e.to_string()))
         })
     };
     let mut loaded = None;
     if let Some(asked) = &asked_for {
-        let first = load(true);
+        let first = load(judged.as_ref(), true);
         // A judgement reads more than says whether a change reads. Where that stops the load, the load without it answers
         // for the changes, and the stop is told after what comes before it.
-        let plain = first.is_err().then(|| load(false));
+        let plain = first.is_err().then(|| load(judged.as_ref(), false));
         unread.extend(asked.unreadable(&repo, plain.as_ref().unwrap_or(&first).as_ref()));
         loaded = Some(first);
     }
     if !unread.is_empty() {
         return unverifiable_check(asked_for.as_ref(), unread, json);
     }
-    let diff_read = match diff {
-        Some(range) => match crate::gate_diff::read(&repo, range) {
-            Ok(read) => Some(read),
-            Err(e) => return e.emit("canon gate check", json),
-        },
-        None => None,
+    let diff_read = match diff_read.transpose() {
+        Ok(read) => read,
+        Err(e) => return e.emit("canon gate check", json),
     };
-    let mut gate_context = match loaded.unwrap_or_else(|| load(true)) {
+    let mut gate_context = match loaded.unwrap_or_else(|| load(None, true)) {
         Ok(gc) => gc,
         Err(e) => return e.emit("canon gate check", json),
     };
+    // A spec root the index of scenarios cannot be refreshed from is judged by the records there are, which are all read.
+    if judged
+        .as_ref()
+        .is_some_and(|of| !crate::inventory::overlay_picked(&mut gate_context, of.index_current))
+    {
+        judged = None;
+        gate_context = match load(None, true) {
+            Ok(gc) => gc,
+            Err(e) => return e.emit("canon gate check", json),
+        };
+    }
+    let elsewhere = judged.map(|of| of.elsewhere);
 
     // The code as it stands (D7b): the staleness check compares each record's code tree with it, not commits.
     let code_tree = crate::reverify::CodeTreeMemo::kept();
     gate_context.code_tree = code_tree.get(&repo).map(str::to_string);
 
     // A stale scenario index is graded as the refresh would leave it, in memory: a read command writes nothing.
-    crate::inventory::overlay_stale_index(&mut gate_context);
+    if elsewhere.is_none() {
+        crate::inventory::overlay_stale_index(&mut gate_context);
+    }
     crate::brief_findings::attach(&mut gate_context);
-    let scope = asked_for
-        .as_ref()
-        .map(|asked| Scope::of(&repo, &gate_context, &asked.changes));
+    let scope = asked_for.as_ref().map(|asked| {
+        Scope::of(
+            &repo,
+            &gate_context,
+            &asked.changes,
+            elsewhere.as_ref(),
+            brought,
+        )
+    });
     // A closed change owes no workflow step.
     let changes: Vec<ChangeId> = match &asked_for {
         Some(asked) => asked
@@ -197,6 +233,7 @@ pub fn run_check(
             diff: diff_read.as_ref(),
             changes: &changes,
             scope: scope.as_ref(),
+            elsewhere: elsewhere.as_ref(),
             judge_records: true,
         },
     );
@@ -255,7 +292,7 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {}\n{shown}", notice.message);
         advisories.push(advisory(notice.kind, notice.message, notice.items));
     }
-    let coverage = gate_coverage(&repo, &gate_context);
+    let coverage = gate_coverage(&repo, &gate_context, scope.as_ref());
     let unverifiable = report.is_clean()
         && coverage.examined_nothing()
         && diff.is_none()
@@ -335,7 +372,11 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory("advisory_records", message, Vec::new()));
     }
-    let concurrent = crate::workflow::commands::concurrent_notes(&repo, &gate_context);
+    let concurrent = crate::workflow::commands::concurrent_notes(&repo, &gate_context, |change| {
+        scope
+            .as_ref()
+            .is_none_or(|scope| scope.holds_change(change))
+    });
     if !concurrent.is_empty() {
         let message = format!(
             "{} record(s) written by writers who did not see each other, to read over; none fails the gate",
@@ -355,7 +396,7 @@ pub fn run_check(
         crate::say_raw!(json, "\nadvisory: {message}\n");
         advisories.push(advisory("roadmap_missing", message, vec![path]));
     }
-    if let Some(count) = canon_gate::spec_coverage::coverage_off_scenarios(&gate_context) {
+    if let Some(count) = canon_gate::spec_coverage::coverage_off_scenarios(&gate_context, ours) {
         crate::say_raw!(json, "{}", format_coverage_off_advisory(count));
         advisories.push(advisory(
             "spec_coverage_off",
@@ -638,8 +679,12 @@ pub fn run_check(
         ));
     }
     // 0.58a F3: ALCOA+ Original, Complete, and Consistent summary.
-    let mut alcoa_raw = canon_gate::alcoa::summarize(&gate_context);
-    alcoa_raw.inconsistent.retain(|item| ours(&item.subject));
+    let judged_evidence = |record: &EvidenceRecord| {
+        scope
+            .as_ref()
+            .is_none_or(|scope| scope.holds_evidence(record))
+    };
+    let alcoa_raw = canon_gate::alcoa::summarize(&gate_context, judged_evidence, ours);
     crate::say_raw!(
         json,
         "\nalcoa+: original(report-bound={}, artifact-only={}, no-bound-source={}, no-digest={}) complete(verified={}/{}, unverified={})\n",
@@ -814,17 +859,25 @@ fn stopped_by_missing(
 }
 
 /// What the gate looked at: the configured spec roots with the scenarios
-/// each holds, and the subjects, changes and evidence it joined.
-fn gate_coverage(repo: &Path, gate: &canon_gate::GateContext) -> crate::coverage::Coverage {
+/// each holds, and the subjects, changes and evidence it joined; with a
+/// `scope`, those that belong to it.
+fn gate_coverage(
+    repo: &Path,
+    gate: &canon_gate::GateContext,
+    scope: Option<&Scope>,
+) -> crate::coverage::Coverage {
+    let ours = |id: &str| scope.is_none_or(|scope| scope.holds(id));
+    let scenarios: Vec<&canon_model::Scenario> = gate
+        .scenarios
+        .iter()
+        .filter(|scenario| ours(scenario.scenario_id.as_str()))
+        .collect();
+    let evidence = gate.evidence.iter().chain(&gate.audits);
     let mut coverage = crate::coverage::Coverage::new();
     match crate::inventory::load_spec_roots(&repo.join("canon.yaml")) {
         Ok(roots) => {
             for root in roots {
-                let scenarios = gate
-                    .scenarios
-                    .iter()
-                    .filter(|s| s.project_id == root.id)
-                    .count();
+                let scenarios = scenarios.iter().filter(|s| s.project_id == root.id).count();
                 coverage.root(
                     root.id.as_str(),
                     root.root
@@ -841,9 +894,26 @@ fn gate_coverage(repo: &Path, gate: &canon_gate::GateContext) -> crate::coverage
         }
     }
     coverage
-        .count("scenarios", gate.scenarios.len())
-        .count("subjects", gate.subjects.len())
-        .count("changes", gate.changes.len())
-        .count("evidence", gate.evidence.len() + gate.audits.len());
+        .count("scenarios", scenarios.len())
+        .count(
+            "subjects",
+            gate.subjects
+                .iter()
+                .filter(|subject| ours(subject.subject_id.as_str()))
+                .count(),
+        )
+        .count(
+            "changes",
+            gate.changes
+                .iter()
+                .filter(|change| scope.is_none_or(|scope| scope.holds_change(&change.change_id)))
+                .count(),
+        )
+        .count(
+            "evidence",
+            evidence
+                .filter(|record| scope.is_none_or(|scope| scope.holds_evidence(record)))
+                .count(),
+        );
     coverage
 }

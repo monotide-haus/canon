@@ -2,7 +2,7 @@
 //! file for what is known already (#374). A record file is never edited, so what was said of it holds as long as it stands.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
@@ -136,6 +136,8 @@ pub struct EvidenceSides {
     pub ledger: SharedScanResult,
     /// The archive's side: what its files hold and what the ledger's hold superseded.
     pub archive: SharedRead,
+    /// The workflow versions the ledger's records in force name, whoever's they are.
+    pub workflows: BTreeSet<String>,
 }
 
 /// The ledger's evidence files, each with what is known of it.
@@ -196,6 +198,11 @@ impl GitTier {
                 }
             }
         }
+        sides.workflows = told
+            .lines
+            .iter()
+            .filter_map(|(_, line)| line.workflow().map(str::to_string))
+            .collect();
         told.lines.retain(|(_, line)| {
             let (task, scenario) = line.subjects();
             named(task, scenario)

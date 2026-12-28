@@ -18,13 +18,14 @@ use std::path::Path;
 
 use canon_gate::{GateContext, Violation};
 use canon_model::layout::shown_parts;
-use canon_model::{ChangeId, ScenarioId};
+use canon_model::{ChangeId, EvidenceRecord, ScenarioId};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::CliError;
 use crate::links::{NotCounted, PullRequestRef};
+use crate::record_scope::Elsewhere;
 use crate::write_log::{Kind, Write};
 
 /// What the check of a pull request or of a named commit came to.
@@ -109,6 +110,12 @@ impl PullRequest {
             not_counted,
         } = crate::links::for_pull_request(repo, asked, missing)?;
         let unlinked = crate::links::unlinked_from(repo, asked, missing)?;
+        let judged: Vec<&str> = changes
+            .iter()
+            .chain(&unlinked)
+            .map(ChangeId::as_str)
+            .collect();
+        let states = crate::change_state::states_of(repo, &judged);
         let mut moved = Vec::new();
         for (change, linked) in changes
             .iter()
@@ -116,18 +123,14 @@ impl PullRequest {
             .chain(unlinked.iter().map(|change| (change, false)))
         {
             moved.extend(
-                crate::write_log::since_approval(
-                    repo,
-                    change,
-                    &crate::change_state::local_states(repo),
-                )?
-                .into_iter()
-                // Of a change that is not judged here only its leaving matters.
-                .filter(|write| linked || write.kind == Kind::Unlink)
-                .map(|write| Moved {
-                    approval_of: change.as_str().to_string(),
-                    write,
-                }),
+                crate::write_log::since_approval(repo, change, &states)?
+                    .into_iter()
+                    // Of a change that is not judged here only its leaving matters.
+                    .filter(|write| linked || write.kind == Kind::Unlink)
+                    .map(|write| Moved {
+                        approval_of: change.as_str().to_string(),
+                        write,
+                    }),
             );
         }
         Ok(Self {
@@ -210,10 +213,20 @@ pub struct Scope {
     /// Everything of the kind the repository knows: what is known and not above belongs to someone else.
     known_changes: BTreeSet<String>,
     known_subjects: BTreeSet<String>,
+    /// The archive's files the judged range changed, by their path below it: one of them that does not read is told to the pull
+    /// request that brings it in, whoever's it is.
+    brought: BTreeSet<String>,
 }
 
 impl Scope {
-    pub fn of(repo: &Path, ctx: &GateContext, changes: &[ChangeId]) -> Self {
+    /// The scope of `changes`. `ctx` holds every record, or those the changes turn on with `elsewhere`, what the others say.
+    pub(crate) fn of(
+        repo: &Path,
+        ctx: &GateContext,
+        changes: &[ChangeId],
+        elsewhere: Option<&Elsewhere>,
+        brought: BTreeSet<String>,
+    ) -> Self {
         let changes: BTreeSet<ChangeId> = changes.iter().cloned().collect();
         let latest = canon_gate::spec_coverage::latest_subjects(ctx);
         let subjects: BTreeSet<String> = latest
@@ -249,6 +262,11 @@ impl Scope {
             .iter()
             .map(|change| change.change_id.as_str().to_string())
             .chain(brief_slugs(repo))
+            .chain(
+                elsewhere
+                    .into_iter()
+                    .flat_map(|of| of.changes.iter().cloned()),
+            )
             .collect();
         Self {
             changes,
@@ -259,7 +277,13 @@ impl Scope {
             known_subjects: latest
                 .iter()
                 .map(|subject| subject.subject_id.as_str().to_string())
+                .chain(
+                    elsewhere
+                        .into_iter()
+                        .flat_map(|of| of.subjects.iter().cloned()),
+                )
                 .collect(),
+            brought,
         }
     }
 
@@ -269,11 +293,32 @@ impl Scope {
         let misnamed = violation.detail.contains("layout: ")
             && shown_parts(&violation.subject)
                 .any(|part| ["kind=review", "kind=finding"].contains(&part));
-        misnamed || self.holds(&violation.subject)
+        misnamed || self.brings(&violation.subject) || self.holds(&violation.subject)
+    }
+
+    /// Whether `subject` is a file of the archive the judged range changed.
+    fn brings(&self, subject: &str) -> bool {
+        if self.brought.is_empty() || !is_record(subject) {
+            return false;
+        }
+        let parts: Vec<&str> = shown_parts(subject).collect();
+        let below = parts
+            .iter()
+            .position(|part| part.starts_with("kind="))
+            .unwrap_or_default();
+        self.brought.contains(&parts[below..].join("/"))
     }
 
     pub fn holds_change(&self, change: &ChangeId) -> bool {
         self.changes.contains(change)
+    }
+
+    /// Whether `record` attests a scenario judged here or a task of one of the changes.
+    pub fn holds_evidence(&self, record: &EvidenceRecord) -> bool {
+        let scenario = record.scenario_id.as_ref();
+        let task = record.task_id.as_ref();
+        scenario.is_some_and(|id| self.scenarios.contains(id.as_str()))
+            || task.is_some_and(|id| self.holds_change(&id.change_id()))
     }
 
     /// Whether what a violation or an advisory names as its subject belongs here.
@@ -315,29 +360,52 @@ impl Scope {
             && !self.changes.iter().any(|change| change.as_str() == name)
     }
 
-    /// Whether the name of a record's file says it is of another change or of a scenario that is not judged here:
-    /// `kind=<kind>/<key>_<digest>.json`, the parts of the key joined by `_`.
     fn record_of_another(&self, path: &str) -> bool {
-        let name = shown_parts(path).next_back().unwrap_or(path);
-        let stem = name.strip_suffix(".json").unwrap_or(name);
-        let mut foreign = false;
-        for part in stem.split('_') {
-            let ours = self.changes.iter().any(|change| change.as_str() == part)
+        let ours = |part: &str| {
+            self.changes.iter().any(|change| change.as_str() == part)
                 || self.scenarios.contains(part)
-                || self.subjects.contains(part);
-            if ours {
-                return false;
-            }
-            foreign |= self.known_changes.contains(part)
-                || self.known_subjects.contains(part)
-                || ScenarioId::parse(part).is_ok();
-        }
-        foreign
+                || self.subjects.contains(part)
+        };
+        let known =
+            |part: &str| self.known_changes.contains(part) || self.known_subjects.contains(part);
+        names_another(path, &ours, &known)
     }
 }
 
+/// Whether the name of a record's file says it is of another change, subject or scenario than `ours`, `known` being the changes
+/// and subjects there are: `kind=<kind>/<key>_<digest>.json`, the parts of the key joined by `_`.
+pub(crate) fn names_another(
+    path: &str,
+    ours: &dyn Fn(&str) -> bool,
+    known: &dyn Fn(&str) -> bool,
+) -> bool {
+    let name = shown_parts(path).next_back().unwrap_or(path);
+    let stem = name.strip_suffix(".json").unwrap_or(name);
+    let mut foreign = false;
+    for part in stem.split('_') {
+        if ours(part) {
+            return false;
+        }
+        foreign |= known(part) || ScenarioId::parse(part).is_ok();
+    }
+    foreign
+}
+
+/// The archive's files among `paths` of the repository, by their path below the archive.
+pub(crate) fn brought_in(paths: &[String]) -> BTreeSet<String> {
+    let ledger = Path::new(canon_model::paths::LEDGER_DIR);
+    let Some(archive) = canon_store::archive::archive_root_of(ledger) else {
+        return BTreeSet::new();
+    };
+    paths
+        .iter()
+        .filter_map(|path| Path::new(path).strip_prefix(&archive).ok()?.to_str())
+        .map(str::to_string)
+        .collect()
+}
+
 /// The names of the change directories, live and archived.
-fn brief_slugs(repo: &Path) -> impl Iterator<Item = String> {
+pub(crate) fn brief_slugs(repo: &Path) -> impl Iterator<Item = String> {
     let live = repo.join(canon_model::paths::CHANGES_DIR);
     let archived = live.join("archive");
     [live, archived]
@@ -373,6 +441,7 @@ mod tests {
             surfaces: set(&["cart.add"]),
             known_changes: set(&["ours", "theirs"]),
             known_subjects: set(&["shared", "elsewhere"]),
+            brought: set(&["kind=finding/theirs_2_1_0a1b2c3d.json"]),
         }
     }
 

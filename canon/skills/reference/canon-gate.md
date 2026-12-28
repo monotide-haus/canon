@@ -54,6 +54,9 @@ Exit `0` clean, `1` gate-red (any violation), `2` usage/load failure
 resolves through the nearest-ancestor `canon.yaml` walk, so it reads the
 repo ROOT's `.canon/policy.yaml` and `.canon/ledger` from any subdirectory.
 
+`--pull-request <n>` judges the changes linked to it and counts what it judged: read the numbers of the whole repository from a
+plain `canon gate check`. An archived record of another change that does not read is told only when `--diff <range>` brings it in, or by the plain check.
+
 When `.canon/policy.yaml` exists but has no approval, the gate prints
 `advisory: policy not approved: …` after its result, naming
 `canon policy approve --approver <who>`; the exit code is unchanged. When its

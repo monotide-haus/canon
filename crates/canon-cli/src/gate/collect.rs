@@ -6,6 +6,7 @@ use canon_gate::GateContext;
 use canon_model::{ChangeId, RecordKind};
 
 use crate::pull_request::Scope;
+use crate::record_scope::Elsewhere;
 
 /// Opt-in policy gate (`spec_coverage.disallow_dangling_references: true`, 0.60 F3):
 /// fails closed on any non-retired unresolved committed ledger reference using `crate::references`.
@@ -14,6 +15,7 @@ fn dangling_reference_violations(
     repo: &Path,
     ctx: &GateContext,
     scope: Option<&Scope>,
+    elsewhere: Option<&Elsewhere>,
 ) -> Vec<canon_gate::Violation> {
     let enabled = matches!(
         &ctx.policy.spec_coverage,
@@ -25,7 +27,8 @@ fn dangling_reference_violations(
     if !enabled {
         return Vec::new();
     }
-    let sources = match crate::references::Sources::load(repo) {
+    let told = elsewhere.map_or_default(|of| of.ids.clone());
+    let sources = match crate::references::Sources::load_told(repo, told) {
         Ok(sources) => sources,
         Err(error) => {
             return vec![canon_gate::Violation::new(
@@ -49,14 +52,10 @@ fn dangling_reference_violations(
     crate::references::summarize(
         &sources,
         canon_model::RecordKind::Evidence,
-        ctx.evidence.iter().chain(&ctx.audits).filter(|record| {
-            let scenario = record.scenario_id.as_ref();
-            let task = record.task_id.as_ref();
-            scope.is_none_or(|scope| {
-                scenario.is_some_and(|id| scope.holds(id.as_str()))
-                    || task.is_some_and(|id| scope.holds_change(&id.change_id()))
-            })
-        }),
+        ctx.evidence
+            .iter()
+            .chain(&ctx.audits)
+            .filter(|record| scope.is_none_or(|scope| scope.holds_evidence(record))),
         &mut summary,
     );
     crate::references::summarize(
@@ -103,6 +102,9 @@ pub(crate) struct Asked<'a> {
     pub changes: &'a [ChangeId],
     /// Keep only what belongs to a pull request.
     pub scope: Option<&'a Scope>,
+    /// What the records the context does not hold say, when it holds those of some changes alone
+    /// ([`crate::record_scope::Judged`]).
+    pub elsewhere: Option<&'a Elsewhere>,
     /// Report the records that do not read, and read every archived record they are judged from.
     pub judge_records: bool,
 }
@@ -125,6 +127,7 @@ pub(crate) fn collect_violations(
         diff,
         changes,
         scope,
+        elsewhere,
         judge_records,
     } = asked;
     // A release check also judges the original text of the archived evidence: it is read, and so held, before a rule
@@ -134,9 +137,13 @@ pub(crate) fn collect_violations(
     }
     let checks = canon_gate::check_set(release);
     // An index the `.feature` edits are not in grades specs that no longer
-    // exist (0.16 M6): fail closed, one violation per unrefreshable root.
-    let unrefreshable = crate::inventory::unrefreshable_roots(repo, gate_context.records())
+    // exist (0.16 M6): fail closed, one violation per unrefreshable root. A context of some changes alone is made only
+    // when there is none.
+    let unrefreshable = elsewhere
+        .is_none()
+        .then(|| crate::inventory::unrefreshable_roots(repo, gate_context.records()))
         .into_iter()
+        .flatten()
         .map(|root| root.violation(""));
     // A chore approved on a subject asks for the suite again (0.22 D2): a
     // subject past `building` with evidenced scenarios and none newer.
@@ -178,8 +185,13 @@ pub(crate) fn collect_violations(
             .flat_map(|check| check.run(gate_context))
             .collect(),
     );
-    let (workflows, waived) =
-        crate::workflow::commands::gate_violations_with_scope(repo, gate_context, diff, changes);
+    let (workflows, waived) = crate::workflow::commands::gate_violations_with_scope(
+        repo,
+        gate_context,
+        elsewhere,
+        diff,
+        changes,
+    );
     // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
     let mut found: Vec<canon_gate::Violation> = checked
         .into_iter()
@@ -195,7 +207,12 @@ pub(crate) fn collect_violations(
                 .into_iter()
                 .flatten(),
         )
-        .chain(dangling_reference_violations(repo, gate_context, scope))
+        .chain(dangling_reference_violations(
+            repo,
+            gate_context,
+            scope,
+            elsewhere,
+        ))
         .collect();
     // A subject shipped under advisory mode is held to the ship guard as long as it stands shipped by that move.
     let held = crate::subject::shipped_under_advisory(repo, gate_context, code_tree, &found);

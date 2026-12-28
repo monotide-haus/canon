@@ -36,7 +36,7 @@
 //! settlement has no effect on it.
 
 use std::cell::OnceCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use canon_model::{Finding, FindingSettlement, RawRecord, RecordKind, SettledTarget};
@@ -131,6 +131,15 @@ pub struct Sources {
 impl Sources {
     /// Read the sources of the repo rooted at `repo`.
     pub fn load(repo: &Path) -> Result<Self, SourcesError> {
+        Self::load_told(repo, HashMap::new())
+    }
+
+    /// [`Self::load`] where `told` says what the change, scenario or review record in a file is named by: that file is not
+    /// opened. How a scenario of such a file was closed is not told.
+    pub(crate) fn load_told(
+        repo: &Path,
+        told: HashMap<PathBuf, String>,
+    ) -> Result<Self, SourcesError> {
         let sync = SyncCtx::from_repo(repo)?;
         let (mut changes, tasks) = crate::plans::declared_ids(repo)?;
         let mut scenarios = BTreeSet::new();
@@ -141,7 +150,7 @@ impl Sources {
                     .map(|(id, _, _)| id.to_string()),
             );
         }
-        let ledger = CommittedLedger::of(repo, &sync.ledger_root);
+        let ledger = CommittedLedger::of(repo, &sync.ledger_root, told);
         changes.extend(ledger.field(RecordKind::Change, "change_id"));
         scenarios.extend(ledger.field(RecordKind::Scenario, "scenario_id"));
         let closed_scenarios = ledger.pair_field(RecordKind::ScenarioState, "scenario_id", "state");
@@ -357,10 +366,12 @@ struct CommittedLedger {
     /// The repo-relative files git commits or would commit; `None` outside git
     /// (and for a root outside the repo), where every file counts.
     visible: Option<BTreeSet<PathBuf>>,
+    /// [`Sources::load_told`]
+    told: HashMap<PathBuf, String>,
 }
 
 impl CommittedLedger {
-    fn of(repo: &Path, ledger_root: &Path) -> Self {
+    fn of(repo: &Path, ledger_root: &Path, told: HashMap<PathBuf, String>) -> Self {
         let mut roots = vec![ledger_root.to_path_buf()];
         roots.extend(canon_store::archive::archive_root_of(ledger_root));
         let visible = visible_files(repo, &roots);
@@ -368,49 +379,56 @@ impl CommittedLedger {
             repo: repo.to_path_buf(),
             roots,
             visible,
+            told,
         }
     }
 
-    /// Call `visit` with every committed record of `kind`. A file this process has read as a record, and that has not
-    /// changed since, is not opened again.
-    fn each(&self, kind: RecordKind, mut visit: impl FnMut(&Value)) {
-        let tier = GitTier::new(&self.roots[0]);
+    /// The files of every committed record of `kind`.
+    fn files(&self, kind: RecordKind) -> Vec<PathBuf> {
+        let mut files = Vec::new();
         for root in &self.roots {
-            let mut files = Vec::new();
             json_files(&root.join(format!("kind={}", kind.as_str())), &mut files);
-            for file in files {
-                let relative = file.strip_prefix(&self.repo).unwrap_or(&file);
-                if self
-                    .visible
-                    .as_ref()
-                    .is_some_and(|visible| !visible.contains(relative))
-                {
-                    continue;
-                }
-                if let Some(record) = tier.remembered(kind, &file) {
-                    visit(&record.0);
-                    continue;
-                }
-                let Ok(bytes) = std::fs::read(&file) else {
-                    continue;
-                };
-                count_read(&file, &bytes);
-                let Ok(body) = serde_json::from_slice::<Value>(&bytes) else {
-                    continue;
-                };
-                visit(&body);
-            }
+        }
+        if let Some(visible) = &self.visible {
+            files.retain(|file| visible.contains(file.strip_prefix(&self.repo).unwrap_or(file)));
+        }
+        files
+    }
+
+    /// Call `visit` with the record of `kind` in `file`, when it is one. A file this process has read as a record, and that has
+    /// not changed since, is not opened again.
+    fn visit(&self, kind: RecordKind, file: &Path, visit: impl FnOnce(&Value)) {
+        if let Some(record) = GitTier::new(&self.roots[0]).remembered(kind, file) {
+            visit(&record.0);
+            return;
+        }
+        let Ok(bytes) = std::fs::read(file) else {
+            return;
+        };
+        count_read(file, &bytes);
+        if let Ok(body) = serde_json::from_slice::<Value>(&bytes) {
+            visit(&body);
         }
     }
 
-    /// The values of `field` in every committed record of `kind`.
+    fn each(&self, kind: RecordKind, mut visit: impl FnMut(&Value)) {
+        for file in self.files(kind) {
+            self.visit(kind, &file, &mut visit);
+        }
+    }
+
+    /// The values of `field`, what a record of `kind` is named by, in every committed one.
     fn field(&self, kind: RecordKind, field: &str) -> BTreeSet<String> {
         let mut values = BTreeSet::new();
-        self.each(kind, |body| {
-            if let Some(value) = body.get(field).and_then(Value::as_str) {
-                values.insert(value.to_string());
+        for file in self.files(kind) {
+            if let Some(id) = self.told.get(&file) {
+                values.insert(id.clone());
+                continue;
             }
-        });
+            self.visit(kind, &file, |body| {
+                values.extend(body.get(field).and_then(Value::as_str).map(str::to_string));
+            });
+        }
         values
     }
 
@@ -422,14 +440,16 @@ impl CommittedLedger {
         val_field: &str,
     ) -> BTreeMap<String, String> {
         let mut map = BTreeMap::new();
-        self.each(kind, |body| {
-            if let (Some(k), Some(v)) = (
-                body.get(key_field).and_then(Value::as_str),
-                body.get(val_field).and_then(Value::as_str),
-            ) {
-                map.insert(k.to_string(), v.to_string());
+        for file in self.files(kind) {
+            if let Some(id) = self.told.get(&file) {
+                map.insert(id.clone(), String::new());
+                continue;
             }
-        });
+            self.visit(kind, &file, |body| {
+                let text = |field: &str| Some(body.get(field)?.as_str()?.to_string());
+                map.extend(text(key_field).zip(text(val_field)));
+            });
+        }
         map
     }
 }

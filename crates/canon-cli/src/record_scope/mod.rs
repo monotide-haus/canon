@@ -35,8 +35,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
-use crate::record_index::{archive_names, listing, File, Index, Swept};
+use crate::record_index::{archive_names, listing, File, Index, Swept, ARCHIVE};
 pub(crate) use crate::record_index::{hold, wrote};
+
+mod judged;
+pub(crate) use judged::{Elsewhere, Judged};
 
 /// The kinds a read of the ledger opens. Evidence is apart: its files hold many records.
 const KINDS: [RecordKind; 14] = [
@@ -90,6 +93,15 @@ pub(crate) struct Keys {
     /// The id a review goes by: what a finding that states no stage names.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     review_id: Option<String>,
+    /// The workflow versions it names: one nobody can find fails every check, whichever change's record names it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    versions: Vec<String>,
+    /// The version of the scale a change was judged by, held as [`Self::versions`] are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    scale: Option<String>,
+    /// The operation a migration record says was promoted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    operation: Option<String>,
 }
 
 /// One generation of a scenario in the scenario index: what says which is the latest, and whether that one is as the
@@ -145,6 +157,11 @@ impl Keys {
         } else {
             list("change_ids")
         };
+        let versions = match kind {
+            RecordKind::WorkflowEvent => vec![text("workflow"), text("successor")],
+            RecordKind::Review | RecordKind::Finding => vec![text("workflow")],
+            _ => Vec::new(),
+        };
         let indexed = (kind == RecordKind::Scenario)
             .then(|| canon_model::Scenario::deserialize(&raw.0).ok())
             .flatten()
@@ -169,6 +186,11 @@ impl Keys {
             review_id: (kind == RecordKind::Review)
                 .then(|| text("review_id"))
                 .flatten(),
+            versions: versions.into_iter().flatten().collect(),
+            scale: (kind == RecordKind::WorkflowEvent && raw.0["event"] == "judge")
+                .then(|| text("scale"))
+                .flatten(),
+            operation: None,
         }
     }
 }
@@ -195,6 +217,9 @@ pub(crate) struct Adoption {
     read: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     subjects: Vec<String>,
+    /// The changes a version of a subject lists.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    changes: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     at: Option<DateTime<Utc>>,
 }
@@ -205,14 +230,18 @@ impl Adoption {
             return Adoption {
                 read: false,
                 subjects: Vec::new(),
+                changes: Vec::new(),
                 at: None,
             };
         };
+        let mut changes = Vec::new();
         let (subjects, at) = if kind == RecordKind::Subject {
             canon_model::Subject::deserialize(&raw.0)
                 .ok()
                 .filter(|subject| !subject.change_ids.is_empty())
                 .map(|subject| {
+                    let listed = subject.change_ids.iter();
+                    changes = listed.map(|id| id.as_str().to_string()).collect();
                     let id = subject.subject_id.as_str().to_string();
                     (vec![id], subject.envelope.at)
                 })
@@ -233,6 +262,7 @@ impl Adoption {
         Adoption {
             read: true,
             subjects: subjects.unwrap_or_default(),
+            changes,
             at,
         }
     }
@@ -328,7 +358,7 @@ enum Of {
 /// What a pick starts from.
 #[derive(Clone, Copy)]
 enum Start<'a> {
-    Change(&'a ChangeId),
+    Changes(&'a [ChangeId]),
     Scenarios(&'a [ScenarioId]),
     /// The scenarios of a spec root on record that the second says a batch names.
     Batch(&'a ProjectId, &'a dyn Fn(&str) -> bool),
@@ -372,8 +402,8 @@ impl Picks {
         let mut first: BTreeSet<String> = BTreeSet::new();
         match from {
             Start::Batch(..) => unreachable!("read() names a batch's scenarios first"),
-            Start::Change(change) => {
-                first.insert(change.as_str().to_string());
+            Start::Changes(changes) => {
+                first.extend(changes.iter().map(|change| change.as_str().to_string()));
             }
             Start::Scenarios(ids) => {
                 self.scenarios
@@ -669,14 +699,15 @@ impl Scope {
 
     /// What the read of `change` takes from `repo`, whose ledger is `ledger`.
     pub fn of(repo: &Path, ledger: &Path, change: &ChangeId) -> Scope {
-        Scope::read(repo, ledger, Start::Change(change), Of::Change).0
+        let from = Start::Changes(std::slice::from_ref(change));
+        Scope::read(repo, ledger, from, Of::Change).0
     }
 
     /// What the next steps after a write about `change` are worked out from: the records of the subjects it belongs to.
     /// `None` when they cannot be told apart, or the scenario index lags the `.feature` files: the status then refreshes
     /// it from every record.
     pub fn of_subjects(repo: &Path, ledger: &Path, change: &ChangeId) -> Option<Scope> {
-        Scope::picked(repo, ledger, Start::Change(change))
+        Scope::picked(repo, ledger, Start::Changes(std::slice::from_ref(change)))
     }
 
     /// [`Self::of_subjects`] for a write about scenarios: the records of the subjects that own them and of the changes
@@ -717,15 +748,7 @@ impl Scope {
         let mut superseded = Vec::new();
 
         let features = sweep_features(repo, &mut index);
-        let found: Option<Features> = features.as_ref().map(|files| {
-            files
-                .iter()
-                .filter_map(|file| match &file.entry.facts {
-                    Facts::Feature(facts) => Some((repo.join(&file.path), facts.tagged.clone())),
-                    _ => None,
-                })
-                .collect()
-        });
+        let found: Option<Features> = features.as_ref().map(|files| tagged_in(repo, files));
         let by_change = found
             .as_ref()
             .and_then(|found| flows(repo, &[], found).ok());
@@ -945,7 +968,7 @@ fn staged_reviews(
             .is_some_and(|id| named.contains(id))
     };
     if let Some(archive) = tier.archive_tier().filter(|_| !named.is_empty()) {
-        *swept = sweep_kind(index, &archive, "archive", RecordKind::Review)?;
+        *swept = sweep_kind(index, &archive, ARCHIVE, RecordKind::Review)?;
         index.forget("archive/kind=review/");
     }
     let found: HashSet<&str> = files
@@ -1072,6 +1095,17 @@ pub(crate) fn scenario_index_vouched(repo: &Path, ledger: &Path) -> bool {
         .is_some_and(|records| index_current(repo, &records, &features))
 }
 
+/// The flow tags of the `.feature` files `files` of `repo`.
+fn tagged_in(repo: &Path, files: &[Swept]) -> Features {
+    files
+        .iter()
+        .filter_map(|file| match &file.entry.facts {
+            Facts::Feature(facts) => Some((repo.join(&file.path), facts.tagged.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The `.feature` files of the spec roots of `repo`, swept; `None` when the roots cannot be told, which the flow rules
 /// then say themselves.
 fn sweep_features(repo: &Path, index: &mut Index) -> Option<Vec<Swept>> {
@@ -1136,8 +1170,14 @@ fn sweep_evidence(
 fn archived_evidence(repo: &Path, ledger: &Path) -> Option<HashMap<PathBuf, ArchivedFacts>> {
     let archive = GitTier::new(ledger).archive_tier()?;
     let mut index = Index::open(repo);
-    let listed = listing(&archive, RecordKind::Evidence)?;
-    let files = index.sweep("archive", archive.root(), &listed.files, |paths| {
+    let files = sweep_archived_evidence(&archive, &mut index)?;
+    index.save_part(repo, "archive/kind=evidence/", &files);
+    Some(archived_facts(files))
+}
+
+fn sweep_archived_evidence(archive: &GitTier, index: &mut Index) -> Option<Vec<Swept>> {
+    let listed = listing(archive, RecordKind::Evidence)?;
+    index.sweep(ARCHIVE, archive.root(), &listed.files, |paths| {
         Some(
             archive
                 .evidence_facts(paths)
@@ -1146,17 +1186,17 @@ fn archived_evidence(repo: &Path, ledger: &Path) -> Option<HashMap<PathBuf, Arch
                 .map(|facts| Facts::Archived(ArchivedFacts::of(facts)))
                 .collect(),
         )
-    })?;
-    index.save_part(repo, "archive/kind=evidence/", &files);
-    Some(
-        files
-            .into_iter()
-            .filter_map(|file| match &file.entry.facts {
-                Facts::Archived(facts) => Some((file.path, facts.clone())),
-                _ => None,
-            })
-            .collect(),
-    )
+    })
+}
+
+fn archived_facts(files: Vec<Swept>) -> HashMap<PathBuf, ArchivedFacts> {
+    files
+        .into_iter()
+        .filter_map(|file| match &file.entry.facts {
+            Facts::Archived(facts) => Some((file.path, facts.clone())),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Of each subject, when the archived versions of subject and change records have it first adopt a change.
@@ -1168,33 +1208,43 @@ fn adoptions(repo: &Path, ledger: &Path) -> Option<HashMap<String, DateTime<Utc>
         (RecordKind::Change, "archive/kind=change/"),
     ] {
         let mut index = Index::open(repo);
-        let listed = listing(&archive, kind)?;
-        let files = index.sweep("archive", archive.root(), &listed.files, |paths| {
-            Some(
-                archive
-                    .read_files(kind, paths)
-                    .ok()?
-                    .into_iter()
-                    .map(|read| Facts::Adoption(Adoption::of(kind, read)))
-                    .collect(),
-            )
-        })?;
+        let files = sweep_adoptions(&archive, &mut index, kind)?;
         index.save_part(repo, prefix, &files);
-        for file in files {
-            if let Facts::Adoption(Adoption {
-                subjects,
-                at: Some(at),
-                ..
-            }) = &file.entry.facts
-            {
-                for subject in subjects {
-                    let held = adopted.entry(subject.clone()).or_insert(*at);
-                    *held = (*held).min(*at);
-                }
+        note_adoptions(&files, &mut adopted);
+    }
+    Some(adopted)
+}
+
+/// The archived records of `kind`, a subject's or a change's, with what each says of an adoption.
+fn sweep_adoptions(archive: &GitTier, index: &mut Index, kind: RecordKind) -> Option<Vec<Swept>> {
+    let listed = listing(archive, kind)?;
+    index.sweep(ARCHIVE, archive.root(), &listed.files, |paths| {
+        Some(
+            archive
+                .read_files(kind, paths)
+                .ok()?
+                .into_iter()
+                .map(|read| Facts::Adoption(Adoption::of(kind, read)))
+                .collect(),
+        )
+    })
+}
+
+/// Lowers each subject in `adopted` to the earliest adoption `files` tell of.
+fn note_adoptions(files: &[Swept], adopted: &mut HashMap<String, DateTime<Utc>>) {
+    for file in files {
+        if let Facts::Adoption(Adoption {
+            subjects,
+            at: Some(at),
+            ..
+        }) = &file.entry.facts
+        {
+            for subject in subjects {
+                let held = adopted.entry(subject.clone()).or_insert(*at);
+                *held = (*held).min(*at);
             }
         }
     }
-    Some(adopted)
 }
 
 /// What is known of the evidence files: the ledger's as swept, the archive's when first asked about.
@@ -1202,16 +1252,20 @@ fn outline(repo: &Path, ledger: &Path, swept: Vec<Swept>) -> EvidenceOutline {
     let of = (repo.to_path_buf(), ledger.to_path_buf());
     let again = of.clone();
     EvidenceOutline {
-        ledger: swept
-            .into_iter()
-            .filter_map(|file| match &file.entry.facts {
-                Facts::Evidence(facts) => Some((file.path, facts.clone())),
-                _ => None,
-            })
-            .collect(),
+        ledger: ledger_facts(swept),
         archive: LazyLock::new(Box::new(move || archived_evidence(&of.0, &of.1))),
         adopted: LazyLock::new(Box::new(move || adoptions(&again.0, &again.1))),
     }
+}
+
+fn ledger_facts(files: Vec<Swept>) -> HashMap<PathBuf, FileFacts> {
+    files
+        .into_iter()
+        .filter_map(|file| match &file.entry.facts {
+            Facts::Evidence(facts) => Some((file.path, facts.clone())),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The evidence in force that names the change or its scenarios, read from the files that hold it alone.

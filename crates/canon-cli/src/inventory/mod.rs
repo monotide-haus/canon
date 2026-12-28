@@ -49,7 +49,7 @@ pub use corpus::{
 };
 pub(crate) use corpus::{spec_sources, steps_digests};
 pub(crate) use index::{file_shapes, index_is_current, record_shape};
-pub(crate) use refresh::overlay_migration_index;
+pub(crate) use refresh::{overlay_migration_index, overlay_picked, scenario_owners};
 pub use refresh::{
     overlay_stale_index, pre_0_17_detail, refresh_stale_index, unrefreshable_roots,
     UnrefreshableRoot,

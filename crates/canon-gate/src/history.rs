@@ -31,7 +31,8 @@
 //!   blocker that newer evidence has not settled.
 //! - The integrity of the archived records themselves
 //!   ([`crate::GateContext::deferred_violations`]): `gate check` fails on a
-//!   record that was changed after it was written, `canon status` counts
+//!   record that was changed after it was written (for a pull request, one of
+//!   its changes or one its range brings in), `canon status` counts
 //!   them and `canon artifacts prune` refuses to plan over one. No other
 //!   command asks.
 //!

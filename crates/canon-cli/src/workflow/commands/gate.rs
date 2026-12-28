@@ -13,10 +13,15 @@ use super::record::{Context, TAGGED_KINDS};
 use super::violations::{definition_and_lock_violations, event_violations};
 use super::waivers::counted;
 use crate::brief_check::FlowChangesIndex;
+use crate::record_scope::Elsewhere;
 
 /// What `gate check` says without failing of the records of writers who did not see each other
-/// ([`super::concurrent`]), for every change that is not closed.
-pub fn concurrent_notes(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<String> {
+/// ([`super::concurrent`]), for every change of `judged` that is not closed.
+pub fn concurrent_notes(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    judged: impl Fn(&ChangeId) -> bool,
+) -> Vec<String> {
     let records = gate_ctx.records();
     // events that cannot be read are a violation of the gate's own, said there
     let Ok(events) = super::record::read_events(repo, records) else {
@@ -33,7 +38,7 @@ pub fn concurrent_notes(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<
     let changes: BTreeSet<&ChangeId> = ctx.events.iter().map(|e| &e.change_id).collect();
     changes
         .into_iter()
-        .filter(|change| !gate_ctx.set_aside.is_closed(change))
+        .filter(|change| judged(change) && !gate_ctx.set_aside.is_closed(change))
         .flat_map(|change| super::concurrent::notes(&ctx, change, &ctx.change_events(change)))
         .collect()
 }
@@ -48,15 +53,16 @@ pub fn gate_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
 ) -> Vec<canon_gate::Violation> {
-    gate_violations_with_scope(repo, gate_ctx, None, &[]).0
+    gate_violations_with_scope(repo, gate_ctx, None, None, &[]).0
 }
 
 /// [`gate_violations`] extended with PR-level `--diff` paths and/or the changes the caller names (0.59 F4: `--change
 /// <CHANGE_ID>`; 0.63: the changes linked to a pull request), with the waivers among the answers to the requirements the
-/// diff met.
-pub fn gate_violations_with_scope(
+/// diff met. `gate_ctx` holds every record, or those some changes turn on with `elsewhere`, what the others name.
+pub(crate) fn gate_violations_with_scope(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
+    elsewhere: Option<&Elsewhere>,
     diff: Option<&crate::gate_diff::Diff>,
     explicit: &[ChangeId],
 ) -> (Vec<canon_gate::Violation>, Vec<WaivedRequirement>) {
@@ -80,10 +86,12 @@ pub fn gate_violations_with_scope(
         .filter_map(|kind| records.ledger(kind).ok())
         .flat_map(|read| &read.records)
         .filter_map(|raw| raw.0.get("workflow")?.as_str().map(str::to_string));
-    let named: BTreeSet<String> = super::record::named_versions(&events, tags)
-        .into_iter()
-        .collect();
-    let scales: BTreeSet<String> = super::record::judged_scales(&events).into_iter().collect();
+    let mut named = super::record::named_versions(&events, tags);
+    let mut scales = super::record::judged_scales(&events);
+    if let Some(elsewhere) = elsewhere {
+        named.extend(elsewhere.versions.iter().cloned());
+        scales.extend(elsewhere.scales.iter().cloned());
+    }
     let config = match super::define::config(repo) {
         Ok(config) => config,
         Err(error) => {

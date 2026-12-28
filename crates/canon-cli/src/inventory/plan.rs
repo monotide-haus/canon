@@ -53,6 +53,11 @@ fn resolve_subject_tag(
     }
 }
 
+/// The subject [`resolve_subject_tag`] gives `scanned`, for a caller that tells nobody of a bad tag.
+pub(crate) fn subject_of(scanned: &ScannedScenario, root_id: &ProjectId) -> Option<SubjectId> {
+    resolve_subject_tag(scanned, root_id, &mut Vec::new())
+}
+
 /// The vocabulary's enums, resolved on first need and once per plan: a
 /// root with no `@lane:`/`@case:` tag never loads the vocabulary, and a
 /// root with many loads it once, not per tag.
@@ -256,8 +261,27 @@ pub(crate) fn plan_one_root<'f>(
         });
     }
 
-    let folded = folded()?;
+    Ok(plan_checked_root(
+        &*folded()?,
+        repo,
+        spec_root,
+        scanned,
+        project_corpus,
+        actor,
+        only,
+    ))
+}
 
+/// [`plan_one_root`] for a root whose files are known to sync.
+pub(crate) fn plan_checked_root(
+    folded: &BTreeMap<(ProjectId, ScenarioId), Scenario>,
+    repo: &Path,
+    spec_root: &SpecRoot,
+    scanned: &[ScannedScenario],
+    project_corpus: &BTreeSet<ScenarioId>,
+    actor: &Actor,
+    only: Option<&BTreeSet<PathBuf>>,
+) -> RootPlan {
     let mut records = Vec::new();
     // Fail-soft tag diagnostics accumulate across the whole root but
     // never abort it (see `RootSyncOutcome::tag_diagnostics`).
@@ -366,7 +390,7 @@ pub(crate) fn plan_one_root<'f>(
     }
 
     let mut removed = 0;
-    for gone in removed_from_corpus(&folded, &spec_root.id, project_corpus) {
+    for gone in removed_from_corpus(folded, &spec_root.id, project_corpus) {
         let mut tombstone = gone.clone();
         tombstone.envelope = Envelope::current(RecordKind::Scenario, Utc::now(), actor.clone())
             .with_authority(String::clone(&authority));
@@ -385,7 +409,7 @@ pub(crate) fn plan_one_root<'f>(
         sync_errors: Vec::new(),
         tag_diagnostics,
     };
-    Ok(RootPlan { outcome, records })
+    RootPlan { outcome, records }
 }
 
 #[cfg(test)]

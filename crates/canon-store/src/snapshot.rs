@@ -121,9 +121,10 @@ impl Snapshot {
         self.located = Some(located);
     }
 
-    /// The ledger's side of `kind` when it is held already: read before, or given by [`Self::hold_ledger`].
-    pub fn held_ledger(&self, kind: RecordKind) -> Option<&SharedRead> {
-        self.ledger.kinds[Side::at(kind)].get()
+    /// Makes `unreadable` what [`Self::ledger_unreadable`] answers for `kind`: for a caller that knows which files do not read
+    /// and asks for no record of the kind.
+    pub fn pass_ledger(&mut self, kind: RecordKind, unreadable: Vec<EvidenceViolation>) {
+        self.ledger.passed[Side::at(kind)] = OnceLock::from(unreadable);
     }
 
     /// Makes [`Self::archive`] answer for `kind` with the records of the files in `names` alone, opened when first asked
