@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-072",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T06:38:59.111386972Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-lint",
+  "code_tree": "ec62fdc269673778c9cfe53f7f413aeb23ae9c91",
+  "digest": "sha256:d7777833b5165eea03d877a7bb08562d0a6a1272aa4458839c1b688366dafb53",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 시작이 없는 기본 규칙은 지금처럼 모든 기록을 본다.",
+    "prefix": "한을 채운 단계는 지금처럼 한 라운드를 더 쓸 수 있다.\n",
+    "suffix": "\n- `canon policy get`이 규칙, 수준, 옵"
+  },
+  "file_ref": ".canon/changes/canon-0-72-lint/brief.md:80",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAXNZ97ZFR593M0Y8QGZW0CT",
+  "reviewed_sha": "2c3ff03a7488c6a5a05e17c96e4e1bcfe3ee59fc",
+  "reviewer": "brief-reviewer-072",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "A rule turned on in a policy nobody ever approved has no approval time, so no start: the brief does not say whether existing records are caught. The design had such a cap stop new writes only.",
+  "worktree_dirty": true
+}
