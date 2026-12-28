@@ -26178,15 +26178,14 @@
             "cli": {
               "valueName": "CHANGE_ID"
             },
-            "defaultNote": "the repo's only live change",
             "domain": {
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
             },
             "help": "Narrow the list to references to this missing change (repeatable)",
-            "name": "change",
+            "name": "missingChange",
             "repeatable": true,
             "x-canon": {
-              "option": "--change"
+              "option": "--missing-change"
             }
           },
           {
@@ -26197,10 +26196,10 @@
               "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$"
             },
             "help": "Narrow the list to references to this missing review (repeatable), or 8 or more digits of its short number",
-            "name": "review",
+            "name": "missingReview",
             "repeatable": true,
             "x-canon": {
-              "option": "--review"
+              "option": "--missing-review"
             }
           },
           {
@@ -26888,14 +26887,6 @@
                 ],
                 "type": "string"
               },
-              "change": {
-                "description": "Narrow the list to references to this missing change (repeatable)",
-                "items": {
-                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-                  "type": "string"
-                },
-                "type": "array"
-              },
               "commit": {
                 "description": "Make the change; without it the command only previews.",
                 "type": "boolean"
@@ -26903,6 +26894,22 @@
               "delegated": {
                 "description": "Decide under a delegation (`delegation:` in `.canon/policy.yaml`, approved with the policy) instead of a person: the declared role (--as or CANON_ROLE) must hold an entry for this act. Takes no --approver, --relayed-via or --relay-ref; an unmet condition is DELEGATION_REQUIRED with the condition as its reason, and nothing is written",
                 "type": "boolean"
+              },
+              "missingChange": {
+                "description": "Narrow the list to references to this missing change (repeatable)",
+                "items": {
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "missingReview": {
+                "description": "Narrow the list to references to this missing review (repeatable), or 8 or more digits of its short number",
+                "items": {
+                  "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
+                  "type": "string"
+                },
+                "type": "array"
               },
               "planDigest": {
                 "description": "The digest of the preview this commit carries out.",
@@ -26926,14 +26933,6 @@
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
-              },
-              "review": {
-                "description": "Narrow the list to references to this missing review (repeatable), or 8 or more digits of its short number",
-                "items": {
-                  "pattern": "^([0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}|[0-9a-fA-F]{8,25})$",
-                  "type": "string"
-                },
-                "type": "array"
               },
               "session": {
                 "description": "The deciding session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); required with --delegated, and a value that differs from the harness's is refused",
@@ -29895,7 +29894,7 @@
                 "type": "integer"
               },
               "sourceKind": {
-                "description": "`\"path\"` | `\"records\"` (mirrors [`ArtifactSourceKind`]).",
+                "description": "`\"path\"` | `\"records\"` (mirrors [`ArtifactSourceKind`](canon_ingest::artifact_registry::ArtifactSourceKind)).",
                 "type": "string"
               },
               "status": {
@@ -29941,19 +29940,19 @@
                 "type": "boolean"
               },
               "strategyItemsRebuilt": {
-                "description": "Sum of every regime's freshly-distilled `StrategyItem` count\n([`NamespaceConvergence::items`]) — the count that actually lands\nin `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`\nnon-empty.",
+                "description": "Sum of every regime's freshly-distilled `StrategyItem` count\n([`NamespaceConvergence::items`](super::convergence::NamespaceConvergence::items)) — the count that actually lands\nin `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`\nnon-empty.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "trajectoriesConvergedDeleted": {
-                "description": "Raw `Trajectory` rows this pass DELETED as this driver's own\nsuperseded copies whose independently-written provenance the\ncanonical row also carries ([`RawConvergence::deletable`]) — s42\n(`close-the-open-loops`).\n\nReported rather than left silent, on the same \"reported, never\nsilent\" discipline every other degrade and skip in this outcome\nfollows. It is the only counter here that names bytes that no\nlonger exist, so an operator seeing it non-zero should read the\nmodule doc's account of what a deleted row makes unresolvable. It\nis non-zero at most ONCE per namespace per upgrade: a namespace a\npost-s38 canon produced on its own has no superseded copies to\nremove, and one converging pass empties an upgraded one of every\ncopy it is allowed to remove — the rest are reported in\n[`ArtifactIngestOutcome::convergence_conflicts`] and never\ncounted here.",
+                "description": "Raw `Trajectory` rows this pass DELETED as this driver's own\nsuperseded copies whose independently-written provenance the\ncanonical row also carries ([`RawConvergence::deletable`](super::convergence::RawConvergence::deletable)) — s42\n(`close-the-open-loops`).\n\nReported rather than left silent, on the same \"reported, never\nsilent\" discipline every other degrade and skip in this outcome\nfollows. It is the only counter here that names bytes that no\nlonger exist, so an operator seeing it non-zero should read the\nmodule doc's account of what a deleted row makes unresolvable. It\nis non-zero at most ONCE per namespace per upgrade: a namespace a\npost-s38 canon produced on its own has no superseded copies to\nremove, and one converging pass empties an upgraded one of every\ncopy it is allowed to remove — the rest are reported in\n[`ArtifactIngestOutcome::convergence_conflicts`] and never\ncounted here.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "trajectoriesLeftPending": {
-                "description": "Trajectories deliberately LEFT `Pending`: the role's own\n`RewardFn` resolved to [`VerdictOutcome::Pending`], which\n`mark_trajectory_verdict` rejects outright\n([`canon_learn::LearnError::CannotMarkVerdictPending`]) because\n`Pending` is the unset default, never a covering-verdict write.\nThe `dev` role reaches this legitimately: `compute_dev_reward`'s\nadditive triad stays `Pending` below a full `1.0` (a partial\n`pr-merged` + `ci-pass` without `no-rollback`), waiting for the\nS7 webhook receiver's no-rollback timer to resolve it. Counted,\nnever an error.",
+                "description": "Trajectories deliberately LEFT `Pending`: the role's own\n`RewardFn` resolved to [`VerdictOutcome::Pending`](canon_learn::VerdictOutcome::Pending), which\n`mark_trajectory_verdict` rejects outright\n([`canon_learn::LearnError::CannotMarkVerdictPending`]) because\n`Pending` is the unset default, never a covering-verdict write.\nThe `dev` role reaches this legitimately: `compute_dev_reward`'s\nadditive triad stays `Pending` below a full `1.0` (a partial\n`pr-merged` + `ci-pass` without `no-rollback`), waiting for the\nS7 webhook receiver's no-rollback timer to resolve it. Counted,\nnever an error.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -29971,7 +29970,7 @@
                 "type": "array"
               },
               "trajectoriesSkippedDuplicate": {
-                "description": "A trajectory whose FULL identity (identity-shape version +\n`regime_key` + ordered `VerdictRow` contents + the rendered\n`task`/`context`) already matches a trajectory this exact\n`regime_key` holds ([`trajectory_content_digest`]) — skipped and\ncounted (module doc's write-time idempotence), never a\ndouble-write of an unchanged corpus. A row whose verdict set\nmatches but whose TEXT does not is not this: it is superseded in\nplace, see [`PersistedTrajectory::superseded`].",
+                "description": "A trajectory whose FULL identity (identity-shape version +\n`regime_key` + ordered `VerdictRow` contents + the rendered\n`task`/`context`) already matches a trajectory this exact\n`regime_key` holds ([`trajectory_content_digest`](super::identity::trajectory_content_digest)) — skipped and\ncounted (module doc's write-time idempotence), never a\ndouble-write of an unchanged corpus. A row whose verdict set\nmatches but whose TEXT does not is not this: it is superseded in\nplace, see [`PersistedTrajectory::superseded`].",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -30057,11 +30056,11 @@
             "description": "One superseded copy the raw convergence KEPT rather than deleted,\nbecause it carries an independently-written field the canonical row\ndoes not (module doc, \"The derivation key is NOT enough to authorize\nthat delete\"). s42 (`close-the-open-loops`) re-review, `ReviewRuns`\nfinding 1.\n\nA report, never a resolution. Both rows stay exactly as they are, so\n`canon strategies promote` keeps reading the contradiction off\n`query_by_regime_key` — which is the whole point: the alternative\nthis replaced silently deleted the loser and changed what the gate\nsaw.",
             "properties": {
               "canonicalId": {
-                "description": "The row the smallest-id rule keeps\n([`canonical_driver_row`]) — the one whose provenance the kept\nrow was compared against.",
+                "description": "The row the smallest-id rule keeps\n([`canonical_driver_row`](super::convergence::canonical_driver_row)) — the one whose provenance the kept\nrow was compared against.",
                 "type": "string"
               },
               "claims": {
-                "description": "Every claim `retained_id` makes that `canonical_id` does not,\none line per disagreeing field in [`RowProvenance`]'s fixed field\norder ([`RowProvenance::claims_beyond`]). Never empty — an empty\nlist IS the deletable case, and no conflict is constructed for it.",
+                "description": "Every claim `retained_id` makes that `canonical_id` does not,\none line per disagreeing field in [`RowProvenance`](super::convergence::RowProvenance)'s fixed field\norder ([`RowProvenance::claims_beyond`](super::convergence::RowProvenance::claims_beyond)). Never empty — an empty\nlist IS the deletable case, and no conflict is constructed for it.",
                 "items": {
                   "type": "string"
                 },
@@ -30110,19 +30109,19 @@
                 "type": "integer"
               },
               "strategyItemsRebuilt": {
-                "description": "Sum of every regime's freshly-distilled `StrategyItem` count\n([`NamespaceConvergence::items`]) — the count that actually lands\nin `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`\nnon-empty.",
+                "description": "Sum of every regime's freshly-distilled `StrategyItem` count\n([`NamespaceConvergence::items`](super::convergence::NamespaceConvergence::items)) — the count that actually lands\nin `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`\nnon-empty.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "trajectoriesConvergedDeleted": {
-                "description": "Raw `Trajectory` rows this pass DELETED as this driver's own\nsuperseded copies whose independently-written provenance the\ncanonical row also carries ([`RawConvergence::deletable`]) — s42\n(`close-the-open-loops`).\n\nReported rather than left silent, on the same \"reported, never\nsilent\" discipline every other degrade and skip in this outcome\nfollows. It is the only counter here that names bytes that no\nlonger exist, so an operator seeing it non-zero should read the\nmodule doc's account of what a deleted row makes unresolvable. It\nis non-zero at most ONCE per namespace per upgrade: a namespace a\npost-s38 canon produced on its own has no superseded copies to\nremove, and one converging pass empties an upgraded one of every\ncopy it is allowed to remove — the rest are reported in\n[`ArtifactIngestOutcome::convergence_conflicts`] and never\ncounted here.",
+                "description": "Raw `Trajectory` rows this pass DELETED as this driver's own\nsuperseded copies whose independently-written provenance the\ncanonical row also carries ([`RawConvergence::deletable`](super::convergence::RawConvergence::deletable)) — s42\n(`close-the-open-loops`).\n\nReported rather than left silent, on the same \"reported, never\nsilent\" discipline every other degrade and skip in this outcome\nfollows. It is the only counter here that names bytes that no\nlonger exist, so an operator seeing it non-zero should read the\nmodule doc's account of what a deleted row makes unresolvable. It\nis non-zero at most ONCE per namespace per upgrade: a namespace a\npost-s38 canon produced on its own has no superseded copies to\nremove, and one converging pass empties an upgraded one of every\ncopy it is allowed to remove — the rest are reported in\n[`ArtifactIngestOutcome::convergence_conflicts`] and never\ncounted here.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "trajectoriesLeftPending": {
-                "description": "Trajectories deliberately LEFT `Pending`: the role's own\n`RewardFn` resolved to [`VerdictOutcome::Pending`], which\n`mark_trajectory_verdict` rejects outright\n([`canon_learn::LearnError::CannotMarkVerdictPending`]) because\n`Pending` is the unset default, never a covering-verdict write.\nThe `dev` role reaches this legitimately: `compute_dev_reward`'s\nadditive triad stays `Pending` below a full `1.0` (a partial\n`pr-merged` + `ci-pass` without `no-rollback`), waiting for the\nS7 webhook receiver's no-rollback timer to resolve it. Counted,\nnever an error.",
+                "description": "Trajectories deliberately LEFT `Pending`: the role's own\n`RewardFn` resolved to [`VerdictOutcome::Pending`](canon_learn::VerdictOutcome::Pending), which\n`mark_trajectory_verdict` rejects outright\n([`canon_learn::LearnError::CannotMarkVerdictPending`]) because\n`Pending` is the unset default, never a covering-verdict write.\nThe `dev` role reaches this legitimately: `compute_dev_reward`'s\nadditive triad stays `Pending` below a full `1.0` (a partial\n`pr-merged` + `ci-pass` without `no-rollback`), waiting for the\nS7 webhook receiver's no-rollback timer to resolve it. Counted,\nnever an error.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -30140,7 +30139,7 @@
                 "type": "array"
               },
               "trajectoriesSkippedDuplicate": {
-                "description": "A trajectory whose FULL identity (identity-shape version +\n`regime_key` + ordered `VerdictRow` contents + the rendered\n`task`/`context`) already matches a trajectory this exact\n`regime_key` holds ([`trajectory_content_digest`]) — skipped and\ncounted (module doc's write-time idempotence), never a\ndouble-write of an unchanged corpus. A row whose verdict set\nmatches but whose TEXT does not is not this: it is superseded in\nplace, see [`PersistedTrajectory::superseded`].",
+                "description": "A trajectory whose FULL identity (identity-shape version +\n`regime_key` + ordered `VerdictRow` contents + the rendered\n`task`/`context`) already matches a trajectory this exact\n`regime_key` holds ([`trajectory_content_digest`](super::identity::trajectory_content_digest)) — skipped and\ncounted (module doc's write-time idempotence), never a\ndouble-write of an unchanged corpus. A row whose verdict set\nmatches but whose TEXT does not is not this: it is superseded in\nplace, see [`PersistedTrajectory::superseded`].",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -30257,7 +30256,7 @@
                 "type": "string"
               },
               "superseded": {
-                "description": "`true` when this write REPLACED this driver's own earlier\nderivation of the same logical verdict set in place\n([`plan_trajectory`]) rather than appending a new row — the\nupgrade path the module doc describes. Reported per row rather\nthan as a second top-level counter, so the tally\n[`format_human`] prints can never desync from the rows it\ndescribes.",
+                "description": "`true` when this write REPLACED this driver's own earlier\nderivation of the same logical verdict set in place\n([`plan_trajectory`](super::convergence::plan_trajectory)) rather than appending a new row — the\nupgrade path the module doc describes. Reported per row rather\nthan as a second top-level counter, so the tally\n[`format_human`] prints can never desync from the rows it\ndescribes.",
                 "type": "boolean"
               },
               "verdictCount": {
@@ -83975,7 +83974,7 @@
               },
               {
                 "fix": "Name only sources that are gone; `canon findings settle` without the filter lists them.",
-                "meaning": "`findings settle` was narrowed with `--change` or `--review` to a change or review that still exists; nothing was written",
+                "meaning": "`findings settle` was narrowed with `--missing-change` or `--missing-review` to a change or review that still exists; nothing was written",
                 "reason": "SOURCE_PRESENT"
               },
               {
@@ -84018,7 +84017,7 @@
           {
             "code": "FINDING_NOT_FOUND",
             "fix": "Pass the change, round and seq of a committed finding; `canon findings list` shows them. `canon findings settle` without a filter lists the findings with a missing source.",
-            "meaning": "no committed finding at that change, round and seq, or, for `findings settle`, none refers to a missing source `--change` or `--review` names",
+            "meaning": "no committed finding at that change, round and seq, or, for `findings settle`, none refers to a missing source `--missing-change` or `--missing-review` names",
             "refused": true,
             "retryable": false
           },
@@ -85090,8 +85089,8 @@
           },
           {
             "code": "SCENARIO_CONFLICT",
-            "fix": "Inspect the reason (`ALREADY_CLOSED`, `CYCLE`, `FORKED_STATE`, `MISSING_REQUIRED_CASE`, `REPLACEMENT_NOT_ACTIVE`, `SELF_SUPERSEDE`) and adjust the target or replacement scenario ids.",
-            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, or creates a supersession cycle; under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
+            "fix": "Inspect the reason (`ALREADY_CLOSED`, `CYCLE`, `FORKED_STATE`, `MISSING_REQUIRED_CASE`, `NUMBER_HAS_RECORDS`, `REPLACEMENT_NOT_ACTIVE`, `SELF_SUPERSEDE`) and adjust the target or replacement scenario ids.",
+            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, creates a supersession cycle, or a new scenario asks for a number that records name; under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
             "reasons": [
               {
                 "fix": "Use an active scenario id or pass the identical decision arguments for an idempotent repeat.",
@@ -85112,6 +85111,11 @@
                 "fix": "Add another required-case scenario on that surface first, or close the remaining active scenarios on that surface.",
                 "meaning": "closing this scenario would leave its feature surface with active scenarios and no required case (such as `@case:failure`)",
                 "reason": "MISSING_REQUIRED_CASE"
+              },
+              {
+                "fix": "Create the id the hint names, or restore the removed scenario's part of the file from git.",
+                "meaning": "`scenarios create`: no `.feature` file declares the id, yet evidence, reviews, audits or divergences of the spec root name it, and a new scenario would count them as its own",
+                "reason": "NUMBER_HAS_RECORDS"
               },
               {
                 "fix": "Point `--by` at an active scenario declared in the spec corpus.",
@@ -86452,7 +86456,7 @@
           {
             "code": "SCENARIO_CONFLICT",
             "fix": "Add a scenario of the case the message names to the feature surface; after the mode ends `canon gate check` asks for it where the policy requires the case.",
-            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, or creates a supersession cycle; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
+            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, creates a supersession cycle, or a new scenario asks for a number that records name; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
           },
           {
             "code": "SCENARIO_INDEX_CHECK_FAILED",
@@ -86676,7 +86680,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.70.0"
+    "version": "0.71.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",
@@ -88968,6 +88972,32 @@
       ],
       "since": "0.54.0",
       "to": "0.54.0"
+    },
+    {
+      "from": "0.70.0",
+      "kind": "option",
+      "new": "--missing-change",
+      "note": "it names a change whose record is gone",
+      "old": "--change",
+      "rule": "an option name keeps one meaning (canon-0-71-missing-source-options)",
+      "scope": [
+        "findings settle"
+      ],
+      "since": "0.71.0",
+      "to": "0.71.0"
+    },
+    {
+      "from": "0.70.0",
+      "kind": "option",
+      "new": "--missing-review",
+      "note": "it names a review whose record is gone",
+      "old": "--review",
+      "rule": "an option name keeps one meaning (canon-0-71-missing-source-options)",
+      "scope": [
+        "findings settle"
+      ],
+      "since": "0.71.0",
+      "to": "0.71.0"
     },
     {
       "from": "0.50.0",

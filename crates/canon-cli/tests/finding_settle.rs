@@ -349,8 +349,31 @@ fn finding_settle_01_a_preview_lists_the_findings_whose_source_is_gone() {
     assert_eq!(listed["items"][1]["severity"], "should-fix");
     assert_eq!(listed["items"][1]["disposition"], "open");
     assert_eq!(listed["committed"], false);
-    assert_eq!(ids(&preview(r, &["--change", "gone"])), ["gone_1_1"]);
-    assert_eq!(ids(&preview(r, &["--review", &review])), ["a_1_1"]);
+    let narrowed = ok(r, &["findings", "settle", "--missing-change", "gone"]);
+    assert_eq!(ids(&narrowed["data"]), ["gone_1_1"]);
+    assert_eq!(
+        narrowed["meta"]["next"][0]["arguments"]["missingChange"],
+        serde_json::json!(["gone"])
+    );
+    assert_eq!(ids(&preview(r, &["--missing-review", &review])), ["a_1_1"]);
+    let short = &canon_cli::short::of_id(&review)[..8];
+    assert_eq!(ids(&preview(r, &["--missing-review", short])), ["a_1_1"]);
+    assert_eq!(
+        ids(&preview(r, &["--input", r#"{"missingChange":["gone"]}"#])),
+        ["gone_1_1"]
+    );
+    // the commit a person is told to type, when the call names no approver, carries the new names
+    let plan = digest(r, &["--missing-change", "gone"]);
+    let unnamed = run(
+        r,
+        &commit_args(&plan, &["--missing-change", "gone", "--reason", "x"]),
+    );
+    assert!(!unnamed.status.success(), "{}", text(&unnamed));
+    assert!(
+        text(&unnamed).contains("--missing-change gone"),
+        "{}",
+        text(&unnamed)
+    );
     assert_eq!(state(r), before, "a preview writes nothing");
 }
 
@@ -360,11 +383,15 @@ fn finding_settle_02_a_present_unknown_or_unreadable_source_lists_nothing() {
     let (dir, _) = lost();
     let r = dir.path();
     assert_eq!(
-        refused(r, &["findings", "settle", "--change", "a"]),
+        refused(r, &["findings", "settle", "--missing-change", "a"]),
         ("FINDING_CONFLICT".into(), "SOURCE_PRESENT".into())
     );
     assert_eq!(
-        refused(r, &["findings", "settle", "--change", "never-there"]).0,
+        refused(
+            r,
+            &["findings", "settle", "--missing-change", "never-there"]
+        )
+        .0,
         "FINDING_NOT_FOUND"
     );
     let broken = r.join(".canon/ledger/kind=review/area=-/broken.json");
@@ -374,6 +401,45 @@ fn finding_settle_02_a_present_unknown_or_unreadable_source_lists_nothing() {
         refused(r, &["findings", "settle"]),
         ("FINDING_CONFLICT".into(), "SOURCES_UNREADABLE".into())
     );
+}
+
+/// finding.settle.12 (F1, failure path): the names the two options had before 0.71 are refused with the new name, on the
+/// command line and in `--input`, and nothing is written.
+#[test]
+fn finding_settle_12_the_old_option_names_are_refused_with_the_new_ones() {
+    let (dir, review) = lost();
+    let r = dir.path();
+    let plan = digest(r, &[]);
+    let mut commit_with_old = commit_args(&plan, &BY_ANA);
+    commit_with_old.extend(["--change", "gone"]);
+    let review_input = format!(r#"{{"review":["{review}"]}}"#);
+    for (args, new) in [
+        (
+            vec!["findings", "settle", "--change", "gone"],
+            "--missing-change",
+        ),
+        (
+            vec!["findings", "settle", "--review", &review],
+            "--missing-review",
+        ),
+        (commit_with_old, "--missing-change"),
+        (
+            vec!["findings", "settle", "--input", r#"{"change":["gone"]}"#],
+            "--missing-change",
+        ),
+        (
+            vec!["findings", "settle", "--input", &review_input],
+            "--missing-review",
+        ),
+    ] {
+        assert_eq!(
+            refused(r, &args),
+            ("INPUT_INVALID".into(), "UNKNOWN_ARGUMENT".into()),
+            "{args:?}"
+        );
+        let hint = json(&run(r, &args))["error"]["hint"].to_string();
+        assert!(hint.contains(new), "{args:?}: {hint}");
+    }
 }
 
 /// finding.settle.03 (F2): every finding record stays byte for byte, one settlement per finding is recorded, the dangling
@@ -440,7 +506,7 @@ fn finding_settle_04_a_refused_commit_writes_nothing() {
             "{extra:?}"
         );
     }
-    let narrowed = digest(r, &["--change", "gone"]);
+    let narrowed = digest(r, &["--missing-change", "gone"]);
     assert_eq!(
         refused(r, &commit_args(&narrowed, &BY_ANA)),
         ("PLAN_STALE".into(), String::new())

@@ -168,3 +168,52 @@ Feature: authoring scaffold
     Given a repo set up by canon init
     When canon scenarios create --from names an NDJSON file
     Then it exits 2 with INPUT_INVALID whose expected list names --input
+
+  # canon: {"schema":1,"at":"2026-12-28T07:47:04Z","actor":{"agent_id":"impl-scenario-ids"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-71-scenario-ids.F1
+  @authoring.scaffold.17
+  Scenario: A number that records name and no feature file declares is refused with the number to use instead
+    Given a scenario with evidence whose block was removed from its feature file, and no scenario or record at the number after it
+    When a scenario is created at the removed number
+    Then the command refuses with SCENARIO_CONFLICT, reason NUMBER_HAS_RECORDS
+    And it says how many records name the number
+    And it names the next number of the surface that neither a scenario nor a record uses
+    And it says that putting the removed part of the file back from git brings the scenario back with its records
+    And the feature file and the records are what they were before the call
+
+  # canon: {"schema":1,"at":"2026-12-28T07:47:05Z","actor":{"agent_id":"impl-scenario-ids"}}
+  @subject:authoring-scaffold
+  @case:happy
+  @flow:canon-0-71-scenario-ids.F1
+  @authoring.scaffold.18
+  Scenario: The number the refusal offers is created and counts no evidence, and the removed block put back keeps its own
+    Given a refusal for a number whose records outlived its scenario
+    When a scenario is created at the number the refusal offers
+    Then it is written and no record counts for it
+    And the removed block put back into the file is a scenario again with the records it had
+
+  # canon: {"schema":1,"at":"2026-12-28T07:47:06Z","actor":{"agent_id":"impl-scenario-ids"}}
+  @subject:authoring-scaffold
+  @case:edge
+  @flow:canon-0-71-scenario-ids.F1
+  @authoring.scaffold.19
+  Scenario: Every kind of record takes a number, archived ones too, and only in the spec root that holds them
+    Given numbers named only by a review, only by an audit, only by a divergence, only by archived evidence, and only by evidence of another spec root
+    When a scenario is created at each
+    Then every record of the spec root written to takes the number, whether it lies in the ledger or in the archive
+    And the next number offered skips every number such a record or a scenario uses
+    And a record of another spec root takes no number here
+
+  # canon: {"schema":1,"at":"2026-12-28T07:47:07Z","actor":{"agent_id":"impl-scenario-ids"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-71-scenario-ids.F1
+  @authoring.scaffold.20
+  Scenario: A batch of creations stops at the number that records name and keeps what it made before
+    Given a creation batch whose second element asks for a number that records name and no file declares
+    When the batch runs
+    Then the first scenario is written and stays
+    And the batch is BATCH_INCOMPLETE at the second element, whose own error names the next free number
+    And the element after it is skipped

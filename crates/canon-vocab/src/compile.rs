@@ -9,7 +9,7 @@
 //!
 //! `canon_model::Task` has exactly ONE extension field beyond
 //! `task_id`/`title`/`status`: `evidence_note: Option<String>`, a free
-//! string (`crates/canon-model/src/records.rs:81-89`). It has no structured
+//! string (`crates/canon-model/src/records/task.rs`). It has no structured
 //! `owner`/`evidence: {kind, ref}` field — mirroring `canon-gate`'s own
 //! documented pattern for exactly this situation (`crates/canon-gate/src/
 //! lib.rs`'s "INTERFACE REQUESTS to canon-model" doc comment: a gap this

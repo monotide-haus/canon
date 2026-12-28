@@ -11,7 +11,7 @@ use clap::Command;
 
 use serde_json::{Map, Value};
 
-use crate::removed_028::{Kind, Row, NONE, ROWS, V31, V49};
+use crate::removed_028::{Kind, Row, NONE, ROWS, V31, V49, V71};
 
 /// The commands whose `--kind` names a record kind. A `<kind>_record` value
 /// of it was the 0.23 spelling.
@@ -44,6 +44,16 @@ pub fn removed_value(command: &str, option: &str, value: &str) -> Option<Removed
         retired_kind: false,
         removed_value: Some(row.old),
     })
+}
+
+/// The hint for `key` of an `--input` document of `command` when it is the old name of an option 0.71 renamed (`change`
+/// was `--change`). A document has no command line for [`find`] to read.
+pub fn renamed_key_hint(command: &str, key: &str) -> Option<String> {
+    let row = ROWS.iter().find(|row| {
+        row.since == V71 && row.old.strip_prefix("--") == Some(key) && row.scope.contains(&command)
+    })?;
+    let old = row.old.to_string();
+    Some(Removed::from_row(row, command.to_string(), old.clone(), old).hint())
 }
 
 /// The canonical `--kind` value a removed `<kind>_record` one stood for.

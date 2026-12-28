@@ -56,11 +56,17 @@ pub struct AlcoaSummary {
     pub inconsistent: Vec<InconsistentEvidence>,
 }
 
-/// Compute ALCOA+ `Original`, `Complete`, and `Consistent` summaries over `ctx`.
-pub fn summarize(ctx: &GateContext) -> AlcoaSummary {
-    let original = summarize_original(ctx);
-    let complete = summarize_complete(ctx);
-    let inconsistent = find_inconsistent(ctx);
+/// Compute ALCOA+ `Original`, `Complete`, and `Consistent` summaries over what of `ctx` a check judged: the evidence `evidence`
+/// takes, and the scenarios and tasks `subject` takes.
+pub fn summarize(
+    ctx: &GateContext,
+    evidence: impl Fn(&EvidenceRecord) -> bool,
+    subject: impl Fn(&str) -> bool,
+) -> AlcoaSummary {
+    let original = summarize_original(ctx, evidence);
+    let complete = summarize_complete(ctx, &subject);
+    let mut inconsistent = find_inconsistent(ctx);
+    inconsistent.retain(|item| subject(&item.subject));
     AlcoaSummary {
         original,
         complete,
@@ -68,11 +74,15 @@ pub fn summarize(ctx: &GateContext) -> AlcoaSummary {
     }
 }
 
-fn summarize_original(ctx: &GateContext) -> OriginalSummary {
+fn summarize_original(
+    ctx: &GateContext,
+    judged: impl Fn(&EvidenceRecord) -> bool,
+) -> OriginalSummary {
     let mut out = OriginalSummary::default();
     for record in crate::history::evidence_history(ctx)
         .iter()
         .chain(ctx.audits.iter())
+        .filter(|record| judged(record))
     {
         if record.attachments.iter().any(|a| a.format.is_some()) {
             out.report_bound += 1;
@@ -87,7 +97,7 @@ fn summarize_original(ctx: &GateContext) -> OriginalSummary {
     out
 }
 
-fn summarize_complete(ctx: &GateContext) -> CompleteSummary {
+fn summarize_complete(ctx: &GateContext, judged: impl Fn(&str) -> bool) -> CompleteSummary {
     let verified: BTreeSet<(Option<String>, String)> = ctx
         .evidence
         .iter()
@@ -118,10 +128,11 @@ fn summarize_complete(ctx: &GateContext) -> CompleteSummary {
     let mut total = 0;
     let mut unverified = 0;
     for scenario in scenarios {
-        if scenario
-            .lane
-            .as_ref()
-            .is_some_and(|l| exclude_lanes.contains(l.as_str()))
+        if !judged(scenario.scenario_id.as_str())
+            || scenario
+                .lane
+                .as_ref()
+                .is_some_and(|l| exclude_lanes.contains(l.as_str()))
         {
             continue;
         }

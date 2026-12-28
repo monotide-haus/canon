@@ -17,10 +17,15 @@ use serde::{Deserialize, Serialize};
 use crate::record_scope::Facts;
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 9");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 11");
 
 /// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
 const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
+
+/// The side the archive's files are named by.
+pub(crate) const ARCHIVE: &str = "archive";
+/// The side of the ledger's files that a check of a pull request alone sweeps ([`crate::record_scope::Judged`]).
+pub(crate) const BESIDE: &str = "beside";
 
 /// The state of a file that must be unchanged for what was read from it to hold: length, time of change to its bytes and
 /// to its entry, and which file it is. Off Unix there is no time of change to the entry and no file identity, so a
@@ -311,19 +316,23 @@ impl Index {
         self.dirty |= self.held.len() != held;
     }
 
-    /// Writes the index back when a file was read, added or removed: `swept` in place of all it held but the archive's,
-    /// which [`Self::save_part`] sweeps.
+    /// Writes the index back when a file was read, added or removed: `swept` in place of all it held but what not every command
+    /// sweeps, the archive's files and those named [`BESIDE`].
     pub(crate) fn save(mut self, repo: &Path, swept: &[&[Swept]]) {
-        let archived: Vec<(String, Arc<Entry>)> = self
+        let apart: Vec<(String, Arc<Entry>)> = self
             .held
-            .extract_if(|name, _| name.starts_with("archive/"))
+            .extract_if(|name, _| {
+                [ARCHIVE, BESIDE]
+                    .iter()
+                    .any(|side| name.split('/').next() == Some(side))
+            })
             .collect();
         // what is still held stands for a file that is gone
         if !self.dirty && self.held.is_empty() {
             return;
         }
         let swept = swept.iter().copied().flatten();
-        Index::write(repo, swept, &archived);
+        Index::write(repo, swept, &apart);
     }
 
     /// [`Self::save`] after a sweep of the files under `prefix` alone: what is held of any other file stays.

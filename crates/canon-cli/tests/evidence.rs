@@ -3,7 +3,7 @@
 //! `canon` binary (`env!("CARGO_BIN_EXE_canon")`) — the same discipline
 //! `tests/gate.rs` states for itself: subprocess-level behavior, exit
 //! codes, and real-filesystem side effects need the real binary
-//! boundary. `crates/canon-cli/src/evidence.rs`'s own unit tests already
+//! boundary. `crates/canon-cli/src/evidence/`'s own unit tests already
 //! cover the library decisions in-process; what only THIS boundary can
 //! prove is that the clap surface exists and parses — which is exactly
 //! what the dogfood in task 4.3 depends on.

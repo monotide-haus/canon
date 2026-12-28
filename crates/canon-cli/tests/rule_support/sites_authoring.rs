@@ -4,20 +4,20 @@ use super::sites::{site, Kind, Site};
 
 pub const SITES: &[Site] = &[
     // brief approve: the human's answer is checked before anything is read
-    site("brief_approve.rs:answer_line:APPROVAL_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["approver", "note"] }),
-    site("brief_approve.rs:hint_for:APPROVAL_INVALID#1", Kind::Other("the next step the hint names for the code; not a check")),
-    site("brief_approve.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
-    site("brief_approve.rs:check_digests_cover:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "changes"] }),
-    site("brief_approve.rs:check_one:INPUT_INVALID#1", Kind::Precondition("reads approval-relay.json and brief.md to detect conflicting provenance on an already-paired approval")),
-    site("delegation.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "as"] }),
-    site("delegation.rs:check_arguments:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
-    site("delegation.rs:check_arguments:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
+    site("brief_approve/command.rs:answer_line:APPROVAL_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["approver", "note"] }),
+    site("brief_approve/mod.rs:hint_for:APPROVAL_INVALID#1", Kind::Other("the next step the hint names for the code; not a check")),
+    site("brief_approve/command.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
+    site("brief_approve/command.rs:check_digests_cover:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "changes"] }),
+    site("brief_approve/check.rs:check_one:INPUT_INVALID#1", Kind::Precondition("reads approval-relay.json and brief.md to detect conflicting provenance on an already-paired approval")),
+    site("delegation/standing.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "as"] }),
+    site("delegation/standing.rs:check_arguments:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
+    site("delegation/standing.rs:check_arguments:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
     // `requires: approver-reading` needs a note and `requires: clean-plan-review` takes none: which one applies is read from the policy.
     site("decision.rs:ask:APPROVAL_INVALID#1", Kind::Precondition("reads the declared role (--as, CANON_ROLE) first: who must be named depends on it and on --delegated, and an agent without a relay option is refused before it")),
     site("finding_settle.rs:reason_required:FINDING_REASON_REQUIRED#1", Kind::Domain { command: "findings settle", argument: "reason" }),
     site("workflow/retire.rs:rationale_of:INPUT_INVALID#1", Kind::Domain { command: "workflows retire", argument: "rationale" }),
-    site("delegation.rs:evaluate:APPROVAL_INVALID#1", Kind::Precondition("the policy entry of the role decides whether --note is required: .canon/policy.yaml is read first")),
-    site("delegation.rs:evaluate:INPUT_INVALID#1", Kind::Precondition("the policy entry of the role decides whether --note is refused: .canon/policy.yaml is read first")),
+    site("delegation/evaluate.rs:evaluate:APPROVAL_INVALID#1", Kind::Precondition("the policy entry of the role decides whether --note is required: .canon/policy.yaml is read first")),
+    site("delegation/evaluate.rs:evaluate:INPUT_INVALID#1", Kind::Precondition("the policy entry of the role decides whether --note is refused: .canon/policy.yaml is read first")),
     // `changes create`, `briefs attribute` and `briefs approve --delegated` share the session of the caller; each declares the validator on its own `--session`.
     site("authors.rs:resolve_optional_session:INPUT_INVALID#1", Kind::Precondition("an explicit `--session` that differs from the harness's own variable is refused: it depends on the environment, which no catalog example carries")),
     site("authors.rs:resolve_optional_session:INPUT_INVALID#2", Kind::Precondition("the harness's variable holds a value that is no session id: it depends on the environment, which no catalog example carries")),
@@ -32,7 +32,7 @@ pub const SITES: &[Site] = &[
     site("workflow/write.rs:writer:INPUT_INVALID#1", Kind::Precondition("the actor is --actor or else the CANON_ACTOR environment variable, which no catalog example carries; a verification compares it with the doer's")),
     // `workflows waive` (0.70): which reasons a trigger takes is canon.yaml's.
     site("workflow/write.rs:check_reason:INPUT_INVALID#1", Kind::Precondition("which reasons --waive-reason takes, and whether one is asked, is read from the trigger in canon.yaml")),
-    site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval of the repo's only live change (no operand names it) needs the digest of that change, given or, for a relayed one, noted: the change is read from the repo first")),
+    site("brief_approve/check.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval of the repo's only live change (no operand names it) needs the digest of that change, given or, for a relayed one, noted: the change is read from the repo first")),
     // canon works
     site("works/arguments.rs:malformed:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["answer"] }),
     site("works/open.rs:check:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["for-repository"] }),
@@ -67,14 +67,14 @@ pub const SITES: &[Site] = &[
     // context packs
     site("context_pack.rs:pack_id_usage_error:INPUT_INVALID#1", Kind::Domain { command: "context-packs get", argument: "id" }),
     // task done
-    site("gate.rs:run_task:INPUT_INVALID#1", Kind::Validator { command: "tasks done", arguments: &["id"] }),
+    site("gate/task.rs:run_task:INPUT_INVALID#1", Kind::Validator { command: "tasks done", arguments: &["id"] }),
     // strategies
-    site("learn.rs:run_promote_with_options:STRATEGY_ARGUMENT_INVALID#1", Kind::Unreachable("clap's `requires` between --evaluation and --approval (declared as rules of `strategy promote`) answers first")),
-    site("learn.rs:run_approval_payload_with_options:STRATEGY_ARGUMENT_INVALID#1", Kind::Precondition("requires non-blank --reason when --rollback is passed")),
-    site("learn.rs:run_approval_payload_with_options:STRATEGY_ARGUMENT_INVALID#2", Kind::Precondition("requires --evaluation when --rollback is not set")),
-    site("learn.rs:run_rollback:STRATEGY_ARGUMENT_INVALID#1", Kind::Precondition("the id is parsed after the strategy is looked up in the store (an unknown strategy is refused first), so a bad --contradicting-trajectory is only reached after a state read")),
-    site("learn.rs:rollback_refusal:STRATEGY_ARGUMENT_INVALID#1", Kind::Unreachable("the domains of `--reason` and `--actor` refuse a blank one first (the rollback's own check is the library's, for a caller that has no command line)")),
-    site("learn.rs:run_rollback:STRATEGY_ARGUMENT_INVALID#2", Kind::Unreachable("--approval-at is normalised to RFC 3339 by clap's value parser before the handler runs; the calendar check is the validator of `strategy rollback`")),
+    site("learn/mod.rs:run_promote_with_options:STRATEGY_ARGUMENT_INVALID#1", Kind::Unreachable("clap's `requires` between --evaluation and --approval (declared as rules of `strategy promote`) answers first")),
+    site("learn/approval_payload.rs:run_approval_payload_with_options:STRATEGY_ARGUMENT_INVALID#1", Kind::Precondition("requires non-blank --reason when --rollback is passed")),
+    site("learn/approval_payload.rs:run_approval_payload_with_options:STRATEGY_ARGUMENT_INVALID#2", Kind::Precondition("requires --evaluation when --rollback is not set")),
+    site("learn/rollback.rs:run_rollback:STRATEGY_ARGUMENT_INVALID#1", Kind::Precondition("the id is parsed after the strategy is looked up in the store (an unknown strategy is refused first), so a bad --contradicting-trajectory is only reached after a state read")),
+    site("learn/rollback.rs:rollback_refusal:STRATEGY_ARGUMENT_INVALID#1", Kind::Unreachable("the domains of `--reason` and `--actor` refuse a blank one first (the rollback's own check is the library's, for a caller that has no command line)")),
+    site("learn/rollback.rs:run_rollback:STRATEGY_ARGUMENT_INVALID#2", Kind::Unreachable("--approval-at is normalised to RFC 3339 by clap's value parser before the handler runs; the calendar check is the validator of `strategy rollback`")),
     // policy approve
     site("policy_approval.rs:run_approve_with_options:APPROVAL_INVALID#1", Kind::Precondition("the code of the policy record's own refusals (no policy file, an unreadable one); a blank approver is refused before it, by the domain of `--approver`")),
     // relayed approvals
@@ -87,15 +87,15 @@ pub const SITES: &[Site] = &[
     site("relay.rs:check_relay_ref:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "relay-ref"] }),
     site("relay.rs:check_relay_ref:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "relay-ref"] }),
     // brief approve --digest
-    site("brief_approve.rs:shown_digests:INPUT_INVALID#1", Kind::Domain { command: "briefs approve", argument: "digest" }),
-    site("brief_approve.rs:shown_digests:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["digest"] }),
+    site("brief_approve/command.rs:shown_digests:INPUT_INVALID#1", Kind::Domain { command: "briefs approve", argument: "digest" }),
+    site("brief_approve/command.rs:shown_digests:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["digest"] }),
     // scenario new, features create
     site("scaffold.rs:one_line:INPUT_INVALID#1", Kind::Validator { command: "scenarios create", arguments: &["title"] }),
     site("scaffold.rs:plan:SCAFFOLD_ARGUMENT_INVALID#1", Kind::Precondition("--flow is resolved against the brief of the change: reads the repo")),
     site("scaffold.rs:plan:SCAFFOLD_ARGUMENT_INVALID#2", Kind::Precondition("--lane and --case are members of the vocabulary the repo activates: reads the repo's vocabulary")),
     // subject
-    site("subject.rs:run_move:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects move", argument: "reason" }),
-    site("subject.rs:run_move:SUBJECT_REASON_REQUIRED#1", Kind::Precondition("reopening is a move out of the subject's stored status `shipped`; whether --reason is needed depends on that state")),
-    site("subject.rs:run_new:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects create", argument: "domain" }),
-    site("subject.rs:run_new:SUBJECT_ARGUMENT_INVALID#2", Kind::Precondition("the domain is a member of the repo's activated `domain` vocabulary: reads the repo")),
+    site("subject/transition.rs:run_move:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects move", argument: "reason" }),
+    site("subject/transition.rs:run_move:SUBJECT_REASON_REQUIRED#1", Kind::Precondition("reopening is a move out of the subject's stored status `shipped`; whether --reason is needed depends on that state")),
+    site("subject/create.rs:run_new:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects create", argument: "domain" }),
+    site("subject/create.rs:run_new:SUBJECT_ARGUMENT_INVALID#2", Kind::Precondition("the domain is a member of the repo's activated `domain` vocabulary: reads the repo")),
 ];

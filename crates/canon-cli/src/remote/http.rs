@@ -559,7 +559,10 @@ mod tests {
             let (seconds, _) = value.split_once(')').expect(name);
             Duration::from_secs(seconds.parse().expect(name))
         };
-        let (run, turn) = (limit("run.rs", "RUN_TIMEOUT"), limit("line.rs", "PATIENCE"));
+        let (run, turn) = (
+            limit("run/mod.rs", "RUN_TIMEOUT"),
+            limit("line.rs", "PATIENCE"),
+        );
         assert!(
             WAIT > run + turn,
             "{run:?} for a run and {turn:?} for its turn"

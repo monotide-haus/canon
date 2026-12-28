@@ -1,0 +1,44 @@
+name: Bug report
+description: canon gave a wrong answer, failed, or refused something it should take
+labels: ["bug", "kind:bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - "canon command (@monotide/canon)"
+        - "canon server (image or chart)"
+        - "Dashboard or report"
+        - "Skills canon installs"
+        - "Documentation"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `canon --version`, and of the server if the records are on one.
+      placeholder: "e.g. canon 0.70.0 on Linux x64, server 0.70.0"
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed
+      description: The command you ran and what it answered. With `--json`, the `error` object says the most. Leave out names of private repositories, tokens and hosts.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: The fewest commands that show it, from `canon init` in an empty repository if you can.
+    validations:
+      required: false

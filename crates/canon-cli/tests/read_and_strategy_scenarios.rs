@@ -847,7 +847,7 @@ fn atip_codestored_02_a_detached_signature_that_cannot_be_read_is_denied_invalid
 /// `--reason` is `STRATEGY_ARGUMENT_INVALID` (field `--reason`), a policy with no `approval.allowed_signers` is `STRATEGY_VERIFIER_REQUIRED`, a policy that does
 /// not parse or an allowed-signers file that is not there is `CONFIG_INVALID` with the reason `POLICY`, one this user may not read is `CONFIG_DENIED`, an
 /// actor the file does not list is `STRATEGY_SIGNER_DENIED`, an empty signature file is `STRATEGY_SIGNATURE_REQUIRED`, and only a signature that does not verify
-/// is `STRATEGY_SIGNATURE_INVALID` (the mapping of the operating-system errors that a repeat can pass is the unit test of `learn.rs`).
+/// is `STRATEGY_SIGNATURE_INVALID` (the mapping of the operating-system errors that a repeat can pass is the unit test of `learn/rollback.rs`).
 #[test]
 fn atip_codesplit_06_a_rollback_the_signature_check_turns_away_says_which_condition_failed() {
     use std::os::unix::fs::PermissionsExt;

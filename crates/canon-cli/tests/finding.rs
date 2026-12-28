@@ -4,7 +4,7 @@
 //! `tests/evidence.rs` and `tests/gate.rs` state for themselves:
 //! subprocess-level behavior, exit codes, and real-filesystem side
 //! effects need the real binary boundary.
-//! `crates/canon-cli/src/finding.rs`'s own unit tests already cover the
+//! `crates/canon-cli/src/finding/`'s own unit tests already cover the
 //! library decisions in-process; what only THIS boundary can prove is
 //! that the clap surface exists and parses, and that clap's own
 //! `value_parser` refusals land where the module doc says they do.

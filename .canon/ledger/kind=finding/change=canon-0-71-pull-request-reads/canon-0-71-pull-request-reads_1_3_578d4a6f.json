@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-071",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T05:54:12.141246522Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-71-pull-request-reads",
+  "code_tree": "51dcda8f23331d95b76279ff398982b3ace8db39",
+  "digest": "sha256:f0b143452a5c0b1aa5339ba3823f49f8d85fb895eadf39e851b42b1d1b27e609",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 기록은 풀 리퀘스트를 거쳐 들어온다. 그래서 `--diff` 범위가 바꾼 기록 파일은 어느 변경의 것이든 열어 본다. 깨진 보관 기록은 그것을 들이는 풀 리퀘스트에서 드러난다.",
+    "prefix": " 않는 파일은 색인에 들지 않으므로 부름마다 다시 연다.\n",
+    "suffix": "\n\n## Acceptance\n\n- F1: canon의 저장"
+  },
+  "file_ref": ".canon/changes/canon-0-71-pull-request-reads/brief.md:66",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAXKD9A1MW7WFCEQGSSCR6JD",
+  "reviewed_sha": "783ef4a88b87dc0799305f1cc000a72cbc4b9c0f",
+  "reviewer": "brief-reviewer-071",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "A damaged archived record shows in the pull request that brings it in only when the check is called with --diff; a --pull-request call without a range does not show it, and plain gate check is then the only place.",
+  "worktree_dirty": true
+}

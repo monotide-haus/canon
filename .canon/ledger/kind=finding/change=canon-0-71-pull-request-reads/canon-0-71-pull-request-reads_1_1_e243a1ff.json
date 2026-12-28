@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-071",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T05:54:11.442845632Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-71-pull-request-reads",
+  "code_tree": "51dcda8f23331d95b76279ff398982b3ace8db39",
+  "digest": "sha256:ffeaced9f67323def32fd9d1736b125640c3ba770b762e6b2385d6820b6069f0",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| 원장의 기록, 이름이 다른 변경이라고 말하는 것 | 막지 않는다 | 막지 않는다 |",
+    "prefix": "경이나 이름으로 알 수 없는 것 | 막는다 | 막는다 |\n",
+    "suffix": "\n| 보관한 기록, 이은 변경의 것 | 막는다 | 막는다 "
+  },
+  "file_ref": ".canon/changes/canon-0-71-pull-request-reads/brief.md:60",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAXKD9A1MW7WFCEQGSSCR6JD",
+  "reviewed_sha": "783ef4a88b87dc0799305f1cc000a72cbc4b9c0f",
+  "reviewer": "brief-reviewer-071",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "A review or finding file not named as its content computes is judged on every pull request today, even when its name says another change (pull_request.rs, Scope::judges). The row for a ledger record named as another change's does not except it; the build must keep those blocking, or the verdict changes.",
+  "worktree_dirty": true
+}

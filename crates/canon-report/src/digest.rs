@@ -73,7 +73,7 @@ use sha2::{Digest, Sha256};
 use crate::error::ReportError;
 
 /// `policy.yaml`'s fixed on-disk location relative to a repo root
-/// (`crates/canon-gate/src/policy.rs::POLICY_YAML_RELATIVE_PATH`,
+/// (`crates/canon-gate/src/policy/mod.rs::POLICY_YAML_RELATIVE_PATH`,
 /// duplicated here as a bare path constant — never the CEL-evaluation
 /// logic that constant's owning module implements — since this crate
 /// depends on `canon-model`/`canon-store` only, task 1.1).

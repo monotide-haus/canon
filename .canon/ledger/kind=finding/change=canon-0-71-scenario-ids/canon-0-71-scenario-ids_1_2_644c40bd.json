@@ -1,0 +1,43 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "brief-reviewer-071",
+    "role": "reviewer",
+    "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+  },
+  "at": "2026-12-28T07:40:21.522466496Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-71-scenario-ids",
+  "code_tree": "ea601392a2891721668cabb1614ab1211bbe8fe4",
+  "digest": "sha256:74a9f422625f42d7a59596fe6cb3cb7bda074f1ef3f82a068da3058896657bcb",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- ==**한 번에 넣은 은퇴와 대체를 모두 뺀 뒤에 면에 남는 시나리오를 본다.**== 남는 것이 없으면 거절하지 않는다. 남는 것에 실패 경로가 없으면 지금처럼 거절한다.",
+    "prefix": "않는다. 지금의 번호 중복과 같다.\n\n### F2 은퇴\n\n",
+    "suffix": "\n- 거절될 때는 아무것도 은퇴하지 않는다. 미리보기도 같"
+  },
+  "file_ref": ".canon/changes/canon-0-71-scenario-ids/brief.md:46",
+  "first_fixed": {
+    "at": "2026-12-28T07:40:21.522466496Z",
+    "by": {
+      "agent_id": "brief-reviewer-071",
+      "role": "reviewer",
+      "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+    }
+  },
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "2ddf4cdb740d32212b8c84f1bc41e8f6908e040f",
+  "resolution_sha": "0e9226615fdc2c2939948fcf76b38e9d9af77ece",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAXSEBA2M40JG7PRTM9W9WMJ",
+  "reviewed_sha": "74b58c2b46d06b59ee9c8caec5e420ccfc235460",
+  "reviewer": "brief-reviewer-071",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "retire and supersede are two commands, so one --input cannot hold both; say what a batch of each is judged by.",
+  "worktree_dirty": true
+}

@@ -578,11 +578,90 @@ impl Planner {
         {
             return Err(crate::cli_error::refused("SCENARIO_TAG_EXISTS", format!("`@{}` already exists in `{}`; never a silent duplicate", tag.as_str(), feature_path.display())).hint(atip::Hint::text("choose an unused scenario id; `canon inventory sync` refreshes the index of the existing ones")).field("/id"));
         }
+        for root in self
+            .roots
+            .iter()
+            .filter(|root| path_under_root(&feature_path, &root.root))
+        {
+            self.refuse_taken(&root.id, tag)?;
+        }
         Ok(Planned {
             feature_path,
             flow_tag,
             existing,
         })
+    }
+
+    /// Refuses `tag`, which no `.feature` file declares, when records of spec root `project` name it: a new scenario would
+    /// count them as its own (#467). The record index answers that without opening a record; only a refusal reads more.
+    fn refuse_taken(&self, project: &ProjectId, tag: &ScenarioId) -> Result<(), CliError> {
+        let ledger = canon_gate::GateCtx::from_repo(&self.repo_root).ledger_root;
+        let numbers =
+            crate::record_scope::of_scenario::numbers(&self.repo_root, &ledger, project, tag)?;
+        if numbers.records.is_empty() {
+            return Ok(());
+        }
+        let count = numbers.records.len();
+        let kept = crate::scenario_state::records_kept(
+            numbers
+                .records
+                .iter()
+                .map(|kind| (*kind, None, tag.as_str())),
+            project,
+            tag,
+        );
+        // the surface with its dot, and the two or more digits after it
+        let (surface, number) = tag
+            .as_str()
+            .split_at(tag.as_str().rfind('.').map_or(0, |at| at + 1));
+        let states = self
+            .scenario_states
+            .get_or_init(|| crate::scenario_state::local_states(&self.repo_root));
+        let taken: BTreeSet<&str> = numbers
+            .taken
+            .iter()
+            .map(String::as_str)
+            .chain(
+                states
+                    .iter()
+                    .filter(|state| &state.project_id == project)
+                    .map(|state| state.scenario_id.as_str()),
+            )
+            .chain(self.corpus.iter().flatten().map(String::as_str))
+            .collect();
+        let instead = match next_free(surface, number, &taken) {
+            Some(free) => format!("create `{free}` instead"),
+            None => format!("`{surface}` has no number after this one: pick one that nothing uses"),
+        };
+        Err(crate::cli_error::refused(
+            "SCENARIO_CONFLICT",
+            format!(
+                "no `.feature` file declares `{}`, but {count} record(s) of spec root `{}` name it (evidence and audits: {}, reviews: {}, divergences: {}): a new scenario would count them as its own, so nothing was written for it",
+                tag.as_str(),
+                project.as_str(),
+                kept.evidence,
+                kept.reviews,
+                kept.divergences,
+            ),
+        )
+        .reason("NUMBER_HAS_RECORDS")
+        .field("/id")
+        .hint(atip::Hint::text(format!(
+            "{instead}; to bring a removed scenario back, restore its part of the `.feature` file from git, and it keeps its records"
+        ))))
+    }
+}
+
+/// The first number after `number` that `surface` (with its dot) has free of `taken`, at the width of `number`; `None` past
+/// the last one a `u64` counts.
+fn next_free(surface: &str, number: &str, taken: &BTreeSet<&str>) -> Option<String> {
+    let mut next: u64 = number.parse().ok()?;
+    loop {
+        next = next.checked_add(1)?;
+        let id = format!("{surface}{next:0width$}", width = number.len());
+        if !taken.contains(id.as_str()) {
+            return Some(id);
+        }
     }
 }
 
@@ -924,6 +1003,14 @@ pub fn run_feature_new(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_number_offered_is_the_first_free_one_after_and_none_is_after_the_last() {
+        let taken = BTreeSet::from(["a.b.02"]);
+        assert_eq!(next_free("a.b.", "01", &taken).as_deref(), Some("a.b.03"));
+        assert_eq!(next_free("a.b.", &u64::MAX.to_string(), &taken), None);
+        assert_eq!(next_free("a.b.", "99999999999999999999", &taken), None);
+    }
 
     #[test]
     fn the_value_parsers_refuse_in_their_old_words() {

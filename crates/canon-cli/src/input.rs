@@ -17,7 +17,8 @@
 //! of its own and keeps the records it has read for the next one; the first failure, a refusal made from
 //! state included, stops the run: `BATCH_INCOMPLETE`, exit 1, `field` `/<index>`, the item `failed` with its own `error`, the
 //! rest `skipped`. The answer's `data` is `items` alone; the `unchanged`, `waitingOn` and `nextOmitted` of a run travel in
-//! `meta.x-canon`.
+//! `meta.x-canon`. One batch does not stop midway on a refusal: `scenarios retire` or `supersede` on the records of a folder
+//! is judged whole before it writes ([`crate::scenario_batch`]).
 
 use std::any::TypeId;
 use std::ffi::OsString;
@@ -33,6 +34,7 @@ use serde_json::{Map, Value};
 
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::reports::Report;
+use crate::scenario_batch::{Closing, Pass};
 
 /// The most bytes one document may hold; larger is refused before it is read further.
 pub const MAX_BYTES: u64 = 8 * 1024 * 1024;
@@ -259,6 +261,15 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             {
                 error = crate::finding_settle::reason_required();
             }
+            if error.reason_name() == Some("UNKNOWN_ARGUMENT") {
+                if let Some(hint) = error
+                    .field_pointer()
+                    .and_then(|field| field.strip_prefix('/'))
+                    .and_then(|key| crate::removed::renamed_key_hint(&leaf.words.join(" "), key))
+                {
+                    error = error.hint(atip::Hint::text(hint));
+                }
+            }
             if operation == "directives.get"
                 && error.reason_name() == Some("INVALID_VALUE")
                 && error.field_pointer() == Some("/id")
@@ -463,11 +474,20 @@ struct Child {
 /// The first word of the process a batch runs its elements in ([`serve_batch`]).
 pub const BATCH_WORKER: &str = "--batch-worker";
 
+/// One line the batch command sends the process that runs its elements.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum Order {
+    Element(Vec<String>),
+    /// The pass over the elements that comes, of a batch judged whole before it writes.
+    Pass(Pass),
+}
+
 /// The process of a batch: asks the batch command for one command line after another and answers each with `answer`, as a
 /// call of its own, until one fails (its exit status is then that element's) or none is left. On stdout a NUL byte asks
 /// for the next line, and one ends the answer of each element that succeeded ([`Worker`]); no JSON document holds one. The
-/// batch command sends a line only when asked, so with it gone no further element starts. The elements share one seeded
-/// index ([`crate::git_rev::keep_code_index`]), removed when this returns.
+/// batch command sends a line only when asked, so with it gone no further element starts; a [`Pass`] is taken in on the
+/// way. The elements share one seeded index ([`crate::git_rev::keep_code_index`]), removed when this returns.
 pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
     let _index = crate::git_rev::keep_code_index();
     // A batch command that is gone must not end this process by SIGPIPE: it returns, and what it holds is removed.
@@ -484,21 +504,28 @@ pub fn serve_batch(answer: impl Fn(Vec<OsString>) -> ExitCode) -> ExitCode {
         if mark().is_err() {
             return ExitCode::FAILURE;
         }
-        order.clear();
-        // the pipe from the batch command, not a request: nothing to read once that command is gone or has no more
-        let ordered = std::io::stdin().read_line(&mut order);
-        if !ordered.is_ok_and(|read| read > 0) {
-            return ExitCode::SUCCESS;
-        }
-        let Ok(line) = serde_json::from_str::<Vec<String>>(&order) else {
-            eprintln!("canon cannot read the element of the batch");
-            return ExitCode::FAILURE;
+        let line = loop {
+            order.clear();
+            // the pipe from the batch command, not a request: nothing to read once that command is gone or has no more
+            let ordered = std::io::stdin().read_line(&mut order);
+            if !ordered.is_ok_and(|read| read > 0) {
+                return ExitCode::SUCCESS;
+            }
+            match serde_json::from_str::<Order>(&order) {
+                Ok(Order::Element(line)) => break line,
+                Ok(Order::Pass(pass)) => crate::scenario_batch::enter(pass),
+                Err(_) => {
+                    eprintln!("canon cannot read the element of the batch");
+                    return ExitCode::FAILURE;
+                }
+            }
         };
         let argv = std::iter::once(OsString::from("canon"))
             .chain(line.into_iter().map(OsString::from))
             .collect();
         let code = answer(argv);
         if code != ExitCode::SUCCESS {
+            crate::scenario_batch::abandon();
             return code;
         }
         // before the mark: the batch command goes on once it reads it, and finds nothing held
@@ -574,10 +601,11 @@ impl Worker {
         })
     }
 
-    /// Hands it the command line of the element it asked for. A process that is gone by now is one that ends without an
-    /// answer: the write fails instead of ending this command by SIGPIPE, and nothing else is made of it.
-    fn order(&mut self, line: &[String]) {
-        let mut bytes = serde_json::to_vec(line).expect("a command line serializes");
+    /// Hands it the command line of the element it asked for, or the pass that comes. A process that is gone by now is one
+    /// that ends without an answer: the write fails instead of ending this command by SIGPIPE, and nothing else is made of
+    /// it.
+    fn send(&mut self, order: &(impl Serialize + ?Sized)) {
+        let mut bytes = serde_json::to_vec(order).expect("an order serializes");
         bytes.push(b'\n');
         crate::run::entry::set_sigpipe(false);
         let _ = self.orders.write_all(&bytes);
@@ -598,7 +626,7 @@ impl Worker {
     fn answer(&mut self, line: &[String]) -> Child {
         // nothing stands before the mark that asks for the element
         let (said, succeeded) = if self.read_to_mark().1 {
-            self.order(line);
+            self.send(line);
             self.read_to_mark()
         } else {
             (Vec::new(), false)
@@ -670,7 +698,9 @@ fn incomplete(element: &CliError, index: usize) -> CliError {
 }
 
 /// Preflights every item of the batch `requests` of the leaf `leaf` (its words `words`, under the real tree `root`), then runs
-/// them in order in one child process.
+/// them in order in one child process. A batch of `scenarios retire` or `supersede` on the records of a folder is judged whole
+/// in that process before it writes ([`crate::scenario_batch`]): one refused element is the answer, as one the
+/// preflight refused, and nothing is written.
 fn run_batch(
     root: &Command,
     leaf: &Command,
@@ -704,6 +734,7 @@ fn run_batch(
     // earlier item creates; what the state refuses is the failure of that item when it runs.
     let mut lines: Vec<Vec<String>> = Vec::with_capacity(requests.len());
     let mut calls: Vec<clap::ArgMatches> = Vec::with_capacity(requests.len());
+    let mut closing: Vec<Closing> = Vec::new();
     for (index, request) in requests.iter().enumerate() {
         // A child inherits the same environment and defaults. Rendering those as explicit flags instead changes
         // request constraints and validators, e.g. an inherited CANON_ACTOR is not an explicit --actor.
@@ -727,24 +758,65 @@ fn run_batch(
             {
                 return refuse(at_item(error, index));
             }
+            closing.extend(Closing::of(&cli));
         }
         calls.push(parsed);
         lines.push(line);
     }
 
+    // A server is sent one element after another, each judged alone.
+    let judged_whole = match closing_on_folders(&calls, closing.len()) {
+        Ok(on_folders) => on_folders,
+        Err(error) => return refuse(error),
+    };
     // Each element takes the lock for its own write; a batch that finds it held starts none. On a server the lock is the
-    // server's.
+    // server's. The probe leaves nothing behind: an element that writes makes the file again.
     if let Some(parsed) = calls.first() {
         match crate::remote::client::address_of(parsed) {
             Ok(Some(_)) => {}
             Ok(None) => match crate::write_lock::hold_for_call(root, parsed) {
-                Ok(hold) => drop(hold),
+                Ok(Some(hold)) => hold.leave_no_trace(),
+                Ok(None) => {}
                 Err(code) => return code,
             },
             Err(error) => return refuse(error),
         }
     }
-    let (report, failure) = run_elements(&exe, &lines);
+    let mut worker = None;
+    let (report, failure) = if judged_whole {
+        let mut pass = Pass {
+            judging: true,
+            closing,
+        };
+        let preview = pass.is_preview();
+        tell(&mut worker, &exe, &pass);
+        match run_elements(&mut worker, &exe, &lines) {
+            (_, Some((index, error))) => {
+                if let Some(Ok(worker)) = worker {
+                    worker.finish();
+                }
+                // one whose process ended without an answer names no field of its own
+                return refuse(if error.field_pointer().is_some() {
+                    error
+                } else {
+                    error.field(format!("/{index}"))
+                });
+            }
+            // a preview writes nothing: what was judged is its answer
+            judged if preview => judged,
+            _ => {
+                pass.judging = false;
+                tell(&mut worker, &exe, &pass);
+                run_elements(&mut worker, &exe, &lines)
+            }
+        }
+    } else {
+        run_elements(&mut worker, &exe, &lines)
+    };
+    if let Some(Ok(worker)) = worker {
+        worker.finish();
+    }
+    let failure = failure.map(|(index, element)| incomplete(&element, index));
     if wants_json || json {
         let data = BatchReport { items: report };
         let code = if let Some(error) = &failure {
@@ -771,11 +843,50 @@ fn run_batch(
     }
 }
 
-/// Runs the elements `lines` in order in one child process; the first failure stops the run.
-fn run_elements(exe: &Path, lines: &[Vec<String>]) -> (Vec<BatchItem<Value>>, Option<CliError>) {
+/// Whether the batch `calls`, `closing` of which close a scenario, is one to judge whole: a closing batch on folders. Where
+/// each element writes is told before any of them does: one that cannot say refuses the batch, and so does a closing batch of
+/// folders and servers, since a server's element cannot be judged with the others.
+fn closing_on_folders(calls: &[clap::ArgMatches], closing: usize) -> Result<bool, CliError> {
+    if closing == 0 {
+        return Ok(false);
+    }
+    let mut served = None;
+    for (index, call) in calls.iter().enumerate() {
+        let address =
+            crate::remote::client::address_of(call).map_err(|error| at_item(error, index))?;
+        if served.is_some_and(|served| served != address.is_some()) {
+            return Err(crate::cli_error::refused(
+                "INPUT_INVALID",
+                "a batch that closes scenarios is of folders or of canon servers: a server judges its elements alone, and nothing of a mix could be judged whole; nothing was written",
+            )
+            .reason("CONSTRAINT")
+            .field(format!("/{index}"))
+            .hint(atip::Hint::text(
+                "give the elements of the folders and those of each server as batches of their own",
+            )));
+        }
+        served = Some(address.is_some());
+    }
+    Ok(served == Some(false))
+}
+
+/// Tells the process of the batch, started when there is none yet, which pass over the elements comes. One that did not
+/// start is reported by the first element.
+fn tell(worker: &mut Option<std::io::Result<Worker>>, exe: &Path, pass: &Pass) {
+    if let Ok(worker) = worker.get_or_insert_with(|| Worker::start(exe)) {
+        worker.send(pass);
+    }
+}
+
+/// Runs the elements `lines` in order in the process of the batch; the first failure stops the run, and is returned with its
+/// index.
+fn run_elements(
+    worker: &mut Option<std::io::Result<Worker>>,
+    exe: &Path,
+    lines: &[Vec<String>],
+) -> (Vec<BatchItem<Value>>, Option<(usize, CliError)>) {
     let mut report: Vec<BatchItem<Value>> = Vec::with_capacity(lines.len());
-    let mut failure: Option<CliError> = None;
-    let mut worker = None;
+    let mut failure: Option<(usize, CliError)> = None;
     for (index, line) in lines.iter().enumerate() {
         if failure.is_some() {
             report.push(BatchItem {
@@ -824,12 +935,9 @@ fn run_elements(exe: &Path, lines: &[Vec<String>]) -> (Vec<BatchItem<Value>>, Op
                         serde_json::to_value(error.body()).expect("an error body serializes"),
                     ),
                 });
-                failure = Some(incomplete(&error, index));
+                failure = Some((index, error));
             }
         }
-    }
-    if let Some(Ok(worker)) = worker {
-        worker.finish();
     }
     (report, failure)
 }

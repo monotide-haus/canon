@@ -8,7 +8,7 @@ Feature: finding settle
   @finding.settle.01
   Scenario: A preview lists the findings whose change or review is gone
     Given one finding on a lost change, one on a lost review and one with nothing lost
-    When canon findings settle previews, whole and narrowed by --change or --review
+    When canon findings settle previews, whole and narrowed by --missing-change or --missing-review
     Then it lists the two with their severity, disposition and missing source, narrowed to the one named
     And nothing is written
 
@@ -117,3 +117,14 @@ Feature: finding settle
     Given a finding-settle entry with kinds, untouched, when or clean-plan-review
     When canon status, canon policy approve and a delegated settlement run
     Then status warns DELEGATION_INVALID, approve is refused with CONFIG_INVALID reason POLICY, and the settlement with NO_GRANT
+
+  # canon: {"schema":1,"at":"2026-12-28T06:42:50Z","actor":{"agent_id":"canon-owner"}}
+  @subject:finding-lifecycle
+  @case:failure
+  @flow:canon-0-71-missing-source-options.F1
+  @finding.settle.12
+  Scenario: The old option names are refused with the new ones
+    Given one finding on a lost change and one on a lost review
+    When canon findings settle is called with --change or --review, on the command line or in --input
+    Then it is refused with INPUT_INVALID reason UNKNOWN_ARGUMENT, naming --missing-change or --missing-review
+    And nothing is written

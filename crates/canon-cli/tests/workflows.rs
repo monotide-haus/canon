@@ -4482,6 +4482,57 @@ const SKIP_CHECK: [&str; 9] = [
     "nothing to check",
 ];
 
+/// gate.pull-request.07: records written at once on a change that is not linked are told by the plain check alone.
+#[test]
+fn gate_pull_request_07_records_written_at_once_on_a_change_not_linked_are_not_told() {
+    let recorded = || {
+        let dir = repo();
+        assert_ok(&done(dir.path(), "plan", &[]));
+        ok(dir.path(), &["gate", "promote"]);
+        dir
+    };
+    let (dir, other) = (recorded(), recorded());
+    let r = dir.path();
+    let events = |r: &Path| tree(&r.join(".canon/ledger/kind=workflow_event"));
+    for (path, bytes) in events(other.path()) {
+        let name = Path::new(&path).file_name().unwrap();
+        std::fs::write(
+            r.join(".canon/ledger/kind=workflow_event").join(name),
+            bytes,
+        )
+        .unwrap();
+    }
+    assert_eq!(events(r).len(), 2);
+    let create = [
+        "changes",
+        "create",
+        "--id",
+        "b",
+        "--subject",
+        "s",
+        "--title",
+        "B",
+    ];
+    ok(r, &create);
+    write(r, ".canon/changes/b/brief.md", &brief(""));
+    for (change, number) in [("a", 1), ("b", 2)] {
+        let url = format!("https://github.com/acme/shop/pull/{number}");
+        ok(r, &["changes", "link", change, "--url", &url]);
+    }
+    let told = |args: &[&str]| {
+        let args: Vec<&str> = ["gate", "check"].iter().chain(args).copied().collect();
+        let answer = json(&run(r, &args));
+        assert!(answer["data"].is_object(), "{answer}");
+        answer["data"]["advisories"]
+            .to_string()
+            .contains("concurrent_events")
+    };
+    assert_eq!(
+        [&[][..], &["--pull-request", "1"], &["--pull-request", "2"]].map(told),
+        [true, true, false]
+    );
+}
+
 const WRITE: [&str; 9] = [
     "workflows",
     "done",

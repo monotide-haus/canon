@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Changelog
+    url: https://github.com/monotide-haus/canon/blob/main/CHANGELOG.md
+    about: See whether a newer version already changed it.
+  - name: Documentation
+    url: https://canon-website-one.vercel.app
+    about: The guides and the page of every command.

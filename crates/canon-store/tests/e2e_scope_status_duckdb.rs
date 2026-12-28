@@ -32,7 +32,7 @@ fn duckdb_available() -> bool {
 
 /// A well-formed `porting.coverage`-shaped overlay body — this crate's
 /// own tests never depend on `canon-plugin`, so this is a plain
-/// hand-built JSON body, exactly mirroring `git_tier.rs`'s own
+/// hand-built JSON body, exactly mirroring `git_tier/tests.rs`'s own
 /// private test helper of the same name/shape.
 fn overlay_body(project_id: &str, scenario_id: &str, covered: bool) -> RawRecord {
     RawRecord(serde_json::json!({

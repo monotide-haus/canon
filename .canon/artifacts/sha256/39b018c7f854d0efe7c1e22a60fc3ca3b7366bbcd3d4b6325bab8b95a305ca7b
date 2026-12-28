@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::scenario_ids" tests="1" failures="0" errors="0"><testcase name="scenario_retire_07_an_element_whose_records_cannot_be_judged_here_stops_the_batch_unwritten" classname="canon-cli::scenario_ids" /></testsuite></testsuites>

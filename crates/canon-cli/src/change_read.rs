@@ -3,7 +3,7 @@
 //! Every part says [`PartState::Present`], [`PartState::Missing`] (looked, none there) or [`PartState::Unreadable`] (there,
 //! and cannot be read); an unreadable part makes `complete` false, so a caller asks again and does not judge.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -375,8 +375,7 @@ impl<T> Kind<T> {
         files
     }
 
-    /// The files of `kind` that do not read, among those whose name `may` lets by; no record is held. What the load of
-    /// `ledger` read soundly is not opened again.
+    /// The files of `kind` that do not read, among those whose name `may` lets by, which alone are opened; no record is held.
     fn damaged_only(
         ledger: &GateContext,
         kind: RecordKind,
@@ -384,21 +383,20 @@ impl<T> Kind<T> {
         reads: impl Fn(&Value) -> bool,
     ) -> Kind<T> {
         let root = &ledger.ctx.ledger_root;
-        let sound: HashMap<PathBuf, Arc<RawRecord>> = ledger
-            .records()
-            .ledger_tier()
-            .read_located(kind)
-            .map_or_default(|(read, _)| {
-                read.into_iter()
-                    .map(|(relative, raw)| (root.join(relative), raw))
-                    .collect()
-            });
         let mut found = Kind::none();
-        for file in found.files(root, kind.as_str(), may) {
+        let files = found.files(root, kind.as_str(), may);
+        let named: Vec<&Path> = files
+            .iter()
+            .filter_map(|file| file.strip_prefix(root).ok())
+            .collect();
+        let sound = ledger.records().ledger_tier().read_files(kind, &named);
+        let mut sound = sound.unwrap_or_default().into_iter();
+        for file in files {
+            let sound = sound.next().and_then(Result::ok);
             let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
             };
-            let read = match sound.get(&file) {
+            let read = match sound {
                 Some(raw) => reads(&raw.0),
                 None => canon_store::git_tier::read_counted(&file)
                     .ok()

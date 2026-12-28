@@ -25,14 +25,14 @@ use canon_cli::schema::META;
 const EMIT_WINDOW: usize = 6;
 
 /// Files that are not error sites: the registry and the generated table, and
-/// `context.rs`, whose one code (`CONFIG_REQUIRED`, built by `require_config`)
+/// `context/config.rs`, whose one code (`CONFIG_REQUIRED`, built by `require_config`)
 /// is emitted by `run::entry` for every command that needs canon state (see
 /// [`needs_config_leaves`]); `input.rs`, whose INPUT_* codes `derive` attributes to every
 /// leaf that takes `--input`.
 const IGNORED: &[&str] = &[
     "cli_error.rs",
     "schema_codes.rs",
-    "context.rs",
+    "context/config.rs",
     "input.rs",
     "old_layout.rs",
     "read_cause.rs",
@@ -223,8 +223,12 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `check_arguments` is both commands' refusal, and `run_attribute` emits under `command`, a local the scan cannot read.
     ("authors.rs", &["briefs attribute", "changes create"]),
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
-    ("brief.rs", &["evidence add", "evidence audit"]),
-    ("brief_approve.rs", &["briefs approve"]),
+    ("brief/mod.rs", &["evidence add", "evidence audit"]),
+    ("brief_approve/mod.rs", &["briefs approve"]),
+    ("brief_approve/approve.rs", &["briefs approve"]),
+    ("brief_approve/check.rs", &["briefs approve"]),
+    ("brief_approve/command.rs", &["briefs approve"]),
+    ("brief_approve/write.rs", &["briefs approve"]),
     // the policy's `briefs` section, read by what says or judges a brief's asked lines
     (
         "brief_words.rs",
@@ -252,12 +256,16 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     // `check` is shared by `brief check` and `brief approve`.
     (
-        "brief_check.rs",
+        "brief_check/load.rs",
+        &["briefs check", "briefs approve", "briefs get"],
+    ),
+    (
+        "brief_check/commands.rs",
         &["briefs check", "briefs approve", "briefs get"],
     ),
     // `RequireRefs::load`: the refusal of a `briefs.require_refs` that does not read, emitted by `check`'s callers.
     (
-        "brief_refs.rs",
+        "brief_refs/setting.rs",
         &["briefs check", "briefs approve", "briefs get"],
     ),
     ("change.rs", &["changes create"]),
@@ -282,7 +290,31 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `Unmet::error`, emitted by `brief approve --delegated`.
     ("decision.rs", &["findings settle", "workflows retire"]),
     (
-        "delegation.rs",
+        "delegation/check.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/evaluate.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/mod.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/scope.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/standing.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/steps.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/unmet.rs",
         &["briefs approve", "findings settle", "workflows retire"],
     ),
     (
@@ -311,10 +343,30 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "directives/read.rs",
         &["directives list", "directives get", "directives mark"],
     ),
-    ("dispatch.rs", &["runs create", "runs end"]),
+    ("dispatch/error.rs", &["runs create", "runs end"]),
+    ("dispatch/sources.rs", &["runs create", "runs end"]),
     ("divergence.rs", &["divergences"]),
-    ("evidence.rs", &["evidence add", "evidence audit"]),
-    ("finding.rs", &["findings create", "findings close"]),
+    ("evidence/mod.rs", &["evidence add", "evidence audit"]),
+    ("evidence/add_all.rs", &["evidence add", "evidence audit"]),
+    (
+        "evidence/approval_payload.rs",
+        &["evidence add", "evidence audit"],
+    ),
+    ("evidence/args.rs", &["evidence add", "evidence audit"]),
+    (
+        "evidence/argument_checks.rs",
+        &["evidence add", "evidence audit"],
+    ),
+    ("evidence/briefs.rs", &["evidence add", "evidence audit"]),
+    ("evidence/own_looks.rs", &["evidence add", "evidence audit"]),
+    ("evidence/store.rs", &["evidence add", "evidence audit"]),
+    ("finding/add.rs", &["findings create", "findings close"]),
+    (
+        "finding/citations.rs",
+        &["findings create", "findings close"],
+    ),
+    ("finding/close.rs", &["findings create", "findings close"]),
+    ("finding/list.rs", &["findings create", "findings close"]),
     ("files.rs", &["files put"]),
     ("finding_settle.rs", &["findings settle"]),
     // A record that does not read: the writers of links, and `changes list` through the pull request it asks about.
@@ -340,7 +392,19 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("items/defer.rs", &["items defer"]),
     ("items/mark.rs", &["items mark"]),
     (
-        "works/items.rs",
+        "works/items/files.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
+    (
+        "works/items/load.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
+    (
+        "works/items/mod.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
+    (
+        "works/items/scenarios.rs",
         &["items list", "items replace", "items defer", "items mark"],
     ),
     (
@@ -470,7 +534,22 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("texts.rs", &["texts put"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).
     (
-        "git_rev.rs",
+        "git_rev/mod.rs",
+        &[
+            "reviews scenario",
+            "reviews change",
+            "divergences add",
+            "divergences resolve",
+            "divergences defer",
+            "evidence add",
+            "evidence audit",
+            "evidence approval-payload",
+            "findings create",
+            "findings close",
+        ],
+    ),
+    (
+        "git_rev/files.rs",
         &[
             "reviews scenario",
             "reviews change",
@@ -487,8 +566,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("gate_diff.rs", &["gate check"]),
     // The typed-atom errors `canon evidence add` reports with `task done`'s grading;
     // `promote_after_stage`'s command comes from its caller.
+    ("gate/mod.rs", &[]),
+    ("gate/check.rs", &["gate check"]),
     (
-        "gate.rs",
+        "gate/task.rs",
         &[
             "tasks done",
             "evidence add",
@@ -496,6 +577,16 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "gate promote",
         ],
     ),
+    (
+        "gate/promote.rs",
+        &[
+            "tasks done",
+            "evidence add",
+            "evidence audit",
+            "gate promote",
+        ],
+    ),
+    ("gate/hooks.rs", &[]),
     // The codes a gate's refusals take (`subject_code`, `refused_promotion`): `subject move` and the promotions.
     (
         "gate_refusal.rs",
@@ -509,7 +600,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("init.rs", &["init"]),
     // `require_spec_root`: the refusal of a `--project` no configured spec root carries, made by every write command that takes one.
     (
-        "inventory.rs",
+        "inventory/corpus.rs",
         &[
             "evidence add",
             "evidence audit",
@@ -523,9 +614,60 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "scenarios create",
         ],
     ),
-    ("learn.rs", &["strategies"]),
+    (
+        "inventory/refresh.rs",
+        &[
+            "evidence add",
+            "evidence audit",
+            "evidence approval-payload",
+            "reviews scenario",
+            "reviews change",
+            "divergences add",
+            "divergences resolve",
+            "divergences defer",
+            "divergences accept",
+            "scenarios create",
+        ],
+    ),
+    (
+        "inventory/roots.rs",
+        &[
+            "evidence add",
+            "evidence audit",
+            "evidence approval-payload",
+            "reviews scenario",
+            "reviews change",
+            "divergences add",
+            "divergences resolve",
+            "divergences defer",
+            "divergences accept",
+            "scenarios create",
+        ],
+    ),
+    ("learn/mod.rs", &["strategies"]),
+    ("learn/approval_payload.rs", &["strategies"]),
+    ("learn/rollback.rs", &["strategies"]),
     ("ledger.rs", &["ledger compact"]),
-    ("migrate_058b.rs", &["migrate"]),
+    ("migrate_058b/abort.rs", &["migrate"]),
+    ("migrate_058b/admission.rs", &["migrate"]),
+    ("migrate_058b/approved_lines.rs", &["migrate"]),
+    ("migrate_058b/build/approvals.rs", &["migrate"]),
+    ("migrate_058b/build/mod.rs", &["migrate"]),
+    ("migrate_058b/build/progress_rows.rs", &["migrate"]),
+    ("migrate_058b/build/records.rs", &["migrate"]),
+    ("migrate_058b/build/references.rs", &["migrate"]),
+    ("migrate_058b/build/strategies.rs", &["migrate"]),
+    ("migrate_058b/command.rs", &["migrate"]),
+    ("migrate_058b/digests.rs", &["migrate"]),
+    ("migrate_058b/dispatch.rs", &["migrate"]),
+    ("migrate_058b/execute.rs", &["migrate"]),
+    ("migrate_058b/files.rs", &["migrate"]),
+    ("migrate_058b/format_marker.rs", &["migrate"]),
+    ("migrate_058b/git_state.rs", &["migrate"]),
+    ("migrate_058b/journal.rs", &["migrate"]),
+    ("migrate_058b/plan.rs", &["migrate"]),
+    ("migrate_058b/restore_progress.rs", &["migrate"]),
+    ("migrate_058b/unmigrated.rs", &["migrate"]),
     (
         "idempotency.rs",
         &[
@@ -623,7 +765,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "run/skills.rs",
         &["skills-install", "skills-check", "skills-doctor"],
     ),
-    ("migrate.rs", &["migrate"]),
+    ("migrate/apply.rs", &["migrate"]),
+    ("migrate/command.rs", &["migrate"]),
+    ("migrate/planning.rs", &["migrate"]),
+    ("migrate/refusal.rs", &["migrate"]),
     ("migrate_briefs.rs", &["migrate"]),
     ("migrate_storage.rs", &["migrate"]),
     // the progress database step (0.51): its plan refuses through a `corrupt` closure and `read_cause`.
@@ -654,7 +799,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         ],
     ),
     // `run_revert` builds the revert's refusals with its own `refused` closure.
-    ("migrate_names.rs", &["migrate"]),
+    ("migrate_names/reverting.rs", &["migrate"]),
     ("policy_approval.rs", &["briefs approve", "policy approve"]),
     (
         "paging.rs",
@@ -733,8 +878,12 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("scaffold.rs", &["scenarios create"]),
     // The schema operation is owned by atip.
     ("schema.rs", &[]),
-    ("status.rs", &["status"]),
-    ("subject.rs", &["subjects"]),
+    ("status/mod.rs", &["status"]),
+    ("subject/adoption.rs", &["subjects"]),
+    ("subject/create.rs", &["subjects"]),
+    ("subject/ship.rs", &["subjects"]),
+    ("subject/show.rs", &["subjects"]),
+    ("subject/transition.rs", &["subjects"]),
     // `unavailable`: the up-front refusal of a target that cannot be written, made by every command that checks it before its first write.
     (
         "write_mode.rs",
@@ -770,7 +919,35 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // (`check`, `show`, `status`) and `write` (`lock` and the event leaves) are the group's handlers, which emit under
     // a constant the scan cannot read.
     (
-        "workflow/define.rs",
+        "workflow/define/config.rs",
+        &[
+            "workflows",
+            "evidence add",
+            "evidence add-all",
+            "reviews",
+            "findings create",
+            "findings close",
+            "briefs check",
+            "briefs approve",
+            "briefs get",
+        ],
+    ),
+    (
+        "workflow/define/lock.rs",
+        &[
+            "workflows",
+            "evidence add",
+            "evidence add-all",
+            "reviews",
+            "findings create",
+            "findings close",
+            "briefs check",
+            "briefs approve",
+            "briefs get",
+        ],
+    ),
+    (
+        "workflow/define/resolve.rs",
         &[
             "workflows",
             "evidence add",
@@ -802,7 +979,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         &["workflows done", "workflows verify"],
     ),
     (
-        "workflow/commands.rs",
+        "workflow/commands/check.rs",
+        &["workflows check", "workflows get", "workflows status"],
+    ),
+    (
+        "workflow/commands/violations.rs",
         &["workflows check", "workflows get", "workflows status"],
     ),
     ("workflow/retire.rs", &["workflows retire"]),
@@ -1281,10 +1462,35 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "search",
         "remote",
         "workflow",
+        "workflow/commands",
+        "workflow/define",
+        "dispatch",
+        "inventory",
         "works",
+        "works/items",
+        "finding",
+        "subject",
+        "delegation",
         "items",
         "roadmap",
         "directives",
+        "evidence",
+        "evidence_attach",
+        "artifact_ingest",
+        "learn",
+        "gate",
+        "status",
+        "git_rev",
+        "context",
+        "brief_check",
+        "brief_approve",
+        "brief",
+        "brief_refs",
+        "migrate_058b",
+        "migrate_058b/build",
+        "migrate",
+        "migrate_names",
+        "skills",
     ]
     .iter()
     .flat_map(|dir| {
@@ -1369,7 +1575,9 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
                     continue;
                 }
                 file_has_codes = true;
-                if name == "evidence.rs" && matches!(function, "run_add_all" | "land_batch_inner") {
+                if name == "evidence/add_all.rs"
+                    && matches!(function, "run_add_all" | "land_batch_inner")
+                {
                     table
                         .get_mut("evidence add-all")
                         .expect("declared operation")

@@ -15,7 +15,7 @@ use serde::Deserialize as _;
 use serde_json::value::RawValue;
 use serde_json::Value;
 
-use crate::git_tier::{read_counted, read_validated, GitTier};
+use crate::git_tier::{read_counted, GitTier};
 use crate::tier::StoreError;
 
 const KIND: RecordKind = RecordKind::PreservationEvent;
@@ -32,15 +32,33 @@ impl GitTier {
     ) -> Result<Vec<EvidenceViolation>, StoreError> {
         let mut violations = Vec::new();
         for candidate in self.candidates(KIND)? {
-            match sound(read_counted(&candidate.absolute)?, &candidate.relative) {
-                Some(event) => each(Ok(event)),
-                None => match read_validated(KIND, &candidate)? {
-                    Ok(raw) => each(PreservationEvent::deserialize(&raw.0)),
-                    Err(violation) => violations.push(violation),
-                },
+            match self.preservation_event(&candidate.relative)? {
+                Ok(event) => each(event),
+                Err(violation) => violations.push(violation),
             }
         }
         Ok(violations)
+    }
+
+    /// The event of the file at `relative` below this tier, or why its body does not read as one; `Err` within when the file does
+    /// not read. The body is built only when the bytes do not prove it sound.
+    ///
+    /// # Errors
+    /// The file cannot be read.
+    pub fn preservation_event(
+        &self,
+        relative: &Path,
+    ) -> Result<Result<Result<PreservationEvent, serde_json::Error>, EvidenceViolation>, StoreError>
+    {
+        if let Some(event) = sound(read_counted(&self.root().join(relative))?, relative) {
+            return Ok(Ok(Ok(event)));
+        }
+        Ok(self
+            .each_of_files(KIND, &[relative], |read| {
+                read.map(|raw| PreservationEvent::deserialize(&raw.0))
+            })?
+            .pop()
+            .expect("the one file asked about"))
     }
 }
 

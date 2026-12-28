@@ -46,7 +46,7 @@ use canon_model::{
 use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
 use canon_store::git::GitCall;
-use canon_store::git_tier::SharedRead;
+use canon_store::git_tier::{GitTier, SharedRead};
 use canon_store::snapshot::Snapshot;
 use canon_store::store::Store;
 use canon_store::tier::{StoreError, TierQuery};
@@ -174,12 +174,25 @@ pub(crate) fn local_states(repo: &Path) -> Vec<ChangeState> {
     states_in(&Snapshot::new(&GateCtx::from_repo(repo).ledger_root))
 }
 
+/// [`local_states`] of `changes` alone: a file whose name says it is of another change is not opened.
+pub(crate) fn states_of(repo: &Path, changes: &[&str]) -> Vec<ChangeState> {
+    let kind = RecordKind::ChangeState;
+    let tier = GitTier::new(&GateCtx::from_repo(repo).ledger_root);
+    let read = tier
+        .record_names(kind)
+        .and_then(|names| names.read(|key| crate::round_cap::may_be_of(kind, key, changes)));
+    read.map_or_default(|read| parsed(&read))
+}
+
 /// [`local_states`] read from `records`, for a caller that may load a [`GateContext`] over them later
 /// ([`GateContext::load_over`]) without walking the kind again.
 pub(crate) fn states_in(records: &Snapshot) -> Vec<ChangeState> {
-    let Ok(read) = records.ledger(RecordKind::ChangeState) else {
-        return Vec::new();
-    };
+    records
+        .ledger(RecordKind::ChangeState)
+        .map_or_default(parsed)
+}
+
+fn parsed(read: &SharedRead) -> Vec<ChangeState> {
     read.records
         .iter()
         .filter_map(|raw| ChangeState::deserialize(&raw.0).ok())

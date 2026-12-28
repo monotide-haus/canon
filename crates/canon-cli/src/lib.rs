@@ -141,6 +141,7 @@ pub mod run;
 pub mod safety;
 pub mod scaffold;
 pub mod scaffold_comments;
+pub(crate) mod scenario_batch;
 pub mod scenario_state;
 pub mod schema;
 mod schema_codes;

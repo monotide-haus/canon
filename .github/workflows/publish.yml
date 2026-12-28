@@ -704,7 +704,7 @@ jobs:
               echo "It holds canon $CANON_VERSION. The binaries, for clients on Linux:"
               (cd image/bin && sha256sum */canon | sed 's/^/    /')
               echo
-              echo "Pin it in deploy/compose (\`image:\`) or the chart (\`image.digest: $DIGEST\`): docs/remote/install.md."
+              echo "Pin it in deploy/compose (\`image:\`) or the chart (\`image.digest: $DIGEST\`): docs/remote/010-install.md."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 

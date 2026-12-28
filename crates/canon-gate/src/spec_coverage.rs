@@ -442,11 +442,14 @@ pub fn latest_by_scenario(
 /// present section, including an invalid one (already a violation), is
 /// never "off". Advisory only: it never adds a violation, so the exit
 /// code is unchanged.
-pub fn coverage_off_scenarios(ctx: &GateContext) -> Option<usize> {
+pub fn coverage_off_scenarios(ctx: &GateContext, judged: impl Fn(&str) -> bool) -> Option<usize> {
     if ctx.policy.spec_coverage.is_some() {
         return None;
     }
-    let count = ctx.scenario_fold().latest.len();
+    let latest = ctx.scenario_fold().latest.iter();
+    let count = latest
+        .filter(|&&i| judged(ctx.scenarios[i].scenario_id.as_str()))
+        .count();
     (count > 0).then_some(count)
 }
 

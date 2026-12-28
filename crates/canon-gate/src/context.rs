@@ -198,7 +198,7 @@ impl GateContext {
     /// per-record malformed content is never an `Err` here, it lands
     /// in `violations` (module doc). `now` is REQUIRED, never
     /// defaulted to the live clock (s21 `deterministic-gate-clock`):
-    /// the CLI dispatch boundary (`canon-cli/src/gate.rs`) is the ONE
+    /// the CLI dispatch boundary (`canon-cli/src/gate/check.rs`) is the ONE
     /// place `Utc::now()` is ever called for a gate run, exactly once,
     /// and threads the result in here.
     ///
@@ -228,7 +228,7 @@ impl GateContext {
         registry: &SchemaRegistry,
         now: DateTime<Utc>,
     ) -> Result<Self, GateContextError> {
-        Self::read(ctx, records, registry, now, false)
+        Self::read(ctx, records, registry, now, Judged::No)
     }
 
     /// [`Self::load`] with the migration records (`preservation_event`), the events of works (`work_event`) and the lines about
@@ -244,7 +244,20 @@ impl GateContext {
         now: DateTime<Utc>,
     ) -> Result<Self, GateContextError> {
         let records = Snapshot::new(&ctx.ledger_root);
-        Self::read(ctx, records, registry, now, true)
+        Self::read(ctx, records, registry, now, Judged::Every)
+    }
+
+    /// [`Self::load_to_judge`] for a check of some changes: `records` is a snapshot of `ctx.ledger_root` that holds of each kind
+    /// the records those turn on and every file that does not read, and `promoted` is what
+    /// [`GateContext::promoted_operations`] would be read to.
+    pub fn load_to_judge_over(
+        ctx: GateCtx,
+        records: Snapshot,
+        promoted: BTreeSet<String>,
+        registry: &SchemaRegistry,
+        now: DateTime<Utc>,
+    ) -> Result<Self, GateContextError> {
+        Self::read(ctx, records, registry, now, Judged::Over(promoted))
     }
 
     fn read(
@@ -252,7 +265,7 @@ impl GateContext {
         records: Snapshot,
         registry: &SchemaRegistry,
         now: DateTime<Utc>,
-        judged: bool,
+        judged: Judged,
     ) -> Result<Self, GateContextError> {
         let policy = PolicyResolution::resolve(&ctx.repo, registry);
 
@@ -282,10 +295,16 @@ impl GateContext {
             read_corpus_kind(&records, RecordKind::ScenarioState, &mut corpus_violations)?;
         let strategy_items: Vec<canon_model::StrategyItem> =
             read_corpus_kind(&records, RecordKind::StrategyItem, &mut corpus_violations)?;
-        let promoted_operations = if judged {
-            read_promoted_operations(&records, &mut corpus_violations)?
-        } else {
-            BTreeSet::new()
+        let judges = !matches!(judged, Judged::No);
+        let promoted_operations = match judged {
+            Judged::No => BTreeSet::new(),
+            Judged::Every => read_promoted_operations(&records, &mut corpus_violations)?,
+            Judged::Over(promoted) => {
+                let kind = RecordKind::PreservationEvent;
+                let unreadable = records.ledger_unreadable(kind)?;
+                corpus_violations.extend(unreadable.iter().map(|v| (kind, v.clone())));
+                promoted
+            }
         };
         let set_aside = crate::set_aside::SetAside::from_states(&change_states);
 
@@ -320,7 +339,7 @@ impl GateContext {
         .into_iter()
         .filter_map(|kind| records.ledger(kind).ok())
         .map(|read| read.violations.as_slice());
-        let beside = if judged {
+        let beside = if judges {
             vec![
                 records.ledger_unreadable(RecordKind::WorkEvent)?,
                 records.ledger_unreadable(RecordKind::ItemEvent)?,
@@ -365,7 +384,7 @@ impl GateContext {
             corpus_violations,
             review_record_violations,
             code_tree: None,
-            derived: Derived::over(records, judged),
+            derived: Derived::over(records, judges),
             now,
         })
     }
@@ -380,6 +399,16 @@ impl GateContext {
             .iter()
             .any(|s| &s.project_id == project && &s.scenario_id == scenario)
     }
+}
+
+/// What [`GateContext::read`] reads beside the corpus.
+enum Judged {
+    /// [`GateContext::load`]: nothing.
+    No,
+    /// [`GateContext::load_to_judge`]
+    Every,
+    /// [`GateContext::load_to_judge_over`], with the promoted operations.
+    Over(BTreeSet<String>),
 }
 
 /// Read one spec-corpus kind off the ledger side of `records`, deserializing each row into

@@ -33,7 +33,7 @@
 //! [`Serialize`] (only; no [`serde::Deserialize`] — a snapshot is a
 //! RESOLUTION OUTPUT, never authored input) is derived here for exactly
 //! one reason: S10 part2 wires `canon context`'s `AuthoringSurface`
-//! (`crates/canon-cli/src/context.rs`) to embed the SAME
+//! (`crates/canon-cli/src/context/resolve.rs`) to embed the SAME
 //! [`crate::resolve_snapshot::resolve_snapshot`] value the checker
 //! resolves — design.md D3's "no consumer computes its own partial
 //! vocabulary view" — literally, byte-for-byte, rather than canon-cli

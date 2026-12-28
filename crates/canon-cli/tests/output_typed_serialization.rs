@@ -19,7 +19,7 @@ use serde_json::Value;
 
 /// Statements that print serialized JSON outside `json_out`, as (file, needle in the statement, why).
 const PRINTS: &[(&str, &str, &str)] = &[
-    ("learn.rs", "rollback record serializes", "human mode of `strategy rollback` prints the verbatim ledger record; `--json` goes through `json_out`"),
+    ("learn/rollback.rs", "rollback record serializes", "human mode of `strategy rollback` prints the verbatim ledger record; `--json` goes through `json_out`"),
 ];
 
 /// Crates that are programs of their own and print no canon document, as (crate, why).

@@ -75,7 +75,7 @@ pub struct Trajectory {
     /// s39/s40/s41 spent three changes removing.
     ///
     /// Deliberately OUTSIDE the trajectory identity this crate's
-    /// callers digest. `crates/canon-cli/src/artifact_ingest.rs`'s
+    /// callers digest. `crates/canon-cli/src/artifact_ingest/identity.rs`'s
     /// `trajectory_content_digest` folds what a trajectory SAYS (its
     /// `regime_key`, ordered [`VerdictRow`]s and rendered
     /// `task`/`context`) — the bytes a distilled strategy is built

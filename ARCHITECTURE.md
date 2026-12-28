@@ -102,7 +102,7 @@ are code contracts, not merely labels:
   `canon-store`, `canon-gate` or `canon-cli`.
 - [`canon-cli`](crates/canon-cli/src/main.rs) is composition and user-facing
   command wiring. Provider-specific skill materialization lives in
-  `crates/canon-cli/src/skills.rs`; it does not change the canonical source.
+  `crates/canon-cli/src/skills/`; it does not change the canonical source.
 
 The provider-neutral adapter boundary lives in
 [`crates/canon-cli/src/adapter.rs`](crates/canon-cli/src/adapter.rs). It
@@ -146,7 +146,7 @@ intent declarations; they are not an implicit scheduler. Imported plans remain
 plan state until a canonical lifecycle adopts them. A brief under
 `.canon/changes/` stands for such a plan only when its `Source:` line is the
 plan's path; with any other line it is a change of canon's own. Evidence:
-[`canon-model/src/records.rs`](crates/canon-model/src/records.rs),
+[`canon-model/src/records/change.rs`](crates/canon-model/src/records/change.rs),
 [`.canon/specs/`](.canon/specs), and the `subject`/plan commands in `canon-cli`.
 
 **Invariant:** a new execution or completion MUST name the work it serves, or
@@ -160,7 +160,7 @@ lineage captures provider/model plus `SkillSnapshot`, `ContextSnapshot`, and
 `PolicySnapshot`; `injected_guidance` records the exact strategy references
 provided at dispatch. Missing optional lineage is preserved as missing data, not guessed
 from a provider projection. Evidence:
-[`Run` and `RunLineage`](crates/canon-model/src/records.rs) and
+[`Run` and `RunLineage`](crates/canon-model/src/records/run.rs) and
 [`canon-ingest`](crates/canon-ingest/src/lib.rs).
 
 **Invariant:** replay and evaluation MUST use the recorded run inputs and
@@ -176,7 +176,7 @@ checks coverage, ledger state, staleness, trust, and fabrication markers;
 malformed evidence is no evidence. A green test command alone is not a
 canonical completion claim.
 
-Evidence: [`EvidenceRecord`](crates/canon-model/src/records.rs) and the
+Evidence: [`EvidenceRecord`](crates/canon-model/src/records/evidence.rs) and the
 [`canon-gate` trust spine](crates/canon-gate/src/lib.rs).
 
 **Invariant:** a completion MUST be backed by the evidence set required by its
@@ -192,7 +192,7 @@ not a claim that an external identity system has verified a person. Production
 or sensitive-data deployments still require the deployment's own identity and
 capability controls; a prompt prohibition is not a sandbox.
 
-Evidence: [`EvidenceApproval` and `EvidenceRecord`](crates/canon-model/src/records.rs),
+Evidence: [`EvidenceApproval` and `EvidenceRecord`](crates/canon-model/src/records/evidence.rs),
 [`canon-gate/src/risk.rs`](crates/canon-gate/src/risk.rs), and the repository
 policy sources.
 

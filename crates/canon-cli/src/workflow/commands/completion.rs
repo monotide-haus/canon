@@ -1,0 +1,430 @@
+//! The gate's step completion of a change, and what shipping it still requires.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use canon_model::files::workflow::EvidenceSpec;
+use canon_model::{ChangeId, WorkflowEvent};
+
+use super::define::Step;
+use super::gate::released_versions;
+use super::progress::StepStatus;
+use super::record::{Context, Workflows};
+use super::status::change_tags;
+use super::tags::{brief_touched_paths, brief_workflow_tag, followed_workflows};
+use super::violations::{
+    definition_and_lock_violations, event_violations, let_through, NOT_SKIPPABLE,
+};
+use super::waivers::{counted, reason_words, released_by_waiver, valid_waived_triggers};
+
+/// Completion checks for one active `change`: when `require_unconditional` is true (a `verifying → shipped` move),
+/// `workflows.required: true` enforces scale judgement and at least one completed workflow even when the change has
+/// zero workflow events or tags; when false (retrospective `canon gate check` / `canon status` on already-shipped
+/// subjects), historical changes that carry no workflow event, tag or brief frontmatter stay valid while every change
+/// that entered a workflow must have every selected step settled.
+pub(crate) fn change_completion_violations(
+    repo: &Path,
+    ctx: &Context<'_>,
+    change: &ChangeId,
+    prefix: &str,
+    require_unconditional: bool,
+    extra_forced_all: &BTreeSet<String>,
+) -> Vec<canon_gate::Violation> {
+    if !ctx.defs.configured {
+        return Vec::new();
+    }
+    let events = ctx.change_events(change);
+    let tags = change_tags(ctx, change);
+    let brief_wf = brief_workflow_tag(repo, change);
+    let mut out = Vec::new();
+    let mut forced_all: BTreeSet<String> = extra_forced_all.clone();
+    // Why a workflow is still asked although nothing a reader sees asks for it any more, by workflow.
+    let mut notes: BTreeMap<String, String> = BTreeMap::new();
+    let waived = valid_waived_triggers(&ctx.defs, &events);
+    if !ctx.defs.config.triggers.is_empty() {
+        let (touched, released) = brief_touched_paths(repo, ctx, change).unwrap_or_else(|error| {
+            out.push(canon_gate::Violation::new(
+                canon_gate::FailureClass::MalformedEvidence,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}the `touches` of change `{}`'s brief cannot be read: {}",
+                    change.as_str(),
+                    error.message()
+                ),
+            ));
+            (Vec::new(), Vec::new())
+        });
+        if !touched.is_empty() {
+            for (trigger, hits) in
+                super::define::matching_triggers(&ctx.defs.config.triggers, &touched)
+            {
+                if waived.contains(&trigger.id) {
+                    continue;
+                }
+                let only_released = hits.iter().all(|hit| released.contains(hit));
+                for wf in &trigger.require_workflows {
+                    forced_all.insert(wf.0.clone());
+                    if only_released {
+                        notes.entry(wf.0.clone()).or_insert_with(|| {
+                            format!(
+                                "; trigger `{}` still requires it for `{}`, which the brief's approval or approving review read and `touches` no longer lists: only a new approval accepts a changed list",
+                                trigger.id,
+                                hits.join("`, `")
+                            )
+                        });
+                    }
+                }
+            }
+        }
+    }
+    let has_activity = counted(&events).next().is_some()
+        || !tags.is_empty()
+        || brief_wf.is_some()
+        || !forced_all.is_empty();
+    if !require_unconditional && !has_activity {
+        return out;
+    }
+    let judge = super::progress::latest_judge(&events, None);
+    let missing_scale =
+        ctx.defs.config.required && ctx.defs.config.scale.is_some() && judge.is_none();
+    if missing_scale {
+        let command = format!(
+            "canon workflows judge {} --level <id> --answer <criterion>=<value>",
+            change.as_str()
+        );
+        out.push(
+            canon_gate::Violation::new(
+                canon_gate::FailureClass::UncoveredCell,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}change `{}` has no scale judgement (WORKFLOW_SCALE_REQUIRED) — run `{command}`",
+                    change.as_str()
+                ),
+            )
+            .with_command(command)
+            .process(),
+        );
+    }
+    let level = match ctx.level(change) {
+        Ok(level) => level,
+        Err(error) => {
+            out.push(canon_gate::Violation::new(
+                canon_gate::FailureClass::MalformedEvidence,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}scale judgement for change `{}` cannot be resolved: {}",
+                    change.as_str(),
+                    error.message()
+                ),
+            ));
+            None
+        }
+    };
+    let released = released_by_waiver(
+        &ctx.defs,
+        &waived,
+        level.as_ref(),
+        brief_wf.as_deref(),
+        &forced_all,
+    );
+    let followed = followed_workflows(ctx, change, &events, level.as_ref(), &forced_all, brief_wf);
+    for (workflow, trigger) in released {
+        notes.entry(workflow.to_string()).or_insert_with(|| {
+            format!("; trigger `{trigger}` is waived for this change, and `{workflow}` stays asked because the change has records of it: a waiver discards no record")
+        });
+    }
+    if ctx.defs.config.required && followed.is_empty() && !missing_scale {
+        let command = format!(
+            "canon workflows done {} --workflow <id>@<version> --step <step-id>",
+            change.as_str()
+        );
+        out.push(
+            canon_gate::Violation::new(
+                canon_gate::FailureClass::UncoveredCell,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}change `{}` has no workflow progress while `workflows.required: true` (WORKFLOW_REQUIRED) — run `{command}`",
+                    change.as_str()
+                ),
+            )
+            .with_command(command)
+            .process(),
+        );
+    }
+    for workflow in &followed {
+        let Some(effective) = ctx.defs.effective.get(workflow) else {
+            out.push(canon_gate::Violation::new(
+                canon_gate::FailureClass::MalformedEvidence,
+                format!("workflow {workflow}"),
+                format!(
+                    "{prefix}change `{}` follows `{workflow}`, which has no valid effective definition",
+                    change.as_str()
+                ),
+            ));
+            continue;
+        };
+        let forced = forced_all.contains(workflow);
+        let progress = if forced {
+            let all_steps = super::progress::selected(effective, None);
+            super::progress::covered(
+                repo,
+                &ctx.defs,
+                effective,
+                &events,
+                level.as_ref(),
+                &all_steps,
+            )
+        } else {
+            match ctx.progress(change, effective) {
+                Ok(progress) => progress,
+                Err(error) => {
+                    out.push(canon_gate::Violation::new(
+                        canon_gate::FailureClass::MalformedEvidence,
+                        format!("workflow {}:{workflow}", change.as_str()),
+                        format!(
+                            "{prefix}workflow progress for `{}` in `{workflow}` cannot be computed: {}",
+                            change.as_str(),
+                            error.message()
+                        ),
+                    ));
+                    continue;
+                }
+            }
+        };
+        for step in progress.steps {
+            if forced && step.status == StepStatus::Skipped {
+                if let Some(def_step) = effective.step(&step.step) {
+                    if !def_step.skippable {
+                        let violation = canon_gate::Violation::new(
+                            canon_gate::FailureClass::MalformedEvidence,
+                            format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
+                            format!(
+                                "{prefix}change `{}` skipped non-skippable step `{}` in triggered workflow `{workflow}` (WORKFLOW_STEP_NOT_SKIPPABLE)",
+                                change.as_str(),
+                                step.step
+                            ),
+                        );
+                        let passed = events.iter().any(|e| {
+                            let_through(e, NOT_SKIPPABLE)
+                                && step.event.as_deref() == Some(&*e.event_id.to_string())
+                        });
+                        out.push(if passed {
+                            violation.process()
+                        } else {
+                            violation
+                        });
+                        continue;
+                    }
+                }
+            }
+            if step.status.satisfies() {
+                continue;
+            }
+            let or_cover = if super::progress::touched(&events, workflow, &step.step) {
+                None
+            } else {
+                super::progress::could_cover(
+                    &ctx.defs,
+                    effective,
+                    &step.step,
+                    followed.iter().map(String::as_str),
+                )
+            }
+            .map_or_default(|c| format!("; or record it under {c}"));
+            let of_step = |verb: &str| {
+                format!(
+                    "canon workflows {verb} {} --workflow {workflow} --step {}",
+                    change.as_str(),
+                    step.step
+                )
+            };
+            // The refusal names the step; the next step of `canon status` also names what the definition asks of whoever takes it.
+            let asked = |verb: &str, roles: &[String], evidence: Option<&EvidenceSpec>| {
+                let mut command = of_step(verb);
+                if verb == "verify" {
+                    command.push_str(" --result <pass|fail>");
+                }
+                if let Some(evidence) = evidence.filter(|evidence| evidence.required) {
+                    command.push_str(&format!(" --evidence <{}>", evidence.kind.as_str()));
+                }
+                match roles {
+                    [] => {}
+                    [role] => command.push_str(&format!(" --workflow-role {role}")),
+                    roles => command.push_str(&format!(" --workflow-role <{}>", roles.join("|"))),
+                }
+                command + " --actor <unit> --session <session>"
+            };
+            let defined = effective.step(&step.step);
+            // A workflow names roles of its own; one that is canon's too says whose step it is.
+            let canons = |roles: &[String]| {
+                roles
+                    .iter()
+                    .find(|role| crate::role::Role::parse(role).is_some())
+                    .cloned()
+            };
+            let (detail, command, role) = match step.status {
+                StepStatus::AwaitingVerification => {
+                    let pending_note = if step.pending_roles.is_empty() {
+                        String::new()
+                    } else {
+                        format!("; pending roles: {}", step.pending_roles.join(", "))
+                    };
+                    let listed = defined.map_or_else(Vec::new, Step::verify_roles);
+                    let roles = if step.pending_roles.is_empty() {
+                        &listed
+                    } else {
+                        &step.pending_roles
+                    };
+                    let evidence = defined
+                        .and_then(|step| step.verify.as_ref())
+                        .and_then(|verify| verify.evidence.as_ref());
+                    (
+                        format!(
+                            "{prefix}change `{}` has unverified workflow step `{}` in `{workflow}` (awaiting verification{pending_note}) — verify it from another session with `{} --result pass`{or_cover}",
+                            change.as_str(),
+                            step.step,
+                            of_step("verify")
+                        ),
+                        asked("verify", roles, evidence),
+                        canons(roles),
+                    )
+                }
+                status => {
+                    let roles = defined.map_or(&[][..], |step| step.role.as_slice());
+                    let (state, verb) = if status == StepStatus::Reopened {
+                        ("reopened", "settle it again")
+                    } else {
+                        ("incomplete", "complete it")
+                    };
+                    (
+                        format!(
+                            "{prefix}change `{}` has {state} workflow step `{}` in `{workflow}` ({}) — {verb} with `{}`{or_cover}",
+                            change.as_str(),
+                            step.step,
+                            status.as_str(),
+                            of_step("done")
+                        ),
+                        asked("done", roles, defined.map(|step| &step.evidence)),
+                        canons(roles),
+                    )
+                }
+            };
+            out.push(
+                canon_gate::Violation::new(
+                    canon_gate::FailureClass::UncoveredCell,
+                    format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
+                    format!("{detail}{}", notes.get(workflow).map_or("", String::as_str)),
+                )
+                .with_step(command, role)
+                .process(),
+            );
+        }
+    }
+    out
+}
+
+/// Workflow guard for `verifying → shipped` (`require_unconditional = true`, unwaivable) and for `canon status`
+/// red flags on already-shipped subjects (`require_unconditional = false`).
+pub fn ship_violations(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    workflows: &Workflows<'_>,
+    judged: &[ChangeId],
+    prefix: &str,
+    require_unconditional: bool,
+) -> Vec<canon_gate::Violation> {
+    let config = match workflows.config() {
+        Ok(config) => config,
+        Err(error) => {
+            return vec![canon_gate::Violation::new(
+                canon_gate::FailureClass::MalformedEvidence,
+                "workflows",
+                format!(
+                    "{prefix}the workflow configuration cannot be read: {}",
+                    error.message()
+                ),
+            )]
+        }
+    };
+    if config.root.is_none() {
+        return Vec::new();
+    }
+    let wf_ctx = match workflows.context() {
+        Ok(ctx) => ctx,
+        Err(error) => {
+            return vec![canon_gate::Violation::new(
+                canon_gate::FailureClass::MalformedEvidence,
+                "workflows",
+                format!(
+                    "{prefix}the workflow definitions or events cannot be read: {}",
+                    error.message()
+                ),
+            )]
+        }
+    };
+    let mut out =
+        definition_and_lock_violations(&wf_ctx.defs, &BTreeSet::new(), &BTreeSet::new(), prefix);
+    let judged_events: Vec<WorkflowEvent> = wf_ctx
+        .events
+        .iter()
+        .filter(|e| judged.contains(&e.change_id) && !gate_ctx.set_aside.is_closed(&e.change_id))
+        .cloned()
+        .collect();
+    let released = released_versions(wf_ctx, &BTreeMap::new());
+    out.extend(event_violations(
+        repo,
+        &wf_ctx.defs,
+        &judged_events,
+        prefix,
+        &released,
+    ));
+    out.extend(super::roles::violations(
+        wf_ctx,
+        |change| judged.contains(change) && !gate_ctx.set_aside.is_closed(change),
+        prefix,
+        &released,
+    ));
+    let empty_forced = BTreeSet::new();
+    for change in judged {
+        if gate_ctx.set_aside.is_closed(change) {
+            continue;
+        }
+        out.extend(change_completion_violations(
+            repo,
+            wf_ctx,
+            change,
+            prefix,
+            require_unconditional,
+            &empty_forced,
+        ));
+    }
+    out
+}
+
+/// A requirement of a pull request that a waiver is among the answers to (0.62.3): a waiver speaks for the other changes
+/// of the pull request, so a check that passes on it says whose it is.
+#[derive(Debug, Clone)]
+pub struct WaivedRequirement {
+    pub trigger: String,
+    pub change: ChangeId,
+    pub role: String,
+    /// The `waive_reasons` entry the waiver stands on, when it names one.
+    pub reason: Option<String>,
+    /// The trigger declares `waive_reasons`.
+    pub asks_reason: bool,
+    pub rationale: String,
+}
+
+impl WaivedRequirement {
+    /// What `canon gate check --diff` says of it.
+    pub fn line(&self) -> String {
+        format!(
+            "  {}: waived on `{}` by {}{} — {}\n",
+            self.trigger,
+            self.change.as_str(),
+            self.role,
+            reason_words(self.reason.as_deref(), self.asks_reason),
+            self.rationale
+        )
+    }
+}

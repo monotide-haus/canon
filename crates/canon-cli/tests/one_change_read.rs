@@ -763,6 +763,23 @@ fn a_check_reads_the_policy_once_for_every_stale_scenario() {
     assert_eq!(reads(6), reads(2));
 }
 
+/// How many files of `folder` the check of pull request 7 opens: the first, which builds the index and keeps no record it read
+/// for that, and one after it.
+fn opened_by_checks(repo: &Path, folder: &Path) -> [usize; 2] {
+    let check = ["gate", "check", "--pull-request", "7"];
+    let count = || {
+        let before = reads_under(folder).files;
+        here(repo, &check);
+        reads_under(folder).files - before
+    };
+    settle(repo);
+    let first = count();
+    // stamped anew, so that this process remembers none of them, and indexed by another
+    settle(repo);
+    canon(repo, &check);
+    [first, count()]
+}
+
 /// The check of a pull request reads each record of a change it does not judge once: finding which parts of the linked
 /// changes do not read opens none of them.
 #[test]
@@ -781,18 +798,7 @@ fn a_check_of_a_pull_request_opens_another_changes_record_once() {
     );
     let others = r.join(format!(".canon/ledger/kind=finding/change={PAY}"));
     let held = records::files_below(&others).len();
-    let before = reads_under(&others).files;
-    let line = [
-        "canon",
-        "gate",
-        "check",
-        "--pull-request",
-        "7",
-        "--repo",
-        r.to_str().unwrap(),
-    ];
-    let _exit = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
-    assert_eq!(reads_under(&others).files - before, held);
+    assert_eq!(opened_by_checks(r, &others), [2 * held, held]);
 }
 
 /// The check of a pull request loads the ledger once: what of the linked change does not read is asked of that load.
@@ -810,12 +816,9 @@ fn a_check_of_a_pull_request_opens_the_linked_changes_record_once() {
             "https://github.com/acme/shop/pull/7",
         ],
     );
-    settle(r);
     let own = r.join(format!(".canon/ledger/kind=finding/change={SAVE}"));
     let held = records::files_below(&own).len();
-    let before = reads_under(&own).files;
-    here(r, &["gate", "check", "--pull-request", "7"]);
-    assert_eq!(reads_under(&own).files - before, held);
+    assert_eq!(opened_by_checks(r, &own), [2 * held, held]);
 }
 
 /// A file only a judgement reads that cannot be listed stops the check as it did before the one load: after a diff that
@@ -2000,8 +2003,8 @@ fn an_index_another_canon_wrote_is_built_again_silently_and_a_read_only_checkout
     let index = r.join(".canon/index/records.json");
     let older = || {
         let held = std::fs::read_to_string(&index).unwrap();
-        assert!(held.contains(" records 9\""), "this canon's index");
-        std::fs::write(&index, held.replacen(" records 9\"", " records 8\"", 1)).unwrap();
+        assert!(held.contains(" records 11\""), "this canon's index");
+        std::fs::write(&index, held.replacen(" records 11\"", " records 9\"", 1)).unwrap();
     };
     for _ in 0..2 {
         older();

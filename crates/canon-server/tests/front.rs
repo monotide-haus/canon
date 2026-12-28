@@ -2198,7 +2198,7 @@ fn server_front_10_no_agent_call_records_a_person_s_own_answer() {
     let retire = json!({
         "changes": [SECOND], "workflow": "smoke@1.0.0", "successor": "smoke@2.0.0", "rationale": "moved",
     });
-    let settle = json!({"change": ["gone-page"], "reason": "gone"});
+    let settle = json!({"missingChange": ["gone-page"], "reason": "gone"});
     let accept = json!({
         "scenarios": [scenario], "reason": "a gap", "tracking": "issue:1", "actor": "lead",
     });

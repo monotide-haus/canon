@@ -3819,7 +3819,7 @@ fn held_three_ways(r: &Path, change: &str) {
     assert!(made.status.success(), "{}", text(&made));
 }
 
-/// Everything that can hold up a delegated approval at once: each is told in the order `delegation.rs` states, and the next one
+/// Everything that can hold up a delegated approval at once: each is told in the order `delegation/` states, and the next one
 /// once it is mended. A person's approval of a brief held in all these ways goes through and leaves the policy as it is.
 #[test]
 fn the_refusals_of_a_delegated_approval_come_in_one_order_and_none_is_a_persons() {

@@ -287,7 +287,7 @@ yet):
 - `review_gate`, `freshness` and `acceptance` filter all reviews, evidence
   and divergences once per scenario.
 - `reverify::chore_gaps` recomputes `git_rev::code_tree` (temp index,
-  `git add -A`, `write-tree`) per subject, although `gate.rs` already holds
+  `git add -A`, `write-tree`) per subject, although `gate/check.rs` already holds
   it.
 - Evidence batch landing promotes each record separately, each one
   re-reading the whole evidence history.

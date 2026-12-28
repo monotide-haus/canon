@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_reads" tests="1" failures="0" errors="0"><testcase name="gate_pull_request_03_a_scenario_index_behind_the_feature_files_opens_no_more" classname="canon-cli::pull_request_reads" /></testsuite></testsuites>
