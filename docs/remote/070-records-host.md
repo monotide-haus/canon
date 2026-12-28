@@ -1,6 +1,6 @@
 # Keep the records on a git host
 
-By default the server's volume has the only copy of the records, and an hourly backup. With this setting the records of the repositories you name live on a git host. A write is answered only after the host has it, so a lost volume loses no answered write. This helps only when the host's storage is not the server's.
+By default the server's volume has the only copy of the records, and an hourly backup. With this setting the records of the repositories you name live on a git host. A write to the records is answered only after the host has it, so a lost volume loses none of them. Who holds a work by a claim, and the drafts saved in it, are no records: they are in `works.db` alone and come back from the [hourly backup](060-backup.md). This helps only when the host's storage is not the server's.
 
 ## Set it up
 

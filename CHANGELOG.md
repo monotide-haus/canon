@@ -29,7 +29,7 @@ The two options of `canon findings settle` that name what is missing have names 
 
 ### Changed
 
-- `canon gate check --pull-request` opens the records its changes turn on, in the ledger and in the archive. In canon's own repository its peak memory is 131 to 152 MB instead of 438 MB, also on a first call that has no index yet, and with `--release` 161 to 217 MB instead of 850 MB. Verdicts, violations, reasons and exit codes stay as they are, but for the archived records above. A broken archived record of another change that the range does not touch shows in `canon gate check` alone (#374).
+- `canon gate check --pull-request` opens the records its changes turn on, in the ledger and in the archive. In canon's own repository its peak memory is 145 to 156 MB instead of 438 MB, also on a first call that has no index yet, and with `--release` 191 to 219 MB instead of 850 MB. Verdicts, violations, reasons and exit codes stay as they are, but for the archived records above. A broken archived record of another change that the range does not touch shows in `canon gate check` alone (#374).
 - `canon scenarios retire` and `canon scenarios supersede` check every element of a batch before they write. The required case is asked of what the batch leaves on a surface, so the order of the elements no longer matters, and when one is refused none is written. In a repository whose records are on a server the elements are still sent one by one, and a batch that mixes folders and servers is refused before anything is written (#468, #473).
 
 ### Fixed
