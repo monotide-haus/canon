@@ -332,14 +332,18 @@ fn authoring_init_105_the_block_init_writes_is_as_markdown_formatters_leave_it()
 
 /// What a checkout keeps under `.canon/` after its records went to a server, one of each: git ignored it when the pointer
 /// deleted the rest.
-const LEFTOVERS: [(&str, &str); 5] = [
-    (".canon/ledger/kind=change/add-login_0123abcd.json", "{}"), // named by canon 0.29
-    (".canon/changes/add-login/approval-relay.json", "{}"),      // before format 0.58
+const LEFTOVERS: [(&str, &str); 6] = [
+    (
+        ".canon/ledger/kind=change/add-login__0123456789ab.json",
+        "{}",
+    ), // named by canon 0.29
+    (".canon/changes/add-login/approval-relay.json", "{}"), // before format 0.58
     (
         ".canon/ledger/kind=evidence/root_a.b.01_a068eeaa.json",
         "{}",
     ), // one file for each record, before 0.63.1
     (".canon/hot.db", "a progress database of canon 0.50"),
+    (".canon/progress.db", "what is left of a progress database"),
     (".canon/format", "9999.0"),
 ];
 

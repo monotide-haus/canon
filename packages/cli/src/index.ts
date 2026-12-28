@@ -151,12 +151,12 @@ if (platformBareName) {
 // The folder of an install that `bunx` or `npx` made and will use again, `null` for any other install:
 //   <cache>/.bunx-<uid>/@monotide/canon@<tag>/node_modules/@monotide/canon (Bun 1.5), <tmp>/bunx-<uid>-@monotide/canon@<tag>/...
 //   before it, and <cache>/_npx/<hash>/node_modules/@monotide/canon.
+// Only a folder of exactly one of these forms is named: the message tells people to remove it.
 function runnerInstall(dir: string): string | null {
-  const parts = dir.split(/([\\/])/);
-  const modules = parts.lastIndexOf("node_modules");
-  const root = modules < 2 ? [] : parts.slice(0, modules - 1);
-  const runner = root.some((part) => part === "_npx" || /^\.?bunx-\d+/.test(part));
-  return runner ? root.join("") : null;
+  const root = dir.replace(/[\\/]node_modules[\\/]@monotide[\\/]canon$/, "");
+  const runner =
+    /[\\/](?:_npx[\\/][0-9a-f]+|(?:\.bunx-\d+[\\/]|bunx-\d+-)@monotide[\\/]canon(?:@[^\\/]*)?)$/;
+  return root !== dir && runner.test(root) ? root : null;
 }
 
 function tryRealpath(p: string): string {

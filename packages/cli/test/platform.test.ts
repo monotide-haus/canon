@@ -104,8 +104,14 @@ describe.skipIf(process.platform === "win32")("launcher platform packages", () =
     );
   });
 
-  test("atip.release050.25 in any other install it names no folder to remove", () => {
-    const run = runAs("linux", "x64", [], {}, "app/node_modules/@monotide/canon");
+  test.each([
+    "app",
+    // a folder of the user's own that is only named like a runner's
+    "bunx-1-repro",
+    "_npx/my-app",
+    "_npx/0a1b2c3d4e5f6071/node_modules/wrapper",
+  ])("atip.release050.25 in an install in %s it names no folder to remove", (folder) => {
+    const run = runAs("linux", "x64", [], {}, `${folder}/node_modules/@monotide/canon`);
     expect(run.exitCode).toBe(1);
     expect(run.stderr).toContain(
       "\n  it was left out when canon was installed: install @monotide/canon again, with optional dependencies on\n",

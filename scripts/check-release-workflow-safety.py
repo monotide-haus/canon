@@ -1343,9 +1343,11 @@ def npm_wait_errors(text: str, workflow: str) -> list[str]:
     launcher = published.pop("@monotide/canon", -1)
     if index > launcher or index < max(published.values(), default=-1):
         errors.append(f"{workflow}: `{WAIT_STEP}` must come after the platform packages and before the launcher")
-    script = _run_script(step)
+    script = "\n".join(_uncommented(_run_script(step)))
     if "scripts/wait-npm.py" not in script:
         errors.append(f"{workflow}: `{WAIT_STEP}` must run scripts/wait-npm.py")
+    if _step_condition(step) is not None or any("continue-on-error" in line for line in _uncommented(step)) or "||" in script:
+        errors.append(f"{workflow}: `{WAIT_STEP}` always runs and its failure stops the launcher: no `if:`, no `continue-on-error`, no `||`")
     named = set(re.findall(r"@monotide/[\w-]+", script))
     if named != set(published):
         errors.append(f"{workflow}: `{WAIT_STEP}` waits for {sorted(named)}, the job publishes {sorted(published)} before the launcher")

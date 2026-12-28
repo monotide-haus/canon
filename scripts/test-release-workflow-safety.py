@@ -1097,6 +1097,10 @@ class NpmWaitStepTests(unittest.TestCase):
         self.assertTrue(self.check(mutate(head, last, self.STEP + wait + last) + launcher + tail), "before a platform package")
         self.assertTrue(self.check(mutate(shipped, " @monotide/canon-core-win32-x64\n", "\n")), "a package is not waited for")
         self.assertTrue(self.check(mutate(shipped, "python3 scripts/wait-npm.py --version", "echo --version")))
+        self.assertTrue(self.check(mutate(shipped, "python3 scripts/wait-npm.py --version", "# python3 scripts/wait-npm.py --version")))
+        self.assertTrue(self.check(mutate(shipped, self.STEP, self.STEP + "        if: false\n")), "the wait is skipped")
+        self.assertTrue(self.check(mutate(shipped, self.STEP, self.STEP + "        continue-on-error: true\n")), "its failure passes")
+        self.assertTrue(self.check(mutate(shipped, "python3 scripts/wait-npm.py --version", "true || python3 scripts/wait-npm.py --version")))
 
 
 class PreflightTests(unittest.TestCase):

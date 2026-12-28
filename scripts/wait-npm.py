@@ -36,7 +36,7 @@ def not_visible(registry: str, package: str, version: str) -> str | None:
             return "the version is not listed"
         with _open(found["dist"]["tarball"], method="HEAD"):
             return None
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         return f"{type(error).__name__}: {error}"
 
 
