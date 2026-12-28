@@ -120,13 +120,13 @@ pub const fn releases(since: &str) -> (&'static str, &'static str) {
 }
 
 /// An option 0.71 renamed on `findings settle`.
-const fn missing_source(old: &'static str, new: &'static str) -> Row {
+const fn missing_source(old: &'static str, new: &'static str, note: &'static str) -> Row {
     Row {
         kind: Kind::Option,
         old,
         scope: &["findings settle"],
         new,
-        note: "",
+        note,
         rule: "an option name keeps one meaning (canon-0-71-missing-source-options)",
         since: V71,
         operand: false,
@@ -554,8 +554,16 @@ pub const ROWS: &[Row] = &[
         operand: false,
     },
     // ── 0.71: the options that name a source that is gone ──
-    missing_source("--change", "--missing-change"),
-    missing_source("--review", "--missing-review"),
+    missing_source(
+        "--change",
+        "--missing-change",
+        "it names a change whose record is gone",
+    ),
+    missing_source(
+        "--review",
+        "--missing-review",
+        "it names a review whose record is gone",
+    ),
     // ── 0.51: the progress database's name ──
     Row {
         kind: Kind::File,
