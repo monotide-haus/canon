@@ -992,7 +992,22 @@ fn change_replaced_04_a_server_records_it_and_judges_the_replaced_change_as_befo
         "{before}"
     );
     assert!(before["verdict"].is_string(), "{before}");
-    for member in ["verdict", "violations", "pullRequest"] {
+    for member in ["verdict", "violations"] {
         assert_eq!(after[member], before[member], "{member}: {after}");
     }
+    assert_eq!(
+        after["pullRequest"]["changes"], before["pullRequest"]["changes"],
+        "{after}"
+    );
+    // The replacement is one more write since the approval, as any link is.
+    let moved = |judged: &Value| -> Vec<String> {
+        judged["pullRequest"]["movedSinceApproval"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .map(|moved| moved["write"]["target"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(moved(&before), [PULL_57]);
+    assert_eq!(moved(&after), [PULL_57, "replacedBy:half-done"]);
 }

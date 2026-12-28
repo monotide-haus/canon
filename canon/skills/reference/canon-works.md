@@ -197,7 +197,7 @@ one, and none on a wait, whose time no file says.
 
 A row of an open work that nobody holds says `alreadyDone` when it is done already: since it was opened other works delivered
 each row it owes, where for `text` an item built since is enough, and for `code` and `tests` too when shipped scenarios built it;
-`tests` are also delivered with the `code` of a build or a fix (`answer: "yes"`, with `by`). Or canon cannot look at an item
+`tests` are also delivered with the `code` of a build or a fix of an item that counts as built (`answer: "yes"`, with `by`). Or canon cannot look at an item
 (`answer: "unknown"`, with `items`). `canon works list --already-done` picks the first kind, and `works get` says the same. canon
 closes nothing: open what `by` names, then withdraw the work, or claim it and do what is left.
 
