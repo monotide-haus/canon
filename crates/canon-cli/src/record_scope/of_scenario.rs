@@ -9,7 +9,9 @@ use canon_model::{ProjectId, RecordKind, ScenarioId};
 use canon_store::git_tier::GitTier;
 use canon_store::outline::ArchivedFacts;
 
-use super::{keys, sweep_archived_evidence, sweep_evidence, sweep_kind, Facts, Index, ARCHIVE};
+use super::{
+    keys, sweep_archived_evidence, sweep_evidence, sweep_kind, Bodies, Facts, Index, ARCHIVE,
+};
 use crate::cli_error::CliError;
 use crate::scenario_state::of_root;
 
@@ -51,7 +53,10 @@ fn read(repo: &Path, ledger: &Path, project: &str, scenario: &str) -> Option<Num
     let mut others = Vec::new();
     for (tier, side) in [(&tier, "ledger"), (&archive, ARCHIVE)] {
         for kind in [RecordKind::Review, RecordKind::Divergence] {
-            others.push((kind, sweep_kind(&mut index, tier, side, kind)?));
+            others.push((
+                kind,
+                sweep_kind(&mut index, tier, side, kind, Bodies::Kept)?,
+            ));
         }
     }
 

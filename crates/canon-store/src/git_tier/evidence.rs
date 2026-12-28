@@ -194,7 +194,10 @@ impl GitTier {
         each: &mut dyn FnMut(&Path, RawRecord),
     ) -> Result<Vec<EvidenceViolation>, StoreError> {
         let (files, mut violations) = self.evidence_listing()?;
-        violations.extend(evidence_files::each_archived(ledger, &files, wanted, each)?);
+        let whole = wanted.is_none();
+        violations.extend(evidence_files::each_archived(
+            ledger, &files, wanted, whole, each,
+        )?);
         Ok(violations)
     }
 

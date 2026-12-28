@@ -313,8 +313,9 @@ impl GitTier {
         let can_name = |line: &[u8]| may_name(line, named);
         let sound = archived.iter().all(|(_, facts)| facts.sound);
         let wanted = sound.then_some(&can_name as &Wanted<'_>);
+        // a file may have changed since its facts were taken
         unread.extend(evidence_files::each_archived(
-            None, &files, wanted, &mut take,
+            None, &files, wanted, true, &mut take,
         )?);
         Ok(unread)
     }
@@ -465,6 +466,7 @@ impl GitTier {
                 None,
                 &files,
                 Some(line),
+                false,
                 &mut |relative, raw| found.push((relative.to_path_buf(), Arc::new(raw))),
             )?);
         }

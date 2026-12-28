@@ -25,7 +25,7 @@ use canon_store::snapshot::Snapshot;
 use super::{
     archived_facts, flows, index_current, keys, ledger_facts, note_adoptions, read_picked,
     sweep_adoptions, sweep_archived_evidence, sweep_evidence, sweep_features, sweep_kind,
-    tagged_in, Adoption, Facts, Keys, Of, Picks, Start, KINDS,
+    tagged_in, Adoption, Bodies, Facts, Keys, Of, Picks, Start, KINDS,
 };
 use crate::record_index::{listing, Index, Swept, ARCHIVE, BESIDE};
 
@@ -110,7 +110,12 @@ impl Files {
         let features = sweep_features(repo, index)?;
         let ledger = KINDS
             .into_iter()
-            .map(|kind| Some((kind, sweep_kind(index, tier, "ledger", kind)?)))
+            .map(|kind| {
+                Some((
+                    kind,
+                    sweep_kind(index, tier, "ledger", kind, Bodies::Dropped)?,
+                ))
+            })
             .collect::<Option<_>>()?;
         let damage_alone = DAMAGE_ALONE
             .into_iter()
@@ -124,10 +129,27 @@ impl Files {
             evidence,
             refused,
             archived_evidence: sweep_archived_evidence(archive, index)?,
-            archived_reviews: sweep_kind(index, archive, ARCHIVE, RecordKind::Review)?,
-            archived_findings: sweep_kind(index, archive, ARCHIVE, RecordKind::Finding)?,
-            archived_subjects: sweep_adoptions(archive, index, RecordKind::Subject)?,
-            archived_changes: sweep_adoptions(archive, index, RecordKind::Change)?,
+            archived_reviews: sweep_kind(
+                index,
+                archive,
+                ARCHIVE,
+                RecordKind::Review,
+                Bodies::Dropped,
+            )?,
+            archived_findings: sweep_kind(
+                index,
+                archive,
+                ARCHIVE,
+                RecordKind::Finding,
+                Bodies::Dropped,
+            )?,
+            archived_subjects: sweep_adoptions(
+                archive,
+                index,
+                RecordKind::Subject,
+                Bodies::Dropped,
+            )?,
+            archived_changes: sweep_adoptions(archive, index, RecordKind::Change, Bodies::Dropped)?,
         };
         // every file of the two was swept: what is left stands for one that is gone
         for side in [ARCHIVE, BESIDE] {

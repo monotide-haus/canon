@@ -211,6 +211,37 @@ pub(crate) enum Facts {
     Feature(FeatureFacts),
 }
 
+/// What becomes of the bodies a sweep reads for the index.
+#[derive(Debug, Clone, Copy)]
+enum Bodies {
+    /// This process remembers them, and opens no file again that a later question is about.
+    Kept,
+    /// Each goes once its facts are taken: for a sweep of far more records than the caller then judges.
+    Dropped,
+}
+
+impl Bodies {
+    /// What `of` makes of each file of `kind` at `paths`; `None` when one cannot be read.
+    fn read<T: Send>(
+        self,
+        tier: &GitTier,
+        kind: RecordKind,
+        paths: &[&Path],
+        of: impl Fn(Result<&RawRecord, EvidenceViolation>) -> T + Sync,
+    ) -> Option<Vec<T>> {
+        match self {
+            Bodies::Kept => {
+                let read = tier.read_files(kind, paths).ok()?;
+                let facts = read
+                    .iter()
+                    .map(|read| of(read.as_deref().map_err(Clone::clone)));
+                Some(facts.collect())
+            }
+            Bodies::Dropped => tier.each_of_files(kind, paths, of).ok(),
+        }
+    }
+}
+
 /// What an archived subject or change record says of when a subject first had a change.
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Adoption {
@@ -756,7 +787,12 @@ impl Scope {
 
         let ledger_kinds: Vec<(RecordKind, Option<Vec<Swept>>)> = KINDS
             .into_iter()
-            .map(|kind| (kind, sweep_kind(&mut index, &tier, "ledger", kind)))
+            .map(|kind| {
+                (
+                    kind,
+                    sweep_kind(&mut index, &tier, "ledger", kind, Bodies::Kept),
+                )
+            })
             .collect();
         // swept whether or not records can be picked, so that the index holds it for the next call
         let mut evidence = sweep_evidence(&tier, &mut index);
@@ -969,7 +1005,7 @@ fn staged_reviews(
             .is_some_and(|id| named.contains(id))
     };
     if let Some(archive) = tier.archive_tier().filter(|_| !named.is_empty()) {
-        *swept = sweep_kind(index, &archive, ARCHIVE, RecordKind::Review)?;
+        *swept = sweep_kind(index, &archive, ARCHIVE, RecordKind::Review, Bodies::Kept)?;
         index.forget("archive/kind=review/");
     }
     let found: HashSet<&str> = files
@@ -1005,11 +1041,13 @@ fn sweep_kind(
     tier: &GitTier,
     side: &str,
     kind: RecordKind,
+    bodies: Bodies,
 ) -> Option<Vec<Swept>> {
     let listed = listing(tier, kind)?;
     index.sweep(side, tier.root(), &listed.files, |paths| {
-        tier.each_of_files(kind, paths, |read| Facts::Record(Keys::of(kind, read)))
-            .ok()
+        bodies.read(tier, kind, paths, |read| {
+            Facts::Record(Keys::of(kind, read))
+        })
     })
 }
 
@@ -1193,7 +1231,7 @@ fn adoptions(repo: &Path, ledger: &Path) -> Option<HashMap<String, DateTime<Utc>
         (RecordKind::Change, "archive/kind=change/"),
     ] {
         let mut index = Index::open(repo);
-        let files = sweep_adoptions(&archive, &mut index, kind)?;
+        let files = sweep_adoptions(&archive, &mut index, kind, Bodies::Kept)?;
         index.save_part(repo, prefix, &files);
         note_adoptions(&files, &mut adopted);
     }
@@ -1201,14 +1239,17 @@ fn adoptions(repo: &Path, ledger: &Path) -> Option<HashMap<String, DateTime<Utc>
 }
 
 /// The archived records of `kind`, a subject's or a change's, with what each says of an adoption.
-fn sweep_adoptions(archive: &GitTier, index: &mut Index, kind: RecordKind) -> Option<Vec<Swept>> {
+fn sweep_adoptions(
+    archive: &GitTier,
+    index: &mut Index,
+    kind: RecordKind,
+    bodies: Bodies,
+) -> Option<Vec<Swept>> {
     let listed = listing(archive, kind)?;
     index.sweep(ARCHIVE, archive.root(), &listed.files, |paths| {
-        archive
-            .each_of_files(kind, paths, |read| {
-                Facts::Adoption(Adoption::of(kind, read))
-            })
-            .ok()
+        bodies.read(archive, kind, paths, |read| {
+            Facts::Adoption(Adoption::of(kind, read))
+        })
     })
 }
 
