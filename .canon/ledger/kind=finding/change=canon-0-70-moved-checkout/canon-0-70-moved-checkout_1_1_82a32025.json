@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-070",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T03:22:20.358987075Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-70-moved-checkout",
+  "code_tree": "4c0c3904aa2a1b98cac4196500686f831a865014",
+  "digest": "sha256:e9573566d464f39ef5b4335285a1df3435f65db424bfded6277982b0573580b9",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "2. F2 기록이 체크아웃에 있는 저장소에서 옛 형식의 기록을 두고 명령을 부른다 → 지금처럼 `MIGRATION_REQUIRED`와 `canon migrate`를 듣는다.",
+    "prefix": "**남은 옛 기록이 있어도 명령이 제 일을 한다.**==\n",
+    "suffix": "\n\n## Step detail\n\nUser names: `c"
+  },
+  "file_ref": ".canon/changes/canon-0-70-moved-checkout/brief.md:36",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAXAQ81E06BHYHK6V4R87SKJ",
+  "reviewed_sha": "5133059667d3f3bea87792c2e80413fa892e070b",
+  "reviewer": "brief-reviewer-070",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "canon init-check is outside the admission check and still reads a leftover progress.db in a pointer checkout (init.rs run_check_config: progress_db::require_current and check_progress_db), so a pre-0.51 name or an unreadable file still stops it; it should skip both where canon.yaml points to a server.",
+  "worktree_dirty": true
+}
