@@ -91,8 +91,12 @@ fn compact(json: &mut Vec<u8>) {
     });
 }
 
+/// The digits every whole number of that length keeps in the canonical form, which writes a number as a double.
+const MAX_DIGITS: usize = 15;
+
 /// Whether `json`, a compact document that reads, writes its keys and escapes as the canonical form does: the keys of
-/// every object ascend, and a string escapes only what has to be. A key with an escape, or with a character above U+DFFF,
+/// every object ascend, a string escapes only what has to be, and a number is a short row of digits, the only kind an event
+/// holds. A key with an escape, or with a character above U+DFFF,
 /// whose order in bytes is not its order in UTF-16, is not told here and counts against.
 fn canonical(json: &[u8]) -> bool {
     // for each open object its last key, for each open array nothing
@@ -142,6 +146,19 @@ fn canonical(json: &[u8]) -> bool {
                     key_next = false;
                 }
             }
+            b'-' => return false,
+            b'0'..=b'9' => {
+                let rest = &json[at..];
+                let end = rest
+                    .iter()
+                    .position(|&byte| matches!(byte, b',' | b'}' | b']'))
+                    .unwrap_or(rest.len());
+                if end > MAX_DIGITS || !rest[..end].iter().all(u8::is_ascii_digit) {
+                    return false;
+                }
+                at += end;
+                continue;
+            }
             _ => {}
         }
         at += 1;
@@ -167,9 +184,10 @@ mod tests {
     use super::*;
     use crate::tier::Tier as _;
 
-    /// A record written with a key out of order, its digest and its name taken over those bytes, is not vouched for.
+    /// A record written with a key out of order or with a number in another form, its digest and its name taken over those
+    /// bytes, is not vouched for.
     #[test]
-    fn a_record_in_another_order_of_its_keys_is_left_to_the_full_reader() {
+    fn a_record_in_another_writing_is_left_to_the_full_reader() {
         let dir = tempfile::tempdir().unwrap();
         let actor = Actor::new("dev-1", RoleId::parse("implementer").unwrap());
         let envelope = Envelope::current(KIND, "2026-01-01T00:00:00Z".parse().unwrap(), actor);
@@ -191,22 +209,37 @@ mod tests {
         compact(&mut written);
         let written = String::from_utf8(written).unwrap();
 
-        let id = "\"operation_id\":\"op-1\"";
-        let rest = written[1..].replacen(&format!(",{id}"), "", 1);
-        assert_eq!(rest.len(), written.len() - id.len() - 2, "{written}");
-        let reordered = format!("{{{id},{rest}");
         let found = serde_json::from_str::<Value>(&written).unwrap()["digest"]
             .as_str()
             .unwrap()
             .to_string();
-        let bytes = reordered.replace(&found, &line_digest(reordered.as_bytes(), &found).unwrap());
-        let head = serde_json::from_str::<Value>(&bytes).unwrap();
-        let components = layout::components(KIND, &head).unwrap();
-        let name = layout::name(
-            &components,
-            &crate::partition::digest_of_bytes(bytes.as_bytes()),
-        );
-        let relative = name.relative_path(KIND.as_str(), "json");
-        assert!(sound(bytes.into_bytes(), &relative).is_none());
+        // what a full reader is asked about, with the digest and the name of `text`'s own bytes
+        let vouched = |text: &str| {
+            let bytes = text.replace(&found, &line_digest(text.as_bytes(), &found).unwrap());
+            let head = serde_json::from_str::<Value>(&bytes).unwrap();
+            let components = layout::components(KIND, &head).unwrap();
+            let name = layout::name(
+                &components,
+                &crate::partition::digest_of_bytes(bytes.as_bytes()),
+            );
+            sound(
+                bytes.into_bytes(),
+                &name.relative_path(KIND.as_str(), "json"),
+            )
+            .is_some()
+        };
+        let with = |number: &str| {
+            written.replacen(",\"kind\":", &format!(",\"extra\":{number},\"kind\":"), 1)
+        };
+        assert!(vouched(&with("4")), "{}", with("4"));
+        for number in ["4.50", "4.0", "4e0", "-0", "12345678901234567890"] {
+            assert!(!vouched(&with(number)), "{number}");
+        }
+
+        let id = "\"operation_id\":\"op-1\"";
+        let rest = written[1..].replacen(&format!(",{id}"), "", 1);
+        assert_eq!(rest.len(), written.len() - id.len() - 2, "{written}");
+        let reordered = format!("{{{id},{rest}");
+        assert!(!vouched(&reordered));
     }
 }

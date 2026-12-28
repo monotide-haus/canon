@@ -881,6 +881,37 @@ fn gate_staleness_scope_14_commits_past_the_ceiling_are_listed_with_the_code_pat
     }
 }
 
+/// gate.staleness-scope.14 in a repository that is a directory of its work tree: git names the paths from the top of that
+/// tree, and the records and `code.exclude` are still told from the code.
+#[test]
+fn gate_staleness_scope_14_a_repository_below_the_top_of_its_work_tree_lists_its_code_alone() {
+    let dir = project_owned(1, 1, &["src/a.rs", "src/b.rs"]);
+    let top = TempDir::new().unwrap();
+    let repo = &top.path().join("app");
+    std::fs::rename(dir.path(), repo).unwrap();
+    std::fs::rename(repo.join(".git"), top.path().join(".git")).unwrap();
+    set_policy(repo, "  max_commits_behind: 1\n");
+    commit_all(top.path(), "a directory below the top");
+    let base = head(repo);
+    add_evidence_ok(repo, 1, "");
+    write(repo, "src/a.rs", "2");
+    write(repo, "docs/notes.md", "notes");
+    commit_all(top.path(), "one");
+    write(repo, "src/b.rs", "2");
+    commit_all(top.path(), "two");
+    let changed = git(repo, &["diff", "--name-only", &base, "HEAD"]);
+    assert!(changed.contains("app/.canon/ledger/"), "{changed}");
+
+    for list in [status_list(repo), gate_list(repo, &[])] {
+        assert_eq!(list[0]["cause"], "commits_behind", "{list}");
+        assert_eq!(
+            list[0]["paths"],
+            serde_json::json!(["app/src/a.rs", "app/src/b.rs"]),
+            "{list}"
+        );
+    }
+}
+
 /// gate.staleness-scope.15: a change outside the surface and evidence of the code as it stands list nothing, and with
 /// nothing stale neither answer has a list.
 #[test]

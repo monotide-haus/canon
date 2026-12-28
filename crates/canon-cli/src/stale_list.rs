@@ -85,6 +85,32 @@ struct Key<'a> {
     paths: Paths,
 }
 
+/// What tells the code of a repository from the rest of its work tree.
+struct NotCode {
+    /// Where the repository is in its work tree: git names a path from the top of that tree.
+    prefix: Vec<u8>,
+    roots: Vec<String>,
+    exclude: Vec<Glob>,
+}
+
+impl NotCode {
+    /// `None` when git or the settings cannot be read.
+    fn of(repo: &Path) -> Option<Self> {
+        Some(Self {
+            prefix: crate::git_rev::work_tree_prefix(repo).ok()?,
+            roots: crate::git_rev::spec_root_prefixes(repo).ok()?,
+            exclude: crate::code_scopes::compile(&crate::git_rev::code_exclude(repo).ok()?),
+        })
+    }
+
+    /// Whether the file git names `path` is code. As in the code tree, what lies outside the repository's own directory is.
+    fn is_code(&self, path: &str) -> bool {
+        path.as_bytes()
+            .strip_prefix(self.prefix.as_slice())
+            .is_none_or(|own| crate::git_rev::is_code(own, &self.roots, &self.exclude))
+    }
+}
+
 /// What builds the lists of one command. It reads nothing until a list has something in it.
 pub(crate) struct Listing<'a> {
     repo: &'a Path,
@@ -92,8 +118,7 @@ pub(crate) struct Listing<'a> {
     code_tree: &'a CodeTreeMemo,
     /// The declared scenarios by id.
     declared: OnceCell<HashMap<&'a str, Vec<&'a Scenario>>>,
-    /// The spec roots and the `code.exclude` globs; `None` when they cannot be read.
-    not_code: OnceCell<Option<(Vec<String>, Vec<Glob>)>>,
+    not_code: OnceCell<Option<NotCode>>,
     /// The code paths committed since each base commit.
     committed: RefCell<HashMap<Sha, Paths>>,
 }
@@ -131,34 +156,28 @@ impl<'a> Listing<'a> {
         if let Some(known) = self.committed.borrow().get(base) {
             return known.clone();
         }
-        let not_code = self.not_code.get_or_init(|| {
-            let roots = crate::git_rev::spec_root_prefixes(self.repo).ok()?;
-            let exclude = crate::git_rev::code_exclude(self.repo).ok()?;
-            Some((roots, crate::code_scopes::compile(&exclude)))
+        let not_code = self.not_code.get_or_init(|| NotCode::of(self.repo));
+        let code = paths.zip(not_code.as_ref()).map(|(paths, not_code)| {
+            Rc::new(
+                paths
+                    .iter()
+                    .filter(|path| not_code.is_code(path))
+                    .cloned()
+                    .collect(),
+            )
         });
-        let code = paths
-            .zip(not_code.as_ref())
-            .map(|(paths, (roots, exclude))| {
-                Rc::new(
-                    paths
-                        .iter()
-                        .filter(|path| crate::git_rev::is_code(path.as_bytes(), roots, exclude))
-                        .cloned()
-                        .collect(),
-                )
-            });
         self.committed
             .borrow_mut()
             .insert(base.clone(), code.clone());
         code
     }
 
-    /// The groups of the `cells` whose scenario `keep` takes, asked with its id and subject, and of the chore `gaps`.
+    /// The groups of the `cells` whose scenario is of a subject `keep` takes, and of the chore `gaps`.
     pub(crate) fn groups<'k>(
         &'k self,
         cells: &'k [StaleCell],
         gaps: &[&'k Gap],
-        keep: impl Fn(&str, Option<&str>) -> bool,
+        keep: impl Fn(Option<&str>) -> bool,
     ) -> Vec<StaleEvidence> {
         let mut groups: BTreeMap<Key<'k>, BTreeSet<StaleScenario>> = BTreeMap::new();
         for cell in cells {
@@ -179,7 +198,7 @@ impl<'a> Listing<'a> {
             if owners.is_empty() {
                 owners.extend(cell.project.as_ref().map(|p| (p.as_str(), None)));
             }
-            owners.retain(|(_, subject)| keep(&cell.scenario, *subject));
+            owners.retain(|(_, subject)| keep(*subject));
             for (project, _) in owners {
                 let scenario = StaleScenario {
                     project: project.to_string(),
@@ -293,7 +312,7 @@ pub(crate) fn attach(
         };
         let gaps: Vec<&Gap> = summary.reverify.iter().chain(&shipped).collect();
         let id = subject.subject_id.as_str();
-        summary.stale_evidence = listing.groups(cells, &gaps, |_, owner| owner == Some(id));
+        summary.stale_evidence = listing.groups(cells, &gaps, |owner| owner == Some(id));
     }
 }
 

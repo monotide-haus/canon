@@ -841,11 +841,11 @@ pub fn run_check(
     } else {
         crate::say_raw!(json, "{}", format_gate_report(&report));
     }
-    let cells = gate_context.stale_cells();
+    let cells = gate_context.stale_cells(ours);
     let stale_evidence = crate::stale_list::Listing::new(&repo, &gate_context, &code_tree).groups(
         &cells,
         &chore_gaps.iter().collect::<Vec<_>>(),
-        |scenario, _| ours(scenario),
+        |_| true,
     );
     if !stale_evidence.is_empty() {
         crate::say_raw!(json, "\n{}", crate::stale_list::text(&stale_evidence, ""));

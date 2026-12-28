@@ -141,7 +141,7 @@ fn text(out: GitOutput) -> String {
 
 /// Where `repo` is in its git work tree: empty at the top, else the directory with a `/` after it. `COMMIT_REQUIRED` when
 /// it is in none.
-fn work_tree_prefix(repo: &Path) -> Result<Vec<u8>, CliError> {
+pub(crate) fn work_tree_prefix(repo: &Path) -> Result<Vec<u8>, CliError> {
     GitCall::new(repo)
         .args(["rev-parse", "--show-prefix"])
         .run()

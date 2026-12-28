@@ -1077,13 +1077,19 @@ pub fn looked(
 
 impl GateContext {
     /// The scenarios' cells the commits moved under (0.70), for the list of `canon gate check`: those of the violations,
-    /// and under `staleness.mode: warn` of the advisories. None under `off`, which reads nothing.
-    pub fn stale_cells(&self) -> Vec<StaleCell> {
+    /// and under `staleness.mode: warn` of the advisories. None under `off`, which reads nothing. Of the scenarios `keep`
+    /// does not take, nothing is read and none is given.
+    pub fn stale_cells(&self, keep: impl Fn(&str) -> bool) -> Vec<StaleCell> {
         if self.policy.staleness.mode == StalenessMode::Off {
             return Vec::new();
         }
         let found = self.staleness();
-        let mut cells = found.stale.clone();
+        let mut cells: Vec<StaleCell> = found
+            .stale
+            .iter()
+            .filter(|cell| keep(&cell.scenario))
+            .cloned()
+            .collect();
         read_committed(
             &self.ctx.repo,
             &mut cells,
