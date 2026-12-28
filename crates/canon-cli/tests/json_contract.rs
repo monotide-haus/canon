@@ -73,6 +73,8 @@ fn scratch_repo() -> TempDir {
     let dir = TempDir::new().unwrap();
     let repo = dir.path();
     ok(repo, &["init", "--no-harness"]);
+    // A rule asks nothing of a scenario written before a person approved it.
+    ok(repo, &["policy", "approve", "--approver", "owner"]);
     ok(
         repo,
         &[

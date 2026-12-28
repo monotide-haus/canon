@@ -320,9 +320,11 @@ fn ask_reviews(fixture: &Fixture) {
     let work = fixture.work();
     let policy = work.join(".canon/policy.yaml");
     let text = fs::read_to_string(&policy).unwrap();
-    let cases = "  require_cases: [failure]\n";
+    let cases = "    case-missing: ";
     assert!(text.contains(cases), "{text}");
-    let asking = text.replacen(cases, &format!("{cases}  require_review: {{}}\n"), 1);
+    let reviews =
+        "    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n";
+    let asking = text.replacen(cases, &format!("{reviews}{cases}"), 1);
     fs::write(&policy, asking).unwrap();
     let approval =
         json!({"approver": "sam", "note": "yes", "relayedVia": "chat", "relayRef": "chat:9"});

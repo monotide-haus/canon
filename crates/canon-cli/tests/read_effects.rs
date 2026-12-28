@@ -175,6 +175,8 @@ fn fixture(home: &Path) -> TempDir {
     let repo = dir.path();
     git(repo, &["init", "-q", "."]);
     ok(repo, home, &["init", "--no-harness"]);
+    // A rule asks nothing of a scenario written before a person approved it.
+    ok(repo, home, &["policy", "approve", "--approver", "owner"]);
     ok(
         repo,
         home,
