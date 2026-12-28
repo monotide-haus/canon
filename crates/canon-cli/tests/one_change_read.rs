@@ -2090,10 +2090,33 @@ fn a_write_parses_the_record_index_once_and_lists_a_kind_again_only_after_writin
         "--original-spec-ref",
         "cart.feature",
     ];
+    let finding = [
+        "findings",
+        "create",
+        "--change",
+        SAVE,
+        "--round",
+        "1",
+        "--seq",
+        "2",
+        "--severity",
+        "note",
+        "--summary",
+        "another note",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+        "--promote",
+    ];
     // an earlier write indexed the records
     canon(r, &add("first run"));
     settle(r);
-    for (args, written) in [(&add("second run")[..], "evidence"), (&review, "review")] {
+    for (args, written) in [
+        (&add("second run")[..], "evidence"),
+        (&review, "review"),
+        (&finding, "finding"),
+    ] {
         let before = work_count::on_this_thread();
         here(r, args);
         let done = work_count::on_this_thread().since(&before);
