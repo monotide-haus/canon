@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-report::snapshot" tests="1" failures="0" errors="0"><testcase name="report_generation_22_the_snapshot_keeps_its_digest_and_its_commits_as_long_as_before" classname="canon-report::snapshot" /></testsuite></testsuites>

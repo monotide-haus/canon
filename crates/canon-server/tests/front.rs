@@ -3075,6 +3075,7 @@ const WRITES: &[&str] = &[
     "workflows.waive",
     "workflows.judge",
     "workflows.retire",
+    "workflows.unwaive",
     "tasks.done",
     "texts.put",
     "plugins.sync",

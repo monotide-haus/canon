@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::dashboard_briefs" tests="1" failures="0" errors="0"><testcase name="report_dashboard_40_a_delegated_approval_carries_the_number_canon_trace_finds_its_plan_review_by" classname="canon-cli::dashboard_briefs" /></testsuite><testsuite name="test/briefs-render.test.ts" tests="1" failures="0" errors="0"><testcase name="report.dashboard.40 a delegated approval names its plan review in eight digits, not by its id" classname="" /></testsuite></testsuites>

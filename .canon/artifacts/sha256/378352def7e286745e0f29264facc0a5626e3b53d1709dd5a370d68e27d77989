@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="workflow_trigger_11_status_lists_each_waiver_and_its_withdrawal" classname="canon-cli::workflows" /></testsuite></testsuites>

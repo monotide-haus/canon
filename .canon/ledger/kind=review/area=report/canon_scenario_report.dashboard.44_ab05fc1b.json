@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "scenario-reviewer-070-b",
+    "role": "reviewer",
+    "session_id": "01a2b9f0-4e14-75da-8ab6-7e1c5d32d8e8",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-28T07:59:22.149526299Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "c3090b34ff3022c975d91f2132b978a23730f583",
+  "digest": "sha256:ba796fcf600785b96081a1206e553e44ba046d8a5b33d5d88c613db98361a116",
+  "kind": "review",
+  "pin": "7b35d5407f4348982955dbeaa06f8641c6d50ad0",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:report.dashboard.44 the banner shows the commit and the digest in eight digits and keeps the manifest whole"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "f7957fe2988e4b68190d44bed509d16ed1d6b181f2f12bacbb9022de7b9f1a46",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "7b35d5407f4348982955dbeaa06f8641c6d50ad0"
+  },
+  "review_id": "01MAXTJH1577NJNAV4NP4DVKX8",
+  "reviewer": "scenario-reviewer-070-b",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-6",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "report.dashboard.44",
+  "schema": 3,
+  "worktree_dirty": false
+}

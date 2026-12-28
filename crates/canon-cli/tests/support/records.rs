@@ -49,15 +49,11 @@ pub fn records_below(dir: &Path) -> Vec<Value> {
         .collect()
 }
 
-/// Whether `path` is of the derived record index, which a refused call may leave: git ignores it, it holds no record and
-/// the next call that needs it builds it again.
+/// Whether `path` is of the derived indexes of the records and of the code tree, which a refused call may leave: git
+/// ignores them, they hold no record and the next call that needs one builds it again.
 pub fn is_derived_index(path: &Path) -> bool {
-    // the directory itself counts, for a walk that lists directories: the first call to keep the index makes it
-    [
-        ".canon/index",
-        ".canon/index/records.json",
-        ".canon/index/.gitignore",
-    ]
-    .iter()
-    .any(|index| path.ends_with(index))
+    // the directory itself counts, for a walk that lists directories: the first call to keep an index makes it
+    path.ancestors()
+        .take(2)
+        .any(|path| path.ends_with(".canon/index"))
 }
