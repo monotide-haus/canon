@@ -10,6 +10,8 @@ use chrono::Utc;
 use crate::brief::BriefStatus;
 use crate::status::report::{ApprovalRelayStatus, EvidenceTotals, SubjectApproval};
 use crate::status::subjects::Derived;
+#[cfg(doc)]
+use crate::status::SubjectSummary;
 
 /// The latest evidence of a scenario that binds a JUnit report: when it was written, and each report as `(path, sha256)`.
 pub(crate) struct JunitEvidence {
