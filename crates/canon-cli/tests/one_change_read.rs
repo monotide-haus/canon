@@ -9,6 +9,7 @@ mod records;
 use std::path::Path;
 use std::process::Command;
 
+use canon_cli::work_count;
 use canon_gate::derived::records_stamped;
 use canon_model::evidence::RawRecord;
 use canon_model::{
@@ -2015,4 +2016,61 @@ fn a_name_no_review_goes_by_makes_a_write_read_every_review() {
         ],
     );
     assert!(reads_under(&r.join(".canon/ledger/kind=review/area=levy")).files > 0);
+}
+
+#[test]
+fn a_write_parses_the_record_index_once_and_lists_a_kind_again_only_after_writing_it() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    no_briefs(r);
+    let add = |proof: &'static str| {
+        [
+            "evidence",
+            "add",
+            "--scenario",
+            "world.cart.01",
+            "--project",
+            "root",
+            "--class",
+            "test-run",
+            "--ref",
+            proof,
+            "--actor",
+            "dev-1",
+            "--role",
+            "implementer",
+            "--promote",
+        ]
+    };
+    let review = [
+        "reviews",
+        "scenario",
+        "world.cart.01",
+        "--project",
+        "root",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+        "--role",
+        "reviewer",
+        "--original-spec-ref",
+        "cart.feature",
+    ];
+    // an earlier write indexed the records
+    canon(r, &add("first run"));
+    settle(r);
+    for (args, written) in [(&add("second run")[..], "evidence"), (&review, "review")] {
+        let before = work_count::on_this_thread();
+        here(r, args);
+        let done = work_count::on_this_thread().since(&before);
+        assert_eq!(done.index_parses, 1, "{args:?}: {done:?}");
+        assert!(!done.listings.is_empty(), "{args:?}: {done:?}");
+        for (kind, count) in &done.listings {
+            // once before the write, and once more for the steps after it where the write changed what is there
+            let after_write = usize::from(kind.split(['/', ' ']).nth(1) == Some(written));
+            assert!(*count <= 1 + after_write, "{args:?}: {done:?}");
+        }
+        settle(r);
+    }
 }

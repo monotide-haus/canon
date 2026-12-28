@@ -1854,6 +1854,8 @@ pub fn refresh_stale_index(repo: &Path, command: &str) {
         }
     }
 
+    crate::record_scope::wrote(&ctx.ledger_root, RecordKind::Scenario);
+
     let mut what = Vec::new();
     if !files.is_empty() {
         what.push(format!(

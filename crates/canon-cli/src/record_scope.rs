@@ -1,14 +1,14 @@
 //! What a command about one change turns on (#374), found through a derived index so that no other change's file is opened.
 //!
 //! # What the index holds
-//! [`paths::RECORD_INDEX_FILE`] keeps, for every record file and every `.feature` file, the file system state it had when
+//! [`canon_model::paths::RECORD_INDEX_FILE`] keeps, for every record file and every `.feature` file, the file system state it had when
 //! it was read and what a question about *another* change needs of it: whether it reads, which change, scenario or
 //! subject it names, and for evidence the few fields that say which lines are in force. It holds no record: what a
 //! change's answer shows is read from the files, every time.
 //!
 //! # The records win
-//! Every call lists and `stat`s all record files and opens those whose state differs from the index's, so a record
-//! that was added, edited, replaced or made unreadable is noticed by the call that asks. A file that is gone, not a
+//! Every command lists and `stat`s all record files and opens those whose state differs from the index's, so a record
+//! that was added, edited, replaced or made unreadable is noticed by the command that asks. A file that is gone, not a
 //! database but one that does not parse, or written by another canon is built again. Whatever the index cannot vouch for,
 //! it leaves alone: the kind is then read whole, as a read of every change reads it, and fails as that read fails. Nothing
 //! that did not read is kept: every call opens such a file again, so a refusal that has passed does not stay. The state
@@ -23,9 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
 use canon_model::layout::{split_key, split_stem, unescape};
-use canon_model::{
-    paths, ChangeId, EvidenceViolation, ProjectId, RawRecord, RecordKind, ScenarioId,
-};
+use canon_model::{ChangeId, EvidenceViolation, ProjectId, RawRecord, RecordKind, ScenarioId};
 use canon_store::evidence_files::{self, FileFacts};
 use canon_store::fold::fold_latest_by_key;
 use canon_store::git_tier::{GitTier, Listed, RecordNames, SharedRead};
@@ -37,11 +35,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
-/// What an index has to say of itself to be read: this canon, and this shape of its facts.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 9");
+mod index;
 
-/// A file younger than this is read and not kept: a rewrite within one tick of its time would leave its state as it was.
-const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
+use index::{archive_names, listing, File, Index, Swept};
+pub(crate) use index::{hold, wrote};
 
 /// The kinds a read of the ledger opens. Evidence is apart: its files hold many records.
 const KINDS: [RecordKind; 14] = [
@@ -60,46 +57,6 @@ const KINDS: [RecordKind; 14] = [
     RecordKind::WorkflowEvent,
     RecordKind::FindingSettlement,
 ];
-
-/// The state of a file that must be unchanged for what was read from it to hold: length, time of change to its bytes and
-/// to its entry, and which file it is. Off Unix there is no time of change to the entry and no file identity, so a
-/// rewrite in place that keeps the length and the modification time is not seen there.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-struct Stamp(u64, i64, i64, u64);
-
-impl Stamp {
-    /// The stamp, and whether the file has been left alone long enough for it to be kept.
-    fn of(metadata: &std::fs::Metadata) -> (Stamp, bool) {
-        let nanos = |time: std::io::Result<std::time::SystemTime>| {
-            time.ok()
-                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                .and_then(|since| i64::try_from(since.as_nanos()).ok())
-                .unwrap_or_default()
-        };
-        let settled = metadata
-            .modified()
-            .ok()
-            .and_then(|modified| modified.elapsed().ok())
-            .is_some_and(|age| age >= SETTLE);
-        #[cfg(unix)]
-        let (changed, file) = {
-            use std::os::unix::fs::MetadataExt as _;
-            (
-                metadata
-                    .ctime()
-                    .saturating_mul(1_000_000_000)
-                    .saturating_add(metadata.ctime_nsec()),
-                metadata.ino(),
-            )
-        };
-        #[cfg(not(unix))]
-        let (changed, file) = (nanos(metadata.created()), 0);
-        (
-            Stamp(metadata.len(), nanos(metadata.modified()), changed, file),
-            settled,
-        )
-    }
-}
 
 /// What one record file says to a question about another change.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -301,147 +258,6 @@ impl Facts {
             // one that is not sound says so, and is opened whenever it is asked about
             Facts::Archived(_) | Facts::Feature(_) => true,
             Facts::Adoption(adoption) => adoption.read,
-        }
-    }
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct Entry {
-    stamp: Stamp,
-    facts: Facts,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct Held {
-    made_by: String,
-    files: HashMap<String, Entry>,
-}
-
-/// One file of a sweep: its name in the index, its path as the tier names it, and what it says.
-struct Swept {
-    name: String,
-    path: PathBuf,
-    entry: Entry,
-    settled: bool,
-}
-
-/// The index of one call: what was held, what this call has confirmed or read, and whether to write it back.
-#[derive(Default)]
-struct Index {
-    held: HashMap<String, Entry>,
-    dirty: bool,
-}
-
-impl Index {
-    fn open(repo: &Path) -> Index {
-        let held = canon_store::eio::read(repo.join(paths::RECORD_INDEX_FILE))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Held>(&bytes).ok())
-            .filter(|held| held.made_by == MADE_BY);
-        Index {
-            dirty: held.is_none(),
-            held: held.map_or_default(|held| held.files),
-        }
-    }
-
-    /// The facts of `listed`, paths below `root`, in its order: the held ones of each file that has not changed, and `read`
-    /// for the others, all asked at once. `None` when `read` has no answer.
-    fn sweep(
-        &mut self,
-        side: &str,
-        root: &Path,
-        listed: Vec<Listed>,
-        read: impl FnOnce(&[&Path]) -> Option<Vec<Facts>>,
-    ) -> Option<Vec<Swept>> {
-        let mut swept = Vec::with_capacity(listed.len());
-        let mut changed = Vec::new();
-        for file in listed {
-            let name = format!("{side}/{}", file.relative.display());
-            let (stamp, settled) = Stamp::of(&file.metadata);
-            match self.held.remove(&name) {
-                Some(entry) if entry.stamp == stamp => swept.push(Some(Swept {
-                    name,
-                    path: file.relative,
-                    entry,
-                    settled,
-                })),
-                _ => {
-                    changed.push((swept.len(), name, file.relative, stamp, settled));
-                    swept.push(None);
-                }
-            }
-        }
-        if !changed.is_empty() {
-            let paths: Vec<&Path> = changed.iter().map(|change| change.2.as_path()).collect();
-            let facts = read(&paths)?;
-            for ((at, name, path, stamp, settled), facts) in changed.into_iter().zip(facts) {
-                // one changed while it was read may have given its old content: the next call reads it again
-                let settled = settled
-                    && facts.sound()
-                    && std::fs::metadata(root.join(&path))
-                        .is_ok_and(|after| Stamp::of(&after).0 == stamp);
-                self.dirty |= settled;
-                swept[at] = Some(Swept {
-                    name,
-                    path,
-                    entry: Entry { stamp, facts },
-                    settled,
-                });
-            }
-        }
-        Some(swept.into_iter().flatten().collect())
-    }
-
-    /// Writes the index back when a file was read, added or removed: `swept` in place of all it held but the archive's,
-    /// which [`Self::save_part`] sweeps.
-    fn save(mut self, repo: &Path, swept: &[&[Swept]]) {
-        let archived: Vec<(String, Entry)> = self
-            .held
-            .extract_if(|name, _| name.starts_with("archive/"))
-            .collect();
-        // what is still held stands for a file that is gone
-        if !self.dirty && self.held.is_empty() {
-            return;
-        }
-        let swept = swept.iter().copied().flatten();
-        Index::write(repo, swept, &archived);
-    }
-
-    /// [`Self::save`] after a sweep of the files under `prefix` alone: what is held of any other file stays.
-    fn save_part(mut self, repo: &Path, prefix: &str, swept: &[Swept]) {
-        let gone = self
-            .held
-            .extract_if(|name, _| name.starts_with(prefix))
-            .count();
-        if !self.dirty && gone == 0 {
-            return;
-        }
-        let kept: Vec<(String, Entry)> = self.held.into_iter().collect();
-        Index::write(repo, swept.iter(), &kept);
-    }
-
-    /// An index that cannot be written is built again next time.
-    fn write<'a>(repo: &Path, swept: impl Iterator<Item = &'a Swept>, kept: &'a [(String, Entry)]) {
-        #[derive(Serialize)]
-        struct Written<'a> {
-            made_by: &'a str,
-            files: HashMap<&'a str, &'a Entry>,
-        }
-        let files = swept
-            .filter(|file| file.settled)
-            .map(|file| (file.name.as_str(), &file.entry))
-            .chain(kept.iter().map(|(name, entry)| (name.as_str(), entry)))
-            .collect();
-        let written = Written {
-            made_by: MADE_BY,
-            files,
-        };
-        let file = repo.join(paths::RECORD_INDEX_FILE);
-        let (Some(dir), Ok(bytes)) = (file.parent(), serde_json::to_vec(&written)) else {
-            return;
-        };
-        if crate::search::index::prepare_dir(dir).is_ok() {
-            let _unwritten = canon_store::atomic::write_rebuildable(&file, &bytes);
         }
     }
 }
@@ -1050,7 +866,7 @@ impl Scope {
         // The archive is opened only when a check asks for a kind. Its superseded reviews and findings are told apart by
         // name; its other kinds are read as a read of every change reads them.
         let archived = |kind, named: &HashSet<String>| {
-            let mut names = tier.archive_names(kind).ok()?;
+            let mut names = archive_names(tier, kind)?;
             names.retain(|key| picks.takes_archived(kind, key) || named.contains(key));
             Some(names)
         };
@@ -1173,7 +989,8 @@ fn sweep_kind(
     side: &str,
     kind: RecordKind,
 ) -> Option<Vec<Swept>> {
-    index.sweep(side, tier.root(), tier.listed(kind).ok()?, |paths| {
+    let listed = listing(tier, kind)?;
+    index.sweep(side, tier.root(), &listed.files, |paths| {
         Some(
             tier.read_files(kind, paths)
                 .ok()?
@@ -1257,9 +1074,8 @@ pub(crate) fn scenario_index_vouched(repo: &Path, ledger: &Path) -> bool {
     let Some(features) = sweep_features(repo, &mut index) else {
         return false;
     };
-    tier.listed(RecordKind::Scenario)
-        .ok()
-        .and_then(|listed| index.sweep("ledger", tier.root(), listed, |_| None))
+    listing(&tier, RecordKind::Scenario)
+        .and_then(|listed| index.sweep("ledger", tier.root(), &listed.files, |_| None))
         .is_some_and(|records| index_current(repo, &records, &features))
 }
 
@@ -1278,17 +1094,17 @@ fn sweep_features(repo: &Path, index: &mut Index) -> Option<Vec<Swept>> {
             continue;
         };
         if seen.insert(path.clone()) {
-            listed.push(Listed {
+            listed.push(File::of(Listed {
                 // from the repository, where it lies in it, so the index does not depend on how the repository was named
                 relative: path
                     .strip_prefix(repo)
                     .map(Path::to_path_buf)
                     .unwrap_or(path),
                 metadata,
-            });
+            }));
         }
     }
-    index.sweep("spec", repo, listed, |paths| {
+    index.sweep("spec", repo, &listed, |paths| {
         paths
             .iter()
             .map(|path| {
@@ -1309,8 +1125,8 @@ fn sweep_evidence(
 ) -> Option<(Vec<Swept>, Vec<EvidenceViolation>)> {
     // a root with no archive beside it counts every line, and holds no history worth an index
     tier.archive_tier()?;
-    let (listed, violations) = tier.evidence_listed().ok()?;
-    let files = index.sweep("ledger", tier.root(), listed, |paths| {
+    let listed = listing(tier, RecordKind::Evidence)?;
+    let files = index.sweep("ledger", tier.root(), &listed.files, |paths| {
         Some(
             tier.evidence_facts(paths)
                 .ok()?
@@ -1319,7 +1135,7 @@ fn sweep_evidence(
                 .collect(),
         )
     })?;
-    Some((files, violations))
+    Some((files, listed.refused.clone()))
 }
 
 /// Whom each evidence file of the archive names, as the index has it: a file it does not is read once, and kept.
@@ -1327,8 +1143,8 @@ fn sweep_evidence(
 fn archived_evidence(repo: &Path, ledger: &Path) -> Option<HashMap<PathBuf, ArchivedFacts>> {
     let archive = GitTier::new(ledger).archive_tier()?;
     let mut index = Index::open(repo);
-    let (listed, _) = archive.evidence_listed().ok()?;
-    let files = index.sweep("archive", archive.root(), listed, |paths| {
+    let listed = listing(&archive, RecordKind::Evidence)?;
+    let files = index.sweep("archive", archive.root(), &listed.files, |paths| {
         Some(
             archive
                 .evidence_facts(paths)
@@ -1342,8 +1158,8 @@ fn archived_evidence(repo: &Path, ledger: &Path) -> Option<HashMap<PathBuf, Arch
     Some(
         files
             .into_iter()
-            .filter_map(|file| match file.entry.facts {
-                Facts::Archived(facts) => Some((file.path, facts)),
+            .filter_map(|file| match &file.entry.facts {
+                Facts::Archived(facts) => Some((file.path, facts.clone())),
                 _ => None,
             })
             .collect(),
@@ -1359,32 +1175,28 @@ fn adoptions(repo: &Path, ledger: &Path) -> Option<HashMap<String, DateTime<Utc>
         (RecordKind::Change, "archive/kind=change/"),
     ] {
         let mut index = Index::open(repo);
-        let files = index.sweep(
-            "archive",
-            archive.root(),
-            archive.listed(kind).ok()?,
-            |paths| {
-                Some(
-                    archive
-                        .read_files(kind, paths)
-                        .ok()?
-                        .into_iter()
-                        .map(|read| Facts::Adoption(Adoption::of(kind, read)))
-                        .collect(),
-                )
-            },
-        )?;
+        let listed = listing(&archive, kind)?;
+        let files = index.sweep("archive", archive.root(), &listed.files, |paths| {
+            Some(
+                archive
+                    .read_files(kind, paths)
+                    .ok()?
+                    .into_iter()
+                    .map(|read| Facts::Adoption(Adoption::of(kind, read)))
+                    .collect(),
+            )
+        })?;
         index.save_part(repo, prefix, &files);
         for file in files {
             if let Facts::Adoption(Adoption {
                 subjects,
                 at: Some(at),
                 ..
-            }) = file.entry.facts
+            }) = &file.entry.facts
             {
                 for subject in subjects {
-                    let held = adopted.entry(subject).or_insert(at);
-                    *held = (*held).min(at);
+                    let held = adopted.entry(subject.clone()).or_insert(*at);
+                    *held = (*held).min(*at);
                 }
             }
         }
@@ -1399,8 +1211,8 @@ fn outline(repo: &Path, ledger: &Path, swept: Vec<Swept>) -> EvidenceOutline {
     EvidenceOutline {
         ledger: swept
             .into_iter()
-            .filter_map(|file| match file.entry.facts {
-                Facts::Evidence(facts) => Some((file.path, facts)),
+            .filter_map(|file| match &file.entry.facts {
+                Facts::Evidence(facts) => Some((file.path, facts.clone())),
                 _ => None,
             })
             .collect(),
@@ -1455,49 +1267,4 @@ fn evidence_picked(
         }
     }
     Some(records)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_changed_while_it_was_read_is_not_noted() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("a.json");
-        std::fs::write(&file, "{}").unwrap();
-        std::fs::File::options()
-            .write(true)
-            .open(&file)
-            .unwrap()
-            .set_modified(std::time::SystemTime::now() - 30 * SETTLE)
-            .unwrap();
-        let listed = || {
-            vec![Listed {
-                relative: PathBuf::from("a.json"),
-                metadata: std::fs::metadata(&file).unwrap(),
-            }]
-        };
-        let facts = |paths: &[&Path]| {
-            Some(
-                paths
-                    .iter()
-                    .map(|_| Facts::Record(Keys::default()))
-                    .collect(),
-            )
-        };
-
-        let quiet = Index::default()
-            .sweep("ledger", dir.path(), listed(), facts)
-            .unwrap();
-        assert!(quiet[0].settled);
-
-        let rewritten = Index::default()
-            .sweep("ledger", dir.path(), listed(), |paths| {
-                std::fs::write(&file, "{ }").unwrap();
-                facts(paths)
-            })
-            .unwrap();
-        assert!(!rewritten[0].settled);
-    }
 }

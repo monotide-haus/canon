@@ -1319,6 +1319,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     let repo = resolve_repo_root(repo);
     // It writes evidence: no `canon.yaml`, no brief and no approval.
     let _one_answer = crate::one_answer::hold();
+    // What it asks of the records before the write is asked again by the promotion and the next steps (#374).
+    let _one_command = crate::record_scope::hold();
     let promote = match crate::write_mode::should_promote(&repo, args.promote) {
         Ok(promote) => promote,
         Err(error) => {
@@ -2218,6 +2220,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             }
         }
     };
+    crate::record_scope::wrote(&ledger_root, RecordKind::Evidence);
     {
         tolerance.say("canon evidence add");
         crate::say!(
@@ -3428,6 +3431,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             );
         }
     };
+    crate::record_scope::wrote(&ledger_root, RecordKind::Evidence);
     let json = args.json;
     tolerance.say("canon evidence add");
     crate::say!(
