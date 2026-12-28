@@ -436,8 +436,8 @@ fn the_index_of_a_batch_is_removed_however_it_ends() {
     assert_eq!(left(), Vec::<String>::new());
 }
 
-/// What git is asked: a call seeds an index once and computes one code tree, and each further item of a batch asks for
-/// `HEAD`, the attributes, and what `git add` then finds (#374).
+/// What git is asked: a batch seeds an index once and computes one code tree, and each further item asks for `HEAD`, the
+/// attributes, and what `git add` then finds (#374).
 #[cfg(unix)]
 #[test]
 fn a_batch_seeds_one_index_and_asks_git_little_for_each_further_item() {
@@ -493,7 +493,7 @@ fn a_batch_seeds_one_index_and_asks_git_little_for_each_further_item() {
         "update-index", // those that are code
         "write-tree",
     ];
-    assert_eq!(asked(&finding(1, "a")), one);
+    assert_eq!(asked(&json!([finding(1, "a")])), one);
     let items: Vec<Value> = (2..7).map(|seq| finding(seq, "more")).collect();
     let further = ["rev-parse", "check-attr", "add", "ls-files"];
     let five: Vec<&str> = one

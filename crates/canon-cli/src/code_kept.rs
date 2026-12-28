@@ -549,8 +549,13 @@ impl CodeTrees {
                 .as_ref()
                 .is_some_and(|place| place.head == commit && place.head_tree == base.head)
         };
-        if let Some(base) = self.held.base.as_ref().filter(heads) {
-            return Some(base.tree.clone());
+        if let Some(tree) = self.held.base.as_ref().filter(heads).map(|b| b.tree.clone()) {
+            // under the commit too, which stays when `HEAD` moves
+            if named {
+                self.held.commits.insert(commit.to_string(), tree.clone());
+                self.changed = true;
+            }
+            return Some(tree);
         }
         if matches!(
             canon_gate::staleness::commit_is_here(&self.repo, commit),
@@ -591,6 +596,10 @@ impl CodeTrees {
     /// The working tree's tree from what is kept of `HEAD`, or computed so that it can be kept; `None` where only the
     /// computation that keeps nothing answers.
     fn over_head(&mut self, place: &Place) -> Option<String> {
+        // nothing is kept to answer from, and this call keeps nothing: git is not asked what differs
+        if !self.keeping && self.held.base.is_none() {
+            return None;
+        }
         let repo = self.repo.as_path();
         let config = place.config(repo)?;
         let listed = place.status(repo)?;

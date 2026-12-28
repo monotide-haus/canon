@@ -312,7 +312,7 @@ const PATHS_SHOWN: usize = 3;
 /// (0.38) come from the one reading of the work tree.
 #[derive(Debug)]
 pub struct CodeTreeMemo {
-    /// Whether the tree id alone is taken from the trees kept between calls ([`crate::git_rev::worktree_tree`]).
+    /// Whether the tree id alone is taken from the trees kept between calls ([`crate::git_rev::kept_worktree_tree`]).
     kept: bool,
     /// That id, while nothing has asked for more.
     tree: std::cell::OnceCell<Option<String>>,
@@ -346,12 +346,16 @@ impl CodeTreeMemo {
 
     /// The code tree now, had on first use.
     pub fn get(&self, repo: &Path) -> Option<&str> {
-        if !self.kept || self.differ.get().is_some() {
-            return self.differ(repo).map(crate::git_rev::TreeDiffer::tree);
+        if self.kept && self.differ.get().is_none() {
+            let taken = self
+                .tree
+                .get_or_init(|| crate::git_rev::kept_worktree_tree(repo));
+            if let Some(tree) = taken {
+                return Some(tree);
+            }
         }
-        self.tree
-            .get_or_init(|| crate::git_rev::worktree_tree(repo).ok())
-            .as_deref()
+        // what has to be computed is computed once, for the files too
+        self.differ(repo).map(crate::git_rev::TreeDiffer::tree)
     }
 
     fn differ(&self, repo: &Path) -> Option<&crate::git_rev::TreeDiffer> {

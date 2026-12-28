@@ -218,7 +218,7 @@ pub fn bind(repo: &Path, rev: &str) -> Result<Bound, CliError> {
         ))
     })?;
     let CodeTree { tree, dirty } = if rev == DEFAULT_REV {
-        kept_code_tree(repo, sha.as_str().to_string(), true)?
+        kept_code_tree(repo, sha.as_str().to_string())?
     } else {
         code_tree(repo, Some(rev))?
     };
@@ -1353,11 +1353,10 @@ fn of(repo: &Path, head: Option<String>) -> (PathBuf, Option<String>) {
     (repo, head)
 }
 
-/// [`worktree_code_tree`] over commit `head`, from the trees kept between calls ([`crate::code_kept`]) where they hold; the
-/// computation that keeps nothing answers where they do not. A command that holds its reading asks once. `writes` says
-/// that the caller records the tree: what is computed is then kept, once the write has landed. A batch has its own kept
-/// index ([`keep_code_index`]).
-fn kept_code_tree(repo: &Path, head: String, writes: bool) -> Result<CodeTree, CliError> {
+/// [`worktree_code_tree`] over commit `head` for a write, which records the tree: from the trees kept between calls
+/// ([`crate::code_kept`]) where they hold, else computed so that it can be kept, which happens once the write has landed
+/// ([`keep_code_trees`]). A command that holds its reading asks once. A batch has its own kept index ([`keep_code_index`]).
+fn kept_code_tree(repo: &Path, head: String) -> Result<CodeTree, CliError> {
     if KEPT.with_borrow(Option::is_some) {
         return worktree_code_tree(repo, Some(head));
     }
@@ -1366,11 +1365,7 @@ fn kept_code_tree(repo: &Path, head: String, writes: bool) -> Result<CodeTree, C
     if let Some(code) = HELD.with_borrow(|held| held.as_ref()?.tree(&of, named)) {
         return Ok(code);
     }
-    let mut trees = if writes {
-        crate::code_kept::CodeTrees::open(repo)
-    } else {
-        crate::code_kept::CodeTrees::taking(repo)
-    };
+    let mut trees = crate::code_kept::CodeTrees::open(repo);
     let kept = trees.worktree().and_then(|tree| {
         let committed = trees.commit(of.1.as_deref()?)?;
         Some(CodeTree {
@@ -1385,9 +1380,7 @@ fn kept_code_tree(repo: &Path, head: String, writes: bool) -> Result<CodeTree, C
     HELD.with_borrow_mut(|held| {
         if let Some(held) = held {
             held.kept.push((of, code.clone()));
-            if writes {
-                held.unsaved = Some(trees);
-            }
+            held.unsaved = Some(trees);
         }
     });
     Ok(code)
@@ -1400,16 +1393,35 @@ pub fn keep_code_trees() {
     }
 }
 
+/// The tree id of the working tree's code over commit `head` where nothing has to be computed over the whole work tree for
+/// it: the command holds it, or the trees kept between calls answer. Nothing is kept here.
+fn taken_tree(repo: &Path, head: String) -> Option<String> {
+    if KEPT.with_borrow(Option::is_some) {
+        return None;
+    }
+    let of = of(repo, Some(head));
+    let named = code_commit::named().is_some();
+    HELD.with_borrow(|held| held.as_ref()?.tree(&of, named))
+        .map(|code| code.tree)
+        .or_else(|| crate::code_kept::CodeTrees::taking(repo).worktree())
+}
+
+/// [`taken_tree`] of the working tree as it is now; `None` where only a computation answers ([`TreeDiffer`]).
+pub fn kept_worktree_tree(repo: &Path) -> Option<String> {
+    taken_tree(repo, resolve_rev(repo, DEFAULT_REV).ok()?)
+}
+
 /// The tree id of the code of the working tree as it is now, as [`bind`] records it, keeping nothing; [`TreeDiffer`] holds
 /// the files too.
 ///
 /// # Errors
 /// As [`TreeDiffer::new`].
 pub fn worktree_tree(repo: &Path) -> Result<String, CliError> {
-    match resolve_rev(repo, DEFAULT_REV) {
-        Ok(head) => Ok(kept_code_tree(repo, head, false)?.tree),
-        Err(_) => Ok(read_worktree(repo, None)?.tree.clone()),
+    let head = resolve_rev(repo, DEFAULT_REV).ok();
+    if let Some(tree) = head.clone().and_then(|head| taken_tree(repo, head)) {
+        return Ok(tree);
     }
+    Ok(read_worktree(repo, head)?.tree.clone())
 }
 
 /// [`read_worktree`], where `named` says that `head` stands for the working tree.
