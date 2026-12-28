@@ -226,11 +226,11 @@ pub struct EvidenceArgs {
     /// `--proof` (0.56): where the code under test ran. `None` is `package` on a declared record; an audit has none.
     pub proof: Option<ProofLevel>,
     /// `--environment` (0.56): the host or device and the build, one non-blank line; required for `--proof live`
-    /// ([`check_proof`] refuses it elsewhere).
+    /// ([`check_proofNone`](super::argument_checks::check_proof) refuses it elsewhere).
     pub environment: Option<String>,
     /// `evidence add-all` (0.18 D1): one record per indexed scenario of
     /// `--project` that owns a case in the `--report`s
-    /// ([`run_add_all`]).
+    /// ([`run_add_allNone`](super::add_all::run_add_all)).
     pub all_scenarios: bool,
     /// `--from-ci` (0.40): record the batch as a CI run, with the `ci` block the CI environment says ([`crate::ci_env`]).
     pub from_ci: bool,
@@ -246,8 +246,8 @@ pub struct EvidenceArgs {
     pub evaluator_digest: Option<String>,
     pub audit_result: Option<String>,
     /// 0.16 M7: attest anyway while a subject this record attests for has
-    /// an enforced, unapproved brief ([`brief_refusals`]); recorded on the
-    /// record as its [`BriefOverride`], with the actor.
+    /// an enforced, unapproved brief ([`brief_refusalsNone`](super::briefs::brief_refusals)); recorded on the
+    /// record as its [`BriefOverrideNone`](canon_model::BriefOverride), with the actor.
     pub override_reason: Option<String>,
     /// `--workflow` and `--step` (0.58): the tag every record of the run carries, checked before anything is written.
     pub workflow: Option<String>,

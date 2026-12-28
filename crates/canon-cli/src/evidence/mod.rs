@@ -200,7 +200,7 @@
 //! `unreviewed-promotion` naming the subject and its canon `brief.md`
 //! (with the `Source:` pointer to write, for a change from an external
 //! plan), as the ship guard prints it. `--override-reason` attests anyway and
-//! records a [`BriefOverride`] (reason, waived refusals, actor) on the
+//! records a [`BriefOverrideNone`](canon_model::BriefOverride) (reason, waived refusals, actor) on the
 //! record, which `canon status` and `canon gate check` list. A subject
 //! with no brief to answer is unaffected. `canon reviews scenario` and `canon
 //! findings create` are not refused.
