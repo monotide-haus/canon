@@ -96,7 +96,7 @@ pub(crate) fn push(folder: &Path, remote: &Remote, moves: &[Move<'_>], limit: Du
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match ask(folder, remote, &args, limit) {
         Ok(_) => Pushed::Taken,
-        Err(Failed::Absent) => Pushed::Silent("no answer".to_string()),
+        Err(Failed::Absent(_)) => Pushed::Silent("no answer".to_string()),
         Err(Failed::Unreachable(said)) => judge(&said),
     }
 }

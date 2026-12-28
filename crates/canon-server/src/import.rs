@@ -133,8 +133,9 @@ pub fn import(
             ),
         ));
     }
+    // asked anew before each call to the host: the token of a GitHub App lives an hour, and an import may take longer
+    let remote = || code.remote(repository);
     store.create(repository, |folder| {
-        let remote = code.remote(repository)?;
         let commit = clone(folder, &remote, request.commit)?;
         let settings = text(folder, &format!("{commit}:{CANON_YAML}"))?
             .ok_or_else(|| invalid("commit", format!("{commit} has no canon.yaml")))?;
@@ -161,11 +162,10 @@ pub fn import(
         if let Some(old) = &request.records {
             hosts.push(old_host(old)?);
         }
-        hosts.push(remote);
+        hosts.push(remote()?);
         check_out(folder, &files, &hosts)?;
-        let remote = &hosts[hosts.len() - 1];
         no_pointers(folder, &files)?;
-        let (commits, missing) = bring_named(folder, remote, &files)?;
+        let (commits, missing) = bring_named(folder, &remote, &files)?;
         let left_in_product = left_in_product(folder, &commit, &settings, &places, &files)?;
         // the settings and the profile are those of the default branch, whatever another branch says
         let of_records: Vec<String> = places
@@ -208,10 +208,15 @@ pub fn import(
 }
 
 /// Make `folder` a clone of `remote` without files, `HEAD` at the product commit: that commit.
-fn clone(folder: &Path, remote: &Remote, wanted: Option<&str>) -> Result<String, StoreError> {
-    init(folder, &remote.url)?;
-    code::fetch_refs(folder, remote, true, FIRST_FETCH)?;
-    if let Some(branch) = code::default_branch(folder, remote, FIRST_FETCH)? {
+fn clone(
+    folder: &Path,
+    remote: &dyn Fn() -> Result<Remote, Failed>,
+    wanted: Option<&str>,
+) -> Result<String, StoreError> {
+    let first = remote()?;
+    init(folder, &first.url)?;
+    code::fetch_refs(folder, &first, true, FIRST_FETCH)?;
+    if let Some(branch) = code::default_branch(folder, &remote()?, FIRST_FETCH)? {
         code::set_default_branch(folder, &branch)?;
     }
     let commit = match wanted {
@@ -226,11 +231,7 @@ fn clone(folder: &Path, remote: &Remote, wanted: Option<&str>) -> Result<String,
             .ok_or_else(|| invalid("commit", "is needed: the code host names no default branch"))?,
     };
     if !code::pin(folder, &commit)? {
-        match code::by_name(folder, remote, &commit, FIRST_FETCH) {
-            Ok(()) | Err(Failed::Absent) => {}
-            Err(silent) => return Err(silent.into()),
-        }
-        if !code::pin(folder, &commit)? {
+        if code::bring_all(folder, remote, &[&commit], FIRST_FETCH)?.is_empty() {
             return Err(invalid(
                 "commit",
                 format!("{commit} is not on the code host"),
@@ -1073,26 +1074,23 @@ fn named(folder: &Path, files: &[Entry]) -> Result<BTreeMap<String, (String, boo
 /// Fetch and pin the commits `files` name: how many there are now, and those the host does not have.
 fn bring_named(
     folder: &Path,
-    remote: &Remote,
+    remote: &dyn Fn() -> Result<Remote, Failed>,
     files: &[Entry],
 ) -> Result<(usize, Vec<Value>), StoreError> {
-    let (mut commits, mut missing) = (0, Vec::new());
-    for (sha, (path, sure)) in named(folder, files)? {
-        if !code::pin(folder, &sha)? {
-            match code::by_name(folder, remote, &sha, FIRST_FETCH) {
-                Ok(()) | Err(Failed::Absent) => {}
-                Err(silent) => return Err(silent.into()),
-            }
-            if !code::pin(folder, &sha)? {
-                if sure {
-                    missing.push(json!({"commit": sha, "namedBy": path}));
-                }
-                continue;
-            }
-        }
-        commits += 1;
-    }
-    Ok((commits, missing))
+    let named = named(folder, files)?;
+    let names: Vec<&str> = named.keys().map(String::as_str).collect();
+    let mut there = code::pin_all(folder, &names)?;
+    let away: Vec<&str> = names
+        .into_iter()
+        .filter(|name| !there.contains(name))
+        .collect();
+    there.extend(code::bring_all(folder, remote, &away, FIRST_FETCH)?);
+    let missing = named
+        .iter()
+        .filter(|(name, (_, sure))| *sure && !there.contains(name.as_str()))
+        .map(|(name, (path, _))| json!({"commit": name, "namedBy": path}))
+        .collect();
+    Ok((there.len(), missing))
 }
 
 /// Write the records of `repository` to `out`, a folder that is not there or empty: what was written.

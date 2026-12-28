@@ -68,6 +68,8 @@ pub struct Manner {
     pub shuts: AtomicBool,
     /// The pushes that arrived.
     pub pushes: AtomicUsize,
+    /// How often a git process came to fetch something or to ask which refs there are.
+    pub visits: AtomicUsize,
     /// What the file store of git LFS does.
     pub files: Mutex<Files>,
     /// The files that do not come when they are fetched, although the store says it has them.
@@ -161,6 +163,9 @@ impl Host {
         {
             manner.down.store(true, Ordering::SeqCst);
             return broken(request, 503);
+        }
+        if query.contains("service=git-upload-pack") {
+            manner.visits.fetch_add(1, Ordering::SeqCst);
         }
         if let Some((repository, call)) = path.split_once("/info/lfs/") {
             let (repository, call) = (repository.to_string(), call.to_string());
