@@ -20,8 +20,6 @@ use crate::partition::{
 use crate::storage::Placement;
 use crate::tier::{StoreError, StoredRecord, Tier, TierQuery, TierReadResult, WriteReceipt};
 
-mod preservation;
-
 /// [`GitTier::scan_kind_where`]/[`GitTier::scan_namespaced_kind`]'s
 /// return shape: kept `(path, record)` pairs plus every violation
 /// encountered along the scan.
@@ -264,9 +262,9 @@ impl Listed {
 }
 
 /// A record file found by a scan, before it is read.
-struct Candidate {
-    absolute: PathBuf,
-    relative: PathBuf,
+pub(crate) struct Candidate {
+    pub(crate) absolute: PathBuf,
+    pub(crate) relative: PathBuf,
     stamp: Option<FileStamp>,
     one_file_a_record: bool,
 }
@@ -460,7 +458,7 @@ fn count_read(absolute: &Path, bytes: &[u8]) {
 }
 
 /// One file read and validated, uncached.
-fn read_validated(
+pub(crate) fn read_validated(
     kind: RecordKind,
     candidate: &Candidate,
 ) -> Result<Result<RawRecord, EvidenceViolation>, StoreError> {
@@ -814,7 +812,7 @@ impl GitTier {
 
     /// The record files under `kind={kind}/` in path order, none when the directory is missing or is not
     /// one. A symlink (the directory or any entry) is refused.
-    fn candidates(&self, kind: RecordKind) -> Result<Vec<Candidate>, StoreError> {
+    pub(crate) fn candidates(&self, kind: RecordKind) -> Result<Vec<Candidate>, StoreError> {
         let Some(kind_dir) = self.kind_directory(kind)? else {
             return Ok(Vec::new());
         };

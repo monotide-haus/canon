@@ -14,7 +14,7 @@ use serde::Deserialize as _;
 use serde_json::value::RawValue;
 use serde_json::Value;
 
-use super::{read_counted, read_validated, GitTier};
+use crate::git_tier::{read_counted, read_validated, GitTier};
 use crate::tier::StoreError;
 
 const KIND: RecordKind = RecordKind::PreservationEvent;
