@@ -40,6 +40,7 @@ pub(crate) use crate::record_index::{hold, wrote};
 
 mod judged;
 pub(crate) use judged::{Elsewhere, Judged};
+pub(crate) mod of_scenario;
 
 /// The kinds a read of the ledger opens. Evidence is apart: its files hold many records.
 const KINDS: [RecordKind; 14] = [

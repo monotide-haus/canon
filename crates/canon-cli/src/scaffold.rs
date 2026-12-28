@@ -578,11 +578,82 @@ impl Planner {
         {
             return Err(crate::cli_error::refused("SCENARIO_TAG_EXISTS", format!("`@{}` already exists in `{}`; never a silent duplicate", tag.as_str(), feature_path.display())).hint(atip::Hint::text("choose an unused scenario id; `canon inventory sync` refreshes the index of the existing ones")).field("/id"));
         }
+        for root in self
+            .roots
+            .iter()
+            .filter(|root| path_under_root(&feature_path, &root.root))
+        {
+            self.refuse_taken(&root.id, tag)?;
+        }
         Ok(Planned {
             feature_path,
             flow_tag,
             existing,
         })
+    }
+
+    /// Refuses `tag`, which no `.feature` file declares, when records of spec root `project` name it: a new scenario would
+    /// count them as its own (#467). The record index answers that without opening a record; only a refusal reads more.
+    fn refuse_taken(&self, project: &ProjectId, tag: &ScenarioId) -> Result<(), CliError> {
+        let ledger = canon_gate::GateCtx::from_repo(&self.repo_root).ledger_root;
+        let naming = |wanted: &dyn Fn(&str) -> bool| {
+            crate::record_scope::of_scenario::naming(&self.repo_root, &ledger, wanted)
+        };
+        let kept = crate::scenario_state::records_kept(
+            naming(&|id| id == tag.as_str())?
+                .iter()
+                .map(|n| (n.kind, n.project.as_deref(), n.scenario.as_str())),
+            project,
+            tag,
+        );
+        let count = kept.evidence + kept.reviews + kept.divergences;
+        if count == 0 {
+            return Ok(());
+        }
+        // the surface with its dot, and the two or more digits after it
+        let (surface, number) = tag
+            .as_str()
+            .split_at(tag.as_str().rfind('.').map_or(0, |at| at + 1));
+        let on_surface = naming(&|id| id.starts_with(surface))?;
+        let states = self
+            .scenario_states
+            .get_or_init(|| crate::scenario_state::local_states(&self.repo_root));
+        let taken: BTreeSet<&str> = on_surface
+            .iter()
+            .filter(|n| n.project.as_deref().is_none_or(|p| p == project.as_str()))
+            .map(|n| n.scenario.as_str())
+            .chain(
+                states
+                    .iter()
+                    .filter(|state| &state.project_id == project)
+                    .map(|state| state.scenario_id.as_str()),
+            )
+            .chain(self.corpus.iter().flatten().map(String::as_str))
+            .collect();
+        let mut next = number.parse::<u64>().unwrap_or_default();
+        let free = loop {
+            next = next.saturating_add(1);
+            let id = format!("{surface}{next:0width$}", width = number.len());
+            if !taken.contains(id.as_str()) {
+                break id;
+            }
+        };
+        Err(crate::cli_error::refused(
+            "SCENARIO_CONFLICT",
+            format!(
+                "no `.feature` file declares `{}`, but {count} record(s) of spec root `{}` name it (evidence and audits: {}, reviews: {}, divergences: {}): a new scenario would count them as its own, so nothing was written for it",
+                tag.as_str(),
+                project.as_str(),
+                kept.evidence,
+                kept.reviews,
+                kept.divergences,
+            ),
+        )
+        .reason("NUMBER_HAS_RECORDS")
+        .field("/id")
+        .hint(atip::Hint::text(format!(
+            "create `{free}` instead; to bring a removed scenario back, restore its part of the `.feature` file from git, and it keeps its records"
+        ))))
     }
 }
 

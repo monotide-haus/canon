@@ -29,6 +29,7 @@ use serde::{Deserialize as _, Serialize};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::{resolve_canon_yaml, resolve_repo_root};
 use crate::inventory::SyncCtx;
+use crate::scenario_batch as batch;
 
 /// The scenario lifecycle leaf that runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -429,45 +430,54 @@ fn scenario_in_history(ctx: &GateContext, project: &ProjectId, scenario: &Scenar
             .scenarios
             .iter()
             .any(|s| &s.project_id == project && &s.scenario_id == scenario)
-        || ctx.evidence.iter().chain(ctx.audits.iter()).any(|e| {
-            e.scenario_id.as_ref() == Some(scenario)
-                && e.project_id.as_ref().is_none_or(|p| p == project)
-        })
-        || ctx
-            .reviews
-            .iter()
-            .any(|r| &r.project_id == project && r.scenario_id.as_ref() == Some(scenario))
-        || ctx
-            .divergences
-            .iter()
-            .any(|d| &d.project_id == project && &d.scenario_id == scenario)
+        || kept_in(ctx, project, scenario) != RecordsKept::default()
 }
 
-fn records_kept(ctx: &GateContext, project: &ProjectId, scenario: &ScenarioId) -> RecordsKept {
-    let evidence = ctx
-        .evidence
-        .iter()
-        .chain(ctx.audits.iter())
-        .filter(|e| {
-            e.scenario_id.as_ref() == Some(scenario)
-                && e.project_id.as_ref().is_none_or(|p| p == project)
-        })
-        .count();
-    let reviews = ctx
-        .reviews
-        .iter()
-        .filter(|r| &r.project_id == project && r.scenario_id.as_ref() == Some(scenario))
-        .count();
-    let divergences = ctx
-        .divergences
-        .iter()
-        .filter(|d| &d.project_id == project && &d.scenario_id == scenario)
-        .count();
-    RecordsKept {
-        evidence,
-        reviews,
-        divergences,
+fn kept_in(ctx: &GateContext, project: &ProjectId, scenario: &ScenarioId) -> RecordsKept {
+    let evidence = ctx.evidence.iter().chain(&ctx.audits).filter_map(|e| {
+        let project = e.project_id.as_ref().map(ProjectId::as_str);
+        Some((
+            RecordKind::Evidence,
+            project,
+            e.scenario_id.as_ref()?.as_str(),
+        ))
+    });
+    let reviews = ctx.reviews.iter().filter_map(|r| {
+        let scenario = r.scenario_id.as_ref()?.as_str();
+        Some((RecordKind::Review, Some(r.project_id.as_str()), scenario))
+    });
+    let divergences = ctx.divergences.iter().map(|d| {
+        let project = Some(d.project_id.as_str());
+        (RecordKind::Divergence, project, d.scenario_id.as_str())
+    });
+    records_kept(
+        evidence.chain(reviews).chain(divergences),
+        project,
+        scenario,
+    )
+}
+
+/// How many of `records`, each its kind, spec root and scenario, are of `scenario` in spec root `project`: what closing it
+/// keeps, and what keeps its number taken once no `.feature` file declares it. Evidence written before records named a spec
+/// root names none.
+pub(crate) fn records_kept<'a>(
+    records: impl IntoIterator<Item = (RecordKind, Option<&'a str>, &'a str)>,
+    project: &ProjectId,
+    scenario: &ScenarioId,
+) -> RecordsKept {
+    let mut kept = RecordsKept::default();
+    for (kind, of, named) in records {
+        if named != scenario.as_str() || of.is_some_and(|of| of != project.as_str()) {
+            continue;
+        }
+        match kind {
+            RecordKind::Evidence => kept.evidence += 1,
+            RecordKind::Review => kept.reviews += 1,
+            RecordKind::Divergence => kept.divergences += 1,
+            _ => {}
+        }
     }
+    kept
 }
 
 /// Check whether `target` is reachable from any node in `starts` via `superseded_by` edges in
@@ -525,6 +535,8 @@ fn execute(
     call: &Call<'_>,
     relay: Option<ApprovalRelay>,
 ) -> Result<(), CliError> {
+    // before anything is read: a batch that writes keeps every other writer out from its first judgement on
+    batch::hold(root)?;
     let canon_yaml = resolve_canon_yaml(root);
     let registry = crate::stores::open_store(&canon_yaml)
         .map_err(|e| crate::read_cause::store_cli_error(&e))?;
@@ -532,7 +544,8 @@ fn execute(
         SyncCtx::from_repo(root).map_err(|e| crate::read_cause::config_error(e.to_string()))?;
     let mut ctx = load_context(root)?;
     crate::inventory::overlay_stale_index(&mut ctx);
-    let states = read_states(&registry)?;
+    let mut states = read_states(&registry)?;
+    states.extend(batch::judged(root));
 
     let (project_id, spec_root) =
         resolve_project_root(&sync, &ctx, call.project, call.scenario, &states)?;
@@ -692,12 +705,15 @@ fn execute(
             }
         }
 
-        // 4. Surface required-case guard (e.g. `@case:failure`).
+        // 4. Surface required-case guard (e.g. `@case:failure`), on what the surface is left with: a batch closes
+        // all it names, whatever their order (#468).
         let target_surface = surface_of(scenario_id);
+        let closed_by_batch = batch::closes(root, &project_id);
         let closed_in_project: BTreeSet<&ScenarioId> = states
             .iter()
             .filter(|s| s.project_id == project_id)
             .map(|s| &s.scenario_id)
+            .chain(&closed_by_batch)
             .collect();
         let remaining_active: Vec<(&ScenarioId, &Vec<String>)> = live_by_id
             .iter()
@@ -740,7 +756,11 @@ fn execute(
                     )
                     .reason("MISSING_REQUIRED_CASE")
                     .hint(atip::Hint::text(format!(
-                        "add another `@case:{req}` scenario on `{target_surface}` first, or retire/supersede the remaining active scenarios on `{target_surface}` so the whole surface closes",
+                        "add another `@case:{req}` scenario on `{target_surface}` first, or retire/supersede the remaining active scenarios on `{target_surface}` so the whole surface closes{}",
+                        crate::served::or(
+                            " (one `--input` batch can name them all)",
+                            "; a canon server judges each element of an `--input` batch alone, so name the ones with that case last",
+                        ),
                     )));
                     tolerance.allow(refusal, id)?;
                 }
@@ -751,7 +771,7 @@ fn execute(
         crate::write_mode::check_kinds_writable(&canon_yaml, &[RecordKind::ScenarioState])?;
     }
 
-    let kept = records_kept(&ctx, &project_id, scenario_id);
+    let kept = kept_in(&ctx, &project_id, scenario_id);
 
     let (stored, at): (ScenarioState, DateTime<Utc>) =
         if let (true, Some(prev)) = (unchanged, existing) {
@@ -800,7 +820,7 @@ fn execute(
             stored.relay = relay;
             stored.envelope.advisory = tolerance.mark();
 
-            let persisted = if call.dry_run {
+            let persisted = if call.dry_run || batch::judging() {
                 registry.check_persist::<ScenarioState>()
             } else {
                 registry.persist(&stored).map(drop)
@@ -813,6 +833,7 @@ fn execute(
                         leaf.command()
                     ))))
             })?;
+            batch::note(root, &stored, call.dry_run);
             tolerance.say(leaf.command());
             (stored, now)
         };

@@ -305,6 +305,7 @@ const AUDIT: &[Row] = &[
     ("SCENARIO_CONFLICT", "FORKED_STATE", "resolve the conflicting scenario_state files in the ledger"),
     ("SCENARIO_CONFLICT", "MISSING_REQUIRED_CASE", "add another required-case scenario on that surface or close all remaining active scenarios"),
     ("SCENARIO_CONFLICT", "SELF_SUPERSEDE", "pass distinct active replacement scenario ids with --by"),
+    ("SCENARIO_CONFLICT", "NUMBER_HAS_RECORDS", "create the id the hint names, or restore the removed scenario from git"),
     ("SCENARIO_CONFLICT", "REPLACEMENT_NOT_ACTIVE", "point --by at an active scenario in the spec corpus"),
     ("SCENARIO_CONFLICT", "CYCLE", "point --by at an active scenario that does not transitively supersede this scenario"),
     ("SUBJECT_CONFLICT", "APPROVED_BRIEF", "leave the change adopted"),
