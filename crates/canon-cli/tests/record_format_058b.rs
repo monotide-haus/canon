@@ -2390,6 +2390,90 @@ fn format_approvals_regression_multi_brief_single_policy_event_and_display_line_
     );
 }
 
+/// authoring.migrate.33: a record of the old format that came in beside approvals recorded since is moved, and the approvals stand.
+#[test]
+fn authoring_migrate_33_an_approval_recorded_without_a_line_stands_through_a_later_migration() {
+    let dir = init_clean_repo();
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "subjects", "create", "--id", "demo", "--domain", "core", "--title", "Demo",
+        ],
+    );
+    ok(
+        r,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "recorded",
+            "--subject",
+            "demo",
+            "--title",
+            "recorded",
+        ],
+    );
+    let brief = r.join(".canon/changes/recorded/brief.md");
+    std::fs::write(&brief, complete_brief().replace("add-login", "recorded")).unwrap();
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "recorded",
+            "--approver",
+            "Alice",
+            "--note",
+            "go",
+            "--json",
+        ],
+    );
+    let text = std::fs::read_to_string(&brief).unwrap();
+    let without_line: String = text
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("Approved:"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    std::fs::write(&brief, without_line).unwrap();
+
+    // a branch an older canon wrote on is merged: one evidence record of the old format
+    let old = json!({
+        "schema": 1,
+        "kind": "evidence",
+        "at": "2026-01-01T00:00:00Z",
+        "actor": { "agent_id": "a", "role": "implementer" },
+        "task_id": "late#1",
+        "verdict": "faithful"
+    });
+    let digest = canon_store::partition::content_digest(&old);
+    write_file(
+        r,
+        &format!(".canon/ledger/kind=evidence/late_{digest}.json"),
+        &serde_json::to_string_pretty(&old).unwrap(),
+    );
+    std::fs::remove_file(r.join(".canon/format")).unwrap();
+    git(r, &["add", "-A"]);
+    git(
+        r,
+        &["commit", "-q", "-m", "merge a branch of an older canon"],
+    );
+
+    // the form of the record first, then its place
+    for step in ["form", "place"] {
+        let plan = json_of(&ok(r, &["migrate", "--json"]));
+        let digest = plan["data"]["planDigest"].as_str().expect("a plan");
+        ok(
+            r,
+            &["migrate", "--commit", "--plan-digest", digest, "--json"],
+        );
+        git(r, &["add", "-A"]);
+        git(r, &["commit", "-q", "-m", step]);
+    }
+    let got = json_of(&ok(r, &["briefs", "get", "recorded", "--json"]));
+    assert_eq!(got["data"]["state"], json!("approved"), "{got}");
+}
+
 #[test]
 fn format_cutover_regression_write_lock_holds_destructive_migrate_modes() {
     assert_eq!(

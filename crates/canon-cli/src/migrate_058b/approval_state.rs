@@ -32,7 +32,20 @@ pub(crate) fn compute_pre_migration_approval_state(
                 ChangeDecision::Deferred | ChangeDecision::Dropped => {
                     return EffectiveApprovalState::Closed;
                 }
-                ChangeDecision::Approved => {}
+                // an approval recorded with its digest stands whether or not a line repeats it (0.71)
+                ChangeDecision::Approved => {
+                    if let (Some(recorded), Ok(change)) =
+                        (latest_cs.brief_digest.as_deref(), ChangeId::parse(slug))
+                    {
+                        return judged_state(
+                            repo,
+                            &change,
+                            recorded,
+                            latest_cs.brief_read.as_ref(),
+                            brief_text,
+                        );
+                    }
+                }
             }
         }
     }

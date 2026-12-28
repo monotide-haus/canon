@@ -35,6 +35,7 @@ The two options of `canon findings settle` that name what is missing have names 
 ### Fixed
 
 - `canon scenarios create` refuses a number that evidence, reviews, audits or divergences name while no `.feature` file declares it (`SCENARIO_CONFLICT`, reason `NUMBER_HAS_RECORDS`). The hint names the next number of the surface that is free, and says that bringing the removed part of the file back from git brings its evidence back too (#467).
+- `canon migrate` moves the records of a repository where an approval stands in a record with its digest and the brief has no `Approved:` line. It stopped with `MIGRATION_INVALID` (`APPROVAL_STATE_CHANGED`) and rolled back, because the state it read before the step overlooked that approval.
 
 ## 0.70.0 (2026-12-28)
 
