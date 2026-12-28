@@ -1,0 +1,43 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "brief-reviewer-071",
+    "role": "reviewer",
+    "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+  },
+  "at": "2026-12-28T07:40:21.752859124Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-71-scenario-ids",
+  "code_tree": "ea601392a2891721668cabb1614ab1211bbe8fe4",
+  "digest": "sha256:4d712ca0173b97c2c8cf22dcd1dc83c4d771936120763c638aee500eb0934728",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 파일에 없는 번호에 증거, 심사, 감사, 갈린 판정이 하나라도 있으면 `SCENARIO_CONFLICT`로 거절한다. 보관된 기록도 본다.",
+    "prefix": "`SCENARIO_CONFLICT`\n\n### F1 번호\n\n",
+    "suffix": "\n- 거절은 그 기록이 몇 건인지와, 같은 면에서 기록도 "
+  },
+  "file_ref": ".canon/changes/canon-0-71-scenario-ids/brief.md:39",
+  "first_fixed": {
+    "at": "2026-12-28T07:40:21.752859124Z",
+    "by": {
+      "agent_id": "brief-reviewer-071",
+      "role": "reviewer",
+      "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+    }
+  },
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "2ddf4cdb740d32212b8c84f1bc41e8f6908e040f",
+  "resolution_sha": "0e9226615fdc2c2939948fcf76b38e9d9af77ece",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAXSEBA2M40JG7PRTM9W9WMJ",
+  "reviewed_sha": "74b58c2b46d06b59ee9c8caec5e420ccfc235460",
+  "reviewer": "brief-reviewer-071",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Say the records are looked up in the scenario's own spec root (project): the same id in another root must not refuse, and the next free number is per root.",
+  "worktree_dirty": true
+}
