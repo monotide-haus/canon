@@ -114,7 +114,7 @@ Feature: gate staleness-scope
   @lane:behavior
   @case:happy
   @flow:canon-0-70-stale-paths.F1
-  @gate.staleness-scope.13
+  @gate.staleness-scope.23
   Scenario: Both commands list a scenario whose declared surface changed, with the changed paths
     Given a subject's scenario whose evidence declares the surface `src`, committed
     When five files under `src` are edited and committed, and `canon status` and `canon gate check` run
@@ -126,7 +126,7 @@ Feature: gate staleness-scope
   @lane:behavior
   @case:happy
   @flow:canon-0-70-stale-paths.F1
-  @gate.staleness-scope.14
+  @gate.staleness-scope.24
   Scenario: Commits past the ceiling are listed with both counts and the code paths committed since
     Given `staleness.max_commits_behind: 1` and a subject's scenario whose evidence declares no surface
     When two commits change code, one of which also changes a record of canon and a file of `code.exclude`, and `canon status` and `canon gate check` run

@@ -808,9 +808,9 @@ fn set_policy(repo: &Path, staleness: &str) {
     );
 }
 
-/// gate.staleness-scope.13: both commands name every changed path under the declared surface, and a text the first three.
+/// gate.staleness-scope.23: both commands name every changed path under the declared surface, and a text the first three.
 #[test]
-fn gate_staleness_scope_13_both_commands_list_a_changed_declared_surface_with_its_paths() {
+fn gate_staleness_scope_23_both_commands_list_a_changed_declared_surface_with_its_paths() {
     let files = ["src/a.rs", "src/b.rs", "src/c.rs", "src/d.rs", "src/e.rs"];
     let dir = project_owned(1, 1, &files);
     let repo = dir.path();
@@ -842,10 +842,10 @@ fn gate_staleness_scope_13_both_commands_list_a_changed_declared_surface_with_it
     }
 }
 
-/// gate.staleness-scope.14: past `max_commits_behind` both counts and the code paths, without canon's records and
+/// gate.staleness-scope.24: past `max_commits_behind` both counts and the code paths, without canon's records and
 /// `code.exclude`.
 #[test]
-fn gate_staleness_scope_14_commits_past_the_ceiling_are_listed_with_the_code_paths() {
+fn gate_staleness_scope_24_commits_past_the_ceiling_are_listed_with_the_code_paths() {
     let dir = project_owned(1, 1, &["src/a.rs", "src/b.rs"]);
     let repo = dir.path();
     set_policy(repo, "  max_commits_behind: 1\n");
@@ -881,10 +881,10 @@ fn gate_staleness_scope_14_commits_past_the_ceiling_are_listed_with_the_code_pat
     }
 }
 
-/// gate.staleness-scope.14 in a repository that is a directory of its work tree: git names the paths from the top of that
+/// gate.staleness-scope.24 in a repository that is a directory of its work tree: git names the paths from the top of that
 /// tree, and the records and `code.exclude` are still told from the code.
 #[test]
-fn gate_staleness_scope_14_a_repository_below_the_top_of_its_work_tree_lists_its_code_alone() {
+fn gate_staleness_scope_24_a_repository_below_the_top_of_its_work_tree_lists_its_code_alone() {
     let dir = project_owned(1, 1, &["src/a.rs", "src/b.rs"]);
     let top = TempDir::new().unwrap();
     let repo = &top.path().join("app");
