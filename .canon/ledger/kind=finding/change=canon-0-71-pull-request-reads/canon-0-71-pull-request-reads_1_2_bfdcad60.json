@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-071",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T05:54:11.800853733Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-71-pull-request-reads",
+  "code_tree": "51dcda8f23331d95b76279ff398982b3ace8db39",
+  "digest": "sha256:ffabccc93287e2feac1a05316d964a49a75dd1990c462451b318d2f15d788081",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| 보관한 기록, 이은 변경의 것 | 막는다 | 막는다 |",
+    "prefix": "변경이라고 말하는 것 | 막지 않는다 | 막지 않는다 |\n",
+    "suffix": "\n| 보관한 기록, 다른 변경의 것, `--diff` 범위"
+  },
+  "file_ref": ".canon/changes/canon-0-71-pull-request-reads/brief.md:61",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAXKD9A1MW7WFCEQGSSCR6JD",
+  "reviewed_sha": "783ef4a88b87dc0799305f1cc000a72cbc4b9c0f",
+  "reviewer": "brief-reviewer-071",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "No row for an archived file whose name says no change (an archived evidence run file is named by time): today every pull request judges it, and picking archived files by the linked changes leaves it open whether it still blocks.",
+  "worktree_dirty": true
+}

@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-071",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T05:54:12.993313444Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-71-pull-request-reads",
+  "code_tree": "51dcda8f23331d95b76279ff398982b3ace8db39",
+  "digest": "sha256:3cf3d56e712739fe6048fb43de6962ed2eeed444a7eae015317a7ef187e21857",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| \"**The records win.** The database learns of a recorded event only by reading the committed record\" ([One database](docs/design/plan-graph.md#works-database)) | F1. 색인은 파일의 상태가 그대로일 때만 믿는다 | 없음. 색인의 모양과 자리도 그대로다 |",
+    "prefix": " 것만 본다. 나머지는 `gate check`가 본다 |\n",
+    "suffix": "\n\n## Intent\n\n`gate check --pull-"
+  },
+  "file_ref": ".canon/changes/canon-0-71-pull-request-reads/brief.md:17",
+  "kind": "finding",
+  "review_id": "01MAXKD9A1MW7WFCEQGSSCR6JD",
+  "reviewed_sha": "783ef4a88b87dc0799305f1cc000a72cbc4b9c0f",
+  "reviewer": "brief-reviewer-071",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The quoted sentence 'The records win' is about the server's works database, not the derived record index that row speaks of.",
+  "worktree_dirty": true
+}

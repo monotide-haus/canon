@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-071",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T05:54:12.522101826Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-71-pull-request-reads",
+  "code_tree": "51dcda8f23331d95b76279ff398982b3ace8db39",
+  "digest": "sha256:17f315e3b53ee555824aa78eec7e595f23b3ffe7dde3bf54a29299836df8494e",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "`gate check --pull-request`는 풀 리퀘스트에 이은 변경만 판정한다. 그러나 판정하기 전에 원장의 기록과 보관한 기록을 모두 연다. canon의 저장소에서는 파일 20,000개를 열고 메모리 395MB를 쓴다. 풀 리퀘스트마다 도는 검사이므로 저장소가 클수록 CI의 비용이 커진다.",
+    "prefix": " 색인의 모양과 자리도 그대로다 |\n\n## Intent\n\n",
+    "suffix": "\n\n## Desired outcome\n\n==**검사가 여는"
+  },
+  "file_ref": ".canon/changes/canon-0-71-pull-request-reads/brief.md:21",
+  "kind": "finding",
+  "review_id": "01MAXKD9A1MW7WFCEQGSSCR6JD",
+  "reviewed_sha": "783ef4a88b87dc0799305f1cc000a72cbc4b9c0f",
+  "reviewer": "brief-reviewer-071",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The measured peak of the pull request check is 523 MB, not the 395 MB the brief states (395 is the resident size after the migration-record phase).",
+  "worktree_dirty": true
+}
