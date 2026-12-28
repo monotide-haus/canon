@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use canon_cli::git_rev::{bind, code_tree, DEFAULT_REV};
+use canon_cli::git_rev::{bind, code_tree, hold_one_reading, keep_code_trees, DEFAULT_REV};
 use canon_store::git::GitCall;
 
 fn git(repo: &Path, args: &[&str]) -> String {
@@ -39,7 +39,10 @@ fn commit(repo: &Path) {
 fn bound_as_computed(repo: &Path, state: &str) -> String {
     let computed = code_tree(repo, None).unwrap();
     for _ in 0..2 {
+        // as a command that writes does it: bound, and kept once it has landed
+        let _one = hold_one_reading();
         let bound = bind(repo, DEFAULT_REV).unwrap();
+        keep_code_trees();
         assert_eq!(
             (bound.code_tree.as_str(), bound.worktree_dirty),
             (computed.tree.as_str(), computed.dirty),

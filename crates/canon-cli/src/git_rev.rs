@@ -218,7 +218,7 @@ pub fn bind(repo: &Path, rev: &str) -> Result<Bound, CliError> {
         ))
     })?;
     let CodeTree { tree, dirty } = if rev == DEFAULT_REV {
-        kept_code_tree(repo, sha.as_str().to_string())?
+        kept_code_tree(repo, sha.as_str().to_string(), true)?
     } else {
         code_tree(repo, Some(rev))?
     };
@@ -1113,6 +1113,8 @@ struct HeldCode {
     readings: Vec<Rc<Reading>>,
     /// The code trees had from those kept between calls ([`kept_code_tree`]), by repository and commit.
     kept: Vec<((PathBuf, Option<String>), CodeTree)>,
+    /// What a write computed of the kept trees, written once it has landed ([`keep_code_trees`]).
+    unsaved: Option<crate::code_kept::CodeTrees>,
 }
 
 impl HeldCode {
@@ -1352,14 +1354,23 @@ fn of(repo: &Path, head: Option<String>) -> (PathBuf, Option<String>) {
 }
 
 /// [`worktree_code_tree`] over commit `head`, from the trees kept between calls ([`crate::code_kept`]) where they hold; the
-/// computation that keeps nothing answers where they do not. A command that holds its reading asks once.
-fn kept_code_tree(repo: &Path, head: String) -> Result<CodeTree, CliError> {
+/// computation that keeps nothing answers where they do not. A command that holds its reading asks once. `writes` says
+/// that the caller records the tree: what is computed is then kept, once the write has landed. A batch has its own kept
+/// index ([`keep_code_index`]).
+fn kept_code_tree(repo: &Path, head: String, writes: bool) -> Result<CodeTree, CliError> {
+    if KEPT.with_borrow(Option::is_some) {
+        return worktree_code_tree(repo, Some(head));
+    }
     let of = of(repo, Some(head));
     let named = code_commit::named().is_some();
     if let Some(code) = HELD.with_borrow(|held| held.as_ref()?.tree(&of, named)) {
         return Ok(code);
     }
-    let mut trees = crate::code_kept::CodeTrees::open(repo);
+    let mut trees = if writes {
+        crate::code_kept::CodeTrees::open(repo)
+    } else {
+        crate::code_kept::CodeTrees::taking(repo)
+    };
     let kept = trees.worktree().and_then(|tree| {
         let committed = trees.commit(of.1.as_deref()?)?;
         Some(CodeTree {
@@ -1367,7 +1378,6 @@ fn kept_code_tree(repo: &Path, head: String) -> Result<CodeTree, CliError> {
             tree,
         })
     });
-    trees.save();
     let code = match kept {
         Some(code) => code,
         None => worktree_code_tree(repo, of.1.clone())?,
@@ -1375,18 +1385,29 @@ fn kept_code_tree(repo: &Path, head: String) -> Result<CodeTree, CliError> {
     HELD.with_borrow_mut(|held| {
         if let Some(held) = held {
             held.kept.push((of, code.clone()));
+            if writes {
+                held.unsaved = Some(trees);
+            }
         }
     });
     Ok(code)
 }
 
-/// The tree id of the code of the working tree as it is now, as [`bind`] records it; [`TreeDiffer`] holds the files too.
+/// Writes the code trees the write of this command computed, once it has landed: a refused one leaves no file.
+pub fn keep_code_trees() {
+    if let Some(trees) = HELD.with_borrow_mut(|held| held.as_mut()?.unsaved.take()) {
+        trees.save();
+    }
+}
+
+/// The tree id of the code of the working tree as it is now, as [`bind`] records it, keeping nothing; [`TreeDiffer`] holds
+/// the files too.
 ///
 /// # Errors
 /// As [`TreeDiffer::new`].
 pub fn worktree_tree(repo: &Path) -> Result<String, CliError> {
     match resolve_rev(repo, DEFAULT_REV) {
-        Ok(head) => Ok(kept_code_tree(repo, head)?.tree),
+        Ok(head) => Ok(kept_code_tree(repo, head, false)?.tree),
         Err(_) => Ok(read_worktree(repo, None)?.tree.clone()),
     }
 }

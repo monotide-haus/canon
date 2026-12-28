@@ -705,7 +705,8 @@ fn a_warm_check_of_a_pull_request_builds_no_tree() {
         ],
     );
     commit_and_age(r);
-    git_calls(r, &["gate", "check", "--pull-request", "7"]);
+    // a read of the change keeps the code trees
+    canon(r, &["changes", "get", SAVE]);
     let (_, calls) = git_calls(r, &["gate", "check", "--pull-request", "7"]);
     let built = ["add", "read-tree", "write-tree"];
     assert!(

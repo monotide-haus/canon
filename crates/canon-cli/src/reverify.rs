@@ -312,8 +312,7 @@ const PATHS_SHOWN: usize = 3;
 /// (0.38) come from the one reading of the work tree.
 #[derive(Debug)]
 pub struct CodeTreeMemo {
-    /// Whether the tree id alone is taken from the trees kept between calls, which the call then writes
-    /// ([`crate::git_rev::worktree_tree`]).
+    /// Whether the tree id alone is taken from the trees kept between calls ([`crate::git_rev::worktree_tree`]).
     kept: bool,
     /// That id, while nothing has asked for more.
     tree: std::cell::OnceCell<Option<String>>,

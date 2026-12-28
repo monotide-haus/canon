@@ -1,5 +1,5 @@
-//! The code trees a command asks for, kept under `.canon/index/` (#374): a write records them, and `status`, the gate check
-//! and a read of one change judge by them. Each is computed by
+//! The code trees a command asks for, kept under `.canon/index/` (#374): a write records them and keeps them once it has
+//! landed, `status` and the gate check take what is kept, and a read of one change does both. Each is computed by
 //! [`crate::git_rev`]: nothing here says what a code tree is.
 //!
 //! # A commit's
@@ -123,8 +123,11 @@ enum Way {
     Whole,
 }
 
+#[derive(Debug)]
 pub(crate) struct CodeTrees {
     repo: PathBuf,
+    /// Whether `HEAD`'s code is kept where it is not yet ([`Self::open`]), which costs more than a computation alone.
+    keeping: bool,
     /// `None` where nothing may be kept: every tree is then computed, as a read of every change computes it.
     place: Option<Place>,
     held: Held,
@@ -424,7 +427,11 @@ impl Place {
             .iter()
             .filter(|path| base.at(path).is_none())
             .flat_map(|path| path.match_indices('/').map(|(at, _)| &path[..at]))
-            .filter(|dir| base.dirs.binary_search_by(|held| held.as_str().cmp(dir)).is_err())
+            .filter(|dir| {
+                base.dirs
+                    .binary_search_by(|held| held.as_str().cmp(dir))
+                    .is_err()
+            })
             .collect();
         for dir in new_dirs {
             settled &= state_of(&mut hash, &repo.join(dir).join(".gitattributes"));
@@ -507,12 +514,22 @@ impl CodeTrees {
             });
         CodeTrees {
             repo: repo.to_path_buf(),
+            keeping: true,
             place,
             held,
             index: None,
             changed: false,
             #[cfg(test)]
             way: None,
+        }
+    }
+
+    /// [`Self::open`] for a call that takes what is kept and writes nothing: where nothing kept answers, the tree is
+    /// computed alone.
+    pub(crate) fn taking(repo: &Path) -> CodeTrees {
+        CodeTrees {
+            keeping: false,
+            ..CodeTrees::open(repo)
         }
     }
 
@@ -549,7 +566,8 @@ impl CodeTrees {
         Some(tree)
     }
 
-    /// The code tree of the working tree as it is now; `None` when it cannot be computed.
+    /// The code tree of the working tree as it is now; `None` when it cannot be computed, or, of a call that takes
+    /// ([`Self::taking`]), when nothing kept answers.
     pub(crate) fn worktree(&mut self) -> Option<String> {
         // `commit` asks whether there is a `place`, so it keeps its own while the named commit is looked up
         if code_commit::named().is_some() {
@@ -558,13 +576,16 @@ impl CodeTrees {
             }
         }
         let Some(place) = self.place.take() else {
-            return computed(&self.repo, None);
+            return self.computed_to_keep();
         };
-        let tree = self
-            .over_head(&place)
-            .or_else(|| computed(&self.repo, None));
+        let tree = self.over_head(&place).or_else(|| self.computed_to_keep());
         self.place = Some(place);
         tree
+    }
+
+    /// The computation for a call that keeps; one that takes computes for itself, and gets `dirty` with it.
+    fn computed_to_keep(&self) -> Option<String> {
+        self.keeping.then(|| computed(&self.repo, None)).flatten()
     }
 
     /// The working tree's tree from what is kept of `HEAD`, or computed so that it can be kept; `None` where only the
@@ -618,6 +639,9 @@ impl CodeTrees {
                 }
                 return Some(tree);
             }
+        }
+        if !self.keeping {
+            return None;
         }
         self.whole(place, config, &listed, &changes)
     }
