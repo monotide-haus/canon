@@ -304,6 +304,13 @@ impl Index {
         Some(swept.into_iter().flatten().collect())
     }
 
+    /// Drops what is still held under `prefix` once its files were swept: each stands for a file that is gone.
+    pub(super) fn forget(&mut self, prefix: &str) {
+        let held = self.held.len();
+        self.held.retain(|name, _| !name.starts_with(prefix));
+        self.dirty |= self.held.len() != held;
+    }
+
     /// Writes the index back when a file was read, added or removed: `swept` in place of all it held but the archive's,
     /// which [`Self::save_part`] sweeps.
     pub(super) fn save(mut self, repo: &Path, swept: &[&[Swept]]) {

@@ -948,12 +948,7 @@ fn staged_reviews(
     };
     if let Some(archive) = tier.archive_tier().filter(|_| !named.is_empty()) {
         *swept = sweep_kind(index, &archive, "archive", RecordKind::Review)?;
-        // what is still held of them stands for a file that is gone
-        let held = index.held.len();
-        index
-            .held
-            .retain(|name, _| !name.starts_with("archive/kind=review/"));
-        index.dirty |= index.held.len() != held;
+        index.forget("archive/kind=review/");
     }
     let found: HashSet<&str> = files
         .iter()
