@@ -290,7 +290,31 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `Unmet::error`, emitted by `brief approve --delegated`.
     ("decision.rs", &["findings settle", "workflows retire"]),
     (
-        "delegation.rs",
+        "delegation/check.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/evaluate.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/mod.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/scope.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/standing.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/steps.rs",
+        &["briefs approve", "findings settle", "workflows retire"],
+    ),
+    (
+        "delegation/unmet.rs",
         &["briefs approve", "findings settle", "workflows retire"],
     ),
     (
@@ -1350,6 +1374,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "works",
         "finding",
         "subject",
+        "delegation",
         "items",
         "roadmap",
         "directives",
