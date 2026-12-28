@@ -451,7 +451,7 @@
           },
           {
             "collection": "texts",
-            "summary": "Read and save the repository's texts: briefs, feature files, workflow definitions and settings files"
+            "summary": "Read and save the repository's texts: briefs, feature files, workflows, evidence schemas and settings"
           },
           {
             "collection": "findings",
@@ -1142,7 +1142,7 @@
           {
             "effect": "read",
             "operation": "texts.get",
-            "summary": "Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256"
+            "summary": "Read one text (a brief, a feature file, a workflow definition, an evidence schema it names or a settings file) with its sha256"
           },
           {
             "effect": "read",
@@ -27330,7 +27330,7 @@
             "domain": {
               "pattern": "^(([^/#\\p{White_Space}]+/[^/#\\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\\p{White_Space}]+)$"
             },
-            "help": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0)",
+            "help": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0). With `--diff`, a range that raises a workflow trigger while no change is linked is `fail`",
             "name": "pullRequest",
             "x-canon": {
               "option": "--pull-request"
@@ -27633,7 +27633,7 @@
                 "description": "ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3)."
               },
               "clean": {
-                "description": "Whether nothing fails the check; `true` too when no change is linked to the pull request.",
+                "description": "Whether nothing fails the check; `true` too when no change is linked to the pull request and its range raises no\nworkflow trigger.",
                 "type": "boolean"
               },
               "commit": {
@@ -27864,7 +27864,7 @@
                 "type": "string"
               },
               "pullRequest": {
-                "description": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0)",
+                "description": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0). With `--diff`, a range that raises a workflow trigger while no change is linked is `fail`",
                 "pattern": "^(([^/#\\p{White_Space}]+/[^/#\\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\\p{White_Space}]+)$",
                 "type": "string"
               },
@@ -28100,7 +28100,7 @@
               },
               {
                 "const": "none",
-                "description": "No change is linked to the pull request: nothing was judged, and nothing is blocked.",
+                "description": "No change is linked to the pull request, and no workflow trigger is known to be raised: nothing was judged, and\nnothing is blocked.",
                 "type": "string"
               }
             ]
@@ -57319,7 +57319,7 @@
             "when": "several ids are asked, as arguments or as an --input batch, or --each, --limit or --cursor is given"
           }
         ],
-        "summary": "Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256",
+        "summary": "Read one text (a brief, a feature file, a workflow definition, an evidence schema it names or a settings file) with its sha256",
         "x-canon": {
           "roles": [
             "planner",
@@ -57442,13 +57442,22 @@
           },
           "TextKind": {
             "description": "Which kind of text a path holds.",
-            "enum": [
-              "brief",
-              "feature",
-              "workflow",
-              "settings"
-            ],
-            "type": "string"
+            "oneOf": [
+              {
+                "enum": [
+                  "brief",
+                  "feature",
+                  "workflow",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "schema",
+                "description": "A JSON Schema that a workflow definition names for an evidence.",
+                "type": "string"
+              }
+            ]
           },
           "TextResult": {
             "description": "One entry of the answer for several ids: the text as a single read gives it, or why it was not read.",
@@ -57700,13 +57709,22 @@
           },
           "TextKind": {
             "description": "Which kind of text a path holds.",
-            "enum": [
-              "brief",
-              "feature",
-              "workflow",
-              "settings"
-            ],
-            "type": "string"
+            "oneOf": [
+              {
+                "enum": [
+                  "brief",
+                  "feature",
+                  "workflow",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "schema",
+                "description": "A JSON Schema that a workflow definition names for an evidence.",
+                "type": "string"
+              }
+            ]
           },
           "TextListReport": {
             "description": "The `texts list` report.",
@@ -58085,13 +58103,22 @@
           },
           "TextKind": {
             "description": "Which kind of text a path holds.",
-            "enum": [
-              "brief",
-              "feature",
-              "workflow",
-              "settings"
-            ],
-            "type": "string"
+            "oneOf": [
+              {
+                "enum": [
+                  "brief",
+                  "feature",
+                  "workflow",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "schema",
+                "description": "A JSON Schema that a workflow definition names for an evidence.",
+                "type": "string"
+              }
+            ]
           },
           "TextPutReport": {
             "description": "The `texts put` report.",
@@ -82629,7 +82656,7 @@
           {
             "effect": "read",
             "operation": "texts.get",
-            "summary": "Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256"
+            "summary": "Read one text (a brief, a feature file, a workflow definition, an evidence schema it names or a settings file) with its sha256"
           },
           {
             "effect": "read",
@@ -82643,7 +82670,7 @@
             "summary": "Save one text whole, if it is still the text you read; a text that does not pass its check is taken back"
           }
         ],
-        "summary": "Read and save the repository's texts: briefs, feature files, workflow definitions and settings files"
+        "summary": "Read and save the repository's texts: briefs, feature files, workflows, evidence schemas and settings"
       }
     },
     {
@@ -85602,15 +85629,15 @@
           },
           {
             "code": "TEXT_INVALID",
-            "fix": "Fix what the message names and save again; publish a workflow change as a new version file.",
-            "meaning": "the text does not pass canon's check of its kind, or changes a published workflow version; it was taken back and nothing was saved",
+            "fix": "Fix what the message names and save again; publish a workflow change as a new version file, and a new rule in a new schema file it names.",
+            "meaning": "the text does not pass canon's check of its kind, or changes a published workflow version or a schema it names; it was taken back and nothing was saved",
             "refused": true,
             "retryable": false
           },
           {
             "code": "TEXT_NOT_FOUND",
             "fix": "`canon texts list` lists the ids; a new text is saved with `--expected none` under the id of its path.",
-            "meaning": "the id names no text of the repository: not a brief, feature file, workflow definition or settings file, or one that does not exist yet",
+            "meaning": "the id names no text of the repository: not a brief, feature file, workflow definition, evidence schema below `.canon/schemas/` or settings file, or one that does not exist yet",
             "refused": true,
             "retryable": false
           },
@@ -86599,6 +86626,16 @@
             "meaning": "the repository has a scale file and `workflows.required: true`, and the change's workflow event or tag comes before any `canon workflows judge` of the change; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
           },
           {
+            "code": "WORKFLOW_SCHEMA_REQUIRED",
+            "fix": "Save each schema with `canon texts put <id> --expected none`, or save the definition again without the name, then run `canon workflows lock`.",
+            "meaning": "`texts put` saved a workflow definition that names an evidence schema below `.canon/schemas/` which is not there yet: until it is, `workflows lock` and `workflows check` fail, `gate check` reports it, and nothing can be recorded against the version. The message names the ids of the schemas"
+          },
+          {
+            "code": "WORKFLOW_SKIP_UNCHECKED",
+            "fix": "Nothing to do when that is meant; else write `skippable: false`, or `notNeededWhen` with the step that replaces it, in a new version file, then run `canon workflows lock`.",
+            "meaning": "`workflows check` found a step with an independent `verify` that is `skippable: true`: `workflows skip` settles it with any rationale, and nobody verifies it. The definition is used as written"
+          },
+          {
             "code": "WORKFLOW_STEP_CONFLICT",
             "fix": "Settle the step the message names; a step skipped against its definition fails `canon gate check` after the mode ends until it is done.",
             "meaning": "the change's progress does not allow the event or tag: a step it `requires` is still pending (reason `WORKFLOW_STEP_OUT_OF_ORDER`, also a `verify` of a step with no `done`), or `workflows skip` named a selected step that is not skippable (reason `WORKFLOW_STEP_NOT_SKIPPABLE`); the message names the step; nothing was written; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
@@ -86680,7 +86717,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.71.0"
+    "version": "0.72.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-brief-reviewer-072",
+    "role": "reviewer",
+    "session_id": "canon-brief-reviewer-072-1798475460"
+  },
+  "at": "2026-12-28T16:31:02.131515285Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-unlinked-pull-request",
+  "code_tree": "52b48b42487f07e0151810a23fdd08f014787175",
+  "digest": "sha256:2db9465ee3ce06259d40bf8f97bfed348450e7052f3daa8d3e084d1041907d60",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 가정: 서버가 가진 기록은 PR의 파일에 없으므로, PR이 무엇을 기록했는지 알 수 없다. 그래서 서버의 검사에서는 이은 변경마다 스스로 답하고, `--one-pr` 면제는 세지 않는다. 그때는 `--one-pr` 없이 면제를 적으라고 말한다.",
+    "prefix": "\n\n## Questions and assumptions\n\n",
+    "suffix": "\n- 가정: `canon.yaml`에 트리거를 새로 적으면"
+  },
+  "file_ref": ".canon/changes/canon-0-72-unlinked-pull-request/brief.md:64",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAYQVC1W6KM4PK7B925BANY9",
+  "reviewed_sha": "41433fa9f891041ef0f1c086cee3c938a410aa22",
+  "reviewer": "canon-brief-reviewer-072",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "On the server each linked change answers for itself and a --one-pr waiver is not counted, unlike the once-per-pull-request rule the cited guide states. Write the server rule into canon-workflows.md with the change of server.json.",
+  "worktree_dirty": false
+}

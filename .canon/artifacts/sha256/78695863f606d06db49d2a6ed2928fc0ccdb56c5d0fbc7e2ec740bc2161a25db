@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::github" tests="1" failures="0" errors="0"><testcase name="gate_unlinked_14_another_base_no_webhook_spoke_of_is_seen_when_the_repository_is_read" classname="canon-server::github" /></testsuite></testsuites>

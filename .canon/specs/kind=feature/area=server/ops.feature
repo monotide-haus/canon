@@ -138,3 +138,64 @@ Feature: server ops
     Given a repository
     When a reader asks for a text that does not exist, or lists texts with a cursor canon did not give
     Then each is refused
+
+  # canon: {"schema":1,"at":"2026-12-28T17:47:13Z","actor":{"agent_id":"workflow-files","session_id":"workflow-files-1"}}
+  @subject:workflows
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-72-workflow-files.F1
+  @server.ops.14
+  Scenario: A definition is saved before the schema it names, and the lock passes once both are there
+    Given a repository with a workflows.root and no schema file yet
+    When a writer saves a definition whose steps name a schema below .canon/schemas/ in evidence.schema and in verify.evidence.schema
+    Then the definition is saved with the warning WORKFLOW_SCHEMA_REQUIRED, and until both schemas are there workflows lock and workflows check fail, gate check reports the problem and nothing is recorded against the version
+    And once both schemas are saved with expected none, texts list lists them, texts get answers them and workflows lock passes
+    And saving the definition again without the names ends the wait too
+
+  # canon: {"schema":1,"at":"2026-12-28T17:47:13Z","actor":{"agent_id":"workflow-files","session_id":"workflow-files-1"}}
+  @subject:workflows
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-72-workflow-files.F1
+  @server.ops.15
+  Scenario: A path no definition names is no text, and nothing canon keeps becomes one
+    Given a repository whose definitions name no file at a path
+    When a writer saves a schema there first, saves text that is no JSON Schema at a named path, or saves at a path below .canon/ outside .canon/schemas/ that a definition names as its schema
+    Then the first and the last are refused with TEXT_NOT_FOUND and the second with TEXT_INVALID
+    And no file is left or changed, and saving the definition and then the schema afterwards ends in a lock that passes
+
+  # canon: {"schema":1,"at":"2026-12-28T17:47:13Z","actor":{"agent_id":"workflow-files","session_id":"workflow-files-1"}}
+  @subject:workflows
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-72-workflow-files.F1
+  @server.ops.16
+  Scenario: The bytes of a schema a locked version names cannot be changed by a save
+    Given a locked workflow version that names a schema
+    When a writer saves other bytes for the schema
+    Then the save is refused with TEXT_INVALID and the file is as before
+    And saving the same bytes changes nothing, and once the file is gone only the locked bytes are taken back
+
+  # canon: {"schema":1,"at":"2026-12-28T17:47:13Z","actor":{"agent_id":"workflow-files","session_id":"workflow-files-1"}}
+  @subject:workflows
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-72-workflow-files.F1
+  @server.ops.17
+  Scenario: A canon server takes a new workflow and its schema, and locks it
+    Given a repository whose records are on a canon server
+    When a client saves a new definition and then the schema it names
+    Then both are saved and canon workflows lock passes on the server
+    And a schema saved before any definition names it is refused with TEXT_NOT_FOUND
+
+  # canon: {"schema":1,"at":"2026-12-28T17:47:13Z","actor":{"agent_id":"workflow-files","session_id":"workflow-files-1"}}
+  @subject:workflows
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-72-workflow-files.F1
+  @server.ops.18
+  Scenario: A schema outside .canon/ is a file of the code, which texts put does not save
+    Given a definition that names a schema outside .canon/, on a folder and on a canon server
+    When a writer saves bytes for that path
+    Then the save is refused, and the refusal says to commit the file with the code
+    And texts list does not list it, the file is as before and workflows check reads the file of the code

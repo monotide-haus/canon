@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_answers" tests="1" failures="0" errors="0"><testcase name="gate_unlinked_03_a_range_that_cannot_be_read_is_refused_where_there_are_triggers" classname="canon-cli::pull_request_answers" /></testsuite></testsuites>

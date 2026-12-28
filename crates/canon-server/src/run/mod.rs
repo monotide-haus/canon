@@ -290,6 +290,12 @@ pub trait Code: Send + Sync {
     /// When the repository's clone cannot be used.
     fn ensure(&self, repository: &Repository, sha: &str) -> Result<Found, StoreError>;
 
+    /// Fetches the branches and the name of the default one.
+    ///
+    /// # Errors
+    /// When the code host gives no answer; what was fetched before stays.
+    fn refresh(&self, repository: &Repository) -> Result<(), StoreError>;
+
     /// The tip of the default branch the clone knows, without asking the code host.
     ///
     /// # Errors

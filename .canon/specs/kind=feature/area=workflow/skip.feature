@@ -44,3 +44,26 @@ Feature: workflow skip
     When canon workflows done runs with a value that does not match and with one that does
     Then the first is refused with WORKFLOW_EVIDENCE_INVALID reason WORKFLOW_EVIDENCE_PATTERN
     And the second is accepted
+
+  # canon: {"schema":1,"at":"2026-12-28T17:47:13Z","actor":{"agent_id":"workflow-files","session_id":"workflow-files-1"}}
+  @subject:workflows
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-72-workflow-files.F2
+  @workflow.skip.05
+  Scenario: A step somebody else must verify and anyone may skip is warned of
+    Given a workflow with steps that are skippable and have an independent verify, one of them locked
+    When canon workflows check runs
+    Then it warns WORKFLOW_SKIP_UNCHECKED once for each such step, naming the step, skippable: false and notNeededWhen
+    And its exit status and the lock state of every version are as they are without the warning
+
+  # canon: {"schema":1,"at":"2026-12-28T17:47:13Z","actor":{"agent_id":"workflow-files","session_id":"workflow-files-1"}}
+  @subject:workflows
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-72-workflow-files.F2
+  @workflow.skip.06
+  Scenario: A step that cannot be skipped by hand, or has no independent verification, is not warned of
+    Given steps that are not skippable, have no verify, or whose verify is not independent, beside one that is skippable and independently verified
+    When canon workflows check runs
+    Then it warns WORKFLOW_SKIP_UNCHECKED of that one alone

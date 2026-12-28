@@ -1390,3 +1390,254 @@ fn gate_review_holds_14_a_server_names_the_edits_before_it_records_the_approval(
         "{done}"
     );
 }
+
+const DEFINITION_ID: &str = "workflows~delivery~1.0.0.yaml";
+const RECEIPT: &str = ".canon/schemas/receipt.json";
+const RECEIPT_ID: &str = ".canon~schemas~receipt.json";
+const VERDICT: &str = ".canon/schemas/verdict.json";
+const VERDICT_ID: &str = ".canon~schemas~verdict.json";
+const SCHEMA: &str = "{\"type\": \"object\"}\n";
+const OTHER_SCHEMA: &str = "{\"type\": \"string\"}\n";
+
+/// A definition of `delivery@<version>` with one step, whose evidence is an artifact of `schema` when it names one, and
+/// which is verified against `verdict` when that is named.
+fn definition(version: &str, schema: Option<&str>, verdict: Option<&str>) -> String {
+    let artifact = |schema: &str| format!("{{ required: true, kind: artifact, schema: {schema} }}");
+    let evidence = schema.map_or_else(|| "{ required: true, kind: path }".to_string(), artifact);
+    let verify = verdict.map_or_else(String::new, |schema| {
+        format!(
+            "    verify: {{ role: reviewer, evidence: {} }}\n",
+            artifact(schema)
+        )
+    });
+    format!(
+        "schema: workflow/1\nid: delivery\nversion: {version}\ntitle: Delivery\nsteps:\n  - id: review\n    title: Review\n    evidence: {evidence}\n{verify}    next: []\n"
+    )
+}
+
+/// [`repo`] with `workflows.root` set.
+fn with_workflows() -> TempDir {
+    let dir = repo();
+    let settings = dir.path().join("canon.yaml");
+    let configured = std::fs::read_to_string(&settings).unwrap();
+    std::fs::write(
+        &settings,
+        format!("{configured}\nworkflows:\n  root: workflows\n"),
+    )
+    .unwrap();
+    dir
+}
+
+fn saved_text(repo: &Path, id: &str, body: &str, expected: &str) -> Value {
+    ok(repo, &save(id, body, expected, "writer-a"))
+}
+
+fn sha(repo: &Path, id: &str) -> String {
+    string(&ok(repo, &["texts", "get", id])["data"]["sha256"])
+}
+
+/// What the save warns of schemas that are not there yet; empty when it warns of none.
+fn awaited(saved: &Value) -> String {
+    saved["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|warning| warning["code"] == "WORKFLOW_SCHEMA_REQUIRED")
+        .map_or_else(String::new, |warning| string(&warning["message"]))
+}
+
+fn listed(repo: &Path) -> Vec<(String, String)> {
+    ok(repo, &["texts", "list", "--all"])["data"]["texts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|text| (string(&text["path"]), string(&text["kind"])))
+        .collect()
+}
+
+#[test]
+fn server_ops_14_a_definition_is_saved_before_the_schema_it_names() {
+    let dir = with_workflows();
+    let r = dir.path();
+    let first = definition("1.0.0", Some(RECEIPT), Some(VERDICT));
+    let said = awaited(&saved_text(r, DEFINITION_ID, &first, "none"));
+    assert!(
+        said.contains(RECEIPT_ID) && said.contains(VERDICT_ID),
+        "{said}"
+    );
+    refused(r, &["workflows", "lock"], "WORKFLOW_CHECK_FAILED");
+    refused(r, &["workflows", "check"], "WORKFLOW_CHECK_FAILED");
+    let (exit, gate) = run_env(r, &["gate", "check"], &[]);
+    assert_ne!(exit, Some(0), "{gate}");
+    assert!(gate.to_string().contains(RECEIPT), "{gate}");
+    let done = [
+        "workflows",
+        "done",
+        CHANGE,
+        "--workflow",
+        "delivery@1.0.0",
+        "--step",
+        "review",
+        "--evidence",
+        "canon.yaml",
+    ];
+    let writer = [("CANON_ACTOR", "a1"), ("CANON_SESSION", "s1")];
+    let (exit, body) = run_env(r, &done, &writer);
+    assert_eq!(exit, Some(2), "{body}");
+    assert!(!r.join(".canon/ledger/kind=workflow_event").exists());
+
+    saved_text(r, RECEIPT_ID, SCHEMA, "none");
+    refused(r, &["workflows", "lock"], "WORKFLOW_CHECK_FAILED");
+    // the same definition again still waits for the other one
+    let said = awaited(&saved_text(r, DEFINITION_ID, &first, "none"));
+    assert!(
+        said.contains(VERDICT_ID) && !said.contains(RECEIPT_ID),
+        "{said}"
+    );
+    saved_text(r, VERDICT_ID, SCHEMA, "none");
+    let schemas: Vec<String> = listed(r)
+        .into_iter()
+        .filter(|(_, kind)| kind == "schema")
+        .map(|(path, _)| path)
+        .collect();
+    assert_eq!(schemas, [RECEIPT, VERDICT]);
+    assert_eq!(ok(r, &["texts", "get", RECEIPT_ID])["data"]["body"], SCHEMA);
+    ok(r, &["workflows", "lock"]);
+
+    // saving the definition again without the name ends the wait too
+    let id = "workflows~delivery~1.1.0.yaml";
+    let waits = definition("1.1.0", Some(".canon/schemas/later.json"), None);
+    assert!(!awaited(&saved_text(r, id, &waits, "none")).is_empty());
+    refused(r, &["workflows", "lock"], "WORKFLOW_CHECK_FAILED");
+    let plain = definition("1.1.0", None, None);
+    assert_eq!(awaited(&saved_text(r, id, &plain, &sha(r, id))), "");
+    ok(r, &["workflows", "lock"]);
+}
+
+#[test]
+fn server_ops_15_a_path_no_definition_names_is_no_text_and_nothing_of_canons_becomes_one() {
+    let dir = with_workflows();
+    let r = dir.path();
+    let receipt = r.join(RECEIPT);
+    let early = save(RECEIPT_ID, SCHEMA, "none", "writer-a");
+    refused(r, &early, "TEXT_NOT_FOUND");
+    assert!(!receipt.exists());
+
+    saved_text(
+        r,
+        DEFINITION_ID,
+        &definition("1.0.0", Some(RECEIPT), None),
+        "none",
+    );
+    for broken in ["not json", "{\"type\": 12}"] {
+        refused(
+            r,
+            &save(RECEIPT_ID, broken, "none", "writer-a"),
+            "TEXT_INVALID",
+        );
+        assert!(!receipt.exists(), "{broken}");
+    }
+    // a name canon does not wait for takes the definition back: nothing could bring the file
+    let second = "workflows~delivery~2.0.0.yaml";
+    let approval = definition("2.0.0", Some(".canon/policy.approval.json"), None);
+    refused(
+        r,
+        &save(second, &approval, "none", "writer-a"),
+        "TEXT_INVALID",
+    );
+
+    // a definition that stands in the repository, however it came there, makes no file of canon's a text
+    std::fs::write(
+        r.join("canon.project.yaml"),
+        "defaultProfile: default\nvocabDir: .canon/words\n",
+    )
+    .unwrap();
+    for path in [
+        ".canon/changes/add-login/authors.jsonl",
+        ".canon/policy.approval.json",
+        ".canon/ledger/kind=evidence/x.json",
+        ".canon/archive/kind=evidence/x.json",
+        ".canon/index/x.json",
+        ".canon/specs/x.json",
+        ".canon/artifacts/x.json",
+        ".canon/vocab/x.json",
+        ".canon/words/x.json",
+        // a folder in the place of a file of canon's, a folder only canon reads, and one that is the ledger where case folds
+        ".canon/policy.approval.json/x.json",
+        ".canon/prompts/reviewer/v1.json",
+        ".canon/Ledger/x.json",
+    ] {
+        let named = r.join("workflows/delivery/2.0.0.yaml");
+        std::fs::write(&named, definition("2.0.0", Some(path), None)).unwrap();
+        let file = r.join(path);
+        let before = std::fs::read(&file).ok();
+        let id = path.replace('/', "~").replace('=', ":");
+        refused(r, &save(&id, SCHEMA, "none", "writer-a"), "TEXT_NOT_FOUND");
+        assert_eq!(std::fs::read(&file).ok(), before, "{path}");
+        assert!(listed(r).iter().all(|(listed, _)| listed != path), "{path}");
+        std::fs::remove_file(named).unwrap();
+    }
+
+    saved_text(r, RECEIPT_ID, SCHEMA, "none");
+    ok(r, &["workflows", "lock"]);
+}
+
+#[test]
+fn server_ops_16_the_schema_of_a_locked_version_keeps_its_bytes() {
+    let dir = with_workflows();
+    let r = dir.path();
+    saved_text(
+        r,
+        DEFINITION_ID,
+        &definition("1.0.0", Some(RECEIPT), None),
+        "none",
+    );
+    saved_text(r, RECEIPT_ID, SCHEMA, "none");
+    ok(r, &["workflows", "lock"]);
+    let file = r.join(RECEIPT);
+    let read = sha(r, RECEIPT_ID);
+
+    let other = save(RECEIPT_ID, OTHER_SCHEMA, &read, "writer-a");
+    refused(r, &other, "TEXT_INVALID");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), SCHEMA);
+    assert_eq!(sha(r, RECEIPT_ID), read);
+    saved_text(r, RECEIPT_ID, SCHEMA, &read);
+
+    // a file that is gone comes back with the locked bytes alone
+    std::fs::remove_file(&file).unwrap();
+    let other = save(RECEIPT_ID, OTHER_SCHEMA, "none", "writer-a");
+    refused(r, &other, "TEXT_INVALID");
+    assert!(!file.exists());
+    saved_text(r, RECEIPT_ID, SCHEMA, "none");
+    ok(r, &["workflows", "check"]);
+}
+
+#[test]
+fn server_ops_18_a_schema_outside_canon_is_a_file_of_the_code() {
+    let dir = with_workflows();
+    let r = dir.path();
+    // one of the code, and one under `workflows.root`, which was saved as a workflow text before
+    let paths = ["schemas/receipt.json", "workflows/shared/verdict.json"];
+    for path in paths {
+        let file = r.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, SCHEMA).unwrap();
+    }
+    saved_text(
+        r,
+        DEFINITION_ID,
+        &definition("1.0.0", Some(paths[0]), Some(paths[1])),
+        "none",
+    );
+    for path in paths {
+        let id = path.replace('/', "~");
+        let other = save(&id, OTHER_SCHEMA, "none", "writer-a");
+        let error = refused(r, &other, "TEXT_NOT_FOUND");
+        assert!(error["hint"].to_string().contains("commit"), "{error}");
+        assert_eq!(std::fs::read_to_string(r.join(path)).unwrap(), SCHEMA);
+    }
+    assert!(listed(r)
+        .iter()
+        .all(|(path, _)| !paths.contains(&path.as_str())));
+    ok(r, &["workflows", "lock"]);
+}

@@ -4,11 +4,11 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use canon_gate::staleness::Unresolvable;
-use canon_gate::{GateContext, GateReport};
+use canon_gate::{GateContext, GateReport, Violation};
 use canon_model::{ChangeId, EvidenceRecord, RecordKind};
 use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 
 use crate::cli_error::{CliError, CliErrorExt};
 use crate::context::resolve_repo_root;
@@ -169,8 +169,16 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             }
         },
     };
+    // Leaving the link out does not go around the workflows the range triggers (#480).
+    let raised = match (&asked_for, diff) {
+        (Some(asked), Some(range)) if asked.changes.is_empty() => {
+            crate::workflow::commands::unlinked_violations(&repo, range)
+        }
+        _ => Ok(Vec::new()),
+    };
     if let Some(asked) = &asked_for {
-        crate::say_raw!(json, "canon gate check: {}", asked.text());
+        let raised = raised.as_ref().map_or(0, Vec::len);
+        crate::say_raw!(json, "canon gate check: {}", asked.text(raised));
     }
     if let Some(missing) = &missing {
         let judged = match &asked_for {
@@ -181,16 +189,11 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             return stopped_by_missing(asked_for.as_ref(), missing, judged);
         }
     }
-    if let Some(asked) = &asked_for {
-        if asked.changes.is_empty() {
-            let data = GateCheckReport {
-                clean: true,
-                asked: GateAsked::of(Some(asked), Verdict::None, Vec::new()),
-                records_missing: missing.map(|missing| missing.told),
-                ..GateCheckReport::default()
-            };
-            return Answer::of(None, data, serde_json::Value::Null);
-        }
+    if let Some(asked) = asked_for.as_ref().filter(|asked| asked.changes.is_empty()) {
+        return match raised {
+            Ok(raised) => answer_unlinked(&repo, asked, raised, missing, json),
+            Err(refusal) => Answer::refused(refusal),
+        };
     }
     let mut unread: Vec<String> = code_commit::named()
         .and_then(|_| crate::git_rev::resolve_rev(&repo, crate::git_rev::DEFAULT_REV).err())
@@ -210,16 +213,16 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         Some(Ok(read)) if asked_for.is_some() => crate::pull_request::brought_in(&read.paths),
         _ => BTreeSet::new(),
     };
+    // with no change left to ask, the triggers of the range are asked of those it touches
+    let ranged = match (&asked_for, &diff_read) {
+        (Some(asked), Some(Ok(read))) if asked.all_closed => {
+            crate::workflow::commands::changes_of_diff(&repo, read)
+        }
+        _ => Vec::new(),
+    };
     let picked = asked_for.as_ref().filter(|_| reads == Reads::Picked);
     let mut judged = picked.and_then(|asked| {
         let ledger = checked_ctx(&repo).ok()?.ledger_root;
-        // with no change left to ask, the triggers of the range are asked of those it touches
-        let ranged = match &diff_read {
-            Some(Ok(read)) if asked.all_closed => {
-                crate::workflow::commands::changes_of_diff(&repo, read)
-            }
-            _ => Vec::new(),
-        };
         Judged::of(&repo, &ledger, &asked.changes, &ranged)
     });
     // The one load of the ledger: what of the linked changes cannot be read is asked of it too.
@@ -292,6 +295,10 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             &asked.changes,
             elsewhere.as_ref(),
             brought,
+            ranged
+                .into_iter()
+                .filter(|change| !gate_context.set_aside.is_closed(change))
+                .collect(),
         )
     });
     // A closed change owes no workflow step.
@@ -340,24 +347,8 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
     }
     // Whether what an advisory names belongs to this check: another change's is not listed.
     let ours = |subject: &str| scope.as_ref().is_none_or(|scope| scope.holds(subject));
-    // Advisory mode (0.62): a process problem is a warning until the mode's date; everything else fails as ever.
     let mode = crate::advisory::mode(&repo, now);
-    let (warned, failing): (Vec<_>, Vec<_>) = match &mode {
-        crate::advisory::Mode::On(_) => found
-            .into_iter()
-            .partition(canon_gate::Violation::is_process),
-        _ => (Vec::new(), found),
-    };
-    let report = GateReport::from_violations(failing);
-    let advisory_mode = match &mode {
-        crate::advisory::Mode::On(on) => Some(GateAdvisoryMode {
-            until: on.until.to_string(),
-            reason: on.reason.clone(),
-            warned: warned.len(),
-            ending: on.ending(now, warned.iter().map(canon_gate::Violation::line)),
-        }),
-        _ => None,
-    };
+    let (advisory_mode, warned, report) = under_mode(&mode, now, found);
     if let Some(mode) = &advisory_mode {
         crate::say_raw!(json, "{}", format_advisory_mode(mode, &warned));
     }
@@ -870,15 +861,89 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
     } else if clean {
         None
     } else {
-        let failed = crate::cli_error::failed("GATE_CHECK_FAILED", format!("{count} violation(s)"));
-        Some(failed.hint(atip::Hint::text(
-            "fix each violation named in data.violations, then run `canon gate check` again",
-        )))
+        Some(red(count))
     };
     Answer {
         reads,
         ..Answer::of(failure, data, coverage.meta())
     }
+}
+
+/// What advisory mode (0.62) leaves of `found`: a process problem is a warning until the mode's date, and everything else
+/// fails as ever.
+fn under_mode(
+    mode: &crate::advisory::Mode,
+    now: DateTime<Utc>,
+    found: Vec<Violation>,
+) -> (Option<GateAdvisoryMode>, Vec<Violation>, GateReport) {
+    let crate::advisory::Mode::On(on) = mode else {
+        return (None, Vec::new(), GateReport::from_violations(found));
+    };
+    let (warned, failing): (Vec<_>, Vec<_>) = found
+        .into_iter()
+        .partition(canon_gate::Violation::is_process);
+    let mode = GateAdvisoryMode {
+        until: on.until.to_string(),
+        reason: on.reason.clone(),
+        warned: warned.len(),
+        ending: on.ending(now, warned.iter().map(canon_gate::Violation::line)),
+    };
+    (Some(mode), warned, GateReport::from_violations(failing))
+}
+
+/// The failure of a check that `count` violations hold up.
+fn red(count: usize) -> CliError {
+    crate::cli_error::failed("GATE_CHECK_FAILED", format!("{count} violation(s)")).hint(
+        atip::Hint::text(
+            "fix each violation named in data.violations, then run `canon gate check` again",
+        ),
+    )
+}
+
+/// The answer for a pull request no change is linked to: `raised`, the triggers of its range, is all there is to judge.
+fn answer_unlinked(
+    repo: &Path,
+    asked: &PullRequest,
+    raised: Vec<Violation>,
+    missing: Option<crate::missing::Missing>,
+    json: bool,
+) -> Answer {
+    let records_missing = missing.map(|missing| missing.told);
+    if raised.is_empty() {
+        let data = GateCheckReport {
+            clean: true,
+            asked: GateAsked::of(Some(asked), Verdict::None, Vec::new()),
+            records_missing,
+            ..GateCheckReport::default()
+        };
+        return Answer::of(None, data, serde_json::Value::Null);
+    }
+    let now = Utc::now();
+    let (advisory_mode, warned, report) =
+        under_mode(&crate::advisory::mode(repo, now), now, raised);
+    if let Some(mode) = &advisory_mode {
+        crate::say_raw!(json, "{}", format_advisory_mode(mode, &warned));
+    }
+    crate::say_raw!(json, "{}", format_gate_report(&report));
+    let violations: Vec<GateViolation> = report.violations.into_iter().map(violation_row).collect();
+    let failure = (!violations.is_empty()).then(|| red(violations.len()));
+    let verdict = match &failure {
+        Some(_) => Verdict::Fail,
+        None => Verdict::None,
+    };
+    crate::say_raw!(json, "\nverdict: {}\n", verdict.as_str());
+    let data = GateCheckReport {
+        clean: failure.is_none(),
+        asked: GateAsked::of(Some(asked), verdict, Vec::new()),
+        violations,
+        warnings: advisory_mode
+            .is_some()
+            .then(|| warned.into_iter().map(violation_row).collect()),
+        advisory_mode,
+        records_missing,
+        ..GateCheckReport::default()
+    };
+    Answer::of(failure, data, serde_json::Value::Null)
 }
 
 fn read_by(judged: Option<&Judged>) -> Reads {

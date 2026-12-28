@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-brief-reviewer-072",
+    "role": "reviewer",
+    "session_id": "brief-reviewer-072-1798480137"
+  },
+  "at": "2026-12-28T17:48:58.976174984Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-workflow-files",
+  "code_tree": "159671035886e152912a5bc1fcaa39eeab168775",
+  "digest": "sha256:11a799c01e0707f85b08d9498ae4df3ecdbcbcbf24f9319a7fd2374be5334dd1",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- canon이 스스로 쓰는 파일(`.canon/` 바로 아래와 기록 폴더)은 스키마로 이름을 적어도 텍스트가 되지 않는다. 기록을 저장으로 꾸며 넣는 길이 되기 때문이다.",
+    "prefix": "**== 파일이 없어졌으면 잠근 바이트만 다시 들어간다.\n",
+    "suffix": "\n- 서버에서 코드의 커밋에 있는 스키마는 canon이 그"
+  },
+  "file_ref": ".canon/changes/canon-0-72-workflow-files/brief.md:46",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAYWA3NW28KJTZWVPCHTGPWQ",
+  "reviewed_sha": "926928135ac98103860e7bc992f699fc8a594a54",
+  "reviewer": "canon-brief-reviewer-072",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Say .canon/changes/ is among the excluded places (and index, vocab, specs): a definition naming a change's authors.jsonl or link file as its schema must not let texts put replace it, since delegated approval reads authorship there.",
+  "worktree_dirty": false
+}

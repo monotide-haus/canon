@@ -932,6 +932,10 @@ mod tests {
             Ok(Found::Found)
         }
 
+        fn refresh(&self, _: &Repository) -> Result<(), StoreError> {
+            Ok(())
+        }
+
         fn tip(&self, _: &Repository) -> Result<Option<String>, StoreError> {
             Ok(Some("0".repeat(40)))
         }

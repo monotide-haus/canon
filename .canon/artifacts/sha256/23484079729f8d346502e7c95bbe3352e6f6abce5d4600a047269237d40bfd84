@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::server_ops" tests="1" failures="0" errors="0"><testcase name="server_ops_18_a_schema_outside_canon_is_a_file_of_the_code" classname="canon-cli::server_ops" /></testsuite><testsuite name="canon-server::client" tests="1" failures="0" errors="0"><testcase name="server_ops_18_a_server_saves_no_schema_that_is_a_file_of_the_code" classname="canon-server::client" /></testsuite></testsuites>

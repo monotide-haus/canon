@@ -69,6 +69,7 @@ impl Definitions {
             return;
         }
         self.check_conditions(effective);
+        self.check_skips(effective);
         let first = effective.steps[0].id.as_str();
         let mut reached = effective.reachable_from(first);
         reached.insert(first.to_string());
@@ -181,6 +182,33 @@ impl Definitions {
                         step.id, named.id
                     ),
                 ));
+            }
+        }
+    }
+
+    /// A step somebody else verifies that `skippable: true` lets anyone settle with any rationale (0.72): the verification
+    /// is then never made. Only reported.
+    fn check_skips(&mut self, effective: &Effective) {
+        for step in &effective.steps {
+            if !step.skippable
+                || !step
+                    .verify
+                    .as_ref()
+                    .is_some_and(|verify| verify.independent)
+            {
+                continue;
+            }
+            let found = Problem::new(
+                &step.origin.file,
+                step.origin.pointer.as_str(),
+                format!(
+                    "step `{}` has an independent `verify` and `skippable: true`: a skip with any rationale settles it and nobody verifies it; say `skippable: false`, or `notNeededWhen` with the step that replaces it",
+                    step.id
+                ),
+            );
+            // A workflow that extends this one inherits the step from the same entry.
+            if !self.skip_warnings.contains(&found) {
+                self.skip_warnings.push(found);
             }
         }
     }

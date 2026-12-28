@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="workflow_skip_05_a_skippable_step_with_an_independent_verify_is_warned_of" classname="canon-cli::workflows" /></testsuite></testsuites>
