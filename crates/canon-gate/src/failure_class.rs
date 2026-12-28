@@ -319,6 +319,20 @@ impl Violation {
         self.lint.map(|(_, level)| level)
     }
 
+    /// Whether the violation fails the gate and refuses a write: a fixed one, and one of a rule at `error`.
+    pub fn blocks(&self) -> bool {
+        self.level().is_none_or(Level::blocks)
+    }
+
+    /// The violation as advisory mode says it: at `warn` where its rule was broken at `error`.
+    #[must_use]
+    pub fn lowered(mut self) -> Self {
+        if let Some((_, level)) = &mut self.lint {
+            *level = (*level).min(Level::Warn);
+        }
+        self
+    }
+
     /// The grep-stable wire line: `"{class} {subject} — {detail}"`
     /// (parity.py `Violation.line()`, static-gate.md §3.1) — the same
     /// format a fixture's `expected_failures.txt` (S5 wave-2, task

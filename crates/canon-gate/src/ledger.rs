@@ -271,6 +271,7 @@ pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
     let beside = archived
         .iter()
         .map(|violation| (violation, archive.as_deref()));
+    let caps_rounds = ctx.policy.lint.is_written(crate::RuleId::REVIEW_ROUNDS);
     let cap = crate::review_round_cap::cap(&ctx.policy).ok().flatten();
     let judges_corpus = crate::spec_coverage::judges_corpus(ctx);
     held.chain(beside)
@@ -289,12 +290,16 @@ pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
                     | RecordKind::Change
                     | RecordKind::ChangeState
             );
-            // a round cap names the reviews and findings it cannot read, the archive's findings under a start time only
-            let capped = cap.as_ref().is_some_and(|cap| match kind {
-                RecordKind::Review => true,
-                RecordKind::Finding => below.is_none() || cap.since.is_some(),
-                _ => false,
-            });
+            // a round cap, at `off` too, names the reviews and findings it cannot read, the archive's findings under a
+            // start time only
+            let capped = caps_rounds
+                && match kind {
+                    RecordKind::Review => true,
+                    RecordKind::Finding => {
+                        below.is_none() || cap.as_ref().is_some_and(|cap| cap.since.is_some())
+                    }
+                    _ => false,
+                };
             // the checks that name a file read the corpus alone
             let named_elsewhere = capped
                 || below.is_none()

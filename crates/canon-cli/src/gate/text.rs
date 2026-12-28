@@ -1,11 +1,107 @@
 //! The words `canon gate check` prints: each advisory and block of its human output.
 
-use canon_gate::{policy::TestTargetsMode, FailureClass, GateContext, GateReport, FAILURE_CLASSES};
+use std::collections::BTreeMap;
 
+use canon_gate::lint::{Level, LintPolicy, RuleId};
+use canon_gate::{FailureClass, GateContext, GateReport, Violation, FAILURE_CLASSES};
+
+use crate::gate::report::{GateLowered, GatePassedOver};
 use crate::gate::{GateAdvisory, GateAdvisoryMode};
 
+/// The lint rules an advisory of its own tells of at `warn`, each finding by its line.
+const TOLD_APART: [RuleId; 4] = [
+    RuleId::EVIDENCE_STALE,
+    RuleId::TEST_MISSING,
+    RuleId::PROOF_LEVEL,
+    RuleId::EVIDENCE_BINDING,
+];
+
+/// What the rules below `error` say in the text of a check: each warning no advisory tells by its line, and how many each
+/// rule at `info` has. One at `hint` is in `--json` alone. A check of a pull request (`is_scoped`) has no block about bindings.
+pub(crate) fn format_lint_told(told: &[Violation], is_scoped: bool) -> String {
+    let mut out = String::new();
+    let is_told_apart = |rule: RuleId| {
+        TOLD_APART.contains(&rule) && !(is_scoped && rule == RuleId::EVIDENCE_BINDING)
+    };
+    let warned: Vec<&Violation> = told
+        .iter()
+        .filter(|violation| violation.level() == Some(Level::Warn))
+        .filter(|violation| !violation.rule().is_some_and(is_told_apart))
+        .collect();
+    if !warned.is_empty() {
+        out.push_str(&format!(
+            "\nlint: {} warning(s) — not failing the gate:\n",
+            warned.len()
+        ));
+        for violation in warned {
+            let rule = violation.rule().map_or_default(|rule| format!(" [{rule}]"));
+            out.push_str(&format!("  warning{rule}: {}\n", violation.line()));
+        }
+    }
+    let mut informed: BTreeMap<RuleId, usize> = BTreeMap::new();
+    for (rule, level) in told.iter().filter_map(|v| v.rule().zip(v.level())) {
+        if level == Level::Info {
+            *informed.entry(rule).or_insert(0) += 1;
+        }
+    }
+    if !informed.is_empty() {
+        let counts: Vec<String> = informed
+            .iter()
+            .map(|(rule, count)| format!("{rule} {count}"))
+            .collect();
+        out.push_str(&format!("\nlint info: {}\n", counts.join(", ")));
+    }
+    out
+}
+
+/// The line of the earlier records the rules judged by what was approved when they were written.
+pub(crate) fn format_passed_over(passed_over: &[GatePassedOver]) -> String {
+    if passed_over.is_empty() {
+        return String::new();
+    }
+    let counts: Vec<String> = passed_over
+        .iter()
+        .map(|passed| format!("{} {}", passed.rule, passed.count))
+        .collect();
+    format!(
+        "\nearlier records judged by the policy of their time: {}\n",
+        counts.join(", ")
+    )
+}
+
+pub(crate) fn lowered(lint: &LintPolicy) -> Vec<GateLowered> {
+    lint.lowered()
+        .into_iter()
+        .map(|(rule, level)| GateLowered {
+            rule: rule.as_str(),
+            level,
+        })
+        .collect()
+}
+
+/// `lowered: evidence-missing off, prose.sentence-length info`.
+pub(crate) fn format_lowered(lowered: &[GateLowered]) -> String {
+    if lowered.is_empty() {
+        return String::new();
+    }
+    let rules: Vec<String> = lowered
+        .iter()
+        .map(|rule| format!("{} {}", rule.rule, rule.level))
+        .collect();
+    format!("\nlowered: {}\n", rules.join(", "))
+}
+
+/// The setting that lets `rule` pass at `warn`, as the policy writes it: in its `lint` section, or by the `old` key.
+pub(crate) fn warned_by(lint: &LintPolicy, rule: RuleId, old: &str) -> String {
+    if lint.is_section() {
+        format!("{rule}: warn")
+    } else {
+        format!("{old}: warn")
+    }
+}
+
 /// The advisories of the tests behind passing evidence (0.68): `missing_tests`, the named tests that are gone while
-/// `test_targets.mode` is `warn` (under `require` they are violations), and `untold_tests`, the records canon cannot
+/// `test-missing` is at `warn` (at `error` they are violations), and `untold_tests`, the records canon cannot
 /// look up a test of, which never fail and are never counted as found.
 pub(crate) fn test_target_advisories(
     gate_context: &GateContext,
@@ -13,23 +109,23 @@ pub(crate) fn test_target_advisories(
     ours: &dyn Fn(&str) -> bool,
 ) -> Vec<GateAdvisory> {
     const LISTED: usize = 20;
-    let targets = canon_gate::scenario_lifecycle::test_targets(gate_context);
+    let lint = &gate_context.policy.lint;
     let mut advisories = Vec::new();
-    let missing: Vec<String> = targets
-        .missing
+    let mut warned: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (subject, test, level) in canon_gate::scenario_lifecycle::missing_tests(gate_context) {
+        if level == Level::Warn && ours(subject) {
+            warned.entry(subject).or_default().push(test);
+        }
+    }
+    let missing: Vec<String> = warned
         .iter()
-        .filter(|(subject, _)| {
-            ours(subject) && gate_context.policy.test_targets == TestTargetsMode::Warn
-        })
-        .map(|(subject, tests)| {
-            let tests: Vec<&str> = tests.iter().map(String::as_str).collect();
-            format!("{subject} — {}", tests.join("; "))
-        })
+        .map(|(subject, tests)| format!("{subject} — {}", tests.join("; ")))
         .collect();
     if !missing.is_empty() {
         let message = format!(
-            "{} scenario(s) or task(s) rest on a test that is nowhere in the tree (test_targets.mode: warn) — not failing the gate",
-            missing.len()
+            "{} scenario(s) or task(s) rest on a test that is nowhere in the tree ({}) — not failing the gate",
+            missing.len(),
+            warned_by(lint, RuleId::TEST_MISSING, "test_targets.mode")
         );
         let mut lines: String = missing
             .iter()
@@ -49,7 +145,10 @@ pub(crate) fn test_target_advisories(
             items: missing,
         });
     }
-    let untold: Vec<String> = targets
+    if lint.now(RuleId::TEST_MISSING).level == Level::Off {
+        return advisories;
+    }
+    let untold: Vec<String> = canon_gate::scenario_lifecycle::test_targets(gate_context)
         .untold
         .iter()
         .filter(|subject| ours(subject))
@@ -174,16 +273,24 @@ pub(crate) fn format_accepted_divergences(lines: &[String]) -> String {
     out
 }
 
-/// The experimental evidence-binding block, printed only when the policy
-/// turns it on. In `warn` mode the gaps are advisories (listed here and
-/// nowhere else); in `require` mode they are already violations above,
+/// The gaps of `evidence-binding` it warns of.
+pub(crate) fn warned_gaps(summary: &canon_gate::BindingSummary) -> Vec<&canon_gate::BindingGap> {
+    summary
+        .gaps
+        .iter()
+        .filter(|gap| gap.level == Level::Warn)
+        .collect()
+}
+
+/// The evidence-binding block, printed only when the policy
+/// turns it on. The gaps at `warn` are listed here; those at `error` are
+/// already violations above, and those below `warn` are counted elsewhere,
 /// so only the distribution is printed.
 pub(crate) fn format_binding_summary(summary: &canon_gate::BindingSummary) -> String {
-    use canon_gate::{BindingMode, BindingStrength};
-    let mode = match summary.mode {
-        BindingMode::Off => "off",
-        BindingMode::Warn => "warn",
-        BindingMode::Require => "require",
+    use canon_gate::BindingStrength;
+    let mode = match summary.level {
+        Level::Error => "require",
+        level => level.as_str(),
     };
     let count = |s| summary.counts.get(&s).copied().unwrap_or(0);
     let mut out = format!(
@@ -193,12 +300,13 @@ pub(crate) fn format_binding_summary(summary: &canon_gate::BindingSummary) -> St
         count(BindingStrength::Artifact),
         count(BindingStrength::Attested)
     );
-    if summary.mode == BindingMode::Warn && !summary.gaps.is_empty() {
+    let warned = warned_gaps(summary);
+    if !warned.is_empty() {
         out.push_str(&format!(
             "  {} advisory(ies) — not failing the gate:\n",
-            summary.gaps.len()
+            warned.len()
         ));
-        for gap in &summary.gaps {
+        for gap in warned {
             out.push_str(&format!(
                 "  warn {} — {}\n",
                 gap.scenario_id.as_str(),

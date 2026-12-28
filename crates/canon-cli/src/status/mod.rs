@@ -216,6 +216,8 @@ fn policy_diagnosis(policy: &PolicyResolution) -> Option<Warning> {
         }
     }
     match &policy.spec_coverage {
+        // A `lint` section says what the gate asks, whether or not it asks about scenarios.
+        None if policy.lint.is_section() => None,
         None => Some(Warning::new("POLICY_SPEC_COVERAGE_ABSENT", format!("policy has no `spec_coverage` section, so {NOTHING}"))),
         Some(SpecCoverage::Invalid { detail }) => Some(Warning::new("POLICY_SPEC_COVERAGE_INVALID", format!("policy's `spec_coverage` section is unusable ({detail}); `canon gate check` refuses until it is fixed"))),
         Some(SpecCoverage::Active { .. }) => None,

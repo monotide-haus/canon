@@ -4,9 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_gate::lint::At;
 use canon_model::{ChangeId, SubjectStatus, WorkflowEvent, WorkflowEventKind};
+use chrono::{DateTime, Utc};
 
-use super::completion::{change_completion_violations, WaivedRequirement};
+use super::completion::{change_completion_violations, leveled, WaivedRequirement};
 use super::define::Definitions;
 use super::demands::{change_exists_in_repo, diff_demands, DiffDemands};
 use super::record::{Context, TAGGED_KINDS};
@@ -183,7 +185,11 @@ pub(crate) fn gate_violations_with_scope(
             diff_demands(repo, gate_ctx, &wf_ctx, diff, named)
         });
         waived = std::mem::take(&mut demands.waived);
-        scope_violations.append(&mut demands.violations);
+        scope_violations.extend(leveled(
+            gate_ctx,
+            At::Now,
+            std::mem::take(&mut demands.violations),
+        ));
         for (change, forced_all) in demands.forced {
             let entry = scoped
                 .entry(change)
@@ -197,14 +203,16 @@ pub(crate) fn gate_violations_with_scope(
                 .or_insert_with(|| (true, BTreeSet::new()))
                 .0 = true;
         }
-        for change in shipped_judged(repo, gate_ctx, &flows) {
+        let shipped = shipped_judged(repo, gate_ctx, &flows);
+        for change in shipped.keys() {
             scoped
-                .entry(change)
+                .entry(change.clone())
                 .or_insert_with(|| (false, BTreeSet::new()));
         }
         let released = released_versions(&wf_ctx, &demands.asked);
         out.extend(event_violations(
             repo,
+            gate_ctx,
             &wf_ctx.defs,
             &wf_ctx.events,
             "",
@@ -232,10 +240,22 @@ pub(crate) fn gate_violations_with_scope(
                     violation.detail.push_str(note);
                 }
             }
-            out.extend(found);
+            // What a caller names is judged as it stands; a shipped change by when its subject said it was done.
+            let at = match shipped.get(&change) {
+                Some(claimed) if !require_unconditional => At::Record(*claimed),
+                _ => At::Now,
+            };
+            out.extend(leveled(gate_ctx, at, found));
         }
     } else {
-        out.extend(event_violations(repo, &defs, &events, "", &BTreeMap::new()));
+        out.extend(event_violations(
+            repo,
+            gate_ctx,
+            &defs,
+            &events,
+            "",
+            &BTreeMap::new(),
+        ));
     }
     (out, waived)
 }
@@ -285,25 +305,28 @@ pub(crate) fn released_versions(
         .collect()
 }
 
-/// The changes every `canon gate check` judges: those that govern a shipped subject, closed ones left out.
+/// The changes every `canon gate check` judges: those that govern a shipped subject, closed ones left out, each with when that
+/// subject was shipped with it.
 fn shipped_judged(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
     flows: &FlowChangesIndex,
-) -> BTreeSet<ChangeId> {
-    let mut judged = BTreeSet::new();
+) -> BTreeMap<ChangeId, DateTime<Utc>> {
+    let mut judged = BTreeMap::new();
     for subject in canon_gate::spec_coverage::latest_subjects(gate_ctx) {
         if subject.status != SubjectStatus::Shipped {
             continue;
         }
         let changes = canon_gate::spec_coverage::subject_change_ids(gate_ctx, subject);
         let governing = crate::brief::governing(repo, gate_ctx, flows, subject, &changes);
-        judged.extend(
-            governing
-                .judged()
-                .into_iter()
-                .filter(|change| !gate_ctx.set_aside.is_closed(change)),
-        );
+        let claimed = canon_gate::asked::claimed_at(gate_ctx, &subject.subject_id)
+            .unwrap_or(subject.envelope.at);
+        for change in governing.judged() {
+            if !gate_ctx.set_aside.is_closed(&change) {
+                let at = judged.entry(change).or_insert(claimed);
+                *at = claimed.max(*at);
+            }
+        }
     }
     judged
 }
@@ -331,10 +354,13 @@ pub fn unjudged_unsettled(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Ve
     let wf_ctx = Context::new(repo, defs, events, records, &flows);
     with_events
         .into_iter()
-        .filter(|change| !judged.contains(change) && !gate_ctx.set_aside.is_closed(change))
+        .filter(|change| !judged.contains_key(change) && !gate_ctx.set_aside.is_closed(change))
         .filter(|change| {
-            !change_completion_violations(repo, &wf_ctx, change, "", true, &BTreeSet::new())
-                .is_empty()
+            let found =
+                change_completion_violations(repo, &wf_ctx, change, "", true, &BTreeSet::new());
+            leveled(gate_ctx, At::Now, found)
+                .iter()
+                .any(canon_gate::Violation::blocks)
         })
         .collect()
 }

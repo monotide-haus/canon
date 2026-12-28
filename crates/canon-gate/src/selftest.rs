@@ -704,6 +704,7 @@ fn run_check_fixture(build: fn(&Path), now: DateTime<Utc>) -> BTreeSet<(FailureC
     check_set(true)
         .iter()
         .flat_map(|check| check.run(&gate_context))
+        .filter(crate::Violation::blocks)
         .map(|v| v.pair())
         .collect()
 }

@@ -23,12 +23,14 @@
 //! - `review-round-cap` ([`crate::review_round_cap`], 0.61): a plan review a
 //!   reviewer's next one archived still holds its round, and it still makes a
 //!   finding written before 0.61 that names it a plan-stage finding
-//!   ([`review_history`]). Read only when the policy sets `reviews:`. With a start time (`reviews.since`) it also reads the
+//!   ([`review_history`]). Read only when the policy writes `review-rounds`. With a start time it also reads the
 //!   finding versions a close superseded, since a round's time is that of its first record ([`archived_findings`]).
 //! - a blocker of a brief review closed `fixed` ([`crate::review_gate::FixedBlocker::waits`]):
 //!   the review it names, and the approve that settles it, can be a review its
 //!   reviewer's next one archived ([`review_history`]). Read only for such a
 //!   blocker that newer evidence has not settled.
+//! - a lint rule about something missing ([`crate::asked`]): since when the subject is at its status with its changes is told by
+//!   its superseded versions. Read only for a rule an approval changed, and only when it is broken.
 //! - The integrity of the archived records themselves
 //!   ([`crate::GateContext::deferred_violations`]): `gate check` fails on a
 //!   record that was changed after it was written (for a pull request, one of
@@ -44,8 +46,8 @@
 use std::borrow::Cow;
 
 use canon_model::{
-    validate_evidence_batch, EvidenceRecord, EvidenceViolation, FailureClass, Finding, RawRecord,
-    RecordKind, Review, Scenario, ScenarioId,
+    validate_evidence_batch, Change, EvidenceRecord, EvidenceViolation, FailureClass, Finding,
+    RawRecord, RecordKind, Review, Scenario, ScenarioId, Subject,
 };
 use canon_store::git_tier::GitTier;
 use serde::Deserialize as _;
@@ -240,6 +242,17 @@ pub fn unreadable_archived_findings(ctx: &GateContext) -> &[Unreadable] {
     &ctx.archived_finding_list().unreadable
 }
 
+/// Every subject version the archive holds, read once per context: a rule about something missing asks since when the subject
+/// is where it is ([`crate::asked::claimed_at`]). What cannot be read adds nothing here; `gate check` reports it.
+pub(crate) fn archived_subjects(ctx: &GateContext) -> &[Subject] {
+    &ctx.archived_subject_list().records
+}
+
+/// [`archived_subjects`] for the changes, which can name a subject from their own side.
+pub(crate) fn archived_changes(ctx: &GateContext) -> &[Change] {
+    &ctx.archived_change_list().records
+}
+
 /// One archived record, or the archive's directory of its kind, that could not be read: what it is and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unreadable {
@@ -293,6 +306,16 @@ pub(crate) fn read_archived_findings(ctx: &GateContext) -> Archived<Finding> {
                 format!("does not read as a finding: {}", violation.detail),
             )
         })
+    })
+}
+
+/// Read the archive's records of `kind`, one that does not read named by its kind.
+pub(crate) fn read_archived_kind<T: serde::de::DeserializeOwned>(
+    ctx: &GateContext,
+    kind: RecordKind,
+) -> Archived<T> {
+    read_archived(ctx, kind, |body| {
+        T::deserialize(body).map_err(|e| (kind.as_str().to_string(), e.to_string()))
     })
 }
 

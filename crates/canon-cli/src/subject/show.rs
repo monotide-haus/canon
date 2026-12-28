@@ -5,7 +5,10 @@ use super::report::SubjectReport;
 use super::status::status_str;
 use crate::cli_error::CliErrorExt as _;
 use crate::context::{resolve_canon_yaml, resolve_repo_root};
-use canon_gate::{GateContext, GateCtx, PolicyResolution, RequireReview, SpecCoverage};
+use canon_gate::asked::covers;
+use canon_gate::lint::{At, Level, RuleId};
+use canon_gate::review_gate::wants_distinct_actor;
+use canon_gate::{GateContext, GateCtx, PolicyResolution, SpecCoverage};
 use canon_model::{SubjectId, SubjectStatus};
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
@@ -89,7 +92,7 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
 }
 
 /// Print, on stderr, which review checks this transition runs and which
-/// it skips. Silent when `policy.yaml` has no `require_review`, so a repo
+/// it skips. Silent when the policy asks for no review and about no blocker, so a repo
 /// that never opted in sees exactly the pre-0.12 output.
 pub(crate) fn report_review_guard(
     policy: &PolicyResolution,
@@ -97,51 +100,60 @@ pub(crate) fn report_review_guard(
     to: SubjectStatus,
     changes: usize,
 ) {
-    let rr: &RequireReview = match &policy.spec_coverage {
-        Some(SpecCoverage::Active {
-            require_review: Some(rr),
-            ..
-        }) => rr,
-        Some(SpecCoverage::Invalid { .. }) => {
-            crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — policy.yaml's `spec_coverage` section{} is invalid, so whether review is required cannot be read; `canon gate check` reports why", crate::served::within(canon_model::paths::POLICY_FILE));
-            return;
-        }
-        _ => return,
-    };
-    let scope = if rr.scope.is_empty() {
-        "every status".to_string()
-    } else {
-        rr.scope
-            .iter()
-            .map(|s| status_str(*s))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    crate::human_err!("canon subjects move: review guard for {} → {} (spec_coverage.require_review, scope: {scope})", status_str(from), status_str(to));
+    if let Some(SpecCoverage::Invalid { .. }) = &policy.spec_coverage {
+        crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — policy.yaml's `spec_coverage` section{} is invalid, so whether review is required cannot be read; `canon gate check` reports why", crate::served::within(canon_model::paths::POLICY_FILE));
+        return;
+    }
+    let now = policy.lint.settings_at(At::Now);
+    let is_on = |rule: RuleId| now.rule(rule).level != Level::Off;
+    let review = RuleId::REVIEW_MISSING;
+    let blockers = [RuleId::OPEN_BLOCKER, RuleId::BLOCKER_UNVERIFIED];
+    if !is_on(review) && !blockers.into_iter().any(is_on) {
+        return;
+    }
+    crate::human_err!(
+        "canon subjects move: review guard for {} → {}",
+        status_str(from),
+        status_str(to)
+    );
     if from == SubjectStatus::Shipped && to == SubjectStatus::Verifying {
         crate::human_err!("canon subjects move:   skipped unreviewed-promotion — a reopen moves the subject back to fix its gaps; shipping again runs it");
         crate::human_err!("canon subjects move:   skipped open-blocker — a reopen moves the subject back to fix its gaps; shipping again runs it");
         return;
     }
-    if !rr.covers(to) {
-        crate::human_err!("canon subjects move:   skipped unreviewed-promotion — `{}` is not in require_review.scope", status_str(to));
-        crate::human_err!(
-            "canon subjects move:   skipped open-blocker — `{}` is not in require_review.scope",
-            status_str(to)
-        );
-        return;
-    }
-    let rule = if rr.distinct_actor {
-        "a signed review, current with the spec and evidence it pinned, by an actor, and from a session, other than its evidence's"
-    } else {
-        "a signed review, current with the spec and evidence it pinned"
+    // Why a check does not run: every rule of it is off, or none has the status in its scope.
+    let skipped = |rules: &[RuleId]| {
+        let names: Vec<String> = rules.iter().map(|rule| format!("`{rule}`")).collect();
+        let names = names.join(" and ");
+        if !rules.iter().any(|rule| is_on(*rule)) {
+            Some(format!("{names} off"))
+        } else if !rules
+            .iter()
+            .any(|rule| is_on(*rule) && covers(now, *rule, Some(to)))
+        {
+            Some(format!(
+                "`{}` is not in the scope of {names}",
+                status_str(to)
+            ))
+        } else {
+            None
+        }
     };
-    crate::human_err!(
-        "canon subjects move:   ran unreviewed-promotion — every owned scenario needs {rule}"
-    );
-    if rr.block_on_findings {
-        crate::human_err!("canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings");
+    if let Some(why) = skipped(&[review]) {
+        crate::human_err!("canon subjects move:   skipped unreviewed-promotion — {why}");
     } else {
-        crate::human_err!("canon subjects move:   skipped open-blocker — require_review.block_on_findings is false");
+        let rule = if wants_distinct_actor(now, review) {
+            "a signed review, current with the spec and evidence it pinned, by an actor, and from a session, other than its evidence's"
+        } else {
+            "a signed review, current with the spec and evidence it pinned"
+        };
+        crate::human_err!(
+            "canon subjects move:   ran unreviewed-promotion — every owned scenario needs {rule}"
+        );
+    }
+    if let Some(why) = skipped(&blockers) {
+        crate::human_err!("canon subjects move:   skipped open-blocker — {why}");
+    } else {
+        crate::human_err!("canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings");
     }
 }

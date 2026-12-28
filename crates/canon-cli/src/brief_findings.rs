@@ -41,9 +41,11 @@ use crate::change_state::ShipProof;
 /// The `reason` of an `open-blocker` that an older brief approval would settle, had the history proven the ship.
 const SHIP_UNPROVEN: &str = "ship_unproven";
 
-/// Lets `ctx` judge the blockers of brief reviews. Every command that reports or guards on them calls it once after loading.
+/// Lets `ctx` judge the blockers of brief reviews, and tell when a scenario was written. Every command that reports or guards
+/// on them calls it once after loading.
 pub fn attach(ctx: &mut GateContext) {
     ctx.judge_brief_review = Some(judge);
+    ctx.scenario_written = Some(crate::set_aside::written);
 }
 
 /// The brief reviews' answer for `fixed` (module doc); `None` for a blocker no brief review can settle.

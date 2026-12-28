@@ -41,9 +41,11 @@ use canon_model::{
 use chrono::SecondsFormat;
 use chrono::{DateTime, Utc};
 
+use crate::asked::scenario_at;
 use crate::context::GateContext;
 use crate::derived::latest_of;
 use crate::failure_class::{FailureClass, Violation};
+use crate::lint::{At, Level, RuleId, Settings};
 use crate::spec_coverage::subject_scenarios;
 
 /// Every evidence record for the scenario's id whose `project_id`
@@ -96,19 +98,31 @@ pub fn evidence_of_other_steps<'a>(
         .then_some(record)
 }
 
-/// One `stale-evidence` violation, reason [`STEPS_CHANGED`], for each of `scenarios` whose newest evidence is of other
-/// steps ([`evidence_of_other_steps`]); `prefix` leads each detail. A missing step of a true record, so advisory mode
-/// only tells of it. No setting of `staleness:` turns it off: this is not about commits.
+/// One `stale-evidence` violation of `evidence-steps`, reason [`STEPS_CHANGED`], for each of `scenarios` whose newest evidence
+/// is of other steps ([`evidence_of_other_steps`]); `prefix` leads each detail. `asked` is whether given settings ask about
+/// the scenario; the later of the scenario and the evidence says which. No setting of `evidence-stale` turns it off: this is
+/// not about commits.
 pub fn text_violations<'a>(
     ctx: &GateContext,
     scenarios: impl IntoIterator<Item = &'a Scenario>,
     prefix: &str,
+    asked: impl Fn(&Settings, &Scenario) -> bool,
 ) -> Vec<Violation> {
+    let rule = RuleId::EVIDENCE_STEPS;
+    let now = ctx.policy.lint.settings_at(At::Now);
+    if now.rule(rule).level == Level::Off {
+        return Vec::new();
+    }
     scenarios
         .into_iter()
+        .filter(|scenario| asked(now, scenario))
         .filter_map(|scenario| {
             let record = evidence_of_other_steps(ctx, scenario)?;
             let (id, project) = (scenario.scenario_id.as_str(), scenario.project_id.as_str());
+            let newest = || record.envelope.at.max(scenario_at(ctx, scenario));
+            let level = ctx.lint(rule, || At::Record(newest()), id, |settings| {
+                asked(settings, scenario)
+            })?;
             let at = record.envelope.at.to_rfc3339_opts(SecondsFormat::Secs, true);
             let command = format!(
                 "canon evidence add --scenario {id} --project {project} --class test-run --role implementer --actor <unit> --session <session> --verification faithful --ref \"<test command>\""
@@ -120,7 +134,7 @@ pub fn text_violations<'a>(
                 Violation::new(FailureClass::StaleEvidence, id, detail)
                     .with_reason(STEPS_CHANGED)
                     .with_command(command)
-                    .process(),
+                    .lint(rule, level),
             )
         })
         .collect()

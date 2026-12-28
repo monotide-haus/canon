@@ -124,6 +124,7 @@
 //! a scenario tagged to the subject later, was never waived. A waiver is
 //! visible, never silent, and never wider than what it named.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::PoisonError;
 
@@ -135,6 +136,7 @@ use canon_model::{
     Subject, SubjectId, SubjectStatus,
 };
 
+use crate::asked::{asks, at_target, covers, missing_since, status_of};
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
 use crate::freshness::{
@@ -142,14 +144,15 @@ use crate::freshness::{
     Drift,
 };
 use crate::history::{archived_evidence_naming, archived_findings, archived_reviews};
+use crate::lint::{At, Level, Options, RuleId, Settings};
 use crate::policy::{subject_status_name, RequireReview, SpecCoverage};
 use crate::remedy::{
     distinct_projects, reverify_remedy, reverify_scenarios, scoped_reverify_remedy,
     BRIEF_REVIEW_MARK, LOOK_MARK, REVERIFY_MARK,
 };
 use crate::spec_coverage::{
-    latest_by_key, latest_scenario, latest_scenarios, latest_subjects, scope_decision,
-    subject_change_ids, subject_scenarios, ScopeDecision,
+    latest_by_key, latest_scenario, latest_scenarios, latest_subjects, names_unread_findings,
+    subject_change_ids, subject_scenarios,
 };
 
 /// One review gap a recorded waiver let through: reported by `canon gate
@@ -198,24 +201,45 @@ pub fn active_require_review(ctx: &GateContext) -> Option<(&RequireReview, &[Str
     }
 }
 
-/// Every in-scope advisory `canon gate check` prints below its
-/// violations. `None` when `require_review` is not active.
-pub fn review_advisories(ctx: &GateContext) -> Option<Vec<ReviewAdvisory>> {
-    let (require_review, exclude_lanes) = active_require_review(ctx)?;
-    Some(evaluate(ctx, require_review, exclude_lanes).advisories)
+/// Whether the policy asks for a review or about blockers at all.
+fn asks_for_review(ctx: &GateContext) -> bool {
+    [
+        RuleId::REVIEW_MISSING,
+        RuleId::OPEN_BLOCKER,
+        RuleId::BLOCKER_UNVERIFIED,
+    ]
+    .into_iter()
+    .any(|rule| ctx.policy.lint.now(rule).level != Level::Off)
 }
 
-/// The corpus-wide rule `canon gate check` applies.
-pub(crate) fn evaluate(
-    ctx: &GateContext,
-    require_review: &RequireReview,
-    exclude_lanes: &[String],
-) -> Evaluation {
+/// Whether `rule` under `settings` wants a reviewer apart from the author.
+pub fn wants_distinct_actor(settings: &Settings, rule: RuleId) -> bool {
+    matches!(
+        settings.rule(rule).options,
+        Options::ReviewMissing {
+            distinct_actor: true,
+            ..
+        } | Options::BlockerUnverified {
+            distinct_actor: true,
+            ..
+        }
+    )
+}
+
+/// Every in-scope advisory `canon gate check` prints below its
+/// violations. `None` when the policy asks for no review.
+pub fn review_advisories(ctx: &GateContext) -> Option<Vec<ReviewAdvisory>> {
+    asks_for_review(ctx).then(|| evaluate(ctx).advisories)
+}
+
+/// The corpus-wide rules `canon gate check` applies: `review-missing`, `open-blocker` and `blocker-unverified`, each
+/// violation at the level of its rule.
+pub(crate) fn evaluate(ctx: &GateContext) -> Evaluation {
     let subjects: BTreeMap<&str, &Subject> = latest_subjects(ctx)
         .into_iter()
         .map(|s| (s.subject_id.as_str(), s))
         .collect();
-    let status: BTreeMap<&str, SubjectStatus> =
+    let statuses: BTreeMap<&str, SubjectStatus> =
         subjects.iter().map(|(id, s)| (*id, s.status)).collect();
     // The waiver of `id`'s subject, if it recorded exactly `violation`.
     let waiver_for = |id: &str, violation: &Violation| {
@@ -226,153 +250,217 @@ pub(crate) fn evaluate(
     };
 
     let mut outcome = Evaluation::default();
-    for scenario in latest_scenarios(ctx) {
-        // A scenario naming a subject no record carries has no status
-        // that could put it in scope; `spec_coverage` reports the
-        // dangling link itself.
-        if !matches!(
-            scope_decision(&require_review.scope, scenario.subject_id.as_ref(), &status),
-            ScopeDecision::InScope
-        ) {
-            continue;
+    if ctx.policy.lint.now(RuleId::REVIEW_MISSING).level != Level::Off {
+        for scenario in latest_scenarios(ctx) {
+            let status = status_of(&statuses, scenario);
+            let Some(violation) = missing_review(
+                ctx,
+                scenario,
+                || At::Record(missing_since(ctx, scenario)),
+                |settings| asks(settings, RuleId::REVIEW_MISSING, scenario, status),
+            ) else {
+                continue;
+            };
+            match scenario
+                .subject_id
+                .as_ref()
+                .and_then(|id| waiver_for(id.as_str(), &violation).map(|w| (id, w)))
+            {
+                Some((subject_id, waiver)) => outcome.advisories.push(ReviewAdvisory {
+                    violation,
+                    subject_id: subject_id.clone(),
+                    waiver: waiver.clone(),
+                }),
+                None => outcome.violations.push(violation),
+            }
         }
-        if is_excluded(scenario, exclude_lanes) {
-            continue;
+    }
+    // Never waivable: a waiver names violations by subject, and nobody
+    // can know which subject an unreadable finding belongs to.
+    outcome.violations.extend(malformed_findings(ctx));
+
+    let asks_about_blockers = [RuleId::OPEN_BLOCKER, RuleId::BLOCKER_UNVERIFIED]
+        .into_iter()
+        .any(|rule| ctx.policy.lint.now(rule).level != Level::Off);
+    if !asks_about_blockers {
+        return outcome;
+    }
+    let mut holders: BTreeMap<ChangeId, Vec<&Subject>> = BTreeMap::new();
+    for subject in subjects.values() {
+        for change_id in subject_change_ids(ctx, subject) {
+            holders.entry(change_id).or_default().push(subject);
         }
-        let Some(ReviewGap { violation, .. }) =
-            review_gap(ctx, scenario, require_review.distinct_actor)
-        else {
-            continue;
+    }
+    // The subjects the scope of `rule` holds under given settings.
+    let holding = |settings: &Settings, rule: RuleId, change: &ChangeId| -> Vec<&Subject> {
+        holders
+            .get(change)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|subject| covers(settings, rule, Some(subject.status)))
+            .collect()
+    };
+    let now = ctx.policy.lint.settings_at(At::Now);
+    let mut found: Vec<(Vec<&Subject>, Violation)> = Vec::new();
+    for finding in open_blockers(ctx) {
+        let rule = RuleId::OPEN_BLOCKER;
+        let level = ctx.lint(
+            rule,
+            || At::Record(finding.envelope.at),
+            &finding_subject(finding),
+            |settings| !holding(settings, rule, &finding.change_id).is_empty(),
+        );
+        if let Some(level) = level {
+            let held = holding(now, rule, &finding.change_id);
+            let violation = open_blocker_violation(finding, &names(&held), level);
+            found.push((held, violation));
+        }
+    }
+    for fixed in fixed_blockers(ctx) {
+        let rule = RuleId::BLOCKER_UNVERIFIED;
+        let change = &fixed.finding.change_id;
+        let waits = |settings: &Settings| {
+            let held = holding(settings, rule, change);
+            let ids: Vec<&SubjectId> = held.iter().map(|s| &s.subject_id).collect();
+            (!ids.is_empty())
+                .then(|| fixed.waits(ctx, &ids, wants_distinct_actor(settings, rule)))
+                .flatten()
         };
-        match scenario
-            .subject_id
-            .as_ref()
-            .and_then(|id| waiver_for(id.as_str(), &violation).map(|w| (id, w)))
-        {
-            Some((subject_id, waiver)) => outcome.advisories.push(ReviewAdvisory {
+        let level = ctx.lint(
+            rule,
+            || At::Record(fixed.closed),
+            &fixed.id(),
+            |settings| waits(settings).is_some(),
+        );
+        if let Some((level, waits)) = level.zip(waits(now)) {
+            let held = holding(now, rule, change);
+            let violation = fixed_blocker_violation(ctx, &fixed, &names(&held), &waits, level);
+            found.push((held, violation));
+        }
+    }
+    for (held, violation) in found {
+        // A change can belong to several subjects. Its blocker is waived
+        // only when EVERY in-scope subject holding it recorded that exact
+        // blocker in its waiver.
+        let waived: Option<(&Subject, &StatusOverride)> = held
+            .iter()
+            .map(|s| waiver_for(s.subject_id.as_str(), &violation).map(|w| (*s, w)))
+            .collect::<Option<Vec<_>>>()
+            .and_then(|all| all.into_iter().next());
+        match waived {
+            Some((subject, waiver)) => outcome.advisories.push(ReviewAdvisory {
                 violation,
-                subject_id: subject_id.clone(),
+                subject_id: subject.subject_id.clone(),
                 waiver: waiver.clone(),
             }),
             None => outcome.violations.push(violation),
         }
     }
-    // Never waivable: a waiver names violations by subject, and nobody
-    // can know which subject an unreadable finding belongs to.
-    outcome
-        .violations
-        .extend(malformed_findings(ctx, require_review));
-
-    if require_review.block_on_findings {
-        // A change can belong to several subjects. Its blocker is waived
-        // only when EVERY in-scope subject holding it recorded that exact
-        // blocker in its waiver.
-        let mut holders: BTreeMap<ChangeId, Vec<&Subject>> = BTreeMap::new();
-        for subject in subjects
-            .values()
-            .filter(|s| require_review.covers(s.status))
-        {
-            for change_id in subject_change_ids(ctx, subject) {
-                holders.entry(change_id).or_default().push(subject);
-            }
-        }
-        for finding in open_blockers(ctx) {
-            let Some(holding) = holders.get(&finding.change_id) else {
-                continue;
-            };
-            let names: Vec<&str> = holding.iter().map(|s| s.subject_id.as_str()).collect();
-            let violation = open_blocker_violation(finding, &names);
-            let waived: Option<(&Subject, &StatusOverride)> = holding
-                .iter()
-                .map(|s| waiver_for(s.subject_id.as_str(), &violation).map(|w| (*s, w)))
-                .collect::<Option<Vec<_>>>()
-                .and_then(|all| all.into_iter().next());
-            match waived {
-                Some((subject, waiver)) => {
-                    outcome.advisories.push(ReviewAdvisory {
-                        violation,
-                        subject_id: subject.subject_id.clone(),
-                        waiver: waiver.clone(),
-                    });
-                }
-                None => outcome.violations.push(violation),
-            }
-        }
-        for fixed in fixed_blockers(ctx) {
-            let Some(holding) = holders.get(&fixed.finding.change_id) else {
-                continue;
-            };
-            let ids: Vec<&SubjectId> = holding.iter().map(|s| &s.subject_id).collect();
-            let Some(waits) = fixed.waits(ctx, &ids, require_review.distinct_actor) else {
-                continue;
-            };
-            let names: Vec<&str> = holding.iter().map(|s| s.subject_id.as_str()).collect();
-            let violation = fixed_blocker_violation(ctx, &fixed, &names, &waits);
-            let waived: Option<(&Subject, &StatusOverride)> = holding
-                .iter()
-                .map(|s| waiver_for(s.subject_id.as_str(), &violation).map(|w| (*s, w)))
-                .collect::<Option<Vec<_>>>()
-                .and_then(|all| all.into_iter().next());
-            match waived {
-                Some((subject, waiver)) => {
-                    outcome.advisories.push(ReviewAdvisory {
-                        violation,
-                        subject_id: subject.subject_id.clone(),
-                        waiver: waiver.clone(),
-                    });
-                }
-                None => outcome.violations.push(violation),
-            }
-        }
-    }
     outcome
 }
 
-/// The per-subject rule `canon subjects move` applies before moving
-/// `subject` into a status `require_review.scope` covers: every
-/// scenario the subject owns needs a qualifying review, and (with
-/// `block_on_findings`) none of its adopted changes
-/// ([`subject_change_ids`]) may carry an open blocker. The same
-/// [`review_gap`] and [`open_blockers`] the corpus-wide rule uses, so
-/// the guard and `canon gate check` cannot disagree.
+fn names<'s>(subjects: &[&'s Subject]) -> Vec<&'s str> {
+    subjects.iter().map(|s| s.subject_id.as_str()).collect()
+}
+
+/// The violation of `review-missing` for `scenario`, written at `at`; `asked` is whether given settings ask about it.
+fn missing_review(
+    ctx: &GateContext,
+    scenario: &Scenario,
+    at: impl FnOnce() -> At,
+    asked: impl Fn(&Settings) -> bool,
+) -> Option<Violation> {
+    let rule = RuleId::REVIEW_MISSING;
+    let now = wants_distinct_actor(ctx.policy.lint.settings_at(At::Now), rule);
+    let gap = OnceCell::new();
+    let level = ctx.lint(rule, at, scenario.scenario_id.as_str(), |settings| {
+        if !asked(settings) {
+            return false;
+        }
+        let distinct = wants_distinct_actor(settings, rule);
+        if distinct == now {
+            gap.get_or_init(|| review_gap(ctx, scenario, now)).is_some()
+        } else {
+            review_gap(ctx, scenario, distinct).is_some()
+        }
+    })?;
+    Some(gap.into_inner()??.violation.lint(rule, level))
+}
+
+/// The per-subject rules `canon subjects move` applies before moving `subject` to `target`, and `canon status` to one that
+/// is there: every scenario the subject owns needs a qualifying review, and none of its adopted changes
+/// ([`subject_change_ids`]) may carry an open blocker or one whose fix nobody verified, each where the scope of its rule
+/// holds `target`. The same [`review_gap`] and [`open_blockers`] the corpus-wide rule uses, so the guard and `canon gate
+/// check` cannot disagree. A move is judged by the policy in force, a subject at `target` by when its records were written.
 pub fn subject_guard(
     ctx: &GateContext,
-    require_review: &RequireReview,
-    exclude_lanes: &[String],
     subject: &Subject,
+    target: SubjectStatus,
 ) -> Vec<Violation> {
     let subject_id = &subject.subject_id;
-    let mut violations: Vec<Violation> = subject_scenarios(ctx, subject_id)
-        .into_iter()
-        .filter(|s| !is_excluded(s, exclude_lanes))
-        .filter_map(|s| review_gap(ctx, s, require_review.distinct_actor).map(|gap| gap.violation))
-        .collect();
-    if require_review.block_on_findings {
-        let changes: BTreeSet<ChangeId> = subject_change_ids(ctx, subject).into_iter().collect();
+    let mut violations: Vec<Violation> = Vec::new();
+    if ctx.policy.lint.now(RuleId::REVIEW_MISSING).level != Level::Off {
         violations.extend(
-            open_blockers(ctx)
+            subject_scenarios(ctx, subject_id)
                 .into_iter()
-                .filter(|f| changes.contains(&f.change_id))
-                .map(|f| open_blocker_violation(f, &[subject_id.as_str()])),
+                .filter_map(|scenario| {
+                    missing_review(
+                        ctx,
+                        scenario,
+                        || at_target(subject, target, || missing_since(ctx, scenario)),
+                        |settings| asks(settings, RuleId::REVIEW_MISSING, scenario, Some(target)),
+                    )
+                }),
+        );
+    }
+    let changes: BTreeSet<ChangeId> = subject_change_ids(ctx, subject).into_iter().collect();
+    let names = [subject_id.as_str()];
+    for finding in open_blockers(ctx)
+        .into_iter()
+        .filter(|finding| changes.contains(&finding.change_id))
+    {
+        let rule = RuleId::OPEN_BLOCKER;
+        let level = ctx.lint(
+            rule,
+            || at_target(subject, target, || finding.envelope.at),
+            &finding_subject(finding),
+            |settings| covers(settings, rule, Some(target)),
+        );
+        violations.extend(level.map(|level| open_blocker_violation(finding, &names, level)));
+    }
+    for fixed in fixed_blockers(ctx)
+        .into_iter()
+        .filter(|fixed| changes.contains(&fixed.finding.change_id))
+    {
+        let rule = RuleId::BLOCKER_UNVERIFIED;
+        let waits = |settings: &Settings| {
+            covers(settings, rule, Some(target))
+                .then(|| fixed.waits(ctx, &[subject_id], wants_distinct_actor(settings, rule)))
+                .flatten()
+        };
+        let level = ctx.lint(
+            rule,
+            || at_target(subject, target, || fixed.closed),
+            &fixed.id(),
+            |settings| waits(settings).is_some(),
         );
         violations.extend(
-            waiting_blockers(ctx, subject, require_review.distinct_actor)
-                .iter()
-                .map(|(fixed, waits)| {
-                    fixed_blocker_violation(ctx, fixed, &[subject_id.as_str()], waits)
-                }),
+            level
+                .zip(waits(ctx.policy.lint.settings_at(At::Now)))
+                .map(|(level, waits)| fixed_blocker_violation(ctx, &fixed, &names, &waits, level)),
         );
     }
     violations
 }
 
 /// One `malformed-evidence` violation per Finding row the ledger read
-/// refused, named by its ledger file (module doc), when
-/// `block_on_findings` is on. Empty otherwise. Both `canon gate check`
-/// and `canon subjects move` refuse on these, and neither lets
+/// refused, named by its ledger file (module doc), when the policy writes
+/// a rule about blockers, at `off` included. Empty otherwise. Both `canon
+/// gate check` and `canon subjects move` refuse on these, and neither lets
 /// `--override-reason` waive them.
-pub fn malformed_findings(ctx: &GateContext, require_review: &RequireReview) -> Vec<Violation> {
-    if !require_review.block_on_findings {
+pub fn malformed_findings(ctx: &GateContext) -> Vec<Violation> {
+    if !names_unread_findings(ctx) {
         return Vec::new();
     }
     ctx.corpus_violations
@@ -383,7 +471,7 @@ pub fn malformed_findings(ctx: &GateContext, require_review: &RequireReview) -> 
                 FailureClass::MalformedEvidence,
                 violation.subject.clone(),
                 format!(
-                    "unreadable finding record: {} ({}); require_review.block_on_findings cannot tell whether it is an open blocker, so the gate fails closed — fix or remove the record",
+                    "unreadable finding record: {} ({}); the policy asks about blockers and nobody can tell whether it is an open one, so the gate fails closed — fix or remove the record",
                     violation.detail,
                     violation.class.as_str()
                 ),
@@ -399,13 +487,6 @@ fn current_waiver(subject: &Subject) -> Option<&StatusOverride> {
         .status_override
         .as_ref()
         .filter(|w| w.to == subject.status)
-}
-
-fn is_excluded(scenario: &Scenario, exclude_lanes: &[String]) -> bool {
-    scenario
-        .lane
-        .as_ref()
-        .is_some_and(|lane| exclude_lanes.contains(lane))
 }
 
 /// Why a scenario has no qualifying review (module doc), most actionable
@@ -534,10 +615,12 @@ pub fn unmigrated_review_scenarios(ctx: &GateContext) -> Vec<String> {
 
 /// The one advisory line `canon gate check`, `canon subjects move` and
 /// `canon status` print about reviews [`unmigrated_review_scenarios`]
-/// names, or `None` when there are none or `require_review` is not
-/// active.
+/// names, or `None` when there are none or the policy asks for no
+/// review.
 pub fn unmigrated_review_note(ctx: &GateContext) -> Option<String> {
-    active_require_review(ctx)?;
+    if !asks_for_review(ctx) {
+        return None;
+    }
     let ids = unmigrated_review_scenarios(ctx);
     if ids.is_empty() {
         return None;
@@ -573,14 +656,14 @@ pub fn review_gap(
     let gap = |kind, detail: String| {
         Some(ReviewGap {
             kind,
-            violation: Violation::new(FailureClass::UnreviewedPromotion, subject, detail).process(),
+            violation: Violation::new(FailureClass::UnreviewedPromotion, subject, detail),
         })
     };
     let reviews = latest_reviews(ctx, scenario);
     if reviews.is_empty() {
         return gap(
             ReviewGapKind::Missing,
-            "no review record for this scenario; spec_coverage.require_review wants an independent review (`canon reviews scenario`) once its subject is claimed done".to_string(),
+            "no review record for this scenario; `review-missing` wants an independent review (`canon reviews scenario`) once its subject is claimed done".to_string(),
         );
     }
     let now = current_checks(ctx, scenario);
@@ -642,7 +725,7 @@ pub fn review_gap(
             .collect();
         let detail = if shared_sessions.is_empty() {
             format!(
-                "every review of this scenario is by an actor that also attested its evidence ({actors}); spec_coverage.require_review.distinct_actor wants a reviewer other than the evidence actor"
+                "every review of this scenario is by an actor that also attested its evidence ({actors}); `distinct_actor` wants a reviewer other than the evidence actor"
             )
         } else {
             let sessions = shared_sessions
@@ -651,7 +734,7 @@ pub fn review_gap(
                 .collect::<Vec<_>>()
                 .join(", ");
             format!(
-                "every review of this scenario is by an actor that also attested its evidence ({actors}) or from a session that did ({sessions}); spec_coverage.require_review.distinct_actor wants a reviewer other than the evidence actor, in a session other than any evidence session"
+                "every review of this scenario is by an actor that also attested its evidence ({actors}) or from a session that did ({sessions}); `distinct_actor` wants a reviewer other than the evidence actor, in a session other than any evidence session"
             )
         };
         return gap(ReviewGapKind::NotDistinct, detail);
@@ -811,7 +894,17 @@ pub fn open_blockers(ctx: &GateContext) -> Vec<&Finding> {
         .collect()
 }
 
-fn open_blocker_violation(finding: &Finding, subjects: &[&str]) -> Violation {
+/// `<change>#<round>.<seq>`: the subject of a violation about `finding`.
+fn finding_subject(finding: &Finding) -> String {
+    format!(
+        "{}#{}.{}",
+        finding.change_id.as_str(),
+        finding.round,
+        finding.seq
+    )
+}
+
+fn open_blocker_violation(finding: &Finding, subjects: &[&str], level: Level) -> Violation {
     let subjects = subjects
         .iter()
         .map(|s| format!("`{s}`"))
@@ -819,7 +912,7 @@ fn open_blocker_violation(finding: &Finding, subjects: &[&str]) -> Violation {
         .join(", ");
     Violation::new(
         FailureClass::OpenBlocker,
-        format!("{}#{}.{}", finding.change_id.as_str(), finding.round, finding.seq),
+        finding_subject(finding),
         format!(
             "open blocker finding by `{}` on change `{}` (subject {subjects}): {}; fix it and `canon findings close <change>_<n>_<n> --disposition fixed`, or have a reviewer close it as rejected or deferred",
             finding.reviewer,
@@ -827,7 +920,7 @@ fn open_blocker_violation(finding: &Finding, subjects: &[&str]) -> Violation {
             finding.summary
         ),
     )
-    .process()
+    .lint(RuleId::OPEN_BLOCKER, level)
 }
 
 /// A blocker whose latest disposition is `fixed` (module doc).
@@ -893,12 +986,7 @@ pub type JudgeBriefReview = fn(&GateContext, &FixedBlocker<'_>) -> Option<BriefR
 impl FixedBlocker<'_> {
     /// `<change>#<round>.<seq>`: the subject of the violation that reports it.
     pub fn id(&self) -> String {
-        format!(
-            "{}#{}.{}",
-            self.finding.change_id.as_str(),
-            self.finding.round,
-            self.finding.seq
-        )
+        finding_subject(self.finding)
     }
 
     /// Whether the finding names the scenarios it is about
@@ -1219,7 +1307,11 @@ fn closed_by(ctx: &GateContext, finding: &Finding, own: &impl Fn(&Actor) -> bool
 /// Whether the policy asks for a reviewer apart from the author. So it does where it asks for no review yet: a look
 /// recorded there counts once it does.
 fn apart(ctx: &GateContext) -> bool {
-    active_require_review(ctx).is_none_or(|(rr, _)| rr.distinct_actor)
+    let lint = &ctx.policy.lint;
+    [RuleId::BLOCKER_UNVERIFIED, RuleId::REVIEW_MISSING]
+        .into_iter()
+        .find(|rule| lint.is_written(*rule))
+        .is_none_or(|rule| wants_distinct_actor(lint.settings_at(At::Now), rule))
 }
 
 /// Whether `session` ever recorded evidence of a scenario `finding` is about: those it names, else every evidenced one of
@@ -1264,7 +1356,9 @@ pub fn looks_by<'c>(
     scenario: &Scenario,
     recorder: &Actor,
 ) -> Vec<FixedBlocker<'c>> {
-    if !active_require_review(ctx).is_some_and(|(rr, _)| rr.distinct_actor && rr.block_on_findings)
+    let lint = &ctx.policy.lint;
+    let rule = RuleId::BLOCKER_UNVERIFIED;
+    if lint.now(rule).level == Level::Off || !wants_distinct_actor(lint.settings_at(At::Now), rule)
     {
         return Vec::new();
     }
@@ -1319,6 +1413,7 @@ fn fixed_blocker_violation(
     fixed: &FixedBlocker<'_>,
     subjects: &[&str],
     waits: &Waits<'_>,
+    level: Level,
 ) -> Violation {
     let finding = fixed.finding;
     let subjects = subjects
@@ -1347,7 +1442,7 @@ fn fixed_blocker_violation(
             finding.change_id.as_str(),
         ),
     )
-    .process();
+    .lint(RuleId::BLOCKER_UNVERIFIED, level);
     match waits {
         Waits::BriefReview(BriefStep {
             reason: Some(reason),
@@ -1482,7 +1577,7 @@ pub fn change_review_gap(
         return None;
     }
     Some(format!(
-        "every review of change `{}` is by an actor, or from a session, that also attested the subject's evidence; spec_coverage.require_review.distinct_actor wants an independent reviewer",
+        "every review of change `{}` is by an actor, or from a session, that also attested the subject's evidence; `distinct_actor` wants an independent reviewer",
         change.as_str()
     ))
 }

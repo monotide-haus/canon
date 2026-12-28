@@ -112,9 +112,8 @@ use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
 use crate::derived::Stamp;
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::{
-    PolicyDiagnostic, StalenessMode, DEFAULT_MAX_COMMITS_BEHIND, DEFAULT_SURFACE_SCOPED,
-};
+use crate::lint::{At, Level, Options, RuleId, Settings};
+use crate::policy::{PolicyDiagnostic, DEFAULT_MAX_COMMITS_BEHIND, DEFAULT_SURFACE_SCOPED};
 use crate::spec_coverage::latest_scenario;
 
 /// One (subject, role) cell's LATEST record's native staleness
@@ -138,6 +137,8 @@ struct GreenCell {
     raw: serde_json::Value,
     /// The record's digest, the one its file name ends in.
     record: String,
+    /// When the record was written: the policy of then judges it too.
+    at: DateTime<Utc>,
 }
 
 impl GreenCell {
@@ -303,6 +304,7 @@ fn green_cells_of<'a>(
         surface_ref: c.record.surface_ref.clone(),
         raw: serde_json::to_value(c.record).unwrap_or(serde_json::Value::Null),
         record: c.digest,
+        at: c.at,
     })
     .collect()
 }
@@ -506,10 +508,16 @@ impl Unresolvable {
 /// What the staleness check found: the violations, and what it could not check.
 #[derive(Debug, Default)]
 pub struct Staleness {
-    /// The cells git gave no answer about come first.
+    /// Every cell the commits moved under by the limits in force, whatever the level of `evidence-stale`: first the ones git
+    /// gave no answer about, then those of the rule at `error`, those of it at a lower level, and last the cells the rule
+    /// passes over, which only the risk check asks about.
     pub violations: Vec<Violation>,
-    /// How many of [`Self::violations`] those are: they are violations in `warn` mode too.
+    /// How many of [`Self::violations`] git gave no answer about: they block at every level but `off`.
     pub unanswered: usize,
+    /// How many block: those, and the ones at `error`.
+    pub blocking: usize,
+    /// How many the rule says anything about.
+    pub told: usize,
     pub unresolvable: Unresolvable,
     /// The scenarios' cells the commits moved under, in parts.
     stale: Vec<StaleCell>,
@@ -528,6 +536,8 @@ pub struct StaleCell {
     pub surface: Vec<String>,
     /// Set when the commits since are more than the ceiling.
     pub behind: Option<Behind>,
+    /// The level the cell is told at.
+    pub level: Level,
 }
 
 /// How far the commit of a cell is behind HEAD, past its ceiling.
@@ -963,11 +973,17 @@ impl GateCheck for StalenessCheck {
             })
             .collect();
         violations.extend_from_slice(ctx.staleness_violations());
-        // Whatever `staleness:` says, evidence of other steps than the scenario has now is stale wherever evidence is required (0.68).
+        violations.extend_from_slice(ctx.staleness_advisories());
+        // Whatever `evidence-stale` says, evidence of other steps than the scenario has now is stale (0.68).
+        let statuses = crate::asked::statuses(ctx);
         violations.extend(crate::freshness::text_violations(
             ctx,
-            crate::spec_coverage::covered_scenarios(ctx),
+            crate::spec_coverage::latest_scenarios(ctx),
             "",
+            |settings, scenario| {
+                let status = crate::asked::status_of(&statuses, scenario);
+                crate::asked::asks(settings, RuleId::EVIDENCE_STEPS, scenario, status)
+            },
         ));
         violations
     }
@@ -1004,8 +1020,7 @@ impl GateContext {
     /// records one at a time: nothing the context derives from its corpus is derived again for one, and git is asked
     /// nothing twice.
     pub fn standing_alone(&self, record: &EvidenceRecord, code_tree: Option<&str>) -> Standing {
-        let mode = self.policy.staleness.mode;
-        if mode == StalenessMode::Off {
+        if !self.asks_about_commits() {
             return Standing::Current;
         }
         let stamp = Stamp::of(record);
@@ -1016,7 +1031,7 @@ impl GateContext {
             .unwrap_or_else(PoisonError::into_inner);
         let found = evaluate(self, &cells, code_tree, &mut memo);
         // what git gave no answer about is not known to be stale
-        if mode == StalenessMode::Require && found.violations.len() > found.unanswered {
+        if found.blocking > found.unanswered {
             Standing::Stale
         } else if found.unresolvable.is_empty() {
             Standing::Current
@@ -1052,7 +1067,7 @@ pub fn looked(
     listed: bool,
 ) -> (Unresolvable, Vec<StaleCell>) {
     // `off` asks git nothing, here and in `canon gate check` alike.
-    if ctx.policy.staleness.mode == StalenessMode::Off {
+    if !ctx.asks_about_commits() {
         return (Unresolvable::none(), Vec::new());
     }
     let cells = fold_latest_green_cells(ctx);
@@ -1076,11 +1091,16 @@ pub fn looked(
 }
 
 impl GateContext {
-    /// The scenarios' cells the commits moved under (0.70), for the list of `canon gate check`: those of the violations,
-    /// and under `staleness.mode: warn` of the advisories. None under `off`, which reads nothing. Of the scenarios `keep`
+    /// Whether `evidence-stale` is on. At `off` git is asked nothing.
+    pub fn asks_about_commits(&self) -> bool {
+        self.policy.lint.now(RuleId::EVIDENCE_STALE).level != Level::Off
+    }
+
+    /// The scenarios' cells the commits moved under (0.70), for the list of `canon gate check`, at whatever level. None at
+    /// `off`, which reads nothing. Of the scenarios `keep`
     /// does not take, nothing is read and none is given.
     pub fn stale_cells(&self, keep: impl Fn(&str) -> bool) -> Vec<StaleCell> {
-        if self.policy.staleness.mode == StalenessMode::Off {
+        if !self.asks_about_commits() {
             return Vec::new();
         }
         let found = self.staleness();
@@ -1140,6 +1160,35 @@ fn name_by_line(ctx: &GateContext, unread: &mut [UnreadCell]) {
     }
 }
 
+/// What `evidence-stale` asks of one record under one policy.
+struct Asks {
+    surface_scoped: bool,
+    max_commits_behind: u32,
+}
+
+impl Asks {
+    /// The options of `settings` for the record `raw`; one whose predicate does not evaluate has its default.
+    fn of(settings: &Settings, raw: &serde_json::Value, now: DateTime<Utc>) -> Self {
+        let mut asks = Self {
+            surface_scoped: DEFAULT_SURFACE_SCOPED,
+            max_commits_behind: DEFAULT_MAX_COMMITS_BEHIND,
+        };
+        if let Options::Stale {
+            max_commits_behind,
+            surface_scoped,
+        } = &settings.rule(RuleId::EVIDENCE_STALE).options
+        {
+            if let Ok(scoped) = surface_scoped.resolve(raw, now) {
+                asks.surface_scoped = scoped;
+            }
+            if let Ok(max) = max_commits_behind.resolve(raw, now) {
+                asks.max_commits_behind = max;
+            }
+        }
+        asks
+    }
+}
+
 /// The staleness of `cells`, the green ones of `ctx`, as of `code_tree` (the code now, `None` when unknown), and the cells whose
 /// base commit could not be read, or whose changed paths or commits behind git could not answer.
 fn evaluate(
@@ -1149,7 +1198,7 @@ fn evaluate(
     memo: &mut GitMemo,
 ) -> Staleness {
     let repo = &ctx.ctx.repo;
-    let now = ctx.now;
+    let lint = &ctx.policy.lint;
     let mut violations = Vec::new();
     let mut unread: Vec<UnreadCell> = Vec::new();
     let mut stale: Vec<StaleCell> = Vec::new();
@@ -1187,18 +1236,19 @@ fn evaluate(
         let mut surface: Vec<String> = Vec::new();
         let mut behind = None;
 
-        let surface_scoped = ctx
-            .policy
-            .surface_scoped(&cell.raw, now)
-            .unwrap_or(DEFAULT_SURFACE_SCOPED);
-        if surface_scoped && !cell.surface_ref.is_empty() {
+        let asks = Asks::of(lint.settings_at(At::Now), &cell.raw, ctx.now);
+        // What was in force when the record was written is asked about the same answers of git's.
+        let then = Asks::of(lint.settings_at(At::Record(cell.at)), &cell.raw, ctx.now);
+        let mut moved = false;
+        if (asks.surface_scoped || then.surface_scoped) && !cell.surface_ref.is_empty() {
             // `None` (unresolvable diff query) contributes nothing
             // to this tier — never assumed stale.
             let changed = memo.changed_files_since(repo, sha.as_str());
-            unanswered |= changed.is_none();
+            unanswered |= asks.surface_scoped && changed.is_none();
             if let Some(changed) = changed {
                 let matched = match_surface(&cell.surface_ref, changed);
-                if !matched.paths.is_empty() {
+                moved = !matched.paths.is_empty();
+                if moved && asks.surface_scoped {
                     reasons.push(format!(
                         "a declared surface changed since {sha}: {} declared surface ref(s) matched {} changed path(s) — declared {}; changed {}",
                         matched.declared.len(),
@@ -1217,10 +1267,7 @@ fn evaluate(
         let commits_behind = memo.commits_behind(repo, sha.as_str());
         unanswered |= commits_behind.is_none();
         if let Some(commits_behind) = commits_behind {
-            let ceiling = ctx
-                .policy
-                .max_commits_behind(&cell.raw, now)
-                .unwrap_or(DEFAULT_MAX_COMMITS_BEHIND);
+            let ceiling = asks.max_commits_behind;
             if commits_behind > ceiling {
                 reasons.push(format!(
                     "{commits_behind} commits behind HEAD (max_commits_behind={ceiling})"
@@ -1242,33 +1289,55 @@ fn evaluate(
         }
 
         if !reasons.is_empty() {
-            if cell.scenario {
+            let level = ctx.lint(
+                RuleId::EVIDENCE_STALE,
+                || At::Record(cell.at),
+                &cell.subject,
+                |settings| {
+                    let asks = Asks::of(settings, &cell.raw, ctx.now);
+                    asks.surface_scoped && moved
+                        || commits_behind.is_some_and(|commits| commits > asks.max_commits_behind)
+                },
+            );
+            if let Some(level) = level.filter(|_| cell.scenario) {
                 stale.push(StaleCell {
                     scenario: cell.subject.clone(),
                     project: cell.project.clone(),
                     commit: sha.clone(),
                     surface,
                     behind,
+                    level,
                 });
             }
-            violations.push(
-                Violation::new(
-                    FailureClass::StaleEvidence,
-                    cell.subject.clone(),
-                    reasons.join("; "),
-                )
-                .process(),
+            let violation = Violation::new(
+                FailureClass::StaleEvidence,
+                cell.subject.clone(),
+                reasons.join("; "),
             );
+            violations.push(match level {
+                Some(level) => violation.lint(RuleId::EVIDENCE_STALE, level),
+                // passed over, or not asked: only the risk check reads it
+                None => violation.process(),
+            });
         }
     }
 
     // stable, so that the order stays what it was where git answered
-    violations.sort_by_key(|violation| !is_unanswered(violation));
-    let unanswered = violations.partition_point(is_unanswered);
+    let place = |violation: &Violation| match violation.level() {
+        _ if is_unanswered(violation) => 0,
+        Some(level) if level.blocks() => 1,
+        Some(_) => 2,
+        None => 3,
+    };
+    violations.sort_by_key(place);
+    let up_to = |last: u8| violations.partition_point(|violation| place(violation) <= last);
+    let (unanswered, blocking, told) = (up_to(0), up_to(1), up_to(2));
     let shallow = !unread.is_empty() && memo.shallow(repo);
     Staleness {
         violations,
         unanswered,
+        blocking,
+        told,
         unresolvable: Unresolvable::counted(unread, shallow),
         stale,
         changed: HashMap::new(),
@@ -1410,7 +1479,9 @@ mod tests {
             evidence_binding: None,
             reviews: None,
             test_targets: crate::policy::TestTargetsMode::default(),
-            lint: crate::lint::LintPolicy::default(),
+            lint: crate::lint::LintPolicy::always(&format!(
+                "{{ rules: {{ evidence-stale: {{ level: error, options: {{ max_commits_behind: {max_commits_behind}, surface_scoped: {surface_scoped} }} }} }} }}"
+            )),
             diagnostics: Vec::new(),
         }
     }

@@ -16,32 +16,30 @@
 //! # `false-success`, always on
 //! A scenario whose latest audit is `refuted` is [`FailureClass::FalseSuccess`]
 //! ([`AuditCheck`]), whatever its declared verdict says and whether or not
-//! `spec_coverage.require_audit` sampled it: a refutation is a recorded
+//! `audit-missing` sampled it: a refutation is a recorded
 //! fact, and hiding it because the policy did not ask would be the silent
 //! false success this class exists to surface. Only a newer audit clears it.
 //!
-//! # `require_audit`: a deterministic sample
-//! With `spec_coverage.require_audit: { rate, seed, scope }`, every
+//! # `audit-missing`: a deterministic sample
+//! Under the lint rule `audit-missing` (`rate`, `seed`, `scope`), every
 //! in-scope scenario [`crate::policy::RequireAudit::samples`] selects needs
 //! a latest audit that is not `indeterminate`; a missing or indeterminate
 //! one is `uncovered-cell` with an audit detail ([`obligation_violation`]).
-//! Scope works like `require_review.scope` (subject statuses, default
-//! `[verifying, shipped]`, empty = every scenario), and
-//! `spec_coverage.exclude_lanes` removes scenarios first.
+//! The scope is a list of subject statuses (default `[verifying, shipped]`)
+//! or `all`, and `lint.exclude_lanes` removes scenarios first.
 
 use std::collections::BTreeMap;
 
 use canon_model::{
-    AuditResult, EvidenceRecord, ProjectId, Scenario, ScenarioId, SubjectId, SubjectStatus,
+    AuditResult, EvidenceRecord, ProjectId, Scenario, ScenarioId, Subject, SubjectStatus,
 };
 
+use crate::asked::{asks, at_target, missing_since, status_of, statuses};
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::{RequireAudit, SpecCoverage};
-use crate::spec_coverage::{
-    latest_by_scenario, latest_scenarios, latest_subjects, scope_decision, subject_scenarios,
-    ScopeDecision,
-};
+use crate::lint::{At, Level, Options, RuleId, Settings};
+use crate::policy::RequireAudit;
+use crate::spec_coverage::{latest_by_scenario, latest_scenarios, subject_scenarios};
 
 /// The latest audit record per `(project_id, scenario_id)`. An audit
 /// without both keys joins no scenario and is skipped (the CLI never
@@ -141,49 +139,72 @@ impl AuditState<'_> {
     }
 }
 
-/// One in-scope scenario the `require_audit` sample selected.
+/// One in-scope scenario the `audit-missing` sample selected.
 #[derive(Debug, Clone, Copy)]
 pub struct AuditObligation<'a> {
     pub scenario: &'a Scenario,
     pub state: AuditState<'a>,
 }
 
-/// The active `require_audit` settings and the `exclude_lanes` they are
-/// applied with, or `None` when the policy samples nothing.
-pub fn active_require_audit(ctx: &GateContext) -> Option<(&RequireAudit, &[String])> {
-    match &ctx.policy.spec_coverage {
-        Some(SpecCoverage::Active {
-            require_audit: Some(require_audit),
-            exclude_lanes,
-            ..
-        }) => Some((require_audit, exclude_lanes.as_slice())),
-        _ => None,
+/// What `audit-missing` asks under one policy.
+#[derive(Debug, Clone)]
+pub struct AuditSample {
+    require: RequireAudit,
+}
+
+impl AuditSample {
+    /// The sample `settings` draw; `None` where the rule is off.
+    pub fn of(settings: &Settings) -> Option<Self> {
+        let setting = settings.rule(RuleId::AUDIT_MISSING);
+        match &setting.options {
+            Options::Audit {
+                rate: Some(rate),
+                seed,
+                ..
+            } if setting.level != Level::Off => Some(Self {
+                require: RequireAudit {
+                    rate: *rate,
+                    seed: seed.clone(),
+                    scope: Vec::new(),
+                },
+            }),
+            _ => None,
+        }
+    }
+
+    pub fn rate(&self) -> f64 {
+        self.require.rate.get()
+    }
+
+    pub fn seed(&self) -> &str {
+        &self.require.seed
+    }
+
+    /// Whether `scenario` is drawn, whatever its subject and lane ([`RequireAudit::samples`]).
+    pub fn draws(&self, scenario: &Scenario) -> bool {
+        self.require
+            .samples(scenario.project_id.as_str(), scenario.scenario_id.as_str())
     }
 }
 
+/// Whether `settings` want an audit of `scenario`, whose subject is at `status`.
+fn wants_audit(settings: &Settings, scenario: &Scenario, status: Option<SubjectStatus>) -> bool {
+    asks(settings, RuleId::AUDIT_MISSING, scenario, status)
+        && AuditSample::of(settings).is_some_and(|sample| sample.draws(scenario))
+}
+
 /// Every sampled, in-scope scenario (latest generation, in key order)
-/// and its audit state. A scenario naming a subject no record carries is
-/// skipped: `spec_coverage` reports the dangling link itself.
-pub fn sampled<'a>(
-    ctx: &'a GateContext,
-    require_audit: &RequireAudit,
-    exclude_lanes: &[String],
-) -> Vec<AuditObligation<'a>> {
-    let status: BTreeMap<&str, SubjectStatus> = latest_subjects(ctx)
-        .into_iter()
-        .map(|s| (s.subject_id.as_str(), s.status))
-        .collect();
+/// and its audit state, by the policy in force.
+pub fn sampled(ctx: &GateContext) -> Vec<AuditObligation<'_>> {
+    let now = ctx.policy.lint.settings_at(At::Now);
+    if AuditSample::of(now).is_none() {
+        return Vec::new();
+    }
+    let statuses = statuses(ctx);
     let audits = latest_audits(ctx);
     latest_scenarios(ctx)
         .into_iter()
-        .filter(|s| {
-            matches!(
-                scope_decision(&require_audit.scope, s.subject_id.as_ref(), &status),
-                ScopeDecision::InScope
-            )
-        })
-        .filter(|s| !is_excluded(s, exclude_lanes))
-        .filter(|s| require_audit.samples(s.project_id.as_str(), s.scenario_id.as_str()))
+        .filter(|scenario| wants_audit(now, scenario, status_of(&statuses, scenario)))
         .map(|scenario| AuditObligation {
             scenario,
             state: state_of(&audits, scenario),
@@ -206,24 +227,20 @@ fn state_of<'a>(
     }
 }
 
-fn is_excluded(scenario: &Scenario, exclude_lanes: &[String]) -> bool {
-    scenario
-        .lane
-        .as_ref()
-        .is_some_and(|lane| exclude_lanes.contains(lane))
-}
-
-/// `Some(uncovered-cell)` for a sampled scenario that still owes an
-/// audit. A refuted one is already `false-success` ([`AuditCheck`]); a
-/// confirmed one owes nothing.
-pub fn obligation_violation(
-    require_audit: &RequireAudit,
-    obligation: &AuditObligation,
+/// The violation of `audit-missing` for `obligation`, a scenario the policy in force samples: it still owes an audit. A
+/// refuted one is already `false-success` ([`AuditCheck`]); a confirmed one owes nothing. `asked` is whether given
+/// settings want the audit, and `at` since when it is owed.
+fn obligation_violation(
+    ctx: &GateContext,
+    obligation: &AuditObligation<'_>,
+    at: impl FnOnce() -> At,
+    asked: impl Fn(&Settings) -> bool,
 ) -> Option<Violation> {
+    let sample = AuditSample::of(ctx.policy.lint.settings_at(At::Now))?;
     let sample = format!(
-        "sampled for audit by spec_coverage.require_audit (rate {}, seed `{}`)",
-        require_audit.rate.get(),
-        require_audit.seed
+        "sampled for audit by `audit-missing` (rate {}, seed `{}`)",
+        sample.rate(),
+        sample.seed()
     );
     let detail = match obligation.state {
         AuditState::Missing => format!(
@@ -235,39 +252,39 @@ pub fn obligation_violation(
         }
         AuditState::Confirmed(_) | AuditState::Refuted(_) => return None,
     };
-    Some(
-        Violation::new(
-            FailureClass::UncoveredCell,
-            obligation.scenario.scenario_id.as_str(),
-            detail,
-        )
-        .process(),
-    )
+    let id = obligation.scenario.scenario_id.as_str();
+    let level = ctx.lint(RuleId::AUDIT_MISSING, at, id, asked)?;
+    Some(Violation::new(FailureClass::UncoveredCell, id, detail).lint(RuleId::AUDIT_MISSING, level))
 }
 
-/// The corpus-wide `require_audit` rule `canon gate check` applies.
-pub(crate) fn evaluate(
-    ctx: &GateContext,
-    require_audit: &RequireAudit,
-    exclude_lanes: &[String],
-) -> Vec<Violation> {
-    sampled(ctx, require_audit, exclude_lanes)
+/// The corpus-wide rule `canon gate check` applies.
+pub(crate) fn evaluate(ctx: &GateContext) -> Vec<Violation> {
+    let statuses = statuses(ctx);
+    sampled(ctx)
         .iter()
-        .filter_map(|o| obligation_violation(require_audit, o))
+        .filter_map(|obligation| {
+            let scenario = obligation.scenario;
+            obligation_violation(
+                ctx,
+                obligation,
+                || At::Record(missing_since(ctx, scenario)),
+                |settings| wants_audit(settings, scenario, status_of(&statuses, scenario)),
+            )
+        })
         .collect()
 }
 
 /// The audit rule `canon subjects move <id> --to shipped` applies: every
 /// owned scenario whose latest audit is refuted (`false-success`, always),
-/// and — when `require_audit` covers `target` — every owned, sampled
+/// and — when the scope of `audit-missing` holds `target` — every owned, sampled
 /// scenario that still owes an audit. The same [`false_success`] and
 /// [`obligation_violation`] the gate uses, so the two cannot disagree.
 pub fn subject_audit_gaps(
     ctx: &GateContext,
-    subject_id: &SubjectId,
+    subject: &Subject,
     target: SubjectStatus,
 ) -> Vec<Violation> {
-    let owned = subject_scenarios(ctx, subject_id);
+    let owned = subject_scenarios(ctx, &subject.subject_id);
     let audits = latest_audits(ctx);
     let mut violations: Vec<Violation> = owned
         .iter()
@@ -277,27 +294,17 @@ pub fn subject_audit_gaps(
                 .and_then(|record| false_success(s.scenario_id.as_str(), record))
         })
         .collect();
-    if let Some((require_audit, exclude_lanes)) =
-        active_require_audit(ctx).filter(|(ra, _)| ra.covers(target))
-    {
-        violations.extend(
-            owned
-                .iter()
-                .filter(|s| {
-                    !is_excluded(s, exclude_lanes)
-                        && require_audit.samples(s.project_id.as_str(), s.scenario_id.as_str())
-                })
-                .filter_map(|scenario| {
-                    obligation_violation(
-                        require_audit,
-                        &AuditObligation {
-                            scenario,
-                            state: state_of(&audits, scenario),
-                        },
-                    )
-                }),
-        );
-    }
+    violations.extend(owned.into_iter().filter_map(|scenario| {
+        obligation_violation(
+            ctx,
+            &AuditObligation {
+                scenario,
+                state: state_of(&audits, scenario),
+            },
+            || at_target(subject, target, || missing_since(ctx, scenario)),
+            |settings| wants_audit(settings, scenario, Some(target)),
+        )
+    }));
     violations
 }
 
@@ -312,6 +319,7 @@ mod tests {
     use super::*;
     use crate::context::GateCtx;
     use crate::ledger::latest_verdicts;
+    use crate::lint::LintPolicy;
     use crate::policy::{AuditRate, PolicyField, PolicyResolution, StalenessPolicy};
     use crate::{set_aside::SetAside, Derived};
     use std::collections::BTreeSet;
@@ -386,22 +394,17 @@ mod tests {
                 },
                 risk_routing: BTreeMap::new(),
                 risk_tiers: BTreeMap::new(),
-                spec_coverage: require.map(|ra| SpecCoverage::Active {
-                    require_evidence: false,
-                    scope: Vec::new(),
-                    exclude_lanes: Vec::new(),
-                    require_cases: Vec::new(),
-                    require_review: None,
-                    require_audit: Some(ra),
-                    require_ci_run: None,
-                    require_proof: None,
-                    disallow_unowned: false,
-                    disallow_dangling_references: false,
-                }),
+                spec_coverage: None,
                 evidence_binding: None,
                 reviews: None,
                 test_targets: crate::policy::TestTargetsMode::default(),
-                lint: crate::lint::LintPolicy::default(),
+                lint: require.map_or_else(LintPolicy::default, |ra| {
+                    LintPolicy::always(&format!(
+                        "{{ rules: {{ audit-missing: {{ level: error, options: {{ rate: {}, seed: \"{}\", scope: all }} }} }} }}",
+                        ra.rate.get(),
+                        ra.seed
+                    ))
+                }),
                 diagnostics: Vec::new(),
             },
             evidence,
@@ -547,11 +550,11 @@ mod tests {
             )],
             Some(ra.clone()),
         );
-        let owed = evaluate(&indeterminate, &ra, &[]);
+        let owed = evaluate(&indeterminate);
         assert_eq!(owed.len(), 1);
         assert_eq!(owed[0].class, FailureClass::UncoveredCell, "{owed:?}");
 
-        let missing = ctx(Vec::new(), Some(ra.clone()));
-        assert_eq!(evaluate(&missing, &ra, &[]).len(), 1);
+        let missing = ctx(Vec::new(), Some(ra));
+        assert_eq!(evaluate(&missing).len(), 1);
     }
 }

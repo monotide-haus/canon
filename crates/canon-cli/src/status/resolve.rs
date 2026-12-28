@@ -16,7 +16,7 @@ use crate::next::Scope;
 use crate::role::Role;
 use crate::status::assemble::{
     advisory_state, attach_replacements, audit_summary, code_warnings, dangling_references, finish,
-    record_warnings,
+    gate_findings, lint_standing, record_warnings,
 };
 use crate::status::report::{NextStep, StatusReport, StepActor, SubjectSummary};
 use crate::status::steps::{awaits_brief, project_flag, subject_steps, StepInputs};
@@ -149,9 +149,13 @@ fn resolve_with(
     }
     crate::brief_findings::attach(&mut ctx);
     let code_tree = crate::reverify::CodeTreeMemo::kept();
-    let advisory_mode = whole
-        .then(|| advisory_state(repo, &mut ctx, &code_tree))
-        .flatten();
+    let mode = whole.then(|| crate::advisory::mode(repo, ctx.now));
+    let found = mode
+        .as_ref()
+        .and_then(|mode| gate_findings(repo, &mut ctx, &code_tree, mode));
+    let advisory_mode = mode
+        .as_ref()
+        .and_then(|mode| advisory_state(&ctx, mode, found.as_deref()));
     if ctx.set_aside.history_unavailable() {
         warnings.push(Warning::new(
             "CHANGE_HISTORY_MISSING",
@@ -261,6 +265,13 @@ fn resolve_with(
         crate::stale_list::attach(repo, &ctx, &derived.code_tree, &stale_cells, &mut summaries);
     }
 
+    let lint = found.as_deref().filter(|_| ctx.policy.lint.is_section());
+    let lint = lint.and_then(|found| {
+        let told = summaries.iter().flat_map(|(_, summary)| &summary.told);
+        let is_softened = matches!(mode, Some(crate::advisory::Mode::On(_)));
+        lint_standing(found, told, is_softened)
+    });
+
     let unowned: Vec<&Scenario> = scenarios
         .iter()
         .copied()
@@ -350,6 +361,7 @@ fn resolve_with(
             next,
         );
         report.advisory_mode = advisory_mode;
+        report.lint = lint;
         return report;
     }
 
@@ -503,6 +515,7 @@ fn resolve_with(
         next,
     );
     report.advisory_mode = advisory_mode;
+    report.lint = lint;
     report.dangling_references = dangling_references;
     if next_of.is_none() {
         report.roadmap = crate::roadmap::status_summary(repo, &ctx);

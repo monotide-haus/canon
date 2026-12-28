@@ -62,13 +62,13 @@
 //! whatever the policy says, as status reports the brief whatever the
 //! policy says.
 //!
-//! # `spec_coverage.require_review` guards every transition into its scope
-//! With the policy present (issue #2), a transition whose target status
-//! `require_review.scope` covers also runs
+//! # The review rules guard every transition into their scope
+//! With `review-missing`, `open-blocker` or `blocker-unverified` on (issue #2), a transition whose target status
+//! the scope of the rule covers also runs
 //! [`canon_gate::review_gate::subject_guard`]: every owned scenario needs
 //! a qualifying review, and no adopted change may carry an open blocker
 //! finding. A refusal exits `1` with the record unchanged, like the ship
-//! gate. With `block_on_findings`, a Finding row the ledger read refused
+//! gate. Where the policy writes a rule about blockers, a Finding row the ledger read refused
 //! is a `malformed-evidence` refusal naming its file
 //! ([`canon_gate::review_gate::malformed_findings`]), never waivable.
 //! So is evidence of the ledger that does not read

@@ -45,16 +45,17 @@
 
 use std::path::Path;
 
+use canon_gate::asked::{at_target, covers};
 use canon_gate::freshness::{
     latest_evidence, scenario_evidence, scenarios_without_evidence_after_on_code,
 };
+use canon_gate::lint::{At, Level, RuleId, Settings};
 use canon_gate::remedy::{
     batch_commands, brief_review_step, is_reverify, is_scoped_reverify, look_step, reverify_remedy,
     reverify_scenarios, scoped_reverify_remedy,
 };
 use canon_gate::review_gate::{
-    active_require_review, change_review_gap, waiting_blockers, BriefStep, FixedBlocker, Look,
-    Waits,
+    change_review_gap, waiting_blockers, wants_distinct_actor, BriefStep, FixedBlocker, Look, Waits,
 };
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{FailureClass, GateContext, Violation};
@@ -89,6 +90,8 @@ pub struct Gap {
     pub hits: Vec<ScopeHit>,
     /// The `code_scopes` key of each scenario the chore does not ask for by scope.
     pub exempt: Vec<String>,
+    /// The level of the rule that asks for the evidence.
+    pub level: Level,
     remedy: String,
 }
 
@@ -132,6 +135,7 @@ impl Gap {
             chore,
             hits: Vec::new(),
             exempt: Vec::new(),
+            level: Level::Error,
             remedy,
         }
     }
@@ -434,7 +438,8 @@ pub fn tree_unchanged(
     code_tree.get(repo) == Some(recorded)
 }
 
-/// Every unmet chore trigger of `subject`. A chore whose approval recorded
+/// Every unmet chore trigger of `subject`, at the level of `evidence-reverify` for a subject at `target`: one that is there is
+/// judged by when the chore was approved, a move there by the policy in force. A chore whose approval recorded
 /// the code tree that is the current one (0.37) triggers nothing: the code is
 /// as the approval saw it, whatever tree the scenarios' evidence is on.
 pub fn chore_gaps(
@@ -442,10 +447,24 @@ pub fn chore_gaps(
     ctx: &GateContext,
     code_tree: &CodeTreeMemo,
     subject: &Subject,
+    target: SubjectStatus,
 ) -> Vec<Gap> {
+    let rule = RuleId::EVIDENCE_REVERIFY;
+    if ctx.policy.lint.now(rule).level == Level::Off {
+        return Vec::new();
+    }
     judged(repo, ctx, code_tree, subject)
         .into_iter()
-        .filter_map(|j| j.gap)
+        .filter_map(|judged| {
+            let mut gap = judged.gap?;
+            gap.level = ctx.lint(
+                rule,
+                || at_target(subject, target, || gap.since),
+                judged.change.as_str(),
+                |_| true,
+            )?;
+            Some(gap)
+        })
         .collect()
 }
 
@@ -643,22 +662,39 @@ fn pin_stands(judge: &Judge, review: &Review, text: &str) -> Result<(), String> 
 }
 
 /// The approved chore changes of `subject` that lack a qualifying
-/// change-level review (0.23 D5), each with why. Only when
-/// `require_review` is active and covers `shipped`: a repo with no review
-/// policy asks no one to review. A chore that asks for no evidence because its
-/// approval saw the current code tree (0.37) needs a review of that code
-/// ([`change_review_gap`]'s `on_tree`).
+/// change-level review (0.23 D5), each with why, where that holds its ship: for `canon status`.
 pub fn chore_review_gaps(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &CodeTreeMemo,
     subject: &Subject,
 ) -> Vec<(ChangeId, String)> {
-    let Some((rr, _)) =
-        active_require_review(ctx).filter(|(rr, _)| rr.covers(SubjectStatus::Shipped))
-    else {
+    unreviewed_chores(repo, ctx, code_tree, subject, subject.status)
+        .into_iter()
+        .filter(|(.., level)| level.blocks())
+        .map(|(change, why, _)| (change, why))
+        .collect()
+}
+
+/// The approved chore changes that lack a change-level review, each with why and the level of `review-missing`; `target` as in
+/// [`chore_gaps`]. Only where the scope of the rule holds `shipped`: a repo with no review
+/// policy asks no one to review. A chore that asks for no evidence because its
+/// approval saw the current code tree (0.37) needs a review of that code
+/// ([`change_review_gap`]'s `on_tree`).
+fn unreviewed_chores(
+    repo: &Path,
+    ctx: &GateContext,
+    code_tree: &CodeTreeMemo,
+    subject: &Subject,
+    target: SubjectStatus,
+) -> Vec<(ChangeId, String, Level)> {
+    let rule = RuleId::REVIEW_MISSING;
+    let asked = |settings: &Settings| covers(settings, rule, Some(SubjectStatus::Shipped));
+    let now = ctx.policy.lint.settings_at(At::Now);
+    if now.rule(rule).level == Level::Off || !asked(now) {
         return Vec::new();
-    };
+    }
+    let distinct = wants_distinct_actor(now, rule);
     let approvals = chore_approvals(repo, ctx, subject);
     // Computed only for an approval that recorded a tree.
     let current = approvals
@@ -680,15 +716,27 @@ pub fn chore_review_gaps(
                 let judge = judge.as_ref().map_err(|e| e.message().to_string())?;
                 pin_stands(judge, review, &approval.text)
             };
-            change_review_gap(
-                ctx,
-                subject,
-                &approval.change,
-                &stands,
-                rr.distinct_actor,
-                on_tree,
-            )
-            .map(|why| (approval.change.clone(), why))
+            let gap = |distinct_actor| {
+                change_review_gap(
+                    ctx,
+                    subject,
+                    &approval.change,
+                    &stands,
+                    distinct_actor,
+                    on_tree,
+                )
+            };
+            let why = gap(distinct)?;
+            let level = ctx.lint(
+                rule,
+                || at_target(subject, target, || approval.at),
+                approval.change.as_str(),
+                |settings| {
+                    let wanted = wants_distinct_actor(settings, rule);
+                    asked(settings) && (wanted == distinct || gap(wanted).is_some())
+                },
+            )?;
+            Some((approval.change.clone(), why, level))
         })
         .collect()
 }
@@ -728,17 +776,18 @@ fn reviewed_scenario_by_scenario_since(
         })
 }
 
-/// Every unmet trigger of `subject` that asks for evidence, for `canon
-/// status`: the chore triggers and, when `require_review.block_on_findings`
-/// is on, the fixed blockers on its changes that wait for evidence (the ones
-/// that wait for a brief review are [`brief_waits`]).
+/// Every unmet trigger of `subject` that asks for evidence and holds its ship, for `canon
+/// status`: the chore triggers and the fixed blockers on its changes that wait for evidence (the ones
+/// that wait for a brief review are [`brief_waits`]). `target` as in [`chore_gaps`].
 pub fn gaps(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &CodeTreeMemo,
     subject: &Subject,
+    target: SubjectStatus,
 ) -> Vec<Gap> {
-    let mut gaps = chore_gaps(repo, ctx, code_tree, subject);
+    let mut gaps = chore_gaps(repo, ctx, code_tree, subject, target);
+    gaps.retain(|gap| gap.level.blocks());
     for (fixed, waits) in waiting(ctx, subject) {
         if let Waits::Evidence(unmet, _) = waits {
             gaps.push(Gap::new(
@@ -766,8 +815,7 @@ pub struct BriefWait {
     pub step: BriefStep,
 }
 
-/// The blockers on `subject`'s changes that wait for a brief review, when
-/// `require_review.block_on_findings` is on.
+/// The blockers on `subject`'s changes that wait for a brief review.
 pub fn brief_waits(ctx: &GateContext, subject: &Subject) -> Vec<BriefWait> {
     waiting(ctx, subject)
         .into_iter()
@@ -781,12 +829,28 @@ pub fn brief_waits(ctx: &GateContext, subject: &Subject) -> Vec<BriefWait> {
         .collect()
 }
 
-/// The blockers closed `fixed` on `subject`'s changes that still wait, when `require_review.block_on_findings` is on.
+/// The blockers closed `fixed` on `subject`'s changes that still wait and that `blocker-unverified` holds back at `error`.
 fn waiting<'c>(ctx: &'c GateContext, subject: &Subject) -> Vec<(FixedBlocker<'c>, Waits<'c>)> {
-    match active_require_review(ctx) {
-        Some((rr, _)) if rr.block_on_findings => waiting_blockers(ctx, subject, rr.distinct_actor),
-        _ => Vec::new(),
+    let rule = RuleId::BLOCKER_UNVERIFIED;
+    let now = ctx.policy.lint.settings_at(At::Now);
+    if !now.rule(rule).level.blocks() {
+        return Vec::new();
     }
+    let distinct = wants_distinct_actor(now, rule);
+    let mut waiting = waiting_blockers(ctx, subject, distinct);
+    waiting.retain(|(fixed, _)| {
+        ctx.lint(
+            rule,
+            || At::Record(fixed.closed),
+            &fixed.id(),
+            |settings| {
+                let wanted = wants_distinct_actor(settings, rule);
+                wanted == distinct || fixed.waits(ctx, &[&subject.subject_id], wanted).is_some()
+            },
+        )
+        .is_some_and(Level::blocks)
+    });
+    waiting
 }
 
 /// A blocker closed `fixed` whose fix nobody else looked at yet, for `canon status`.
@@ -843,7 +907,7 @@ pub fn chore_violations(
     code_tree: &CodeTreeMemo,
     subject: &Subject,
 ) -> Vec<Violation> {
-    violations_by_chore(repo, ctx, code_tree, subject)
+    violations_by_chore(repo, ctx, code_tree, subject, SubjectStatus::Shipped)
         .0
         .into_iter()
         .map(|(_, violation)| violation)
@@ -851,16 +915,17 @@ pub fn chore_violations(
 }
 
 /// [`chore_violations`], each with the chore change that asks for it, and the gaps of [`chore_gaps`] behind those
-/// that ask for evidence.
+/// that ask for evidence. `target` as there.
 pub fn violations_by_chore(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &CodeTreeMemo,
     subject: &Subject,
+    target: SubjectStatus,
 ) -> (Vec<(Option<ChangeId>, Violation)>, Vec<Gap>) {
-    let reviews = chore_review_gaps(repo, ctx, code_tree, subject)
+    let reviews = unreviewed_chores(repo, ctx, code_tree, subject, target)
         .into_iter()
-        .map(|(change, why)| {
+        .map(|(change, why, level)| {
             let violation = Violation::new(
                 FailureClass::UnreviewedPromotion,
                 subject.subject_id.as_str(),
@@ -870,10 +935,10 @@ pub fn violations_by_chore(
                     chore_review_remedy(&change)
                 ),
             )
-            .process();
+            .lint(RuleId::REVIEW_MISSING, level);
             (Some(change), violation)
         });
-    let gaps = chore_gaps(repo, ctx, code_tree, subject);
+    let gaps = chore_gaps(repo, ctx, code_tree, subject, target);
     let violations = gaps
         .iter()
         .map(|gap| {
@@ -890,7 +955,7 @@ pub fn violations_by_chore(
                     gap.remedy()
                 ),
             )
-            .process();
+            .lint(RuleId::EVIDENCE_REVERIFY, gap.level);
             (gap.chore.clone(), violation)
         })
         .chain(reviews)
@@ -949,7 +1014,7 @@ pub fn batch_commands_of(
     subject: &Subject,
 ) -> Vec<String> {
     let mut commands: Vec<String> = Vec::new();
-    for gap in gaps(repo, ctx, code_tree, subject)
+    for gap in gaps(repo, ctx, code_tree, subject, SubjectStatus::Shipped)
         .into_iter()
         .filter(|g| !g.scoped)
     {

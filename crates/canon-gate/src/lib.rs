@@ -47,6 +47,7 @@ pub mod acceptance;
 pub mod alcoa;
 pub mod approval;
 pub mod artifact_store;
+pub mod asked;
 pub mod audit;
 pub mod checkbox;
 pub mod ci_run;

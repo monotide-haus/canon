@@ -66,6 +66,8 @@ pub struct LintPolicy {
     /// The rules no approval ever changed ([`History::unchanged`]).
     unchanged: BTreeSet<RuleId>,
     written: BTreeSet<RuleId>,
+    /// Whether the document has the section, and not the keys it replaces.
+    is_section: bool,
     problems: Vec<LintProblem>,
 }
 
@@ -77,6 +79,7 @@ impl Default for LintPolicy {
             history: History::none(),
             unchanged: RULES.iter().map(|spec| spec.id).collect(),
             written: BTreeSet::new(),
+            is_section: false,
             problems: Vec::new(),
         }
     }
@@ -120,8 +123,14 @@ impl LintPolicy {
             now: stated.settings,
             history,
             written: stated.written,
+            is_section: kind == Kind::Section,
             problems,
         }
+    }
+
+    /// Whether the policy has a `lint` section.
+    pub const fn is_section(&self) -> bool {
+        self.is_section
     }
 
     /// Whether the policy writes `rule`, at `off` included.
@@ -222,6 +231,42 @@ pub fn problems_in(text: &str) -> Vec<LintProblem> {
     Document::read(text, &Predicates::on_demand())
         .err()
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+use resolve::Stated;
+
+#[cfg(test)]
+impl LintPolicy {
+    /// The policy whose `lint` section is `section` and was always in force.
+    pub(crate) fn always(section: &str) -> Self {
+        let document = Document::read(&format!("lint: {section}"), &Predicates::on_demand())
+            .unwrap()
+            .unwrap();
+        let Stated { settings, written } = document.stated;
+        let history = History::from_the_beginning(settings.clone());
+        Self {
+            unchanged: history.unchanged(&settings),
+            now: settings,
+            history,
+            written,
+            is_section: true,
+            problems: Vec::new(),
+        }
+    }
+
+    /// The same beside `routing`, always in force too.
+    pub(crate) fn with_risk_routing(self, routing: &BTreeMap<String, PolicyField<bool>>) -> Self {
+        let now = Settings {
+            risk_routing: routing.clone(),
+            ..self.now
+        };
+        Self {
+            history: History::from_the_beginning(now.clone()),
+            now,
+            ..self
+        }
+    }
 }
 
 #[cfg(test)]

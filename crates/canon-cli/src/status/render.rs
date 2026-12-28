@@ -18,9 +18,17 @@ pub fn render(report: &StatusReport) -> String {
         (false, _) => {
             let _ = writeln!(out, "policy: absent");
         }
-        (true, None) => {
-            let _ = writeln!(out, "policy: .canon/policy.yaml (no spec_coverage section)");
-        }
+        (true, None) => match &report.policy.lint {
+            Some(rules) => {
+                let _ = writeln!(out, "policy: .canon/policy.yaml");
+                for rule in rules {
+                    let _ = writeln!(out, "  {rule}");
+                }
+            }
+            None => {
+                let _ = writeln!(out, "policy: .canon/policy.yaml (no spec_coverage section)");
+            }
+        },
         (true, Some(SpecCoverageSurface::Invalid { invalid })) => {
             let _ = writeln!(
                 out,
@@ -397,7 +405,7 @@ pub fn render(report: &StatusReport) -> String {
             "audits: {} sampled, {} confirmed, {} owed, {} refuted",
             audits.sampled,
             audits.confirmed,
-            audits.owed.len(),
+            audits.owed.len() + audits.warned,
             audits.refuted.len()
         );
         for entry in audits.owed.iter().chain(&audits.refuted) {
@@ -415,6 +423,27 @@ pub fn render(report: &StatusReport) -> String {
                 "  {label}: {} ({}{evaluator})",
                 entry.scenario, entry.state
             );
+        }
+    }
+    if let Some(lint) = &report.lint {
+        let _ = writeln!(out);
+        if !lint.violations.is_empty() {
+            let _ = writeln!(
+                out,
+                "lint: `canon gate check` fails on {} violation(s)",
+                lint.violations.len()
+            );
+            for line in &lint.violations {
+                let _ = writeln!(out, "  {}: {} — {}", line.rule, line.subject, line.message);
+            }
+        }
+        if !lint.warned.is_empty() {
+            let counts: Vec<String> = lint
+                .warned
+                .iter()
+                .map(|(rule, count)| format!("{rule} {count}"))
+                .collect();
+            let _ = writeln!(out, "lint warnings: {}", counts.join(", "));
         }
     }
     let _ = writeln!(out);

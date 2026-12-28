@@ -39,6 +39,10 @@ pub struct StatusReport {
     /// `require_audit` is off and no latest audit is refuted.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub audits: Option<AuditSummary>,
+    /// What the lint rules of the policy say of the repository (0.72): `canon status` itself fills it, for a policy with a
+    /// `lint` section; absent when no rule says anything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lint: Option<LintStanding>,
     /// References of findings, evidence and subjects to a source nothing committed holds
     /// (0.30 `record-links`), in all and per kind of reference. Absent when they were not
     /// checked: a run that stopped early, or sources that could not be read (a warning says).
@@ -94,9 +98,29 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
-    /// 1.3 (0.70): the optional `subjects[].staleEvidence`; 1.2 (0.62): the optional `danglingReferences.settled` and
+    /// 1.4 (0.72): the optional `lint`, `policy.lint` and `audits.warned`; 1.3 (0.70): the optional `subjects[].staleEvidence`; 1.2 (0.62): the optional `danglingReferences.settled` and
     /// `advisoryMode`; 1.1 (0.51): the optional `storage`.
-    const SCHEMA_VERSION: &'static str = "1.3";
+    const SCHEMA_VERSION: &'static str = "1.4";
+}
+
+/// [`StatusReport::lint`]. What a rule says at `info` or `hint` is `canon gate check`'s alone to tell.
+#[derive(Debug, Clone, Default, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LintStanding {
+    /// What `canon gate check` fails on, of the rules at `error`.
+    pub violations: Vec<LintLine>,
+    /// How many warnings each rule at `warn` has.
+    pub warned: BTreeMap<String, usize>,
+}
+
+/// One violation of a lint rule.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LintLine {
+    pub rule: &'static str,
+    pub level: canon_gate::lint::Level,
+    pub subject: String,
+    pub message: String,
 }
 
 /// Where the records are kept (0.51).
@@ -124,14 +148,16 @@ impl StatusStorage {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AuditSummary {
-    /// In-scope scenarios `spec_coverage.require_audit` sampled (0 when
-    /// it is off).
+    /// In-scope scenarios `audit-missing` sampled (0 below `warn`).
     pub sampled: usize,
     /// Sampled scenarios whose latest audit is `confirmed`.
     pub confirmed: usize,
     /// Sampled scenarios still owing an audit: none recorded, or the
-    /// latest is `indeterminate`.
+    /// latest is `indeterminate`. Empty at `warn`, which only counts them ([`Self::warned`]).
     pub owed: Vec<AuditEntry>,
+    /// How many sampled scenarios owe an audit `audit-missing` only warns of (0.72); absent when none does.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub warned: usize,
     /// Every scenario whose latest audit is `refuted` (`false-success`),
     /// sampled or not.
     pub refuted: Vec<AuditEntry>,
@@ -156,6 +182,9 @@ pub struct PolicyStatus {
     /// The effective `spec_coverage` section, keyed like `policy.yaml`
     /// (the same shape `canon context --json` prints); `null` when absent.
     pub spec_coverage: Option<SpecCoverageSurface>,
+    /// The rules the policy's `lint` section writes (0.72); absent without the section.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lint: Option<Vec<crate::lint_view::RuleLine>>,
     /// The policy's level (0.16 D3, [`crate::policy_level::detect`]):
     /// `light`, `standard`, `strict`, or `custom`; `null` when the
     /// policy is absent.
@@ -232,6 +261,14 @@ pub struct SubjectSummary {
     /// make. Omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub red: Vec<String>,
+    /// What the rules at `warn` say of the subject where [`Self::red`] is what they say at `error`: counted in
+    /// [`StatusReport::lint`], not part of the report by itself.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub told: Vec<canon_gate::Violation>,
+    /// Whether an unapproved brief holds the subject back (`brief-unapproved` at `error`). Not part of the report.
+    #[serde(skip)]
+    pub brief_holds: bool,
     /// Whether a red `shipped` subject has to be reopened: something other than a brief review is missing. Not part of the report.
     #[serde(skip)]
     pub reopens: bool,

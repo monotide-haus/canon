@@ -23,7 +23,7 @@ use std::sync::{Mutex, PoisonError};
 
 use canon_model::{
     validate_evidence_batch, Change, Divergence, EvidenceRecord, EvidenceViolation, Finding,
-    RecordKind, Review, Scenario, Subject,
+    ProjectId, RecordKind, Review, Scenario, ScenarioId, Subject,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::snapshot::Snapshot;
@@ -71,8 +71,11 @@ impl GateCtx {
     }
 }
 
-/// Reads when a scenario was written ([`GateContext::scenario_written`]); `None` where its file does not say.
-pub type ScenarioWritten = fn(&GateContext, &Scenario) -> Option<DateTime<Utc>>;
+/// When the scenarios of a repository were written.
+pub type ScenarioTimes = BTreeMap<(ProjectId, ScenarioId), DateTime<Utc>>;
+
+/// Reads [`ScenarioTimes`] ([`GateContext::scenario_written`]); a scenario whose file does not say is not in it.
+pub type ScenarioWritten = fn(&GateContext) -> ScenarioTimes;
 
 /// Every piece an S5 wave-2 [`GateCheck`] needs, loaded once per gate
 /// run.
@@ -115,8 +118,8 @@ pub struct GateContext {
     /// author records and the change's ship history are read by canon-cli, which sets this after [`GateContext::load`].
     /// `None` (a context nobody set it on) keeps the evidence rule for every blocker, the stricter one.
     pub judge_brief_review: Option<JudgeBriefReview>,
-    /// When a scenario was written, by the provenance line of its `.feature` file, which canon-cli reads; set as
-    /// [`Self::judge_brief_review`] is. The scenario index is no answer: it is built again on every machine.
+    /// When each scenario was written, by the provenance line of its `.feature` file, which canon-cli reads; set as
+    /// [`Self::judge_brief_review`] is, and asked at most once. The scenario index is no answer: it is built again on every machine.
     pub scenario_written: Option<ScenarioWritten>,
     /// The `(project_id, scenario_id)` of every scenario whose latest generation is a tombstone: the keys
     /// [`without_removed`] dropped from [`GateContext::scenarios`], kept so a reader can tell "a scenario
@@ -403,8 +406,8 @@ impl GateContext {
     }
 
     /// The level at which `rule` is broken for `subject`, written at `at`; `None` where it is not
-    /// ([`crate::LintPolicy::judge`]). `at` is asked only where the time can matter. A subject judged more leniently because it is older than an approval is counted in
-    /// [`Self::softened`].
+    /// ([`crate::LintPolicy::judge`]). `at` is asked only where the time can matter. A subject judged more leniently because it
+    /// is older than an approval is counted in [`Self::softened`].
     pub fn lint(
         &self,
         rule: RuleId,
@@ -438,14 +441,16 @@ impl GateContext {
             .insert((rule, subject.to_string()));
     }
 
-    /// How many earlier records each rule judged more leniently than the policy in force says, by the rules asked so far.
-    pub fn softened(&self) -> BTreeMap<RuleId, usize> {
+    /// How many earlier records among those `ours` takes each rule judged more leniently than the policy in force says, by the
+    /// rules asked so far.
+    pub fn softened(&self, ours: impl Fn(&str) -> bool) -> BTreeMap<RuleId, usize> {
         let mut counts = BTreeMap::new();
         for (rule, _) in self
             .softened
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
+            .filter(|(_, subject)| ours(subject))
         {
             *counts.entry(*rule).or_insert(0) += 1;
         }
@@ -744,7 +749,8 @@ mod tests {
         review_body["actor"]["role"] = serde_json::json!(7);
         let review_path = plant(&ctx.ledger_root, RecordKind::Review, &review_body);
 
-        let gate_context = GateContext::load(ctx, &SchemaRegistry::load(), fixed_now()).unwrap();
+        let mut gate_context =
+            GateContext::load(ctx, &SchemaRegistry::load(), fixed_now()).unwrap();
         assert!(gate_context.findings.is_empty() && gate_context.reviews.is_empty());
         let tagged: Vec<(RecordKind, &str)> = gate_context
             .corpus_violations
@@ -763,12 +769,9 @@ mod tests {
             "review-corpus problems never reach the always-on ledger check"
         );
 
-        let require_review = crate::RequireReview {
-            scope: crate::RequireReview::DEFAULT_SCOPE.to_vec(),
-            distinct_actor: true,
-            block_on_findings: true,
-        };
-        let blocking = crate::review_gate::malformed_findings(&gate_context, &require_review);
+        gate_context.policy.lint =
+            crate::lint::LintPolicy::always("{ rules: { open-blocker: error } }");
+        let blocking = crate::review_gate::malformed_findings(&gate_context);
         assert_eq!(
             blocking
                 .iter()

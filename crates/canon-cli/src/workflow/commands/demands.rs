@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_gate::lint::{Level, RuleId};
 use canon_model::{ChangeId, RecordKind, SubjectStatus, WorkflowEvent};
 use canon_store::snapshot::Snapshot;
 
@@ -128,7 +129,7 @@ pub(crate) struct DiffDemands {
     pub(crate) asked: BTreeMap<ChangeId, BTreeSet<String>>,
     /// What the report of a forced step ends with, by change and workflow.
     pub(crate) notes: BTreeMap<ChangeId, BTreeMap<String, String>>,
-    /// The unmet triggers no change is left to ask.
+    /// The unmet triggers no change is left to ask, whatever the policy says of their rule.
     pub(crate) violations: Vec<canon_gate::Violation>,
     pub(crate) waived: Vec<WaivedRequirement>,
 }
@@ -368,7 +369,7 @@ pub(crate) fn diff_demands(
                     format!("workflow trigger:{}", trigger.id),
                     message,
                 )
-                .process(),
+                .lint(RuleId::WORKFLOW_TRIGGER, Level::Error),
             );
             continue;
         }

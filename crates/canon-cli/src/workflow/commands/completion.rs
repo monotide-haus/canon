@@ -3,6 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_gate::lint::{At, Level, RuleId};
+use canon_gate::{GateContext, Violation};
 use canon_model::files::workflow::EvidenceSpec;
 use canon_model::{ChangeId, WorkflowEvent};
 
@@ -12,12 +14,28 @@ use super::progress::StepStatus;
 use super::record::{Context, Workflows};
 use super::status::change_tags;
 use super::tags::{brief_touched_paths, brief_workflow_tag, followed_workflows};
-use super::violations::{
-    definition_and_lock_violations, event_violations, let_through, NOT_SKIPPABLE,
-};
+use super::violations::{definition_and_lock_violations, event_violations};
 use super::waivers::{counted, reason_words, released_by_waiver, valid_waived_triggers};
 
-/// Completion checks for one active `change`: when `require_unconditional` is true (a `verifying → shipped` move),
+/// `violations` as the policy judges what was written at `at`: each of a lint rule at the level of the rule, or not at all.
+pub(crate) fn leveled(
+    gate_ctx: &GateContext,
+    at: At,
+    violations: Vec<Violation>,
+) -> Vec<Violation> {
+    violations
+        .into_iter()
+        .filter_map(|violation| {
+            let Some(rule) = violation.rule() else {
+                return Some(violation);
+            };
+            let level = gate_ctx.lint(rule, || at, &violation.subject, |_| true)?;
+            Some(violation.lint(rule, level))
+        })
+        .collect()
+}
+
+/// Completion checks for one active `change`, whatever the policy says of the rules they are of ([`leveled`] asks it): when `require_unconditional` is true (a `verifying → shipped` move),
 /// `workflows.required: true` enforces scale judgement and at least one completed workflow even when the change has
 /// zero workflow events or tags; when false (retrospective `canon gate check` / `canon status` on already-shipped
 /// subjects), historical changes that carry no workflow event, tag or brief frontmatter stay valid while every change
@@ -102,7 +120,7 @@ pub(crate) fn change_completion_violations(
                 ),
             )
             .with_command(command)
-            .process(),
+            .lint(RuleId::WORKFLOW_SCALE, Level::Error),
         );
     }
     let level = match ctx.level(change) {
@@ -127,6 +145,20 @@ pub(crate) fn change_completion_violations(
         brief_wf.as_deref(),
         &forced_all,
     );
+    // What is followed without the triggers: its steps are asked for whatever the paths are.
+    let own = if forced_all.is_empty() {
+        Vec::new()
+    } else {
+        let none = BTreeSet::new();
+        followed_workflows(
+            ctx,
+            change,
+            &events,
+            level.as_ref(),
+            &none,
+            brief_wf.clone(),
+        )
+    };
     let followed = followed_workflows(ctx, change, &events, level.as_ref(), &forced_all, brief_wf);
     for (workflow, trigger) in released {
         notes.entry(workflow.to_string()).or_insert_with(|| {
@@ -148,7 +180,7 @@ pub(crate) fn change_completion_violations(
                 ),
             )
             .with_command(command)
-            .process(),
+            .lint(RuleId::WORKFLOW_STEP, Level::Error),
         );
     }
     for workflow in &followed {
@@ -191,28 +223,32 @@ pub(crate) fn change_completion_violations(
                 }
             }
         };
+        // A step only a trigger asks for is the trigger's.
+        let selection = (forced && own.contains(workflow))
+            .then(|| super::progress::selected(effective, level.as_ref()));
+        let rule_of = |step: &String| {
+            if !forced || selection.as_ref().is_some_and(|steps| steps.contains(step)) {
+                RuleId::WORKFLOW_STEP
+            } else {
+                RuleId::WORKFLOW_TRIGGER
+            }
+        };
         for step in progress.steps {
             if forced && step.status == StepStatus::Skipped {
                 if let Some(def_step) = effective.step(&step.step) {
                     if !def_step.skippable {
-                        let violation = canon_gate::Violation::new(
-                            canon_gate::FailureClass::MalformedEvidence,
-                            format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
-                            format!(
-                                "{prefix}change `{}` skipped non-skippable step `{}` in triggered workflow `{workflow}` (WORKFLOW_STEP_NOT_SKIPPABLE)",
-                                change.as_str(),
-                                step.step
-                            ),
+                        out.push(
+                            canon_gate::Violation::new(
+                                canon_gate::FailureClass::MalformedEvidence,
+                                format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
+                                format!(
+                                    "{prefix}change `{}` skipped non-skippable step `{}` in triggered workflow `{workflow}` (WORKFLOW_STEP_NOT_SKIPPABLE)",
+                                    change.as_str(),
+                                    step.step
+                                ),
+                            )
+                            .lint(rule_of(&step.step), Level::Error),
                         );
-                        let passed = events.iter().any(|e| {
-                            let_through(e, NOT_SKIPPABLE)
-                                && step.event.as_deref() == Some(&*e.event_id.to_string())
-                        });
-                        out.push(if passed {
-                            violation.process()
-                        } else {
-                            violation
-                        });
                         continue;
                     }
                 }
@@ -316,7 +352,7 @@ pub(crate) fn change_completion_violations(
                     format!("{detail}{}", notes.get(workflow).map_or("", String::as_str)),
                 )
                 .with_step(command, role)
-                .process(),
+                .lint(rule_of(&step.step), Level::Error),
             );
         }
     }
@@ -324,7 +360,7 @@ pub(crate) fn change_completion_violations(
 }
 
 /// Workflow guard for `verifying → shipped` (`require_unconditional = true`, unwaivable) and for `canon status`
-/// red flags on already-shipped subjects (`require_unconditional = false`).
+/// red flags on already-shipped subjects (`require_unconditional = false`). `at` is the time a step that is missing is asked about.
 pub fn ship_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
@@ -332,6 +368,7 @@ pub fn ship_violations(
     judged: &[ChangeId],
     prefix: &str,
     require_unconditional: bool,
+    at: At,
 ) -> Vec<canon_gate::Violation> {
     let config = match workflows.config() {
         Ok(config) => config,
@@ -373,6 +410,7 @@ pub fn ship_violations(
     let released = released_versions(wf_ctx, &BTreeMap::new());
     out.extend(event_violations(
         repo,
+        gate_ctx,
         &wf_ctx.defs,
         &judged_events,
         prefix,
@@ -389,14 +427,15 @@ pub fn ship_violations(
         if gate_ctx.set_aside.is_closed(change) {
             continue;
         }
-        out.extend(change_completion_violations(
+        let found = change_completion_violations(
             repo,
             wf_ctx,
             change,
             prefix,
             require_unconditional,
             &empty_forced,
-        ));
+        );
+        out.extend(leveled(gate_ctx, at, found));
     }
     out
 }

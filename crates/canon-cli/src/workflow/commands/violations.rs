@@ -3,6 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_gate::lint::{At, RuleId};
+use canon_gate::GateContext;
 use canon_model::files::workflow::{EvidenceSpec, VerifyMode};
 use canon_model::{WorkflowEvent, WorkflowEventId, WorkflowEventKind};
 
@@ -78,11 +80,11 @@ pub(crate) fn definition_and_lock_violations(
 }
 
 /// The reason a `skip` against its definition, and a missing evidence, are let past with.
-pub(crate) const NOT_SKIPPABLE: &str = "WORKFLOW_STEP_NOT_SKIPPABLE";
+const NOT_SKIPPABLE: &str = "WORKFLOW_STEP_NOT_SKIPPABLE";
 const NO_EVIDENCE: &str = "WORKFLOW_EVIDENCE_PATTERN";
 
 /// Whether advisory mode (0.62) let `event` past the refusal with this `reason`. A mark for another refusal excuses nothing.
-pub(crate) fn let_through(event: &WorkflowEvent, reason: &str) -> bool {
+fn let_through(event: &WorkflowEvent, reason: &str) -> bool {
     event.envelope.advisory.as_ref().is_some_and(|mark| {
         mark.passed
             .iter()
@@ -119,9 +121,11 @@ fn without_evidence(
 /// or session as `done`), cross-role session reuse or a missing session under `verify.mode: all`
 /// (`WORKFLOW_VERIFY_SESSION_COLLISION`), missing required evidence on a `done`, and artifact
 /// digest/`requiredKeys`/`schema` re-verification. A version in `released` (by change, [`released_versions`](super::gate::released_versions)) has no
-/// artifact to verify. An event advisory mode let through is judged as a process problem.
+/// artifact to verify. A skip against the definition and a missing evidence are `workflow-step`, by when the event was
+/// recorded.
 pub(crate) fn event_violations(
     repo: &Path,
+    gate_ctx: &GateContext,
     defs: &Definitions,
     events: &[WorkflowEvent],
     prefix: &str,
@@ -161,6 +165,7 @@ pub(crate) fn event_violations(
             for settled in super::progress::settling(effective, &change_events) {
                 let standing = Standing {
                     repo,
+                    gate_ctx,
                     defs,
                     prefix,
                     released: released
@@ -269,6 +274,7 @@ fn record_violations(
 /// The events that settle one step now, as the gate judges them.
 struct Standing<'a> {
     repo: &'a Path,
+    gate_ctx: &'a GateContext,
     defs: &'a Definitions,
     prefix: &'a str,
     /// The change released the version: it asks for nothing, and takes no record that could answer.
@@ -287,11 +293,26 @@ impl Standing<'_> {
         )
     }
 
-    /// A process problem of a released version is not said.
-    fn process(&self, detail: String, out: &mut Vec<canon_gate::Violation>) {
-        if !self.released {
-            out.push(self.violation(detail).process());
+    /// The step `event` leaves short, by the level of `workflow-step`. Of a released version it is not said where advisory
+    /// mode let the event past the refusal with `reason`.
+    fn step(
+        &self,
+        event: &WorkflowEvent,
+        reason: &str,
+        detail: String,
+        out: &mut Vec<canon_gate::Violation>,
+    ) {
+        if self.released && let_through(event, reason) {
+            return;
         }
+        let rule = RuleId::WORKFLOW_STEP;
+        let level = self.gate_ctx.lint(
+            rule,
+            || At::Record(event.envelope.at),
+            &self.subject,
+            |_| true,
+        );
+        out.extend(level.map(|level| self.violation(detail).lint(rule, level)));
     }
 
     fn skip(&self, settled: &Settling<'_>, out: &mut Vec<canon_gate::Violation>) {
@@ -301,19 +322,13 @@ impl Standing<'_> {
             return;
         }
         let detail = format!("{}workflow_event {} skips non-skippable step `{}` of `{}` (WORKFLOW_STEP_NOT_SKIPPABLE)", self.prefix, event.event_id, step.id, self.workflow);
-        if let_through(event, NOT_SKIPPABLE) {
-            self.process(detail, out);
-        } else {
-            out.push(self.violation(detail));
-        }
+        self.step(event, NOT_SKIPPABLE, detail, out);
     }
 
     /// The evidence of the `done`: present where required, and its artifact as it was recorded (0.59 F3).
     fn done(&self, settled: &Settling<'_>, out: &mut Vec<canon_gate::Violation>) {
         let (step, event) = (settled.step, settled.event);
         let lacking = step.evidence.required && lacks_evidence(event);
-        // a `done` let through without its evidence has no artifact to verify
-        let passed = lacking && let_through(event, NO_EVIDENCE);
         if lacking {
             let detail = without_evidence(
                 self.prefix,
@@ -323,13 +338,8 @@ impl Standing<'_> {
                 "marks",
                 "done ",
             );
-            if passed {
-                self.process(detail, out);
-            } else {
-                out.push(self.violation(detail));
-            }
-        }
-        if !passed && (step.evidence.required || event.evidence.is_some()) {
+            self.step(event, NO_EVIDENCE, detail, out);
+        } else if step.evidence.required || event.evidence.is_some() {
             self.artifact(event, &step.evidence, out);
         }
     }
@@ -386,10 +396,19 @@ impl Standing<'_> {
             return;
         }
         for pass in &settled.passes {
-            if spec.required && lacks_evidence(pass) && let_through(pass, NO_EVIDENCE) {
-                let detail =
-                    without_evidence(self.prefix, pass, self.workflow, &step.id, "verifies", "");
-                self.process(detail, out);
+            if spec.required && lacks_evidence(pass) {
+                // only an artifact was ever looked for in a pass nobody marked
+                if spec.kind == "artifact" || let_through(pass, NO_EVIDENCE) {
+                    let detail = without_evidence(
+                        self.prefix,
+                        pass,
+                        self.workflow,
+                        &step.id,
+                        "verifies",
+                        "",
+                    );
+                    self.step(pass, NO_EVIDENCE, detail, out);
+                }
             } else if spec.required || pass.evidence.is_some() {
                 self.artifact(pass, spec, out);
             }

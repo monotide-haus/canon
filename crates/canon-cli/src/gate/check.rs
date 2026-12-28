@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use canon_gate::lint::{Level, RuleId};
 use canon_gate::staleness::Unresolvable;
 use canon_gate::{GateContext, GateReport};
 use canon_model::{ChangeId, EvidenceRecord, RecordKind};
@@ -15,12 +16,13 @@ use crate::context::resolve_repo_root;
 use crate::gate::report::violation_row;
 use crate::gate::text::{
     format_accepted_divergences, format_advisory_mode, format_binding_summary,
-    format_brief_overrides, format_coverage_off_advisory, format_gate_report,
-    format_review_advisories, format_unstored_attachments, test_target_advisories,
+    format_brief_overrides, format_coverage_off_advisory, format_gate_report, format_lint_told,
+    format_lowered, format_passed_over, format_review_advisories, format_unstored_attachments,
+    lowered, test_target_advisories, warned_by, warned_gaps,
 };
 use crate::gate::{
     checked_ctx, collect_violations, Asked, GateAdvisory, GateAdvisoryMode, GateAlcoaComplete,
-    GateAlcoaOriginal, GateAlcoaSummary, GateAsked, GateCheckReport, GateViolation,
+    GateAlcoaOriginal, GateAlcoaSummary, GateAsked, GateCheckReport, GatePassedOver, GateViolation,
     GateWaivedRequirement,
 };
 use crate::pull_request::{PullRequest, Scope, Verdict};
@@ -260,14 +262,19 @@ pub fn run_check(
     }
     // Whether what an advisory names belongs to this check: another change's is not listed.
     let ours = |subject: &str| scope.as_ref().is_none_or(|scope| scope.holds(subject));
-    // Advisory mode (0.62): a process problem is a warning until the mode's date; everything else fails as ever.
+    // What a rule below `error` says fails nothing (0.72). Advisory mode (0.62) comes last: a process problem is a warning
+    // until the mode's date; everything else fails as ever.
     let mode = crate::advisory::mode(&repo, now);
-    let (warned, failing): (Vec<_>, Vec<_>) = match &mode {
-        crate::advisory::Mode::On(_) => found
-            .into_iter()
-            .partition(canon_gate::Violation::is_process),
-        _ => (Vec::new(), found),
-    };
+    let is_softened = matches!(mode, crate::advisory::Mode::On(_));
+    let (failing, told): (Vec<_>, Vec<_>) = found
+        .into_iter()
+        .partition(|violation| violation.blocks() && !(is_softened && violation.is_process()));
+    let (warned, told): (Vec<_>, Vec<_>) =
+        told.into_iter().partition(canon_gate::Violation::blocks);
+    let warned: Vec<canon_gate::Violation> = warned
+        .into_iter()
+        .map(canon_gate::Violation::lowered)
+        .collect();
     let report = GateReport::from_violations(failing);
     let advisory_mode = match &mode {
         crate::advisory::Mode::On(on) => Some(GateAdvisoryMode {
@@ -303,6 +310,7 @@ pub fn run_check(
     } else {
         crate::say_raw!(json, "{}", format_gate_report(&report));
     }
+    crate::say_raw!(json, "{}", format_lint_told(&told, scope.is_some()));
     let cells = gate_context.stale_cells(ours);
     let stale_evidence = crate::stale_list::Listing::new(&repo, &gate_context, &code_tree).groups(
         &cells,
@@ -477,12 +485,14 @@ pub fn run_check(
             unresolvable.items(),
         ));
     }
-    // `staleness.mode: warn`: the cells the check would degrade, listed and never failing the gate.
-    let would_degrade: Vec<&canon_gate::Violation> = gate_context
-        .staleness_advisories()
-        .iter()
-        .filter(|violation| ours(&violation.subject))
-        .collect();
+    // `evidence-stale` at `warn`: the cells, listed and never failing the gate.
+    let lint = &gate_context.policy.lint;
+    let warned_of = |rule: RuleId| {
+        told.iter().filter(move |violation| {
+            violation.rule() == Some(rule) && violation.level() == Some(Level::Warn)
+        })
+    };
+    let would_degrade: Vec<&canon_gate::Violation> = warned_of(RuleId::EVIDENCE_STALE).collect();
     if !would_degrade.is_empty() {
         const LISTED: usize = 20;
         let total = would_degrade.len();
@@ -491,10 +501,11 @@ pub fn run_check(
             .take(LISTED)
             .map(|v| format!("{} — {}", v.subject, v.detail))
             .collect();
+        let by = warned_by(lint, RuleId::EVIDENCE_STALE, "staleness.mode");
         let message = if total > LISTED {
-            format!("{total} cell(s) are stale by commits (staleness.mode: warn), the first {LISTED} are listed — not failing the gate")
+            format!("{total} cell(s) are stale by commits ({by}), the first {LISTED} are listed — not failing the gate")
         } else {
-            format!("{total} cell(s) are stale by commits (staleness.mode: warn) — not failing the gate")
+            format!("{total} cell(s) are stale by commits ({by}) — not failing the gate")
         };
         crate::say_raw!(
             json,
@@ -508,18 +519,20 @@ pub fn run_check(
         advisories.push(advisory("stale_evidence", message, items));
     }
     advisories.extend(test_target_advisories(&gate_context, json, &ours));
-    // `require_proof.mode: warn`: one advisory per scenario whose newest evidence proves less than its `@proof` tag, never failing the gate.
-    for cell in canon_gate::proof::advisories(&gate_context)
-        .into_iter()
-        .filter(|cell| ours(&cell.subject))
-    {
+    // `proof-level` at `warn`: one advisory per scenario whose newest evidence proves less than its `@proof` tag, never failing the gate.
+    for cell in warned_of(RuleId::PROOF_LEVEL) {
         let reason = cell.reason.as_deref().unwrap_or("proof_missing");
         let message = format!(
-            "{} — {reason} (require_proof.mode: warn) — not failing the gate",
-            cell.subject
+            "{} — {reason} ({}) — not failing the gate",
+            cell.subject,
+            warned_by(lint, RuleId::PROOF_LEVEL, "require_proof.mode")
         );
         crate::say_raw!(json, "\nadvisory: {message}:\n  {}\n", cell.detail);
-        advisories.push(advisory("proof_missing", message, vec![cell.detail]));
+        advisories.push(advisory(
+            "proof_missing",
+            message,
+            vec![cell.detail.clone()],
+        ));
     }
     for adv in canon_gate::risk::collect_advisories(&gate_context)
         .into_iter()
@@ -538,15 +551,10 @@ pub fn run_check(
     }
     if let Some(summary) = canon_gate::binding_summary(&gate_context).filter(|_| scope.is_none()) {
         crate::say_raw!(json, "{}", format_binding_summary(&summary));
-        let gaps = if summary.mode == canon_gate::BindingMode::Warn {
-            summary
-                .gaps
-                .iter()
-                .map(|gap| format!("{} — {}", gap.scenario_id.as_str(), gap.detail()))
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let gaps = warned_gaps(&summary)
+            .into_iter()
+            .map(|gap| format!("{} — {}", gap.scenario_id.as_str(), gap.detail()))
+            .collect();
         advisories.push(advisory(
             "evidence_binding",
             format!(
@@ -744,6 +752,18 @@ pub fn run_check(
         },
         inconsistent: alcoa_raw.inconsistent.len(),
     };
+    // Asked last: every rule of the check has judged by now.
+    let passed_over: Vec<GatePassedOver> = gate_context
+        .softened(ours)
+        .into_iter()
+        .map(|(rule, count)| GatePassedOver {
+            rule: rule.as_str(),
+            count,
+        })
+        .collect();
+    crate::say_raw!(json, "{}", format_passed_over(&passed_over));
+    let lowered = lowered(lint);
+    crate::say_raw!(json, "{}", format_lowered(&lowered));
     let clean = report.is_clean();
     let violations: Vec<GateViolation> = report.violations.iter().map(violation_row).collect();
     let count = violations.len();
@@ -759,9 +779,10 @@ pub fn run_check(
         unverifiable: (verdict == Verdict::Unverifiable).then_some(true),
         asked: GateAsked::of(asked_for.as_ref(), verdict, reasons),
         violations,
-        warnings: advisory_mode
-            .is_some()
-            .then(|| warned.iter().map(violation_row).collect()),
+        warnings: (advisory_mode.is_some() || !told.is_empty())
+            .then(|| warned.iter().chain(&told).map(violation_row).collect()),
+        passed_over,
+        lowered,
         advisory_mode,
         waived_requirements,
         advisories,

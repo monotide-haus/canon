@@ -10,8 +10,9 @@ use std::path::Path;
 use std::rc::Rc;
 
 use canon_gate::freshness::{latest_evidence, scenario_evidence};
+use canon_gate::lint::{Level, RuleId};
 use canon_gate::staleness::StaleCell;
-use canon_gate::{policy::StalenessMode, GateContext};
+use canon_gate::GateContext;
 use canon_model::path_glob::Glob;
 use canon_model::{Scenario, Sha, Subject, SubjectStatus};
 use schemars::JsonSchema;
@@ -66,9 +67,15 @@ pub struct StaleEvidence {
     /// For `commits_behind`: the ceiling they pass.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_commits_behind: Option<u32>,
-    /// `true` for a group `staleness.mode: warn` lets pass.
+    /// `true` for a group the level of its rule lets pass.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub warn_only: bool,
+    /// The level of the rule that calls the evidence stale.
+    #[serde(skip)]
+    pub level: Level,
+    /// What lets the group pass, for the text of the list.
+    #[serde(skip)]
+    pub let_past: Option<String>,
 }
 
 type Paths = Option<Rc<Vec<String>>>;
@@ -77,6 +84,7 @@ type Paths = Option<Rc<Vec<String>>>;
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Key<'a> {
     cause: StaleCause,
+    level: Level,
     change: Option<&'a str>,
     commit: Option<&'a str>,
     scope: Option<&'a str>,
@@ -206,6 +214,7 @@ impl<'a> Listing<'a> {
                 };
                 let key = |cause, behind, paths| Key {
                     cause,
+                    level: cell.level,
                     change: None,
                     commit: Some(cell.commit.as_str()),
                     scope: None,
@@ -260,6 +269,7 @@ impl<'a> Listing<'a> {
                 };
                 let key = Key {
                     cause: StaleCause::Chore,
+                    level: gap.level,
                     change: Some(change.as_str()),
                     commit,
                     scope: hit.map(|hit| hit.key.as_str()),
@@ -272,7 +282,15 @@ impl<'a> Listing<'a> {
                 });
             }
         }
-        let warn = self.ctx.policy.staleness.mode == StalenessMode::Warn;
+        let let_past = |cause: StaleCause, level: Level| {
+            (!level.blocks()).then(|| match cause {
+                StaleCause::Chore => format!("{}: {level}", RuleId::EVIDENCE_REVERIFY),
+                _ if self.ctx.policy.lint.is_section() => {
+                    format!("{}: {level}", RuleId::EVIDENCE_STALE)
+                }
+                _ => format!("staleness.mode: {level}"),
+            })
+        };
         let mut listed: Vec<StaleEvidence> = groups
             .into_iter()
             .map(|(key, scenarios)| StaleEvidence {
@@ -284,7 +302,9 @@ impl<'a> Listing<'a> {
                 scope: key.scope.map(str::to_string),
                 commits_behind: key.behind.map(|(commits, _)| commits),
                 max_commits_behind: key.behind.map(|(_, max)| max),
-                warn_only: warn && key.cause != StaleCause::Chore,
+                warn_only: !key.level.blocks(),
+                level: key.level,
+                let_past: let_past(key.cause, key.level),
             })
             .collect();
         // by what a reader sees, not by the commit ids
@@ -306,20 +326,26 @@ pub(crate) fn attach(
     for (subject, summary) in summaries {
         // a shipped subject states a chore demand only where its gate is red
         let shipped = if subject.status == SubjectStatus::Shipped && !summary.red.is_empty() {
-            crate::reverify::chore_gaps(repo, ctx, code_tree, subject)
+            crate::reverify::chore_gaps(repo, ctx, code_tree, subject, subject.status)
         } else {
             Vec::new()
         };
         let gaps: Vec<&Gap> = summary.reverify.iter().chain(&shipped).collect();
         let id = subject.subject_id.as_str();
-        summary.stale_evidence = listing.groups(cells, &gaps, |owner| owner == Some(id));
+        let mut groups = listing.groups(cells, &gaps, |owner| owner == Some(id));
+        groups.retain(|group| group.level >= Level::Warn);
+        summary.stale_evidence = groups;
     }
 }
 
-/// The text of a list, each line led by `indent`; nothing for an empty one. A commit is written whole: the print of the
+/// The text of a list, each line led by `indent`; nothing for an empty one, nor for a group below `warn`. A commit is written whole: the print of the
 /// text shows it short.
 pub(crate) fn text(groups: &[StaleEvidence], indent: &str) -> String {
     let mut out = String::new();
+    let groups: Vec<&StaleEvidence> = groups
+        .iter()
+        .filter(|group| group.level >= Level::Warn)
+        .collect();
     if groups.is_empty() {
         return out;
     }
@@ -366,8 +392,8 @@ pub(crate) fn text(groups: &[StaleEvidence], indent: &str) -> String {
                 }
             }
         }
-        if group.warn_only {
-            out.push_str(" (staleness.mode: warn)");
+        if let Some(why) = &group.let_past {
+            let _ = write!(out, " ({why})");
         }
         out.push('\n');
     }

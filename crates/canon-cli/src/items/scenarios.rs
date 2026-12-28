@@ -8,13 +8,11 @@ use std::path::{Path, PathBuf};
 
 use canon_gate::artifact_store::{check_bound_files, Binder, FileStatus};
 use canon_gate::freshness::{current_checks, latest_evidence, scenario_evidence};
-use canon_gate::policy::TestTargetsMode;
-use canon_gate::review_gate::{active_require_review, review_gap};
-use canon_gate::scenario_lifecycle::{test_targets, TestTargetCheck};
+use canon_gate::lint::{At, Level, RuleId};
+use canon_gate::review_gate::{review_gap, wants_distinct_actor};
+use canon_gate::scenario_lifecycle::{missing_tests, TestTargetCheck};
 use canon_gate::spec_coverage::{latest_scenario, SpecCoverageCheck};
-use canon_gate::{
-    FailureClass, GateCheck, GateContext, GateCtx, SpecCoverage, StalenessCheck, Violation,
-};
+use canon_gate::{FailureClass, GateCheck, GateContext, GateCtx, StalenessCheck, Violation};
 use canon_model::{
     paths, ChangeId, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, Scenario, ScenarioId,
     TaskId,
@@ -97,7 +95,9 @@ fn proven(ctx: &GateContext, scenario: &Scenario) -> Option<String> {
         && checks
             .iter()
             .all(|pin| pin.effective_verdict() == Some(EvidenceVerdict::Faithful));
-    let distinct_actor = active_require_review(ctx).is_some_and(|(rule, _)| rule.distinct_actor);
+    let now = ctx.policy.lint.settings_at(At::Now);
+    let rule = RuleId::REVIEW_MISSING;
+    let distinct_actor = now.rule(rule).level != Level::Off && wants_distinct_actor(now, rule);
     if !is_faithful || review_gap(ctx, scenario, distinct_actor).is_some() {
         return None;
     }
@@ -121,11 +121,7 @@ fn judge(repo: &Path, ctx: &GateContext, pass: &Pass<'_>, gate: &mut Gate) {
     let mut violations: Vec<Violation> = StalenessCheck.run(ctx);
     violations.extend(TestTargetCheck.run(ctx));
     // of the spec coverage rules only a required CI run calls evidence stale
-    if let Some(SpecCoverage::Active {
-        require_ci_run: Some(_),
-        ..
-    }) = &ctx.policy.spec_coverage
-    {
+    if ctx.policy.lint.now(RuleId::CI_RUN).level != Level::Off {
         violations.extend(SpecCoverageCheck.run(ctx));
     }
     // under advisory mode the gate only tells of a process problem
@@ -136,7 +132,7 @@ fn judge(repo: &Path, ctx: &GateContext, pass: &Pass<'_>, gate: &mut Gate) {
     let mut refused: HashSet<String> = violations
         .into_iter()
         .filter(|violation| violation.class == FailureClass::StaleEvidence)
-        .filter(|violation| !(warns && violation.is_process()))
+        .filter(|violation| violation.blocks() && !(warns && violation.is_process()))
         .map(|violation| violation.subject)
         .collect();
     for check in check_bound_files(ctx) {
@@ -160,15 +156,16 @@ fn judge(repo: &Path, ctx: &GateContext, pass: &Pass<'_>, gate: &mut Gate) {
         }
         refused.insert(file.subject);
     }
-    let missing = match ctx.policy.test_targets {
-        TestTargetsMode::Warn => Some(&test_targets(ctx).missing),
-        TestTargetsMode::Require => None,
-    };
+    let mut missing: HashMap<&str, Vec<String>> = HashMap::new();
+    for (id, test, level) in missing_tests(ctx) {
+        if level == Level::Warn {
+            missing.entry(id).or_default().push(test.to_string());
+        }
+    }
     for (id, (item, _)) in pass {
         if refused.contains(*id) {
             gate.stale.insert((*item).to_string());
-        } else if let Some(tests) = missing.and_then(|missing| missing.get(*id)) {
-            let tests = tests.iter().cloned().collect();
+        } else if let Some(tests) = missing.remove(*id) {
             gate.missing_tests.insert((*item).to_string(), tests);
         }
     }
@@ -246,13 +243,14 @@ impl Scenarios {
         if !with_reviews && !has_shipped(&records)? {
             return Ok(found);
         }
-        let ctx = GateContext::load_over(
+        let mut ctx = GateContext::load_over(
             GateCtx::from_repo(repo),
             records,
             &SchemaRegistry::load(),
             Utc::now(),
         )
         .map_err(|error| error.to_string())?;
+        crate::brief_findings::attach(&mut ctx);
 
         let mut reviewed: HashMap<(&ProjectId, &ScenarioId), DateTime<Utc>> = HashMap::new();
         for review in &ctx.reviews {
