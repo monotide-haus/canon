@@ -342,7 +342,10 @@ const LEFTOVERS: [(&str, &str); 6] = [
         ".canon/ledger/kind=evidence/root_a.b.01_a068eeaa.json",
         "{}",
     ), // one file for each record, before 0.63.1
-    (".canon/hot.db", "a progress database of canon 0.50"),
+    (
+        canon_model::paths::LEGACY_PROGRESS_DB,
+        "a progress database of canon 0.50",
+    ),
     (".canon/progress.db", "what is left of a progress database"),
     (".canon/format", "9999.0"),
 ];
