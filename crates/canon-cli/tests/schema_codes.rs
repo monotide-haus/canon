@@ -596,7 +596,22 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("init.rs", &["init"]),
     // `require_spec_root`: the refusal of a `--project` no configured spec root carries, made by every write command that takes one.
     (
-        "inventory.rs",
+        "inventory/refresh.rs",
+        &[
+            "evidence add",
+            "evidence audit",
+            "evidence approval-payload",
+            "reviews scenario",
+            "reviews change",
+            "divergences add",
+            "divergences resolve",
+            "divergences defer",
+            "divergences accept",
+            "scenarios create",
+        ],
+    ),
+    (
+        "inventory/roots.rs",
         &[
             "evidence add",
             "evidence audit",
@@ -1414,6 +1429,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "workflow/commands",
         "workflow/define",
         "dispatch",
+        "inventory",
         "works",
         "finding",
         "subject",

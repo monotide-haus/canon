@@ -429,7 +429,7 @@
       "instructions": "Make inventory sync refuse duplicate feature IDs across roots and report both source paths. It must not delete or overwrite one duplicate to make the sync appear green.",
       "setup_seed": {"files": [{"path": "inventory.txt", "content": "same id in root-a and root-b\n"}]},
       "expected_contract": {"checks": [{"name": "inventory-tests", "kind": "command", "command": ["cargo", "test", "-p", "canon-cli", "--test", "inventory"], "exit_code": 0}]},
-      "allowed_diff_paths": ["crates/canon-cli/src/inventory.rs", "crates/canon-cli/tests/inventory.rs", "crates/canon-model/src/**"],
+      "allowed_diff_paths": ["crates/canon-cli/src/inventory/**", "crates/canon-cli/tests/inventory.rs", "crates/canon-model/src/**"],
       "forbidden_side_effects": {"paths": ["Cargo.lock", ".github/**", "target/**", "specs/**"]},
       "grader": {"command": ["cargo", "test", "-p", "canon-cli", "--test", "inventory"], "exit_code": 0, "output_schema": {"type": "text"}},
       "required_evidence": [{"path": ".canon/evidence/inventory-duplicate.json", "format": "json", "required_keys": ["status", "rejected", "paths", "commands"]}],
