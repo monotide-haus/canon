@@ -522,7 +522,7 @@ mod tests {
         // overlay identity than the one this validation call is FOR --
         // the manifest-schema half of the directory/content-kind
         // invariant (store-layer half: `write_namespaced`/
-        // `scan_namespaced_kind` in canon-store/src/git_tier.rs).
+        // `scan_namespaced_kind` in canon-store/src/git_tier/namespaced.rs).
         let envelope = OverlayEnvelope::new(1, "other.coverage", Utc::now(), actor());
         let mut fields = serde_json::Map::new();
         fields.insert("project_id".to_string(), json!("root"));

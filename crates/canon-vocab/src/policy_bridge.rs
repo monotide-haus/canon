@@ -10,7 +10,7 @@
 //! `policy.yaml`-file parser of its own (verified: `crates/canon-policy/src/
 //! lib.rs`'s own module doc lists S5 among CEL's "intended consumers", not
 //! its policy loader). S5's ACTUAL `<repo>/.canon/policy.yaml` parser is
-//! [`canon_gate::PolicyResolution`] (`crates/canon-gate/src/policy.rs`),
+//! [`canon_gate::PolicyResolution`] (`crates/canon-gate/src/policy/mod.rs`),
 //! which is BUILT ON `canon-policy`'s CEL engine (compiles each field's
 //! `{cel: "…"}` predicate through it) but lives in the `canon-gate` crate.
 //! Depending on `canon-gate` for this one read-only call is therefore the
