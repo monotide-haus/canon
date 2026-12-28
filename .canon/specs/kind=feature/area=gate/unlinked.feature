@@ -44,7 +44,7 @@ Feature: gate unlinked
   @case:edge
   @flow:canon-0-72-unlinked-pull-request.F1
   @gate.unlinked.04
-  Scenario: A pull request whose closed changes left an open one in its range is judged as before
+  Scenario: A pull request whose closed changes left an open one in its range asks that one
     Given a pull request whose one linked change was dropped, and a range that raises a trigger and edits an open change
     When the gate checks the pull request with its range
     Then the open change is asked for the steps of the workflow, and no link is asked for
