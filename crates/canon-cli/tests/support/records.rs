@@ -50,10 +50,27 @@ pub fn records_below(dir: &Path) -> Vec<Value> {
 }
 
 /// Whether `path` is of the derived indexes of the records and of the code tree, which a refused call may leave: git
-/// ignores them, they hold no record and the next call that needs one builds it again.
+/// ignores them, they hold no record and the next call that needs one builds it again. Each is told by its name, so that
+/// anything else in their directory, a file half written among it, still counts as something the call left.
 pub fn is_derived_index(path: &Path) -> bool {
+    use canon_model::paths::{
+        CODE_INDEX_FILE, CODE_TREE_FILE, INDEX_DIR, INDEX_FILE, RECORD_INDEX_FILE,
+    };
     // the directory itself counts, for a walk that lists directories: the first call to keep an index makes it
-    path.ancestors()
-        .take(2)
-        .any(|path| path.ends_with(".canon/index"))
+    if path.ends_with(INDEX_DIR) {
+        return true;
+    }
+    let is = |file: &str| path.ends_with(file);
+    [
+        RECORD_INDEX_FILE,
+        CODE_TREE_FILE,
+        CODE_INDEX_FILE,
+        INDEX_FILE,
+    ]
+    .into_iter()
+    .any(is)
+        || ["-wal", "-shm"]
+            .iter()
+            .any(|beside| is(&format!("{INDEX_FILE}{beside}")))
+        || is(&format!("{INDEX_DIR}/.gitignore"))
 }
