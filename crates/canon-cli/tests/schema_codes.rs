@@ -223,7 +223,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // `check_arguments` is both commands' refusal, and `run_attribute` emits under `command`, a local the scan cannot read.
     ("authors.rs", &["briefs attribute", "changes create"]),
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
-    ("brief.rs", &["evidence add", "evidence audit"]),
+    ("brief/mod.rs", &["evidence add", "evidence audit"]),
     ("brief_approve/mod.rs", &["briefs approve"]),
     ("brief_approve/approve.rs", &["briefs approve"]),
     ("brief_approve/check.rs", &["briefs approve"]),
@@ -1344,6 +1344,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "status",
         "brief_check",
         "brief_approve",
+        "brief",
     ]
     .iter()
     .flat_map(|dir| {
