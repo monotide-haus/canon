@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use canon_model::paths;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -50,7 +51,8 @@ pub struct StatusReport {
     pub dangling_references: Option<crate::references::DanglingSummary>,
     /// The files this run read, as the ledger's readers saw them (0.50): the sorted repository-relative paths, and `digest`, the sha256 of
     /// their lines `<path> <sha256 of the bytes read>`. The same repository state gives the same digest; a read file that changes changes it,
-    /// a file nothing read does not. A file that could not be read is not in it. Select `inputs.digest` alone with `--fields`.
+    /// a file nothing read does not. A file that could not be read is not in it, nor what canon keeps for itself under `.canon/index/`.
+    /// Select `inputs.digest` alone with `--fields`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inputs: Option<StatusInputs>,
     /// Where the records are kept (0.51): `canon status` itself fills it; absent where canon.yaml cannot be read.
@@ -356,13 +358,15 @@ pub struct StatusInputs {
 }
 
 impl StatusInputs {
-    /// From what the run read (`canon_store::eio::tap::finish`): the files under `repo`, sorted by their relative path.
+    /// From what the run read (`canon_store::eio::tap::finish`): the files under `repo`, sorted by their relative path. What is
+    /// kept under [`paths::INDEX_DIR`] is derived from them, and is there or not by what ran before.
     pub(crate) fn of(repo: &Path, read: BTreeMap<PathBuf, String>) -> Self {
         let root = std::path::absolute(repo).unwrap_or_else(|_| repo.to_path_buf());
         let mut lines: Vec<(String, String)> = read
             .into_iter()
             .filter_map(|(path, sha)| {
-                path.strip_prefix(&root).ok().map(|relative| {
+                let relative = path.strip_prefix(&root).ok()?;
+                (!relative.starts_with(paths::INDEX_DIR)).then(|| {
                     (
                         relative
                             .components()
@@ -492,4 +496,29 @@ pub enum StepActor {
 )]
 fn is_zero(n: &usize) -> bool {
     *n == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// atip.release050.18: the code trees kept between calls are read or not by what ran before and by the age of the files, so
+    /// they are none of the inputs.
+    #[test]
+    fn what_canon_keeps_for_itself_is_no_input() {
+        let repo = Path::new("/repo");
+        let read = |paths: &[&str]| {
+            let read = paths.iter().map(|path| (repo.join(path), "0".repeat(64)));
+            StatusInputs::of(repo, read.collect())
+        };
+        let alone = read(&["canon.yaml", ".canon/policy.yaml"]);
+        let beside = read(&[
+            "canon.yaml",
+            ".canon/policy.yaml",
+            paths::CODE_TREE_FILE,
+            paths::CODE_INDEX_FILE,
+        ]);
+        assert_eq!(beside.files, [".canon/policy.yaml", "canon.yaml"]);
+        assert_eq!(beside.digest, alone.digest);
+    }
 }
