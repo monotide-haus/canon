@@ -11,7 +11,7 @@ Source: 이 저장소의 이슈 #445에 남은 마지막 baseline 두 곳. `cli-
 
 | 설계의 문장(자리) | 이 브리프 | 다른 점과 까닭 |
 |---|---|---|
-| "across leaves an option name keeps one value name, arity, meaning and value set" ([명령의 옵션](docs/design/cli-commands-0.28.md#how-to-read-the-tables)) | F1. 뜻과 개수가 다른 두 옵션의 이름을 가른다 | 없음. 지금은 `findings settle`만 이 규칙과 어긋난다 |
+| "across leaves an option name keeps one value name, arity, meaning and value set" ([명령의 옵션](docs/design/000-cli-commands-0-28.md#how-to-read-the-tables)) | F1. 뜻과 개수가 다른 두 옵션의 이름을 가른다 | 없음. 지금은 `findings settle`만 이 규칙과 어긋난다 |
 | "When canon findings settle previews, whole and narrowed by --change or --review" ([시나리오](.canon/specs/kind=feature/area=finding/settle.feature) `finding.settle.01`) | F1. 좁히는 옵션의 이름만 바꾼다 | 문장의 두 옵션 이름을 새 이름으로 고친다 |
 | "narrow to one missing change (--review narrows to a review)" ([리뷰 안내](canon/skills/reference/canon-review.md), `findings settle`) | F1 | 안내의 예를 새 이름으로 고친다 |
 

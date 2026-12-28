@@ -11,10 +11,10 @@ Source: 이 저장소의 이슈 #374에 남은 일 가운데 `gate check --pull-
 
 | 설계의 문장(자리) | 이 브리프 | 다른 점과 까닭 |
 |---|---|---|
-| "It judges the linked changes and the policy only, so an unfinished change elsewhere cannot turn it red." ([Links and the gate](docs/design/server.md#change-links)) | F1. 판정하는 것만 읽는다 | 없음. 지금은 판정은 그렇게 하고 읽기는 모두 한다 |
+| "It judges the linked changes and the policy only, so an unfinished change elsewhere cannot turn it red." ([Links and the gate](docs/design/040-server.md#change-links)) | F1. 판정하는 것만 읽는다 | 없음. 지금은 판정은 그렇게 하고 읽기는 모두 한다 |
 | "답에 원장 전체의 수가 들어 있어 따로 브리프가 있어야 한다" ([0.68 바뀐 것만 읽기](.canon/changes/canon-0-68-read-what-changed/brief.md), 결과 표의 F4) | F2. 이 검사의 수는 판정한 것만 센다 | 바꾼다. 풀 리퀘스트에 대한 답에 저장소 전체의 수가 있을 까닭이 없다. 전체의 수는 `gate check`가 그대로 답한다 |
 | "absent, malformed, stale, or fabricated evidence MUST remain a visible gate failure" ([설계](ARCHITECTURE.md#3-every-completion-has-evidence)) | F1, F3. 읽히지 않는 원장 파일은 어느 변경의 것이든 지금처럼 나온다 | 보관 파일은 이은 변경의 것과 `--diff` 범위가 바꾼 것만 본다. 나머지는 `gate check`가 본다 |
-| "**The records win.** The database learns of a recorded event only by reading the committed record" ([One database](docs/design/plan-graph.md#works-database)) | F1. 색인은 파일의 상태가 그대로일 때만 믿는다 | 없음. 색인의 자리는 그대로다. 고르는 데 쓰는 칸이 늘어 옛 색인은 한 번 다시 만들어진다 |
+| "**The records win.** The database learns of a recorded event only by reading the committed record" ([One database](docs/design/020-plan-graph.md#works-database)) | F1. 색인은 파일의 상태가 그대로일 때만 믿는다 | 없음. 색인의 자리는 그대로다. 고르는 데 쓰는 칸이 늘어 옛 색인은 한 번 다시 만들어진다 |
 
 ## Intent
 
