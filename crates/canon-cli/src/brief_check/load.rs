@@ -3,9 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use canon_gate::{GateContext, GateCtx};
+use canon_gate::lint::{At, Level, Outcome, RuleId};
+use canon_gate::{FailureClass, GateContext, GateCtx, Violation};
 use canon_ingest::markdown::field;
-use canon_model::{paths, ChangeId, SubjectStatus};
+use canon_model::{paths, ChangeId, SubjectId, SubjectStatus};
 use canon_store::snapshot::Snapshot;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -510,20 +511,113 @@ pub fn guard_blockers(
     flows: &FlowScenarios<'_>,
     change: &ChangeId,
 ) -> Vec<Finding> {
+    let mut findings = guard_findings(repo, ctx, flows, change).0;
+    findings.retain(|f| f.severity == Severity::Blocker);
+    findings
+}
+
+/// What the ship guard says of the briefs of `judged`, the changes `subject` answers for: per brief one violation for each
+/// rule it breaks, with the rule and its level ([`Violation::rule`], [`Violation::level`]), whatever the level. An approved
+/// brief is judged by what was approved when it was approved. A rule that takes no level gives a violation without one
+/// where it blocks, and none where it only tells. Nothing for a change without a canon brief, or for a legacy brief.
+/// `ctx` is the command's ledger and `flows` its flow scenarios.
+pub fn ship_violations(
+    repo: &Path,
+    ctx: &GateContext,
+    flows: &FlowScenarios<'_>,
+    subject: &SubjectId,
+    judged: &[ChangeId],
+) -> Vec<Violation> {
+    let mut out = Vec::new();
+    for change in judged {
+        let (findings, at) = guard_findings(repo, ctx, flows, change);
+        // The findings of each rule, in the order the brief breaks them.
+        let mut broken: Vec<(&str, Vec<&Finding>)> = Vec::new();
+        for finding in &findings {
+            match broken.iter_mut().find(|(rule, _)| *rule == finding.rule) {
+                Some((_, found)) => found.push(finding),
+                None => broken.push((&finding.rule, vec![finding])),
+            }
+        }
+        let which = if judged.len() == 1 {
+            "the brief".to_string()
+        } else {
+            format!("the brief of `{}`", change.as_str())
+        };
+        out.extend(broken.into_iter().filter_map(|(name, found)| {
+            let told = found
+                .iter()
+                .all(|finding| finding.severity == Severity::Advisory);
+            let lint = match RuleId::parse(name) {
+                None if told => return None,
+                None => None,
+                Some(rule) => {
+                    let Outcome::Broken(level) = ctx.policy.lint.judge(rule, at, |_| true) else {
+                        return None;
+                    };
+                    // A citation of an approved brief that no longer holds is told and holds nothing.
+                    let level = if told && rule.spec().default.blocks() {
+                        level.min(Level::Warn)
+                    } else {
+                        level
+                    };
+                    Some((rule, level))
+                }
+            };
+            let listed = found
+                .iter()
+                .map(|f| {
+                    let section = f.section.as_deref().unwrap_or("-");
+                    format!("{} [{section}] line {}", f.rule, f.line)
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            let kind = if lint.is_none_or(|(_, level)| level.blocks()) {
+                "blocker finding(s)"
+            } else {
+                "finding(s)"
+            };
+            let violation = Violation::new(
+                FailureClass::UnreviewedPromotion,
+                subject.as_str(),
+                format!(
+                    "verifying → shipped: {which} has {} {kind}: {listed}; `canon briefs check` shows them",
+                    found.len()
+                ),
+            )
+            .with_command(format!("canon briefs check {}", change.as_str()));
+            Some(match lint {
+                Some((rule, level)) => violation.lint(rule, level),
+                None => violation,
+            })
+        }));
+    }
+    out
+}
+
+/// The findings of `change`'s brief as the ship guard reads it, and when the brief was written: the time of its approval,
+/// or now for a draft.
+fn guard_findings(
+    repo: &Path,
+    ctx: &GateContext,
+    flows: &FlowScenarios<'_>,
+    change: &ChangeId,
+) -> (Vec<Finding>, At) {
     let Some(path) = crate::brief::canon_brief(repo, change) else {
-        return Vec::new();
+        return (Vec::new(), At::Now);
     };
     let Ok(text) = std::fs::read_to_string(&path) else {
-        return Vec::new();
+        return (Vec::new(), At::Now);
     };
     let language = crate::language::for_brief(repo, &text)
         .unwrap_or_else(|_| crate::language::resolve(None, &crate::language::Tally::default()));
     let approval = crate::brief::approval_in(repo, &ctx.change_states, change, &text);
+    let at = written_at(&approval, &ctx.change_states, change);
     let flows = flows.of(change).ok();
     let refs = refs_soft(repo, &path, approval.approved());
-    let mut findings = evaluate_with_approval(
+    let findings = evaluate_with_approval(
         &text,
-        // Only blockers are kept, and the word rules are advisories.
+        // The word rules take no level and hold no ship.
         RepoRules {
             language: &language,
             words: &Words::default(),
@@ -535,8 +629,21 @@ pub fn guard_blockers(
         &|| change_shipped(repo, ctx, change),
     )
     .findings;
-    findings.retain(|f| f.severity == Severity::Blocker);
-    findings
+    (findings, at)
+}
+
+/// When the brief of `change` was written, for the rules that judge it: a brief whose approval holds, at that approval; a
+/// draft, now.
+fn written_at(
+    approval: &crate::brief::Approval,
+    states: &[canon_model::ChangeState],
+    change: &ChangeId,
+) -> At {
+    if !approval.approved() {
+        return At::Now;
+    }
+    crate::change_state::approved_head(states, change)
+        .map_or(At::Now, |head| At::Record(head.envelope.at))
 }
 
 /// The `briefs.require_refs` setting for a caller that cannot refuse (the ship guard, `canon status`): a setting that cannot be read
