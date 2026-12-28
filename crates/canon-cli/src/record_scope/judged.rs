@@ -16,10 +16,10 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
-use canon_model::{ChangeId, EvidenceViolation, FailureClass, RecordKind, ScenarioId};
+use canon_model::{ChangeId, EvidenceViolation, FailureClass, RecordKind};
 use canon_store::evidence_files::FileFacts;
 use canon_store::git_tier::{GitTier, SharedRead};
-use canon_store::outline::{ArchivedFacts, EvidenceOutline};
+use canon_store::outline::{EvidenceNames, EvidenceOutline};
 use canon_store::snapshot::Snapshot;
 
 use super::{
@@ -394,18 +394,12 @@ impl Files {
                 _ => None,
             })
             .collect();
-        let archived: Vec<(&Path, &ArchivedFacts)> = self
-            .archived_evidence
-            .iter()
-            .filter_map(|file| match &file.entry.facts {
-                Facts::Archived(facts) => Some((file.path.as_path(), facts)),
-                _ => None,
-            })
-            .collect();
+        let names = EvidenceNames {
+            changes: picks.changes.clone(),
+            scenarios: picks.scenarios.clone(),
+        };
         let mut sides = tier
-            .evidence_sides(&ledger, &archived, &|task, scenario| {
-                takes_evidence(picks, task, scenario)
-            })
+            .ledger_side(&ledger, &|task, scenario| names.takes(task, scenario))
             .ok()?;
         elsewhere.versions.append(&mut sides.workflows);
         picks.scenarios.extend(
@@ -418,23 +412,13 @@ impl Files {
         let mut violations = self.refused.clone();
         violations.append(&mut sides.ledger.1);
         records.hold_evidence((sides.ledger.0, violations));
-        sides.archive.violations.splice(0..0, refused_archived);
-        records.hold_archive(RecordKind::Evidence, sides.archive);
+        records.keep_evidence_to(names, refused_archived);
         Some(())
     }
 }
 
 fn review_id(keys: &Keys) -> Option<&String> {
     keys.review_id.as_ref()
-}
-
-/// Whether a line of evidence naming `task` and `scenario` is of `picks`, or of nobody that can be told.
-fn takes_evidence(picks: &Picks, task: Option<&str>, scenario: Option<&str>) -> bool {
-    let change = task.and_then(|task| task.split_once('#')).map(|(id, _)| id);
-    let told = change.is_some() || scenario.is_some_and(|id| ScenarioId::parse(id).is_ok());
-    !told
-        || change.is_some_and(|id| picks.changes.contains(id))
-        || scenario.is_some_and(|id| picks.scenarios.contains(id))
 }
 
 /// `path` below its tier as a range of git names it.

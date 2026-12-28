@@ -117,7 +117,7 @@ pub(crate) struct Indexed {
 }
 
 impl Keys {
-    fn of(kind: RecordKind, read: Result<Arc<RawRecord>, EvidenceViolation>) -> Keys {
+    fn of(kind: RecordKind, read: Result<&RawRecord, EvidenceViolation>) -> Keys {
         let raw = match read {
             Ok(raw) => raw,
             Err(violation) => {
@@ -226,7 +226,7 @@ pub(crate) struct Adoption {
 }
 
 impl Adoption {
-    fn of(kind: RecordKind, read: Result<Arc<RawRecord>, EvidenceViolation>) -> Adoption {
+    fn of(kind: RecordKind, read: Result<&RawRecord, EvidenceViolation>) -> Adoption {
         let Ok(raw) = read else {
             return Adoption {
                 read: false,
@@ -1008,13 +1008,8 @@ fn sweep_kind(
 ) -> Option<Vec<Swept>> {
     let listed = listing(tier, kind)?;
     index.sweep(side, tier.root(), &listed.files, |paths| {
-        Some(
-            tier.read_files(kind, paths)
-                .ok()?
-                .into_iter()
-                .map(|read| Facts::Record(Keys::of(kind, read)))
-                .collect(),
-        )
+        tier.each_of_files(kind, paths, |read| Facts::Record(Keys::of(kind, read)))
+            .ok()
     })
 }
 
@@ -1155,13 +1150,7 @@ fn sweep_evidence(
     tier.archive_tier()?;
     let listed = listing(tier, RecordKind::Evidence)?;
     let files = index.sweep("ledger", tier.root(), &listed.files, |paths| {
-        Some(
-            tier.evidence_facts(paths)
-                .ok()?
-                .into_iter()
-                .map(Facts::Evidence)
-                .collect(),
-        )
+        tier.evidence_facts(paths, Facts::Evidence).ok()
     })?;
     Some((files, listed.refused.clone()))
 }
@@ -1179,14 +1168,9 @@ fn archived_evidence(repo: &Path, ledger: &Path) -> Option<HashMap<PathBuf, Arch
 fn sweep_archived_evidence(archive: &GitTier, index: &mut Index) -> Option<Vec<Swept>> {
     let listed = listing(archive, RecordKind::Evidence)?;
     index.sweep(ARCHIVE, archive.root(), &listed.files, |paths| {
-        Some(
-            archive
-                .evidence_facts(paths)
-                .ok()?
-                .iter()
-                .map(|facts| Facts::Archived(ArchivedFacts::of(facts)))
-                .collect(),
-        )
+        archive
+            .evidence_facts(paths, |facts| Facts::Archived(ArchivedFacts::of(&facts)))
+            .ok()
     })
 }
 
@@ -1220,14 +1204,11 @@ fn adoptions(repo: &Path, ledger: &Path) -> Option<HashMap<String, DateTime<Utc>
 fn sweep_adoptions(archive: &GitTier, index: &mut Index, kind: RecordKind) -> Option<Vec<Swept>> {
     let listed = listing(archive, kind)?;
     index.sweep(ARCHIVE, archive.root(), &listed.files, |paths| {
-        Some(
-            archive
-                .read_files(kind, paths)
-                .ok()?
-                .into_iter()
-                .map(|read| Facts::Adoption(Adoption::of(kind, read)))
-                .collect(),
-        )
+        archive
+            .each_of_files(kind, paths, |read| {
+                Facts::Adoption(Adoption::of(kind, read))
+            })
+            .ok()
     })
 }
 

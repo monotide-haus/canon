@@ -37,14 +37,16 @@ impl GitTier {
         Ok((files, violations))
     }
 
-    /// The [`evidence_files::FileFacts`] of the evidence files at `relative` below this tier, in the order given.
-    pub fn evidence_facts(
+    /// What `of` makes of the [`evidence_files::FileFacts`] of each evidence file at `relative` below this tier, in the order
+    /// given; of a file no more than that is held once it is read.
+    pub fn evidence_facts<T: Send>(
         &self,
         relative: &[&Path],
-    ) -> Result<Vec<evidence_files::FileFacts>, StoreError> {
+        of: impl Fn(evidence_files::FileFacts) -> T + Sync,
+    ) -> Result<Vec<T>, StoreError> {
         load_each(relative, |relative| {
             let bytes = read_counted(&self.absolute(relative))?;
-            Ok(evidence_files::file_facts(relative, &bytes))
+            Ok(of(evidence_files::file_facts(relative, &bytes)))
         })
         .into_iter()
         .collect()

@@ -22,6 +22,7 @@ use canon_model::evidence::{EvidenceViolation, RawRecord};
 
 use crate::evidence_files::{LedgerEvidence, ScenarioLines};
 use crate::git_tier::{GitTier, RecordNames, SharedRead, SharedScanResult};
+use crate::outline::EvidenceNames;
 use crate::tier::{StoreError, TierQuery};
 
 const KINDS: usize = RecordKind::ALL.len();
@@ -80,6 +81,8 @@ pub struct Snapshot {
     evidence: OnceLock<(Arc<LedgerEvidence>, Vec<EvidenceViolation>)>,
     /// The ledger's evidence a caller holds in place of a scan ([`Self::hold_evidence`]).
     located: Option<SharedScanResult>,
+    /// Whose evidence the archive's side is kept to ([`Self::keep_evidence_to`]).
+    names: Option<Arc<(EvidenceNames, Vec<EvidenceViolation>)>>,
 }
 
 impl Snapshot {
@@ -95,6 +98,7 @@ impl Snapshot {
             ledger: Side::new(tier),
             evidence: OnceLock::new(),
             located: None,
+            names: None,
         }
     }
 
@@ -119,6 +123,13 @@ impl Snapshot {
         };
         self.hold_ledger(RecordKind::Evidence, read);
         self.located = Some(located);
+    }
+
+    /// Makes the archive's side of evidence answer with the records of `names` alone and with everything there that does not read,
+    /// opened when first asked for. The outline ([`Self::set_outline`]) says which files those are; `refused` are the entries of
+    /// the archive that are no evidence file.
+    pub fn keep_evidence_to(&mut self, names: EvidenceNames, refused: Vec<EvidenceViolation>) {
+        self.names = Some(Arc::new((names, refused)));
     }
 
     /// Makes `unreadable` what [`Self::ledger_unreadable`] answers for `kind`: for a caller that knows which files do not read
@@ -242,6 +253,12 @@ impl Snapshot {
         mut each: impl FnMut(RawRecord),
     ) -> Result<Vec<EvidenceViolation>, StoreError> {
         if self.is_divided(kind) {
+            if let Some((names, refused)) = self.names.as_deref() {
+                let tier = &self.ledger.tier;
+                if let Some(unread) = tier.archived_by_outline(names, &mut each)? {
+                    return Ok(refused.iter().cloned().chain(unread).collect());
+                }
+            }
             let (ledger, _) = self.evidence()?;
             side.tier
                 .archived_evidence_beside(Some(ledger), None, &mut |_, record| each(record))
