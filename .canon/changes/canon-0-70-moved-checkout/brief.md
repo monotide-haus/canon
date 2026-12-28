@@ -61,3 +61,5 @@ User names: `canon init`, `canon skills-check`, `canon migrate`, `canon.yaml`, `
 
 - 남은 파일을 지우거나 옮기는 명령.
 - 0.63 이전 원격 모드의 사본. 서버가 받지 못한 기록이 있을 수 있어 지금처럼 거절한다.
+
+Approved: journey 2026-12-28T03:25:41Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAXAQ81E06BHYHK6V4R87SKJ)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAXAQ81E06BHYHK6V4R87SKJ) (code tree bffda52a5dd7213aa48f4507796c0ee9b70ba0e7) (brief sha256:d7b6a7630cc0731fe505e21356dee38f6219345206011b8effd0845ab2440f9d)
