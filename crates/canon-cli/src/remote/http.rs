@@ -546,7 +546,7 @@ mod tests {
         listener.set_nonblocking(true).expect("a listener");
         assert!(listener.accept().is_ok(), "the call arrived");
         assert!(listener.accept().is_err(), "and was not sent again");
-        assert_eq!(WAIT.as_secs(), 150, "what docs/remote/clients.md says");
+        assert_eq!(WAIT.as_secs(), 150, "what docs/remote/040-clients.md says");
         assert_eq!(wait(), WAIT, "a command waits that long");
         // canon does not depend on the server's crate, so its limits are read from its source
         let limit = |file: &str, name: &str| {

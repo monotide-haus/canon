@@ -18,11 +18,11 @@ app.kubernetes.io/part-of: canon-remote
 {{/* The settings file: `settings`, and the paths of what the chart mounts. */}}
 {{- define "canon-remote.settings" -}}
 {{- if or (hasKey .Values "canonServer") (hasKey .Values "forgejo") -}}
-{{- fail "these values (`canonServer`, `forgejo`) are of the chart before 0.63, which ran another server: install this chart as a new release, see docs/remote/migrate.md" -}}
+{{- fail "these values (`canonServer`, `forgejo`) are of the chart before 0.63, which ran another server: install this chart as a new release, see docs/remote/100-migrate.md" -}}
 {{- end -}}
 {{- if .Release.IsUpgrade -}}
 {{- if lookup "v1" "Service" .Release.Namespace (printf "%s-forgejo-http" .Release.Name) -}}
-{{- fail (printf "the release %s runs the Forgejo of the chart before 0.63, and this upgrade would remove it: install this chart as a new release, see docs/remote/migrate.md" .Release.Name) -}}
+{{- fail (printf "the release %s runs the Forgejo of the chart before 0.63, and this upgrade would remove it: install this chart as a new release, see docs/remote/100-migrate.md" .Release.Name) -}}
 {{- end -}}
 {{- end -}}
 {{- $settings := deepCopy .Values.settings -}}

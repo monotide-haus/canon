@@ -6,7 +6,7 @@ The commands `canon remote …` are gone in 0.63. Each stops with an error that 
 
 ## 1. Install the new server beside the old one
 
-Follow [Install the server](install.md) with a **new release name**. The chart has the same name, `canon-remote`, and refuses to upgrade a release that runs Forgejo, because the upgrade would remove the old host.
+Follow [Install the server](010-install.md) with a **new release name**. The chart has the same name, `canon-remote`, and refuses to upgrade a release that runs Forgejo, because the upgrade would remove the old host.
 
 Give the new server a host name of its own. Until step 3 is done, checkouts and CI still work with the old one, under its old address. If the new server is to take over that address, move it after step 3; from then on a client before 0.63 that asks it is refused.
 
@@ -50,7 +50,7 @@ The answer lists `files`, `leftBranches` and `missingCommits`. Compare `files` w
 
 In the product repository, in one pull request:
 
-- Replace `canon.yaml` with the pointer from [Connect a repository](connect.md#2-leave-a-pointer-in-the-product). `storage.mode: remote` is refused.
+- Replace `canon.yaml` with the pointer from [Connect a repository](020-connect.md#2-leave-a-pointer-in-the-product). `storage.mode: remote` is refused.
 - Remove the CI steps `canon remote exchange`, `canon remote land` and `canon gate check --from-ci`.
 
 In each old checkout, `.canon/` is a copy that may hold records nobody else has. canon 0.63 refuses to work beside it (`REMOTE_COPY_CONFLICT`). Look for records that never left it:
@@ -60,7 +60,7 @@ git -C .canon status
 git -C .canon log --branches --not --remotes
 ```
 
-If either shows something, the import does not have it: go back to step 2 for this checkout before anyone uses the new server. The new server refuses a second import of a repository it has, so [move the first import aside](backup.md#bring-a-repository-back) before you repeat step 3. When both are empty, move `.canon/` out of the checkout. Then [make the tokens](clients.md); the old ones do not work.
+If either shows something, the import does not have it: go back to step 2 for this checkout before anyone uses the new server. The new server refuses a second import of a repository it has, so [move the first import aside](060-backup.md#bring-a-repository-back) before you repeat step 3. When both are empty, move `.canon/` out of the checkout. Then [make the tokens](040-clients.md); the old ones do not work.
 
 ## 5. Archive the old host
 

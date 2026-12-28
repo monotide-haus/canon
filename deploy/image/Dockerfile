@@ -25,7 +25,7 @@ COPY . .
 RUN bun install --frozen-lockfile && bun run --cwd packages/dashboard build
 
 # DuckDB and the three extensions of its release that reach the lake, each by its hash. The server loads them from here and never
-# downloads one. A new version of DuckDB may write another format of DuckLake: read docs/remote/archive.md before you change it.
+# downloads one. A new version of DuckDB may write another format of DuckLake: read docs/remote/080-archive.md before you change it.
 FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS duckdb
 ARG TARGETARCH
 ARG DUCKDB=2.0.1

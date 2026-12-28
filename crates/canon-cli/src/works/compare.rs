@@ -1,4 +1,4 @@
-//! What a work that is about to open has in common with the works there are (`docs/design/plan-graph.md`, "What the server
+//! What a work that is about to open has in common with the works there are (`docs/design/020-plan-graph.md`, "What the server
 //! compares"). There is this one comparison, for a repository alone and for all of a server.
 //!
 //! | compared | asks for an answer | is only shown |

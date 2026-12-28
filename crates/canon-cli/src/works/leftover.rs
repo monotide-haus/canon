@@ -1,4 +1,4 @@
-//! Whether an open work that nobody holds is done already (`docs/design/plan-graph.md`, "Holding and handing over"): for each
+//! Whether an open work that nobody holds is done already (`docs/design/020-plan-graph.md`, "Holding and handing over"): for each
 //! of its items, other works delivered since it was opened each row it owes, or the item was built since, which answers for
 //! text, and for code and tests when shipped scenarios built it. It is computed from the records each time, nothing is stored, and canon closes nothing: whoever
 //! it is meant for withdraws the work or claims it.

@@ -1,5 +1,5 @@
 //! Shared helpers of the grammar test suite (`tests/grammar_t*.rs`, 0.28 T3-T12):
-//! the generated spec as data, the per-leaf table (`docs/design/cli-commands-0.28.md`)
+//! the generated spec as data, the per-leaf table (`docs/design/000-cli-commands-0-28.md`)
 //! parsed, and a scratch repository the leaves run in.
 //!
 //! Each test binary uses a subset, so dead-code warnings are expected here.
