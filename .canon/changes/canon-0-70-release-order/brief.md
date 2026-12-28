@@ -74,3 +74,5 @@ canon: no binary found for linux/x64
 
 - 실행기가 빠진 꾸러미를 스스로 내려받는 것.
 - 잘못된 설치를 스스로 지우는 것.
+
+Approved: journey 2026-12-28T03:30:30Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAXB4NJNQQB6QXE74D2DZCTX)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAXB4NJNQQB6QXE74D2DZCTX) (code tree bffda52a5dd7213aa48f4507796c0ee9b70ba0e7) (brief sha256:c814280da213dd45f828757ff5083dfb3b57ab87cd4a5fed8bccde6ed1b31473)
