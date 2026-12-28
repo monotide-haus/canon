@@ -7,6 +7,7 @@ use super::QUOTED_LINES;
 use crate::brief_bind::Judge;
 use crate::brief_words;
 use crate::brief_words::Words;
+use canon_gate::lint::RuleId;
 use canon_gate::GateContext;
 use canon_ingest::contract;
 use canon_ingest::contract::{ContractChanges, Standing as BriefStanding};
@@ -229,13 +230,13 @@ pub(crate) fn plan_order(review: &Review) -> (u32, DateTime<Utc>) {
     )
 }
 
-/// The round a reviewer's next plan review of `change` is. Without `reviews:` it is as before 0.61: one after the highest plan
+/// The round a reviewer's next plan review of `change` is. Without a review round cap it is as before 0.61: one after the highest plan
 /// review round recorded for it, 1 for the first. Under a review round cap it is the lowest one `canon reviews brief` takes for a
 /// brief no plan review bound yet (`round_cap::check`): the plan stage's rounds are its plan reviews, archived ones included, and
 /// its plan-stage findings together, so it is 1 for the first, the highest plan round recorded when only plan-stage findings hold
 /// it (no plan review does yet), else one after it.
 pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
-    if ctx.policy.reviews.is_none() {
+    if matches!(canon_gate::review_round_cap::cap(&ctx.policy), Ok(None)) {
         return ctx
             .reviews
             .iter()
@@ -271,9 +272,7 @@ pub fn next_round(ctx: &GateContext, change: &ChangeId) -> u32 {
 
 /// The limit of the plan stage of `change` under the policy's review round cap ([`canon_gate::review_round_cap::Limit`]); `None` without one.
 fn plan_limit(ctx: &GateContext, change: &ChangeId) -> Option<canon_gate::review_round_cap::Limit> {
-    let Some(canon_gate::ReviewsPolicy::Active(cap)) = ctx.policy.reviews else {
-        return None;
-    };
+    let cap = canon_gate::review_round_cap::cap(&ctx.policy).ok()??;
     let plan_ids =
         canon_gate::review_round_cap::plan_review_ids(canon_gate::history::review_history(ctx));
     Some(canon_gate::review_round_cap::limit_in(
@@ -296,10 +295,11 @@ pub(crate) fn next_round_call(ctx: &GateContext, change: &ChangeId) -> (String, 
 }
 
 /// `--round <round>` as the hints print it, with `--escalation <ref>` when the round is past the limit of the plan stage of `change`
-/// (0.61), and the sentence that says why (empty within it).
+/// (0.61) and `review-rounds` refuses it, and the sentence that says why (empty within it).
 pub(crate) fn round_call(ctx: &GateContext, change: &ChangeId, round: u32) -> (String, String) {
+    let refused = ctx.policy.lint.now(RuleId::REVIEW_ROUNDS).level.blocks();
     match plan_limit(ctx, change) {
-        Some(limit) if round > limit.round => (
+        Some(limit) if refused && round > limit.round => (
             format!("--round {round} --escalation <ref>"),
             format!("; round {round} is past {}: the team rule sends the open P0/P1 findings to the human after round {}, so the round needs an escalation to the human, recorded with `--escalation <ref>` ({})", limit.named(" review rounds"), limit.round, crate::round_cap::ESCALATION_SHAPES),
         ),

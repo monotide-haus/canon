@@ -171,7 +171,7 @@ fn a_pre_0_19_brief_checks_as_legacy_advisory_and_status_shows_no_finding_counts
     let (code, report) = check(dir.path(), &[]);
     assert_eq!(code, 0, "{report}");
     assert_eq!(rules(&report), vec!["brief.legacy"]);
-    assert_eq!(report["findings"][0]["severity"], "advisory");
+    assert_eq!(report["findings"][0]["level"], "warn");
     assert_eq!(report["legacy"], true);
 
     let status: Value =
@@ -270,7 +270,7 @@ fn a_waiver_clears_one_rule_in_one_section_is_listed_and_needs_a_reason() {
         (0, Vec::<String>::new()),
         "{report}"
     );
-    assert_eq!(report["waivers"][0]["severity"], "blocker");
+    assert_eq!(report["waivers"][0]["level"], "error");
     assert_eq!(report["waivers"][0]["applied"], true);
     assert_eq!(
         report["waivers"][0]["reason"],

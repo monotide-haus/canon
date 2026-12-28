@@ -3410,7 +3410,7 @@ fn gate_risk_words_02_a_brief_with_no_touches_key_gets_an_advisory_and_no_blocke
     assert_eq!(code, Some(0), "{report}");
     let missing = found(&report, "brief.touches-missing");
     assert_eq!(missing.len(), 1, "{report}");
-    assert_eq!(missing[0]["severity"], "advisory", "{report}");
+    assert_eq!(missing[0]["level"], "warn", "{report}");
     assert_eq!(read(r, "a"), brief(), "the check writes no value");
     // no entry keeps anything out: nothing is asked
     let plain = repo_with(None);

@@ -4,14 +4,16 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use canon_gate::lint::Level;
 use canon_gate::GateContext;
 use canon_ingest::contract::Standing;
 use canon_model::files::brief::BriefRead;
 use canon_model::{ChangeId, ReferenceWaiver};
 
+use crate::advisory::Tolerance;
 use crate::brief_approve::policy::PolicyPlan;
 use crate::brief_approve::{already_approved_so, approved_text, hint_for, refuse, Item, Opts};
-use crate::brief_check::{check_to_read, Severity, Waiver};
+use crate::brief_check::{check_to_read, Finding, Waiver};
 use crate::cli_error::CliError;
 use crate::delegation::ApprovalDelegation;
 
@@ -51,6 +53,8 @@ pub(crate) struct Checked {
     pub(crate) unrecorded: Vec<String>,
     /// The code names the approval passes over because a standing approving review read them (0.62.3), said as a warning.
     pub(crate) passed: Option<String>,
+    /// The findings at `warn` the brief is approved with (0.72), said as one warning.
+    pub(crate) warned: Vec<Finding>,
     /// True when the `change_state` approved head already matches this brief and only the
     /// `Approved:` display line (and/or policy co-approval) needs repair without appending a
     /// duplicate `change_state` record (0.58b F4).
@@ -86,7 +90,8 @@ pub(crate) fn check_one(
     tree: Option<&str>,
 ) -> Result<Checked, CliError> {
     // The one read of the brief: what is checked, what `--digest` names and what the approval binds are one text.
-    let (checked, text) = check_to_read(repo, item.change)?;
+    let mut tolerance = Tolerance::levels_only(repo);
+    let (checked, text) = check_to_read(repo, item.change, &mut tolerance)?;
     // A deferred or dropped change takes no approval (0.42 `canon changes defer|drop`): refused with nothing written.
     let states = crate::change_state::local_states(repo);
     if let Some(error) = crate::change_state::closed_refusal(&states, &checked.change) {
@@ -136,6 +141,13 @@ pub(crate) fn check_one(
         .reason("BLOCKERS").hint(atip::Hint::text(format!("run `canon briefs check`, clear the blockers it lists{}, then ask the human to approve", crate::served::in_brief(checked.change.as_str())))));
     }
     let passed = (!passed.is_empty()).then(|| lines_of(&passed));
+    let warned: Vec<Finding> = checked
+        .evaluation
+        .findings
+        .iter()
+        .filter(|f| f.level == Level::Warn && !f.fixed)
+        .cloned()
+        .collect();
     let unrecorded = crate::brief_parts::unrecorded(&text, &checked.language);
     let excerpts: Vec<(usize, String)> = unrecorded
         .iter()
@@ -246,7 +258,7 @@ pub(crate) fn check_one(
     // A new approval of an approved brief, where a failing citation is no blocker, is refused over one as a first
     // approval is.
     if !head_same && checked.evaluation.approved && read_pins.is_some() {
-        let failing = crate::brief_check::failing_pins(repo, &path, &text)?;
+        let failing = crate::brief_check::failing_pins(repo, &path, &text, tolerance.levels()?)?;
         if !failing.is_empty() {
             let listed = failing
                 .iter()
@@ -343,6 +355,9 @@ pub(crate) fn check_one(
             &[canon_model::RecordKind::ChangeState],
         )?;
     }
+    if !unchanged {
+        tolerance.say("canon briefs approve");
+    }
     Ok(Checked {
         change: checked.change,
         brief: checked.brief,
@@ -367,6 +382,7 @@ pub(crate) fn check_one(
         repair_line_only,
         unrecorded: unrecorded.into_iter().map(|entry| entry.text).collect(),
         passed,
+        warned,
         write_line,
     })
 }
@@ -476,15 +492,13 @@ pub(crate) fn stale_hint(delegated: bool) -> Cow<'static, str> {
     }
 }
 
-/// The findings that stop an approval: blockers, coverage rules and `brief.unattributed` excluded
+/// The findings that stop an approval: those at `error`, coverage rules and `brief.unattributed` excluded
 /// (human approval requires no author record, and `--delegated` checks attribution in `delegation::evaluate`).
-pub fn approval_blockers(
-    findings: &[crate::brief_check::Finding],
-) -> Vec<&crate::brief_check::Finding> {
+pub fn approval_blockers(findings: &[Finding]) -> Vec<&Finding> {
     findings
         .iter()
         .filter(|f| {
-            f.severity == Severity::Blocker
+            f.level.blocks()
                 && !crate::brief_check::COVERAGE_RULES.contains(&f.rule.as_ref())
                 && f.rule != crate::brief_check::UNATTRIBUTED_RULE
         })
@@ -497,13 +511,10 @@ pub fn approval_blockers(
 pub(crate) fn split_blockers<'a>(
     repo: &Path,
     change: &ChangeId,
-    findings: &'a [crate::brief_check::Finding],
+    findings: &'a [Finding],
     text: &str,
     ledger: Option<&GateContext>,
-) -> (
-    Vec<&'a crate::brief_check::Finding>,
-    Vec<&'a crate::brief_check::Finding>,
-) {
+) -> (Vec<&'a Finding>, Vec<&'a Finding>) {
     let blockers = approval_blockers(findings);
     if !blockers.iter().any(|f| crate::brief_check::names_code(f)) {
         return (blockers, Vec::new());
@@ -534,7 +545,7 @@ pub(crate) fn split_blockers<'a>(
 }
 
 /// The rule and line of each finding, as a refusal and a warning name them.
-fn lines_of(findings: &[&crate::brief_check::Finding]) -> String {
+fn lines_of(findings: &[&Finding]) -> String {
     findings
         .iter()
         .map(|f| format!("{} line {}", f.rule, f.line))

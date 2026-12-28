@@ -220,7 +220,9 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     (
         "advisory.rs",
         &[
+            "briefs approve",
             "briefs check",
+            "briefs get",
             "evidence add",
             "evidence add-all",
             "evidence audit",

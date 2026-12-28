@@ -1,10 +1,11 @@
 //! The sections of a scanned brief, the findings collected on them, and the structure rules and waivers.
 
+use canon_gate::lint::Level;
 use canon_ingest::brief::{Brief, Frontmatter, Line};
 
 use crate::brief_check::flow::FlowIndex;
 use crate::brief_check::{
-    finding_of, is_draft_rule, is_none_answer, severity_of, Finding, Hit, Severity, Waiver,
+    default_level, finding_of, is_draft_rule, is_none_answer, Finding, Hit, Levels, Waiver,
     UNATTRIBUTED_RULE,
 };
 use crate::brief_refs::RefFinding;
@@ -99,10 +100,11 @@ impl Out {
         excerpt: String,
         hint: String,
     ) {
-        let severity = severity_of(rule).expect("every emitted rule is in RULES");
+        let (level, fixed) = default_level(rule).expect("every emitted rule is a rule");
         self.findings.push(Finding {
             rule: rule.to_string(),
-            severity,
+            level,
+            fixed,
             section: section.map(str::to_string),
             line,
             excerpt,
@@ -111,7 +113,7 @@ impl Out {
         });
     }
 
-    /// A finding of [`crate::brief_refs`]: a blocker, or an advisory for a citation of an approved brief that no longer holds.
+    /// A finding of [`crate::brief_refs`]: at most `warn` for a citation of an approved brief that no longer holds.
     pub(crate) fn push_ref(&mut self, found: RefFinding) {
         self.findings.push(finding_of(found));
     }
@@ -465,10 +467,13 @@ pub(crate) fn coverage(
     }
 }
 
+/// `findings` less those a `waive` entry clears, with what is wrong in the frontmatter added, and the entries. They have
+/// their levels already, so a rule at `off` leaves its waiver nothing to match.
 pub(crate) fn apply_waivers(
     findings: Vec<Finding>,
     frontmatter: Option<&Frontmatter>,
     draft: bool,
+    levels: Levels<'_>,
 ) -> (Vec<Finding>, Vec<Waiver>) {
     let mut kept = findings;
     let mut waivers = Vec::new();
@@ -476,7 +481,8 @@ pub(crate) fn apply_waivers(
     for (line, message) in frontmatter.iter().flat_map(|f| f.problems.iter()) {
         invalid.push(Finding {
             rule: "brief.frontmatter-invalid".to_string(),
-            severity: Severity::Blocker,
+            level: Level::Error,
+            fixed: true,
             section: None,
             line: *line,
             excerpt: excerpt(message),
@@ -486,8 +492,11 @@ pub(crate) fn apply_waivers(
         });
     }
     for entry in frontmatter.iter().flat_map(|f| f.waivers.iter()) {
-        let rule = entry.rule.as_deref().map(str::trim).filter(|r| {
-            severity_of(r).is_some() && *r != UNATTRIBUTED_RULE && !(draft && is_draft_rule(r))
+        let rule = entry.rule.as_deref().map(str::trim).and_then(|rule| {
+            let level = levels.of(rule)?;
+            let refused =
+                rule == UNATTRIBUTED_RULE || (draft && is_draft_rule(rule) && level.blocks());
+            (!refused).then_some((rule, level))
         });
         let section = entry
             .section
@@ -501,21 +510,22 @@ pub(crate) fn apply_waivers(
             .filter(|r| !r.is_empty());
         let needle_ok = match &entry.match_text {
             Some(text) => !text.trim().is_empty(),
-            None => !rule.is_some_and(brief_words::needs_match),
+            None => !rule.is_some_and(|(rule, _)| brief_words::needs_match(rule)),
         };
         match (rule, section, reason) {
-            (Some(rule), Some(section), Some(reason)) if needle_ok && entry.unknown_keys.is_empty() && entry.not_text.is_empty() => {
+            (Some((rule, level)), Some(section), Some(reason)) if needle_ok && entry.unknown_keys.is_empty() && entry.not_text.is_empty() => {
                 let match_text = entry.match_text.clone();
                 let before = kept.len();
                 kept.retain(|f| {
                     let hit = f.rule == rule && f.section.as_deref().unwrap_or("brief") == section && match_text.as_ref().is_none_or(|n| f.matched.as_deref().is_some_and(|m| m.contains(n.as_str())) || f.excerpt.contains(n.as_str()));
                     !hit
                 });
-                waivers.push(Waiver { severity: severity_of(rule), applied: kept.len() < before, rule: rule.to_string(), section: section.to_string(), reason: reason.to_string(), line: entry.line, match_text });
+                waivers.push(Waiver { level, applied: kept.len() < before, rule: rule.to_string(), section: section.to_string(), reason: reason.to_string(), line: entry.line, match_text });
             }
             _ => invalid.push(Finding {
                 rule: "brief.waiver-invalid".to_string(),
-                severity: Severity::Blocker,
+                level: Level::Error,
+            fixed: true,
                 section: None,
                 line: entry.line,
                 excerpt: excerpt(&format!(

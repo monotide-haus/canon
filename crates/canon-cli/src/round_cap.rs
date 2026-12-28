@@ -19,6 +19,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use canon_gate::lint::{At, Outcome, RuleId};
 use canon_gate::policy::PolicyResolution;
 use canon_gate::review_round_cap::{
     highest_round, plan_review_ids, violation_change, CapUnreadable, Limit,
@@ -75,14 +76,22 @@ pub fn read_cap(repo: &Path) -> Result<Option<ReviewCap>, CliError> {
                 format!("fix {} so it parses and `reviews` is `{{ max_rounds: <n> }}` with n of 1 or more, and an optional `since` that is a date or an RFC 3339 time not later than now (or remove the section), then run the command again", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
             ))
     };
-    canon_gate::review_round_cap::cap(&policy).map_err(|unreadable| match unreadable {
+    let cap = canon_gate::review_round_cap::cap(&policy).map_err(|unreadable| match unreadable {
         CapUnreadable::Policy(detail) => unusable(format!(
             "{detail}; canon cannot tell whether it caps review rounds (reviews.max_rounds), so nothing was written"
         )),
         CapUnreadable::Section(detail) => unusable(format!(
             "the `reviews` section of .canon/policy.yaml is unusable ({detail}); a round is never checked against a cap canon could not read, so nothing was written"
         )),
-    })
+    })?;
+    // A wrong entry leaves its rule at the default, which caps nothing.
+    if policy.lint.problems().is_empty() {
+        Ok(cap)
+    } else {
+        Err(crate::advisory::unsound(
+            &crate::policy_approval::problems_text(policy.lint.problems()),
+        ))
+    }
 }
 
 /// `ESCALATION_UNNEEDED` under `code` (the command's argument code) when `--escalation` is given for a round the cap does
@@ -114,9 +123,8 @@ fn unneeded(
     }
     let why = match limit {
         Some(limit) => format!("round {round} is within {}", limit.named("")),
-        None => {
-            "the policy sets no review round cap (no `reviews:` in .canon/policy.yaml)".to_string()
-        }
+        None => "the policy sets no review round cap (no `review-rounds` in .canon/policy.yaml)"
+            .to_string(),
     };
     Err(crate::cli_error::refused(
         code,
@@ -539,8 +547,8 @@ pub struct Ask<'a> {
 }
 
 /// The cap and the backward rule, in that order (module doc), after the identical-repeat path so a retried write stays
-/// `unchanged`. `state` is read only when `cap` is set (`None` otherwise). `tolerance` lets a round past the cap through under
-/// advisory mode, never a backward one.
+/// `unchanged`. `state` is read only when `cap` is set (`None` otherwise). `tolerance` answers a round past the cap
+/// by the level of `review-rounds`, and never a backward one.
 pub fn check(
     ask: &Ask<'_>,
     state: Option<&RoundState>,
@@ -575,7 +583,10 @@ pub fn check(
                 format!("round {highest} or {next}")
             }
         };
-        if round > limit.round && ask.escalation.is_none() {
+        let over = tolerance
+            .levels()?
+            .judge(RuleId::REVIEW_ROUNDS, At::Now, |_| round > limit.round);
+        if matches!(over, Outcome::Broken(_)) && ask.escalation.is_none() {
             // Over the cap and backward too: OVER_CAP is reported (F2 Step 3), and its hint names a round the escalated
             // write can take, never this one, which the next call would refuse as backward.
             let record = match backward_of {
@@ -595,7 +606,12 @@ pub fn check(
                 "the team rule stops at round {} and sends the open P0/P1 findings to the human: escalate to the human, then {record} naming the decision ({ESCALATION_SHAPES})", limit.round
             )));
             // The subject `canon gate check` names the round by.
-            tolerance.allow(refusal, &format!("{id}#{stage}.{round}"))?;
+            tolerance.judge(
+                RuleId::REVIEW_ROUNDS,
+                At::Now,
+                refusal,
+                &format!("{id}#{stage}.{round}"),
+            )?;
         }
         if let Some(highest) = backward_of {
             return Err(crate::cli_error::refused(

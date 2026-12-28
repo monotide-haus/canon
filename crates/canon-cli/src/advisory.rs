@@ -32,6 +32,7 @@
 
 use std::cell::OnceCell;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use canon_gate::lint::{At, Level, LintPolicy, Outcome, RuleId};
 use canon_gate::{Advisory, PolicyDiagnostic, PolicyResolution};
@@ -434,6 +435,22 @@ impl<'a> Tolerance<'a> {
         Ok(())
     }
 
+    /// The rules that give the levels; without a policy to read, their defaults. `Err` when no level can be told.
+    pub fn levels(&self) -> Result<&LintPolicy, CliError> {
+        static DEFAULTS: LazyLock<LintPolicy> = LazyLock::new(LintPolicy::default);
+        match self.lint() {
+            None => Ok(&DEFAULTS),
+            Some(Ok(lint)) => Ok(lint),
+            Some(Err(unreadable)) => Err(unreadable.clone()),
+        }
+    }
+
+    /// Whether [`Self::judge`] would hand back a refusal of `rule` by what is written now: for a write that sorts what it is
+    /// refused before it words it.
+    pub fn refuses(&self, rule: RuleId) -> Result<bool, CliError> {
+        Ok(self.levels()?.now(rule).level.blocks() && self.on().is_none())
+    }
+
     /// The rules of the policy; `None` for a caller without one, `Err` when their levels cannot be told.
     fn lint(&self) -> Option<&Result<LintPolicy, CliError>> {
         let repo = self.levels?;
@@ -546,19 +563,24 @@ fn levels(repo: &Path) -> Result<LintPolicy, CliError> {
     });
     match wrong {
         None => Ok(policy.lint),
-        Some(detail) => Err(crate::cli_error::refused(
-            "CONFIG_INVALID",
-            format!(
-                "{} is wrong, so the level of a lint rule cannot be told and nothing was written: {detail}",
-                paths::POLICY_FILE
-            ),
-        )
-        .reason("POLICY")
-        .hint(atip::Hint::text(format!(
-            "fix what the message names{}, then run the command again",
-            crate::served::within(paths::POLICY_FILE)
-        )))),
+        Some(detail) => Err(unsound(&detail)),
     }
+}
+
+/// The refusal over a policy that is wrong in `detail`, where a level or an option of a lint rule is needed.
+pub(crate) fn unsound(detail: &str) -> CliError {
+    crate::cli_error::refused(
+        "CONFIG_INVALID",
+        format!(
+            "{} is wrong, so the level of a lint rule cannot be told and nothing was written: {detail}",
+            paths::POLICY_FILE
+        ),
+    )
+    .reason("POLICY")
+    .hint(atip::Hint::text(format!(
+        "fix what the message names{}, then run the command again",
+        crate::served::within(paths::POLICY_FILE)
+    )))
 }
 
 #[cfg(test)]
@@ -709,10 +731,72 @@ mod tests {
         }
     }
 
-    /// Every code the mode lets through is said as a warning, so it is in both registries.
+    /// The files that hand a refusal to [`Tolerance::judge`], how often, and the codes they hand it.
+    const JUDGED: [(&str, usize, &[&str]); 6] = [
+        (
+            "evidence/briefs.rs",
+            1,
+            &["BRIEF_APPROVAL_REQUIRED", "BRIEF_APPROVAL_STALE"],
+        ),
+        ("gate/task.rs", 1, &["TASK_EVIDENCE_REQUIRED"]),
+        ("round_cap.rs", 1, &["REVIEW_ROUND_CONFLICT"]),
+        ("scenario_state.rs", 1, &["SCENARIO_CONFLICT"]),
+        (
+            "workflow/record.rs",
+            3,
+            &[
+                "WORKFLOW_REQUIRED",
+                "WORKFLOW_SCALE_REQUIRED",
+                "WORKFLOW_STEP_CONFLICT",
+            ],
+        ),
+        (
+            "workflow/write.rs",
+            4,
+            &[
+                "WORKFLOW_EVIDENCE_INVALID",
+                "WORKFLOW_HANDOFF_REQUIRED",
+                "WORKFLOW_STEP_CONFLICT",
+            ],
+        ),
+    ];
+
+    /// The `.rs` files under `dir`.
+    fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                sources(&path, out);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    /// `judge` says a refusal it lets past as a warning, and refuses one whose code is no warning whatever the level. So each
+    /// code a site hands it is in both registries, and a new site is counted here with its codes.
     #[test]
-    fn every_softened_code_is_registered_as_an_error_and_as_a_warning() {
-        for code in SOFTENED {
+    fn every_code_handed_to_judge_is_registered_as_an_error_and_as_a_warning() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = Vec::new();
+        sources(&src, &mut files);
+        let mut found: Vec<(String, usize)> = files
+            .iter()
+            .filter(|path| !path.ends_with("advisory.rs"))
+            .filter_map(|path| {
+                let text = std::fs::read_to_string(path).unwrap();
+                let sites = text.matches("tolerance.judge(").count();
+                let name = path.strip_prefix(&src).unwrap().to_string_lossy();
+                (sites > 0).then(|| (name.replace(std::path::MAIN_SEPARATOR, "/"), sites))
+            })
+            .collect();
+        found.sort();
+        let listed: Vec<(String, usize)> = JUDGED
+            .iter()
+            .map(|(file, sites, _)| ((*file).to_string(), *sites))
+            .collect();
+        assert_eq!(found, listed, "name each site and its codes in JUDGED");
+        for code in JUDGED.iter().flat_map(|(.., codes)| *codes) {
             assert!(crate::cli_error::code_info(code).is_some(), "{code}");
             assert!(crate::cli_error::warning_info(code).is_some(), "{code}");
         }

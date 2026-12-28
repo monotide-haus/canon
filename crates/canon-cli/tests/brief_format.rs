@@ -740,21 +740,21 @@ fn authoring_brief_check_20_a_frontmatter_waiver_clears_one_rule_is_listed_and_l
             listed["rule"].as_str(),
             listed["section"].as_str(),
             listed["applied"].as_bool(),
-            listed["severity"].as_str(),
+            listed["level"].as_str(),
             listed["line"].as_u64()
         ),
         (
             Some("brief.placeholder"),
             Some("out-of-scope"),
             Some(true),
-            Some("blocker"),
+            Some("error"),
             Some(3)
         ),
         "{report}"
     );
     let text = stdout_of(&canon(r, &["briefs", "check", "a"]));
     assert!(
-        text.contains("waived: blocker brief.placeholder [out-of-scope]"),
+        text.contains("waived: error brief.placeholder [out-of-scope]"),
         "{text}"
     );
 

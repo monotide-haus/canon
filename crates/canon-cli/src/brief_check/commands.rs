@@ -1,7 +1,9 @@
 //! `canon briefs check`, `canon briefs get` and its `--body`: the reports and their output.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
+use canon_gate::lint::Level;
 use canon_ingest::contract::ContractChanges;
 use canon_model::ChangeId;
 use canon_store::snapshot::Snapshot;
@@ -9,10 +11,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::advisory::Tolerance;
-use crate::brief_check::load::{check_one, rel, resolve_change, Checked, Phase};
+use crate::brief_check::load::{check_one, lint_of, rel, resolve_change, Checked, Phase};
 use crate::brief_check::structure::excerpt;
 use crate::brief_check::{
-    Counts, Evaluation, Finding, Severity, Waiver, CODE_CITATION_RULE, EXIT_BLOCKERS, REPLACED_RULE,
+    Counts, Evaluation, Finding, Waiver, CODE_CITATION_RULE, EXIT_BLOCKERS, REPLACED_RULE,
 };
 use crate::brief_template::{guidance, heading_of};
 use crate::brief_words::Words;
@@ -46,14 +48,23 @@ pub struct BriefCheckReport<'a> {
     waivers: &'a [Waiver],
 }
 
-impl Report for BriefCheckReport<'_> {}
+impl Report for BriefCheckReport<'_> {
+    /// 2.0 (0.72): a finding and a waiver have a `level`, and no `severity`; a finding says whether it is `fixed`.
+    const SCHEMA_VERSION: &'static str = "2.0";
+}
 
 /// `canon briefs check [--change <slug>] [--json]`.
 pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
-    let checked = match Words::read(&repo)
-        .and_then(|words| check_one(&repo, change, &words, &mut Tolerance::none()))
-    {
+    let checked = match Words::read(&repo).and_then(|words| {
+        check_one(
+            &repo,
+            change,
+            &words,
+            None,
+            &mut Tolerance::levels_only(&repo),
+        )
+    }) {
         Ok((checked, _)) => checked,
         Err(e) => return fail("canon briefs check", json, &e),
     };
@@ -97,19 +108,31 @@ pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
         if checked.phase == Phase::Unknown {
             println!("  note: the ledger cannot be read, so the flow-coverage rules were skipped");
         }
-        for f in &ev.findings {
+        for f in ev.findings.iter().filter(|f| f.level >= Level::Warn) {
             let section = f.section.as_deref().map_or_default(|s| format!(" [{s}]"));
             println!(
-                "  {} {}{section} line {}: {}",
-                f.severity.as_str(),
+                "  {} {}{section} line {}: {}{}",
+                f.level,
                 f.rule,
                 f.line,
-                f.excerpt
+                f.excerpt,
+                if f.fixed { " (takes no level)" } else { "" }
             );
             println!("    hint: {}", f.hint);
         }
+        if counts.info > 0 {
+            let mut per_rule: BTreeMap<&str, usize> = BTreeMap::new();
+            for f in ev.findings.iter().filter(|f| f.level == Level::Info) {
+                *per_rule.entry(&f.rule).or_default() += 1;
+            }
+            let listed: Vec<String> = per_rule
+                .iter()
+                .map(|(rule, count)| format!("{rule} {count}"))
+                .collect();
+            println!("  info: {}", listed.join(", "));
+        }
         for w in &ev.waivers {
-            let severity = w.severity.map_or("unknown", Severity::as_str);
+            let level = w.level;
             let state = if w.applied {
                 "waived"
             } else {
@@ -120,7 +143,7 @@ pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
                 .as_ref()
                 .map_or_default(|m| format!(" match \"{m}\""));
             println!(
-                "  {state}: {severity} {} [{}]{only} line {} — \"{}\"",
+                "  {state}: {level} {} [{}]{only} line {} — \"{}\"",
                 w.rule, w.section, w.line, w.reason
             );
         }
@@ -180,7 +203,7 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
         }
         return steps;
     }
-    let structural = ev.has(&[
+    let structural = ev.blocked_by(&[
         "brief.stray-heading",
         "brief.section-missing",
         "brief.section-duplicate",
@@ -194,7 +217,7 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
         "brief.chore-empty",
     ]);
     let cited = ev.findings.iter().any(|f| {
-        f.severity == Severity::Blocker
+        f.level.blocks()
             && [
                 "brief.design-ref",
                 "brief.conditional-ref",
@@ -227,24 +250,28 @@ fn next_steps(ev: &Evaluation, delegated: Vec<Step>) -> Vec<Step> {
             ),
         });
     }
-    if ev.has(&["brief.flow-duplicate-id", "brief.detail-mismatch"]) {
+    if ev.blocked_by(&["brief.flow-duplicate-id", "brief.detail-mismatch"]) {
         steps.push(Step {
             step: "harden",
             why: "the step detail does not match the flow's step ids".to_string(),
         });
     }
-    if ev.has(&["brief.flow-uncovered", "brief.flow-no-failure"]) {
+    if ev.blocked_by(&["brief.flow-uncovered", "brief.flow-no-failure"]) {
         steps.push(Step {
             step: "align",
             why: "a flow step has no scenario, or no failure scenario".to_string(),
         });
     }
-    if ev.has(&[CODE_CITATION_RULE]) {
+    if ev.blocked_by(&[CODE_CITATION_RULE]) {
         steps.push(Step {
             step: "polish",
             why: "the brief cites code, which blocks its approval: say the behavior instead, or list a name the user types or reads on a `User names:` line".to_string(),
         });
-    } else if ev.findings.iter().any(|f| f.rule.starts_with("prose.")) {
+    } else if ev
+        .findings
+        .iter()
+        .any(|f| f.level >= Level::Warn && f.rule.starts_with("prose."))
+    {
         steps.push(Step {
             step: "polish",
             why: "prose advisories remain in the brief".to_string(),
@@ -480,7 +507,13 @@ pub fn run_next(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
     crate::old_briefs::announce(&repo);
     let words = Words::read(&repo).unwrap_or_default();
-    let (checked, scope) = match check_one(&repo, change, &words, &mut Tolerance::none()) {
+    let (checked, scope) = match check_one(
+        &repo,
+        change,
+        &words,
+        Some(&lint_of(&repo)),
+        &mut Tolerance::levels_only(&repo),
+    ) {
         Ok(checked) => checked,
         Err(e) => return fail("canon briefs get", json, &e),
     };

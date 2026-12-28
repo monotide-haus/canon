@@ -3,7 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use canon_gate::lint::{At, Level, Outcome, RuleId};
+use canon_gate::lint::{Level, LintPolicy, RuleId};
+use canon_gate::policy::PolicyResolution;
 use canon_gate::{FailureClass, GateContext, GateCtx, Violation};
 use canon_ingest::markdown::field;
 use canon_model::{paths, ChangeId, SubjectId, SubjectStatus};
@@ -16,8 +17,7 @@ use crate::brief_check::flow::{flow_scenarios_among, FlowError, FlowScenarios};
 use crate::brief_check::prose::strip_list_marker;
 use crate::brief_check::structure::{excerpt, leading_flow_id, sections};
 use crate::brief_check::{
-    evaluate_with_approval, is_chore, Counts, Evaluation, Finding, RepoRules, Severity,
-    UNATTRIBUTED_RULE,
+    evaluate_with_approval, is_chore, Counts, Evaluation, Finding, RepoRules, UNATTRIBUTED_RULE,
 };
 use crate::brief_refs::Refs;
 use crate::brief_words::Words;
@@ -198,7 +198,7 @@ fn flow_refusal(error: &FlowError) -> CliError {
 
 /// Reads and judges the brief of `requested` (or the only live change).
 pub fn check(repo: &Path, requested: Option<&ChangeId>) -> Result<Checked, CliError> {
-    check_for(repo, requested, &mut Tolerance::none())
+    check_for(repo, requested, &mut Tolerance::levels_only(repo))
 }
 
 /// [`check`] for who reads a brief or approves it: a word list of the policy that does not read asks about nothing. It holds
@@ -207,9 +207,10 @@ pub fn check(repo: &Path, requested: Option<&ChangeId>) -> Result<Checked, CliEr
 pub fn check_to_read(
     repo: &Path,
     requested: Option<&ChangeId>,
+    tolerance: &mut Tolerance<'_>,
 ) -> Result<(Checked, String), CliError> {
     let words = Words::read(repo).unwrap_or_default();
-    check_file(repo, requested, &words, &mut Tolerance::none())
+    check_file(repo, requested, &words, tolerance)
 }
 
 /// [`check`] for a write that stands on the brief: advisory mode may let it past what the workflow keys of the frontmatter
@@ -237,17 +238,20 @@ fn check_file(
         words,
         (None, None),
         &whole_of(repo),
+        None,
         tolerance,
         true,
     )?;
     Ok((checked, text))
 }
 
-/// [`check_file`] on the records the change turns on (#374), and those records.
+/// [`check_file`] on the records the change turns on (#374), and those records. `lint` is for who only shows the brief: with
+/// `None` a policy in which no level can be told is refused.
 pub(crate) fn check_one(
     repo: &Path,
     requested: Option<&ChangeId>,
     words: &Words,
+    lint: Option<&LintPolicy>,
     tolerance: &mut Tolerance<'_>,
 ) -> Result<(Checked, record_scope::Scope), CliError> {
     let (change, path) = resolve_change(repo, requested)?;
@@ -260,6 +264,7 @@ pub(crate) fn check_one(
         words,
         (None, None),
         &scope,
+        lint,
         tolerance,
         true,
     )?;
@@ -272,7 +277,7 @@ pub(crate) fn check_change_for(
     change: &ChangeId,
     tolerance: &mut Tolerance<'_>,
 ) -> Result<(Checked, record_scope::Scope), CliError> {
-    check_one(repo, Some(change), &Words::read(repo)?, tolerance)
+    check_one(repo, Some(change), &Words::read(repo)?, None, tolerance)
 }
 
 fn read_brief(repo: &Path, path: &Path) -> Result<String, CliError> {
@@ -293,7 +298,8 @@ fn whole_of(repo: &Path) -> record_scope::Scope {
 /// caller that has already read the file and must judge those same bytes.
 /// `held` is a ledger the caller loaded before; it then answers every question
 /// about records, and [`Checked::ledger`] stays `None`. `scanned` is the caller's
-/// flow index, over that ledger's `scenario_state` records. The word list is read as [`check_to_read`] reads it.
+/// flow index, over that ledger's `scenario_state` records. The word list is read as [`check_to_read`] reads it, and an entry
+/// of the `lint` section that is wrong leaves its rule at the default: the gate reports it.
 pub fn check_text(
     repo: &Path,
     change: ChangeId,
@@ -302,6 +308,13 @@ pub fn check_text(
     held: Option<&GateContext>,
     scanned: Option<&FlowScenarios<'_>>,
 ) -> Result<Checked, CliError> {
+    let resolved;
+    let lint = if let Some(ctx) = held {
+        &ctx.policy.lint
+    } else {
+        resolved = lint_of(repo);
+        &resolved
+    };
     judge_text(
         repo,
         change,
@@ -309,9 +322,15 @@ pub fn check_text(
         &Words::read(repo).unwrap_or_default(),
         (held, scanned),
         &whole_of(repo),
-        &mut Tolerance::none(),
+        Some(lint),
+        &mut Tolerance::levels_only(repo),
         false,
     )
+}
+
+/// The lint rules of the policy under `repo` for who only shows a brief.
+pub(crate) fn lint_of(repo: &Path) -> LintPolicy {
+    PolicyResolution::resolve(repo, &canon_policy::SchemaRegistry::load()).lint
 }
 
 #[expect(
@@ -325,6 +344,7 @@ fn judge_text(
     words: &Words,
     (held, scanned): (Option<&GateContext>, Option<&FlowScenarios<'_>>),
     scope: &record_scope::Scope,
+    lint: Option<&LintPolicy>,
     tolerance: &mut Tolerance<'_>,
     check_paths: bool,
 ) -> Result<Checked, CliError> {
@@ -377,6 +397,11 @@ fn judge_text(
         RepoRules {
             language: &resolved,
             words,
+            lint: match lint {
+                Some(lint) => lint,
+                None => tolerance.levels()?,
+            },
+            approved_at: approved_head.as_ref().map(|head| head.envelope.at),
         },
         flows,
         refs.as_ref(),
@@ -511,8 +536,8 @@ pub fn guard_blockers(
     flows: &FlowScenarios<'_>,
     change: &ChangeId,
 ) -> Vec<Finding> {
-    let mut findings = guard_findings(repo, ctx, flows, change).0;
-    findings.retain(|f| f.severity == Severity::Blocker);
+    let mut findings = guard_findings(repo, ctx, flows, change);
+    findings.retain(|f| f.level.blocks());
     findings
 }
 
@@ -530,7 +555,7 @@ pub fn ship_violations(
 ) -> Vec<Violation> {
     let mut out = Vec::new();
     for change in judged {
-        let (findings, at) = guard_findings(repo, ctx, flows, change);
+        let findings = guard_findings(repo, ctx, flows, change);
         // The findings of each rule, in the order the brief breaks them.
         let mut broken: Vec<(&str, Vec<&Finding>)> = Vec::new();
         for finding in &findings {
@@ -545,25 +570,12 @@ pub fn ship_violations(
             format!("the brief of `{}`", change.as_str())
         };
         out.extend(broken.into_iter().filter_map(|(name, found)| {
-            let told = found
-                .iter()
-                .all(|finding| finding.severity == Severity::Advisory);
-            let lint = match RuleId::parse(name) {
-                None if told => return None,
-                None => None,
-                Some(rule) => {
-                    let Outcome::Broken(level) = ctx.policy.lint.judge(rule, at, |_| true) else {
-                        return None;
-                    };
-                    // A citation of an approved brief that no longer holds is told and holds nothing.
-                    let level = if told && rule.spec().default.blocks() {
-                        level.min(Level::Warn)
-                    } else {
-                        level
-                    };
-                    Some((rule, level))
-                }
-            };
+            // Every finding of a rule in one brief has one level.
+            let level = found[0].level;
+            let lint = RuleId::parse(name).map(|rule| (rule, level));
+            if lint.is_none() && !level.blocks() {
+                return None;
+            }
             let listed = found
                 .iter()
                 .map(|f| {
@@ -572,7 +584,7 @@ pub fn ship_violations(
                 })
                 .collect::<Vec<_>>()
                 .join("; ");
-            let kind = if lint.is_none_or(|(_, level)| level.blocks()) {
+            let kind = if level.blocks() {
                 "blocker finding(s)"
             } else {
                 "finding(s)"
@@ -595,32 +607,32 @@ pub fn ship_violations(
     out
 }
 
-/// The findings of `change`'s brief as the ship guard reads it, and when the brief was written: the time of its approval,
-/// or now for a draft.
+/// The findings of `change`'s brief as the ship guard reads it.
 fn guard_findings(
     repo: &Path,
     ctx: &GateContext,
     flows: &FlowScenarios<'_>,
     change: &ChangeId,
-) -> (Vec<Finding>, At) {
+) -> Vec<Finding> {
     let Some(path) = crate::brief::canon_brief(repo, change) else {
-        return (Vec::new(), At::Now);
+        return Vec::new();
     };
     let Ok(text) = std::fs::read_to_string(&path) else {
-        return (Vec::new(), At::Now);
+        return Vec::new();
     };
     let language = crate::language::for_brief(repo, &text)
         .unwrap_or_else(|_| crate::language::resolve(None, &crate::language::Tally::default()));
     let approval = crate::brief::approval_in(repo, &ctx.change_states, change, &text);
-    let at = written_at(&approval, &ctx.change_states, change);
     let flows = flows.of(change).ok();
     let refs = refs_soft(repo, &path, approval.approved());
-    let findings = evaluate_with_approval(
+    evaluate_with_approval(
         &text,
         // The word rules take no level and hold no ship.
         RepoRules {
             language: &language,
             words: &Words::default(),
+            lint: &ctx.policy.lint,
+            approved_at: approved_at(&ctx.change_states, change),
         },
         flows,
         refs.as_ref(),
@@ -628,22 +640,15 @@ fn guard_findings(
         true,
         &|| change_shipped(repo, ctx, change),
     )
-    .findings;
-    (findings, at)
+    .findings
 }
 
-/// When the brief of `change` was written, for the rules that judge it: a brief whose approval holds, at that approval; a
-/// draft, now.
-fn written_at(
-    approval: &crate::brief::Approval,
+/// When the approval at the head of `change` among `states` was given.
+fn approved_at(
     states: &[canon_model::ChangeState],
     change: &ChangeId,
-) -> At {
-    if !approval.approved() {
-        return At::Now;
-    }
-    crate::change_state::approved_head(states, change)
-        .map_or(At::Now, |head| At::Record(head.envelope.at))
+) -> Option<chrono::DateTime<chrono::Utc>> {
+    crate::change_state::approved_head(states, change).map(|head| head.envelope.at)
 }
 
 /// The `briefs.require_refs` setting for a caller that cannot refuse (the ship guard, `canon status`): a setting that cannot be read
@@ -681,6 +686,8 @@ pub fn status_report(
         RepoRules {
             language: &language,
             words: &Words::read(repo).unwrap_or_default(),
+            lint: &ctx.policy.lint,
+            approved_at: approved_at(&ctx.change_states, change),
         },
         flows,
         refs.as_ref(),
@@ -698,14 +705,19 @@ pub fn status_report(
     for f in evaluation
         .findings
         .iter()
-        .filter(|f| f.severity == Severity::Advisory)
+        .filter(|f| f.level == Level::Warn)
     {
         *per_rule.entry(f.rule.as_str()).or_default() += 1;
     }
     let mut rules: Vec<(&str, usize)> = per_rule.into_iter().collect();
     rules.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    // `info` is said where the brief is checked, not here.
+    let counts = Counts {
+        info: 0,
+        ..evaluation.counts()
+    };
     Some((
-        evaluation.counts(),
+        counts,
         rules
             .into_iter()
             .map(|(rule, _)| rule.to_string())
@@ -713,7 +725,7 @@ pub fn status_report(
     ))
 }
 
-/// Emits blocker `brief.unattributed` on an unapproved brief in a repo with `delegation:` when `authors.jsonl` is unreadable,
+/// Emits `brief.unattributed` on an unapproved brief in a repo with `delegation:` when `authors.jsonl` is unreadable,
 /// corrupt, or carries no record that stands for the brief.
 fn unattributed_finding(
     repo: &Path,
@@ -731,7 +743,8 @@ fn unattributed_finding(
     let (digest, _) = crate::brief_bind::bind(repo, text)?;
     Ok(Some(Finding {
         rule: UNATTRIBUTED_RULE.to_string(),
-        severity: Severity::Blocker,
+        level: Level::Error,
+        fixed: true,
         section: None,
         line: 1,
         excerpt: excerpt(&issue.message(change, &digest)),

@@ -477,6 +477,7 @@ fn problems(
                             D::Malformed { .. }
                                 | D::InvalidPredicate { .. }
                                 | D::InvalidSection { .. }
+                                | D::InvalidLint { .. }
                         )
                     })
                     .map(|diagnostic| format!("{diagnostic:?}")),
@@ -553,7 +554,7 @@ fn problems(
                     // writing is not counted against it.
                     Ok(checked) => {
                         for finding in checked.evaluation.findings {
-                            if finding.severity != crate::brief_check::Severity::Blocker
+                            if !finding.level.blocks()
                                 || finding.rule == crate::brief_check::UNATTRIBUTED_RULE
                             {
                                 continue;

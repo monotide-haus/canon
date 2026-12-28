@@ -857,7 +857,8 @@ impl<'a> Reader<'a> {
                     crate::brief_approve::approval_blockers(&checked.evaluation.findings)
                         .into_iter()
                         .map(|f| BriefFinding {
-                            severity: f.severity,
+                            level: f.level,
+                            fixed: f.fixed,
                             rule: f.rule.clone(),
                             line: f.line,
                             message: f.excerpt.clone(),

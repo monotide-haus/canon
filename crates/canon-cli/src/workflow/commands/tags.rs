@@ -158,7 +158,7 @@ pub(crate) fn handover_workflows(
 }
 
 /// The check of a tag given to a tagged command (module doc of [`super::record`]). `tolerance` is the command's: what
-/// advisory mode may let its record past.
+/// the levels of the rules, and advisory mode, let its record past.
 pub fn check_tag(
     repo: &Path,
     workflow: Option<&str>,
@@ -195,7 +195,7 @@ pub(crate) fn check_tag_over(
 /// that judges a brief through it. A brief still awaiting its answer is checked like a tag (required mode, version,
 /// step, judgement, order); an approved one only for a workflow and step that still resolve, since the change's
 /// progress after the approval (a revise loop) says nothing about where the brief was written. `tolerance` is that of the
-/// write the brief is read for (`canon reviews brief`); checking or approving a brief lets nothing through.
+/// write the brief is read for (`canon reviews brief`); checking or approving a brief answers by the levels alone.
 pub fn check_brief_tag(
     repo: &Path,
     records: &Snapshot,
@@ -245,7 +245,11 @@ pub fn check_brief_tag(
                 )
             })
             .map(drop)
-            .map_err(in_brief);
+            // Where no level can be told, that is what refuses, and not the frontmatter.
+            .map_err(|error| match tolerance.levels() {
+                Err(unreadable) => unreadable,
+                Ok(_) => in_brief(error),
+            });
     }
     match (&tag.workflow, &tag.step) {
         (Some(workflow), Some(step)) => {

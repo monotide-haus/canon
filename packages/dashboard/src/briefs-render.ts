@@ -4,14 +4,16 @@
 // (briefs-page.tsx and its parts) draws.
 
 export interface Finding {
-  /** `blocker` or `advisory`; any other string a later canon names is read as the cautious one, a finding that is not an advisory (atip/1 15.6). */
-  severity: string;
+  /** `error`, `warn`, `info` or `hint`; any other string a later canon names is read as the cautious one, `error` (atip/1 15.6). */
+  level: string;
+  /** The rule takes no level: the brief is false or does not read, or its writer had no right. */
+  fixed: boolean;
   rule: string;
   line: number;
   message: string;
   hint: string;
   section: string | null;
-  /** A blocker that stops the approval (coverage rules gate shipping, not approval). */
+  /** An error that stops the approval (coverage rules gate shipping, not approval). */
   blocksApproval: boolean;
 }
 
@@ -219,12 +221,17 @@ export interface RuleGroup {
   findings: Finding[];
 }
 
-/** The advisories grouped by rule id: the rule with the most findings
+/** The findings the card lists one by one: those at `error`, or at a level this page does not know. */
+export function errorsOf(findings: Finding[]): Finding[] {
+  return findings.filter((f) => !["warn", "info", "hint"].includes(f.level));
+}
+
+/** The findings at `level` (`warn`: the advisories) grouped by rule id: the rule with the most findings
  * first, ties by rule id; findings keep their line order. */
-export function groupAdvisories(findings: Finding[]): RuleGroup[] {
+export function groupAdvisories(findings: Finding[], level: "warn" | "info" = "warn"): RuleGroup[] {
   const by = new Map<string, Finding[]>();
   for (const f of findings) {
-    if (f.severity !== "advisory") continue;
+    if (f.level !== level) continue;
     by.set(f.rule, [...(by.get(f.rule) ?? []), f]);
   }
   return [...by.entries()]

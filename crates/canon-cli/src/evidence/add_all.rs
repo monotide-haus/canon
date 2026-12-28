@@ -17,6 +17,7 @@ use crate::advisory::Tolerance;
 use crate::brief::Carried;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::gate::evidence_staging_dir;
+use canon_gate::lint::RuleId;
 use canon_gate::{scan_note_text, GateCtx};
 use canon_model::{Actor, ChangeId, Envelope, EvidenceRecord, RawRecord, RecordKind, ScenarioId};
 use canon_store::git_tier::GitTier;
@@ -177,11 +178,16 @@ pub(crate) fn run_add_all(
             (holds_of(attested), carried)
         })
         .unzip();
-    // Advisory mode (0.62) records a scenario an unanswered brief would skip, and its record says so.
+    // Below `error`, and under advisory mode (0.62), a scenario an unanswered brief would skip is recorded.
     let mut tolerance = Tolerance::of(repo);
-    let skips_held = args.override_reason.is_none()
-        && held.iter().any(|holds| !holds.is_empty())
-        && tolerance.on().is_none();
+    let asked = args.override_reason.is_none() && held.iter().any(|holds| !holds.is_empty());
+    let skips_held = match asked
+        .then(|| tolerance.refuses(RuleId::BRIEF_UNAPPROVED))
+        .transpose()
+    {
+        Ok(refuses) => refuses.unwrap_or(false),
+        Err(error) => return error.emit(operation, args.json),
+    };
     let (kept, held_back): (Vec<usize>, Vec<usize>) = (0..scenario_ids.len()).partition(|&i| {
         !held[i]
             .iter()
@@ -239,7 +245,7 @@ pub(crate) fn run_add_all(
         .collect();
     say_override(args, &refusals.concat());
     if args.override_reason.is_none() {
-        // Without the mode a kept scenario has no refusal.
+        // Where the rule refuses, a kept scenario has no refusal.
         if let Err(error) = allow_briefs(&refusals.concat(), &mut tolerance) {
             return error.emit(operation, args.json);
         }

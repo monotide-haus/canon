@@ -52,6 +52,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::brief::approval_value;
+use crate::brief_check::Finding;
 use crate::cli_error::CliError;
 use crate::delegation::ApprovalDelegation;
 use crate::json_out::Report;
@@ -157,6 +158,9 @@ pub struct Approved {
     /// The design reference waivers in force, listed when a design `pin` is on for the brief (0.62).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reference_waivers: Vec<ReferenceWaiver>,
+    /// The findings at `warn` the brief was approved with (0.72); omitted when the call wrote nothing or found none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<Finding>,
 }
 
 /// The relay of an answer: what [`ApprovalRelay`] holds, and, since 0.50, the `ref` the call gave (`--relay-ref`), which the
@@ -179,8 +183,8 @@ impl RelayAnswer {
 }
 
 impl Report for Approved {
-    /// 1.2: `delegation.editsSinceReview` (0.68); 1.1: `title` (0.62.3).
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// 1.3: `findings` (0.72); 1.2: `delegation.editsSinceReview` (0.68); 1.1: `title` (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// How a human line names the title beside a digest.
@@ -242,6 +246,9 @@ pub struct ApprovalEntry {
     /// The design reference waivers in force (see [`Approved::reference_waivers`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reference_waivers: Vec<ReferenceWaiver>,
+    /// The findings at `warn` the brief was approved with (0.72); omitted when the call wrote nothing or found none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<Finding>,
 }
 
 /// `briefs approve --json` data for several ids: one answer, one entry per id.
@@ -260,8 +267,9 @@ pub struct ApprovedMany {
 }
 
 impl Report for ApprovedMany {
-    /// 1.2: `delegation.editsSinceReview` of each approval (0.68); 1.1: `title` of each approval (0.62.3).
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// 1.3: `findings` of each approval (0.72); 1.2: `delegation.editsSinceReview` of each approval (0.68); 1.1: `title` of
+    /// each approval (0.62.3).
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// The next step for each code [`approve`] refuses with.

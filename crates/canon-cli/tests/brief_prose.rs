@@ -861,7 +861,7 @@ fn authoring_brief_check_12_a_waiver_clears_each_new_advisory_rule_in_its_sectio
             .as_array()
             .unwrap()
             .iter()
-            .all(|w| w["applied"] == true && w["severity"] == "advisory"),
+            .all(|w| w["applied"] == true && w["level"] == "warn"),
         "{report}"
     );
 
@@ -1713,7 +1713,7 @@ fn brief_codecite_01_a_listed_export_path_passes_and_an_unlisted_one_blocks() {
         [("detail", "exports/weekly/busy.csv")],
         "{report}"
     );
-    assert_eq!(hits(&report, CITATION)[0]["severity"], "blocker");
+    assert_eq!(hits(&report, CITATION)[0]["level"], "error");
 
     let (code, report) = checked(&listing(&text, "`exports/weekly/busy.csv`"));
     assert_eq!(code, 0, "{report}");

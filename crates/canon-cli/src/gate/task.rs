@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use canon_gate::lint::{At, RuleId};
 use canon_gate::{evidence_note_of, gate_task, EvidenceNote, TaskFlipDecision};
 use canon_ingest::{PlanWriteBack, WriteBackError};
 use canon_model::{
@@ -252,8 +253,10 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
 
     // Pure, dialect-free evidence decision (canon-gate).
     let decision = gate_task(&task_id, &evidence, &notes);
-    // Advisory mode (0.62): a task with no evidence is flipped and its line says so; a fabricated note is not a missing step.
+    // Below `error`, and under advisory mode (0.62), a task with no evidence is flipped and its line says so; a fabricated note
+    // is not a missing step.
     let mut tolerance = crate::advisory::Tolerance::of(&repo);
+    let mut refusal = None;
     let decision = match decision {
         TaskFlipDecision::Blocked { violations }
             if violations.iter().all(canon_gate::Violation::is_process)
@@ -261,14 +264,24 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
                     .iter()
                     .all(|note| canon_gate::scan_fake_markers(note).is_empty()) =>
         {
-            match tolerance.allow(task_refusal(&violations), task_id.as_str()) {
+            match tolerance.judge(
+                RuleId::TASK_EVIDENCE,
+                At::Now,
+                task_refusal(&violations),
+                task_id.as_str(),
+            ) {
                 Ok(()) => TaskFlipDecision::Approved {
-                    evidence_note: format!(
-                        "advisory mode until {}: no passing evidence",
-                        tolerance.on().map_or_default(|on| on.until.to_string())
-                    ),
+                    evidence_note: match tolerance.mark() {
+                        Some(mark) => {
+                            format!("advisory mode until {}: no passing evidence", mark.until)
+                        }
+                        None => "no passing evidence".to_string(),
+                    },
                 },
-                Err(_) => TaskFlipDecision::Blocked { violations },
+                Err(error) => {
+                    refusal = Some(error);
+                    TaskFlipDecision::Blocked { violations }
+                }
             }
         }
         other => other,
@@ -369,7 +382,8 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
             0
         }
         TaskFlipDecision::Blocked { violations } => {
-            task_refusal(&violations).emit("canon tasks done", json)
+            let refusal = refusal.unwrap_or_else(|| task_refusal(&violations));
+            refusal.emit("canon tasks done", json)
         }
     }
 }
