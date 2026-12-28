@@ -1271,14 +1271,17 @@ pub fn run_check_config(repo: &Path, json: bool) -> u8 {
         }
     }
     // The progress database's pre-0.51 name is the refusal every reader of the database gives (exit 2), not a failed section.
-    if let Err(error) = crate::progress_db::require_current(repo) {
-        return error.emit("canon init-check", json);
-    }
-    match check_progress_db(repo) {
-        Ok(()) => report.push_str(&format!("[PASS] progress-store: {PROGRESS_DB} (sqlite file of this worktree; another worktree of the repository has its own)\n")),
-        Err(e) => {
-            all_ok = false;
-            report.push_str(&format!("[FAIL] progress-store: {e}\n"));
+    // A pointer has none: its server keeps the records, and a file an old checkout left is not read.
+    if !crate::remote::address::points(repo) {
+        if let Err(error) = crate::progress_db::require_current(repo) {
+            return error.emit("canon init-check", json);
+        }
+        match check_progress_db(repo) {
+            Ok(()) => report.push_str(&format!("[PASS] progress-store: {PROGRESS_DB} (sqlite file of this worktree; another worktree of the repository has its own)\n")),
+            Err(e) => {
+                all_ok = false;
+                report.push_str(&format!("[FAIL] progress-store: {e}\n"));
+            }
         }
     }
 

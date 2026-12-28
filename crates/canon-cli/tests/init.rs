@@ -330,6 +330,78 @@ fn authoring_init_105_the_block_init_writes_is_as_markdown_formatters_leave_it()
     }
 }
 
+/// What a checkout keeps under `.canon/` after its records went to a server, one of each: git ignored it when the pointer
+/// deleted the rest.
+const LEFTOVERS: [(&str, &str); 5] = [
+    (".canon/ledger/kind=change/add-login_0123abcd.json", "{}"), // named by canon 0.29
+    (".canon/changes/add-login/approval-relay.json", "{}"),      // before format 0.58
+    (
+        ".canon/ledger/kind=evidence/root_a.b.01_a068eeaa.json",
+        "{}",
+    ), // one file for each record, before 0.63.1
+    (".canon/hot.db", "a progress database of canon 0.50"),
+    (".canon/format", "9999.0"),
+];
+
+const LOCAL_COMMANDS: [&[&str]; 3] = [
+    &["init", "--no-harness"],
+    &["skills-check"],
+    &["init-check"],
+];
+
+#[test]
+fn authoring_init_107_what_an_old_checkout_left_stops_no_command_once_the_records_are_on_a_server()
+{
+    for (path, text) in LEFTOVERS {
+        let dir = tempfile::tempdir().unwrap();
+        write(
+            dir.path(),
+            "canon.yaml",
+            "remote:\n  url: https://canon.example.test\n  repository: acme/app\n",
+        );
+        write(dir.path(), path, text);
+        for command in LOCAL_COMMANDS {
+            let out = run_canon(command, dir.path());
+            assert!(
+                out.status.success(),
+                "{command:?} over {path}: {}{}",
+                stdout(&out),
+                stderr(&out)
+            );
+        }
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join(path)).unwrap(),
+            text,
+            "{path} is left as it was"
+        );
+    }
+}
+
+#[test]
+fn authoring_init_108_a_checkout_that_holds_its_records_is_still_told_to_migrate() {
+    for (path, text) in &LEFTOVERS[1..3] {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "canon.yaml", "storage:\n  mode: local\n");
+        write(dir.path(), path, text);
+        for server in [None, Some("https://canon.example.test")] {
+            let mut canon = hermetic::canon();
+            canon
+                .args(["init", "--no-harness", "--json"])
+                .current_dir(dir.path());
+            if let Some(server) = server {
+                canon
+                    .env("CANON_SERVER", server)
+                    .env("CANON_REPOSITORY", "acme/app");
+            }
+            let out = canon.output().unwrap();
+            assert_eq!(out.status.code(), Some(2), "{path}: {}", stdout(&out));
+            let answer: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(answer["error"]["code"], "MIGRATION_REQUIRED", "{answer}");
+        }
+        assert!(!dir.path().join("AGENTS.md").exists(), "nothing is written");
+    }
+}
+
 #[test]
 fn authoring_init_106_rewriting_an_old_block_leaves_every_byte_outside_it() {
     let dir = tempfile::tempdir().unwrap();

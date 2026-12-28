@@ -406,3 +406,23 @@ Feature: authoring init
     Given an AGENTS.md with text before and after an old canon block
     When canon init rewrites the block
     Then every byte outside the markers stays
+
+  # canon: {"schema":1,"at":"2026-12-28T03:26:22Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-70-moved-checkout.F1
+  @authoring.init.107
+  Scenario: What an old checkout left stops no command once the records are on a server
+    Given a checkout whose canon.yaml points at a canon server and that still holds, one at a time, a record file named by canon 0.29, a relay file of before format 0.58, an evidence file of canon 0.62, the progress database of canon 0.50 and a format no canon knows
+    When canon init, canon skills-check and canon init-check run
+    Then each exits 0 and the file is as it was
+
+  # canon: {"schema":1,"at":"2026-12-28T03:26:22Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-70-moved-checkout.F2
+  @authoring.init.108
+  Scenario: A checkout that holds its records is still told to migrate, also when only the environment names a server
+    Given a checkout with a local canon.yaml and a relay file of before format 0.58 or an evidence file of canon 0.62
+    When canon init runs, with and without CANON_SERVER and CANON_REPOSITORY
+    Then each exits 2 with MIGRATION_REQUIRED and AGENTS.md is not written
