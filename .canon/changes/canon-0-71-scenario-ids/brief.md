@@ -66,3 +66,5 @@ User names: `canon scenarios create`, `canon scenarios retire`, `canon scenarios
 - 이미 다른 시나리오의 증거가 붙은 시나리오를 찾아내는 일. 이슈로 남긴다.
 - 기록을 canon 서버에 둔 저장소에서 부르는 은퇴 묶음. 서버가 항목을 하나씩 받으므로 지금처럼 차례를 따른다. 이슈로 남긴다.
 - 은퇴의 승인 규칙.
+
+Approved: journey 2026-12-28T07:41:12Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAXSFMK20ZRY83YQSE3T2SBB)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAXSFMK20ZRY83YQSE3T2SBB) (code tree 2ddf4cdb740d32212b8c84f1bc41e8f6908e040f) (brief sha256:0c0ad5fd131fd4427518d2e48461f8fa102564a95c35765ce6aecf9c2318203d)
