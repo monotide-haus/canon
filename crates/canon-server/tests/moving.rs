@@ -376,10 +376,8 @@ fn an_approval_that_does_not_say_how_it_was_relayed_is_refused_before_anything_m
         let said = refused["error"].as_str().unwrap();
         assert!(said.contains(missing), "{said}");
     }
-    assert!(
-        !place.dir.path().join("data").exists(),
-        "nothing was opened"
-    );
+    let mut data = fs::read_dir(place.folder("data")).unwrap();
+    assert!(data.next().is_none(), "the store was opened");
 }
 
 #[test]
