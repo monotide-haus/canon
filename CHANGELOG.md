@@ -2,6 +2,40 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.71.0 (2026-12-28)
+
+The check of a pull request reads the records of its own changes and little else (`canon-0-71-pull-request-reads`, #374).
+
+A new scenario no longer takes the evidence of a removed one that had its number, and a batch of retirements is written whole or not at all (`canon-0-71-scenario-ids`, #467, #468).
+
+The two options of `canon findings settle` that name what is missing have names of their own (`canon-0-71-missing-source-options`, #445).
+
+### Before you upgrade
+
+- A script that calls `canon findings settle --change` or `--review` writes `--missing-change` or `--missing-review` instead. In `--input` the keys are `missingChange` and `missingReview`. The refusal of an old name says the new one.
+- The answer of `canon gate check --pull-request` counts evidence grades, coverage and concurrent events only over what it judges. A reader that took them for the figures of the repository reads `canon gate check`.
+- A pull request that brings in an archived record which does not read is now blocked, whichever change the record belongs to, when the check gets the range (`--diff`). Before, the reasons named the file and the check passed.
+- `canon scenarios create` refuses a number that records name. A tool that numbers scenarios itself takes the number the hint gives.
+- Going back to 0.70.0 needs no migration: no record or setting changes. An index in `.canon/index/` is made again.
+
+### Removed spellings (0.71)
+
+<!-- canon:generated removed-071 begin -->
+| 0.70.0 spelling | 0.71.0 spelling | What changed |
+|---|---|---|
+| `--change` on `canon findings settle` | `--missing-change` | it names a change whose record is gone |
+| `--review` on `canon findings settle` | `--missing-review` | it names a review whose record is gone |
+<!-- canon:generated removed-071 end -->
+
+### Changed
+
+- `canon gate check --pull-request` opens the records its changes turn on, in the ledger and in the archive. In canon's own repository its peak memory is 131 to 152 MB instead of 438 MB, also on a first call that has no index yet, and with `--release` 161 to 217 MB instead of 850 MB. Verdicts, violations, reasons and exit codes stay as they are, but for the archived records above. A broken archived record of another change that the range does not touch shows in `canon gate check` alone (#374).
+- `canon scenarios retire` and `canon scenarios supersede` check every element of a batch before they write. The required case is asked of what the batch leaves on a surface, so the order of the elements no longer matters, and when one is refused none is written. In a repository whose records are on a server the elements are still sent one by one, and a batch that mixes folders and servers is refused before anything is written (#468, #473).
+
+### Fixed
+
+- `canon scenarios create` refuses a number that evidence, reviews, audits or divergences name while no `.feature` file declares it (`SCENARIO_CONFLICT`, reason `NUMBER_HAS_RECORDS`). The hint names the next number of the surface that is free, and says that bringing the removed part of the file back from git brings its evidence back too (#467).
+
 ## 0.70.0 (2026-12-28)
 
 canon names the files that made each piece of evidence stale (`canon-0-70-stale-paths`, #130).
