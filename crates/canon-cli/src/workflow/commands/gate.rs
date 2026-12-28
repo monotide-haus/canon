@@ -240,6 +240,31 @@ pub(crate) fn gate_violations_with_scope(
     (out, waived)
 }
 
+/// Whether a workflow that one of `versions`, the versions the records name, the scale, a trigger or a brief asks for has no
+/// definition that holds. A change that follows such a workflow is held by the name of the workflow and not by its own.
+pub(crate) fn names_undefined(repo: &Path, versions: &BTreeSet<String>) -> bool {
+    // what cannot be read is said whoever is judged
+    let Ok(defs) = Definitions::load(repo) else {
+        return false;
+    };
+    if !defs.configured {
+        return false;
+    }
+    let undefined = |key: &str| !defs.effective.contains_key(key);
+    let scale = defs.scale.iter().filter_map(|scale| scale.def.as_ref());
+    let levels = scale.flat_map(|scale| &scale.levels);
+    let triggers = &defs.config.triggers;
+    levels
+        .flat_map(|level| &level.always)
+        .chain(triggers.iter().flat_map(|one| &one.require_workflows))
+        .any(|named| undefined(&named.0))
+        || versions.iter().any(|key| undefined(key))
+        || crate::pull_request::brief_slugs(repo)
+            .filter_map(|slug| ChangeId::parse(&slug).ok())
+            .filter_map(|change| super::tags::brief_workflow_tag(repo, &change))
+            .any(|key| undefined(&key))
+}
+
 /// The versions `change` released, `events` being its events: retired, and no scale level, trigger or brief asks for them. A
 /// level or a brief that cannot be read releases nothing: the records are judged again, and completion says why.
 pub fn released_of(

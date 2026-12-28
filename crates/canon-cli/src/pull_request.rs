@@ -94,6 +94,8 @@ pub struct PullRequest {
     /// its old URLs, so the answer names them.
     pub not_counted: Vec<NotCounted>,
     pub moved: Vec<Moved>,
+    /// Whether every change linked to it was dropped or deferred: none is then held to a workflow.
+    pub all_closed: bool,
 }
 
 impl PullRequest {
@@ -116,6 +118,7 @@ impl PullRequest {
             .map(ChangeId::as_str)
             .collect();
         let states = crate::change_state::states_of(repo, &judged);
+        let set_aside = canon_gate::set_aside::SetAside::from_states(&states);
         let mut moved = Vec::new();
         for (change, linked) in changes
             .iter()
@@ -135,6 +138,7 @@ impl PullRequest {
         }
         Ok(Self {
             asked: asked.clone(),
+            all_closed: changes.iter().all(|change| set_aside.is_closed(change)),
             changes,
             unlinked,
             not_counted,
@@ -150,6 +154,7 @@ impl PullRequest {
             unlinked: Vec::new(),
             not_counted: Vec::new(),
             moved: Vec::new(),
+            all_closed: false,
         }
     }
 

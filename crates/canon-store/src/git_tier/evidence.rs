@@ -52,14 +52,16 @@ impl GitTier {
         .collect()
     }
 
-    /// The records of `wanted`, lines of the evidence file at `relative` below this tier.
+    /// The records of `wanted`, lines `facts` told of the evidence file at `relative` below this tier, and what of the file
+    /// changed since.
     pub fn evidence_lines(
         &self,
         relative: &Path,
+        facts: &evidence_files::FileFacts,
         wanted: &[&evidence_files::LineFacts],
     ) -> Result<Vec<Result<RawRecord, EvidenceViolation>>, StoreError> {
         let bytes = read_counted(&self.absolute(relative))?;
-        Ok(evidence_files::lines_of(relative, &bytes, wanted).collect())
+        Ok(evidence_files::lines_of(relative, &bytes, facts, wanted))
     }
 
     /// The evidence files of this tier in path order, and the refusal of every other file below `kind=evidence/`.

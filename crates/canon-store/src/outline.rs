@@ -328,10 +328,10 @@ impl GitTier {
         each: &mut dyn FnMut(&Path, Result<RawRecord, EvidenceViolation>),
     ) -> Result<(), StoreError> {
         for of_file in lines.chunk_by(|a, b| a.0 == b.0) {
-            let relative = ledger[of_file[0].0].0;
+            let (relative, facts) = ledger[of_file[0].0];
             let wanted: Vec<&evidence_files::LineFacts> =
                 of_file.iter().map(|(_, line)| *line).collect();
-            for loaded in self.evidence_lines(relative, &wanted)? {
+            for loaded in self.evidence_lines(relative, facts, &wanted)? {
                 each(relative, loaded);
             }
         }
@@ -444,10 +444,11 @@ impl GitTier {
         });
         wanted.sort_by_key(|(file, _)| *file);
         for of_file in wanted.chunk_by(|a, b| a.0 == b.0) {
-            let relative = &known[of_file[0].0].0.relative;
+            let (file, facts) = &known[of_file[0].0];
+            let relative = &file.relative;
             let lines: Vec<&evidence_files::LineFacts> =
                 of_file.iter().map(|(_, line)| *line).collect();
-            for loaded in self.evidence_lines(relative, &lines)? {
+            for loaded in self.evidence_lines(relative, facts, &lines)? {
                 match loaded {
                     Ok(raw) => found.push((relative.clone(), Arc::new(raw))),
                     Err(violation) => violations.push(violation),

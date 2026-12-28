@@ -10,7 +10,7 @@ use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
 use chrono::Utc;
 
-use crate::cli_error::CliErrorExt as _;
+use crate::cli_error::{CliError, CliErrorExt};
 use crate::context::resolve_repo_root;
 use crate::gate::report::violation_row;
 use crate::gate::text::{
@@ -53,18 +53,92 @@ fn advisory_records(gate_context: &GateContext) -> usize {
 /// With `pull_request` only the changes linked to it and the policy are judged ([`crate::pull_request`]). With `rev`, or
 /// where the environment names a commit, the code is that commit's ([`canon_store::code_commit`]), and one that is not in
 /// the repository is `unverifiable`.
-pub fn run_check(
-    repo: &Path,
-    release: bool,
-    pull_request: Option<&crate::links::PullRequestRef>,
-    rev: Option<&str>,
-    diff: Option<&str>,
-    change: Option<&ChangeId>,
-    json: bool,
-) -> u8 {
+pub fn run_check(repo: &Path, asked: &CheckAsked<'_>, json: bool) -> u8 {
+    check(repo, asked, Reads::Picked, json).emit(json)
+}
+
+/// What `canon gate check` is asked.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CheckAsked<'a> {
+    pub release: bool,
+    pub pull_request: Option<&'a crate::links::PullRequestRef>,
+    pub rev: Option<&'a str>,
+    pub diff: Option<&'a str>,
+    pub change: Option<&'a ChangeId>,
+}
+
+/// The records a check reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reads {
+    /// Those the linked changes turn on, where a pull request is asked about and the index can tell them (#374).
+    Picked,
+    Every,
+}
+
+/// What a check came to.
+#[derive(Debug)]
+pub struct Answer {
+    /// Why the check does not pass; the report is absent when nothing was judged.
+    pub failure: Option<CliError>,
+    pub report: Option<GateCheckReport>,
+    pub meta: serde_json::Value,
+    /// The records it was judged by.
+    pub reads: Reads,
+}
+
+impl Answer {
+    fn refused(refusal: CliError) -> Self {
+        Self {
+            failure: Some(refusal),
+            report: None,
+            meta: serde_json::Value::Null,
+            reads: Reads::Every,
+        }
+    }
+
+    fn of(failure: Option<CliError>, report: GateCheckReport, meta: serde_json::Value) -> Self {
+        Self {
+            failure,
+            report: Some(report),
+            meta,
+            reads: Reads::Every,
+        }
+    }
+
+    pub fn exit(&self) -> u8 {
+        self.failure.as_ref().map_or(0, CliErrorExt::exit)
+    }
+
+    fn emit(self, json: bool) -> u8 {
+        const COMMAND: &str = "canon gate check";
+        match (self.failure, self.report) {
+            (Some(failure), Some(report)) => {
+                failure.emit_with_data_and_meta(COMMAND, json, &report, self.meta)
+            }
+            (Some(failure), None) => failure.emit(COMMAND, json),
+            (None, report) => {
+                if let Some(report) = report.filter(|_| json) {
+                    crate::json_out::data_with_meta("gate check", &report, self.meta);
+                }
+                0
+            }
+        }
+    }
+}
+
+/// [`run_check`] before its report is printed; what it says to a person on the way is printed unless `json`. A test holds
+/// [`Reads::Picked`] to [`Reads::Every`]: the records picked are to give the answer of all of them.
+pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> Answer {
+    let &CheckAsked {
+        release,
+        pull_request,
+        rev,
+        diff,
+        change,
+    } = asked;
     let repo = resolve_repo_root(repo);
     if let Err(refusal) = crate::change_read::name_commit(rev) {
-        return refusal.emit("canon gate check", json);
+        return Answer::refused(refusal);
     }
     let _one_answer = crate::one_answer::hold();
     crate::legacy::announce(&repo);
@@ -85,9 +159,7 @@ pub fn run_check(
         Some(asked) => match PullRequest::read(&repo, asked, missing_links) {
             Ok(read) => Some(read),
             // The number names no one pull request: the caller's to say which.
-            Err(error) if error.field_pointer().is_some() => {
-                return error.emit("canon gate check", json);
-            }
+            Err(error) if error.field_pointer().is_some() => return Answer::refused(error),
             Err(error) => {
                 let why = format!(
                     "the links of the changes cannot be read: {}",
@@ -106,7 +178,7 @@ pub fn run_check(
             None => change.map(std::slice::from_ref),
         };
         if missing.stops(judged) {
-            return stopped_by_missing(asked_for.as_ref(), missing, judged, json);
+            return stopped_by_missing(asked_for.as_ref(), missing, judged);
         }
     }
     if let Some(asked) = &asked_for {
@@ -117,10 +189,7 @@ pub fn run_check(
                 records_missing: missing.map(|missing| missing.told),
                 ..GateCheckReport::default()
             };
-            if json {
-                crate::json_out::data("gate check", &data);
-            }
-            return 0;
+            return Answer::of(None, data, serde_json::Value::Null);
         }
     }
     let mut unread: Vec<String> = code_commit::named()
@@ -141,10 +210,17 @@ pub fn run_check(
         Some(Ok(read)) if asked_for.is_some() => crate::pull_request::brought_in(&read.paths),
         _ => BTreeSet::new(),
     };
-    // The records the linked changes turn on, where the index can tell them (#374).
-    let mut judged = asked_for.as_ref().and_then(|asked| {
+    let picked = asked_for.as_ref().filter(|_| reads == Reads::Picked);
+    let mut judged = picked.and_then(|asked| {
         let ledger = checked_ctx(&repo).ok()?.ledger_root;
-        Judged::of(&repo, &ledger, &asked.changes, &brought)
+        // with no change left to ask, the triggers of the range are asked of those it touches
+        let ranged = match &diff_read {
+            Some(Ok(read)) if asked.all_closed => {
+                crate::workflow::commands::changes_of_diff(&repo, read)
+            }
+            _ => Vec::new(),
+        };
+        Judged::of(&repo, &ledger, &asked.changes, &ranged)
     });
     // The one load of the ledger: what of the linked changes cannot be read is asked of it too.
     let load = |of: Option<&Judged>, every: bool| {
@@ -173,15 +249,18 @@ pub fn run_check(
         loaded = Some(first);
     }
     if !unread.is_empty() {
-        return unverifiable_check(asked_for.as_ref(), unread, json);
+        return Answer {
+            reads: read_by(judged.as_ref()),
+            ..unverifiable_check(asked_for.as_ref(), unread, json)
+        };
     }
     let diff_read = match diff_read.transpose() {
         Ok(read) => read,
-        Err(e) => return e.emit("canon gate check", json),
+        Err(e) => return Answer::refused(e),
     };
     let mut gate_context = match loaded.unwrap_or_else(|| load(None, true)) {
         Ok(gc) => gc,
-        Err(e) => return e.emit("canon gate check", json),
+        Err(e) => return Answer::refused(e),
     };
     // A spec root the index of scenarios cannot be refreshed from is judged by the records there are, which are all read.
     if judged
@@ -191,9 +270,10 @@ pub fn run_check(
         judged = None;
         gate_context = match load(None, true) {
             Ok(gc) => gc,
-            Err(e) => return e.emit("canon gate check", json),
+            Err(e) => return Answer::refused(e),
         };
     }
+    let reads = read_by(judged.as_ref());
     let elsewhere = judged.map(|of| of.elsewhere);
 
     // The code as it stands (D7b): the staleness check compares each record's code tree with it, not commits.
@@ -241,7 +321,7 @@ pub fn run_check(
     let items = match diff.map(|range| crate::items::gone::judge(&repo, range)) {
         None => crate::items::gone::Judged::default(),
         Some(Ok(items)) => items,
-        Some(Err(error)) => return error.emit("canon gate check", json),
+        Some(Err(error)) => return Answer::refused(error),
     };
     found.extend(items.violations);
     // What could not be read leaves the check without a verdict; a check that names no commit and no pull request says it
@@ -745,7 +825,7 @@ pub fn run_check(
         inconsistent: alcoa_raw.inconsistent.len(),
     };
     let clean = report.is_clean();
-    let violations: Vec<GateViolation> = report.violations.iter().map(violation_row).collect();
+    let violations: Vec<GateViolation> = report.violations.into_iter().map(violation_row).collect();
     let count = violations.len();
     let verdict = if !reasons.is_empty() {
         Verdict::Unverifiable
@@ -761,7 +841,7 @@ pub fn run_check(
         violations,
         warnings: advisory_mode
             .is_some()
-            .then(|| warned.iter().map(violation_row).collect()),
+            .then(|| warned.into_iter().map(violation_row).collect()),
         advisory_mode,
         waived_requirements,
         advisories,
@@ -771,31 +851,38 @@ pub fn run_check(
     };
     if let Some(asked) = &data.asked {
         crate::say_raw!(json, "\nverdict: {}\n", asked.verdict.as_str());
-        if asked.verdict == Verdict::Unverifiable {
-            return emit_unread(&asked.reasons, &data, coverage.meta(), json);
-        }
     }
-    if unverifiable {
+    let unread = data
+        .asked
+        .as_ref()
+        .filter(|asked| asked.verdict == Verdict::Unverifiable)
+        .map(|asked| unread_failure(&asked.reasons));
+    let failure = if unread.is_some() {
+        unread
+    } else if unverifiable {
         // Nothing was examined: a vacuous pass must not read as clean (D3).
         if let Some(asked) = &mut data.asked {
             asked.verdict = Verdict::Unverifiable;
         }
         data.clean = false;
         data.unverifiable = Some(true);
-        return crate::coverage::unverifiable_error("canon gate check", "no scenario, subject, change or evidence record", "run `canon inventory sync` after authoring specs, or `canon context` to see what can be authored, then run `canon gate check` again")
-            .emit_with_data_and_meta("canon gate check", json, &data, coverage.meta());
-    }
-    if clean {
-        if json {
-            crate::json_out::data_with_meta("gate check", &data, coverage.meta());
-        }
-        return 0;
-    }
-    crate::cli_error::failed("GATE_CHECK_FAILED", format!("{count} violation(s)"))
-        .hint(atip::Hint::text(
+        Some(crate::coverage::unverifiable_error("canon gate check", "no scenario, subject, change or evidence record", "run `canon inventory sync` after authoring specs, or `canon context` to see what can be authored, then run `canon gate check` again"))
+    } else if clean {
+        None
+    } else {
+        let failed = crate::cli_error::failed("GATE_CHECK_FAILED", format!("{count} violation(s)"));
+        Some(failed.hint(atip::Hint::text(
             "fix each violation named in data.violations, then run `canon gate check` again",
-        ))
-        .emit_with_data_and_meta("canon gate check", json, &data, coverage.meta())
+        )))
+    };
+    Answer {
+        reads,
+        ..Answer::of(failure, data, coverage.meta())
+    }
+}
+
+fn read_by(judged: Option<&Judged>) -> Reads {
+    judged.map_or(Reads::Every, |_| Reads::Picked)
 }
 
 /// The clap parser of `--rev` of `gate check`: a full commit id, in lower case.
@@ -804,36 +891,30 @@ pub fn parse_commit(text: &str) -> Result<String, String> {
         .ok_or_else(|| "a full commit id is 40 or 64 hexadecimal digits".to_string())
 }
 
-/// The failure of a check that could not read what it was asked about, because of `reasons`, with its report.
-fn emit_unread(
-    reasons: &[String],
-    data: &GateCheckReport<'_>,
-    meta: serde_json::Value,
-    json: bool,
-) -> u8 {
+/// The failure of a check that could not read what it was asked about, because of `reasons`.
+fn unread_failure(reasons: &[String]) -> CliError {
     let message = format!(
         "`canon gate check` cannot say whether this holds: {}",
         reasons.join("; ")
     );
-    crate::cli_error::failed("UNVERIFIABLE", message)
-        .hint(atip::Hint::text(crate::served::or(
-            "bring the commit or the record named to where canon reads it, then run `canon gate check` again; nothing was judged as passing",
-            "name a commit the server has, or have whoever runs the server restore the record named, then run `canon gate check` again; nothing was judged as passing",
-        )))
-        .emit_with_data_and_meta("canon gate check", json, data, meta)
+    crate::cli_error::failed("UNVERIFIABLE", message).hint(atip::Hint::text(crate::served::or(
+        "bring the commit or the record named to where canon reads it, then run `canon gate check` again; nothing was judged as passing",
+        "name a commit the server has, or have whoever runs the server restore the record named, then run `canon gate check` again; nothing was judged as passing",
+    )))
 }
 
 /// The answer of a check that stops before it judges, because of `reasons`.
-fn unverifiable_check(asked: Option<&PullRequest>, reasons: Vec<String>, json: bool) -> u8 {
+fn unverifiable_check(asked: Option<&PullRequest>, reasons: Vec<String>, json: bool) -> Answer {
     for reason in &reasons {
         crate::say_raw!(json, "canon gate check: unverifiable — {reason}\n");
     }
+    let failure = unread_failure(&reasons);
     let data = GateCheckReport {
         unverifiable: Some(true),
-        asked: GateAsked::of(asked, Verdict::Unverifiable, reasons.clone()),
+        asked: GateAsked::of(asked, Verdict::Unverifiable, reasons),
         ..GateCheckReport::default()
     };
-    emit_unread(&reasons, &data, serde_json::Value::Null, json)
+    Answer::of(Some(failure), data, serde_json::Value::Null)
 }
 
 /// The answer when records are missing since a server's git host was put back and one of them belongs to what is judged:
@@ -842,8 +923,7 @@ fn stopped_by_missing(
     asked: Option<&PullRequest>,
     missing: &crate::missing::Missing,
     judged: Option<&[ChangeId]>,
-    json: bool,
-) -> u8 {
+) -> Answer {
     let reason = missing.reason(judged);
     let data = GateCheckReport {
         unverifiable: Some(true),
@@ -851,11 +931,10 @@ fn stopped_by_missing(
         records_missing: Some(missing.told.clone()),
         ..GateCheckReport::default()
     };
-    crate::cli_error::failed("UNVERIFIABLE", reason)
-        .hint(atip::Hint::text(
-            "run `canon records missing` for the list, and have the marked records written again; the gate judges again once the server's operator has ended it",
-        ))
-        .emit_with_data_and_meta("canon gate check", json, &data, serde_json::Value::Null)
+    let failure = crate::cli_error::failed("UNVERIFIABLE", reason).hint(atip::Hint::text(
+        "run `canon records missing` for the list, and have the marked records written again; the gate judges again once the server's operator has ended it",
+    ));
+    Answer::of(Some(failure), data, serde_json::Value::Null)
 }
 
 /// What the gate looked at: the configured spec roots with the scenarios

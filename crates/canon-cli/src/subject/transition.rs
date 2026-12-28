@@ -237,6 +237,7 @@ pub fn run_move(
                 &flow_changes,
             ),
             flow_scenarios: &crate::brief_check::FlowScenarios::lazy(&repo, &ctx.scenario_states),
+            unrefreshable: &std::cell::OnceCell::new(),
         };
         let standing = ship_standing(&repo, ctx, &shared, &subject, &judged, true);
         blocking.extend(standing.held);

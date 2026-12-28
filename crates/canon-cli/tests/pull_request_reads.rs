@@ -5,259 +5,20 @@
 mod hermetic;
 #[path = "support/records.rs"]
 mod records;
+#[path = "support/two_sides.rs"]
+mod two_sides;
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use canon_model::RecordKind;
-use canon_store::git_tier::{reads_under, FileStamp};
+use canon_store::git_tier::reads_under;
 use clap::Parser as _;
 use serde_json::Value;
-use tempfile::TempDir;
 
-/// A subject, its one change, the pull request that change is linked to, and the feature its two scenarios are in.
-struct Side {
-    subject: &'static str,
-    change: &'static str,
-    pull_request: &'static str,
-    feature: &'static str,
-}
-
-const SHOP: Side = Side {
-    subject: "shop",
-    change: "cart-save",
-    pull_request: "7",
-    feature: "shop.cart",
+use two_sides::{
+    attest, command, commit, naming, note, put, repo, rewrite, sample, settle, tear, time, Side,
+    ARCHIVE, BANK, SHOP,
 };
-const BANK: Side = Side {
-    subject: "bank",
-    change: "pay-now",
-    pull_request: "8",
-    feature: "bank.till",
-};
-
-const BRIEF: &str =
-    "---\nkind: feature\ntouches: []\n---\n\n# A change\n\n## Intent\n\nWords.\n\n## User flow\n\n\
-1. F1 the buyer saves the cart → the cart is kept → the buyer goes on.\n";
-
-fn command(repo: &Path, args: &[&str]) -> Command {
-    let mut command = hermetic::canon();
-    command
-        .args(args)
-        .arg("--json")
-        .env("CANON_ACTOR", "dev-1")
-        .env("CANON_SESSION", "s-dev")
-        .current_dir(repo);
-    command
-}
-
-fn canon(repo: &Path, args: &[&str]) -> Value {
-    let out = command(repo, args).output().expect("spawn canon binary");
-    assert!(
-        out.status.success(),
-        "{args:?}: {}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    serde_json::from_slice(&out.stdout).unwrap()
-}
-
-fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args(args)
-        .current_dir(repo)
-        .output()
-        .expect("spawn git");
-    assert!(out.status.success(), "git {args:?}");
-    String::from_utf8(out.stdout).unwrap().trim().to_string()
-}
-
-fn commit(repo: &Path) -> String {
-    git(repo, &["add", "-A"]);
-    git(repo, &["commit", "-q", "--allow-empty", "-m", "x"]);
-    git(repo, &["rev-parse", "HEAD"])
-}
-
-fn note(repo: &Path, change: &str, seq: &str) {
-    canon(
-        repo,
-        &[
-            "findings",
-            "create",
-            "--change",
-            change,
-            "--round",
-            "1",
-            "--seq",
-            seq,
-            "--severity",
-            "note",
-            "--summary",
-            "a note",
-            "--actor",
-            "rev-1",
-            "--session",
-            "s-rev",
-            "--promote",
-        ],
-    );
-}
-
-fn attest(repo: &Path, scenario: &str, run: &str) {
-    canon(
-        repo,
-        &[
-            "evidence",
-            "add",
-            "--scenario",
-            scenario,
-            "--project",
-            "root",
-            "--class",
-            "test-run",
-            "--ref",
-            run,
-            "--role",
-            "implementer",
-            "--override-reason",
-            "a fixture",
-            "--promote",
-        ],
-    );
-}
-
-/// The two sides, each with evidence that superseded some, a review and a closed finding on record; every record old enough to
-/// be indexed.
-fn repo() -> TempDir {
-    let dir = TempDir::new().unwrap();
-    let r = dir.path();
-    git(r, &["init", "-q", "-b", "main"]);
-    git(r, &["config", "user.name", "t"]);
-    git(r, &["config", "user.email", "t@example.com"]);
-    canon(r, &["init", "--no-harness", "--no-agents-md"]);
-    for side in [SHOP, BANK] {
-        let Side {
-            subject,
-            change,
-            pull_request,
-            feature,
-        } = side;
-        let url = format!("https://github.com/acme/shop/pull/{pull_request}");
-        for args in [
-            &[
-                "subjects", "create", "--id", subject, "--domain", "dev", "--title", subject,
-            ][..],
-            &[
-                "changes",
-                "create",
-                "--id",
-                change,
-                "--subject",
-                subject,
-                "--title",
-                change,
-            ],
-            &["changes", "link", change, "--url", &url],
-            &["features", "create", "--id", feature, "--title", feature],
-        ] {
-            canon(r, args);
-        }
-        std::fs::write(r.join(format!(".canon/changes/{change}/brief.md")), BRIEF).unwrap();
-        for (number, case) in [("01", "happy"), ("02", "failure")] {
-            let id = format!("{feature}.{number}");
-            canon(
-                r,
-                &[
-                    "scenarios",
-                    "create",
-                    "--id",
-                    &id,
-                    "--title",
-                    &id,
-                    "--subject",
-                    subject,
-                    "--case",
-                    case,
-                    "--flow",
-                    "F1",
-                    "--change",
-                    change,
-                ],
-            );
-        }
-    }
-    canon(r, &["inventory", "sync"]);
-    let head = commit(r);
-    for side in [SHOP, BANK] {
-        for number in ["01", "02"] {
-            let id = format!("{}.{number}", side.feature);
-            attest(r, &id, "run 1");
-            attest(r, &id, "run 2");
-            for pass in ["first.feature", "second.feature"] {
-                canon(
-                    r,
-                    &[
-                        "reviews",
-                        "scenario",
-                        &id,
-                        "--project",
-                        "root",
-                        "--actor",
-                        "rev-1",
-                        "--session",
-                        "s-rev",
-                        "--role",
-                        "reviewer",
-                        "--original-spec-ref",
-                        pass,
-                    ],
-                );
-            }
-        }
-        let superseded = &naming(
-            r,
-            ".canon/ledger",
-            "evidence",
-            &format!("{}.01", side.feature),
-        )[0];
-        let below = superseded.strip_prefix(r.join(".canon/ledger")).unwrap();
-        let archived = r.join(".canon/archive").join(below);
-        std::fs::create_dir_all(archived.parent().unwrap()).unwrap();
-        std::fs::rename(superseded, archived).unwrap();
-        note(r, side.change, "1");
-        let id = format!("{}_1_1", side.change);
-        canon(
-            r,
-            &[
-                "findings",
-                "close",
-                &id,
-                "--disposition",
-                "fixed",
-                "--resolution-rev",
-                &head,
-                "--promote",
-            ],
-        );
-    }
-    commit(r);
-    settle(r);
-    dir
-}
-
-fn settle(repo: &Path) {
-    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
-    let records =
-        [".canon/ledger", ".canon/archive"].map(|dir| records::files_below(&repo.join(dir)));
-    for file in records.into_iter().flatten() {
-        std::fs::File::options()
-            .write(true)
-            .open(file)
-            .unwrap()
-            .set_modified(written)
-            .unwrap();
-    }
-}
 
 /// The exit and the answer of `canon gate check` with `args`; `whole` reads every record.
 fn gate(repo: &Path, args: &[&str], whole: bool) -> (Option<i32>, Value) {
@@ -312,13 +73,6 @@ fn here(repo: &Path) {
     let _answer = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
 }
 
-/// The record files of `kind` below `root` that name `text`.
-fn naming(repo: &Path, root: &str, kind: &str, text: &str) -> Vec<PathBuf> {
-    let mut files = records::record_files(&repo.join(root).join(format!("kind={kind}")));
-    files.retain(|file| std::fs::read_to_string(file).unwrap().contains(text));
-    files
-}
-
 /// Holds that the check of the shop's pull request opens no record of the bank.
 fn opens_no_record_of_the_bank(r: &Path) {
     here(r);
@@ -371,6 +125,19 @@ fn gate_pull_request_02_ten_times_the_records_of_others_leave_the_number_opened(
         for run in 3..13 {
             attest(r, "bank.till.01", &format!("run {run}"));
         }
+        for kind in [RecordKind::ChangeState, RecordKind::ScenarioState] {
+            for hour in 0..10 {
+                let mut body = sample(kind);
+                body["at"] = time(chrono::Utc::now() - chrono::Duration::hours(hour));
+                if kind == RecordKind::ChangeState {
+                    body["change_id"] = BANK.change.into();
+                } else {
+                    body["project_id"] = "root".into();
+                    body["scenario_id"] = "bank.till.01".into();
+                }
+                put(r, ARCHIVE, kind, body);
+            }
+        }
     });
     assert_eq!(few, many);
 }
@@ -403,18 +170,6 @@ fn gate_pull_request_04_evidence_altered_after_the_index_was_built_blocks() {
 
     std::fs::remove_dir_all(r.join(".canon/index")).unwrap();
     assert_eq!(check(r, &SHOP, &[]), (code, answer));
-}
-
-/// Writes the record in `file` again as `edit` says, under the name its new content gives it.
-fn rewrite(file: &Path, kind: RecordKind, edit: impl FnOnce(&mut Value)) -> PathBuf {
-    let mut body = records::records_in(file).remove(0);
-    edit(&mut body);
-    canon_model::envelope_check::seal_record(kind, &mut body).unwrap();
-    let relative = canon_store::partition::expected_relative_path(kind, &body).unwrap();
-    std::fs::remove_file(file).unwrap();
-    let written = file.with_file_name(relative.file_name().unwrap());
-    std::fs::write(&written, serde_json::to_string_pretty(&body).unwrap()).unwrap();
-    written
 }
 
 /// The record file of the closed finding of `side` in `root`.
@@ -467,11 +222,6 @@ fn gate_pull_request_06_the_counts_are_of_the_linked_changes() {
         assert!(count(&shop) > 0, "{pointer}");
         assert_eq!(count(&shop) + count(&bank), count(&plain), "{pointer}");
     }
-}
-
-/// Leaves of `file` a text that is no record.
-fn tear(file: &Path) {
-    std::fs::write(file, "{").unwrap();
 }
 
 #[test]

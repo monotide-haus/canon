@@ -8,6 +8,7 @@ use canon_gate::{
     latest_verdicts, FailureClass, GateContext, LedgerEntry, RequireReview, SpecCoverage, Violation,
 };
 use canon_model::{ChangeId, EvidenceVerdict, Subject, SubjectId, SubjectStatus};
+use std::cell::OnceCell;
 use std::path::Path;
 
 /// What follows a reason advisory mode let a move past.
@@ -24,6 +25,7 @@ pub(crate) struct ShipReads<'a, 'r> {
     pub flow_changes: &'a crate::brief_check::FlowChangesIndex,
     pub workflows: &'a crate::workflow::record::Workflows<'r>,
     pub flow_scenarios: &'a crate::brief_check::FlowScenarios<'r>,
+    pub unrefreshable: &'a OnceCell<Vec<crate::inventory::UnrefreshableRoot>>,
 }
 
 /// The part of the `verifying → shipped` guard `--override-reason` does not waive, for a subject that answers for the
@@ -47,8 +49,10 @@ fn ship_blocking(
     // The same decision `canon gate check` fails on (0.16 M6): shipping on
     // an index the `.feature` edits are not in would ship ungraded specs.
     blocking.extend(
-        crate::inventory::unrefreshable_roots(repo, ctx.records())
-            .into_iter()
+        shared
+            .unrefreshable
+            .get_or_init(|| crate::inventory::unrefreshable_roots(repo, ctx.records()))
+            .iter()
             .map(|root| root.violation(SHIP_PREFIX)),
     );
     blocking.extend(brief_check_violations(
@@ -96,6 +100,7 @@ pub(crate) fn shipped_under_advisory(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &crate::reverify::CodeTreeMemo,
+    unrefreshable: &OnceCell<Vec<crate::inventory::UnrefreshableRoot>>,
     found: &[Violation],
 ) -> Vec<Violation> {
     let marked: Vec<&Subject> = canon_gate::spec_coverage::latest_subjects(ctx)
@@ -111,6 +116,7 @@ pub(crate) fn shipped_under_advisory(
         flow_changes: &flow_changes,
         workflows: &crate::workflow::record::Workflows::lazy(repo, ctx.records(), &flow_changes),
         flow_scenarios: &crate::brief_check::FlowScenarios::lazy(repo, &ctx.scenario_states),
+        unrefreshable,
     };
     let mut out = Vec::new();
     for subject in marked {

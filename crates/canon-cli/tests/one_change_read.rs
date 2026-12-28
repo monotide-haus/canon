@@ -2003,8 +2003,8 @@ fn an_index_another_canon_wrote_is_built_again_silently_and_a_read_only_checkout
     let index = r.join(".canon/index/records.json");
     let older = || {
         let held = std::fs::read_to_string(&index).unwrap();
-        assert!(held.contains(" records 10\""), "this canon's index");
-        std::fs::write(&index, held.replacen(" records 10\"", " records 9\"", 1)).unwrap();
+        assert!(held.contains(" records 11\""), "this canon's index");
+        std::fs::write(&index, held.replacen(" records 11\"", " records 9\"", 1)).unwrap();
     };
     for _ in 0..2 {
         older();
