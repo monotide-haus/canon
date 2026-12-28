@@ -1,0 +1,424 @@
+//! What the diff itself demands: the changes it touches and the workflows its paths trigger, whether or not an event
+//! names them.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use canon_model::{ChangeId, RecordKind, SubjectStatus, WorkflowEvent};
+use canon_store::snapshot::Snapshot;
+
+use super::completion::{change_completion_violations, WaivedRequirement};
+use super::progress::StepStatus;
+use super::record::Context;
+use super::status::change_tags;
+use super::tags::{brief_touched_paths, brief_workflow_tag};
+use super::waivers::{valid_waivers, waived_trigger};
+
+/// One field of the record file at `path`, when the file is there and parses.
+fn record_field(repo: &Path, path: &str, field: &str) -> Option<String> {
+    let text = canon_store::eio::read_to_string(repo.join(path)).ok()?;
+    let value = serde_json::from_str::<serde_json::Value>(&text).ok()?;
+    Some(value.get(field)?.as_str()?.to_string())
+}
+
+/// Candidate changes appearing in `diff_paths` via `.canon/changes/<slug>/...` or
+/// `.canon/ledger/kind=workflow_event/...`.
+fn change_id_from_ledger_path(repo: &Path, path: &str) -> Option<ChangeId> {
+    if let Some(cid) = record_field(repo, path, "change_id").and_then(|s| ChangeId::parse(&s).ok())
+    {
+        return Some(cid);
+    }
+    let file_name = path.rsplit('/').next()?;
+    let (slug, _) = file_name.split_once('_')?;
+    ChangeId::parse(slug).ok()
+}
+
+/// The changes of a diff: those whose brief or workflow records it holds, closed ones left out, and apart from them the
+/// ones left out because their subject is shipped, each with that subject.
+fn candidate_changes_from_diff(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    diff_paths: &[String],
+) -> (Vec<ChangeId>, Vec<(ChangeId, String)>) {
+    let mut shipped_changes: BTreeMap<String, String> = BTreeMap::new();
+    for subject in canon_gate::spec_coverage::latest_subjects(gate_ctx) {
+        if subject.status == SubjectStatus::Shipped {
+            for cid in canon_gate::spec_coverage::subject_change_ids(gate_ctx, subject) {
+                shipped_changes
+                    .entry(cid.as_str().to_string())
+                    .or_insert_with(|| subject.subject_id.as_str().to_string());
+            }
+        }
+    }
+    let mut new_changes_in_diff: BTreeSet<String> = BTreeSet::new();
+    for path in diff_paths {
+        if path.starts_with(".canon/ledger/kind=change/") && path.ends_with(".json") {
+            if let Some(cid) = change_id_from_ledger_path(repo, path) {
+                new_changes_in_diff.insert(cid.as_str().to_string());
+            }
+        }
+    }
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    let mut out = Vec::new();
+    let mut left_out = Vec::new();
+    for path in diff_paths {
+        let candidate = if let Some(rest) = path.strip_prefix(".canon/changes/") {
+            match rest.split_once('/') {
+                Some((slug, "brief.md")) => ChangeId::parse(slug).ok(),
+                _ => None,
+            }
+        } else if path.starts_with(".canon/ledger/kind=workflow_event/") && path.ends_with(".json")
+        {
+            change_id_from_ledger_path(repo, path)
+        } else {
+            None
+        };
+        let Some(cid) = candidate else {
+            continue;
+        };
+        if gate_ctx.set_aside.is_closed(&cid) || !seen.insert(cid.as_str().to_string()) {
+            continue;
+        }
+        match shipped_changes.get(cid.as_str()) {
+            Some(subject) if !new_changes_in_diff.contains(cid.as_str()) => {
+                left_out.push((cid, subject.clone()));
+            }
+            _ => out.push(cid),
+        }
+    }
+    (out, left_out)
+}
+
+pub(crate) fn change_exists_in_repo(repo: &Path, records: &Snapshot, change: &ChangeId) -> bool {
+    if repo
+        .join(".canon/changes")
+        .join(change.as_str())
+        .join("brief.md")
+        .is_file()
+    {
+        return true;
+    }
+    if crate::stores::read_storage(&repo.join("canon.yaml")).is_err() {
+        return false;
+    }
+    records.ledger(RecordKind::Change).is_ok_and(|read| {
+        read.records.iter().any(|raw| {
+            raw.0.get("change_id").and_then(serde_json::Value::as_str) == Some(change.as_str())
+        })
+    })
+}
+
+/// One change of a pull request as its triggers judge it.
+struct Candidate {
+    change: ChangeId,
+    events: Vec<WorkflowEvent>,
+    waived: BTreeSet<String>,
+    /// Finished before the pull request, which records nothing on it: it is asked nothing.
+    finished: bool,
+}
+
+/// What the triggers a pull request fires ask of its changes.
+#[derive(Default)]
+pub(crate) struct DiffDemands {
+    /// The workflows of an unmet trigger, on each change that still owes it.
+    pub(crate) forced: BTreeMap<ChangeId, BTreeSet<String>>,
+    /// The changes asked for what they started or claim, whatever the others answered.
+    pub(crate) own: Vec<ChangeId>,
+    /// Every workflow a fired trigger names and a change did not waive: a retired version among them is read again.
+    pub(crate) asked: BTreeMap<ChangeId, BTreeSet<String>>,
+    /// What the report of a forced step ends with, by change and workflow.
+    pub(crate) notes: BTreeMap<ChangeId, BTreeMap<String, String>>,
+    /// The unmet triggers no change is left to ask.
+    pub(crate) violations: Vec<canon_gate::Violation>,
+    pub(crate) waived: Vec<WaivedRequirement>,
+}
+
+/// The records that settle every step of the `required` workflows as a trigger asks for them (every step selected, a
+/// skip only of a step that lets itself be skipped); `None` while one is open.
+fn steps_answer(
+    ctx: &Context<'_>,
+    candidate: &Candidate,
+    required: &[&str],
+) -> Option<Vec<String>> {
+    let level = ctx.level(&candidate.change).ok()?;
+    let mut records = Vec::new();
+    for workflow in required {
+        let effective = ctx.defs.effective.get(*workflow)?;
+        let all_steps = super::progress::selected(effective, None);
+        let progress = super::progress::covered(
+            &ctx.repo,
+            &ctx.defs,
+            effective,
+            &candidate.events,
+            level.as_ref(),
+            &all_steps,
+        );
+        for step in progress.steps {
+            match step.status {
+                StepStatus::Done | StepStatus::NotNeeded => {}
+                StepStatus::Skipped if effective.step(&step.step).is_none_or(|s| s.skippable) => {}
+                _ => return None,
+            }
+            records.extend(step.event);
+            records.extend(step.decided_by);
+            records.extend(step.verified_by);
+            records.extend(step.verified_roles.into_values());
+        }
+    }
+    Some(records)
+}
+
+/// Whether `candidate` started a workflow or claims a required file: a recorded step or scale judgement, a workflow its
+/// brief or records name, or a path its brief lists that fires a trigger it has not waived. A waiver is not a start, nor
+/// is its withdrawal.
+fn started(repo: &Path, ctx: &Context<'_>, candidate: &Candidate) -> bool {
+    if candidate
+        .events
+        .iter()
+        .any(|e| waived_trigger(e).is_none() && e.withdraws.is_empty())
+        || brief_workflow_tag(repo, &candidate.change).is_some()
+        || !change_tags(ctx, &candidate.change).is_empty()
+    {
+        return true;
+    }
+    // What cannot be read is judged, and completion says why.
+    let Ok((touched, _)) = brief_touched_paths(repo, ctx, &candidate.change) else {
+        return true;
+    };
+    super::define::matching_triggers(&ctx.defs.config.triggers, &touched)
+        .iter()
+        .any(|(trigger, _)| !candidate.waived.contains(&trigger.id))
+}
+
+/// Judge the triggers `diff` fires (0.62.3): each is asked once of the pull request. `named` is the one change `--change`
+/// judges alone (empty when it cannot be judged).
+///
+/// A trigger is met when one change answers it, with a waiver or every required step, by a record the pull request adds;
+/// or when some change answers it and none that still owes it lacks an answer.
+pub(crate) fn diff_demands(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    ctx: &Context<'_>,
+    diff: &crate::gate_diff::Diff,
+    named: Option<Vec<ChangeId>>,
+) -> DiffDemands {
+    let mut demands = DiffDemands::default();
+    let fired = super::define::matching_triggers(&ctx.defs.config.triggers, &diff.paths);
+    let alone = named.is_some();
+    if fired.is_empty() || named.as_ref().is_some_and(Vec::is_empty) {
+        return demands;
+    }
+    let (changes, left_out) = match named {
+        Some(changes) => (changes, Vec::new()),
+        None => candidate_changes_from_diff(repo, gate_ctx, &diff.paths),
+    };
+    // The event ids and the changes this pull request adds.
+    let recorded: BTreeSet<String> = diff
+        .added
+        .iter()
+        .filter(|path| path.starts_with(".canon/ledger/kind=workflow_event/"))
+        .filter_map(|path| record_field(repo, path, "event_id"))
+        .collect();
+    let introduced: BTreeSet<ChangeId> = diff
+        .added
+        .iter()
+        .filter_map(|path| {
+            if let Some(rest) = path.strip_prefix(".canon/changes/") {
+                rest.strip_suffix("/brief.md")
+                    .and_then(|slug| ChangeId::parse(slug).ok())
+            } else if path.starts_with(".canon/ledger/kind=change/") {
+                change_id_from_ledger_path(repo, path)
+            } else {
+                None
+            }
+        })
+        .collect();
+    let is_recorded = |event: &WorkflowEvent| recorded.contains(&event.event_id.to_string());
+    let candidates: Vec<Candidate> = changes
+        .into_iter()
+        .map(|change| {
+            let events = ctx.change_events(&change);
+            // A waiver for one pull request answers nothing this one's files raise unless this one adds it.
+            let waived = valid_waivers(&ctx.defs, &events)
+                .filter(|(id, event)| {
+                    event.waived_once.is_none()
+                        || is_recorded(event)
+                        || !fired.iter().any(|(trigger, _)| trigger.id == *id)
+                })
+                .map(|(id, _)| id.to_string())
+                .collect();
+            // `--change` judges the change it names, finished or not.
+            let finished = !alone
+                && !introduced.contains(&change)
+                && events.iter().any(|e| e.step.is_some())
+                && !events.iter().any(is_recorded)
+                && change_completion_violations(repo, ctx, &change, "", true, &BTreeSet::new())
+                    .is_empty();
+            Candidate {
+                change,
+                events,
+                waived,
+                finished,
+            }
+        })
+        .collect();
+    let not_counted: String = left_out
+        .iter()
+        .map(|(change, subject)| {
+            format!(
+                "; `{}` is not counted because its subject `{subject}` is shipped: open a new change under the subject (`canon changes create`), or reopen it (`canon subjects move {subject} --to verifying --reason <why>`)",
+                change.as_str()
+            )
+        })
+        .collect();
+    for (trigger, hits) in &fired {
+        let required: Vec<&str> = trigger
+            .require_workflows
+            .iter()
+            .map(|w| w.0.as_str())
+            .collect();
+        // Each change with an answer: what answers, and whether this pull request recorded any of it.
+        let mut answers: Vec<(&ChangeId, &str, bool)> = Vec::new();
+        let mut owing: Vec<&ChangeId> = Vec::new();
+        for candidate in &candidates {
+            let waived = candidate.waived.contains(&trigger.id);
+            if !waived {
+                demands
+                    .asked
+                    .entry(candidate.change.clone())
+                    .or_default()
+                    .extend(required.iter().map(|w| (*w).to_string()));
+            }
+            let answer = if waived {
+                let new = valid_waivers(&ctx.defs, &candidate.events)
+                    .any(|(id, event)| id == trigger.id && is_recorded(event));
+                Some(("the waiver", new))
+            } else {
+                steps_answer(ctx, candidate, &required).map(|records| {
+                    let new = records.iter().any(|id| recorded.contains(id));
+                    ("what is done", new)
+                })
+            };
+            match answer {
+                Some((what, new)) => answers.push((&candidate.change, what, new)),
+                None if !candidate.finished => owing.push(&candidate.change),
+                None => {}
+            }
+        }
+        // The waivers for one pull request that an earlier one added.
+        let mut lapsed = String::new();
+        for candidate in &candidates {
+            for (id, event) in valid_waivers(&ctx.defs, &candidate.events) {
+                if id == trigger.id && event.waived_once.is_some() && !is_recorded(event) {
+                    lapsed.push_str(&format!(
+                        "; the waiver of `{id}` on `{}` (event {}) covered only the pull request that added it: record a new one",
+                        candidate.change.as_str(),
+                        event.event_id
+                    ));
+                }
+            }
+        }
+        let shared = diff.unshared.is_none() && answers.iter().any(|(_, _, new)| *new);
+        if shared || (!answers.is_empty() && owing.is_empty()) {
+            for candidate in &candidates {
+                let waiver = valid_waivers(&ctx.defs, &candidate.events)
+                    .filter(|(id, event)| {
+                        *id == trigger.id && (event.waived_once.is_none() || is_recorded(event))
+                    })
+                    .last();
+                if let Some((_, event)) = waiver {
+                    demands.waived.push(WaivedRequirement {
+                        trigger: trigger.id.clone(),
+                        change: candidate.change.clone(),
+                        role: event.workflow_role.clone().unwrap_or_default(),
+                        reason: event.waive_reason.clone(),
+                        asks_reason: !trigger.waive_reasons.is_empty(),
+                        rationale: event.rationale.clone().unwrap_or_default(),
+                    });
+                }
+            }
+            continue;
+        }
+        if owing.is_empty() {
+            let sample: Vec<&str> = hits.iter().take(3).map(String::as_str).collect();
+            let matched = format!(
+                "diff matched workflow trigger `{}` (files: {}) requiring [{}]",
+                trigger.id,
+                sample.join(", "),
+                required.join(", ")
+            );
+            let message = if candidates.is_empty() && left_out.is_empty() {
+                format!("{matched}, but no change was named or found in the diff — pass `--change <slug>` or include the change's workflow events")
+            } else {
+                let finished: Vec<String> = candidates
+                    .iter()
+                    .filter(|c| c.finished)
+                    .map(|c| format!("`{}`", c.change.as_str()))
+                    .collect();
+                let finished = if finished.is_empty() {
+                    String::new()
+                } else {
+                    format!("; finished before it and not asked again: {} — record the steps or a waiver on one of them, or open a new change", finished.join(", "))
+                };
+                format!("{matched}, and no change of this pull request answers it{finished}{lapsed}{not_counted}")
+            };
+            demands.violations.push(
+                canon_gate::Violation::new(
+                    canon_gate::FailureClass::UncoveredCell,
+                    format!("workflow trigger:{}", trigger.id),
+                    message,
+                )
+                .process(),
+            );
+            continue;
+        }
+        // `--change` names one change: its report says what it always said.
+        let why = if alone {
+            lapsed
+        } else if let Some(reason) = diff.unshared {
+            format!(
+                "; {reason}, so each change of this pull request answers trigger `{}` for itself{lapsed}{not_counted}",
+                trigger.id
+            )
+        } else {
+            let older: String = answers
+                .iter()
+                .map(|(change, what, _)| {
+                    let change = change.as_str();
+                    format!("; {what} on `{change}` was recorded before this pull request and covers `{change}` alone")
+                })
+                .collect();
+            format!(
+                "; one change of this pull request with these steps, or a waiver, answers trigger `{}`{older}{lapsed}{not_counted}",
+                trigger.id
+            )
+        };
+        for change in owing {
+            demands
+                .forced
+                .entry(change.clone())
+                .or_default()
+                .extend(required.iter().map(|w| (*w).to_string()));
+            let notes = demands.notes.entry(change.clone()).or_default();
+            for workflow in &required {
+                notes
+                    .entry((*workflow).to_string())
+                    .or_default()
+                    .push_str(&why);
+            }
+        }
+    }
+    for candidate in &candidates {
+        let lacks_a_waiver = fired
+            .iter()
+            .any(|(trigger, _)| !candidate.waived.contains(&trigger.id));
+        if !candidate.finished
+            && lacks_a_waiver
+            && !demands.forced.contains_key(&candidate.change)
+            && started(repo, ctx, candidate)
+        {
+            demands.own.push(candidate.change.clone());
+        }
+    }
+    demands
+}

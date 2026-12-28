@@ -892,7 +892,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         &["workflows done", "workflows verify"],
     ),
     (
-        "workflow/commands.rs",
+        "workflow/commands/check.rs",
+        &["workflows check", "workflows get", "workflows status"],
+    ),
+    (
+        "workflow/commands/violations.rs",
         &["workflows check", "workflows get", "workflows status"],
     ),
     ("workflow/retire.rs", &["workflows retire"]),
@@ -1371,6 +1375,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "search",
         "remote",
         "workflow",
+        "workflow/commands",
         "works",
         "finding",
         "subject",

@@ -1,0 +1,332 @@
+//! The workflow violations one gate run reports, over the open and the shipped changes, and its notes on concurrent
+//! events.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use canon_model::{ChangeId, SubjectStatus, WorkflowEvent, WorkflowEventKind};
+
+use super::completion::{change_completion_violations, WaivedRequirement};
+use super::define::Definitions;
+use super::demands::{change_exists_in_repo, diff_demands, DiffDemands};
+use super::record::{Context, TAGGED_KINDS};
+use super::violations::{definition_and_lock_violations, event_violations};
+use super::waivers::counted;
+use crate::brief_check::FlowChangesIndex;
+
+/// What `gate check` says without failing of the records of writers who did not see each other
+/// ([`super::concurrent`]), for every change that is not closed.
+pub fn concurrent_notes(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<String> {
+    let records = gate_ctx.records();
+    // events that cannot be read are a violation of the gate's own, said there
+    let Ok(events) = super::record::read_events(repo, records) else {
+        return Vec::new();
+    };
+    if !super::concurrent::possible(&events) {
+        return Vec::new();
+    }
+    let Ok(defs) = Definitions::load(repo) else {
+        return Vec::new();
+    };
+    let flows = FlowChangesIndex::lazy();
+    let ctx = Context::new(repo, defs, events, records, &flows);
+    let changes: BTreeSet<&ChangeId> = ctx.events.iter().map(|e| &e.change_id).collect();
+    changes
+        .into_iter()
+        .filter(|change| !gate_ctx.set_aside.is_closed(change))
+        .flat_map(|change| super::concurrent::notes(&ctx, change, &ctx.change_events(change)))
+        .collect()
+}
+
+/// What `canon gate check` enforces for workflows: definition and `.canon/workflows.lock` integrity (whenever
+/// `workflows.root` is configured or any record names a workflow), ledger event integrity (duplicate `seq`,
+/// trigger waiver authorization, unapproved `skip` of non-skippable steps, self-`verify`, cross-role session
+/// collision, missing required evidence, artifact digest/`requiredKeys`), the `roles` and `separate` rules of the
+/// versions each open change has events under ([`super::roles::violations`]), and full step completion for every
+/// active change of a `shipped` subject that follows a workflow.
+pub fn gate_violations(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+) -> Vec<canon_gate::Violation> {
+    gate_violations_with_scope(repo, gate_ctx, None, &[]).0
+}
+
+/// [`gate_violations`] extended with PR-level `--diff` paths and/or the changes the caller names (0.59 F4: `--change
+/// <CHANGE_ID>`; 0.63: the changes linked to a pull request), with the waivers among the answers to the requirements the
+/// diff met.
+pub fn gate_violations_with_scope(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    diff: Option<&crate::gate_diff::Diff>,
+    explicit: &[ChangeId],
+) -> (Vec<canon_gate::Violation>, Vec<WaivedRequirement>) {
+    let class = canon_gate::FailureClass::MalformedEvidence;
+    let records = gate_ctx.records();
+    let events = match super::record::read_events(repo, records) {
+        Ok(events) => events,
+        Err(error) => {
+            return (
+                vec![canon_gate::Violation::new(
+                    class,
+                    "workflow_event",
+                    format!("the workflow events cannot be read: {}", error.message()),
+                )],
+                Vec::new(),
+            )
+        }
+    };
+    let tags = TAGGED_KINDS
+        .into_iter()
+        .filter_map(|kind| records.ledger(kind).ok())
+        .flat_map(|read| &read.records)
+        .filter_map(|raw| raw.0.get("workflow")?.as_str().map(str::to_string));
+    let named: BTreeSet<String> = super::record::named_versions(&events, tags)
+        .into_iter()
+        .collect();
+    let scales: BTreeSet<String> = super::record::judged_scales(&events).into_iter().collect();
+    let config = match super::define::config(repo) {
+        Ok(config) => config,
+        Err(error) => {
+            return (
+                vec![canon_gate::Violation::new(
+                    class,
+                    "workflows",
+                    format!(
+                        "the workflow configuration cannot be read: {}",
+                        error.message()
+                    ),
+                )],
+                Vec::new(),
+            );
+        }
+    };
+    if config.root.is_none() && config.triggers.is_empty() && named.is_empty() && scales.is_empty()
+    {
+        let mut out = Vec::new();
+        for change in explicit {
+            if !change_exists_in_repo(repo, records, change) {
+                out.push(canon_gate::Violation::new(
+                    canon_gate::FailureClass::UncoveredCell,
+                    format!("workflow {}", change.as_str()),
+                    format!(
+                        "change `{}` does not exist in this repository",
+                        change.as_str()
+                    ),
+                ));
+            }
+        }
+        return (out, Vec::new());
+    }
+    let defs = match Definitions::load(repo) {
+        Ok(defs) => defs,
+        Err(error) => {
+            return (
+                vec![canon_gate::Violation::new(
+                    class,
+                    "workflows",
+                    format!(
+                        "the workflow definitions cannot be read: {}",
+                        error.message()
+                    ),
+                )],
+                Vec::new(),
+            );
+        }
+    };
+    let mut out = definition_and_lock_violations(&defs, &named, &scales, "");
+    let mut waived = Vec::new();
+    if defs.configured {
+        let flows = FlowChangesIndex::lazy();
+        let wf_ctx = Context::new(repo, defs, events, records, &flows);
+        // Collect per-change requirements: (require_unconditional, forced_all_workflows). What the diff forces is known
+        // before the events are judged, since a retired version it asks for is read again.
+        let mut scoped: BTreeMap<ChangeId, (bool, BTreeSet<String>)> = BTreeMap::new();
+        let mut scope_violations: Vec<canon_gate::Violation> = Vec::new();
+        let mut explicit_valid = Vec::new();
+        for change in explicit {
+            if !change_exists_in_repo(repo, records, change) {
+                scope_violations.push(canon_gate::Violation::new(
+                    canon_gate::FailureClass::UncoveredCell,
+                    format!("workflow {}", change.as_str()),
+                    format!(
+                        "change `{}` does not exist in this repository",
+                        change.as_str()
+                    ),
+                ));
+            } else if gate_ctx.set_aside.is_closed(change) {
+                scope_violations.push(canon_gate::Violation::new(
+                    class,
+                    format!("workflow {}", change.as_str()),
+                    format!(
+                        "change `{}` is closed (`set_aside`) and cannot satisfy a scoped gate check",
+                        change.as_str()
+                    ),
+                ));
+            } else {
+                explicit_valid.push(change.clone());
+                scoped
+                    .entry(change.clone())
+                    .or_insert_with(|| (true, BTreeSet::new()))
+                    .0 = true;
+            }
+        }
+        let mut demands = diff.map_or_else(DiffDemands::default, |diff| {
+            let named = (!explicit.is_empty()).then_some(explicit_valid);
+            diff_demands(repo, gate_ctx, &wf_ctx, diff, named)
+        });
+        waived = std::mem::take(&mut demands.waived);
+        scope_violations.append(&mut demands.violations);
+        for (change, forced_all) in demands.forced {
+            let entry = scoped
+                .entry(change)
+                .or_insert_with(|| (true, BTreeSet::new()));
+            entry.0 = true;
+            entry.1.extend(forced_all);
+        }
+        for change in demands.own {
+            scoped
+                .entry(change)
+                .or_insert_with(|| (true, BTreeSet::new()))
+                .0 = true;
+        }
+        for change in shipped_judged(repo, gate_ctx, &flows) {
+            scoped
+                .entry(change)
+                .or_insert_with(|| (false, BTreeSet::new()));
+        }
+        let released = released_versions(&wf_ctx, &demands.asked);
+        out.extend(event_violations(
+            repo,
+            &wf_ctx.defs,
+            &wf_ctx.events,
+            "",
+            &released,
+        ));
+        out.extend(super::roles::violations(
+            &wf_ctx,
+            |change| !gate_ctx.set_aside.is_closed(change),
+            "",
+            &released,
+        ));
+        out.append(&mut scope_violations);
+        for (change, (require_unconditional, forced_all)) in scoped {
+            let mut found = change_completion_violations(
+                repo,
+                &wf_ctx,
+                &change,
+                "",
+                require_unconditional,
+                &forced_all,
+            );
+            for (workflow, note) in demands.notes.get(&change).into_iter().flatten() {
+                let steps = format!("workflow {}:{workflow}:", change.as_str());
+                for violation in found.iter_mut().filter(|v| v.subject.starts_with(&steps)) {
+                    violation.detail.push_str(note);
+                }
+            }
+            out.extend(found);
+        }
+    } else {
+        out.extend(event_violations(repo, &defs, &events, "", &BTreeMap::new()));
+    }
+    (out, waived)
+}
+
+/// The versions `change` released, `events` being its events: retired, and no scale level, trigger or brief asks for them. A
+/// level or a brief that cannot be read releases nothing: the records are judged again, and completion says why.
+pub fn released_of(
+    ctx: &Context<'_>,
+    change: &ChangeId,
+    events: &[WorkflowEvent],
+) -> BTreeSet<String> {
+    let retired = super::progress::retirements(events);
+    if retired.is_empty() {
+        return BTreeSet::new();
+    }
+    let Ok(asked) = ctx.asked_for(change) else {
+        return BTreeSet::new();
+    };
+    retired
+        .into_keys()
+        .filter(|old| !asked.asks(old))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The versions each change released ([`released_of`]): the gate judges no record of them again. A version the diff's
+/// `forced` triggers ask for is not released.
+pub(crate) fn released_versions(
+    ctx: &Context<'_>,
+    forced: &BTreeMap<ChangeId, BTreeSet<String>>,
+) -> BTreeMap<String, BTreeSet<String>> {
+    let retiring: BTreeSet<&ChangeId> = ctx
+        .events
+        .iter()
+        .filter(|event| event.event == WorkflowEventKind::Retire)
+        .map(|event| &event.change_id)
+        .collect();
+    retiring
+        .into_iter()
+        .map(|change| {
+            let mut released = released_of(ctx, change, &ctx.change_events(change));
+            if let Some(asked) = forced.get(change) {
+                released.retain(|old| !asked.contains(old));
+            }
+            (change.as_str().to_string(), released)
+        })
+        .collect()
+}
+
+/// The changes every `canon gate check` judges: those that govern a shipped subject, closed ones left out.
+fn shipped_judged(
+    repo: &Path,
+    gate_ctx: &canon_gate::GateContext,
+    flows: &FlowChangesIndex,
+) -> BTreeSet<ChangeId> {
+    let mut judged = BTreeSet::new();
+    for subject in canon_gate::spec_coverage::latest_subjects(gate_ctx) {
+        if subject.status != SubjectStatus::Shipped {
+            continue;
+        }
+        let changes = canon_gate::spec_coverage::subject_change_ids(gate_ctx, subject);
+        let governing = crate::brief::governing(repo, gate_ctx, flows, subject, &changes);
+        judged.extend(
+            governing
+                .judged()
+                .into_iter()
+                .filter(|change| !gate_ctx.set_aside.is_closed(change)),
+        );
+    }
+    judged
+}
+
+/// The changes a plain `canon gate check` did not judge and `--change` would fail: not closed, not governing a shipped
+/// subject, with a workflow event of their own that is not withdrawn and an unsettled step (#380). Empty when the
+/// workflows cannot be read: the check has already failed on that.
+pub fn unjudged_unsettled(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<ChangeId> {
+    let records = gate_ctx.records();
+    let (Ok(events), Ok(defs)) = (
+        super::record::read_events(repo, records),
+        Definitions::load(repo),
+    ) else {
+        return Vec::new();
+    };
+    if !defs.configured {
+        return Vec::new();
+    }
+    let with_events: BTreeSet<ChangeId> = counted(&events).map(|e| e.change_id.clone()).collect();
+    if with_events.is_empty() {
+        return Vec::new();
+    }
+    let flows = FlowChangesIndex::lazy();
+    let judged = shipped_judged(repo, gate_ctx, &flows);
+    let wf_ctx = Context::new(repo, defs, events, records, &flows);
+    with_events
+        .into_iter()
+        .filter(|change| !judged.contains(change) && !gate_ctx.set_aside.is_closed(change))
+        .filter(|change| {
+            !change_completion_violations(repo, &wf_ctx, change, "", true, &BTreeSet::new())
+                .is_empty()
+        })
+        .collect()
+}
