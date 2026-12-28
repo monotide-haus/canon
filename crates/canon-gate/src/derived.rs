@@ -609,7 +609,7 @@ impl GateContext {
         &self.staleness().violations
     }
 
-    fn staleness(&self) -> &crate::staleness::Staleness {
+    pub(crate) fn staleness(&self) -> &crate::staleness::Staleness {
         self.derived
             .staleness
             .get_or_init(|| crate::staleness::compute(self))

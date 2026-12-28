@@ -40,6 +40,7 @@ pub mod records;
 pub mod schema_export;
 pub mod secret_scan;
 pub mod server;
+pub mod short;
 pub mod timestamp;
 pub mod trust;
 pub mod work_event;

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::code_scopes" tests="1" failures="0" errors="0"><testcase name="gate_code_scopes_08_no_key_no_scope_and_no_recorded_tree_are_judged_as_in_0_37" classname="canon-cli::code_scopes" /></testsuite></testsuites>

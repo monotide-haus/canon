@@ -512,7 +512,7 @@ const WORKFLOW_LOCK_CONFLICT_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "WORKFLOW_CHANGED", meaning: "a workflow or scale version file, or a schema file a version names in `evidence.schema`, has bytes other than the digest `.canon/workflows.lock` holds for them: a published version was edited in place", fix: "Restore the file from git (`git checkout -- <file>`) and put the change in a new version file (a new rule in a new schema file it names), then run `canon workflows lock`." },
 ];
 const WORKFLOW_NOT_FOUND_REASONS: &[ReasonInfo] = &[
-    ReasonInfo { reason: "WORKFLOW_TRIGGER_UNKNOWN", meaning: "`--trigger` names no trigger id declared in canon.yaml `workflows.triggers`", fix: "Pass one of the trigger ids listed in canon.yaml `workflows.triggers`." },
+    ReasonInfo { reason: "WORKFLOW_TRIGGER_UNKNOWN", meaning: "`--trigger` names no trigger id declared in canon.yaml `workflows.triggers` (`workflows unwaive` also takes one a waiver of the change names)", fix: "Pass one of the trigger ids listed in canon.yaml `workflows.triggers`." },
     ReasonInfo { reason: "WORKFLOW_UNKNOWN", meaning: "`--workflow` names no workflow version under `workflows.root` (or none is configured), or the version does not pass `canon workflows check`", fix: "Pass one of the `<id>@<version>` values the hint lists, or fix the definition in a new version (`canon workflows check`)." },
 ];
 const WORKFLOW_STEP_NOT_FOUND_REASONS: &[ReasonInfo] = &[ReasonInfo {

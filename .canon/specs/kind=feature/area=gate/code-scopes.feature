@@ -22,7 +22,7 @@ Feature: gate code-scopes
     Given the same subject and chore, with the policy edited after its approval, and another repository whose policy was never approved
     When the chore changes one file under `app/` and the subject is moved to shipped, and `canon gate check` runs
     Then the edited policy fails the move closed with `POLICY_APPROVAL_STALE`
-    And `canon gate check` asks for all three scenarios and names no changed path
+    And `canon gate check` asks for all three scenarios, and its violation names no changed path
     And the policy nobody approved asks for all three scenarios too
 
   # canon: {"schema":1,"at":"2026-11-06T05:02:03Z","actor":{"agent_id":"impl-code-scopes","session_id":"s-0-38-code-scopes"}}
@@ -90,7 +90,7 @@ Feature: gate code-scopes
   Scenario: No key, an area without a scope and evidence with no recorded tree are judged as in 0.37
     Given a policy without `code_scopes`, a policy that gives only `app` a scope, and a scenario whose evidence recorded no code tree
     When the approved chore changes a file outside every scope
-    Then with no key all three scenarios are asked for, no changed path is named and status carries no `scopeExempt`
+    Then with no key all three scenarios are asked for, the refusal names no changed path and status carries no `scopeExempt`
     And the area without a scope is asked for while the scoped area is let go
     And the scenario with no recorded tree is asked for although its scope is untouched
 

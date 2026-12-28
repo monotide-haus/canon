@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::staleness_scope" tests="1" failures="0" errors="0"><testcase name="gate_staleness_scope_16_warn_marks_its_groups_and_off_lists_none" classname="canon-cli::staleness_scope" /></testsuite></testsuites>

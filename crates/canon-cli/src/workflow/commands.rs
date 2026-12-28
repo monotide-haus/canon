@@ -27,6 +27,10 @@ use super::define::{Definitions, LockState, Problem, Step, LOCK_FILE};
 use super::progress::{Settling, StepProgress, StepStatus, WorkflowProgress};
 use super::record::{Context, Tag, Workflows, TAGGED_KINDS};
 use super::roles::{RoleRule, SeparateGroup};
+use super::waivers::{
+    counted, reason_words, released_by_waiver, valid_waived_triggers, valid_waivers,
+    waived_trigger, waiver_views, withdrawn_waivers, WaiverView,
+};
 use crate::advisory::Tolerance;
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::{CliError, CliErrorExt as _};
@@ -458,6 +462,9 @@ pub struct WorkflowStatusReport {
     /// The retired versions, beside the old events and tags that still name them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub retired: Vec<RetirementView>,
+    /// The change's waivers, those withdrawn included, in `seq` order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waivers: Vec<WaiverView>,
     /// What writers who did not see each other recorded, where it matters: records of one `seq` of which one replaces the
     /// other or may rest on it, and verifications of a `done` that does not count, each with the call that settles it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -466,8 +473,9 @@ pub struct WorkflowStatusReport {
 
 impl crate::reports::Report for WorkflowStatusReport {
     /// 1.1 (0.62): the optional `retired`. 1.2 (0.63.1): the optional `concurrent`. 1.3 (0.69): how a session was
-    /// known (`session_origin` on an event's actor, `sessionOrigin` on the judgement and a retirement).
-    const SCHEMA_VERSION: &'static str = "1.3";
+    /// known (`session_origin` on an event's actor, `sessionOrigin` on the judgement and a retirement). 1.4 (0.70): the
+    /// optional `waivers`.
+    const SCHEMA_VERSION: &'static str = "1.4";
 }
 
 /// The tagged records of `change`: its findings and change reviews, the evidence of its tasks, and the evidence and
@@ -628,6 +636,7 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
         change: change.as_str().to_string(),
         judgement,
         workflows,
+        waivers: waiver_views(&events),
         events,
         tags,
         retired,
@@ -688,6 +697,7 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
             );
         }
     }
+    super::waivers::say(&ctx.defs, &report.waivers);
     for tag in &report.tags {
         println!(
             "  tag: {} {} — {} {}",
@@ -808,86 +818,6 @@ pub fn brief_touched_paths(
         .collect();
     touched.extend(released.iter().cloned());
     Ok((touched, released))
-}
-
-/// The trigger `event` waives, for good (`waived_trigger`) or for one pull request (`waived_once`).
-fn waived_trigger(event: &WorkflowEvent) -> Option<&str> {
-    event
-        .waived_trigger
-        .as_deref()
-        .or(event.waived_once.as_deref())
-}
-
-/// The `workflow_event` records among `events` that validly waive a trigger (0.59 F1), with the trigger's id.
-fn valid_waivers<'a>(
-    defs: &'a Definitions,
-    events: &'a [WorkflowEvent],
-) -> impl Iterator<Item = (&'a str, &'a WorkflowEvent)> {
-    events.iter().filter_map(|event| {
-        let trigger_id = waived_trigger(event)?;
-        if event.event != WorkflowEventKind::Skip
-            || event.workflow.is_some()
-            || event.step.is_some()
-            || (event.waived_trigger.is_some() && event.waived_once.is_some())
-        {
-            return None;
-        }
-        let trigger = defs.config.triggers.iter().find(|t| t.id == trigger_id)?;
-        let role_ok = event
-            .workflow_role
-            .as_deref()
-            .is_some_and(|r| trigger.waive_roles.iter().any(|allowed| allowed == r));
-        let rationale_ok = event
-            .rationale
-            .as_deref()
-            .map(str::trim)
-            .is_some_and(|r| !r.is_empty());
-        (role_ok && rationale_ok).then_some((trigger.id.as_str(), event))
-    })
-}
-
-/// The trigger ids validly waived for good, not for one pull request.
-pub fn valid_waived_for_good(defs: &Definitions, events: &[WorkflowEvent]) -> BTreeSet<String> {
-    valid_waivers(defs, events)
-        .filter(|(_, event)| event.waived_once.is_none())
-        .map(|(trigger, _)| trigger.to_string())
-        .collect()
-}
-
-/// Trigger ids validly waived by committed `workflow_event` records in `events` (0.59 F1), those for one pull request
-/// included: outside a pull request check they waive like any other.
-pub fn valid_waived_triggers(defs: &Definitions, events: &[WorkflowEvent]) -> BTreeSet<String> {
-    valid_waivers(defs, events)
-        .map(|(trigger, _)| trigger.to_string())
-        .collect()
-}
-
-/// The workflows a waiver released from a change (0.62.3), each with the waived trigger that asked for it: a waived
-/// trigger names them, and no scale level, brief `workflow:` (`brief`) or unwaived trigger (`forced`) asks for them. A
-/// release discards no record.
-fn released_by_waiver<'a>(
-    defs: &'a Definitions,
-    waived: &BTreeSet<String>,
-    level: Option<&ScaleLevel>,
-    brief: Option<&str>,
-    forced: &BTreeSet<String>,
-) -> BTreeMap<&'a str, &'a str> {
-    defs.config
-        .triggers
-        .iter()
-        .filter(|trigger| waived.contains(&trigger.id))
-        .flat_map(|trigger| {
-            trigger
-                .require_workflows
-                .iter()
-                .map(|wf| (wf.0.as_str(), trigger.id.as_str()))
-        })
-        .filter(|(wf, _)| {
-            !forced.contains(*wf)
-                && brief != Some(*wf)
-                && !level.is_some_and(|level| level.always.iter().any(|always| always.0 == *wf))
-        })
-        .collect()
 }
 
 /// The workflows `change` follows, in the order they are reported: the ones its scale level always runs, the `forced`
@@ -1192,8 +1122,12 @@ fn event_violations(
             .as_ref()
             .and_then(|s| s.def.as_ref())
             .and_then(|scale| super::progress::judged_level(&change_events, scale));
+        let withdrawn = withdrawn_waivers(&change_events);
         for event in &change_events {
-            record_violations(defs, change, event, prefix, &mut out);
+            // a withdrawn waiver waives nothing, so nothing is wrong with what it waives
+            if !withdrawn.contains(&event.event_id) || waived_trigger(event).is_none() {
+                record_violations(defs, change, event, prefix, &mut out);
+            }
         }
         let released = released.get(change);
         let workflows: BTreeSet<&str> = change_events
@@ -1560,8 +1494,10 @@ fn change_completion_violations(
             }
         }
     }
-    let has_activity =
-        !events.is_empty() || !tags.is_empty() || brief_wf.is_some() || !forced_all.is_empty();
+    let has_activity = counted(&events).next().is_some()
+        || !tags.is_empty()
+        || brief_wf.is_some()
+        || !forced_all.is_empty();
     if !require_unconditional && !has_activity {
         return out;
     }
@@ -1889,7 +1825,25 @@ pub struct WaivedRequirement {
     pub trigger: String,
     pub change: ChangeId,
     pub role: String,
+    /// The `waive_reasons` entry the waiver stands on, when it names one.
+    pub reason: Option<String>,
+    /// The trigger declares `waive_reasons`.
+    pub asks_reason: bool,
     pub rationale: String,
+}
+
+impl WaivedRequirement {
+    /// What `canon gate check --diff` says of it.
+    pub fn line(&self) -> String {
+        format!(
+            "  {}: waived on `{}` by {}{} — {}\n",
+            self.trigger,
+            self.change.as_str(),
+            self.role,
+            reason_words(self.reason.as_deref(), self.asks_reason),
+            self.rationale
+        )
+    }
 }
 
 /// One change of a pull request as its triggers judge it.
@@ -1953,9 +1907,13 @@ fn steps_answer(
 }
 
 /// Whether `candidate` started a workflow or claims a required file: a recorded step or scale judgement, a workflow its
-/// brief or records name, or a path its brief lists that fires a trigger it has not waived. A waiver is not a start.
+/// brief or records name, or a path its brief lists that fires a trigger it has not waived. A waiver is not a start, nor
+/// is its withdrawal.
 fn started(repo: &Path, ctx: &Context<'_>, candidate: &Candidate) -> bool {
-    if candidate.events.iter().any(|e| waived_trigger(e).is_none())
+    if candidate
+        .events
+        .iter()
+        .any(|e| waived_trigger(e).is_none() && e.withdraws.is_empty())
         || brief_workflow_tag(repo, &candidate.change).is_some()
         || !change_tags(ctx, &candidate.change).is_empty()
     {
@@ -2111,6 +2069,8 @@ fn diff_demands(
                         trigger: trigger.id.clone(),
                         change: candidate.change.clone(),
                         role: event.workflow_role.clone().unwrap_or_default(),
+                        reason: event.waive_reason.clone(),
+                        asks_reason: !trigger.waive_reasons.is_empty(),
                         rationale: event.rationale.clone().unwrap_or_default(),
                     });
                 }
@@ -2464,8 +2424,8 @@ fn shipped_judged(
 }
 
 /// The changes a plain `canon gate check` did not judge and `--change` would fail: not closed, not governing a shipped
-/// subject, with a workflow event of their own and an unsettled step (#380). Empty when the workflows cannot be read: the
-/// check has already failed on that.
+/// subject, with a workflow event of their own that is not withdrawn and an unsettled step (#380). Empty when the
+/// workflows cannot be read: the check has already failed on that.
 pub fn unjudged_unsettled(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<ChangeId> {
     let records = gate_ctx.records();
     let (Ok(events), Ok(defs)) = (
@@ -2477,7 +2437,7 @@ pub fn unjudged_unsettled(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Ve
     if !defs.configured {
         return Vec::new();
     }
-    let with_events: BTreeSet<ChangeId> = events.iter().map(|e| e.change_id.clone()).collect();
+    let with_events: BTreeSet<ChangeId> = counted(&events).map(|e| e.change_id.clone()).collect();
     if with_events.is_empty() {
         return Vec::new();
     }

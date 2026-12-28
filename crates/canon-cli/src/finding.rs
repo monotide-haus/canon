@@ -1058,6 +1058,7 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
                 promote,
                 args.json,
             );
+            crate::record_scope::wrote(&ledger_root, RecordKind::Finding);
             tolerance.say("canon findings create");
             crate::say!(
                 args.json,
@@ -1741,6 +1742,7 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
                 promote,
                 args.json,
             );
+            crate::record_scope::wrote(&ledger_root, RecordKind::Finding);
             tolerance.say("canon findings close");
             crate::say!(
                 args.json,

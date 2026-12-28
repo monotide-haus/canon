@@ -157,3 +157,57 @@ Feature: report generation
     When canon dashboard starts
     Then the dashboard is up, GET /api/status says the snapshot is unavailable and the reason names the progress path
     And GET /api/briefs answers with the briefs
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:happy
+  @flow:canon-0-70-short-ids.F3
+  @report.generation.18
+  Scenario: The Inputs table of a report shows the three digests in eight digits
+    Given a corpus, a policy and a ledger to report on
+    When canon report build writes the report
+    Then each of the three values of the Inputs table is eight digits, and an absent input keeps its dash
+    And two of them that share their first eight digits are shown longer, until they differ
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:failure
+  @flow:canon-0-70-short-ids.F3
+  @report.generation.19
+  Scenario: A report file holding twelve digits is drift until it is built again
+    Given a report file written with digests of twelve digits
+    When canon report check runs
+    Then it says drift and exits 1
+    And after the report is built again the check passes
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:happy
+  @flow:canon-0-70-short-ids.F3
+  @report.generation.20
+  Scenario: The Review rounds table of a report shows a commit in eight digits
+    Given a review round whose findings recorded a 40-digit commit
+    When canon report build writes the report
+    Then the Review rounds table shows that commit in eight digits
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:failure
+  @flow:canon-0-70-short-ids.F3
+  @report.generation.21
+  Scenario: A report row with no commit keeps its dash, and two commits that begin alike are shown longer
+    Given a round that recorded no commit and two rounds whose commits share their first eight digits
+    When the report is written
+    Then the cell with no commit keeps its dash
+    And the two commits are shown longer, until they differ
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:edge
+  @flow:canon-0-70-short-ids.F3
+  @report.generation.22
+  Scenario: The snapshot keeps its digest and its commits as long as before
+    Given a corpus in a git checkout with a finding that recorded a commit
+    When canon report snapshot writes a snapshot
+    Then source_digest in the manifest has twelve digits
+    And the commit in the exported review rounds has all forty

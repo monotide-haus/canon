@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::code_scopes" tests="1" failures="0" errors="0"><testcase name="gate_staleness_scope_21_evidence_over_uncommitted_code_has_unknown_paths" classname="canon-cli::code_scopes" /></testsuite></testsuites>

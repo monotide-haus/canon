@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::init" tests="1" failures="0" errors="0"><testcase name="authoring_init_107_what_an_old_checkout_left_stops_no_command_once_the_records_are_on_a_server" classname="canon-cli::init" /></testsuite></testsuites>

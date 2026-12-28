@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/monotide-haus/canon/docs/design/schemas/server.schema.json",
+  "title": "Tables of the server design",
+  "type": "object",
+  "required": [
+    "$schema",
+    "schemaVersion",
+    "replacements",
+    "priorArt",
+    "verdicts",
+    "commitAnswers",
+    "callers"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "replacements": {
+      "title": "Before and now",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "before",
+          "now",
+          "why"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "before": {
+            "title": "before (0.51 to 0.62)",
+            "type": "string"
+          },
+          "now": {
+            "title": "now",
+            "type": "string"
+          },
+          "why": {
+            "title": "why",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "priorArt": {
+      "title": "What was taken and left out",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "system",
+          "taken",
+          "leftOut"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "system": {
+            "title": "system",
+            "type": "string"
+          },
+          "taken": {
+            "title": "taken",
+            "type": "string"
+          },
+          "leftOut": {
+            "title": "left out, and why",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "verdicts": {
+      "title": "Gate verdicts",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "verdict",
+          "when"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "verdict": {
+            "title": "verdict",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "commitAnswers": {
+      "title": "What a commit gets as an answer",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "commit",
+          "answer"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "commit": {
+            "title": "the commit",
+            "type": "string"
+          },
+          "answer": {
+            "title": "answer",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "callers": {
+      "title": "Callers and their proof",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "caller",
+          "proof",
+          "may"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "caller": {
+            "title": "caller",
+            "type": "string"
+          },
+          "proof": {
+            "title": "proof",
+            "type": "string"
+          },
+          "may": {
+            "title": "may",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ use std::cell::OnceCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use canon_model::files::canon_yaml::WorkflowTrigger;
 use canon_model::files::workflow::ScaleLevel;
 use canon_model::{
     ChangeId, ChangeState, ProjectId, RawRecord, RecordKind, Review, ScenarioId, WorkflowEvent,
@@ -179,10 +180,21 @@ impl AskedFor {
 
 /// `WORKFLOW_RETIRED`: a record for a version the change retired. With a `trigger` that requires the version, the
 /// message says how to go on where `gate check --diff` asks for it: a record counts only the paths of the brief.
-fn retired(change: &ChangeId, workflow: &str, newer: &str, trigger: Option<&str>) -> CliError {
+fn retired(
+    change: &ChangeId,
+    workflow: &str,
+    newer: &str,
+    trigger: Option<&WorkflowTrigger>,
+) -> CliError {
     let change_id = change.as_str();
     let ways = trigger.map_or_else(String::new, |trigger| {
-        format!("; where `gate check --diff` asks for it because of a changed file, add the file to the brief's `touches`{} and record again, or waive the trigger (`canon workflows waive {change_id} --trigger {trigger} --workflow-role <role> --rationale <why>`)", crate::served::in_brief(change_id))
+        let reason = if trigger.waive_reasons.is_empty() {
+            ""
+        } else {
+            " --waive-reason <id>"
+        };
+        let trigger = &trigger.id;
+        format!("; where `gate check --diff` asks for it because of a changed file, add the file to the brief's `touches`{} and record again, or waive the trigger (`canon workflows waive {change_id} --trigger {trigger} --workflow-role <role>{reason} --rationale <why>`)", crate::served::in_brief(change_id))
     });
     super::define::refusal(
         "WORKFLOW_RETIRE_CONFLICT",
@@ -493,7 +505,7 @@ impl<'a> Context<'a> {
             let (touched, _) = super::commands::brief_touched_paths(&self.repo, self, change)?;
             if !touched.is_empty() {
                 let waived =
-                    super::commands::valid_waived_triggers(&self.defs, &self.change_events(change));
+                    super::waivers::valid_waived_triggers(&self.defs, &self.change_events(change));
                 for (trigger, _) in
                     super::define::matching_triggers(&self.defs.config.triggers, &touched)
                 {
@@ -544,7 +556,7 @@ impl<'a> Context<'a> {
             change,
             workflow,
             retirement.successor.as_deref().unwrap_or_default(),
-            trigger.map(|trigger| trigger.id.as_str()),
+            trigger,
         ))
     }
 }

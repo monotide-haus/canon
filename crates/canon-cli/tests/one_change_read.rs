@@ -9,6 +9,7 @@ mod records;
 use std::path::Path;
 use std::process::Command;
 
+use canon_cli::work_count;
 use canon_gate::derived::records_stamped;
 use canon_model::evidence::RawRecord;
 use canon_model::{
@@ -652,16 +653,13 @@ fn git_calls(repo: &Path, args: &[&str]) -> (Vec<u8>, Vec<String>) {
     (out.stdout, calls)
 }
 
-/// A warm read asks git for where the repository stands, its settings, its status and `HEAD`'s commit, and builds no tree.
+/// Commits the records of `r` and ages every file: a code file written a moment ago is not vouched for yet.
 #[cfg(unix)]
-fn builds_no_tree_once_warm(args: &[&str]) {
-    let dir = repo();
-    let r = dir.path();
+fn commit_and_age(r: &Path) {
     for args in [&["add", "-A"][..], &["commit", "-q", "-m", "records"]] {
         let done = Command::new("git").args(args).current_dir(r).status();
         assert!(done.expect("spawn git").success(), "git {args:?}");
     }
-    // a code file written a moment ago is not vouched for yet
     let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
     for file in records::files_below(r) {
         if !file.starts_with(r.join(".git")) {
@@ -673,6 +671,14 @@ fn builds_no_tree_once_warm(args: &[&str]) {
                 .unwrap();
         }
     }
+}
+
+/// A warm read asks git for where the repository stands, its settings, its status and `HEAD`'s commit, and builds no tree.
+#[cfg(unix)]
+fn builds_no_tree_once_warm(args: &[&str]) {
+    let dir = repo();
+    let r = dir.path();
+    commit_and_age(r);
     let first = canon(r, args);
 
     let (printed, calls) = git_calls(r, args);
@@ -681,11 +687,11 @@ fn builds_no_tree_once_warm(args: &[&str]) {
     assert_eq!(calls, ["rev-parse", "config", "status", "rev-parse"]);
 }
 
-/// The check of a pull request builds the working tree's code once, for what it judges: finding which parts of the
-/// linked changes do not read asks nothing of the code.
+/// The check of a pull request takes the code tree the call before it kept, and finding which parts of the linked
+/// changes do not read asks nothing of the code.
 #[cfg(unix)]
 #[test]
-fn a_check_of_a_pull_request_builds_the_code_tree_once() {
+fn a_warm_check_of_a_pull_request_builds_no_tree() {
     let dir = repo();
     let r = dir.path();
     canon(
@@ -698,9 +704,15 @@ fn a_check_of_a_pull_request_builds_the_code_tree_once() {
             "https://github.com/acme/shop/pull/7",
         ],
     );
+    commit_and_age(r);
+    // a read of the change keeps the code trees
+    canon(r, &["changes", "get", SAVE]);
     let (_, calls) = git_calls(r, &["gate", "check", "--pull-request", "7"]);
-    let built = calls.iter().filter(|call| *call == "write-tree").count();
-    assert_eq!(built, 1, "{calls:?}");
+    let built = ["add", "read-tree", "write-tree"];
+    assert!(
+        !calls.iter().any(|call| built.contains(&call.as_str())),
+        "{calls:?}"
+    );
 }
 
 /// What this process has read of the files that lie in `.canon` itself: records lie in folders under it.
@@ -781,6 +793,64 @@ fn a_check_of_a_pull_request_opens_another_changes_record_once() {
     ];
     let _exit = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
     assert_eq!(reads_under(&others).files - before, held);
+}
+
+/// The check of a pull request loads the ledger once: what of the linked change does not read is asked of that load.
+#[test]
+fn a_check_of_a_pull_request_opens_the_linked_changes_record_once() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "changes",
+            "link",
+            SAVE,
+            "--url",
+            "https://github.com/acme/shop/pull/7",
+        ],
+    );
+    settle(r);
+    let own = r.join(format!(".canon/ledger/kind=finding/change={SAVE}"));
+    let held = records::files_below(&own).len();
+    let before = reads_under(&own).files;
+    here(r, &["gate", "check", "--pull-request", "7"]);
+    assert_eq!(reads_under(&own).files - before, held);
+}
+
+/// A file only a judgement reads that cannot be listed stops the check as it did before the one load: after a diff that
+/// does not read, and never as a change that does not.
+#[cfg(unix)]
+#[test]
+fn a_damaged_event_file_stops_the_check_of_a_pull_request_after_its_diff() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "changes",
+            "link",
+            SAVE,
+            "--url",
+            "https://github.com/acme/shop/pull/7",
+        ],
+    );
+    let events = r.join(".canon/ledger/kind=work_event");
+    std::fs::create_dir_all(&events).unwrap();
+    std::os::unix::fs::symlink("/nonexistent", events.join("bad.json")).unwrap();
+    let asked = |more: &[&str]| {
+        let out = hermetic::canon()
+            .args(["gate", "check", "--pull-request", "7", "--json"])
+            .args(more)
+            .current_dir(r)
+            .output()
+            .expect("spawn canon binary");
+        let body: Value = serde_json::from_slice(&out.stdout).unwrap();
+        (out.status.code(), body["error"]["code"].clone())
+    };
+    assert_eq!(asked(&[]), (Some(2), Value::from("REPO_INVALID")));
+    let diff = ["--diff", "no-such-rev..HEAD"];
+    assert_eq!(asked(&diff), (Some(2), Value::from("GATE_DIFF_INVALID")));
 }
 
 #[cfg(unix)]
@@ -2015,4 +2085,84 @@ fn a_name_no_review_goes_by_makes_a_write_read_every_review() {
         ],
     );
     assert!(reads_under(&r.join(".canon/ledger/kind=review/area=levy")).files > 0);
+}
+
+#[test]
+fn a_write_parses_the_record_index_once_and_lists_a_kind_again_only_after_writing_it() {
+    let dir = with_scenarios();
+    let r = dir.path();
+    no_briefs(r);
+    let add = |proof: &'static str| {
+        [
+            "evidence",
+            "add",
+            "--scenario",
+            "world.cart.01",
+            "--project",
+            "root",
+            "--class",
+            "test-run",
+            "--ref",
+            proof,
+            "--actor",
+            "dev-1",
+            "--role",
+            "implementer",
+            "--promote",
+        ]
+    };
+    let review = [
+        "reviews",
+        "scenario",
+        "world.cart.01",
+        "--project",
+        "root",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+        "--role",
+        "reviewer",
+        "--original-spec-ref",
+        "cart.feature",
+    ];
+    let finding = [
+        "findings",
+        "create",
+        "--change",
+        SAVE,
+        "--round",
+        "1",
+        "--seq",
+        "2",
+        "--severity",
+        "note",
+        "--summary",
+        "another note",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev",
+        "--promote",
+    ];
+    // an earlier write indexed the records
+    canon(r, &add("first run"));
+    settle(r);
+    for (args, written) in [
+        (&add("second run")[..], "evidence"),
+        (&review, "review"),
+        (&finding, "finding"),
+    ] {
+        let before = work_count::on_this_thread();
+        here(r, args);
+        let done = work_count::on_this_thread().since(&before);
+        assert_eq!(done.index_parses, 1, "{args:?}: {done:?}");
+        assert!(!done.listings.is_empty(), "{args:?}: {done:?}");
+        for (kind, count) in &done.listings {
+            // once before the write, and once more for the steps after it where the write changed what is there
+            let after_write = usize::from(kind.split(['/', ' ']).nth(1) == Some(written));
+            assert!(*count <= 1 + after_write, "{args:?}: {done:?}");
+        }
+        settle(r);
+    }
 }

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="workflow_trigger_12_the_verdict_does_not_read_the_reason" classname="canon-cli::workflows" /></testsuite></testsuites>

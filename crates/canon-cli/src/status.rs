@@ -121,6 +121,7 @@ use canon_gate::review_round_cap::{plan_review_ids, stage_of};
 use canon_gate::spec_coverage::{
     case_gaps, latest_scenarios, latest_subjects, subject_change_ids, subject_scenarios,
 };
+use canon_gate::staleness::StaleCell;
 use canon_gate::{
     latest_verdicts, CellKey, GateContext, GateCtx, LedgerEntry, PolicyDiagnostic,
     PolicyResolution, RequireReview, SpecCoverage,
@@ -141,6 +142,7 @@ use crate::inventory::{load_spec_roots, scan_feature_corpus};
 use crate::json_out::{Report, Warning};
 use crate::next::Scope;
 use crate::role::Role;
+use crate::stale_list::StaleEvidence;
 
 /// `canon status --json`'s shape version. Bumped when a field changes
 /// meaning or is removed; an added field does not bump it. `2` (0.16):
@@ -257,9 +259,9 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
-    /// 1.2 (0.62): the optional `danglingReferences.settled` and `advisoryMode`;
-    /// 1.1 (0.51): the optional `storage`.
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// 1.3 (0.70): the optional `subjects[].staleEvidence`; 1.2 (0.62): the optional `danglingReferences.settled` and
+    /// `advisoryMode`; 1.1 (0.51): the optional `storage`.
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// Where the records are kept (0.51).
@@ -438,6 +440,10 @@ pub struct SubjectSummary {
     /// changes it answers for. Omitted when no brief is approved.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub approval: Option<SubjectApproval>,
+    /// Of each scenario of the subject whose evidence the code moved under, the changed paths (0.70,
+    /// [`crate::stale_list`]). Omitted when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stale_evidence: Vec<StaleEvidence>,
 }
 
 /// [`SubjectSummary::evidence`].
@@ -1079,7 +1085,7 @@ fn resolve_with(
         crate::set_aside::attach(&mut ctx);
     }
     crate::brief_findings::attach(&mut ctx);
-    let code_tree = crate::reverify::CodeTreeMemo::lazy();
+    let code_tree = crate::reverify::CodeTreeMemo::kept();
     let advisory_mode = whole
         .then(|| advisory_state(repo, &mut ctx, &code_tree))
         .flatten();
@@ -1122,9 +1128,11 @@ fn resolve_with(
         junit_totals: std::cell::RefCell::new(BTreeMap::new()),
         unreadable: std::cell::RefCell::new(BTreeSet::new()),
     };
-    if next_of.is_none() {
-        code_warnings(repo, &ctx, &derived.code_tree, &mut warnings);
-    }
+    let stale_cells = if next_of.is_none() {
+        code_warnings(repo, &ctx, &derived.code_tree, whole, &mut warnings)
+    } else {
+        Vec::new()
+    };
     let scenarios = latest_scenarios(&ctx);
     // the numbers in use: of picked records only those of the joined subjects are held, so every scenario on record
     let taken: Vec<(&ProjectId, &ScenarioId)> = match picked
@@ -1184,6 +1192,10 @@ fn resolve_with(
     });
     if next_of.is_none() {
         attach_replacements(repo, &ctx, &mut summaries, &mut warnings);
+    }
+    // only `canon status` itself prints the list
+    if whole {
+        crate::stale_list::attach(repo, &ctx, &derived.code_tree, &stale_cells, &mut summaries);
     }
 
     let unowned: Vec<&Scenario> = scenarios
@@ -1488,13 +1500,15 @@ fn record_warnings(repo: &Path, ctx: &GateContext, whole: bool, warnings: &mut V
     );
 }
 
-/// What a report says of the code and the configuration the records are held against.
+/// What a report says of the code and the configuration the records are held against. With `listed`, also the cells
+/// the commits moved under.
 fn code_warnings(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &crate::reverify::CodeTreeMemo,
+    listed: bool,
     warnings: &mut Vec<Warning>,
-) {
+) -> Vec<StaleCell> {
     warnings.extend(
         crate::reverify::scope_warnings(repo, ctx, code_tree)
             .into_iter()
@@ -1502,15 +1516,16 @@ fn code_warnings(
     );
     warnings.extend(crate::delegation::warnings(repo));
     // The cells of passing evidence whose base commit git could not read (0.39): the sentence `canon gate check` says as an advisory.
-    let unresolvable =
-        canon_gate::staleness::unresolvable_cells(ctx, || code_tree.get(repo).map(str::to_string))
-            .named(ctx);
+    let (unresolvable, stale) =
+        canon_gate::staleness::looked(ctx, || code_tree.get(repo).map(str::to_string), listed);
+    let unresolvable = unresolvable.named(ctx);
     if !unresolvable.is_empty() {
         warnings.push(Warning::new(
             "STALENESS_UNRESOLVABLE",
             crate::served::unresolvable(&unresolvable),
         ));
     }
+    stale
 }
 
 /// Advisory mode as `canon status` reports it; `None` for a policy without the key. In the last days of the mode it counts
@@ -2005,6 +2020,7 @@ fn summarize(
     SubjectSummary {
         evidence,
         approval,
+        stale_evidence: Vec::new(),
         id: subject.subject_id.as_str().to_string(),
         title: subject.title.clone(),
         status: subject_status_name(subject.status),
@@ -3344,6 +3360,7 @@ pub fn render(report: &StatusReport) -> String {
                     );
                 }
             }
+            out.push_str(&crate::stale_list::text(&s.stale_evidence, "      "));
         }
     }
 

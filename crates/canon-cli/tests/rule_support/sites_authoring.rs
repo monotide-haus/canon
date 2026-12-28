@@ -30,6 +30,8 @@ pub const SITES: &[Site] = &[
     site("authors.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["actor"] }),
     // `workflows done|skip|judge|verify` (0.58): the writer is `--actor`, else `CANON_ACTOR`, in one word.
     site("workflow/write.rs:writer:INPUT_INVALID#1", Kind::Precondition("the actor is --actor or else the CANON_ACTOR environment variable, which no catalog example carries; a verification compares it with the doer's")),
+    // `workflows waive` (0.70): which reasons a trigger takes is canon.yaml's.
+    site("workflow/write.rs:check_reason:INPUT_INVALID#1", Kind::Precondition("which reasons --waive-reason takes, and whether one is asked, is read from the trigger in canon.yaml")),
     site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval of the repo's only live change (no operand names it) needs the digest of that change, given or, for a relayed one, noted: the change is read from the repo first")),
     // canon works
     site("works/arguments.rs:malformed:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["answer"] }),

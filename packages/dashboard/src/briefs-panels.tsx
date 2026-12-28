@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@rhodeve/rhei-ui";
 import { useId } from "react";
 import { delegationText, relayText, type DelegatedBrief, type RelayedBrief } from "./briefs-render";
+import { shortAmong } from "./web-view";
 
 interface Entry {
   changeId: string;
@@ -47,10 +48,11 @@ export function RelayedPanel({ relayed }: { relayed: RelayedBrief[] }) {
 
 /** The approved briefs whose approval was given under a delegation, in a panel of their own, apart from the ones an agent relayed. */
 export function DelegatedPanel({ delegated }: { delegated: DelegatedBrief[] }) {
+  const shown = shortAmong(delegated.flatMap((one) => one.reviewNumber ?? []));
   return (
     <ApprovedPanel
       title="Approved under a delegation"
-      entries={delegated.map((one) => ({ ...one, how: delegationText(one.delegation) }))}
+      entries={delegated.map((one) => ({ ...one, how: delegationText(one, shown) }))}
     />
   );
 }

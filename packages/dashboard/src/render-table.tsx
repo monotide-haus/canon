@@ -30,12 +30,17 @@ import {
 } from "@rhodeve/rhei-ui";
 import { Check, X } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { shortAmong } from "./web-view";
 
 export interface ColumnDef {
   key: string;
   label: string;
   /** Optional per-cell formatter; defaults to a bigint/null-safe stringify. */
   format?: (value: unknown) => string;
+  /**
+   * A commit: drawn short among the column's values (`shortAmong`), while the search field still finds the whole one.
+   */
+  hex?: boolean;
   /**
    * Exact statement of what this column computes, surfaced as the
    * header cell's `title` tooltip. Plain prose, no backticks — a
@@ -81,6 +86,13 @@ const rowId = (row: Row) => row[ROW_KEY] as number;
 // crashed the tab.
 const UNPAGED_ROWS = 200;
 const PAGE_ROWS = 25;
+
+/** `column` as it is drawn over `rows`: one of commits shows each as short as tells it from the others there. */
+function drawnColumn(column: ColumnDef, rows: readonly Row[]): ColumnDef {
+  if (!column.hex) return column;
+  const shown = shortAmong(rows.map((row) => String(row[column.key] ?? "")));
+  return { ...column, format: (value) => shown(String(value)) };
+}
 
 /** A value as the page words it. */
 function cellText(column: ColumnDef, value: unknown): string {
@@ -187,7 +199,7 @@ function tableColumn(panel: Panel, column: ColumnDef, rows: readonly Row[]): Dat
 function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
   const paged = rows.length > UNPAGED_ROWS;
   const columns = useMemo(
-    () => panel.columns.map((column) => tableColumn(panel, column, rows)),
+    () => panel.columns.map((column) => tableColumn(panel, drawnColumn(column, rows), rows)),
     [panel, rows],
   );
   // Each row's words, once: a key press only searches them.

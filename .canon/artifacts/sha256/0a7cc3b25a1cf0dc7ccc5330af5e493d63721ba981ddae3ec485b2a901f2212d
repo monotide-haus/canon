@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::init" tests="1" failures="0" errors="0"><testcase name="authoring_init_108_a_checkout_that_holds_its_records_is_still_told_to_migrate" classname="canon-cli::init" /></testsuite></testsuites>

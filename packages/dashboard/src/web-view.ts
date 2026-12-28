@@ -1,4 +1,5 @@
-// The words and figures the server's pages draw from canon's reports. No state name of canon's reaches the page.
+// The words and figures the server's pages draw from canon's reports. No state name of canon's reaches the page. The
+// local dashboard's pages take their short numbers from here too.
 
 import {
   attachedHref,
@@ -18,6 +19,35 @@ export function short(id: string): string {
   const record = /_([0-9a-f]{8})$/.exec(id);
   if (record) return record[1]!;
   return id.replace(/^sha256:/, "").slice(0, 8);
+}
+
+const HEX = /^[0-9a-f]+$/i;
+
+/** The digits at the start of `value` that `other` has too. */
+function alike(value: string, other: string): number {
+  let at = 0;
+  while (at < value.length && value[at] === other[at]) at += 1;
+  return at;
+}
+
+/**
+ * The hex numbers of one place (a column, a list, a banner), each as `short` shows it, longer only where two different
+ * ones begin alike, until they differ. A value that is no hex number stays as it is.
+ */
+export function shortAmong(place: readonly string[]): (value: string) => string {
+  const numbers = [...new Set(place.filter((value) => HEX.test(value)))].sort();
+  // The one that shares the longest beginning with a number stands next to it in order.
+  const shown = new Map(
+    numbers.map((value, at) => {
+      const length = Math.max(
+        8,
+        1 + alike(value, numbers[at - 1] ?? ""),
+        1 + alike(value, numbers[at + 1] ?? ""),
+      );
+      return [value, value.slice(0, length)];
+    }),
+  );
+  return (value) => shown.get(value) ?? value;
 }
 
 export function day(at: string): string {

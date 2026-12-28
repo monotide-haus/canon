@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-report" tests="1" failures="0" errors="0"><testcase name="render::tests::report_generation_18_the_inputs_table_shows_eight_digits_and_longer_only_where_two_are_alike" classname="canon-report" /></testsuite></testsuites>

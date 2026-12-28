@@ -42,8 +42,9 @@ use std::path::{Path, PathBuf};
 use canon_model::{Finding, FindingSettlement, RawRecord, RecordKind, SettledTarget};
 use canon_store::code_commit;
 use canon_store::git::GitCall;
+use canon_store::git_tier::{count_read, GitTier};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::{Deserialize as _, Serialize};
 use serde_json::Value;
 
 use crate::inventory::SyncCtx;
@@ -262,7 +263,7 @@ impl Sources {
         self.settlements.get_or_init(|| {
             let mut found: Vec<FindingSettlement> = Vec::new();
             self.ledger.each(RecordKind::FindingSettlement, |body| {
-                found.extend(serde_json::from_value::<FindingSettlement>(body).ok());
+                found.extend(FindingSettlement::deserialize(body).ok());
             });
             found.sort_by_key(|settlement| settlement.envelope.at);
             found
@@ -370,8 +371,10 @@ impl CommittedLedger {
         }
     }
 
-    /// Call `visit` with every committed record of `kind`.
-    fn each(&self, kind: RecordKind, mut visit: impl FnMut(Value)) {
+    /// Call `visit` with every committed record of `kind`. A file this process has read as a record, and that has not
+    /// changed since, is not opened again.
+    fn each(&self, kind: RecordKind, mut visit: impl FnMut(&Value)) {
+        let tier = GitTier::new(&self.roots[0]);
         for root in &self.roots {
             let mut files = Vec::new();
             json_files(&root.join(format!("kind={}", kind.as_str())), &mut files);
@@ -384,13 +387,18 @@ impl CommittedLedger {
                 {
                     continue;
                 }
+                if let Some(record) = tier.remembered(kind, &file) {
+                    visit(&record.0);
+                    continue;
+                }
                 let Ok(bytes) = std::fs::read(&file) else {
                     continue;
                 };
+                count_read(&file, &bytes);
                 let Ok(body) = serde_json::from_slice::<Value>(&bytes) else {
                     continue;
                 };
-                visit(body);
+                visit(&body);
             }
         }
     }

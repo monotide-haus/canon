@@ -1482,6 +1482,85 @@ fn search_trace_02_tracing_the_fix_commit_gives_the_same_chain_as_tracing_the_fi
     }
 }
 
+/// The item lines of `canon trace <operand>` as text, and the commit each shows.
+fn commits_in_text(repo: &Path, operand: &str) -> Vec<String> {
+    let out = canon(&["trace", operand], repo);
+    assert!(out.status.success(), "{operand}: {}", text(&out));
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .skip(2)
+        // An item's line begins at its time; its edges are indented.
+        .filter(|line| !line.starts_with(' '))
+        .map(|line| {
+            let mut words = line.split_whitespace().rev();
+            let last = words.next().expect("a word");
+            let commit = if last == "(archived)" {
+                words.next().expect("a commit")
+            } else {
+                last
+            };
+            commit.to_string()
+        })
+        .collect()
+}
+
+/// search.trace.07
+#[test]
+fn search_trace_07_the_text_shows_a_commit_in_eight_digits_and_takes_them_back() {
+    let l = the_loop();
+    let r = l.dir.path();
+    let whole: Vec<String> = chain(&trace_in(r, "loop-change_1_1"))
+        .iter()
+        .map(|item| item["sha"].as_str().unwrap_or("-").to_string())
+        .collect();
+    let shown = commits_in_text(r, "loop-change_1_1");
+    let eight: Vec<String> = whole
+        .iter()
+        .map(|sha| sha.chars().take(8).collect())
+        .collect();
+    assert_eq!(shown, eight);
+
+    for sha in [&l.s1, &l.s2] {
+        assert!(shown.iter().any(|short| short == &sha[..8]), "{shown:?}");
+    }
+    let again = trace_in(r, &l.s2[..8]);
+    assert!(again.status.success(), "{}", text(&again));
+    assert_eq!(data(&again)["resolvedAs"], "commit");
+    assert_eq!(chain(&again), chain(&trace_in(r, &l.s2)));
+    assert!(commits_in_text(r, &l.s2[..8]).contains(&l.s2[..8].to_string()));
+}
+
+/// search.trace.08
+#[test]
+fn search_trace_08_json_keeps_the_whole_commit_and_two_alike_commits_are_shown_longer() {
+    let dir = repo();
+    let r = dir.path();
+    let reviewed = "abcdef01a0000000000000000000000000000000";
+    let fixed = "abcdef01b0000000000000000000000000000000";
+    put(
+        r,
+        json!({"actor": {"agent_id": "t", "role": "implementer"}, "at": "2026-08-01T00:00:00Z", "change_id": "loop-change", "disposition": "fixed", "kind": "finding", "resolution_sha": fixed, "reviewed_sha": reviewed, "reviewer": "t", "round": 1, "schema": 2, "seq": 1, "severity": "note", "summary": "x"}),
+    );
+
+    let whole: Vec<String> = chain(&trace_in(r, "loop-change_1_1"))
+        .iter()
+        .map(|item| item["sha"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(whole, [reviewed, fixed]);
+
+    let shown = commits_in_text(r, "loop-change_1_1");
+    assert_eq!(shown, ["abcdef01a", "abcdef01b"]);
+    for (short, long) in shown.iter().zip([reviewed, fixed]) {
+        let again = trace_in(r, short);
+        assert!(again.status.success(), "{short}: {}", text(&again));
+        assert!(
+            chain(&again).iter().any(|item| item["sha"] == long),
+            "{short}: {}",
+            text(&again)
+        );
+    }
+}
+
 /// search.trace.03
 #[test]
 fn search_trace_03_tracing_a_review_id_starts_from_every_review_the_run_wrote_and_a_26_character_operand_with_no_review_is_read_as_a_sha_prefix(

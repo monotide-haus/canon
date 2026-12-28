@@ -122,7 +122,8 @@ fn fixture() -> Fixture {
 }
 
 /// Every file of the repo by relative path (not `.git`, not the progress store's
-/// SQLite pages, which are never records).
+/// SQLite pages, which are never records, and not the cache in `.canon/index`, which any call writes anew:
+/// it takes a file in once that file is two seconds old).
 fn tree(root: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -135,7 +136,7 @@ fn tree(root: &Path) -> BTreeMap<String, Vec<u8>> {
                 .unwrap()
                 .to_string_lossy()
                 .replace('\\', "/");
-            if rel == ".git" || rel.starts_with(".canon/progress.db") {
+            if rel == ".git" || rel == ".canon/index" || rel.starts_with(".canon/progress.db") {
                 continue;
             }
             if path.is_dir() {

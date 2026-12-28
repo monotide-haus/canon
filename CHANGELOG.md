@@ -2,6 +2,41 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.70.0 (2026-12-28)
+
+canon names the files that made each piece of evidence stale (`canon-0-70-stale-paths`, #130).
+
+A waiver of a workflow trigger can say which of the trigger's reasons it stands on, and one recorded by mistake can be withdrawn (`canon-0-70-waiver-reason`, #422).
+
+`status`, `gate check` and the writes read each record and each code tree once per call (#374).
+
+A checkout whose records moved to a server works again, whatever an old canon left in its `.canon` (`canon-0-70-moved-checkout`, #463).
+
+The rest of the identifiers people read are short (`canon-0-70-short-ids`, #427).
+
+### Before you upgrade
+
+- **Upgrade every checkout, CI job and server that reads the repository before you write `waive_reasons` into `canon.yaml` or run `canon workflows unwaive`.** An older canon still counts a withdrawn waiver, and refuses a `canon.yaml` whose keys it does not know.
+- A committed `.canon/REPORT.md` differs once, because its identifiers are shorter: run `canon report build` and commit it.
+- Going back to 0.69.0 needs no migration. Take `waive_reasons` out of `canon.yaml` first; withdrawn waivers count again.
+
+### Added
+
+- `staleEvidence` in the answers of `canon status` (for each subject) and `canon gate check`: the scenarios whose evidence is stale because code moved, with the cause and the changed paths. The text shows the first three paths and how many more there are. What cannot be known reads `changed paths unknown`. Violations and exit codes stay as they are (#130).
+- `waive_reasons` on an entry of `workflows.triggers` in `canon.yaml`. `canon workflows waive` then asks for one of them as `--waive-reason`, and `canon workflows status` and `canon gate check --diff` show it. An older waiver of such a trigger reads `reason not named` and still counts (#422).
+- `canon workflows unwaive <change> --trigger <id> --rationale <why>` withdraws the waivers of a trigger. Their records are kept, and `canon workflows status` shows who withdrew them (#422).
+
+### Changed
+
+- A write, `canon status` and `canon gate check` read each record and each code tree once per call. In canon's own repository `canon evidence add` takes 0.54 s instead of 1.23 s, `canon reviews scenario` 0.83 s instead of 1.33 s, and `canon gate check --pull-request` 2.4 s and 395 MB instead of 3.1 s and 521 MB. The answers stay the same (#374).
+- The Review Rounds panel, the snapshot banner and the delegated approvals of the dashboard, the Inputs and Review rounds tables of the report, and the text of `canon trace` show eight digits, more only where two shown together begin alike. `--json`, records and snapshots keep the full values (#427).
+- The message of a launcher that has no binary for its platform says how to repair the install. For `bunx` and `npx` it names the folder to remove, since they use the broken install again (#464).
+
+### Fixed
+
+- `canon init`, `canon init-check`, `canon skills-install` and `canon skills-check` no longer stop with `MIGRATION_REQUIRED` over records that an old checkout left in `.canon` when `canon.yaml` points to a server. The files are neither read nor deleted (#463).
+- A release publishes `@monotide/canon` only after npm shows its four platform packages, so an install right after a release gets its binary (#464).
+
 ## 0.69.0 (2026-12-28)
 
 An open work that is already done says so, and what was looked for before a work can be recorded after it was opened (`canon-0-69-leftover-works`, #452, #458).
@@ -897,7 +932,7 @@ A security patch: no command, report, schema or stored file changes (`canon-0-52
 - quick-xml is 0.42, which reads the JUnit reports of `canon evidence add --report junit:<path>` (RUSTSEC-2026-0194, RUSTSEC-2026-0195).
 - rusqlite is 0.43 and its bundled SQLite (libsqlite3-sys) is 0.40, behind the derived search index and the progress store (RUSTSEC-2026-0459).
 
-## 0.52.0 — 2026-12-07
+## 0.52.0 (2026-12-07)
 
 A call starts in a sixth of the work it took in 0.51, refusals no longer repeat what the caller sent, the implicit openspec plan source is gone, `canon skills-install` writes through a provider's linked `skills` directory, and `canon migrate` mends the scaffold comments an older `canon init` wrote (`canon-0-52`, approved in 단두대 #312).
 
@@ -938,7 +973,7 @@ Run `canon migrate` once as a preview in **every repository** after upgrading, b
 
 Preview and commit `canon migrate` in every repository, as above. A script that read `error.received` reads `error.field` and the request it sent instead, and `error.suggestions` for the close names. A repository in remote mode is not migrated by canon: add `plans.sources: [{dialect: openspec, root: .}]` to `canon.yaml` by hand when it keeps change material under `openspec/changes/` without a `plans:` key, and replace the old scaffold comment lines `canon migrate` lists for a local repository by hand.
 
-## 0.51.0 — 2026-12-06
+## 0.51.0 (2026-12-06)
 
 Remote mode: a product repository's records can live in a records repository on a Forgejo instance instead of in `.canon/` of the product, with the new canon server handing out tokens narrowed to that one repository (`canon-0-51-remote-mode`, approved in 단두대 #257). The progress database is renamed, which breaks every repository until `canon migrate` runs.
 
@@ -972,7 +1007,7 @@ A repository in remote mode cannot be opened by canon 0.50 or older (`CONFIG_INV
 
 Run `canon migrate` in every work folder before anything else, as above. Remote mode is off until a repository runs `canon remote enable`; a repository that stays in local mode needs nothing more, and its outputs are byte for byte those of 0.50 apart from the renamed names above.
 
-## 0.50.0 — 2026-12-05
+## 0.50.0 (2026-12-05)
 
 Canon passes `@journeykit/atip-check` 0.7.0 at L2 `--deep`, built on the `atip` crate 0.6.0. One breaking change, ruled by journey in 단두대 #210; everything else is additive.
 
@@ -996,7 +1031,7 @@ Canon passes `@journeykit/atip-check` 0.7.0 at L2 `--deep`, built on the `atip` 
 
 Nothing to run. A reader of `error.field` for `NOT_OBJECT` in a batch reads `/<index>`; downgrading to 0.49.0 only hides the refs and the `data.inputs` and `subjects[]` members above.
 
-## 0.49.0 — 2026-12-04
+## 0.49.0 (2026-12-04)
 
 ### Breaking
 
@@ -1165,13 +1200,13 @@ New in 0.49: `canon skills list`.
 
 - The inherited 0.33 flow `canon-0-33-atip-l0.F8` still has no failure scenario.
 
-## 0.48.1 — 2026-12-03
+## 0.48.1 (2026-12-03)
 
 ### Fixed
 
 **A signature the verifier refuses before it reads the payload is refused, not fatal** (`canon-0-48-1-sigpipe-verify`, #164): when `ssh-keygen -Y verify` ended before it read its stdin, canon, writing the payload into the pipe, was ended by SIGPIPE with no exit code and no JSON error, depending on timing. It now ends as a normal refusal (`STRATEGY_SIGNATURE_INVALID` and the other signature errors, exit code 2). The payload reaches `ssh-keygen`, and the stdin of a `git` call, as an unnamed temporary file instead of a pipe, so a `git` call with stdin now needs a writable temporary directory (`TMPDIR`). No code, field or declaration changes. Still open: `canon migrate` unpacking old reviews without a pin (`CatFile` in `migrate_legacy_pins.rs`) writes to a long-lived `git cat-file --batch` pipe and can still be ended by SIGPIPE if git exits while starting.
 
-## 0.48.0 — 2026-12-03
+## 0.48.0 (2026-12-03)
 
 ### Changed
 
@@ -1183,7 +1218,7 @@ New in 0.49: `canon skills list`.
 - **`canon status` says what a brief holds**: an entry of `data.subjects[].briefs[]` has `heldScenarios`, the number of the subject's scenarios `evidence add` stops for that brief (omitted when none), and the human form of the brief step says so. `statusVersion` stays `4`.
 - **Unchanged**: a single `evidence add` (`--scenario`, `--task`), `evidence audit`, `--override-reason` on approval refusals, the gate, and an array or NDJSON `--input` batch, which still stops at its first failure. Not a breaking change: nothing is removed or renamed.
 
-## 0.47.0 — 2026-12-02
+## 0.47.0 (2026-12-02)
 
 canon 0.47 keeps every record in one place on the local disk and drops everything that chose another place. `tiers:`, `routing:`, `aging:` and `artifact_store:` leave `canon.yaml` for an optional `storage:` block, `canon tier age` and `canon artifacts move` are removed, and the Postgres and S3 clients go with their environment variables, error and warning codes, dependencies and CI jobs. It is BREAKING for callers: a `canon.yaml` that holds one of the four old keys is refused by every command that opens the record store until `canon migrate` has rewritten it. A repository that keeps evidence bytes only in an object store cannot be migrated until the bytes are on disk (see "Evidence bytes in an object store").
 
@@ -1275,7 +1310,7 @@ canon deletes nothing in the bucket.
 - **Scenarios.** 52 scenarios are retired and 2 move (the rung/backend pairing `tier.storage.01-07`, aging and move, unconnected tiers `tier.purge-preview.01-03`, object-store evidence `artifacts.object-zstd.01-10` and `evidence.add.118-120`, the old-key cases of `tier.retired` and `tier.retired-keys`, the report boundary warnings, `artifacts move` and `tier age`), the rest that spoke of tiers are reworded, and `tier.local.01-14`, `dispatch.manifest.33-34` and `authoring.init.103-104` are added (subject `tier-storage`, one success and one failure for each of the seven steps of the brief). `artifacts.object-zstd.11` and `.12` moved to `artifacts.prune.30` and `.31`, reworded to the local store.
 - **Diff size.** About 440 files changed, +5.6k and −21.7k lines against 0.46.0 (the generated CLI spec, the conformance corpus and the skills copies included); the net is 16k lines fewer, most of it the Postgres, S3 and R2 tiers, the object store and the blob store.
 
-## 0.46.0 — 2026-12-01
+## 0.46.0 (2026-12-01)
 
 canon 0.46 is not breaking for callers: a repository with no `delegation:` entry in `.canon/policy.yaml` behaves exactly as in 0.45, and a caller has nothing to change. What is new is for the owner and the agents who work for them: the owner can delegate the approval of briefs to an agent role, and an independent plan review of the brief stands in for the human's answer.
 
@@ -1287,7 +1322,7 @@ canon 0.46 is not breaking for callers: a repository with no `delegation:` entry
   - `canon brief approve <change>... --as <role> --actor <id> --delegated`: no name, answer, relay tool or digest; canon grants it when the role holds an entry, the policy is approved, the latest plan review of the brief as it is now is an `approve` by another actor and none of its findings is an open `blocker`, and writes `Approved: <approver> <when> — "<canon's words>" (delegated to <role> <actor> under policy <digest> after review <id>) (brief sha256:<digest>)` (the marker is outside the digest); the new error `DELEGATION_REQUIRED` names the condition in its `reason` (`NO_GRANT`, `POLICY_UNAPPROVED`, `NO_REVIEW`, `REVIEW_REVISE`, `SAME_ACTOR`, `OPEN_BLOCKER`) and writes nothing;
   - `canon status`, `canon brief show` (`data.delegation[]`, `data.approval.delegation`), the hint of `ACTOR_DENIED`, the role guides and the dashboard's briefs page (a panel of its own, apart from the relayed ones) say where a delegation stands; `canon schema --as orchestrator` lists `brief approve` and `canon schema --as reviewer` lists `review brief`.
 
-## 0.45.0 — 2026-11-20
+## 0.45.0 (2026-11-20)
 
 canon 0.45 is a tests-only chore release: it is not breaking for callers. canon's commands, output, exit values and records are the same as in 0.44, and a caller has nothing to change. What changes is for contributors: the tests no longer assert the wording of an error `message`, `hint` or `effectNote`. They assert machine tokens (warning codes, ids, reason names, file names) instead, the tests that only pinned prose are deleted, and no product text is touched.
 
@@ -1295,7 +1330,7 @@ canon 0.45 is a tests-only chore release: it is not breaking for callers. canon'
 
 - **Tests no longer assert the wording of an error `message`, `hint` or `effectNote`** (`canon-0-45-test-cleanup-2`; canon's behaviour, output, exit values and records do not change, and no product text is touched). Every test line that read one of those fields was classified: 27 lines now assert machine tokens (warning codes, ids, reason names, file names, `line N`) instead of prefixes, punctuation and count formats; 13 lines were deleted (echoes, duplicates, a hunt for old names, third-party error wording, a `Debug` text); 8 tests were deleted (a scan of the source text for hints, a test of that scan, two that read back the arguments they had just passed, the `items()` prose pin, and a duplicate of the removed-spelling table); 2 scenarios were reworded (`atip.contract11.10`, `context.capability.54`). No scenario was retired. The flaky `write_lock` test `a_call_that_found_the_lock_file_leaves_it_and_a_second_guard_keeps_what_the_first_made` took the same lock file again with no wait right after dropping the guard; `flock` belongs to the open file description, and a thread that spawns `git` meanwhile leaves a forked child holding a copy until it execs, so the lock can outlive the drop. The re-take now waits up to 5 seconds, as its neighbouring test already did.
 
-## 0.44.0 — 2026-11-19
+## 0.44.0 (2026-11-19)
 
 canon 0.44 is not breaking for callers: `canon search` and `canon trace` return the same results, exit values and records as in 0.43 and use far less memory (on canon's own repository, `search approval --json` peaks at 118 MB instead of 596 MB with a fresh index, and `trace <sha> --json` at 137 MB instead of 613 MB), and an index built by 0.43 is reused as it is. A caller has nothing to change. What changes is for contributors: CI and the release build once. A push to main no longer re-runs `test.yml` on a tree a green pull request already tested, an ordinary pull request builds one release row instead of four, and `publish.yml` no longer compiles anything: it finds the successful `build-native.yml` run of the tree it publishes, verifies that run's artifacts against an attested manifest and packages them (a tree no run built is refused with a verdict and the command that fixes it).
 
@@ -1308,7 +1343,7 @@ canon 0.44 is not breaking for callers: `canon search` and `canon trace` return 
 - **A release builds its binaries once** (`canon-0-44-release-build-once`; canon's binary, commands, output and records do not change). `build-native.yml` is the one workflow that compiles: a new `manifest` job writes `build-manifest-<tree>` (the tree of the checked-out ref, the sha256 of the four binaries and of every man page) and attests it. `publish.yml` no longer builds the dashboard, the man pages or the four rows: its job `fetch-build` finds the successful `build-native.yml` run of the tree it publishes (`scripts/release-build.py find`), downloads that run's artifacts, verifies them against the attested manifest, reads each binary's floor, and uploads them again for `package` and the smokes. A tree no run built is refused with a verdict (`no_run`, `in_progress`, `tree_mismatch`, `expired`, `run_not_green`, `foreign_repo`, `wrong_workflow`, `incomplete`, `checksum_mismatch`, `attestation_invalid`) and the command that fixes it: `gh workflow run build-native.yml --ref <ref>`, then `gh run rerun <run> --failed`. The artifacts of `build-native.yml` are kept 14 days (the dashboard's 1, `publish.yml`'s copies 7, `npm-tarballs` 30) instead of the 90-day default, and `canon/skills/`, `bun.lock` and the root `package.json` now make a pull request build. The workflow's name is `Build Native` (it is no longer test-only).
 
 - **CI builds less and tests a tree once** (`canon-0-44-ci-optimize`; canon's binary, commands, output and records do not change). A push to main no longer runs `test.yml` on a tree a green pull request run already tested: that run's last job `record` uploads `tested-<tree>`, and the first job `tested` of a push to main finds it (`scripts/ci-tested.py`: a valid marker of this repository's `test.yml` `pull_request` run that concluded `success`; anything else, or an answer it cannot read, runs everything). A push that is tested only fills the caches (the five cache jobs restore, and build and save only when the exact key was not restored). An ordinary pull request builds one row of `build-native.yml`, x86_64 musl (`scripts/build-scope.py` writes `mode`: `quick`); a change to `Cargo.lock`, a `build.rs` or `.cargo/` builds the four rows (`native`); a `release/` pull request and a manual run build the four rows, the man pages, the dashboard and the manifest as before (`release`), and the man pages and the manifest build only there. The build caches are restored in every run and saved only by a `release/` pull request run or a manual run, after `scripts/ci-strip-workspace-build.sh --target` took the workspace crates' output out, so they stop piling up per pull request. In `offline` the gate runs before `cargo test --workspace`, and `live-tier` prepares the docker images while cargo builds the tests. `scripts/check-release-workflow-safety.py` keeps these shapes.
-## 0.43.0 — 2026-11-18
+## 0.43.0 (2026-11-18)
 
 canon 0.43 is a chore release: it is not breaking for callers. canon's commands, output, exit values, records and declaration (`atip/1` 1.6) are the same as in 0.42, and a caller has nothing to change. What changes is for contributors who build canon from source: the toolchain is Rust 1.100.0 (`rust-toolchain.toml`, `rust-version`), the atip crate is `atip-crate-v0.3.2` and the checker is the pre-built `@journeykit/atip-check` 0.4.1 installed by `just atip-install` (no Rust needed for it), and the tests compare machine fields only (verdicts, codes, exit values, records), not the wording of messages, CI files or documents. The release workflows also publish tarballs by a `./` path (the `v0.42.0` tag run stopped on that), and a dry run runs the publish command.
 
@@ -1352,7 +1387,7 @@ canon 0.43 is a chore release: it is not breaking for callers. canon's commands,
 
 - **The release publishes its tarballs by a `./` path.** The `v0.42.0` tag run stopped at its first publish: `npm publish tarballs/<file>.tgz` reads `tarballs/<file>` as a GitHub repository and ran `git ls-remote`, so nothing was published. `publish.yml` now names `./tarballs/…`, and `scripts/check-release-workflow-safety.py` refuses a `TARBALL` path without `./`, `../` or `/` in front. Release workflow only; canon's binary does not change.
 
-## 0.42.0 — 2026-11-16
+## 0.42.0 (2026-11-16)
 
 canon 0.42 lets a human set a change aside and makes the release binaries say the floor they run on. `canon change defer` is for "not this release", `canon change drop` for the end, `canon change reopen` brings a deferred change back; a closed change drops out of what the subject and the gate require, and its evidence, reviews and findings stay. The binaries: static musl Linux on x64 and a new arm64 package, a static Windows C runtime, and macOS 15.0 or later. It is BREAKING for two callers. On macOS 11 to 14 the 0.42 binary no longer runs (stay on canon 0.41 or move to macOS 15). A repo that closes changes needs one more `routing:` line in `canon.yaml`, `change_state: local` (`canon migrate` adds it, `canon init` writes it), and canon 0.41 and older refuse a `canon.yaml` that has it. Every other caller has nothing to change: a repo without the line runs the other commands as before, the Linux and Windows binaries run on more hosts than they did, and the CI and test-cost changes touch no output of canon. The caller note below says what each caller does.
 
@@ -1416,7 +1451,7 @@ canon 0.42 lets a human set a change aside and makes the release binaries say th
 
 `schema_doc` has no CPU saving: its two byte-level tests still start the binary, and on six threads on a loaded box the CPU time rose while the time to finish fell. `arg_rules` finishes in the same time because `atip_constraints_19` (about 1,450 starts of `evidence`) is serial and out of this change. Under nextest (one process per test, one test at a time) the five searching tests of `atip_check_order` and `atip_constraints_03` took 118, 73, 120 and 107 s (`atip_checkorder_05`, `07`, `08`, `12`) and 55 s before, and 13, 1.1, 2.8, 1.4 and 8.5 s after; the sum over `atip_check_order` went from 432 s to 37 s.
 
-## 0.41.0 — 2026-11-14
+## 0.41.0 (2026-11-14)
 
 canon 0.41 declares atip/1 1.6 (the `atip` crate and the checker at 0.3.0, CI and the `atip` recipes at `--contract 1.6`) and fixes a flaky pre-dispatch hook test. It is not BREAKING for callers: a 1.5 caller has nothing to change (ATIP 15.10), the documents keep the shape they had, and only the declaration strings (`meta.contractVersion`, `meta.schemaVersion`) read `1.6` where they read `1.5`. The test fix: the pre-dispatch hook test takes a closed pipe (EPIPE) when the hook exits before reading stdin.
 
@@ -1445,7 +1480,7 @@ canon 0.41 declares atip/1 1.6 (the `atip` crate and the checker at 0.3.0, CI an
 
 **The `atip` crate and the checker move to the tags of contract 1.6.0** (`canon-0-41-atip-1-6`, https://github.com/journeyWorker/atip, commit 9cbc74a). `canon-cli` takes `atip` at the tag `atip-crate-v0.3.0` (`Cargo.lock` pins 9cbc74a), and CI, `just atip-install`, `just atip` and `just atip-deep` use the checker at `atip-check-v0.3.0`. The crate adds the public field `OptionDoc::comma_list` (the four struct literals in canon's tests take `comma_list: false`), `Minor::V1_6` and the new variants of `describe::Error` and `project::Problem`, which canon has no code for.
 
-## 0.40.0 — 2026-11-10
+## 0.40.0 (2026-11-10)
 
 canon 0.40 stores object-store blobs as zstd frames (`<prefix>sha256/<digest>.zst`), lets `canon evidence add --all-scenarios --from-ci` record a batch as a GitHub Actions run and `spec_coverage.require_ci_run` accept only a complete CI record of the code as it stands now, passes only an allow list of `GIT_*` variables to git and fixes the diff and status shape against any gitconfig, and retires four follow-ups (the tombstone corpus, the names `canon migrate` cannot delete, the release-only durability trace, the `canon purge` preview). It is not BREAKING for callers: `--from-ci` is additive and `require_ci_run` is opt-in; the git environment allow list changes a digest only for users with a `GIT_*` variable set or one of the pinned gitconfig keys; the one thing to plan is that a canon 0.39 or older reads a `.zst` blob on the same object-store tier as missing, so upgrade every canon that reads the tier before the first `.zst` is written. 0.40.0 also includes the 0.39.1 launcher fix (the npm launcher execs canon instead of staying resident).
 
@@ -1483,7 +1518,7 @@ canon 0.40 stores object-store blobs as zstd frames (`<prefix>sha256/<digest>.zs
 - **`canon migrate` names the retired key it cannot delete** (`tier.retired-keys.01-02`): the `CONFIG_INVALID` refusal says `routing.session` (and the line, for an anchor, an alias or a tag) instead of only the two kind names; keys it could delete are not listed. Exit code, code and the unchanged file are as before.
 - **The durability trace is debug-only** (`tier.durability-release.01-02`): the `canon_store::atomic::trace` module and its `Event` type exist in debug builds only, and a release build of `write_atomic` and the artifact store no longer copies a path for each trace call, as the 0.39 write-durability brief said.
 
-## 0.39.1 — 2026-11-09
+## 0.39.1 (2026-11-09)
 
 Patch release: the npm launcher execs canon instead of staying resident beside it.
 
@@ -1491,7 +1526,7 @@ Patch release: the npm launcher execs canon instead of staying resident beside i
 
 - **The npm launcher no longer stays resident beside canon.** On macOS and Linux with Node 26.1 or later (or Bun 1.4, which reports Node 26.3), `@journeykit/canon` replaces its own process with the native binary (`process.execve`): a long-running command such as `canon dashboard` keeps no node process (~39 MB) beside it, its pid is the one the caller started, and signals reach canon directly; a signal death is now the caller's own, which a shell still reads as 128+n. Earlier versions are left out because a failed exec aborts them instead of throwing (nodejs/node#62878). On Windows and older Node the launcher runs the binary as a child and passes its exit status on, as before. Binary resolution, the workspace build's priority and `CANON_SKILLS_SOURCE` are unchanged.
 
-## 0.39.0 — 2026-11-08
+## 0.39.0 (2026-11-08)
 
 canon drops `canon ingest sessions` and the record kinds `session` and `event` (twelve record kinds remain), sends every git call through one path (the shell's git environment is ignored, a file name is read as it is, a deadline and an output limit apply), makes a directory or a glob declared as a surface go stale like a file, creates a new `.canon/hot.db` readable by its owner only, writes a record file to disk with its name before the command returns, judges a `context-pack add` text by six secret shapes, and makes `canon artifacts prune` delete the stale temp files of a killed blob write. It is BREAKING for callers: the `### Breaking` tables below name every command, key and column that moved.
 
@@ -1586,7 +1621,7 @@ Session, run and event records already stored, and `.canon/ingest/cursors/omp.js
 - **A text of plain words is a pack, and a clean repository's pack says `dirty: false`** (`canon-0-39-secret-scan`). A file with one line of `risk-high`, `task-list`, `disk-usage`, `mask-all` or `Akiashi` was refused with `CONTEXT_INPUT_INVALID` though it held no secret; the rules above stop that. The pack also recorded `dirty: true` for a repository with no change, because `git status -z` with the pack stores left out was one NUL byte, not nothing, so the branch for a clean repository (`stateDigest` of `clean`) was never taken. An empty status entry is dropped now: with no entry and no `git diff HEAD`, `dirty` is false and `stateDigest` is the digest of `clean`; the files a pack leaves under `.canon/context-packs/` do not make the repository dirty, and a change outside the pack stores does.
 - **The old evidence of a scenario whose feature file was deleted is no longer `stale-evidence`** (`canon-0-39-session-ingest-removal`, `ingest.removal.16`). `canon gate check` judged the green evidence of every scenario cell, including a scenario that `canon inventory sync` had dropped from the corpus, so once more commits than `max_commits_behind` had passed it named the retired `ingest.sessions.*` scenarios as stale (and counted them in the `staleness_unresolvable` advisory of a shallow clone). A scenario cell whose scenario is not among the declared scenarios is skipped now, as every other check starts from the declared ones; a corpus with no scenario at all (the scenario kind routed off the git tier) is not read, so nothing is judged absent from it, and a record with no `project_id` is judged as before. A scenario declared again is judged again.
 
-## 0.38.0 — 2026-11-07
+## 0.38.0 (2026-11-07)
 
 canon takes the harnesses with a repeatable `--harness` and `--no-harness` (and refuses `--providers`), names every operand and option value for what it is and declares `x-canon.roles: "all"` for a command all four roles use, refuses a leap second and names the date or time that does not exist, gives a scenario area or surface the code paths its evidence is about (`code_scopes` in the policy, #130; a scope an agent widens holds the policy approval), records the role that closes a finding (only a reviewer closes one `rejected` or `deferred`), adds `canon artifacts prune` (#138, part), and makes two tests deterministic. It is BREAKING for callers: the `### Breaking` tables below name every spelling, value and code that moved.
 
@@ -1673,7 +1708,7 @@ canon takes the harnesses with a repeatable `--harness` and `--no-harness` (and 
 
 - **Two tests no longer depend on chance or on who runs them** (`canon-0-38-test-determinism`; tests only, canon's behaviour, output and records are unchanged). `every_spec_example_document_writes_what_its_flags_write` masked a record's 8-character digest only when it held a digit, so an all-letter digest (`cfcaaadc`) made two runs' file names differ, about one run in 25 to 30; the mask now takes lower-case hex words of 8, 12 and 40 or more characters with or without a digit, and a table test shows `cfcaaadc` and `abcdefab` masked in a name and a body while two runs that write different content still differ. `authoring_init_93` and the other test files that start canon inherited the caller's `CANON_ROLE` and `CANON_ACTOR`; every test now starts the binary from `tests/support/hermetic.rs`, which carries neither, and `tests/hermetic_env.rs` fails a test file that does not.
 
-## 0.37.0 — 2026-11-06
+## 0.37.0 (2026-11-06)
 
 canon declares atip/1 1.5 and meets its L2 with `\p{White_Space}` patterns, gives an option of one name one rule of values in every command (ids, one-line names and sentences trimmed, rounds and limits from 1, RFC 3339-only time options, exact `--providers`, `finding close` refusing `open`), asks no new evidence of an approval whose code tree is unchanged, and takes the `atip` crate and the checker at atip v0.2.0. It is BREAKING for callers: the Breaking tables below name every value and code that moved.
 
@@ -1819,7 +1854,7 @@ The classes of the third column:
 
 **The `atip` crate and the checker move to the tags of contract 1.5.0** (`canon-0-37-atip-dep`, https://github.com/journeyWorker/atip, commit c6c1a1d). `canon-cli` takes `atip` at the tag `atip-crate-v0.2.0` (`Cargo.lock` pins c6c1a1d), and CI, `just atip-install`, `just atip` and `just atip-deep` use the checker at `atip-check-v0.2.0`. Canon still declared 1.4 at that change and nothing it printed changed: the output of every command, `canon schema` (the tree, every command document, `--schemas`, `--errors`, `--warnings`, `--error`, `--warning`), the checked-in generated spec and the conformance expectations are byte-for-byte those of 0.36.0. The crate's checks of a pattern and of a document now take the declared minor (`atip::Minor`), which canon passes from `json_out::DECLARED_MINOR`: at 1.4 a domain pattern that uses `\p{White_Space}` or `\P{White_Space}` is a problem (contract 15.7). The 1.5 declaration is a later change (`canon-0-37-claim-1-5`).
 
-## 0.36.0 — 2026-11-05
+## 0.36.0 (2026-11-05)
 
 canon declares atip/1 1.4 and meets its L2, renames its 179 error codes after `<SUBJECT>_<CONDITION>` (the table is below), and takes the `atip` crate and the checker from the atip repository as git dependencies.
 
@@ -2242,7 +2277,7 @@ Each command document is smaller (`finding close` by 77%, `evidence add` by 69%)
 - Gone with the crates: `just test-atip`, the nextest profile `atip` and the default profile's filter that left `atip-check` out, and the `--exclude atip-check` of `just test`, of the job `offline` and of `scripts/check-witness.sh`. `just test` is `cargo test --workspace --locked`: the tests of the crate and of the checker run in the atip repository.
 - The tests of canon that tested the checker rather than canon are gone, and so are their scenarios: the 204 `atip-check` scenarios that spoke of the checker alone, the 43 scenarios of the crate features (`atip.crate12`, `atip.cratecursor`, `atip.crateplan`, `atip.crateshell`) and the two that spoke of the vendored schema copies (`atip.contract11.02`, `atip.l0.07`). `atip_check.rs` and `atip_claiml2.rs` no longer run the checker in process: the runs on canon (`atip_check_41`, `atip_check_42`, `atip_check_75`, `atip_check_98`, `atip_checkl1_31`, `atip_checkl1_34`, `atip_claiml2_03`, `_04`, `_05`, `_08`, `_10`) are the CI job `atip`. What stays is canon's own conformance: the fixture `canon.fixture.json` against `canon schema` (`atip_check_39`, `_40`), the test of the job and the recipe (`atip_check_43`, `atip_claiml2_07`) and every other test of canon. The subject `atip-check` keeps the three scenarios that are canon's (`atip.check.39`, `.40`, `.43`).
 
-## 0.35.0 — 2026-11-04
+## 0.35.0 (2026-11-04)
 
 canon adopts atip/1 1.2 and meets its L2: the batch, plan, cursor and check-order rules of the contract, `atip check` runs the L2 checks, and the `atip` crate gains `cursor`, `plan`, `given`, `jcs` and `validate`.
 
@@ -2494,7 +2529,7 @@ Upgrade note: **a cursor 0.34 issued is refused after the upgrade** (`CURSOR_INV
 - Pass `--providers=<list>` to `canon init` when no harness directory is detected; it never asks.
 - An `atip check` fixture for 1.2 may use `notRun`, `preview`, `async` and the batch keys; `LEVEL_UNSUPPORTED` is gone.
 
-## 0.34.0 — 2026-11-02
+## 0.34.0 (2026-11-02)
 
 canon adopts atip/1 1.1.2 and meets its L1: `canon schema` is the contract's self-description, every argument declares its constraints, domain and validators, paging cursors and `--fields` follow the contract, and `atip check` runs the 28 L0 and 31 L1 checks.
 
@@ -2735,7 +2770,7 @@ The relations declared in 0.34 (every command with a rule or a validator; a doma
 - Fix the calls now refused: `export --after` later than `--before`, integer options above 2^53-1.
 - An `atip check` fixture written for 0.33: replace `registry` and `warnings` prose rows by names (or `"registry": "from-schema"`), add `contractVersion`, and expect `FIXTURE_INVALID` for a row with `meaning` or `fix`.
 
-## 0.33.0 — 2026-11-01
+## 0.33.0 (2026-11-01)
 
 ### Breaking
 
@@ -2830,7 +2865,7 @@ The thirteen exit-2 codes named for a failure during the work (and `WRITE_FAILED
 ### Changed
 - The error value (`CliError` and its builder), `redact`, the error-code row type, JSON-mode detection, the one-line envelope output and the shell quoting and splitting of next-step commands moved into a new workspace crate, `atip`, that depends on no canon crate. Output, exit codes and the command spec file are byte-identical to 0.32.0.
 
-## 0.32.0 — 2026-10-31
+## 0.32.0 (2026-10-31)
 
 An agent can record the approval a human gave in the conversation, and release notes move from the README to this file.
 
@@ -2845,7 +2880,7 @@ An agent can record the approval a human gave in the conversation, and release n
 - An agent role calling one of the four commands without `--relayed-via` still gets `HUMAN_ONLY`; the hint now describes showing the brief, asking, and recording with `--relayed-via`. The skill guides and `canon status` next steps describe the same procedure instead of "report the command and wait".
 - Release notes live in `CHANGELOG.md`; the README keeps the introduction and quick start. Contributors run `just` to list the build, test, lint and gate recipes.
 
-## 0.31.0 — 2026-10-28
+## 0.31.0 (2026-10-28)
 
 Id options lose their `-id` suffix, briefs become plain frontmatter documents, and `canon search` / `canon trace` are new.
 
@@ -2898,7 +2933,7 @@ Id options lose their `-id` suffix, briefs become plain frontmatter documents, a
 
 3. Tools that read `canon status --json` must read `briefs` instead of `brief` (`statusVersion` 4).
 
-## 0.30.0 — 2026-10-27
+## 0.30.0 (2026-10-27)
 
 Stored records get one naming rule and `evidence_record` becomes `evidence`; `canon migrate` moves a 0.29 repo over.
 
@@ -2917,11 +2952,11 @@ Stored records get one naming rule and `evidence_record` becomes `evidence`; `ca
 1. Run `canon migrate`, review the plan, then `canon migrate --commit --plan-digest <digest from the preview>`.
 2. Restart any paged `canon query` from the first page.
 
-## 0.29.0 — 2026-10-25
+## 0.29.0 (2026-10-25)
 
 `canon gate check`, `canon status` and batch `canon evidence add` run much faster on large repos, with identical output.
 
-## 0.28.0 — 2026-10-24
+## 0.28.0 (2026-10-24)
 
 One grammar for the whole CLI, generated from one command spec. Old spellings fail with exit `2` and an `error.hint` naming the replacement; no deprecated aliases.
 
@@ -3040,7 +3075,7 @@ One grammar for the whole CLI, generated from one command spec. Old spellings fa
 4. Scripts reading `--json`: read `data`, use camelCase keys, treat exit `1` (finding) and `2` (refused) differently.
 5. Use `--rev` (default `HEAD`) instead of `--pin`/`--sha`; use the bare preview then `--commit --plan-digest` instead of `purge --confirm`/`--dry-run`.
 
-## 0.27.0 — 2026-10-22
+## 0.27.0 (2026-10-22)
 
 Two safety fixes: a gate can no longer pass without canon state, and read commands no longer write.
 
@@ -3051,7 +3086,7 @@ Two safety fixes: a gate can no longer pass without canon state, and read comman
 - Commands that `canon schema` marks `effect: read` leave the tree unchanged (`status`, `gate check`, `report --check` and `query` reads no longer write).
 - `query` fails with an unavailable-tier error when the hot path is a directory or not a SQLite file; `format` refuses a corpus root that is not a directory.
 
-## 0.26.0 — 2026-10-22
+## 0.26.0 (2026-10-22)
 
 `brief check` now reads a brief in the language it is written in, judges Intent and Questions, and adds six advisory prose rules.
 
@@ -3074,7 +3109,7 @@ Two safety fixes: a gate can no longer pass without canon state, and read comman
 2. Polish briefs that now report advisories, or waive a finding with a reason.
 3. Fix scripts that pass a `--project-id` naming no configured spec root; they now exit `2`.
 
-## 0.25.0 — 2026-10-21
+## 0.25.0 (2026-10-21)
 
 Brief approval holds back only the change it approves, `canon dashboard` works in any repo and can approve briefs, and 0.24.0's deprecated spellings are removed.
 
@@ -3095,7 +3130,7 @@ Brief approval holds back only the change it approves, `canon dashboard` works i
 1. Replace the removed spellings in scripts and add `--reason` to `finding close --disposition rejected|deferred`.
 2. Run `canon skills install` once to prune files 0.24 shipped that 0.25 no longer does.
 
-## 0.24.1 — 2026-10-21
+## 0.24.1 (2026-10-21)
 
 A fixed blocker now re-verifies only the scenarios it names.
 
@@ -3105,7 +3140,7 @@ A fixed blocker now re-verifies only the scenarios it names.
 ### Changed
 - After a `fixed` close of a finding with `scenario_ids`, only the named scenarios with evidence need newer evidence; `gate check`, ship and `status` agree.
 
-## 0.24.0 — 2026-10-19
+## 0.24.0 (2026-10-19)
 
 Each concept gets one flag name across every command, and evidence batches bind each attachment to the scenario it belongs to.
 
@@ -3126,7 +3161,7 @@ Each concept gets one flag name across every command, and evidence batches bind 
 1. Switch scripts to the new flag names and `--kind` values; the old ones warn until 0.25.0.
 2. If a batch passed screenshots as bare `--artifact`, let the report carry them per test or use `--artifact <scenario-id>=<path>`.
 
-## 0.23.0 — 2026-10-18
+## 0.23.0 (2026-10-18)
 
 The working set keeps only current records: superseded versions move to `.canon/archive`, evidence stops carrying attachments, reviews pin verdicts and checks, and artifact bytes can live off git.
 
@@ -3151,7 +3186,7 @@ The working set keeps only current records: superseded versions move to `.canon/
 2. Remove `--drop-attachment`/`--drop-reason` from scripts; add `--history` to `canon query` calls reading superseded versions; read `pins.checks`.
 3. Optional: `canon artifacts migrate --to <tier>` moves artifact bytes off git.
 
-## 0.22.0 — 2026-10-17
+## 0.22.0 (2026-10-17)
 
 Gates fail closed on policy drift and unverified fixes, a tracked known gap can be accepted without a false `faithful` verdict, and every refusal has a hint. 0.21 deprecated names are removed.
 
@@ -3175,7 +3210,7 @@ Gates fail closed on policy drift and unverified fixes, a tracked known gap can 
 2. If `canon gate check` now exits 1 on policy, have the human run `canon policy approve --by <human> --note "<words>"`, or restore the approved policy files from git.
 3. After a blocker closed `fixed`, or an approved chore, re-record with `canon evidence add --all-scenarios …` and re-review before `--to shipped`.
 
-## 0.21.1 — 2026-10-16
+## 0.21.1 (2026-10-16)
 
 Patch release: clearer refusals for outside-the-repo evidence, and `--reason` on every status transition.
 
@@ -3188,7 +3223,7 @@ Patch release: clearer refusals for outside-the-repo evidence, and `--reason` on
 ### Removed
 - Error code `SUBJECT_REASON_UNEXPECTED`; drop any branch that handled it.
 
-## 0.21.0 — 2026-10-16
+## 0.21.0 (2026-10-16)
 
 One verb grammar, `meta.next` on every write so agents need not call `canon status`, declared agent roles, a core-plus-role skill, and attachments that carry forward on re-attestation.
 
@@ -3212,7 +3247,7 @@ One verb grammar, `meta.next` on every write so agents need not call `canon stat
 2. Switch to the new spellings before 0.22.0 (`context-pack new`, `prompt add`, `divergence add`, `demo add`, `subject status <id> --to <state>`).
 3. Read `.data` and `.meta` of write JSON; match the leading lines of write output, since `next:` is now last.
 
-## 0.20.0 — 2026-10-15
+## 0.20.0 (2026-10-15)
 
 Agents can drive the CLI without `--help`: `canon schema` describes every command, all take `--json`, every refusal has a stable code, lists are paged, and `purge` deletes only a reviewed plan.
 
@@ -3236,7 +3271,7 @@ Agents can drive the CLI without `--help`: `canon schema` describes every comman
 2. Replace `canon purge --dry-run` with `--kind <kind> --before <time> --plan`, then rerun with `--confirm <planDigest>`; replace `canon learn request` with `canon learn approve`.
 3. Scripts reading all records from `query`, `finding list`, `export`, `divergence status` must pass `--all` or follow `meta.nextCursor`; match error codes, not `refused —`.
 
-## 0.19.0 — 2026-10-15
+## 0.19.0 (2026-10-15)
 
 The brief becomes a PRD that canon can check: a fixed skeleton with numbered flow steps, `canon brief check`, a digest-bound approval, flow-step coverage, a chore brief, and a configurable language.
 
@@ -3259,7 +3294,7 @@ The brief becomes a PRD that canon can check: a fixed skeleton with numbered flo
 1. Run `canon skills install`, and re-approve briefs whose `Approved:` line has no digest with `canon brief approve`.
 2. Make scripts that read `tasks.md` treat it as optional.
 
-## 0.18.0 — 2026-10-13
+## 0.18.0 (2026-10-13)
 
 One `evidence add` now attests every scenario a test report covers, one `review add` reviews a batch, a shipped subject can be reopened in its approved scope, and a change can have several subjects.
 
@@ -3283,7 +3318,7 @@ One `evidence add` now attests every scenario a test report covers, one `review 
 1. Run `canon skills install` to refresh the skill and see the `owned-paths:` ignore list.
 2. Make scripts expect one row per change from `canon query --kind change`, and match `formatter-rewritten` as well as `stale` from `canon skills check`.
 
-## 0.17.0 — 2026-10-12
+## 0.17.0 (2026-10-12)
 
 canon keeps its specs, its changes and every approval under `.canon/`, reads external plans without writing into them, asks which harnesses get the skill, and `canon migrate` moves a 0.16 repo over.
 
@@ -3308,7 +3343,7 @@ canon keeps its specs, its changes and every approval under `.canon/`, reads ext
 2. Run `canon skills check` and `canon skills doctor`; update `canon status --json` readers from `brief.proposal` to `brief.brief`, `brief.briefExists`, `brief.source`.
 3. Record approvals in `.canon/changes/<change>/brief.md`; repos with `{ dialect: openspec, root: . }` keep it as an external source.
 
-## 0.16.0 — 2026-10-12
+## 0.16.0 (2026-10-12)
 
 After one human approval the agent can drive on its own: one approval per scope, promote on write, a self-refreshing scenario index, policy levels, review artifacts, and checked legacy reviews.
 
@@ -3333,7 +3368,7 @@ After one human approval the agent can drive on its own: one approval per scope,
 2. Add `.canon/audit/`, `.canon/scenario-index.lock`, `.canon/artifact-store.lock` to `.gitignore`; set `fetch-depth: 0` on the CI checkout running `gate check`.
 3. Record each brief approval as an `Approved:` line or pass `--override-reason`; update scripts matching `status` step text or parsing `--json`; optionally add `write: { promote: auto }`.
 
-## 0.15.0 — 2026-10-11
+## 0.15.0 (2026-10-11)
 
 Reviews pin what they saw, re-attesting cannot silently drop bound files, external audits sit beside declared evidence, and the policy gets an approver.
 
@@ -3357,7 +3392,7 @@ Reviews pin what they saw, re-attesting cannot silently drop bound files, extern
 2. Have a human run `canon policy approve --by <who>` and commit `.canon/policy.approval.json`.
 3. Update scripts that parse the failure-class list or re-attest with fewer files; re-run `canon skills install`.
 
-## 0.14.0 — 2026-10-11
+## 0.14.0 (2026-10-11)
 
 The skill becomes a working loop for agents, `canon init` sets that loop up, bound evidence stays provable, units and reviews carry a session, and `canon status` says what to run next.
 
@@ -3381,7 +3416,7 @@ The skill becomes a working loop for agents, `canon init` sets that loop up, bou
 1. Add `{ dialect: openspec, root: . }` to `plans.sources` (pre-0.14 repos keep `[]`) for `change new`; commit `.canon/artifacts/`; run `canon evidence vault` once.
 2. Re-run `canon skills install`; update scripts parsing write-command output; if an adopted change lost its subject, run `canon subject adopt <change> --subject <id>`.
 
-## 0.13.1 — 2026-10-10
+## 0.13.1 (2026-10-10)
 
 Codex agents can now discover canon: the Codex skill is installed where Codex reads it.
 
@@ -3393,7 +3428,7 @@ Codex agents can now discover canon: the Codex skill is installed where Codex re
 1. Re-run `canon skills install`; Codex does not see canon until you do.
 2. If you use the developer-only `canon/skills-dev` materializer (now writes `.agents/skills/<name>/SKILL.md`), delete old `.codex/skills/<name>.md` files by hand.
 
-## 0.13.0 — 2026-10-09
+## 0.13.0 (2026-10-09)
 
 `canon context --json` carries a typed policy summary, and unknown `policy.yaml` keys fail the gate.
 
@@ -3405,7 +3440,7 @@ Codex agents can now discover canon: the Codex skill is installed where Codex re
 1. Update consumers that parsed the old policy strings to read the fields directly and check for an `invalid` key instead of an `INVALID` prefix.
 2. Fix or remove any unknown top-level key in `.canon/policy.yaml`.
 
-## 0.12.0 — 2026-10-09
+## 0.12.0 (2026-10-09)
 
 Ledger commands fail loudly on an invalid `canon.yaml`, and an opt-in independent-review gate is added.
 
@@ -3422,7 +3457,7 @@ Ledger commands fail loudly on an invalid `canon.yaml`, and an opt-in independen
 ### Upgrading
 1. Fix any `canon.yaml` that only worked through the old fallback; rewrite a legacy `tiers: git:` layout to `tiers: { local: { backend: git, root: .canon/ledger } }`.
 
-## 0.11.0 — 2026-10-09
+## 0.11.0 (2026-10-09)
 
 Experimental, off-by-default binding of evidence to files your own runner or agent produced; canon still never runs a test.
 
@@ -3431,7 +3466,7 @@ Experimental, off-by-default binding of evidence to files your own runner or age
 - `canon evidence add --report junit:<path>` or `cucumber:<path>` parses the report, records the matched case and outcome, and refuses a `faithful` verdict over a failed case.
 - Policy `experimental.evidence_binding` with `mode: off | warn | require`, minimum `strength`, and optional filters; repos that do not set it are unaffected, and the shape may change.
 
-## 0.10.0 — 2026-10-08
+## 0.10.0 (2026-10-08)
 
 Golden-path-only specs become visible through scenario case tags.
 
@@ -3443,14 +3478,14 @@ Golden-path-only specs become visible through scenario case tags.
 ### Upgrading
 1. Before setting `require_cases`, tag existing failure-path scenarios; untagged scenarios satisfy no case.
 
-## 0.9.1 — 2026-10-07
+## 0.9.1 (2026-10-07)
 
 Fixes the `@journeykit/canon` launcher's exit status.
 
 ### Fixed
 - The launcher in 0.8.0–0.9.0 always exited 0, hiding refusals and a red `canon gate check`; it now passes the binary's exit code through.
 
-## 0.9.0 — 2026-10-07
+## 0.9.0 (2026-10-07)
 
 The Gherkin `@subject:<id>` tag becomes the only subject-to-scenario link.
 
@@ -3464,7 +3499,7 @@ The Gherkin `@subject:<id>` tag becomes the only subject-to-scenario link.
 1. Tag each subject's scenarios with `@subject:<id>`.
 2. Re-run `canon inventory sync` before moving a subject to `shipped`.
 
-## 0.8.0 — 2026-10-03
+## 0.8.0 (2026-10-03)
 
 Provider projections consolidate into a single `canon` skill, with stricter signed-approval and quarantine boundaries.
 

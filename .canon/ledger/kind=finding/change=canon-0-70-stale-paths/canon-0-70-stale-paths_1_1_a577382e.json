@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-070",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T02:09:12.005155886Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-70-stale-paths",
+  "code_tree": "46bd22e5d59fbf21ca15a3b89159740c656316ba",
+  "digest": "sha256:53fb71b932d0f941106d31c2695396902e9e5c6c78665f74076aaa146ca11796",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 두 명령에 `stale evidence` 목록이 생긴다. 낡은 시나리오가 없으면 글에도 `--json`에도 나오지 않는다.",
+    "prefix": "ate.code-scopes.08`\n\n### F1 목록\n\n",
+    "suffix": "\n- `status`는 subject마다 `data.sub"
+  },
+  "file_ref": ".canon/changes/canon-0-70-stale-paths/brief.md:61",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAX6H98CD34HZBQ07PTQ7KMD",
+  "reviewed_sha": "5ab5525dc27a7192aed9f4175d06539205a2715b",
+  "reviewer": "brief-reviewer-070",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "The new list makes canon status judge staleness in full (changed paths and commit counts per base commit, and code diffs for unscoped chores), where today it only checks that base commits can be read; the brief sets no bound on that added cost, against the aim that canon costs less and hinders less.",
+  "worktree_dirty": false
+}

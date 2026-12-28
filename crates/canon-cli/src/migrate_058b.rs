@@ -197,7 +197,11 @@ pub fn refuse_if_newer_format(matches: &clap::ArgMatches) -> Option<ExitCode> {
     if NO_RECORD_COMMANDS.contains(&cmd.as_str()) {
         return None;
     }
-    let err = check_known_format(&repo_root_from_matches(matches)).err()?;
+    let repo = repo_root_from_matches(matches);
+    if crate::remote::address::points(&repo) {
+        return None;
+    }
+    let err = check_known_format(&repo).err()?;
     let json = atip::argv_wants_json();
     Some(ExitCode::from(err.emit(&format!("canon {cmd}"), json)))
 }
@@ -330,7 +334,8 @@ pub fn refuse_if_unmigrated(
         return None;
     }
     let repo = repo_root_from_matches(matches);
-    if !repo.join("canon.yaml").is_file() {
+    // The records of a pointer are on its server: what an old checkout left under `.canon/` is not them.
+    if !repo.join("canon.yaml").is_file() || crate::remote::address::points(&repo) {
         return None;
     }
     let json = atip::argv_wants_json();

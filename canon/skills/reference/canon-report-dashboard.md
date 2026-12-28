@@ -32,6 +32,11 @@ check` can byte-diff it deterministically. `source_git_sha` belongs
 only in `report snapshot`'s `manifest.json` (below), which is never
 drift-checked.
 
+The report shows each of the three digests, and each `reviewed_sha` of the
+Review rounds table, in eight hex digits, longer only where two shown in that
+table begin alike. A committed report that holds longer ones is `DRIFT` once:
+build it again and commit it.
+
 ## `canon report build [--repo <dir>]`
 
 Renders the current nine-panel report to `<repo>/.canon/REPORT.md`.
@@ -165,7 +170,9 @@ can approve them in `canon dashboard` (briefs page) instead. An agent never
 clicks Approve or fills the form; it runs `canon briefs approve` only from the
 human's explicit answer, with `--relayed-via`. The page lists the approvals an
 agent recorded for the human under "Approved through an agent" (`relayed` in
-`GET /api/briefs`), with the role, actor and tool of each.
+`GET /api/briefs`), with the role, actor and tool of each. An approval given
+under a delegation names its plan review by the eight-digit short number that
+`canon trace` and `canon findings create --review` take.
 
 The dashboard renders SIX panels — trust matrix, role
 memory, flywheel funnel, review burn-down, review rounds, review totals.
@@ -177,7 +184,11 @@ Do not read a missing dashboard panel as an empty mart.
 The dashboard's freshness banner shows the snapshot's
 `generated_at`/`source_git_sha`/`source_digest` with a "scoped to this
 snapshot, not necessarily the live checkout" note — treat "matches
-`canon report`" as "matches the inputs that produced THIS snapshot".
+`canon report`" as "matches the inputs that produced THIS snapshot". The
+banner's commit and digest, and the Reviewed commit column of review rounds,
+are eight digits, longer only where two shown there begin alike; the manifest
+and the snapshot's tables hold them whole, and the search field of a long
+table finds a commit by either.
 
 ## Reading the nine panels
 

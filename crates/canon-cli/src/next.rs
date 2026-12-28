@@ -388,6 +388,8 @@ pub fn finish_with_steps<R: Report>(
     extras: Extras,
 ) {
     let Extras { meta, steps } = extras;
+    // the write has landed, so what it computed of the code may be written beside it
+    crate::git_rev::keep_code_trees();
     let after = after_with(repo, scope, staged, steps);
     if json {
         crate::json_out::data_with_next_and_meta(command, data, &after, meta);

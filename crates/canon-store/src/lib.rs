@@ -20,6 +20,7 @@ pub mod git;
 pub mod git_tier;
 pub mod outline;
 pub mod partition;
+mod preservation;
 pub mod snapshot;
 pub mod sqlite_tier;
 pub mod storage;

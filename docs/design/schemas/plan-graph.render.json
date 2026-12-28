@@ -1,0 +1,227 @@
+{
+  "$schema": "./render.schema.json",
+  "schemaVersion": 1,
+  "kind": "plan-graph",
+  "tables": [
+    {
+      "id": "thing",
+      "title": "The three things",
+      "rows": "$.things[*]",
+      "anchor": "thing",
+      "columns": [
+        {
+          "title": "thing",
+          "value": "$.thing"
+        },
+        {
+          "title": "what it is",
+          "value": "$.whatItIs"
+        },
+        {
+          "title": "where it comes from",
+          "value": "$.whereItComesFrom"
+        }
+      ]
+    },
+    {
+      "id": "compared",
+      "title": "What the server compares",
+      "rows": "$.comparisons[*]",
+      "anchor": "compared",
+      "columns": [
+        {
+          "title": "compared",
+          "value": "$.compared"
+        },
+        {
+          "title": "asks for an answer",
+          "value": "$.asksForAnAnswer"
+        },
+        {
+          "title": "is only shown",
+          "value": "$.isOnlyShown"
+        }
+      ]
+    },
+    {
+      "id": "item-event",
+      "title": "Lines about items",
+      "rows": "$.itemEvents[*]",
+      "anchor": "item-event",
+      "columns": [
+        {
+          "title": "`event`",
+          "value": "$.event"
+        },
+        {
+          "title": "names",
+          "value": "$.names"
+        },
+        {
+          "title": "says",
+          "value": "$.says"
+        }
+      ]
+    },
+    {
+      "id": "directive-event",
+      "title": "Lines about directives",
+      "rows": "$.directiveEvents[*]",
+      "anchor": "directive-event",
+      "columns": [
+        {
+          "title": "`event`",
+          "value": "$.event"
+        },
+        {
+          "title": "names",
+          "value": "$.names"
+        },
+        {
+          "title": "says",
+          "value": "$.says"
+        }
+      ]
+    },
+    {
+      "id": "settled",
+      "title": "A directive settled into items",
+      "rows": "$.settledDirectives[*]",
+      "anchor": "settled",
+      "columns": [
+        {
+          "title": "the items",
+          "value": "$.items"
+        },
+        {
+          "title": "the directive",
+          "value": "$.directive"
+        }
+      ]
+    },
+    {
+      "id": "stored",
+      "title": "Where each thing is stored",
+      "rows": "$.storage[*]",
+      "anchor": "stored",
+      "columns": [
+        {
+          "title": "what",
+          "value": "$.what"
+        },
+        {
+          "title": "where",
+          "value": "$.where"
+        },
+        {
+          "title": "why",
+          "value": "$.why"
+        }
+      ]
+    },
+    {
+      "id": "offline",
+      "title": "What stops and what goes on",
+      "rows": "$.offline[*]",
+      "anchor": "offline",
+      "columns": [
+        {
+          "title": "stops",
+          "value": "$.stops"
+        },
+        {
+          "title": "goes on",
+          "value": "$.goesOn"
+        }
+      ]
+    },
+    {
+      "id": "database-considered",
+      "title": "Databases considered and rejected",
+      "rows": "$.databaseAlternatives[*]",
+      "anchor": "database-considered",
+      "columns": [
+        {
+          "title": "considered",
+          "value": "$.considered"
+        },
+        {
+          "title": "why not",
+          "value": "$.whyNot"
+        }
+      ]
+    },
+    {
+      "id": "database-loss",
+      "title": "The database after a loss",
+      "rows": "$.databaseLosses[*]",
+      "anchor": "database-loss",
+      "columns": [
+        {
+          "title": "part of the database",
+          "value": "$.part"
+        },
+        {
+          "title": "after a loss",
+          "value": "$.afterALoss"
+        }
+      ]
+    },
+    {
+      "id": "work-event",
+      "title": "Work events",
+      "rows": "$.workEvents[*]",
+      "anchor": "work-event",
+      "columns": [
+        {
+          "title": "event",
+          "value": "$.event"
+        },
+        {
+          "title": "says",
+          "value": "$.says"
+        }
+      ]
+    },
+    {
+      "id": "tried",
+      "title": "Methods tried",
+      "rows": "$.trials[*]",
+      "anchor": "tried",
+      "columns": [
+        {
+          "title": "method",
+          "value": "$.method"
+        },
+        {
+          "title": "overlaps found",
+          "value": "$.overlapsFound"
+        },
+        {
+          "title": "unrelated pairs hit",
+          "value": "$.unrelatedPairsHit"
+        }
+      ]
+    },
+    {
+      "id": "field",
+      "title": "Structures from other fields",
+      "rows": "$.fields[*]",
+      "anchor": "field",
+      "columns": [
+        {
+          "title": "structure",
+          "value": "$.structure"
+        },
+        {
+          "title": "field",
+          "value": "$.field"
+        },
+        {
+          "title": "left out",
+          "value": "$.leftOut"
+        }
+      ]
+    }
+  ]
+}

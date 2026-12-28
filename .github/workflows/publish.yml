@@ -865,7 +865,7 @@ jobs:
       # first publish depends on the token: if that fails, no other package
       # of this version has gone out), then the @monotide/canon wrapper LAST
       # (its optionalDependencies point at the platform packages, which
-      # must already resolve on npm). Each step is idempotent: a re-run /
+      # must already resolve on npm: the step before it waits for that). Each step is idempotent: a re-run /
       # a recovery pass skips whatever already shipped at $VERSION.
       # A dry run runs these five steps too, with the same commands: each sets NPM_CONFIG_DRY_RUN (true for a manual
       # run with dry_run, false for a tag push and for dry_run=false), and the publish then writes nothing to the
@@ -942,6 +942,20 @@ jobs:
           else
             npm publish "$TARBALL" --provenance --access public
           fi
+
+      # npm shows a new version some time after it took it, and not in the order of the publishes (#464). An install that finds
+      # the launcher and not its platform package stays without a binary, so the launcher waits until an installer can get
+      # all four. The script reads dry_run from its env: a dry run published nothing and waits for nothing.
+      # scripts/check-release-workflow-safety.py reads where this step sits.
+      - name: Wait until npm shows the platform packages
+        env:
+          VERSION: ${{ needs.read-version.outputs.version }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          FLAG=""
+          if [ "$DRY_RUN" = "true" ]; then FLAG="--dry-run"; fi
+          python3 scripts/wait-npm.py --version "$VERSION" $FLAG @monotide/canon-core-linux-arm64 @monotide/canon-core-darwin-arm64 @monotide/canon-core-linux-x64 @monotide/canon-core-win32-x64
 
       - name: Publish @monotide/canon launcher (idempotent)
         env:

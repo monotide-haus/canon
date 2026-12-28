@@ -253,6 +253,11 @@ pub struct WorkflowTrigger {
     /// Workflow role names allowed to waive this trigger via `canon workflows waive`; empty means unwaivable.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waive_roles: Vec<String>,
+    /// The reasons a waiver of this trigger stands on, each named once: `canon workflows waive` asks for one of them as
+    /// `--waive-reason`; empty asks for none (0.70).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(inner(pattern(super::workflow::ID_PATTERN), length(min = 1, max = 60)))]
+    pub waive_reasons: Vec<String>,
 }
 
 /// `storage:`. Parsed by hand (`canon_store::storage::StorageConfig::from_yaml`); this is its shape.

@@ -4111,7 +4111,12 @@ fn shipped_ui_repo(extra: &str, files: &[(&str, &str)]) -> TempDir {
     let mut all = vec![("workflows/ui/1.0.0.yaml", UI)];
     all.extend_from_slice(files);
     let dir = ready_to_ship_repo(&format!("{extra}{UI_TRIGGER}"), &all, "");
-    let r = dir.path();
+    ship(dir.path());
+    dir
+}
+
+/// Evidence and review of both scenarios of a [`ready_to_ship_repo`], then `s` moved to `shipped` and committed.
+fn ship(r: &Path) {
     for sid in ["cart.add.01", "cart.add.02"] {
         ok(
             r,
@@ -4151,7 +4156,6 @@ fn shipped_ui_repo(extra: &str, files: &[(&str, &str)]) -> TempDir {
         ok(r, &["subjects", "move", "s", "--to", st]);
     }
     commit(r);
-    dir
 }
 
 /// workflow.diff-gate.11 (F4): a new change under the shipped subject, or the reopened subject, gives a clean check.
@@ -5444,4 +5448,550 @@ fn context_status_92_the_first_reason_is_named_and_the_rest_counted() {
     let status = status_text(r);
     assert!(status.contains(SHIP), "{status}");
     ok(r, &["subjects", "move", "s", "--to", "shipped"]);
+}
+
+// ------------------------------------------------------------------------------------------------ waivers (0.70)
+
+/// The `ui` trigger naming the reasons a waiver of it stands on.
+fn declare_reasons(r: &Path, reasons: &str) {
+    let path = r.join("canon.yaml");
+    let config = std::fs::read_to_string(&path).unwrap();
+    let kept: Vec<&str> = config
+        .lines()
+        .filter(|line| !line.contains("waive_reasons:"))
+        .collect();
+    let declared = kept.join("\n").replacen(
+        "waive_roles: [lead]",
+        &format!("waive_roles: [lead]\n      waive_reasons: {reasons}"),
+        1,
+    );
+    std::fs::write(path, format!("{declared}\n")).unwrap();
+}
+
+/// `canon workflows waive <change> --trigger <trigger>` by the role `lead`, with `more`.
+fn waive_with(r: &Path, change: &str, trigger: &str, more: &[&str]) -> Output {
+    let args = [
+        "workflows",
+        "waive",
+        change,
+        "--trigger",
+        trigger,
+        "--workflow-role",
+        "lead",
+        "--rationale",
+        "copy only",
+    ];
+    run(r, &[&args[..], more].concat())
+}
+
+fn unwaive(r: &Path, change: &str, trigger: &str, more: &[&str]) -> Output {
+    let args = [
+        "workflows",
+        "unwaive",
+        change,
+        "--trigger",
+        trigger,
+        "--rationale",
+        "recorded by mistake",
+    ];
+    run(r, &[&args[..], more].concat())
+}
+
+/// The record files of the `workflow_event`s, path and bytes.
+fn event_files(r: &Path) -> Files {
+    tree(&r.join(".canon/ledger"))
+        .into_iter()
+        .filter(|(path, _)| path.contains("kind=workflow_event"))
+        .collect()
+}
+
+/// `canon <args>` without `--json`: the exit and what a person reads.
+fn read_text(r: &Path, args: &[&str]) -> (Option<i32>, String) {
+    let out = hermetic::canon()
+        .args(args)
+        .current_dir(r)
+        .output()
+        .expect("spawn canon binary");
+    (out.status.code(), text(&out))
+}
+
+/// [`ui_repo`] with the reasons `copy-only` and `revert`, a commit to check a pull request from, the change `b` and a
+/// file the trigger covers.
+fn reasons_repo() -> (TempDir, String) {
+    let dir = ui_repo("");
+    let r = dir.path();
+    declare_reasons(r, "[copy-only, revert]");
+    commit(r);
+    let base = head(r);
+    new_change(r, "b");
+    write(r, "apps/view.txt", "view\n");
+    (dir, base)
+}
+
+/// workflow.trigger.03 (F1): a trigger may name the reasons a waiver of it stands on.
+#[test]
+fn workflow_trigger_03_declared_waive_reasons_pass_the_check() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    declare_reasons(r, "[copy-only, revert]");
+    let checked = ok(r, &["workflows", "check"]);
+    assert_eq!(checked["data"]["problems"], serde_json::json!([]));
+}
+
+/// workflow.trigger.04 (F1, failure path): a repeated or misshapen reason is a configuration error, and an empty list
+/// asks for no reason.
+#[test]
+fn workflow_trigger_04_a_repeated_or_misshapen_reason_is_a_configuration_error() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    for (reasons, entry) in [
+        ("[copy-only, copy-only]", "waive_reasons/1"),
+        ("[revert, Copy Only]", "waive_reasons/1"),
+        ("['']", "waive_reasons/0"),
+    ] {
+        declare_reasons(r, reasons);
+        let out = run(r, &["workflows", "check"]);
+        let (exit, code, _) = refusal(&out);
+        assert_eq!(
+            (exit, code.as_str()),
+            (Some(2), "CONFIG_INVALID"),
+            "{reasons}"
+        );
+        assert!(
+            json(&out)["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(entry),
+            "{reasons}: {}",
+            text(&out)
+        );
+    }
+    declare_reasons(r, "[]");
+    ok(r, &["workflows", "check"]);
+    new_change(r, "b");
+    let waived = assert_ok(&waive_with(r, "b", "ui", &[]));
+    assert!(
+        waived["data"]["event"].get("waive_reason").is_none(),
+        "{waived}"
+    );
+}
+
+/// workflow.trigger.05 (F2): a waiver names one of the reasons, and `status` and a `--diff` check show it.
+#[test]
+fn workflow_trigger_05_a_waiver_names_a_reason_and_status_and_the_check_show_it() {
+    let (dir, base) = reasons_repo();
+    let r = dir.path();
+    new_change(r, "c");
+    let before = state(r);
+    assert_ok(&waive_with(
+        r,
+        "b",
+        "ui",
+        &["--waive-reason", "copy-only", "--dry-run"],
+    ));
+    assert_eq!(state(r), before, "a dry run writes nothing");
+
+    let waived = assert_ok(&waive_with(r, "b", "ui", &["--waive-reason", "copy-only"]));
+    assert_eq!(
+        waived["data"]["event"]["waive_reason"], "copy-only",
+        "{waived}"
+    );
+    write(
+        r,
+        "waivers.json",
+        r#"[{"change": "c", "trigger": "ui", "workflowRole": "lead", "waiveReason": "revert", "rationale": "reverts b"}]"#,
+    );
+    ok(r, &["workflows", "waive", "--input", "waivers.json"]);
+    std::fs::remove_file(r.join("waivers.json")).unwrap();
+    let status = ok(r, &["workflows", "status", "c"]);
+    assert_eq!(status["data"]["waivers"][0]["reason"], "revert", "{status}");
+    let (_, said) = read_text(r, &["workflows", "status", "b"]);
+    assert!(said.contains("reason copy-only"), "{said}");
+
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    let named = &json(&out)["data"]["waivedRequirements"];
+    assert_eq!(named[0]["reason"], "copy-only", "{named}");
+    assert_eq!(named[1]["reason"], "revert", "{named}");
+    let (exit, said) = read_text(r, &["gate", "check", "--diff", &format!("{base}..HEAD")]);
+    assert_eq!(exit, Some(0), "{said}");
+    assert!(
+        said.contains("ui: waived on `b` by lead, reason copy-only — copy only"),
+        "{said}"
+    );
+}
+
+/// workflow.trigger.06 (F2, failure path): a missing, unlisted or unasked reason is refused with nothing written.
+#[test]
+fn workflow_trigger_06_a_missing_unlisted_or_unasked_reason_is_refused() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    declare_reasons(r, "[copy-only, revert]");
+    append_config(
+        r,
+        "    - id: docs\n      paths: [\"docs/**\"]\n      require_workflows: [\"ui@1.0.0\"]\n      waive_roles: [lead]\n",
+    );
+    new_change(r, "b");
+    let before = state(r);
+    let asked = "trigger `ui` names the reasons a waiver stands on: pass --waive-reason with one of copy-only, revert";
+    for (trigger, more, reason, says) in [
+        ("ui", &[][..], "MISSING_ARGUMENT", asked),
+        (
+            "ui",
+            &["--waive-reason", "typo"][..],
+            "INVALID_VALUE",
+            "copy-only, revert",
+        ),
+        (
+            "docs",
+            &["--waive-reason", "copy-only"][..],
+            "INVALID_VALUE",
+            "trigger `docs` declares no `waive_reasons`",
+        ),
+    ] {
+        for dry in [&[][..], &["--dry-run"][..]] {
+            let out = waive_with(r, "b", trigger, &[more, dry].concat());
+            let (exit, code, given) = refusal(&out);
+            assert_eq!(
+                (exit, code.as_str(), given.as_str()),
+                (Some(2), "INPUT_INVALID", reason),
+                "{trigger} {more:?} {dry:?}: {}",
+                text(&out)
+            );
+            let error = &json(&out)["error"];
+            assert_eq!(error["field"], "/waiveReason", "{error}");
+            assert!(error["message"].as_str().unwrap().contains(says), "{error}");
+            assert_eq!(state(r), before, "a refused call writes nothing");
+        }
+    }
+    let waived = assert_ok(&waive_with(r, "b", "docs", &[]));
+    assert!(
+        waived["data"]["event"].get("waive_reason").is_none(),
+        "{waived}"
+    );
+}
+
+/// workflow.trigger.07 (F2, edge): a waiver from before the declaration still answers, and is said to name no reason.
+#[test]
+fn workflow_trigger_07_an_older_waiver_still_answers_as_reason_not_named() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "b");
+    let (_, said) = read_text(r, &["workflows", "status", "b"]);
+    assert!(!said.contains("reason"), "{said}");
+
+    declare_reasons(r, "[copy-only, revert]");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert!(demands(&out).is_empty(), "{}", text(&out));
+    assert_eq!(waivers_named(&out), ["b"]);
+    assert!(
+        json(&out)["data"]["waivedRequirements"][0]
+            .get("reason")
+            .is_none(),
+        "{}",
+        text(&out)
+    );
+    let (_, said) = read_text(r, &["gate", "check", "--diff", &format!("{base}..HEAD")]);
+    assert!(
+        said.contains("ui: waived on `b` by lead, reason not named — copy only"),
+        "{said}"
+    );
+    let (_, said) = read_text(r, &["workflows", "status", "b"]);
+    assert!(said.contains("reason not named"), "{said}");
+}
+
+/// workflow.trigger.08 (F3): a withdrawn waiver answers nothing, for the whole pull request and for a shipped subject,
+/// its record stays as written, and a new waiver answers again.
+#[test]
+fn workflow_trigger_08_a_withdrawn_waiver_is_counted_by_no_check() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    new_change(r, "b");
+    new_change(r, "c");
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "b");
+    assert_ok(&waive_with(r, "b", "ui", &["--one-pr"]));
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(waivers_named(&out), ["b"]);
+
+    let written = event_files(r);
+    let waivers: Vec<Value> = of_kind(r, "workflow_event")
+        .iter()
+        .map(|e| e["event_id"].clone())
+        .collect();
+    let before = state(r);
+    assert_ok(&unwaive(r, "b", "ui", &["--dry-run"]));
+    assert_eq!(state(r), before, "a dry run writes nothing");
+    let withdrawn = assert_ok(&unwaive(r, "b", "ui", &[]));
+    let mut ids = withdrawn["data"]["withdrawn"].as_array().unwrap().clone();
+    ids.sort_by_key(|id| id.as_str().unwrap().to_string());
+    let mut waivers = waivers;
+    waivers.sort_by_key(|id| id.as_str().unwrap().to_string());
+    assert_eq!(ids, waivers, "{withdrawn}");
+    assert_eq!(withdrawn["data"]["event"]["event"], "skip", "{withdrawn}");
+    let after = event_files(r);
+    assert_eq!(after.len(), written.len() + 1);
+    for file in &written {
+        assert!(after.contains(file), "a waiver record changed: {}", file.0);
+    }
+
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let found = demands(&out);
+    let asked = subjects(&found);
+    for step in UI_STEPS_B.iter().chain(&UI_STEPS_C) {
+        assert!(asked.contains(step), "{step}: {asked:?}");
+    }
+    assert!(waivers_named(&out).is_empty(), "{}", text(&out));
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+
+    // A shipped subject, without a range.
+    let dir = ready_to_ship_repo(
+        UI_TRIGGER,
+        &[("workflows/ui/1.0.0.yaml", UI)],
+        "---\ntouches: [apps/view.txt]\n---\n",
+    );
+    let r = dir.path();
+    write(r, "apps/view.txt", "view\n");
+    waive_ui(r, "a");
+    ship(r);
+    assert_eq!(run(r, &["gate", "check"]).status.code(), Some(0));
+    let asked = "workflow a:ui@1.0.0:shoot";
+    let said = status_text(r);
+    assert!(!said.contains(asked), "{said}");
+    assert_ok(&unwaive(r, "a", "ui", &[]));
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert!(subjects(&demands(&out)).contains(&asked), "{}", text(&out));
+    let said = status_text(r);
+    assert!(said.contains(asked), "{said}");
+
+    // A past change with no record, under a shipped subject, before a scale judgement came to be required: a waiver
+    // recorded by mistake and withdrawn leaves it as it was.
+    let dir = ready_to_ship_repo(UI_TRIGGER, &[("workflows/ui/1.0.0.yaml", UI)], "");
+    let r = dir.path();
+    ship(r);
+    let config = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    let required = config.replacen(
+        "  root: workflows\n",
+        "  root: workflows\n  required: true\n  scale: scale/1.0.0.yaml\n",
+        1,
+    );
+    std::fs::write(r.join("canon.yaml"), required).unwrap();
+    write(r, "scale/1.0.0.yaml", SCALE);
+    ok(r, &["workflows", "lock"]);
+    new_change(r, "n");
+    let before = gate_unjudged(r, &[]);
+    assert_eq!(before.1, Some(0), "{before:?}");
+    waive_ui(r, "a");
+    waive_ui(r, "n");
+    let (advisory, exit, violations) = gate_unjudged(r, &[]);
+    assert_eq!(exit, Some(1), "a standing waiver counts: {violations}");
+    assert!(advisory.is_some(), "a standing waiver counts: {violations}");
+    assert_ok(&unwaive(r, "a", "ui", &[]));
+    assert_ok(&unwaive(r, "n", "ui", &[]));
+    assert_eq!(gate_unjudged(r, &[]), before);
+}
+
+/// workflow.trigger.09 (F3): a waiver the gate fails on, of a renamed trigger or by a role no longer permitted, is
+/// withdrawn and the failure goes with it.
+#[test]
+fn workflow_trigger_09_withdrawing_an_invalid_waiver_clears_the_gate() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    append_config(
+        r,
+        "    - id: docs\n      paths: [\"docs/**\"]\n      require_workflows: [\"ui@1.0.0\"]\n      waive_roles: [lead]\n",
+    );
+    new_change(r, "b");
+    new_change(r, "c");
+    assert_ok(&waive_with(r, "b", "docs", &[]));
+    waive_ui(r, "c");
+    assert_eq!(run(r, &["gate", "check"]).status.code(), Some(0));
+
+    let path = r.join("canon.yaml");
+    let config = std::fs::read_to_string(&path).unwrap();
+    let changed = config.replace("id: docs", "id: prose").replacen(
+        "waive_roles: [lead]",
+        "waive_roles: [owner]",
+        1,
+    );
+    std::fs::write(path, changed).unwrap();
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let found = demands(&out);
+    for reason in ["WORKFLOW_TRIGGER_UNKNOWN", "WORKFLOW_ROLE_MISMATCH"] {
+        assert!(
+            found.iter().any(|(_, message)| message.contains(reason)),
+            "{reason}: {found:?}"
+        );
+    }
+
+    let written = event_files(r);
+    assert_ok(&unwaive(r, "b", "docs", &[]));
+    assert_ok(&unwaive(r, "c", "ui", &[]));
+    let out = run(r, &["gate", "check"]);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    let after = event_files(r);
+    assert!(written.iter().all(|file| after.contains(file)));
+}
+
+/// workflow.trigger.10 (F3, failure path): where no waiver stands nothing is written; an unknown trigger or change and
+/// a blank rationale are refused.
+#[test]
+fn workflow_trigger_10_nothing_to_withdraw_writes_nothing_and_unknown_names_are_refused() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    new_change(r, "b");
+    let nothing = |r: &Path| {
+        let before = state(r);
+        let out = assert_ok(&unwaive(r, "b", "ui", &[]));
+        assert_eq!(out["data"]["withdrawn"], serde_json::json!([]), "{out}");
+        assert!(out["data"].get("event").is_none(), "{out}");
+        assert_eq!(state(r), before, "nothing to withdraw writes nothing");
+    };
+    nothing(r);
+    waive_ui(r, "b");
+    assert_ok(&unwaive(r, "b", "ui", &[]));
+    nothing(r);
+
+    let before = state(r);
+    for (change, trigger, code, reason) in [
+        (
+            "b",
+            "no-such",
+            "WORKFLOW_NOT_FOUND",
+            "WORKFLOW_TRIGGER_UNKNOWN",
+        ),
+        ("no-such", "ui", "CHANGE_NOT_FOUND", ""),
+    ] {
+        let out = unwaive(r, change, trigger, &[]);
+        let (exit, got, why) = refusal(&out);
+        assert_eq!((exit, got.as_str()), (Some(2), code), "{}", text(&out));
+        if !reason.is_empty() {
+            assert_eq!(why, reason);
+        }
+    }
+    let blank = run(
+        r,
+        &[
+            "workflows",
+            "unwaive",
+            "b",
+            "--trigger",
+            "ui",
+            "--rationale",
+            " ",
+        ],
+    );
+    assert_eq!(refusal(&blank).0, Some(2), "{}", text(&blank));
+    assert_eq!(state(r), before, "a refused call writes nothing");
+}
+
+/// workflow.trigger.11 (F4): `workflows status` says which waiver stands on which reason and what was withdrawn.
+#[test]
+fn workflow_trigger_11_status_lists_each_waiver_and_its_withdrawal() {
+    let (dir, _) = reasons_repo();
+    let r = dir.path();
+    new_change(r, "c");
+    assert_ok(&waive_with(r, "b", "ui", &["--waive-reason", "copy-only"]));
+    let withdrawal = assert_ok(&unwaive(r, "b", "ui", &[]));
+    assert_ok(&waive_with(
+        r,
+        "b",
+        "ui",
+        &["--waive-reason", "revert", "--one-pr"],
+    ));
+    assert_ok(&waive_with(r, "b", "ui", &["--waive-reason", "copy-only"]));
+
+    let status = ok(r, &["workflows", "status", "b"]);
+    let waivers = status["data"]["waivers"].as_array().unwrap();
+    assert_eq!(waivers.len(), 3, "{status}");
+    let gone = &waivers[0];
+    assert_eq!(
+        (
+            &gone["trigger"],
+            &gone["role"],
+            &gone["reason"],
+            &gone["rationale"]
+        ),
+        (
+            &Value::from("ui"),
+            &Value::from("lead"),
+            &Value::from("copy-only"),
+            &Value::from("copy only")
+        )
+    );
+    assert_eq!(gone["onePr"], false);
+    assert_eq!(gone["withdrawn"]["actor"], "impl-1");
+    assert_eq!(gone["withdrawn"]["rationale"], "recorded by mistake");
+    assert_eq!(
+        gone["withdrawn"]["event"],
+        withdrawal["data"]["event"]["event_id"]
+    );
+    let at = gone["withdrawn"]["at"].as_str().unwrap();
+    assert_eq!(waivers[1]["onePr"], true);
+    assert!(waivers[1].get("withdrawn").is_none() && waivers[2].get("withdrawn").is_none());
+
+    let (_, said) = read_text(r, &["workflows", "status", "b"]);
+    let lines: Vec<&str> = said
+        .lines()
+        .skip_while(|line| line.trim() != "waivers:")
+        .skip(1)
+        .take(3)
+        .collect();
+    assert_eq!(lines.len(), 3, "{said}");
+    for line in &lines {
+        assert!(line.trim().starts_with("ui by lead, reason "), "{line}");
+        assert!(line.contains("copy only"), "{line}");
+    }
+    assert!(
+        lines[0].contains(&format!("withdrawn by impl-1 at {at}: recorded by mistake")),
+        "{said}"
+    );
+    assert!(lines[1].contains("reason revert") && lines[1].contains("for one pull request"));
+    assert!(
+        !lines[2].contains("withdrawn") && !lines[2].contains("pull request"),
+        "{said}"
+    );
+
+    let none = ok(r, &["workflows", "status", "c"]);
+    assert!(none["data"].get("waivers").is_none(), "{none}");
+    let (_, said) = read_text(r, &["workflows", "status", "c"]);
+    assert!(!said.contains("waivers:"), "{said}");
+}
+
+/// workflow.trigger.12 (F4, failure path): the gate's verdict does not read the reason, and a withdrawn waiver is not
+/// among those it names.
+#[test]
+fn workflow_trigger_12_the_verdict_does_not_read_the_reason() {
+    let (dir, base) = reasons_repo();
+    let r = dir.path();
+    new_change(r, "c");
+    assert_ok(&waive_with(r, "b", "ui", &["--waive-reason", "revert"]));
+    assert_ok(&waive_with(r, "c", "ui", &["--waive-reason", "copy-only"]));
+    assert_ok(&unwaive(r, "c", "ui", &[]));
+    declare_reasons(r, "[copy-only]");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert!(demands(&out).is_empty(), "{}", text(&out));
+    assert_eq!(waivers_named(&out), ["b"]);
+    assert_eq!(
+        json(&out)["data"]["waivedRequirements"][0]["reason"],
+        "revert"
+    );
+    let (exit, said) = read_text(r, &["gate", "check", "--diff", &format!("{base}..HEAD")]);
+    assert_eq!(exit, Some(0), "{said}");
+    assert!(
+        said.contains("ui: waived on `b` by lead, reason revert — copy only"),
+        "{said}"
+    );
 }

@@ -373,6 +373,10 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         "workflows waive",
         &["change", "trigger", "workflowRole", "rationale", "actor"],
     ),
+    (
+        "workflows unwaive",
+        &["change", "trigger", "rationale", "actor"],
+    ),
     ("workflows retire", &["changes", "workflow", "successor"]),
     ("plugins sync", &["id"]),
     ("policy approve", &["approver"]),

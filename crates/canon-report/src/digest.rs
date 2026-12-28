@@ -4,7 +4,8 @@
 //! `_ledger_digest`/`_render_report` (verified against the donor
 //! source directly, 2026-07-11): sha256, hex, truncated to 12
 //! characters; `—` for an absent input (the donor's own literal
-//! placeholder).
+//! placeholder). The report shows eight of the twelve
+//! (`canon_model::short`); the snapshot's `source_digest` keeps twelve.
 //!
 //! # Mapping parity.py's two-sided model onto canon's own record kinds
 //! parity.py splits "corpus" (`.feature` files: the declarative,

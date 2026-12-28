@@ -141,7 +141,7 @@ fn text(out: GitOutput) -> String {
 
 /// Where `repo` is in its git work tree: empty at the top, else the directory with a `/` after it. `COMMIT_REQUIRED` when
 /// it is in none.
-fn work_tree_prefix(repo: &Path) -> Result<Vec<u8>, CliError> {
+pub(crate) fn work_tree_prefix(repo: &Path) -> Result<Vec<u8>, CliError> {
     GitCall::new(repo)
         .args(["rev-parse", "--show-prefix"])
         .run()
@@ -218,7 +218,7 @@ pub fn bind(repo: &Path, rev: &str) -> Result<Bound, CliError> {
         ))
     })?;
     let CodeTree { tree, dirty } = if rev == DEFAULT_REV {
-        worktree_code_tree(repo, Some(sha.as_str().to_string()))?
+        kept_code_tree(repo, sha.as_str().to_string())?
     } else {
         code_tree(repo, Some(rev))?
     };
@@ -242,8 +242,8 @@ pub fn code_tree_if_committed(repo: &Path) -> Result<Option<String>, CliError> {
             Ok(None)
         };
     }
-    match TreeDiffer::new(repo) {
-        Ok(code) => Ok(Some(code.tree().to_string())),
+    match worktree_tree(repo) {
+        Ok(tree) => Ok(Some(tree)),
         Err(e) if e.code() == "COMMIT_REQUIRED" => Ok(None),
         Err(e) => Err(e),
     }
@@ -1107,9 +1107,39 @@ struct Reading {
     dirty: Option<bool>,
 }
 
+/// What a command holds of the code it has read.
+#[derive(Debug, Default)]
+struct HeldCode {
+    readings: Vec<Rc<Reading>>,
+    /// The code trees had from those kept between calls ([`kept_code_tree`]), by repository and commit.
+    kept: Vec<((PathBuf, Option<String>), CodeTree)>,
+    /// What a write computed of the kept trees, written once it has landed ([`keep_code_trees`]).
+    unsaved: Option<crate::code_kept::CodeTrees>,
+}
+
+impl HeldCode {
+    /// The code tree of the working tree over the commit `of` names, when it is here already.
+    fn tree(&self, of: &(PathBuf, Option<String>), named: bool) -> Option<CodeTree> {
+        let read = self
+            .readings
+            .iter()
+            .find(|reading| reading.named == named && reading.of == *of)
+            .and_then(|reading| {
+                Some(CodeTree {
+                    tree: reading.tree.clone(),
+                    dirty: reading.dirty?,
+                })
+            });
+        read.or_else(|| {
+            let (_, code) = self.kept.iter().find(|(had, _)| had == of)?;
+            Some(code.clone())
+        })
+    }
+}
+
 thread_local! {
-    /// The readings the command on this thread holds; `None` while no command holds any.
-    static HELD: RefCell<Option<Vec<Rc<Reading>>>> = const { RefCell::new(None) };
+    /// What the command on this thread holds; `None` while no command holds any.
+    static HELD: RefCell<Option<HeldCode>> = const { RefCell::new(None) };
     /// The seeded index a batch keeps between its items; `None` outside a batch.
     static KEPT: RefCell<Option<Batch>> = const { RefCell::new(None) };
 }
@@ -1135,7 +1165,7 @@ impl Drop for OneReading {
 /// everything else canon writes under `.canon/` and the spec roots are not code. It belongs to the command, never to the
 /// process: a process that answers more than one (`canon dashboard`) takes none, and reads the files each time.
 pub fn hold_one_reading() -> OneReading {
-    HELD.set(Some(Vec::new()));
+    HELD.set(Some(HeldCode::default()));
     OneReading(PhantomData)
 }
 
@@ -1317,15 +1347,89 @@ fn read_worktree(repo: &Path, head: Option<String>) -> Result<Rc<Reading>, CliEr
     read_code(repo, head, code_commit::named().is_some())
 }
 
+/// What a reading of `repo` over `head` is held by.
+fn of(repo: &Path, head: Option<String>) -> (PathBuf, Option<String>) {
+    let repo = std::fs::canonicalize(repo).unwrap_or_else(|_| repo.to_path_buf());
+    (repo, head)
+}
+
+/// [`worktree_code_tree`] over commit `head` for a write, which records the tree: from the trees kept between calls
+/// ([`crate::code_kept`]) where they hold, else computed so that it can be kept, which happens once the write has landed
+/// ([`keep_code_trees`]). A command that holds its reading asks once. A batch has its own kept index ([`keep_code_index`]).
+fn kept_code_tree(repo: &Path, head: String) -> Result<CodeTree, CliError> {
+    if KEPT.with_borrow(Option::is_some) {
+        return worktree_code_tree(repo, Some(head));
+    }
+    let of = of(repo, Some(head));
+    let named = code_commit::named().is_some();
+    if let Some(code) = HELD.with_borrow(|held| held.as_ref()?.tree(&of, named)) {
+        return Ok(code);
+    }
+    let mut trees = crate::code_kept::CodeTrees::open(repo);
+    let kept = trees.worktree().and_then(|tree| {
+        let committed = trees.commit(of.1.as_deref()?)?;
+        Some(CodeTree {
+            dirty: tree != committed,
+            tree,
+        })
+    });
+    let code = match kept {
+        Some(code) => code,
+        None => worktree_code_tree(repo, of.1.clone())?,
+    };
+    HELD.with_borrow_mut(|held| {
+        if let Some(held) = held {
+            held.kept.push((of, code.clone()));
+            held.unsaved = Some(trees);
+        }
+    });
+    Ok(code)
+}
+
+/// Writes the code trees the write of this command computed, once it has landed: a refused one leaves no file.
+pub fn keep_code_trees() {
+    if let Some(trees) = HELD.with_borrow_mut(|held| held.as_mut()?.unsaved.take()) {
+        trees.save();
+    }
+}
+
+/// The tree id of the working tree's code over commit `head` where nothing has to be computed over the whole work tree for
+/// it: the command holds it, or the trees kept between calls answer. Nothing is kept here.
+fn taken_tree(repo: &Path, head: String) -> Option<String> {
+    if KEPT.with_borrow(Option::is_some) {
+        return None;
+    }
+    let of = of(repo, Some(head));
+    let named = code_commit::named().is_some();
+    HELD.with_borrow(|held| held.as_ref()?.tree(&of, named))
+        .map(|code| code.tree)
+        .or_else(|| crate::code_kept::CodeTrees::taking(repo).worktree())
+}
+
+/// [`taken_tree`] of the working tree as it is now; `None` where only a computation answers ([`TreeDiffer`]).
+pub fn kept_worktree_tree(repo: &Path) -> Option<String> {
+    taken_tree(repo, resolve_rev(repo, DEFAULT_REV).ok()?)
+}
+
+/// The tree id of the code of the working tree as it is now, as [`bind`] records it, keeping nothing; [`TreeDiffer`] holds
+/// the files too.
+///
+/// # Errors
+/// As [`TreeDiffer::new`].
+pub fn worktree_tree(repo: &Path) -> Result<String, CliError> {
+    let head = resolve_rev(repo, DEFAULT_REV).ok();
+    if let Some(tree) = head.clone().and_then(|head| taken_tree(repo, head)) {
+        return Ok(tree);
+    }
+    Ok(read_worktree(repo, head)?.tree.clone())
+}
+
 /// [`read_worktree`], where `named` says that `head` stands for the working tree.
 fn read_code(repo: &Path, head: Option<String>, named: bool) -> Result<Rc<Reading>, CliError> {
-    let of = (
-        std::fs::canonicalize(repo).unwrap_or_else(|_| repo.to_path_buf()),
-        head,
-    );
+    let of = of(repo, head);
     let held = HELD.with_borrow(|held| {
         held.iter()
-            .flatten()
+            .flat_map(|held| &held.readings)
             .find(|reading| reading.named == named && reading.of == of)
             .cloned()
     });
@@ -1343,7 +1447,7 @@ fn read_code(repo: &Path, head: Option<String>, named: bool) -> Result<Rc<Readin
     let reading = Rc::new(reading);
     HELD.with_borrow_mut(|held| {
         if let Some(held) = held {
-            held.push(Rc::clone(&reading));
+            held.readings.push(Rc::clone(&reading));
         }
     });
     Ok(reading)
@@ -1488,6 +1592,8 @@ pub(crate) fn code_tree_from(
 #[derive(Debug)]
 pub struct TreeDiffer {
     now: Rc<Reading>,
+    /// The code tree of each commit asked about, `None` where it cannot be read.
+    old: RefCell<HashMap<String, Option<String>>>,
 }
 
 impl TreeDiffer {
@@ -1496,7 +1602,18 @@ impl TreeDiffer {
         let head = resolve_rev(repo, DEFAULT_REV).ok();
         Ok(Self {
             now: read_worktree(repo, head)?,
+            old: RefCell::default(),
         })
+    }
+
+    /// The code tree of commit `sha`, read once however many records name it.
+    fn commit_tree(&self, sha: &str) -> Option<String> {
+        if let Some(known) = self.old.borrow().get(sha) {
+            return known.clone();
+        }
+        let tree = self.now.scratch.commit(sha).ok();
+        self.old.borrow_mut().insert(sha.to_string(), tree.clone());
+        tree
     }
 
     /// The tree id of the working tree's code.
@@ -1528,7 +1645,7 @@ impl TreeDiffer {
     /// commit is gone, or its code tree is not `recorded` (the record was made over uncommitted code, or
     /// `code.exclude` changed since).
     pub fn changed_since(&self, sha: &str, recorded: &str) -> Option<Vec<String>> {
-        let old = self.now.scratch.commit(sha).ok()?;
+        let old = self.commit_tree(sha)?;
         if old != recorded {
             return None;
         }

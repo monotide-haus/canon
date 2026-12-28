@@ -21,7 +21,7 @@ use canon_model::envelope::RecordKind;
 use canon_model::evidence::{EvidenceViolation, RawRecord};
 
 use crate::evidence_files::{LedgerEvidence, ScenarioLines};
-use crate::git_tier::{GitTier, RecordNames, SharedRead};
+use crate::git_tier::{GitTier, RecordNames, SharedRead, SharedScanResult};
 use crate::tier::{StoreError, TierQuery};
 
 const KINDS: usize = RecordKind::ALL.len();
@@ -142,6 +142,15 @@ impl Snapshot {
             violations: violations.clone(),
         };
         Ok(slot.get_or_init(|| read))
+    }
+
+    /// The records [`Self::ledger`] gives of evidence, each with the file it stands in.
+    pub fn ledger_evidence_located(&self) -> Result<SharedScanResult, StoreError> {
+        if !self.is_divided(RecordKind::Evidence) {
+            return self.ledger.tier.read_located(RecordKind::Evidence);
+        }
+        let (evidence, violations) = self.evidence()?;
+        Ok((evidence.located().collect(), violations.clone()))
     }
 
     /// The files of `kind` in the ledger that do not read. Of a kind this snapshot does not hold, each file is read, judged and

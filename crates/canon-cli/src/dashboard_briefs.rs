@@ -188,6 +188,7 @@ pub fn list(repo: &Path) -> Reply {
                     change_id: change.as_str().to_string(),
                     brief: brief_path,
                     approval: line.to_string(),
+                    review_number: delegation.review_id.as_deref().map(crate::short::of_id),
                     delegation,
                 }),
                 _ => {}
@@ -303,6 +304,9 @@ pub struct DelegatedBrief {
     pub approval: String,
     /// Who delegated, the role and actor that approved, the policy and the plan review.
     pub delegation: crate::delegation::ApprovalDelegation,
+    /// The short number of the plan review, all of it: the page shows the digits that tell the listed ones apart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_number: Option<String>,
 }
 
 /// One brief still waiting for the human's answer.

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-report" tests="1" failures="0" errors="0"><testcase name="render::tests::report_generation_21_a_round_with_no_commit_keeps_its_dash_and_two_alike_commits_are_longer" classname="canon-report" /></testsuite></testsuites>

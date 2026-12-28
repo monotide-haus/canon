@@ -3,7 +3,6 @@ packs:
   docs:
     version: 12.1.4
     config:
-      baseline: .docs-baseline.json
       exclude:
         - "docs/design/schemas/**"
         - "docs/research/**"
@@ -12,7 +11,6 @@ packs:
   writing:
     version: 2.4.6
     config:
-      baseline: .writing-baseline.json
       exclude:
         - "**/.git/**"
         - "**/node_modules/**"
@@ -27,7 +25,13 @@ packs:
     # the lints canon allows repo-wide, one row each with its reason
     decisions: docs/rust-lint-decisions.md
     config:
-      baseline: .rust-baseline.json
+      # vendor/tiny_http is somebody else's code that canon carries (vendor/tiny_http/CANON.md): it is outside the workspace,
+      # and its lint levels stay as its authors wrote them. The last three lines are the pack's own defaults, which a list replaces.
+      exclude:
+        - "vendor/**"
+        - "target/**"
+        - "**/target/**"
+        - "**/node_modules/**"
       # These files are over 1500 lines and may not grow past their number (non-test lines); a file that is split leaves the list.
       maxFileLines:
         overrides:
@@ -140,6 +144,6 @@ packs:
         ingest-records, init, init-check, install-hooks, judge, land, link, lock, login, logout, look, mark, migrate,
         migrate-revert, missing, move, open, promote, prune, publish, purge, put, query, regime-show, release, reopen, replace,
         resolve, retire, retrieve, rollback, save, scenario, search, searched, selftest, settle, skills-check, skills-doctor,
-        skills-install, skip, snapshot, status, store, supersede, sync, take-over, trace, unadopt, unlink, verify, wait, waive,
+        skills-install, skip, snapshot, status, store, supersede, sync, take-over, trace, unadopt, unlink, unwaive, verify, wait, waive,
         withdraw, works-backup, works-import, works-index
       ]

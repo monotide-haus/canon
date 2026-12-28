@@ -148,6 +148,17 @@ if (platformBareName) {
   );
 }
 
+// The folder of an install that `bunx` or `npx` made and will use again, `null` for any other install:
+//   <cache>/.bunx-<uid>/@monotide/canon@<tag>/node_modules/@monotide/canon (Bun 1.5), <tmp>/bunx-<uid>-@monotide/canon@<tag>/...
+//   before it, and <cache>/_npx/<hash>/node_modules/@monotide/canon.
+// Only a folder of exactly one of these forms is named: the message tells people to remove it.
+function runnerInstall(dir: string): string | null {
+  const root = dir.replace(/[\\/]node_modules[\\/]@monotide[\\/]canon$/, "");
+  const runner =
+    /[\\/](?:_npx[\\/][0-9a-f]+|(?:\.bunx-\d+[\\/]|bunx-\d+-)@monotide[\\/]canon(?:@[^\\/]*)?)$/;
+  return root !== dir && runner.test(root) ? root : null;
+}
+
 function tryRealpath(p: string): string {
   try {
     return realpathSync(p);
@@ -173,6 +184,12 @@ if (!binary) {
   console.error(`canon: no binary found for ${process.platform}/${process.arch}`);
   if (platformPkgName) {
     console.error(`  expected optional package: ${platformPkgName}`);
+    const kept = runnerInstall(cliDir);
+    console.error(
+      kept
+        ? `  it was left out when canon was installed: remove ${kept} and run the command again`
+        : "  it was left out when canon was installed: install @monotide/canon again, with optional dependencies on",
+    );
   } else {
     console.error("  no @monotide/canon-core-<platform> package exists for this platform/arch yet");
   }

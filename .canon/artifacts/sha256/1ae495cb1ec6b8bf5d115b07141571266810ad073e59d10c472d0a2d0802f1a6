@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-report::check_gate" tests="1" failures="0" errors="0"><testcase name="report_generation_19_a_file_holding_twelve_digits_is_drift_until_it_is_built_again" classname="canon-report::check_gate" /></testsuite></testsuites>

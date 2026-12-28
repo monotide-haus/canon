@@ -263,6 +263,9 @@ pub struct GateCheckReport<'a> {
     /// absent when none is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub records_missing: Option<crate::missing::RecordsMissing>,
+    /// Of each scenario whose evidence the code moved under, the changed paths (0.70); absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stale_evidence: Vec<crate::stale_list::StaleEvidence>,
 }
 
 /// The part of the report of a check of a pull request or of a named commit (0.63).
@@ -333,8 +336,9 @@ impl GateAsked {
 
 impl crate::reports::Report for GateCheckReport<'_> {
     /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
-    /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes.
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes. 1.3
+    /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`.
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// A requirement a waiver is among the answers to: whose waiver, and why.
@@ -347,6 +351,9 @@ pub struct GateWaivedRequirement {
     pub change: String,
     /// The workflow role that waived.
     pub role: String,
+    /// The `waive_reasons` entry the waiver stands on, when it names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     pub rationale: String,
 }
 
@@ -477,7 +484,8 @@ pub(crate) struct Asked<'a> {
 }
 
 /// Every violation the gate finds in the repository at `repo`, before advisory mode is asked: what `canon gate check` fails
-/// on, or warns of, and what `canon status` counts in the last days of the mode.
+/// on, or warns of, and what `canon status` counts in the last days of the mode. With it, the waived requirements and the
+/// chore gaps behind the violations that ask for evidence.
 pub(crate) fn collect_violations(
     repo: &Path,
     gate_context: &GateContext,
@@ -486,6 +494,7 @@ pub(crate) fn collect_violations(
 ) -> (
     Vec<canon_gate::Violation>,
     Vec<crate::workflow::commands::WaivedRequirement>,
+    Vec<crate::reverify::Gap>,
 ) {
     let &Asked {
         release,
@@ -507,7 +516,9 @@ pub(crate) fn collect_violations(
         .map(|root| root.violation(""));
     // A chore approved on a subject asks for the suite again (0.22 D2): a
     // subject past `building` with evidenced scenarios and none newer.
-    let reverify = canon_gate::spec_coverage::latest_subjects(gate_context)
+    let mut reverify = Vec::new();
+    let mut chore_gaps = Vec::new();
+    for subject in canon_gate::spec_coverage::latest_subjects(gate_context)
         .into_iter()
         .filter(|s| {
             matches!(
@@ -515,12 +526,23 @@ pub(crate) fn collect_violations(
                 canon_model::SubjectStatus::Verifying | canon_model::SubjectStatus::Shipped
             )
         })
-        .flat_map(|s| crate::reverify::violations_by_chore(repo, gate_context, code_tree, s))
-        .filter(|(chore, _)| {
+    {
+        let ours = |chore: &Option<ChangeId>| {
             scope.is_none_or(|scope| chore.as_ref().is_none_or(|chore| scope.holds_change(chore)))
-        })
-        .map(|(_, violation)| violation)
-        .collect::<Vec<_>>();
+        };
+        let (violations, gaps) =
+            crate::reverify::violations_by_chore(repo, gate_context, code_tree, subject);
+        reverify.extend(
+            violations
+                .into_iter()
+                .filter(|(chore, _)| ours(chore))
+                .map(|(_, violation)| violation),
+        );
+        // as the violations of these gaps are judged below
+        if scope.is_none_or(|scope| scope.holds(subject.subject_id.as_str())) {
+            chore_gaps.extend(gaps.into_iter().filter(|gap| ours(&gap.chore)));
+        }
+    }
     // `review-round-cap` judges open changes only (0.61): the ones that shipped are taken out here, because whether a
     // change shipped is read from history canon-gate does not read.
     let checked = crate::round_cap::without_shipped(
@@ -558,7 +580,7 @@ pub(crate) fn collect_violations(
         found.retain(|violation| scope.judges(violation));
     }
     crate::served::violations(&mut found);
-    (found, waived)
+    (found, waived, chore_gaps)
 }
 
 /// The first lines of a check under advisory mode: until when, why and how many warnings; in the mode's last days what blocks
@@ -679,8 +701,32 @@ pub fn run_check(
         .map(|error| error.message().to_string())
         .into_iter()
         .collect();
+    let registry = SchemaRegistry::load();
+    // The ONE `Utc::now()` call for this invocation (s21
+    // `deterministic-gate-clock` D6, mirroring `scaffold.rs`'s
+    // `run_scenario_new`/`run_feature_new` dispatch-boundary idiom) —
+    // every check this run engages reads `gate_context.now`, never its
+    // own wall-clock read.
+    let now = Utc::now();
+    // The one load of the ledger: what of the linked changes cannot be read is asked of it too (#374).
+    let load = |judged: bool| {
+        let read = if judged {
+            GateContext::load_to_judge
+        } else {
+            GateContext::load
+        };
+        checked_ctx(&repo).and_then(|ctx| {
+            read(ctx, &registry, now).map_err(|e| crate::read_cause::repo_error(e.to_string()))
+        })
+    };
+    let mut loaded = None;
     if let Some(asked) = &asked_for {
-        unread.extend(asked.unreadable(&repo));
+        let first = load(true);
+        // A judgement reads more than says whether a change reads. Where that stops the load, the load without it answers
+        // for the changes, and the stop is told after what comes before it.
+        let plain = first.is_err().then(|| load(false));
+        unread.extend(asked.unreadable(&repo, plain.as_ref().unwrap_or(&first).as_ref()));
+        loaded = Some(first);
     }
     if !unread.is_empty() {
         return unverifiable_check(asked_for.as_ref(), unread, json);
@@ -692,28 +738,13 @@ pub fn run_check(
         },
         None => None,
     };
-    let ctx = match checked_ctx(&repo) {
-        Ok(ctx) => ctx,
-        Err(e) => {
-            return e.emit("canon gate check", json);
-        }
-    };
-    let registry = SchemaRegistry::load();
-    // The ONE `Utc::now()` call for this invocation (s21
-    // `deterministic-gate-clock` D6, mirroring `scaffold.rs`'s
-    // `run_scenario_new`/`run_feature_new` dispatch-boundary idiom) —
-    // every check this run engages reads `gate_context.now`, never its
-    // own wall-clock read.
-    let now = Utc::now();
-    let mut gate_context = match GateContext::load_to_judge(ctx, &registry, now) {
+    let mut gate_context = match loaded.unwrap_or_else(|| load(true)) {
         Ok(gc) => gc,
-        Err(e) => {
-            return crate::read_cause::repo_error(e.to_string()).emit("canon gate check", json);
-        }
+        Err(e) => return e.emit("canon gate check", json),
     };
 
     // The code as it stands (D7b): the staleness check compares each record's code tree with it, not commits.
-    let code_tree = crate::reverify::CodeTreeMemo::lazy();
+    let code_tree = crate::reverify::CodeTreeMemo::kept();
     gate_context.code_tree = code_tree.get(&repo).map(str::to_string);
 
     // A stale scenario index is graded as the refresh would leave it, in memory: a read command writes nothing.
@@ -732,7 +763,7 @@ pub fn run_check(
             .collect(),
         None => change.cloned().into_iter().collect(),
     };
-    let (mut found, waived_requirements) = collect_violations(
+    let (mut found, waived_requirements, chore_gaps) = collect_violations(
         &repo,
         &gate_context,
         &code_tree,
@@ -810,26 +841,31 @@ pub fn run_check(
     } else {
         crate::say_raw!(json, "{}", format_gate_report(&report));
     }
+    let cells = gate_context.stale_cells(ours);
+    let stale_evidence = crate::stale_list::Listing::new(&repo, &gate_context, &code_tree).groups(
+        &cells,
+        &chore_gaps.iter().collect::<Vec<_>>(),
+        |_| true,
+    );
+    if !stale_evidence.is_empty() {
+        crate::say_raw!(json, "\n{}", crate::stale_list::text(&stale_evidence, ""));
+    }
+    let waived_lines: String = waived_requirements
+        .iter()
+        .map(crate::workflow::commands::WaivedRequirement::line)
+        .collect();
     let waived_requirements: Vec<GateWaivedRequirement> = waived_requirements
         .into_iter()
         .map(|met| GateWaivedRequirement {
             trigger: met.trigger,
             change: met.change.as_str().to_string(),
             role: met.role,
+            reason: met.reason,
             rationale: met.rationale,
         })
         .collect();
-    if !waived_requirements.is_empty() {
-        let lines: String = waived_requirements
-            .iter()
-            .map(|met| {
-                format!(
-                    "  {}: waived on `{}` by {} — {}\n",
-                    met.trigger, met.change, met.role, met.rationale
-                )
-            })
-            .collect();
-        crate::say_raw!(json, "\nrequirements met by a waiver:\n{lines}");
+    if !waived_lines.is_empty() {
+        crate::say_raw!(json, "\nrequirements met by a waiver:\n{waived_lines}");
     }
     // Of the whole repository, as the sources of items are.
     let (unlisted, unread) = match &scope {
@@ -1261,6 +1297,7 @@ pub fn run_check(
         advisories,
         alcoa,
         records_missing: missing.map(|missing| missing.told),
+        stale_evidence,
     };
     if let Some(asked) = &data.asked {
         crate::say_raw!(json, "\nverdict: {}\n", asked.verdict.as_str());

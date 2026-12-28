@@ -69,8 +69,12 @@ pub fn resolve_partition(
 /// JSON serialization of `json`: the digest every name ends in (R7), and
 /// the identity digest-based idempotence (`canon tier age`) compares.
 pub fn content_digest(json: &Value) -> String {
-    let bytes = serde_json::to_vec(json).expect("serde_json::Value always serializes");
-    let hash = Sha256::digest(&bytes);
+    digest_of_bytes(&serde_json::to_vec(json).expect("serde_json::Value always serializes"))
+}
+
+/// [`content_digest`] of a record already in that serialized form.
+pub(crate) fn digest_of_bytes(bytes: &[u8]) -> String {
+    let hash = Sha256::digest(bytes);
     let mut hex = String::with_capacity(layout::DIGEST_LEN);
     for byte in hash.iter().take(layout::DIGEST_LEN / 2) {
         hex.push_str(&format!("{byte:02x}"));

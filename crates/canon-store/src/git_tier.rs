@@ -262,9 +262,9 @@ impl Listed {
 }
 
 /// A record file found by a scan, before it is read.
-struct Candidate {
-    absolute: PathBuf,
-    relative: PathBuf,
+pub(crate) struct Candidate {
+    pub(crate) absolute: PathBuf,
+    pub(crate) relative: PathBuf,
     stamp: Option<FileStamp>,
     one_file_a_record: bool,
 }
@@ -401,6 +401,8 @@ static READS: std::sync::LazyLock<std::sync::Mutex<std::collections::BTreeMap<Pa
 pub struct Reads {
     pub files: usize,
     pub bytes: u64,
+    /// Files whose whole body was built to judge them.
+    pub bodies: usize,
 }
 
 /// What this process has read of the record files under `root`. The cost of a command on a large repository is the files it
@@ -414,6 +416,7 @@ pub fn reads_under(root: &Path) -> Reads {
         .fold(Reads::default(), |sum, (_, reads)| Reads {
             files: sum.files + reads.files,
             bytes: sum.bytes + reads.bytes,
+            bodies: sum.bodies + reads.bodies,
         })
 }
 
@@ -434,7 +437,9 @@ pub(crate) fn read_counted_into(absolute: &Path, bytes: &mut Vec<u8>) -> std::io
     Ok(())
 }
 
-fn count_read(absolute: &Path, bytes: &[u8]) {
+/// Counts the read of a file whose bytes the caller read itself, as one that is none of the inputs a run reports
+/// ([`crate::eio::tap`]).
+pub fn count_read(absolute: &Path, bytes: &[u8]) {
     if let Some(dir) = absolute.parent() {
         let read = bytes.len() as u64;
         let mut reads = READS.lock().expect("read count lock poisoned");
@@ -447,6 +452,7 @@ fn count_read(absolute: &Path, bytes: &[u8]) {
                 Reads {
                     files: 1,
                     bytes: read,
+                    bodies: 0,
                 },
             );
         }
@@ -454,11 +460,16 @@ fn count_read(absolute: &Path, bytes: &[u8]) {
 }
 
 /// One file read and validated, uncached.
-fn read_validated(
+pub(crate) fn read_validated(
     kind: RecordKind,
     candidate: &Candidate,
 ) -> Result<Result<RawRecord, EvidenceViolation>, StoreError> {
     let bytes = read_counted(&candidate.absolute)?;
+    if let Some(dir) = candidate.absolute.parent() {
+        if let Some(count) = READS.lock().expect("read count lock poisoned").get_mut(dir) {
+            count.bodies += 1;
+        }
+    }
     Ok(validate_file(
         kind,
         &candidate.relative,
@@ -608,6 +619,19 @@ impl GitTier {
     /// Whether `kind` is kept as evidence files here.
     pub(crate) fn keeps_lines(&self, kind: RecordKind) -> bool {
         kind == RecordKind::Evidence && !self.one_file_a_record
+    }
+
+    /// The record of `kind` in the file at `absolute` as this process read and validated it, when the file has not changed
+    /// since: for a reader of record bodies that need not open it again.
+    pub fn remembered(&self, kind: RecordKind, absolute: &Path) -> Option<Arc<RawRecord>> {
+        let stamp = FileStamp::of(&std::fs::symlink_metadata(absolute).ok()?);
+        let candidate = Candidate {
+            absolute: absolute.to_path_buf(),
+            relative: PathBuf::new(),
+            stamp,
+            one_file_a_record: self.one_file_a_record,
+        };
+        remembered(kind, &candidate)?.ok()
     }
 
     /// Where this tier keeps a record of `kind` with this body.
@@ -790,7 +814,7 @@ impl GitTier {
 
     /// The record files under `kind={kind}/` in path order, none when the directory is missing or is not
     /// one. A symlink (the directory or any entry) is refused.
-    fn candidates(&self, kind: RecordKind) -> Result<Vec<Candidate>, StoreError> {
+    pub(crate) fn candidates(&self, kind: RecordKind) -> Result<Vec<Candidate>, StoreError> {
         let Some(kind_dir) = self.kind_directory(kind)? else {
             return Ok(Vec::new());
         };

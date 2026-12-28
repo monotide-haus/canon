@@ -384,6 +384,13 @@ usage: canon workflows status <CHANGE_ID>
 canon workflows status add-login --json
 ```
 ```text
+# Withdraw the standing waivers of a `workflows.triggers` entry on a change (a workflow_event)
+usage: canon workflows unwaive <CHANGE_ID> --trigger <ID> --rationale <TEXT> --actor <ACTOR_ID> [--session <SESSION_ID>] [--dry-run]
+```
+```bash
+canon workflows unwaive add-login --trigger ui-surface --rationale "recorded for the wrong change" --actor reviewer-1 --session 7b2e10 --json
+```
+```text
 # Record the independent verification of a done step (a workflow_event)
 usage: canon workflows verify <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --result <pass|fail> --actor <ACTOR_ID> [--workflow-role <NAME>] [--evidence <TEXT>] [--session <SESSION_ID>] [--dry-run]
 ```
@@ -392,7 +399,7 @@ canon workflows verify add-login --workflow delivery@1.0.0 --step build --result
 ```
 ```text
 # Record an authorized waiver for a `workflows.triggers` entry on a change (a workflow_event); refused when the trigger is unknown, has empty `waive_roles`, or `--workflow-role` is not permitted
-usage: canon workflows waive <CHANGE_ID> --trigger <ID> --workflow-role <NAME> --rationale <TEXT> --actor <ACTOR_ID> [--one-pr] [--session <SESSION_ID>] [--dry-run]
+usage: canon workflows waive <CHANGE_ID> --trigger <ID> --workflow-role <NAME> --rationale <TEXT> --actor <ACTOR_ID> [--waive-reason <ID>] [--one-pr] [--session <SESSION_ID>] [--dry-run]
 ```
 ```bash
 canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json

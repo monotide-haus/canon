@@ -23,6 +23,7 @@ import {
   stillNeededText,
   type ApproveFailure,
   type Brief,
+  type DelegatedBrief,
 } from "../src/briefs-render";
 
 afterEach(cleanup);
@@ -207,6 +208,7 @@ test("the server's notices and panels are shown as text", () => {
           policyDigest: HOSTILE,
           reviewId: HOSTILE,
         },
+        reviewNumber: HOSTILE,
       },
     ],
   });
@@ -676,7 +678,7 @@ test("approval delegation: the page lists delegated approvals in a panel of thei
     role: "orchestrator",
     actor: "orch-1",
     policyDigest: "sha256:" + "a".repeat(64),
-    reviewId: "rev-1",
+    reviewId: "01MAHRTKSYFPGMJBTW981AQCCK",
   };
   expect(draw(createElement(DelegatedPanel, { delegated: [] })).childElementCount).toBe(0);
   cleanup();
@@ -687,6 +689,7 @@ test("approval delegation: the page lists delegated approvals in a panel of thei
         brief: ".canon/changes/add-cart/brief.md",
         approval: "Ana 2026-12-01T00:00:00Z",
         delegation,
+        reviewNumber: "5ad569a6" + "0".repeat(56),
       },
     ],
     relayed: [
@@ -700,9 +703,50 @@ test("approval delegation: the page lists delegated approvals in a panel of thei
   });
   const panel = within(drawn).getByRole("region", { name: "Approved under a delegation" });
   expect(text(panel)).toContain("add-cart");
-  expect(text(panel)).toContain("rev-1");
+  expect(text(panel)).toContain("after plan review 5ad569a6");
   expect(text(panel)).not.toContain("add-login");
   expect(within(drawn).getByRole("region", { name: "Approved through an agent" })).toBeDefined();
+});
+
+/** A delegated approval of `changeId` whose plan review has the id `reviewId` and the short number `reviewNumber`. */
+function delegated(changeId: string, reviewId: string, reviewNumber: string): DelegatedBrief {
+  return {
+    changeId,
+    brief: `.canon/changes/${changeId}/brief.md`,
+    approval: "Ana 2026-12-01T00:00:00Z",
+    delegation: {
+      approver: "Ana",
+      role: "orchestrator",
+      actor: "orch-1",
+      policyDigest: "sha256:" + "a".repeat(64),
+      reviewId,
+    },
+    reviewNumber,
+  };
+}
+
+test("report.dashboard.40 a delegated approval names its plan review in eight digits, not by its id", () => {
+  const id = "01MAHRTKSYFPGMJBTW981AQCCK";
+  const one = delegated("add-cart", id, "5ad569a6" + "1".repeat(56));
+  const panel = draw(createElement(DelegatedPanel, { delegated: [one] }));
+  expect(text(panel)).toMatch(/after plan review 5ad569a6$/);
+  expect(text(panel)).not.toContain(id);
+  // What the page was given is not rewritten.
+  expect(one.delegation.reviewId).toBe(id);
+});
+
+test("report.dashboard.41 two plan reviews whose numbers begin alike are both shown longer, until they differ", () => {
+  const panel = draw(
+    createElement(DelegatedPanel, {
+      delegated: [
+        delegated("add-cart", "01MAHRTKSYFPGMJBTW981AQCCK", "5ad569a6b1" + "0".repeat(54)),
+        delegated("add-login", "01MAHRTKSYFPGMJBTW981AQCCM", "5ad569a6b2" + "0".repeat(54)),
+        delegated("add-logout", "01MAHRTKSYFPGMJBTW981AQCCN", "c0ffee00" + "0".repeat(56)),
+      ],
+    }),
+  );
+  const shown = all(panel, "li").map((entry) => text(entry).split("after plan review ")[1]);
+  expect(shown).toEqual(["5ad569a6b1", "5ad569a6b2", "c0ffee00"]);
 });
 
 test("a table of a brief is read as rows and cells, not as one run of text", () => {

@@ -3726,6 +3726,14 @@ pub struct WorkflowEvent {
     /// `waived_trigger`, so an older canon counts no waiver.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waived_once: Option<String>,
+    /// `skip` written by `canon workflows waive` on a trigger that declares `waive_reasons`: the reason the waiver stands
+    /// on (0.70).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waive_reason: Option<String>,
+    /// `skip` written by `canon workflows unwaive`: the waiver events of the change it withdraws, which no check counts
+    /// (0.70). Such an event names no step and no trigger, so an older canon reads it and goes on counting them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub withdraws: Vec<WorkflowEventId>,
     /// `retire`: the newer version of `workflow` the change follows instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub successor: Option<String>,
@@ -3773,6 +3781,8 @@ impl WorkflowEvent {
             evidence_digest: None,
             waived_trigger: None,
             waived_once: None,
+            waive_reason: None,
+            withdraws: Vec::new(),
             successor: None,
             approver: None,
             relay: None,

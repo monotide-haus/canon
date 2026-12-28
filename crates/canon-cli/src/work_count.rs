@@ -17,6 +17,10 @@ pub struct Work {
     pub approvals: BTreeMap<String, usize>,
     /// Reads of every stored version of the subjects, to tell whether a change shipped.
     pub subject_histories: usize,
+    /// Parses of the record index ([`crate::record_scope`]).
+    pub index_parses: usize,
+    /// Listings of the record files of a kind for the record index, by `<side>/<kind>`.
+    pub listings: BTreeMap<String, usize>,
 }
 
 thread_local! {
@@ -31,12 +35,18 @@ impl Work {
         self.governed -= before.governed;
         self.configs -= before.configs;
         self.subject_histories -= before.subject_histories;
-        for (change, count) in &before.approvals {
-            if let Some(now) = self.approvals.get_mut(change) {
-                *now -= count;
+        self.index_parses -= before.index_parses;
+        for (done, earlier) in [
+            (&mut self.approvals, &before.approvals),
+            (&mut self.listings, &before.listings),
+        ] {
+            for (key, count) in earlier {
+                if let Some(now) = done.get_mut(key) {
+                    *now -= count;
+                }
             }
+            done.retain(|_, count| *count > 0);
         }
-        self.approvals.retain(|_, count| *count > 0);
         self
     }
 }

@@ -84,6 +84,11 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         operations.insert("workflows.waive"),
         "duplicate workflows.waive"
     );
+    // 0.70 added `workflows unwaive` (`canon-0-70-waiver-reason`).
+    assert!(
+        operations.insert("workflows.unwaive"),
+        "duplicate workflows.unwaive"
+    );
     // 0.60 added `roadmap check` (`canon-0-60-roadmap-gates`).
     assert!(
         operations.insert("roadmap.check"),
@@ -173,7 +178,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (143, 26, 5)
+        (144, 26, 5)
     );
     assert_eq!(
         tree["data"]["operations"]

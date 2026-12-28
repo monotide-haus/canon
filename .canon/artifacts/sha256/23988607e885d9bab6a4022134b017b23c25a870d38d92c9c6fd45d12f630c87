@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="scripts/test-wait-npm.py" tests="1" failures="0" errors="0"><testcase name="test_atip_release050_21_it_ends_only_when_the_last_package_can_be_installed" classname="scripts/test-wait-npm.py" /></testsuite></testsuites>

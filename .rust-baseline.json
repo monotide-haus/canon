@@ -1,9 +1,0 @@
-{
-  "no-lint-levels-in-code": {
-    "vendor/tiny_http/src/lib.rs": {
-      "count": 2,
-      "expires": "2027-12-31",
-      "issue": "#216"
-    }
-  }
-}

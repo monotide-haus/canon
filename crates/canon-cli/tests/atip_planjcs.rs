@@ -737,6 +737,19 @@ fn wait_until_held(root: &Path, child: &mut Child) {
     }
 }
 
+/// How `child` ended, if it did within a second. A commit lets go of the lock before its process ends, so a writer that waited
+/// for it may be answered first; a commit nobody waited for still has most of its pause of three seconds before it.
+fn ended_by_now(child: &mut Child) -> Option<std::process::ExitStatus> {
+    let deadline = Instant::now() + Duration::from_secs(1);
+    loop {
+        let ended = child.try_wait().unwrap();
+        if ended.is_some() || Instant::now() >= deadline {
+            return ended;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 fn spawn(root: &Path, args: &[String], env: &[(&str, &str)]) -> Child {
     let mut command = hermetic::canon();
     command
@@ -781,6 +794,14 @@ fn commit_args(args: &[String], digest: &str) -> Vec<String> {
 fn atip_planjcs_06_a_writer_waits_for_a_commit_and_a_preview_does_not() {
     let (dir, args, digest) = lock_repo();
     let root = dir.path();
+    // The test holds the lock itself while the preview runs: a preview that waited for it could not succeed.
+    let held = FileLock::acquire(&lock_file(root), Duration::ZERO).unwrap();
+    let mut preview = args.clone();
+    preview.push("--json".to_string());
+    let seen = canon_in(root, &preview, &[]);
+    assert_eq!(seen.status.code(), Some(0), "{}", text(&seen));
+    drop(held);
+
     // The commit keeps the lock for 3s after its last effect (a seam of the debug build), as a long commit would.
     let mut commit = spawn(
         root,
@@ -788,18 +809,6 @@ fn atip_planjcs_06_a_writer_waits_for_a_commit_and_a_preview_does_not() {
         &[("CANON_TEST_HOLD_AFTER_RUN_MS", "3000")],
     );
     wait_until_held(root, &mut commit);
-
-    let started = Instant::now();
-    let mut preview = args;
-    preview.push("--json".to_string());
-    let seen = canon_in(root, &preview, &[]);
-    assert_eq!(seen.status.code(), Some(0), "{}", text(&seen));
-    assert!(
-        commit.try_wait().unwrap().is_none(),
-        "the preview did not wait for the commit: it was done while the commit still ran ({:?})",
-        started.elapsed()
-    );
-
     let writer = canon_in(
         root,
         &words(&[
@@ -808,10 +817,10 @@ fn atip_planjcs_06_a_writer_waits_for_a_commit_and_a_preview_does_not() {
         &[],
     );
     assert_eq!(writer.status.code(), Some(0), "{}", text(&writer));
-    let ended = commit.try_wait().unwrap();
+    let ended = ended_by_now(&mut commit);
     assert!(
         ended.is_some_and(|status| status.success()),
-        "the writer waited for the commit: the commit had ended when the writer did"
+        "the writer waited for the commit: the commit ended as the writer did"
     );
     assert!(
         root.join(".canon/ledger/kind=subject").is_dir(),
@@ -1002,7 +1011,7 @@ fn writer_during_the_span(
         ]),
         &[],
     );
-    let ended = commit.try_wait().unwrap();
+    let ended = ended_by_now(&mut commit);
     let status = ended.unwrap_or_else(|| commit.wait().unwrap());
     (status, ended.is_some(), writer)
 }

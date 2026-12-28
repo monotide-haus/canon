@@ -214,7 +214,8 @@ pub fn refuse_write(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> 
     }
     let repo = leaf.get_one::<PathBuf>("repo");
     let root = crate::context::resolve_repo_root(repo.map_or(Path::new("."), PathBuf::as_path));
-    if !root.join("canon.yaml").is_file() {
+    // the records of a pointer are on its server, not here
+    if !root.join("canon.yaml").is_file() || crate::remote::address::points(&root) {
         return None;
     }
     let found = detect(&root)?;

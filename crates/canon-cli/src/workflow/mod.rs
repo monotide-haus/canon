@@ -10,7 +10,8 @@
 //! - [`progress`]: a change's progress, computed from its `workflow_event` records in one order every clone reads.
 //! - [`concurrent`]: what writers who did not see each other recorded, where it matters.
 //! - [`commands`]: `canon workflows check|show|status`, the workflow summary of `canon status`, and the tag checks.
-//! - [`write`]: `canon workflows lock|done|skip|judge|verify`.
+//! - [`write`]: `canon workflows lock|done|skip|judge|verify|waive|unwaive`.
+//! - [`waivers`]: which records waive a trigger, which are withdrawn, what a waiver releases and how one is shown.
 //! - [`retire`]: `canon workflows retire`, a previewed write that releases a version a change moved off.
 //! - [`roles`]: who may write the roles of a version (`roles`, `separate`): the rules a version composes, the refusal of
 //!   a write that breaks one, and the gate's violations.
@@ -27,6 +28,7 @@ pub mod progress;
 pub mod record;
 pub mod retire;
 pub mod roles;
+pub mod waivers;
 pub mod write;
 
 pub use define::{Definitions, Problem};

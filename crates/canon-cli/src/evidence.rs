@@ -376,22 +376,25 @@ fn load_gate_context(repo: &Path) -> Result<GateContext, String> {
 
 /// [`load_gate_context`] with the scenario index as a refresh would leave it, in memory ([`crate::inventory::overlay_stale_index`]):
 /// what a writer reads, so that a refusal writes nothing; the refresh itself runs once the call is past its last refusal
-/// (`refresh_stale_index`, before the first record is staged).
+/// (`refresh_stale_index`, before the first record is staged). Records are picked only over an index that is current, so
+/// there is then nothing to lay over it.
 fn load_gate_context_refreshed(
     repo: &Path,
     picked: Option<&crate::record_scope::Scope>,
 ) -> Result<GateContext, String> {
-    let mut context = match picked {
-        Some(picked) => GateContext::load_over(
-            GateCtx::from_repo(repo),
-            picked.records.clone(),
-            &SchemaRegistry::load(),
-            Utc::now(),
-        )
-        .map_err(|e| e.to_string())?,
-        None => load_gate_context(repo)?,
+    let Some(picked) = picked else {
+        let mut context = load_gate_context(repo)?;
+        crate::inventory::overlay_stale_index(&mut context);
+        return Ok(context);
     };
-    crate::inventory::overlay_stale_index(&mut context);
+    let mut context = GateContext::load_over(
+        GateCtx::from_repo(repo),
+        picked.records.clone(),
+        &SchemaRegistry::load(),
+        Utc::now(),
+    )
+    .map_err(|e| e.to_string())?;
+    crate::set_aside::attach(&mut context);
     Ok(context)
 }
 
@@ -1319,6 +1322,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     let repo = resolve_repo_root(repo);
     // It writes evidence: no `canon.yaml`, no brief and no approval.
     let _one_answer = crate::one_answer::hold();
+    // What it asks of the records before the write is asked again by the promotion and the next steps (#374).
+    let _one_command = crate::record_scope::hold();
     let promote = match crate::write_mode::should_promote(&repo, args.promote) {
         Ok(promote) => promote,
         Err(error) => {
@@ -2218,6 +2223,7 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
             }
         }
     };
+    crate::record_scope::wrote(&ledger_root, RecordKind::Evidence);
     {
         tolerance.say("canon evidence add");
         crate::say!(
@@ -3428,6 +3434,7 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
             );
         }
     };
+    crate::record_scope::wrote(&ledger_root, RecordKind::Evidence);
     let json = args.json;
     tolerance.say("canon evidence add");
     crate::say!(

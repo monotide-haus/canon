@@ -1,0 +1,380 @@
+{
+  "$schema": "schemas/plan-graph.schema.json",
+  "schemaVersion": 1,
+  "things": [
+    {
+      "id": "item",
+      "thing": "item",
+      "whatItIs": "a section of a design, a screen, a scenario, or a standing subject such as the branches of a repository",
+      "whereItComesFrom": "read from the files that already hold it; nobody keeps a second list"
+    },
+    {
+      "id": "work",
+      "thing": "work",
+      "whatItIs": "targets, deliverables with one performer each, a search record, events",
+      "whereItComesFrom": "written by whoever opens it"
+    },
+    {
+      "id": "result",
+      "thing": "result",
+      "whatItIs": "a commit, evidence, a table, a decision, with what it covers and until when",
+      "whereItComesFrom": "attached when a work closes, or found by canon from the branch"
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "items",
+      "compared": "items",
+      "asksForAnAnswer": "the same item has an open work, a finished result or a withdrawn work",
+      "isOnlyShown": "an item above or below has one"
+    },
+    {
+      "id": "lists",
+      "compared": "lists",
+      "asksForAnAnswer": "half or more of the shorter list is in the list of another work or result",
+      "isOnlyShown": "fewer are shared"
+    },
+    {
+      "id": "deliverables",
+      "compared": "deliverables",
+      "asksForAnAnswer": "the same kind of deliverable for the same item",
+      "isOnlyShown": "the same words in another repository"
+    }
+  ],
+  "itemEvents": [
+    {
+      "id": "same",
+      "event": "`same`",
+      "names": "one item",
+      "says": "only the name or the place changed; with the id itself, the item came back"
+    },
+    {
+      "id": "changed-into",
+      "event": "`changed_into`",
+      "names": "one item",
+      "says": "another meaning, so another item"
+    },
+    {
+      "id": "split",
+      "event": "`split`",
+      "names": "two or more items",
+      "says": "it is several now"
+    },
+    {
+      "id": "dropped",
+      "event": "`dropped`",
+      "names": "a decision, and what takes its place",
+      "says": "it is not built"
+    },
+    {
+      "id": "source-dropped",
+      "event": "`source_dropped`",
+      "names": "a source and a decision",
+      "says": "every item of that source is gone; it says nothing of one that stands in the design"
+    },
+    {
+      "id": "deferred",
+      "event": "`deferred`",
+      "names": "a day and a reason",
+      "says": "it is put off until that day is over"
+    },
+    {
+      "id": "note",
+      "event": "`note`",
+      "names": "a reason",
+      "says": "there is nothing to build"
+    },
+    {
+      "id": "changed",
+      "event": "`changed`",
+      "names": "a decision",
+      "says": "it kept its id and means something else"
+    },
+    {
+      "id": "looked",
+      "event": "`looked`",
+      "names": "a work",
+      "says": "whoever works on it looked at the changed item"
+    }
+  ],
+  "directiveEvents": [
+    {
+      "id": "settled",
+      "event": "`settled`",
+      "names": "one or more items of the repository it is written in",
+      "says": "these items are what it asks for"
+    },
+    {
+      "id": "answered",
+      "event": "`answered`",
+      "names": "a decision",
+      "says": "an answer ended it, or what there is will do"
+    },
+    {
+      "id": "nothing",
+      "event": "`nothing`",
+      "names": "a reason",
+      "says": "there is nothing to do"
+    },
+    {
+      "id": "open",
+      "event": "`open`",
+      "names": "a reason",
+      "says": "it is open again: no earlier line and no work that finished earlier counts"
+    }
+  ],
+  "settledDirectives": [
+    {
+      "id": "in-work",
+      "items": "one is in work",
+      "directive": "`in_work`"
+    },
+    {
+      "id": "unknown",
+      "items": "of one nobody can say where it went, or it was not read",
+      "directive": "`unknown`"
+    },
+    {
+      "id": "dropped",
+      "items": "all are dropped",
+      "directive": "`open`, with what takes their place beside it"
+    },
+    {
+      "id": "nothing",
+      "items": "all but the dropped ones have nothing to build",
+      "directive": "`nothing`"
+    },
+    {
+      "id": "done",
+      "items": "none is open or put off, and each item the line names was built since, or something below it was",
+      "directive": "`done`"
+    },
+    {
+      "id": "settled",
+      "items": "anything else",
+      "directive": "`settled`"
+    }
+  ],
+  "storage": [
+    {
+      "id": "events",
+      "what": "opening, answers, handing over, asking, waiting, blocking, closing",
+      "where": "the records of the repository, one record each",
+      "why": "they are the history, and a lost database must not forget a question put to a person"
+    },
+    {
+      "id": "drafts",
+      "what": "the holder, last activity, drafts",
+      "where": "the server's database",
+      "why": "drafts are saved every few minutes and would bury the records"
+    },
+    {
+      "id": "private-work",
+      "what": "a work not everyone may read",
+      "where": "the server's database and its backup folder; the records hold its id, its state and the time, with `private` as the actor",
+      "why": "whoever reads the repository reads its records"
+    },
+    {
+      "id": "no-repository",
+      "what": "a work of no repository",
+      "where": "a records' repository without code",
+      "why": "it is compared like any other"
+    }
+  ],
+  "offline": [
+    {
+      "id": "hold",
+      "stops": "taking a hold, handing over, after the client tried again for five minutes",
+      "goesOn": "writing and committing code of a work already held; its brief and draft are read from a copy on the machine"
+    },
+    {
+      "id": "comparison",
+      "stops": "the comparison",
+      "goesOn": "writing a new work down: the client keeps it, sends it later, and is asked then"
+    },
+    {
+      "id": "checks",
+      "stops": "checks that ask the server",
+      "goesOn": "opening a pull request; the work is attached later"
+    },
+    {
+      "id": "states",
+      "stops": "new states for readers",
+      "goesOn": "saving drafts on the machine; they are refused later if somebody took over"
+    }
+  ],
+  "databaseAlternatives": [
+    {
+      "id": "server-database",
+      "considered": "a database owned by the server process",
+      "whyNot": "the comparison would exist twice, or the server would have to link canon's storage, which it does not do"
+    },
+    {
+      "id": "file-per-work",
+      "considered": "a file for each work",
+      "whyNot": "no search in the text, and half-made states after a kill"
+    },
+    {
+      "id": "database-server",
+      "considered": "a database server",
+      "whyNot": "everybody who runs a canon server would have to run one more thing"
+    }
+  ],
+  "databaseLosses": [
+    {
+      "id": "records",
+      "part": "works, targets, lists, results, items, lines about directives, text index",
+      "afterALoss": "read again from the records and the code"
+    },
+    {
+      "id": "holds",
+      "part": "holds since the last hand-over, drafts, last activity",
+      "afterALoss": "gone; the client still has its own drafts"
+    },
+    {
+      "id": "private-works",
+      "part": "the content of private works",
+      "afterALoss": "read again from the backup folder"
+    }
+  ],
+  "workEvents": [
+    {
+      "id": "open",
+      "event": "`open`",
+      "says": "kind, title, targets, list, deliverables, search record, trial, directives, branches, what was not compared, and for a finished result the reason to open it again"
+    },
+    {
+      "id": "answer",
+      "event": "`answer`",
+      "says": "the other work, one of the five answers, a reference, a reason"
+    },
+    {
+      "id": "look",
+      "event": "`look`",
+      "says": "what the second reader of a \"separately\" found"
+    },
+    {
+      "id": "import",
+      "event": "`import`",
+      "says": "everything another tool knew of a work: title, former ids, repositories, holder, number, draft, brief, questions, waits, how it ended"
+    },
+    {
+      "id": "describe",
+      "event": "`describe`",
+      "says": "of a work that was brought in: what `open` says, without the search record"
+    },
+    {
+      "id": "search",
+      "event": "`search`",
+      "says": "what was looked for, said after the opening: notes of the search record"
+    },
+    {
+      "id": "hand-over",
+      "event": "`hand_over`",
+      "says": "to whom, the brief, the rows left, the number of the hold; for a take-over the reason"
+    },
+    {
+      "id": "ask-wait-block",
+      "event": "`ask`, `wait`, `block`, and `settle`, which ends one",
+      "says": "whom or what, a reference"
+    },
+    {
+      "id": "close",
+      "event": "`close`",
+      "says": "the result of each deliverable, the state of each row, the time and commit it was true for, and whether it is the current result"
+    },
+    {
+      "id": "withdraw",
+      "event": "`withdraw`",
+      "says": "the reason"
+    }
+  ],
+  "trials": [
+    {
+      "id": "similar-text",
+      "method": "similar text",
+      "overlapsFound": "3 of 19",
+      "unrelatedPairsHit": "measured another way"
+    },
+    {
+      "id": "same-item",
+      "method": "the same item",
+      "overlapsFound": "9 of 19",
+      "unrelatedPairsHit": "3.2%"
+    },
+    {
+      "id": "above-or-below",
+      "method": "the same item or one above or below",
+      "overlapsFound": "12 of 19",
+      "unrelatedPairsHit": "8.2%"
+    },
+    {
+      "id": "search-record",
+      "method": "of the 7 left: a search record written by an agent that did not know",
+      "overlapsFound": "4 of 7",
+      "unrelatedPairsHit": "asks nothing by itself"
+    },
+    {
+      "id": "lists-as-sets",
+      "method": "of the 3 left: lists compared as sets",
+      "overlapsFound": "1 of 3",
+      "unrelatedPairsHit": "not measured"
+    },
+    {
+      "id": "repository-line",
+      "method": "of the 2 left: one line for each repository",
+      "overlapsFound": "1 of 2",
+      "unrelatedPairsHit": "not measured"
+    },
+    {
+      "id": "new-names",
+      "method": "new names in the code compared with other repositories",
+      "overlapsFound": "0 of 7",
+      "unrelatedPairsHit": "1.7% of commits"
+    }
+  ],
+  "fields": [
+    {
+      "id": "new-fact",
+      "structure": "a finished matter needs a new fact to be opened again",
+      "field": "courts",
+      "leftOut": "deadlines; binding only the parties"
+    },
+    {
+      "id": "search-record",
+      "structure": "the record of a search, also when it found nothing",
+      "field": "patent examination",
+      "leftOut": "long duties of disclosure; cutting by class"
+    },
+    {
+      "id": "known-by-parts",
+      "structure": "the same thing is known by its parts, not its name",
+      "field": "registries of substances",
+      "leftOut": "a central authority"
+    },
+    {
+      "id": "try-first",
+      "structure": "try what exists on the same input first",
+      "field": "health insurance",
+      "leftOut": "a committee for each case"
+    },
+    {
+      "id": "row-stamp",
+      "structure": "a state for each row, and a stamp",
+      "field": "aircraft maintenance",
+      "leftOut": "certificates"
+    },
+    {
+      "id": "one-performer",
+      "structure": "one performer for each deliverable",
+      "field": "construction",
+      "leftOut": "silence as acceptance"
+    },
+    {
+      "id": "old-article",
+      "structure": "where every old article went",
+      "field": "codification of law",
+      "leftOut": "dates of commencement"
+    }
+  ]
+}

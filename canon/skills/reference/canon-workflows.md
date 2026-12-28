@@ -200,7 +200,7 @@ change.
   the waiver or a step of it. An older answer serves only its own change, unless no change still owing lacks one.
 - After an answer, another change is still asked for what it started (a recorded step or scale judgement, a workflow its
   brief or records name) and for the files its own brief's `touches` lists. A waiver is not a start.
-- A check names each waiver among the answers it accepted, with its rationale (`data.waivedRequirements`).
+- A check names each waiver among the answers it accepted, with its reason and rationale (`data.waivedRequirements`).
 - A pull request begins where its branch left `refs/remotes/origin/HEAD`, so a later merge of the default branch adds
   nothing. In a clone with an `origin` that records no default branch, every change answers for itself:
   `git remote set-head origin --auto` records it, and `git remote set-head origin <default-branch>` does so without
@@ -220,6 +220,36 @@ change.
   (`WORKFLOW_WAIVER_LASTING_APPLIES` warns when both are there). The record names the trigger in `waived_once`, so a
   canon older than 0.63.1 counts no waiver and asks again, after the merge too.
 - `--change <slug>` judges that change alone, and the move to `shipped` asks for everything.
+
+### Naming why a trigger is waived, and withdrawing a waiver (0.70)
+
+```yaml
+workflows:
+  triggers:
+    - id: ui
+      paths: ["apps/**"]
+      require_workflows: ["design@1.0.0"]
+      waive_roles: ["secretary"]
+      waive_reasons: ["copy-only", "revert"]   # optional; say what each means in a comment here
+```
+
+- `canon workflows waive <change> --trigger <id> --workflow-role <name> [--waive-reason <id>] --rationale <text>
+  [--one-pr]` waives a trigger on one change. Where the trigger declares `waive_reasons`, a new waiver names one of them
+  with `--waive-reason` (`waiveReason` in `--input`); without it, with another name, or with one on a trigger that
+  declares none, the call is `INPUT_INVALID` (`MISSING_ARGUMENT`, `INVALID_VALUE`) and writes nothing.
+- A waiver recorded before the reasons were declared counts as before, and is said to have `reason not named`. The
+  gate's verdict never reads the reason, so a name taken off the list releases nothing.
+- `canon workflows unwaive <change> --trigger <id> --rationale <text>` withdraws every standing waiver of that trigger
+  on the change, `--one-pr` ones included. It asks for no workflow role. It adds one event and changes no record; no
+  check counts a withdrawn waiver, so the requirement is raised again, also on the other changes of a pull request that
+  relied on it, and a shipped subject turns red. A waiver recorded afterwards counts like any other. A waiver written in
+  another clone that the writer did not see still stands after the merge.
+- It also withdraws a waiver `gate check` fails on, of a trigger since renamed (name it as the record does) or by a role
+  no longer permitted. Where no waiver stands it writes nothing and `data.withdrawn` is empty.
+- `canon workflows status <change>` lists each waiver under `waivers:` (`data.waivers`) with its reason and, when
+  withdrawn, who withdrew it, when and why.
+- Upgrade every checkout and CI before the first `waive_reasons`: an older canon cannot read a `canon.yaml` with the
+  key. One older than 0.70 also goes on counting a withdrawn waiver.
 
 ## Steps that are not needed
 

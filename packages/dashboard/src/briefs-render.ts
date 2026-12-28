@@ -71,6 +71,8 @@ export interface DelegatedBrief {
     /** Absent when the approval rests on the approver's own reading (0.61.3). */
     reviewId?: string;
   };
+  /** The plan review's short number in full, which the page cuts to tell the listed reviews apart. */
+  reviewNumber?: string;
 }
 
 export const EMPTY_MESSAGE = "No brief awaits approval";
@@ -392,10 +394,13 @@ export function relayText(relay: { role: string; actor: string; tool: string }):
   return `relayed by ${relay.role} \`${relay.actor}\` via ${relay.tool}`;
 }
 
-/** "delegated by Journey to orchestrator `impl-1` after plan review 01J…": who delegated, who approved, and what it rests on. */
-export function delegationText(delegation: DelegatedBrief["delegation"]): string {
-  const after = delegation.reviewId
-    ? `plan review ${delegation.reviewId}`
+/** "delegated by Journey to orchestrator `impl-1` after plan review 3fa9c1d2": who delegated, who approved, and what it rests on. */
+export function delegationText(
+  { delegation, reviewNumber }: DelegatedBrief,
+  shown: (value: string) => string,
+): string {
+  const after = reviewNumber
+    ? `plan review ${shown(reviewNumber)}`
     : "its own reading of the brief";
   return `delegated by ${delegation.approver} to ${delegation.role} \`${delegation.actor}\` after ${after}`;
 }

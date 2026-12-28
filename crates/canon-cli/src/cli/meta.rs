@@ -153,6 +153,7 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkflowCommand::Judge(_) => "workflows judge",
             WorkflowCommand::Verify(_) => "workflows verify",
             WorkflowCommand::Waive(_) => "workflows waive",
+            WorkflowCommand::Unwaive(_) => "workflows unwaive",
             WorkflowCommand::Retire(_) => "workflows retire",
         },
         Command::Roadmap { action } => match action {

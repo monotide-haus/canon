@@ -356,6 +356,8 @@ impl crate::reports::Report for ReviewReport {}
 /// process exit code: `0` on a successful write, `2` on a
 /// refused/malformed invocation.
 pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
+    // What it asks of the records before the write is asked again by the next steps (#374).
+    let _one_command = crate::record_scope::hold();
     let cmd = args.full();
     let provenance_ref = match (&args.upstream_ref, &args.original_spec_ref) {
         (Some(r), None) => ProvenanceRef::UpstreamRef(r.clone()),
@@ -404,7 +406,12 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         match GateContext::load_over(ctx, records, &SchemaRegistry::load(), Utc::now()) {
             Ok(mut ctx) => {
                 // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
-                crate::inventory::overlay_stale_index(&mut ctx);
+                // Records are picked only over a current index, so there is then nothing to lay over it.
+                if scope.is_some() {
+                    crate::set_aside::attach(&mut ctx);
+                } else {
+                    crate::inventory::overlay_stale_index(&mut ctx);
+                }
                 ctx
             }
             Err(e) => {
@@ -803,6 +810,7 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             return error.emit(&args.full(), args.json);
         }
     };
+    crate::record_scope::wrote(&gate_context.ctx.ledger_root, RecordKind::Review);
     tolerance.say(&cmd);
     if !unseen.is_empty() {
         crate::warn_err!(

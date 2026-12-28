@@ -1,4 +1,5 @@
-//! The code trees a read of one change asks for, kept under `.canon/index/` (#374). Each is computed by
+//! The code trees a command asks for, kept under `.canon/index/` (#374): a write records them and keeps them once it has
+//! landed, `status` and the gate check take what is kept, and a read of one change does both. Each is computed by
 //! [`crate::git_rev`]: nothing here says what a code tree is.
 //!
 //! # A commit's
@@ -122,8 +123,11 @@ enum Way {
     Whole,
 }
 
+#[derive(Debug)]
 pub(crate) struct CodeTrees {
     repo: PathBuf,
+    /// Whether `HEAD`'s code is kept where it is not yet ([`Self::open`]), which costs more than a computation alone.
+    keeping: bool,
     /// `None` where nothing may be kept: every tree is then computed, as a read of every change computes it.
     place: Option<Place>,
     held: Held,
@@ -234,6 +238,10 @@ impl Place {
         let exclude = code_exclude(repo).ok()?;
         let roots = spec_root_prefixes(repo).ok()?;
         let mut hash = Sha256::new();
+        // the lengths keep the last entry of one list from reading as the first of the next
+        for length in [exclude.len(), roots.len()] {
+            feed(&mut hash, &length.to_le_bytes());
+        }
         for part in exclude
             .iter()
             .chain(&roots)
@@ -259,13 +267,20 @@ impl Place {
     }
 
     /// The digest of the settings of git that reach a file on its way into git, and of the attribute and ignore files that
-    /// are in no work tree.
+    /// are in no work tree. `None` with `attr.tree` set: attributes are then read from what that names, which moves while
+    /// the setting stands, so nothing of the working tree is kept or used.
     fn config(&self, repo: &Path) -> Option<String> {
         let listed = said(repo, &["config", "--list", "-z"], None)?;
         let mut hash = Sha256::new();
         let (mut attributes, mut ignored) = (None, None);
         for entry in listed.split(|&b| b == 0) {
-            if entry.starts_with(b"core.") || entry.starts_with(b"filter.") {
+            if entry.starts_with(b"attr.tree\n") {
+                return None;
+            }
+            if [b"core.".as_slice(), b"filter.", b"attr."]
+                .iter()
+                .any(|section| entry.starts_with(section))
+            {
                 feed(&mut hash, entry);
             }
             let named = |key: &[u8]| {
@@ -415,6 +430,20 @@ impl Place {
             feed(&mut hash, path.as_bytes());
             settled &= state_of(&mut hash, &repo.join(path));
         }
+        // an attributes file git ignores reaches a file of a new directory too, and `status` does not name it
+        let new_dirs: BTreeSet<&str> = paths
+            .iter()
+            .filter(|path| base.at(path).is_none())
+            .flat_map(|path| path.match_indices('/').map(|(at, _)| &path[..at]))
+            .filter(|dir| {
+                base.dirs
+                    .binary_search_by(|held| held.as_str().cmp(dir))
+                    .is_err()
+            })
+            .collect();
+        for dir in new_dirs {
+            settled &= state_of(&mut hash, &repo.join(dir).join(".gitattributes"));
+        }
         if !staged.is_empty() {
             let mut dirs = BTreeSet::from([""]);
             for path in staged {
@@ -493,6 +522,7 @@ impl CodeTrees {
             });
         CodeTrees {
             repo: repo.to_path_buf(),
+            keeping: true,
             place,
             held,
             index: None,
@@ -502,8 +532,18 @@ impl CodeTrees {
         }
     }
 
+    /// [`Self::open`] for a call that takes what is kept and writes nothing: where nothing kept answers, the tree is
+    /// computed alone.
+    pub(crate) fn taking(repo: &Path) -> CodeTrees {
+        CodeTrees {
+            keeping: false,
+            ..CodeTrees::open(repo)
+        }
+    }
+
     /// The code tree of commit `commit`; `None` when it cannot be computed, or this clone does not hold the commit. A
-    /// partial clone would ask its remote for it, and once more at each call where the remote lacks it too.
+    /// partial clone would ask its remote for it, and once more at each call where the remote lacks it too. A commit's tree
+    /// cannot change, so a kept one is the answer also once the clone holds the commit no more.
     pub(crate) fn commit(&mut self, commit: &str) -> Option<String> {
         // only a full id says the same commit for ever
         let named = self.place.is_some()
@@ -511,6 +551,26 @@ impl CodeTrees {
             && commit.bytes().all(|b| b.is_ascii_hexdigit());
         if let Some(tree) = named.then(|| self.held.commits.get(commit)).flatten() {
             return Some(tree.clone());
+        }
+        // `HEAD`'s own is what its code is kept with
+        let heads = |base: &&Base| {
+            self.place
+                .as_ref()
+                .is_some_and(|place| place.head == commit && place.head_tree == base.head)
+        };
+        if let Some(tree) = self
+            .held
+            .base
+            .as_ref()
+            .filter(heads)
+            .map(|b| b.tree.clone())
+        {
+            // under the commit too, which stays when `HEAD` moves
+            if named {
+                self.held.commits.insert(commit.to_string(), tree.clone());
+                self.changed = true;
+            }
+            return Some(tree);
         }
         if matches!(
             canon_gate::staleness::commit_is_here(&self.repo, commit),
@@ -526,7 +586,8 @@ impl CodeTrees {
         Some(tree)
     }
 
-    /// The code tree of the working tree as it is now; `None` when it cannot be computed.
+    /// The code tree of the working tree as it is now; `None` when it cannot be computed, or, of a call that takes
+    /// ([`Self::taking`]), when nothing kept answers.
     pub(crate) fn worktree(&mut self) -> Option<String> {
         // `commit` asks whether there is a `place`, so it keeps its own while the named commit is looked up
         if code_commit::named().is_some() {
@@ -535,18 +596,25 @@ impl CodeTrees {
             }
         }
         let Some(place) = self.place.take() else {
-            return computed(&self.repo, None);
+            return self.computed_to_keep();
         };
-        let tree = self
-            .over_head(&place)
-            .or_else(|| computed(&self.repo, None));
+        let tree = self.over_head(&place).or_else(|| self.computed_to_keep());
         self.place = Some(place);
         tree
+    }
+
+    /// The computation for a call that keeps; one that takes computes for itself, and gets `dirty` with it.
+    fn computed_to_keep(&self) -> Option<String> {
+        self.keeping.then(|| computed(&self.repo, None)).flatten()
     }
 
     /// The working tree's tree from what is kept of `HEAD`, or computed so that it can be kept; `None` where only the
     /// computation that keeps nothing answers.
     fn over_head(&mut self, place: &Place) -> Option<String> {
+        // nothing is kept to answer from, and this call keeps nothing: git is not asked what differs
+        if !self.keeping && self.held.base.is_none() {
+            return None;
+        }
         let repo = self.repo.as_path();
         let config = place.config(repo)?;
         let listed = place.status(repo)?;
@@ -595,6 +663,9 @@ impl CodeTrees {
                 }
                 return Some(tree);
             }
+        }
+        if !self.keeping {
+            return None;
         }
         self.whole(place, config, &listed, &changes)
     }
@@ -1098,6 +1169,60 @@ mod tests {
             commit(&top);
         });
         state("nothing touched", Some(Committed), &|| {});
+    }
+
+    #[test]
+    fn an_exclusion_that_becomes_a_spec_root() {
+        let (_dir, app) = repo();
+        write(&app, "src/docs/a.rs", "1\n");
+        write(&app, "docs/b.rs", "1\n");
+        let yaml = |exclude: &str, roots: &str| {
+            format!("code:\n  exclude: [{exclude}]\nspecs:\n  roots: [{roots}]\n")
+        };
+        let other = "{ id: \"app\", root: \"app\" }";
+        write(&app, "canon.yaml", &yaml("\"canon.yaml\", \"docs\"", other));
+        commit(&app);
+        kept(&app);
+        // the same words in the same order, one of them now in the second list
+        let docs = format!("{{ id: \"docs\", root: \"docs\" }}, {other}");
+        write(&app, "canon.yaml", &yaml("\"canon.yaml\"", &docs));
+        assert_eq!(Some(ask(&app).0), computed(&app, None));
+    }
+
+    /// `attr.tree` names a ref, which moves while the setting and every file stand.
+    #[test]
+    fn attributes_read_from_a_ref() {
+        let (dir, app) = repo();
+        let top = dir.path();
+        let point = |attributes: &str| {
+            let put = |args: &[&str], stdin: &str| {
+                let out = GitCall::new(top)
+                    .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                    .args(args)
+                    .stdin(stdin.as_bytes())
+                    .run()
+                    .unwrap();
+                String::from_utf8_lossy(&out.stdout).trim().to_string()
+            };
+            let blob = put(&["hash-object", "-w", "--stdin"], attributes);
+            let tree = put(
+                &["mktree"],
+                &format!("100644 blob {blob}\t.gitattributes\n"),
+            );
+            let commit = put(&["commit-tree", &tree, "-m", "a"], "");
+            git(top, &["update-ref", "refs/heads/attrs", &commit]);
+        };
+        point("*.rs -text\n");
+        git(top, &["config", "attr.tree", "refs/heads/attrs"]);
+        write(&app, "src/new.rs", "1\r\n");
+        let as_it_is = computed(&app, None).unwrap();
+        assert_eq!(ask(&app).0, as_it_is);
+        let held = CodeTrees::open(&app).held;
+        assert!(held.base.is_none() && held.dirty.is_none());
+        point("*.rs text eol=lf\n");
+        let converted = computed(&app, None).unwrap();
+        assert_ne!(converted, as_it_is);
+        assert_eq!(ask(&app).0, converted);
     }
 
     #[test]
