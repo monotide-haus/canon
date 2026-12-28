@@ -1,6 +1,6 @@
 //! Scenario numbers and batches of closings (#467, #468).
 //!
-//! Each test is named after its scenario id (`authoring.scaffold.17..20`, `scenario.retire.03..05`).
+//! Each test is named after its scenario id (`authoring.scaffold.17..20`, `scenario.retire.03..08`).
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
@@ -524,4 +524,136 @@ fn scenario_retire_05_one_refused_element_leaves_every_element_unwritten() {
             assert_eq!(tree(r), before, "{said}");
         }
     }
+}
+
+/// One retirement of `id` in the repository `repo` names; without one, in the repository the call runs in.
+fn retirement(repo: Option<&str>, id: &str, reason: &str) -> Value {
+    let mut element = json!({"id": id, "project": "root", "reason": reason, "approver": "Alice"});
+    if let Some(repo) = repo {
+        element["repo"] = json!(repo);
+    }
+    element
+}
+
+fn retire_batch(repo: &Path, elements: &[Value]) -> (Option<i32>, Value) {
+    let batch = json!(elements).to_string();
+    answer(repo, &["scenarios", "retire", "--input", &batch, "--json"])
+}
+
+#[test]
+fn scenario_retire_06_elements_that_spell_one_repository_two_ways_are_judged_together() {
+    let dir = surface();
+    let r = dir.path();
+    let before = tree(r);
+    let spelled = "./.canon/..";
+
+    let (exit, body) = retire_batch(
+        r,
+        &[
+            retirement(None, "demo.new.01", "first"),
+            retirement(Some(spelled), "demo.new.01", "second"),
+        ],
+    );
+    assert_eq!(exit, Some(2), "{body}");
+    assert_eq!(body["error"]["reason"], "ALREADY_CLOSED", "{body}");
+    assert_eq!(body["error"]["field"], "/1", "{body}");
+    assert_eq!(tree(r), before);
+
+    let (exit, body) = retire_batch(
+        r,
+        &[
+            retirement(None, "demo.new.02", "gone"),
+            retirement(Some(spelled), "demo.new.01", "gone"),
+        ],
+    );
+    assert_eq!(exit, Some(0), "{body}");
+    assert_eq!(statuses(&body), ["written"; 2], "{body}");
+    assert_eq!(closed(r), 2);
+}
+
+#[test]
+fn scenario_retire_07_an_element_whose_records_cannot_be_judged_here_stops_the_batch_unwritten() {
+    let dir = surface();
+    let r = dir.path();
+    let before = tree(r);
+    let elsewhere = TempDir::new().unwrap();
+    let there = elsewhere.path().to_str().unwrap();
+    for (config, code, reason) in [
+        (
+            "remote:\n  url: https://canon.invalid\n",
+            "CONFIG_INVALID",
+            "STORAGE",
+        ),
+        (
+            "remote:\n  url: https://canon.invalid\n  repository: acme/shop\n",
+            "INPUT_INVALID",
+            "CONSTRAINT",
+        ),
+    ] {
+        std::fs::write(elsewhere.path().join("canon.yaml"), config).unwrap();
+        let (exit, body) = retire_batch(
+            r,
+            &[
+                retirement(None, "demo.new.01", "gone"),
+                retirement(Some(there), "demo.new.01", "gone"),
+            ],
+        );
+        assert_eq!(exit, Some(2), "{body}");
+        assert_eq!(body["error"]["code"], code, "{body}");
+        assert_eq!(body["error"]["reason"], reason, "{body}");
+        let field = body["error"]["field"].as_str().unwrap();
+        assert!(field == "/1" || field.starts_with("/1/"), "{body}");
+        assert_eq!(tree(r), before, "{config}");
+    }
+
+    let other = surface();
+    let there = other.path().to_str().unwrap();
+    let theirs = tree(other.path());
+    let (exit, body) = retire_batch(
+        r,
+        &[
+            retirement(None, "demo.new.01", "gone"),
+            retirement(Some(there), "demo.new.09", "gone"),
+        ],
+    );
+    assert_eq!(exit, Some(2), "{body}");
+    assert_eq!(body["error"]["code"], "SCENARIO_NOT_FOUND", "{body}");
+    assert_eq!((tree(r), tree(other.path())), (before, theirs));
+
+    let (exit, body) = retire_batch(
+        r,
+        &[
+            retirement(None, "demo.new.01", "gone"),
+            retirement(Some(there), "demo.new.01", "gone"),
+        ],
+    );
+    assert_eq!(exit, Some(0), "{body}");
+    assert_eq!((closed(r), closed(other.path())), (1, 1));
+}
+
+#[test]
+fn scenario_retire_08_a_refused_batch_leaves_no_lock_file_and_no_line_in_gits_exclude_file() {
+    let dir = surface();
+    let r = dir.path();
+    let lock = r.join(".canon/repo-write.lock");
+    let exclude = r.join(".git/info/exclude");
+    std::fs::remove_file(&lock).expect("the writes of the fixture made the lock file");
+    let without: String = std::fs::read_to_string(&exclude)
+        .unwrap()
+        .lines()
+        .filter(|line| !line.contains("repo-write.lock"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    std::fs::write(&exclude, &without).unwrap();
+
+    let (exit, body) = retire_batch(
+        r,
+        &[
+            retirement(None, "demo.new.01", "gone"),
+            retirement(None, "demo.new.09", "gone"),
+        ],
+    );
+    assert_eq!(exit, Some(2), "{body}");
+    assert!(!lock.exists(), "the refused batch left its lock file");
+    assert_eq!(std::fs::read_to_string(&exclude).unwrap(), without);
 }

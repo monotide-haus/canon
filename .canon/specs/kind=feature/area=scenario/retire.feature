@@ -53,3 +53,37 @@ Feature: scenario retire
     Then it is refused with that element's own code at its place
     And no element before it is written
     And the preview gives the same refusal
+
+  # canon: {"schema":1,"at":"2026-12-28T08:49:31Z","actor":{"agent_id":"impl-scenario-ids"}}
+  @subject:authoring-scaffold
+  @case:edge
+  @flow:canon-0-71-scenario-ids.F2
+  @scenario.retire.06
+  Scenario: Elements that spell one repository two ways are judged together
+    Given a surface with a happy and a failure scenario, and a batch whose second element names the repository by another spelling of its path
+    When the two elements close the two scenarios, the failure scenario first
+    Then both are written
+    And when the two elements give one scenario two different decisions, the batch is refused with reason ALREADY_CLOSED at the second and nothing is written
+
+  # canon: {"schema":1,"at":"2026-12-28T08:49:32Z","actor":{"agent_id":"impl-scenario-ids"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-71-scenario-ids.F2
+  @scenario.retire.07
+  Scenario: An element whose records cannot be judged here stops the batch before anything is written
+    Given a retirement batch whose first element is of a folder and whose second names a repository with a remote block that cannot be read, or whose records are on a canon server
+    When the batch runs
+    Then it is refused at the second element, with the code of the unreadable block, or with INPUT_INVALID and reason CONSTRAINT for a folder mixed with a server
+    And nothing is written in the first element's repository
+    And a batch over two folders writes in neither when one element is refused, and in both when every element passes
+
+  # canon: {"schema":1,"at":"2026-12-28T08:49:33Z","actor":{"agent_id":"impl-scenario-ids"}}
+  @subject:authoring-scaffold
+  @case:failure
+  @flow:canon-0-71-scenario-ids.F2
+  @scenario.retire.08
+  Scenario: A refused batch leaves no lock file and no line in git's exclude file
+    Given a repository that holds no write lock file and whose git exclude file does not name one
+    When a retirement batch is refused
+    Then there is still no lock file
+    And the git exclude file is what it was

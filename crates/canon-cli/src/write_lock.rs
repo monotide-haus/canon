@@ -322,7 +322,8 @@ fn lock_file(repo: &Path) -> PathBuf {
     canonical_root(repo).join(REPO_WRITE_LOCK_FILE)
 }
 
-fn canonical_root(repo: &Path) -> PathBuf {
+/// The root of a repository as the file system names it: two spellings of one repository are one.
+pub(crate) fn canonical_root(repo: &Path) -> PathBuf {
     std::fs::canonicalize(repo).unwrap_or_else(|_| repo.to_path_buf())
 }
 

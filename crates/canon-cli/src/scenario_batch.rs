@@ -13,11 +13,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::cli::{Cli, Command, ScenarioCommand};
 use crate::cli_error::CliError;
-use crate::write_lock::Hold;
+use crate::write_lock::{canonical_root, Hold};
 
 /// What one element of a batch closes.
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Closing {
+    /// The repository as the file system names it, however the element spells it.
     pub(crate) root: PathBuf,
     /// The spec root the element names; without one it is the only root that knows the scenario.
     pub(crate) project: Option<ProjectId>,
@@ -47,7 +48,7 @@ impl Closing {
             ScenarioCommand::New(_) => return None,
         };
         Some(Closing {
-            root: crate::context::resolve_repo_root(repo),
+            root: canonical_root(&crate::context::resolve_repo_root(repo)),
             project: project.clone(),
             scenario: scenario.clone(),
             preview,
@@ -123,11 +124,12 @@ pub(crate) fn hold(root: &Path) -> Result<(), CliError> {
 
 /// What the elements judged before this one would record in `root`.
 pub(crate) fn judged(root: &Path) -> Vec<ScenarioState> {
+    let root = canonical_root(root);
     RUNNING.with_borrow(|running| {
         running
             .iter()
             .flat_map(|running| &running.judged)
-            .filter(|(of, _)| of == root)
+            .filter(|(of, _)| *of == root)
             .map(|(_, state)| state.clone())
             .collect()
     })
@@ -140,13 +142,14 @@ pub(crate) fn note(root: &Path, state: &ScenarioState, preview: bool) {
             .as_mut()
             .filter(|running| running.pass.judging && (!preview || running.pass.is_preview()))
         {
-            running.judged.push((root.to_path_buf(), state.clone()));
+            running.judged.push((canonical_root(root), state.clone()));
         }
     });
 }
 
 /// The scenarios of the spec root `project` of `root` the batch closes. A preview among elements that write closes none.
 pub(crate) fn closes(root: &Path, project: &ProjectId) -> Vec<ScenarioId> {
+    let root = canonical_root(root);
     RUNNING.with_borrow(|running| {
         let Some(running) = running else {
             return Vec::new();
