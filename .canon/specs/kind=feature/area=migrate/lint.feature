@@ -63,11 +63,11 @@ Feature: migrate lint
   @case:failure
   @flow:canon-0-72-lint.F3
   @migrate.lint.06
-  Scenario: A scenario that names a missing subject is still caught after a policy with only a scope is migrated
-    Given a scenario whose subject has no record, a policy whose spec_coverage has scope and require_review but neither require_evidence nor require_cases, and one whose spec_coverage has scope alone
-    When each policy is migrated with the approval of a person and canon gate check runs
-    Then the scenario is a violation under both
-    And the preview of the second says that this scenario starts to count, because the old section asked for nothing
+  Scenario: A scenario that names a missing subject is caught after a migration only where it was caught before
+    Given a scenario whose subject has no record, and policies whose spec_coverage has scope with require_evidence, scope with require_review, scope alone, and require_review without scope
+    When canon gate check runs under the canon before the lint section, and again after each policy is migrated with the approval of a person
+    Then the scenario is a violation under the first two policies both times
+    And it is none under the last two both times
 
   # canon: {"schema":1,"at":"2026-12-28T07:01:35Z","actor":{"agent_id":"lint-design","role":"planner"}}
   @subject:gate-trust-spine

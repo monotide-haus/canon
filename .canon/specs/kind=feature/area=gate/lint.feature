@@ -137,6 +137,7 @@ Feature: gate lint
     When canon gate check runs with both at error, with both at warn, with one at warn and the other at error, and with both at error under advisory mode
     Then the scenario is one item each time, under the stricter of the two rules, or the first in the table of rules when they are equal
     And it is a violation where that rule is at error, and a warning at warn and under advisory mode
+    And with neither rule written and evidence-steps alone given that scope, it is no item
 
   # canon: {"schema":1,"at":"2026-12-28T07:01:35Z","actor":{"agent_id":"lint-design","role":"planner"}}
   @subject:gate-trust-spine
