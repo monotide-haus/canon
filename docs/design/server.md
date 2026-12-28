@@ -11,26 +11,13 @@ A canon server holds the records of the product repositories it serves. Clients 
 
 ## What this replaces
 
-| before (0.51 to 0.62) | now | why |
-|---|---|---|
-| Each checkout holds a copy of the records, synced and published with git | the server keeps the records, and no checkout has a copy | a client without a checkout could do nothing, and copies went stale |
-| A records branch per product branch, and `canon remote land` after a merge | links on a change, no landing | a missed landing lost records |
-| Records in a git host beside a thin token server | the server stores and judges records itself, and can keep them on a git host | clients no longer speak git; the host is where the records are safe, and it judges nothing |
-| Exchanging an identity token for a git token | the identity itself is checked on each request | there is no git token to hand out |
-| the guides under `docs/remote/` | [rewritten](../remote/README.md) for this design | they described the removed mode |
+This design changes what was there before, as [Before and now](server.gen.md#replaces-checkout-copy) (`server.json`) lists with the reasons.
 
 It replaces the design behind the changes `canon-0-51-remote-mode` and `canon-0-62-remote-any-worktree`. Three earlier decisions stand: the server is something anyone can host, a product repository keeps only `canon.yaml`, and public repositories get an installation of their own. One is narrowed: the `canon.yaml` a product keeps is now only a pointer to the server, because two copies of the settings would disagree.
 
 ## Prior art
 
-| system | taken | left out, and why |
-|---|---|---|
-| Linear attachments, Jira remote links | a link is keyed by record and URL; adding it twice updates it | free-form metadata: nobody reads it yet |
-| Jira edits | 409 when two edits meet | last writer wins: a brief is approved word for word |
-| GitHub Checks and Apps | a verdict is posted on a commit from outside git; an app is created from a manifest | one shared app: each installation owns its own |
-| Gerrit | record history as git commits on the server; a vote outlives a commit that leaves the code alone | its "same diff" test: canon compares the code itself |
-| SonarQube | the state of processing is apart from the verdict; "none" is not a pass | a queue to poll |
-| Buildkite, Git LFS | a report's bytes travel with the commit's name; a file is `PUT` under its hash | skipping invalid results: it can hide a failure |
+What was taken from each system, what was left out and why, is in [What was taken and left out](server.gen.md#prior-art-attachments) (`server.json`).
 
 ## Operations over HTTP {#server-http}
 
@@ -67,11 +54,7 @@ A link can also name another change, the one that replaced this one, with the re
 
 The gate takes a pull request and its head commit, not the temporary merge commit GitHub makes. It judges the linked changes and the policy only, so an unfinished change elsewhere cannot turn it red. The answer repeats the commit it judged.
 
-| verdict | when |
-|---|---|
-| `pass`, `fail` | the commit and the records could be read |
-| `unverifiable` | a commit is not there or the code host does not answer; it fails |
-| `none` | no change is linked: nothing was judged, and nothing is blocked |
+When the gate gives each verdict is in [Gate verdicts](server.gen.md#verdict-pass-fail) (`server.json`).
 
 Old evidence whose commit is not there is judged as in local mode: it stays green and the gate warns that it could not be checked (`base_missing`), naming the record and the commit, so a repository that squashes and deletes branches does not turn red on the day it moves. A server records nothing on a commit it does not have, so such evidence comes from an import, and one that never existed passes too. When git gives no answer about the commit, the evidence is stale and the verdict `unverifiable`, under `staleness.mode: warn` too. A commit that is present but was squashed away is judged as in local mode. Scenario texts are shared by the whole repository, so an edit shows everywhere before its code merges.
 
@@ -98,11 +81,7 @@ mirror:
 
 An owner on a mirror gets no webhook and no check. The code is fetched when a request needs it, and whoever asks for the gate gets the verdict in the answer.
 
-| the commit | answer |
-|---|---|
-| present or fetched | judged |
-| GitHub says it does not exist | `COMMIT_NOT_FOUND`, nothing recorded; old evidence naming it keeps its verdict, and the gate warns |
-| not on the mirror, or no answer | 503, ask again, nothing recorded; a mirror may lag, so it proves no absence |
+What the server answers for a commit is in [What a commit gets as an answer](server.gen.md#commit-answer-present) (`server.json`).
 
 These are the answers to a write or a read. The gate says `unverifiable` when it has no commit to judge.
 
@@ -133,12 +112,7 @@ A change also holds files: receipts, images, and what a workflow step names. The
 
 ## Identity {#identity}
 
-| caller | proof | may |
-|---|---|---|
-| agent | a token per host, stored hashed, made for named repositories, read-only or not; a write needs actor and role, a read neither | everything but a direct approval, within the token's repositories; it relays a person's answer |
-| person | the ID token of a single sign-on in front of the server: signature, issuer, audience and expiry are checked on each request | read; approve if their `sub` is on the approvers list |
-| CI | GitHub's identity token | read, add evidence and ask for the gate, for its own repository |
-| pod | the identity token its platform binds to it, of an issuer and a namespace the settings list | what an agent may but `purge --kind run`, for the repositories of its namespace |
+Who calls, with which proof, and what each may do is in [Callers and their proof](server.gen.md#caller-agent) (`server.json`).
 
 - A pod sends its platform's token at each call and the server keeps no session: the token ends with its own `exp`. Exchanging it for a token of canon's own was rejected: the server would hold a secret with a life of its own. A `purge` of run records is refused to a pod, because `progress.db` is outside the records' history.
 - A click on the approval page is a direct approval in the listed name, bound to the digest the page showed.

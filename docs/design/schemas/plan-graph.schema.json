@@ -1,0 +1,390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/monotide-haus/canon/docs/design/schemas/plan-graph.schema.json",
+  "title": "Tables of the plan graph design",
+  "type": "object",
+  "required": [
+    "$schema",
+    "schemaVersion",
+    "things",
+    "comparisons",
+    "itemEvents",
+    "directiveEvents",
+    "settledDirectives",
+    "storage",
+    "offline",
+    "databaseAlternatives",
+    "databaseLosses",
+    "workEvents",
+    "trials",
+    "fields"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "things": {
+      "title": "The three things",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "thing",
+          "whatItIs",
+          "whereItComesFrom"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "thing": {
+            "title": "thing",
+            "type": "string"
+          },
+          "whatItIs": {
+            "title": "what it is",
+            "type": "string"
+          },
+          "whereItComesFrom": {
+            "title": "where it comes from",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "comparisons": {
+      "title": "What the server compares",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "compared",
+          "asksForAnAnswer",
+          "isOnlyShown"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "compared": {
+            "title": "compared",
+            "type": "string"
+          },
+          "asksForAnAnswer": {
+            "title": "asks for an answer",
+            "type": "string"
+          },
+          "isOnlyShown": {
+            "title": "is only shown",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "itemEvents": {
+      "title": "Lines about items",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "names",
+          "says"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "event": {
+            "title": "`event`",
+            "type": "string"
+          },
+          "names": {
+            "title": "names",
+            "type": "string"
+          },
+          "says": {
+            "title": "says",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "directiveEvents": {
+      "title": "Lines about directives",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "names",
+          "says"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "event": {
+            "title": "`event`",
+            "type": "string"
+          },
+          "names": {
+            "title": "names",
+            "type": "string"
+          },
+          "says": {
+            "title": "says",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "settledDirectives": {
+      "title": "A directive settled into items",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "items",
+          "directive"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "items": {
+            "title": "the items",
+            "type": "string"
+          },
+          "directive": {
+            "title": "the directive",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "storage": {
+      "title": "Where each thing is stored",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "what",
+          "where",
+          "why"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "what": {
+            "title": "what",
+            "type": "string"
+          },
+          "where": {
+            "title": "where",
+            "type": "string"
+          },
+          "why": {
+            "title": "why",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "offline": {
+      "title": "What stops and what goes on",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "stops",
+          "goesOn"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "stops": {
+            "title": "stops",
+            "type": "string"
+          },
+          "goesOn": {
+            "title": "goes on",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "databaseAlternatives": {
+      "title": "Databases considered and rejected",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "considered",
+          "whyNot"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "considered": {
+            "title": "considered",
+            "type": "string"
+          },
+          "whyNot": {
+            "title": "why not",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "databaseLosses": {
+      "title": "The database after a loss",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "part",
+          "afterALoss"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "part": {
+            "title": "part of the database",
+            "type": "string"
+          },
+          "afterALoss": {
+            "title": "after a loss",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "workEvents": {
+      "title": "Work events",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "says"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "event": {
+            "title": "event",
+            "type": "string"
+          },
+          "says": {
+            "title": "says",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "trials": {
+      "title": "Methods tried",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "method",
+          "overlapsFound",
+          "unrelatedPairsHit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "method": {
+            "title": "method",
+            "type": "string"
+          },
+          "overlapsFound": {
+            "title": "overlaps found",
+            "type": "string"
+          },
+          "unrelatedPairsHit": {
+            "title": "unrelated pairs hit",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "fields": {
+      "title": "Structures from other fields",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "structure",
+          "field",
+          "leftOut"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "structure": {
+            "title": "structure",
+            "type": "string"
+          },
+          "field": {
+            "title": "field",
+            "type": "string"
+          },
+          "leftOut": {
+            "title": "left out",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

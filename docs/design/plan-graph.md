@@ -10,11 +10,7 @@ canon knows three things: an **item** (what is wanted), a **work** (somebody doi
 
 ## The three things {#works-model}
 
-| thing | what it is | where it comes from |
-|---|---|---|
-| item | a section of a design, a screen, a scenario, or a standing subject such as the branches of a repository | read from the files that already hold it; nobody keeps a second list |
-| work | targets, deliverables with one performer each, a search record, events | written by whoever opens it |
-| result | a commit, evidence, a table, a decision, with what it covers and until when | attached when a work closes, or found by canon from the branch |
+What each is and where it comes from is in [The three things](plan-graph.gen.md#thing-item) (`plan-graph.json`).
 
 Links point one way: a work names its items, a result names its work. The other direction is computed. No status is written by hand.
 
@@ -74,11 +70,7 @@ A work belongs to a milestone when the milestone names it, in `links.works` or `
 
 ## What the server compares {#comparison}
 
-| compared | asks for an answer | is only shown |
-|---|---|---|
-| items | the same item has an open work, a finished result or a withdrawn work | an item above or below has one |
-| lists | half or more of the shorter list is in the list of another work or result | fewer are shared |
-| deliverables | the same kind of deliverable for the same item | the same words in another repository |
+What asks for an answer and what is only shown is in [What the server compares](plan-graph.gen.md#compared-items) (`plan-graph.json`).
 
 The same deliverable always has the same item, so the third line never asks alone. It is shown as the reason.
 
@@ -124,17 +116,7 @@ Each such word is a record of its own, a line of the kind `item_event`, in a fil
 kind=item_event/<source>_<item>_<event>_<digest>.json
 ```
 
-| `event` | names | says |
-|---|---|---|
-| `same` | one item | only the name or the place changed; with the id itself, the item came back |
-| `changed_into` | one item | another meaning, so another item |
-| `split` | two or more items | it is several now |
-| `dropped` | a decision, and what takes its place | it is not built |
-| `source_dropped` | a source and a decision | every item of that source is gone; it says nothing of one that stands in the design |
-| `deferred` | a day and a reason | it is put off until that day is over |
-| `note` | a reason | there is nothing to build |
-| `changed` | a decision | it kept its id and means something else |
-| `looked` | a work | whoever works on it looked at the changed item |
+What each `event` names and says is in [Lines about items](plan-graph.gen.md#item-event-same) (`plan-graph.json`).
 
 Lines are followed to their end, so an item renamed twice is found under each of its names, and a scenario whose brief links one of its old places stays below it. A word about an id that went elsewhere is refused with the id it has now. The order is the counter of the item, then the time, then the id, as for the events of a work. What a source says of the ids it has retired is followed in the same way, without a line; a line outweighs it. A mark that drops an id names no other id: where its `to`, `movedTo` or `newId` names one that is no item and that nothing says more of, canon does not know where the item is, and never counts it dropped. A plain value is an id when it is on an item or a line knows it, and else a reason. A command refuses a line that would lead back to where it began. When two checkouts each wrote one half of such a circle, canon says that it does not know where the item is. A later line that names one of them again ends it.
 
@@ -174,23 +156,11 @@ In work, done and open are computed, and written by nobody. The first of these i
 
 Each such word is a line of the kind `directive_event`, in a file that is never changed. The lines of one directive can lie in several repositories, so they have no counter: the time orders them, then the id.
 
-| `event` | names | says |
-|---|---|---|
-| `settled` | one or more items of the repository it is written in | these items are what it asks for |
-| `answered` | a decision | an answer ended it, or what there is will do |
-| `nothing` | a reason | there is nothing to do |
-| `open` | a reason | it is open again: no earlier line and no work that finished earlier counts |
+What each `event` names and says is in [Lines about directives](plan-graph.gen.md#directive-event-settled) (`plan-graph.json`).
 
 While `settled` is the last word, the items alone decide, whatever ended since: the work on one of two items must not hide the other. An item counts with everything below it, as for a milestone, and is followed to where the design took it. The first row that fits counts:
 
-| the items | the directive |
-|---|---|
-| one is in work | `in_work` |
-| of one nobody can say where it went, or it was not read | `unknown` |
-| all are dropped | `open`, with what takes their place beside it |
-| all but the dropped ones have nothing to build | `nothing` |
-| none is open or put off, and each item the line names was built since, or something below it was | `done` |
-| anything else | `settled` |
+The rows are in [A directive settled into items](plan-graph.gen.md#settled-in-work) (`plan-graph.json`).
 
 Built since the line means that a work ended after it, or that the change of a scenario shipped after it. Evidence that is recorded again and the row of a survey build nothing. So settling into what stands there already is not `done`: the command names such an item and the call that says that it is enough. An item that is dropped or has nothing to build, with all below it, is not asked. A later `settled` line takes the place of the earlier one of its repository, and an item both name keeps the time of the first; those of several repositories count together.
 
@@ -200,12 +170,7 @@ The works and the lines of every repository are in the database. The state of an
 
 ## Where it is stored {#works-storage}
 
-| what | where | why |
-|---|---|---|
-| opening, answers, handing over, asking, waiting, blocking, closing | the records of the repository, one record each | they are the history, and a lost database must not forget a question put to a person |
-| the holder, last activity, drafts | the server's database | drafts are saved every few minutes and would bury the records |
-| a work not everyone may read | the server's database and its backup folder; the records hold its id, its state and the time, with `private` as the actor | whoever reads the repository reads its records |
-| a work of no repository | a records' repository without code | it is compared like any other |
+What lies where, and why, is in [Where each thing is stored](plan-graph.gen.md#stored-events) (`plan-graph.json`).
 
 Comparison runs over all repositories of a server. A work over several repositories is one work with a part for each. Its records lie in the repository where it was opened, and the server shows it in the others. In a repository without a server a hold is known in that checkout alone, and the answer says so.
 
@@ -217,12 +182,7 @@ A private work is read with a token that may write in its repository. Everybody 
 
 ## When the server does not answer {#offline}
 
-| stops | goes on |
-|---|---|
-| taking a hold, handing over, after the client tried again for five minutes | writing and committing code of a work already held; its brief and draft are read from a copy on the machine |
-| the comparison | writing a new work down: the client keeps it, sends it later, and is asked then |
-| checks that ask the server | opening a pull request; the work is attached later |
-| new states for readers | saving drafts on the machine; they are refused later if somebody took over |
+What stops without the server, and what goes on, is in [What stops and what goes on](plan-graph.gen.md#offline-hold) (`plan-graph.json`).
 
 ## How it is built
 
@@ -230,19 +190,11 @@ A private work is read with a token that may write in its repository. Everybody 
 
 The child `canon` that runs an operation also opens the database: `works.db` in the server's data folder, or `.canon/works.db` in a repository without a server, where git ignores it. Without a server a run works on a copy of that file in memory and goes on with the file only when it writes, so a refused call leaves nothing behind. A read writes one note alone: that a session which holds a work called, or that one which lost it was told. So the comparison is written once, in the command line. The server gives the child the path, the name of its own repository, and the list of repositories with whether the caller may read each.
 
-| considered | why not |
-|---|---|
-| a database owned by the server process | the comparison would exist twice, or the server would have to link canon's storage, which it does not do |
-| a file for each work | no search in the text, and half-made states after a kill |
-| a database server | everybody who runs a canon server would have to run one more thing |
+The other ways considered, and why not, are in [Databases considered and rejected](plan-graph.gen.md#database-considered-server-database) (`plan-graph.json`).
 
 **The records win.** The database learns of a recorded event only by reading the committed record, never from the run that wrote it.
 
-| part of the database | after a loss |
-|---|---|
-| works, targets, lists, results, items, lines about directives, text index | read again from the records and the code |
-| holds since the last hand-over, drafts, last activity | gone; the client still has its own drafts |
-| the content of private works | read again from the backup folder |
+What happens to each part of the database is in [The database after a loss](plan-graph.gen.md#database-loss-records) (`plan-graph.json`).
 
 A server that is killed leaves either a committed record, which the next reader indexes, or none. The backup copies the database before the records, so the records may be newer than it and never older.
 
@@ -264,18 +216,7 @@ One kind, `work_event`, takes the place of `handoff`. Each event is a file:
 kind=work_event/work=<work>/<work>_<event>_<digest>.json
 ```
 
-| event | says |
-|---|---|
-| `open` | kind, title, targets, list, deliverables, search record, trial, directives, branches, what was not compared, and for a finished result the reason to open it again |
-| `answer` | the other work, one of the five answers, a reference, a reason |
-| `look` | what the second reader of a "separately" found |
-| `import` | everything another tool knew of a work: title, former ids, repositories, holder, number, draft, brief, questions, waits, how it ended |
-| `describe` | of a work that was brought in: what `open` says, without the search record |
-| `search` | what was looked for, said after the opening: notes of the search record |
-| `hand_over` | to whom, the brief, the rows left, the number of the hold; for a take-over the reason |
-| `ask`, `wait`, `block`, and `settle`, which ends one | whom or what, a reference |
-| `close` | the result of each deliverable, the state of each row, the time and commit it was true for, and whether it is the current result |
-| `withdraw` | the reason |
+What each event says is in [Work events](plan-graph.gen.md#work-event-open) (`plan-graph.json`).
 
 An event never replaces another. The id of a work is any short word, so an imported one stays as it is.
 
@@ -293,29 +234,13 @@ Two clones may write at the same time. Their files have different names, so git 
 
 On 19 real pairs of works that overlapped, and 342 pairs that did not:
 
-| method | overlaps found | unrelated pairs hit |
-|---|---|---|
-| similar text | 3 of 19 | measured another way |
-| the same item | 9 of 19 | 3.2% |
-| the same item or one above or below | 12 of 19 | 8.2% |
-| of the 7 left: a search record written by an agent that did not know | 4 of 7 | asks nothing by itself |
-| of the 3 left: lists compared as sets | 1 of 3 | not measured |
-| of the 2 left: one line for each repository | 1 of 2 | not measured |
-| new names in the code compared with other repositories | 0 of 7 | 1.7% of commits |
+What each method found is in [Methods tried](plan-graph.gen.md#tried-similar-text) (`plan-graph.json`).
 
 One pair was missed by all of them: the finished table was there, and the searching agent stopped at a similar one next to it. That is why an item has one current table, shown first. The standing subjects and the line for each repository were chosen after seeing the cases, so all of this is measured again on new ones.
 
 ## Taken from other fields
 
-| structure | field | left out |
-|---|---|---|
-| a finished matter needs a new fact to be opened again | courts | deadlines; binding only the parties |
-| the record of a search, also when it found nothing | patent examination | long duties of disclosure; cutting by class |
-| the same thing is known by its parts, not its name | registries of substances | a central authority |
-| try what exists on the same input first | health insurance | a committee for each case |
-| a state for each row, and a stamp | aircraft maintenance | certificates |
-| one performer for each deliverable | construction | silence as acceptance |
-| where every old article went | codification of law | dates of commencement |
+Each structure, its field and what was left out are in [Structures from other fields](plan-graph.gen.md#field-new-fact) (`plan-graph.json`).
 
 ## Rejected
 

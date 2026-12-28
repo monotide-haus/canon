@@ -1,0 +1,99 @@
+{
+  "$schema": "./render.schema.json",
+  "schemaVersion": 1,
+  "kind": "server",
+  "tables": [
+    {
+      "id": "replaces",
+      "title": "Before and now",
+      "rows": "$.replacements[*]",
+      "anchor": "replaces",
+      "columns": [
+        {
+          "title": "before (0.51 to 0.62)",
+          "value": "$.before"
+        },
+        {
+          "title": "now",
+          "value": "$.now"
+        },
+        {
+          "title": "why",
+          "value": "$.why"
+        }
+      ]
+    },
+    {
+      "id": "prior-art",
+      "title": "What was taken and left out",
+      "rows": "$.priorArt[*]",
+      "anchor": "prior-art",
+      "columns": [
+        {
+          "title": "system",
+          "value": "$.system"
+        },
+        {
+          "title": "taken",
+          "value": "$.taken"
+        },
+        {
+          "title": "left out, and why",
+          "value": "$.leftOut"
+        }
+      ]
+    },
+    {
+      "id": "verdict",
+      "title": "Gate verdicts",
+      "rows": "$.verdicts[*]",
+      "anchor": "verdict",
+      "columns": [
+        {
+          "title": "verdict",
+          "value": "$.verdict"
+        },
+        {
+          "title": "when",
+          "value": "$.when"
+        }
+      ]
+    },
+    {
+      "id": "commit-answer",
+      "title": "What a commit gets as an answer",
+      "rows": "$.commitAnswers[*]",
+      "anchor": "commit-answer",
+      "columns": [
+        {
+          "title": "the commit",
+          "value": "$.commit"
+        },
+        {
+          "title": "answer",
+          "value": "$.answer"
+        }
+      ]
+    },
+    {
+      "id": "caller",
+      "title": "Callers and their proof",
+      "rows": "$.callers[*]",
+      "anchor": "caller",
+      "columns": [
+        {
+          "title": "caller",
+          "value": "$.caller"
+        },
+        {
+          "title": "proof",
+          "value": "$.proof"
+        },
+        {
+          "title": "may",
+          "value": "$.may"
+        }
+      ]
+    }
+  ]
+}

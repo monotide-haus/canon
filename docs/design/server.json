@@ -1,0 +1,134 @@
+{
+  "$schema": "schemas/server.schema.json",
+  "schemaVersion": 1,
+  "replacements": [
+    {
+      "id": "checkout-copy",
+      "before": "Each checkout holds a copy of the records, synced and published with git",
+      "now": "the server keeps the records, and no checkout has a copy",
+      "why": "a client without a checkout could do nothing, and copies went stale"
+    },
+    {
+      "id": "records-branch",
+      "before": "A records branch per product branch, and `canon remote land` after a merge",
+      "now": "links on a change, no landing",
+      "why": "a missed landing lost records"
+    },
+    {
+      "id": "git-host",
+      "before": "Records in a git host beside a thin token server",
+      "now": "the server stores and judges records itself, and can keep them on a git host",
+      "why": "clients no longer speak git; the host is where the records are safe, and it judges nothing"
+    },
+    {
+      "id": "token-exchange",
+      "before": "Exchanging an identity token for a git token",
+      "now": "the identity itself is checked on each request",
+      "why": "there is no git token to hand out"
+    },
+    {
+      "id": "guides",
+      "before": "the guides under `docs/remote/`",
+      "now": "[rewritten](../remote/README.md) for this design",
+      "why": "they described the removed mode"
+    }
+  ],
+  "priorArt": [
+    {
+      "id": "attachments",
+      "system": "Linear attachments, Jira remote links",
+      "taken": "a link is keyed by record and URL; adding it twice updates it",
+      "leftOut": "free-form metadata: nobody reads it yet"
+    },
+    {
+      "id": "jira-edits",
+      "system": "Jira edits",
+      "taken": "409 when two edits meet",
+      "leftOut": "last writer wins: a brief is approved word for word"
+    },
+    {
+      "id": "github-checks",
+      "system": "GitHub Checks and Apps",
+      "taken": "a verdict is posted on a commit from outside git; an app is created from a manifest",
+      "leftOut": "one shared app: each installation owns its own"
+    },
+    {
+      "id": "gerrit",
+      "system": "Gerrit",
+      "taken": "record history as git commits on the server; a vote outlives a commit that leaves the code alone",
+      "leftOut": "its \"same diff\" test: canon compares the code itself"
+    },
+    {
+      "id": "sonarqube",
+      "system": "SonarQube",
+      "taken": "the state of processing is apart from the verdict; \"none\" is not a pass",
+      "leftOut": "a queue to poll"
+    },
+    {
+      "id": "buildkite-lfs",
+      "system": "Buildkite, Git LFS",
+      "taken": "a report's bytes travel with the commit's name; a file is `PUT` under its hash",
+      "leftOut": "skipping invalid results: it can hide a failure"
+    }
+  ],
+  "verdicts": [
+    {
+      "id": "pass-fail",
+      "verdict": "`pass`, `fail`",
+      "when": "the commit and the records could be read"
+    },
+    {
+      "id": "unverifiable",
+      "verdict": "`unverifiable`",
+      "when": "a commit is not there or the code host does not answer; it fails"
+    },
+    {
+      "id": "none",
+      "verdict": "`none`",
+      "when": "no change is linked: nothing was judged, and nothing is blocked"
+    }
+  ],
+  "commitAnswers": [
+    {
+      "id": "present",
+      "commit": "present or fetched",
+      "answer": "judged"
+    },
+    {
+      "id": "missing",
+      "commit": "GitHub says it does not exist",
+      "answer": "`COMMIT_NOT_FOUND`, nothing recorded; old evidence naming it keeps its verdict, and the gate warns"
+    },
+    {
+      "id": "no-answer",
+      "commit": "not on the mirror, or no answer",
+      "answer": "503, ask again, nothing recorded; a mirror may lag, so it proves no absence"
+    }
+  ],
+  "callers": [
+    {
+      "id": "agent",
+      "caller": "agent",
+      "proof": "a token per host, stored hashed, made for named repositories, read-only or not; a write needs actor and role, a read neither",
+      "may": "everything but a direct approval, within the token's repositories; it relays a person's answer"
+    },
+    {
+      "id": "person",
+      "caller": "person",
+      "proof": "the ID token of a single sign-on in front of the server: signature, issuer, audience and expiry are checked on each request",
+      "may": "read; approve if their `sub` is on the approvers list"
+    },
+    {
+      "id": "ci",
+      "caller": "CI",
+      "proof": "GitHub's identity token",
+      "may": "read, add evidence and ask for the gate, for its own repository"
+    },
+    {
+      "id": "pod",
+      "caller": "pod",
+      "proof": "the identity token its platform binds to it, of an issuer and a namespace the settings list",
+      "may": "what an agent may but `purge --kind run`, for the repositories of its namespace"
+    }
+  ]
+}
