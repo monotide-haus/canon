@@ -130,7 +130,7 @@ canon changes link add-login --url https://github.com/acme/widget/pull/57
 canon gate check --pull-request 57 --rev <the pull request's head commit>
 ```
 
-The gate judges the changes linked to that pull request, at that commit. With none linked it answers that nothing was judged. A branch belongs to no record any more, so nothing has to be landed after a merge.
+The gate judges the changes linked to that pull request, at that commit. With none linked it answers that nothing was judged. With `--diff <base>...<head>` it also asks for the workflows the changed files trigger, and then a pull request that raises a trigger fails until an open change is linked; the check a GitHub App posts always asks. A branch belongs to no record any more, so nothing has to be landed after a merge.
 
 ## Move a repository out
 

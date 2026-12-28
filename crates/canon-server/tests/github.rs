@@ -7,6 +7,7 @@ mod fixture;
 #[path = "support/git_host.rs"]
 mod git_host;
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
@@ -44,6 +45,8 @@ const LIMIT: u64 = 25 * 1024 * 1024;
 struct Held {
     /// Open pull requests of `acme/widget`: number and head.
     pulls: Vec<(u64, String)>,
+    /// The base commit of a pull request, by its number; the others name one no code host has.
+    bases: BTreeMap<u64, String>,
     /// Every check run made, as last changed; its place is its id.
     runs: Vec<Value>,
     /// `<method> <path>` of each request, in order, and when it came.
@@ -152,7 +155,11 @@ impl Held {
         let Some(rest) = path.strip_prefix(&format!("/repos/{REPOSITORY}/")) else {
             return plain(404, json!({"message": "Not Found"}));
         };
-        let pull = |(number, sha): &(u64, String)| json!({"number": number, "state": "open", "head": {"sha": sha}});
+        let nowhere = "f".repeat(40);
+        let pull = |(number, sha): &(u64, String)| {
+            let base = self.bases.get(number).unwrap_or(&nowhere);
+            json!({"number": number, "state": "open", "head": {"sha": sha}, "base": {"sha": base}})
+        };
         match (method, rest) {
             ("GET", "pulls") => {
                 let page = query
@@ -344,6 +351,29 @@ fn ask_reviews(fixture: &Fixture) {
     git(&work, &["push", "-q", &host, "main"]);
 }
 
+/// Have `canon.yaml` of the fixture ask for a workflow of whoever changes a file below `src`.
+fn ask_a_workflow(fixture: &Fixture) {
+    let work = fixture.work();
+    let settings = work.join("canon.yaml");
+    let text = fs::read_to_string(&settings).unwrap();
+    assert!(!text.contains("\nworkflows:"), "{text}");
+    let section = "workflows:\n  root: .canon/workflows\n  triggers:\n    - {id: product-code, paths: [\"src/**\"], require_workflows: [\"delivery@1.0.0\"]}\n";
+    fs::write(&settings, format!("{}\n{section}", text.trim_end())).unwrap();
+    let folder = work.join(".canon/workflows/delivery");
+    fs::create_dir_all(&folder).unwrap();
+    let steps = "schema: workflow/1\nid: delivery\nversion: 1.0.0\ntitle: Delivery\nsteps:\n  - {id: build, title: Build, role: implementer, evidence: {required: false, kind: path}, next: []}\n";
+    fs::write(folder.join("1.0.0.yaml"), steps).unwrap();
+    let (code, answer) = canon(&work, &[], "workflows.lock", "planner", "plan", &json!({}));
+    assert_eq!(code, 0, "{answer}");
+    git(&work, &["add", "-A"]);
+    git(
+        &work,
+        &["commit", "-q", "-m", "canon: code asks for a workflow"],
+    );
+    let host = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &host, "main"]);
+}
+
 /// The settings file in `dir`, with the files it names: GitHub is on loopback by its two addresses.
 fn settings(dir: &Path, url: &str, api: &str, git: &str) -> PathBuf {
     let write = |name: &str, text: &str| {
@@ -377,8 +407,13 @@ fn settings(dir: &Path, url: &str, api: &str, git: &str) -> PathBuf {
 impl Server {
     /// The fixture moved into a server that reads `acme` through the app. Pull request 1 is open, and nothing is running.
     fn prepare() -> Server {
+        Server::prepare_with(ask_reviews)
+    }
+
+    /// [`Server::prepare`], the settings of the fixture first changed by `settle`.
+    fn prepare_with(settle: impl FnOnce(&Fixture)) -> Server {
         let fixture = Fixture::new();
-        ask_reviews(&fixture);
+        settle(&fixture);
         let github = Github::start(vec![(1, fixture.reviewed.clone())]);
         let dir = fixture.scratch("server");
         let held = Arc::clone(&github.held);
@@ -853,6 +888,121 @@ fn server_github_05_a_pull_request_no_webhook_spoke_of_is_found_by_the_next_requ
         Duration::from_secs(30),
         judged,
     );
+}
+
+/// A commit with only a note on top of `parent`, merged with `main` when `merges`, on the code host as pull request
+/// `number`: its id.
+fn push_note(fixture: &Fixture, number: u64, parent: &str, merges: bool) -> String {
+    let work = fixture.work();
+    git(&work, &["switch", "-q", "--detach", parent]);
+    fs::write(work.join("notes.txt"), "words\n").unwrap();
+    git(&work, &["add", "-A"]);
+    git(&work, &["commit", "-q", "-m", "a note"]);
+    if merges {
+        git(&work, &["merge", "-q", "--no-edit", "main"]);
+    }
+    let made = git(&work, &["rev-parse", "HEAD"]);
+    git(&work, &["switch", "-q", "main"]);
+    let host = fixture.host().display().to_string();
+    git(
+        &work,
+        &[
+            "push",
+            "-q",
+            &host,
+            &format!("{made}:refs/pull/{number}/head"),
+        ],
+    );
+    made
+}
+
+const UNLINKED: &str = "Fail: no open change is linked for 1 workflow trigger";
+
+/// Pull request 1 changed `src/lib.rs` before its squash came to `main`, so only the merge base shows it.
+#[test]
+fn gate_unlinked_06_10_the_check_fails_until_a_linked_change_did_the_triggered_workflow() {
+    let mut server = Server::prepare_with(ask_a_workflow);
+    let head = server.fixture.reviewed.clone();
+    let main = server.fixture.main.clone();
+    server.github.held().bases.insert(1, main);
+    server.start();
+    server.wait_for(&head, "failure", UNLINKED);
+    let said = server.github.held().runs[0]["output"]["summary"].to_string();
+    for named in ["`product-code`", "canon changes link <change> --url"] {
+        assert!(said.contains(named), "{said}");
+    }
+    assert!(!said.contains("src/lib.rs"), "{said}");
+
+    server.link("changes.link", 1);
+    server.wait_for(&head, "failure", "Fail: 1 problem in 1 change");
+    let done = json!({"change": CHANGE, "workflow": "delivery@1.0.0", "step": "build", "workflowRole": "implementer"});
+    server.act(REPOSITORY, "workflows.done", "implementer", "impl", done);
+    server.wait_for(&head, "success", "Pass: 1 change");
+}
+
+#[test]
+fn gate_unlinked_07_a_base_nobody_has_leaves_the_pull_request_unverifiable() {
+    let mut server = Server::prepare_with(ask_a_workflow);
+    let head = server.fixture.reviewed.clone();
+    server.start();
+    server.wait_for(&head, "action_required", "Unverifiable");
+}
+
+/// The base GitHub names is the first commit, and `src/lib.rs` came to the pull request with `main` alone.
+#[test]
+fn gate_unlinked_08_a_merge_of_the_default_branch_raises_nothing() {
+    let mut server = Server::prepare_with(ask_a_workflow);
+    let first = git(
+        &server.fixture.work(),
+        &["rev-list", "--max-parents=0", "main"],
+    );
+    let head = push_note(&server.fixture, 2, &first, true);
+    let mut held = server.github.held();
+    held.pulls = vec![(2, head.clone())];
+    held.bases.insert(2, first);
+    drop(held);
+    server.start();
+    server.wait_for(&head, "success", "Nothing judged");
+}
+
+/// Its base is a commit the code host does not have, which nothing turns on.
+#[test]
+fn gate_unlinked_09_without_triggers_the_check_is_the_one_of_before() {
+    let server = Server::started();
+    let head = server.fixture.reviewed.clone();
+    server.wait_for(&head, "success", "Nothing judged");
+    assert_eq!(
+        server.github.held().runs[0]["output"],
+        json!({
+            "title": "Nothing judged: no change is linked",
+            "summary": "**Pull request #1**: nothing was judged. `canon changes link <change> <address of this pull request>` links a change, and the check runs again.\n\n",
+        })
+    );
+    server.link("changes.link", 1);
+    server.wait_for(&head, "success", "Pass: 1 change");
+}
+
+/// The pull request lies on another one, which changed `src/lib.rs`: it raises a trigger as long as it goes into `main`.
+#[test]
+fn gate_unlinked_11_a_pull_request_with_another_base_is_judged_again() {
+    let mut server = Server::prepare_with(ask_a_workflow);
+    let main = server.fixture.main.clone();
+    let below = server
+        .fixture
+        .push_code(&main, "pub fn sign_out() {}\n", "refs/heads/below");
+    let head = push_note(&server.fixture, 4, &below, false);
+    let mut held = server.github.held();
+    held.pulls = vec![(4, head.clone())];
+    held.bases.insert(4, main.clone());
+    drop(held);
+    server.start();
+    server.wait_for(&head, "failure", UNLINKED);
+
+    server.github.held().bases.insert(4, below);
+    let edited = json!({"action": "edited", "repository": {"full_name": REPOSITORY}, "pull_request": {"number": 4},
+        "changes": {"base": {"ref": {"from": "main"}, "sha": {"from": main}}}});
+    assert_eq!(server.deliver("base", "pull_request", &edited), 202);
+    server.wait_for(&head, "success", "Nothing judged");
 }
 
 /// How far [`later`] is ahead of the system's clock.

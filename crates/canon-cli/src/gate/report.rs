@@ -65,7 +65,8 @@ pub struct GateAlcoaSummary {
 #[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateCheckReport {
-    /// Whether nothing fails the check; `true` too when no change is linked to the pull request.
+    /// Whether nothing fails the check; `true` too when no change is linked to the pull request and its range raises no
+    /// workflow trigger.
     pub clean: bool,
     /// Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks
     /// about could not be read (`reasons`).

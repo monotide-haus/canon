@@ -55,7 +55,7 @@ resolves through the nearest-ancestor `canon.yaml` walk, so it reads the
 repo ROOT's `.canon/policy.yaml` and `.canon/ledger` from any subdirectory.
 
 `--pull-request <n>` judges the changes linked to it and counts what it judged: read the numbers of the whole repository from a
-plain `canon gate check`. An archived record of another change that does not read is told only when `--diff <range>` brings it in, or by the plain check.
+plain `canon gate check`. With no change linked nothing is judged (`none`, exit `0`), but with `--diff <range>` each workflow trigger the range raises is a violation until an open change is linked (canon-workflows). An archived record of another change that does not read is told only when `--diff <range>` brings it in, or by the plain check.
 
 When `.canon/policy.yaml` exists but has no approval, the gate prints
 `advisory: policy not approved: …` after its result, naming

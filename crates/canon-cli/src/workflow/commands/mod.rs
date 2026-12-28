@@ -23,7 +23,7 @@ use super::{artifact, concurrent, define, progress, record, roles, waivers};
 
 pub use check::{check_report, run_check, version_states, VersionState, WorkflowCheckReport};
 pub use completion::{ship_violations, WaivedRequirement};
-pub(crate) use demands::changes_of_diff;
+pub(crate) use demands::{changes_of_diff, unlinked_violations};
 pub use gate::{concurrent_notes, gate_violations, released_of, unjudged_unsettled};
 pub(crate) use gate::{gate_violations_with_scope, names_undefined};
 pub use get::{run_get, WorkflowShowReport};

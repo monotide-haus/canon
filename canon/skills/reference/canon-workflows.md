@@ -200,6 +200,14 @@ change.
   the waiver or a step of it. An older answer serves only its own change, unless no change still owing lacks one.
 - After an answer, another change is still asked for what it started (a recorded step or scale judgement, a workflow its
   brief or records name) and for the files its own brief's `touches` lists. A waiver is not a start.
+- `--pull-request <n> --diff <range>` asks a pull request that has no open change linked too: each trigger the range raises
+  is a violation that names the trigger, a few of the files and `canon changes link <change> --url <address>`. Leaving the
+  link out, or linking a dropped or deferred change, goes around no workflow. Where the linked changes are all closed and
+  the range edits the brief or the workflow records of an open change, that change is asked. A range that raises no trigger
+  leaves an unlinked pull request at `none`, exit `0`.
+- On a canon server the records are not in the pull request's files, so nobody can tell which it recorded. There each linked
+  change answers for itself, one change's answer serves no other, and a `--one-pr` waiver answers nothing the files raise:
+  record one without `--one-pr`. The check the server posts on GitHub is judged so.
 - A check names each waiver among the answers it accepted, with its reason and rationale (`data.waivedRequirements`).
 - A pull request begins where its branch left `refs/remotes/origin/HEAD`, so a later merge of the default branch adds
   nothing. In a clone with an `origin` that records no default branch, every change answers for itself:

@@ -11,6 +11,9 @@
 //! - of a record that does not read, unless its file name says it belongs to another change. Whether such a record is one
 //!   of a linked change is not known, so the check is unverifiable then ([`is_unread`]).
 //!
+//! A pull request without a linked change has nothing of these. The range of `--diff` still asks it for the workflows its
+//! files trigger, one violation a trigger: else leaving the link out would go around them.
+//!
 //! What names none of these is kept: a new kind of violation blocks until someone says whose it is.
 
 use std::collections::BTreeSet;
@@ -38,7 +41,8 @@ pub enum Verdict {
     Fail,
     /// They could not be read, so nothing is said of them; the check fails.
     Unverifiable,
-    /// No change is linked to the pull request: nothing was judged, and nothing is blocked.
+    /// No change is linked to the pull request, and no workflow trigger is known to be raised: nothing was judged, and
+    /// nothing is blocked.
     None,
 }
 
@@ -164,10 +168,14 @@ impl PullRequest {
     }
 
     /// What the text answer says before the verdict: the changes judged, the ones that were taken off, and what moved
-    /// since the approvals.
-    pub fn text(&self) -> String {
+    /// since the approvals. `raised` is how many workflow triggers a pull request without a linked change raises.
+    pub fn text(&self, raised: usize) -> String {
         let mut out = format!("pull request {}: ", self.asked);
-        if self.changes.is_empty() {
+        if self.changes.is_empty() && raised > 0 {
+            out.push_str(&format!(
+                "no change is linked to it, and its files raise {raised} workflow trigger(s)\n"
+            ));
+        } else if self.changes.is_empty() {
             out.push_str("no change is linked to it, so nothing was judged\n");
         } else {
             out.push_str(&format!(
@@ -221,6 +229,9 @@ pub struct Scope {
     /// The archive's files the judged range changed, by their path below it: one of them that does not read is told to the pull
     /// request that brings it in, whoever's it is.
     brought: BTreeSet<String>,
+    /// The changes of the judged range its triggers are asked of, every linked change being closed: their workflows are
+    /// judged, and nothing else of them.
+    ranged: Vec<ChangeId>,
 }
 
 impl Scope {
@@ -231,6 +242,7 @@ impl Scope {
         changes: &[ChangeId],
         elsewhere: Option<&Elsewhere>,
         brought: BTreeSet<String>,
+        ranged: Vec<ChangeId>,
     ) -> Self {
         let changes: BTreeSet<ChangeId> = changes.iter().cloned().collect();
         let latest = canon_gate::spec_coverage::latest_subjects(ctx);
@@ -289,6 +301,7 @@ impl Scope {
                 )
                 .collect(),
             brought,
+            ranged,
         }
     }
 
@@ -298,7 +311,18 @@ impl Scope {
         let misnamed = violation.detail.contains("layout: ")
             && shown_parts(&violation.subject)
                 .any(|part| ["kind=review", "kind=finding"].contains(&part));
-        misnamed || self.brings(&violation.subject) || self.holds(&violation.subject)
+        misnamed
+            || self.brings(&violation.subject)
+            || self.asks(&violation.subject)
+            || self.holds(&violation.subject)
+    }
+
+    /// Whether `subject` is a workflow, `workflow <change>:…`, of a change the range is asked of.
+    fn asks(&self, subject: &str) -> bool {
+        subject
+            .strip_prefix("workflow ")
+            .and_then(|named| named.split_once(':'))
+            .is_some_and(|(head, _)| self.ranged.iter().any(|change| change.as_str() == head))
     }
 
     /// Whether `subject` is a file of the archive the judged range changed.
@@ -447,6 +471,7 @@ mod tests {
             known_changes: set(&["ours", "theirs"]),
             known_subjects: set(&["shared", "elsewhere"]),
             brought: set(&["kind=finding/theirs_2_1_0a1b2c3d.json"]),
+            ranged: Vec::new(),
         }
     }
 

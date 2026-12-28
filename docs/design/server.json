@@ -85,7 +85,7 @@
     {
       "id": "none",
       "verdict": "`none`",
-      "when": "no change is linked: nothing was judged, and nothing is blocked"
+      "when": "no change is linked, and the range, when one is given, raises no workflow trigger: nothing was judged, and nothing is blocked"
     }
   ],
   "commitAnswers": [

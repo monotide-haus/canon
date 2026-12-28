@@ -27330,7 +27330,7 @@
             "domain": {
               "pattern": "^(([^/#\\p{White_Space}]+/[^/#\\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\\p{White_Space}]+)$"
             },
-            "help": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0)",
+            "help": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0). With `--diff`, a range that raises a workflow trigger while no change is linked is `fail`",
             "name": "pullRequest",
             "x-canon": {
               "option": "--pull-request"
@@ -27633,7 +27633,7 @@
                 "description": "ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3)."
               },
               "clean": {
-                "description": "Whether nothing fails the check; `true` too when no change is linked to the pull request.",
+                "description": "Whether nothing fails the check; `true` too when no change is linked to the pull request and its range raises no\nworkflow trigger.",
                 "type": "boolean"
               },
               "commit": {
@@ -27864,7 +27864,7 @@
                 "type": "string"
               },
               "pullRequest": {
-                "description": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0)",
+                "description": "Judge only the changes linked to this pull request (`canon changes link`) and the policy: `<owner>/<name>#<number>`, its URL, or a bare number, which is refused when links of several repositories carry it. The verdict is `pass`, `fail`, `unverifiable` (the commit or a linked change cannot be read; exit 1) or `none` (no change is linked: nothing was judged; exit 0). With `--diff`, a range that raises a workflow trigger while no change is linked is `fail`",
                 "pattern": "^(([^/#\\p{White_Space}]+/[^/#\\p{White_Space}]+#)?[1-9][0-9]*|https?://[^\\p{White_Space}]+)$",
                 "type": "string"
               },
@@ -28100,7 +28100,7 @@
               },
               {
                 "const": "none",
-                "description": "No change is linked to the pull request: nothing was judged, and nothing is blocked.",
+                "description": "No change is linked to the pull request, and no workflow trigger is known to be raised: nothing was judged, and\nnothing is blocked.",
                 "type": "string"
               }
             ]

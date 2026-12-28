@@ -11,8 +11,10 @@
 //! - **Conclusions.** `unverifiable` is `action_required`, not `neutral`: a required check that is `neutral` lets a commit
 //!   be merged, and nobody has judged this one
 //!   (<https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging>).
-//! - **What GitHub is told.** The verdict, the names of changes and scenarios, counts and addresses of the server's pages.
-//!   The text of a record, a violation's message included, stays here.
+//! - **Files.** Where the settings have workflow triggers, the gate is also given the range of the pull request. Its base is
+//!   fetched here: without it nobody knows which triggers are raised, so the pull request is `unverifiable`.
+//! - **What GitHub is told.** The verdict, the names of changes, scenarios and workflow triggers, counts and addresses of the
+//!   server's pages. The text of a record, a violation's message included, stays here.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
@@ -24,6 +26,7 @@ use serde_json::{json, Map, Value};
 
 use crate::github::{is_sha, App, Head, Posted, Trouble};
 use crate::run::{Code, Found, Operations, Records, Repository, StoreError, Written};
+use crate::store::CANON_YAML;
 
 /// The name of the check run.
 pub const NAME: &str = "canon";
@@ -47,6 +50,8 @@ const BETWEEN_POSTS: Duration = Duration::from_secs(1);
 const NAMES: usize = 50;
 /// The longest summary; GitHub takes 65535 characters.
 const SUMMARY: usize = 60_000;
+/// What the subject of a violation begins with when a workflow trigger has no open change to ask; its id follows.
+const TRIGGER: &str = "workflow trigger:";
 
 /// Who judges a pull request.
 pub trait Gate: Send + Sync {
@@ -462,7 +467,7 @@ impl Worker<'_> {
         let all = known.afresh.is_none_or(|afresh| now - afresh >= AFRESH);
         let mut before = std::mem::take(&mut known.pulls);
         let mut news = Vec::new();
-        for Head { number, sha } in open {
+        for Head { number, sha, .. } in open {
             let held = before.remove(&number).filter(|pull| pull.head == sha);
             let is_news = held.as_ref().is_none_or(|pull| pull.judged.is_none());
             // a commit whose check run could not be posted is news too
@@ -509,6 +514,43 @@ impl Worker<'_> {
         }
     }
 
+    /// The range the gate asks the workflow triggers of: from the last commit the two sides share, so that what the base
+    /// branch got since is not taken for the pull request's. `None` where no trigger is set: nothing turns on the base then.
+    ///
+    /// # Errors
+    /// Why the base cannot be had.
+    fn range(
+        &self,
+        repository: &Repository,
+        base: &str,
+        head: &str,
+    ) -> Result<Option<String>, String> {
+        if !self.has_triggers(repository, head) {
+            return Ok(None);
+        }
+        match self.missing(repository, base) {
+            None => Ok(Some(format!("{base}...{head}"))),
+            Some(why) => Err(format!("its base {base} cannot be read: {why}")),
+        }
+    }
+
+    /// Whether the settings of `repository` have workflow triggers. Settings that do not read count as if they had: what is
+    /// wrong with them is the gate's to say.
+    fn has_triggers(&self, repository: &Repository, head: &str) -> bool {
+        let mut has = true;
+        let read = self.checks.records.read(repository, head, &mut |folder| {
+            has = std::fs::read_to_string(folder.path.join(CANON_YAML))
+                .ok()
+                .and_then(|text| serde_yaml::from_str::<serde_yaml::Value>(&text).ok())
+                .is_none_or(|settings| {
+                    settings["workflows"]["triggers"]
+                        .as_sequence()
+                        .is_some_and(|triggers| !triggers.is_empty())
+                });
+        });
+        read.is_err() || has
+    }
+
     /// Bring the check run of the pull request `number` up to date.
     fn look_at(
         &mut self,
@@ -516,8 +558,10 @@ impl Worker<'_> {
         number: u64,
         again: &mut bool,
     ) -> Result<(), Trouble> {
-        let head = match self.checks.app.pull(repository, number) {
-            Ok(Some(head)) => head.sha,
+        let Head {
+            sha: head, base, ..
+        } = match self.checks.app.pull(repository, number) {
+            Ok(Some(pull)) => pull,
             Ok(None) => return self.gone(repository, number),
             Err(Trouble::NotThere(what)) => {
                 log(
@@ -539,10 +583,11 @@ impl Worker<'_> {
         if let Some(before) = before.filter(|before| before.head != head) {
             self.parted(repository, number, &before.head);
         }
-        // the gate fetches the commit, and calls one it cannot get unverifiable
-        let answer = self
-            .gate
-            .judge(repository, question(repository, number, &head));
+        // the gate fetches the head, and calls one it cannot get unverifiable
+        let answer = self.range(repository, &base, &head).and_then(|range| {
+            self.gate
+                .judge(repository, question(repository, number, &head, range))
+        });
         let judged = Judged::read(answer.as_ref().ok(), &head);
         let is_open = judged.verdict == Verdict::Unverifiable;
         let known = self.known.entry(repository.clone()).or_default();
@@ -630,15 +675,22 @@ impl Worker<'_> {
     }
 }
 
-/// The input of `gate.check` for the pull request `number` of `repository` at `head`.
-fn question(repository: &Repository, number: u64, head: &str) -> Map<String, Value> {
-    Map::from_iter([
+/// The input of `gate.check` for the pull request `number` of `repository` at `head`; `range` names its files.
+fn question(
+    repository: &Repository,
+    number: u64,
+    head: &str,
+    range: Option<String>,
+) -> Map<String, Value> {
+    let mut input = Map::from_iter([
         (
             "pullRequest".to_string(),
             json!(format!("{repository}#{number}")),
         ),
         ("rev".to_string(), json!(head)),
-    ])
+    ]);
+    input.extend(range.map(|range| ("diff".to_string(), json!(range))));
+    input
 }
 
 /// What the gate says of a pull request, the one that decides over the others last.
@@ -658,6 +710,8 @@ struct Judged {
     /// The scenarios something is held against.
     scenarios: BTreeSet<String>,
     problems: usize,
+    /// The workflow triggers the pull request raises and has no open change for.
+    triggers: BTreeSet<String>,
     /// The links of this number to another repository, `<change>: <owner>/<name>#<number>`: the repository may have been
     /// renamed, and its old links would then be missing without a word.
     not_counted: BTreeSet<String>,
@@ -672,6 +726,7 @@ impl Judged {
             changes: BTreeSet::new(),
             scenarios: BTreeSet::new(),
             problems: 0,
+            triggers: BTreeSet::new(),
             not_counted: BTreeSet::new(),
         };
         let Some(data) = answer.and_then(|answer| answer.get("data")) else {
@@ -704,6 +759,15 @@ impl Judged {
             .filter(|subject| ScenarioId::parse(*subject).is_ok())
             .map(str::to_string)
             .collect();
+        judged.triggers = violations
+            .iter()
+            .filter_map(|violation| violation["subject"].as_str()?.strip_prefix(TRIGGER))
+            .filter(|id| {
+                id.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            })
+            .map(str::to_string)
+            .collect();
         judged.verdict = match data["verdict"].as_str() {
             Some("none") => Verdict::None,
             Some("fail") => Verdict::Fail,
@@ -732,11 +796,19 @@ fn check_run(url: &str, repository: &Repository, head: &str, judged: &[(u64, &Ju
         .flat_map(|(_, judged)| &judged.changes)
         .map(String::as_str)
         .collect();
-    let problems = judged.iter().map(|(_, judged)| judged.problems).sum();
+    let problems: usize = judged.iter().map(|(_, judged)| judged.problems).sum();
+    let triggers: usize = judged.iter().map(|(_, judged)| judged.triggers.len()).sum();
     let (conclusion, title) = match verdict {
         Verdict::Pass => (
             "success",
             format!("Pass: {} judged", count(changes.len(), "change")),
+        ),
+        Verdict::Fail if triggers > 0 && triggers == problems => (
+            "failure",
+            format!(
+                "Fail: no open change is linked for {}",
+                count(triggers, "workflow trigger")
+            ),
         ),
         Verdict::Fail => (
             "failure",
@@ -803,7 +875,12 @@ fn section(number: u64, judged: &Judged, page: &dyn Fn(&str) -> String) -> Strin
     let mut text = format!("**Pull request #{number}**: ");
     text.push_str(match judged.verdict {
         Verdict::Pass => "nothing is held against the linked changes.\n",
-        Verdict::Fail => "the server's page of each change says what is missing.\n",
+        Verdict::Fail if judged.triggers.is_empty() => {
+            "the server's page of each change says what is missing.\n"
+        }
+        Verdict::Fail => {
+            "its files raise the workflow triggers below, and no open change is linked. `canon changes link <change> --url <address of this pull request>` links the one that answers them, and the check runs again.\n"
+        }
         Verdict::Unverifiable => {
             "nothing is said of the changes. The server asks again by itself; a record that does not read needs a person.\n"
         }
@@ -819,6 +896,12 @@ fn section(number: u64, judged: &Judged, page: &dyn Fn(&str) -> String) -> Strin
         "Scenarios with a problem",
         &judged.scenarios,
         |scenario| format!("`{scenario}`"),
+    );
+    list(
+        &mut text,
+        "Workflow triggers no open change answers",
+        &judged.triggers,
+        |trigger| format!("`{trigger}`"),
     );
     list(
         &mut text,
