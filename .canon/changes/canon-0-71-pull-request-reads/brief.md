@@ -85,3 +85,5 @@ User names: `canon gate check`, `--pull-request`, `--rev`, `--diff`, `--json`, `
 - `canon status`와 `--pull-request` 없는 `gate check`가 읽는 양.
 - 색인을 데이터베이스로 바꾸는 일.
 - 판정 규칙.
+
+Approved: journey 2026-12-28T05:54:54Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAXKD9A1MW7WFCEQGSSCR6JD)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAXKD9A1MW7WFCEQGSSCR6JD) (code tree 390b2e4b09eecfd1fe3623a5051db1ac8f59d37c) (brief sha256:0956f50c6fcb88909b2db1599dfe0dcbb7b4e9056bf98d6dc83e9ecdc5ad6bd0)
