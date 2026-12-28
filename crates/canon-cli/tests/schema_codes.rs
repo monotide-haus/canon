@@ -613,7 +613,23 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("learn/approval_payload.rs", &["strategies"]),
     ("learn/rollback.rs", &["strategies"]),
     ("ledger.rs", &["ledger compact"]),
-    ("migrate_058b.rs", &["migrate"]),
+    ("migrate_058b/abort.rs", &["migrate"]),
+    ("migrate_058b/admission.rs", &["migrate"]),
+    ("migrate_058b/approved_lines.rs", &["migrate"]),
+    ("migrate_058b/build/approvals.rs", &["migrate"]),
+    ("migrate_058b/build/mod.rs", &["migrate"]),
+    ("migrate_058b/build/progress_rows.rs", &["migrate"]),
+    ("migrate_058b/build/records.rs", &["migrate"]),
+    ("migrate_058b/build/references.rs", &["migrate"]),
+    ("migrate_058b/build/strategies.rs", &["migrate"]),
+    ("migrate_058b/command.rs", &["migrate"]),
+    ("migrate_058b/digests.rs", &["migrate"]),
+    ("migrate_058b/dispatch.rs", &["migrate"]),
+    ("migrate_058b/execute.rs", &["migrate"]),
+    ("migrate_058b/format_marker.rs", &["migrate"]),
+    ("migrate_058b/journal.rs", &["migrate"]),
+    ("migrate_058b/plan.rs", &["migrate"]),
+    ("migrate_058b/restore_progress.rs", &["migrate"]),
     (
         "idempotency.rs",
         &[
@@ -1397,6 +1413,8 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "brief_approve",
         "brief",
         "brief_refs",
+        "migrate_058b",
+        "migrate_058b/build",
     ]
     .iter()
     .flat_map(|dir| {
