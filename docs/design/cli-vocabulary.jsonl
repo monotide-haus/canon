@@ -4,6 +4,7 @@
 {"id": "afresh", "concept": "mode: forget what the database has of the repository first"}
 {"id": "after", "valueName": "TIMESTAMP", "concept": "lower time bound, inclusive"}
 {"id": "all", "concept": "mode: every record from the cursor on, or every item"}
+{"id": "already-done", "concept": "mode: only open works that nobody holds and that are done already"}
 {"id": "answer", "valueName": "TEXT", "concept": "answer to one criterion of the workflow scale, as <criterion>=<value>"}
 {"id": "approval", "valueName": "FILE", "concept": "approval document with the detached signature"}
 {"id": "approval-at", "valueName": "TIMESTAMP", "concept": "when the approval was given"}
@@ -156,6 +157,7 @@
 {"id": "relay-ref", "valueName": "REF", "concept": "where the human gave the answer an agent records"}
 {"id": "relayed-via", "valueName": "NAME", "concept": "the question tool an agent asked the human with, when it records their answer"}
 {"id": "release", "concept": "mode: release-scoped trust check"}
+{"id": "replaced-by", "valueName": "CHANGE_ID", "concept": "the change that replaced this one"}
 {"id": "repo", "valueName": "DIR", "concept": "repository to act on"}
 {"id": "repo-name", "valueName": "NAME", "concept": "repository segment of a regime key"}
 {"id": "report", "valueName": "FORMAT:PATH", "concept": "test report in a named format"}
