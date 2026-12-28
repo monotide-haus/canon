@@ -3,7 +3,7 @@
 //! Every part says [`PartState::Present`], [`PartState::Missing`] (looked, none there) or [`PartState::Unreadable`] (there,
 //! and cannot be read); an unreadable part makes `complete` false, so a caller asks again and does not judge.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -360,6 +360,83 @@ impl<T> Kind<T> {
         }
     }
 
+    /// The record files of `kind` whose name `may` lets by, in order; a folder that does not list closes the kind.
+    fn files(&mut self, ledger: &Path, kind: &str, may: &dyn Fn(&str) -> bool) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        if let Err(e) = record_files(&ledger.join(format!("kind={kind}")), &mut files) {
+            self.closed = Some(format!("kind={kind}: {e}"));
+        }
+        files.retain(|file| {
+            file.file_name()
+                .and_then(|name| name.to_str())
+                .is_none_or(may)
+        });
+        files.sort();
+        files
+    }
+
+    /// The files of `kind` that do not read, among those whose name `may` lets by; no record is held. What the load of
+    /// `ledger` read soundly is not opened again.
+    fn damaged_only(
+        ledger: &GateContext,
+        kind: RecordKind,
+        may: &dyn Fn(&str) -> bool,
+        reads: impl Fn(&Value) -> bool,
+    ) -> Kind<T> {
+        let root = &ledger.ctx.ledger_root;
+        let sound: HashMap<PathBuf, Arc<RawRecord>> = ledger
+            .records()
+            .ledger_tier()
+            .read_located(kind)
+            .map(|(read, _)| {
+                read.into_iter()
+                    .map(|(relative, raw)| (root.join(relative), raw))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut found = Kind::none();
+        for file in found.files(root, kind.as_str(), may) {
+            let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
+                continue;
+            };
+            let read = match sound.get(&file) {
+                Some(raw) => reads(&raw.0),
+                None => canon_store::git_tier::read_counted(&file)
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+                    .is_some_and(|body| reads(&body)),
+            };
+            if !read {
+                found.damaged.push(format!("{id}.json"));
+            }
+        }
+        found
+    }
+
+    /// The evidence of `ledger` that does not read; no record is held.
+    fn damaged_evidence(ledger: &GateContext, reads: impl Fn(&Value) -> bool) -> Kind<T> {
+        let mut found = Kind::none();
+        let kind = RecordKind::Evidence;
+        match ledger.records().ledger_evidence_located() {
+            Ok((records, violations)) => {
+                found
+                    .damaged
+                    .extend(violations.into_iter().map(|violation| violation.subject));
+                found.damaged.extend(
+                    records
+                        .into_iter()
+                        .filter(|(_, raw)| {
+                            canon_store::partition::resolve_name(kind, &raw.0).is_err()
+                                || !reads(&raw.0)
+                        })
+                        .map(|(path, _)| path.display().to_string()),
+                );
+            }
+            Err(e) => found.closed = Some(format!("kind={}: {e}", kind.as_str())),
+        }
+        found
+    }
+
     /// Every file of `kind`, or those of `picked` ([`Scope`]), which hold the records asked about.
     fn load(
         ledger: &Path,
@@ -373,19 +450,7 @@ impl<T> Kind<T> {
             damaged: Vec::new(),
             closed: None,
         };
-        let files = picked.unwrap_or_else(|| {
-            let mut files = Vec::new();
-            if let Err(e) = record_files(&ledger.join(format!("kind={kind}")), &mut files) {
-                found.closed = Some(format!("kind={kind}: {e}"));
-            }
-            files.retain(|file| {
-                file.file_name()
-                    .and_then(|name| name.to_str())
-                    .is_none_or(may)
-            });
-            files.sort();
-            files
-        });
+        let files = picked.unwrap_or_else(|| found.files(ledger, kind, may));
         for file in files {
             let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
@@ -530,22 +595,26 @@ impl Owner<'_> {
 
 /// How fresh a record is for the commit asked about.
 struct Freshly {
-    /// Whether freshness is asked for at all.
-    asked: bool,
     /// The code tree of the commit asked about.
     now: Option<String>,
     trees: BTreeMap<String, Option<String>>,
-    /// The trees kept between calls.
-    kept: CodeTrees,
+    /// The trees kept between calls; `None` when freshness is not asked for at all.
+    kept: Option<CodeTrees>,
 }
 
 impl Freshly {
     fn tree_of(&mut self, commit: &str) -> Option<&str> {
-        let kept = &mut self.kept;
+        let kept = self.kept.as_mut()?;
         self.trees
             .entry(commit.to_string())
             .or_insert_with(|| kept.commit(commit))
             .as_deref()
+    }
+
+    fn save(&mut self) {
+        if let Some(kept) = &mut self.kept {
+            kept.save();
+        }
     }
 
     /// By the code alone: the record saw the code asked about, or other code.
@@ -567,7 +636,7 @@ impl Freshly {
     /// Evidence that passes is judged as the gate judges it: other code need not make it stale when its declared surface
     /// stands.
     fn of_evidence(&mut self, ledger: &GateContext, record: &EvidenceRecord) -> Freshness {
-        if !self.asked {
+        if self.kept.is_none() {
             return Freshness::Unknown;
         }
         let commit = record.evidence_sha.as_ref().map(canon_model::Sha::as_str);
@@ -586,10 +655,27 @@ impl Freshly {
     }
 }
 
+/// The ledger a [`Reader`] asks: its own load, or the one its caller holds.
+enum Ledger<'a> {
+    Own(Box<GateContext>),
+    Lent(&'a GateContext),
+}
+
+impl std::ops::Deref for Ledger<'_> {
+    type Target = GateContext;
+
+    fn deref(&self) -> &GateContext {
+        match self {
+            Ledger::Own(ledger) => ledger,
+            Ledger::Lent(ledger) => ledger,
+        }
+    }
+}
+
 /// What one call reads of the repository, once for all the changes it answers for.
 struct Reader<'a> {
     repo: &'a Path,
-    ledger: GateContext,
+    ledger: Ledger<'a>,
     reviews: Kind<Review>,
     findings: Kind<Finding>,
     evidence: Kind<EvidenceRecord>,
@@ -600,9 +686,8 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    /// Reads what a view of every change takes, or with `one` what the view of that change takes. Without `fresh` no code
-    /// tree is built and no record is judged against one: every freshness is unknown.
-    fn open(repo: &'a Path, one: Option<&ChangeId>, fresh: bool) -> Result<Reader<'a>, CliError> {
+    /// Reads what a view of every change takes, or with `one` what the view of that change takes.
+    fn open(repo: &'a Path, one: Option<&ChangeId>) -> Result<Reader<'a>, CliError> {
         let ctx = crate::gate::checked_ctx(repo)?;
         let root = ctx.ledger_root.clone();
         let registry = canon_policy::SchemaRegistry::load();
@@ -614,10 +699,10 @@ impl<'a> Reader<'a> {
             .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
         // The working tree, or the commit that stands for it ([`name_commit`]).
         let mut kept = CodeTrees::open(repo);
-        let now = if fresh { kept.worktree() } else { None };
+        let now = kept.worktree();
         let mut reader = Reader {
             repo,
-            ledger,
+            ledger: Ledger::Own(Box::new(ledger)),
             reviews: Kind::none(),
             findings: Kind::none(),
             evidence: Kind::load_evidence(&root, scope.evidence, |body| {
@@ -626,37 +711,69 @@ impl<'a> Reader<'a> {
             states: Kind::none(),
             features: scope.features,
             freshly: Freshly {
-                asked: fresh,
                 now,
                 trees: BTreeMap::new(),
-                kept,
+                kept: Some(kept),
             },
         };
-        // of a read for what does not read, [`view_all`] loads them, once the scenarios of the changes are known
-        if fresh {
-            reader.load_kinds(scope.reviews, scope.findings, scope.states, &|_| true);
-        }
+        reader.load_kinds(scope.reviews, scope.findings, scope.states);
         Ok(reader)
     }
 
-    /// The reviews, findings and decisions: the files picked, else every one whose name `may` lets by.
+    /// A reader of what does not read, over the `ledger` its caller holds: no record is judged and no code tree built.
+    /// [`view_all`] looks at the reviews, findings and decisions, once the scenarios of the changes are known.
+    fn of_unreadable(repo: &'a Path, ledger: &'a GateContext) -> Reader<'a> {
+        Reader {
+            repo,
+            ledger: Ledger::Lent(ledger),
+            reviews: Kind::none(),
+            findings: Kind::none(),
+            evidence: Kind::damaged_evidence(ledger, |body| {
+                EvidenceRecord::deserialize(body).is_ok()
+            }),
+            states: Kind::none(),
+            features: None,
+            freshly: Freshly {
+                now: None,
+                trees: BTreeMap::new(),
+                kept: None,
+            },
+        }
+    }
+
+    /// The reviews, findings and decisions: the files picked, else every one.
     fn load_kinds(
         &mut self,
         reviews: Option<Vec<PathBuf>>,
         findings: Option<Vec<PathBuf>>,
         states: Option<Vec<PathBuf>>,
-        may: &dyn Fn(&str) -> bool,
     ) {
         let root = self.ledger.ctx.ledger_root.clone();
-        self.reviews = Kind::load(&root, "review", reviews, may, |body| {
+        let may = |_: &str| true;
+        self.reviews = Kind::load(&root, "review", reviews, &may, |body| {
             Review::deserialize(body).ok()
         });
-        self.findings = Kind::load(&root, "finding", findings, may, |body| {
+        self.findings = Kind::load(&root, "finding", findings, &may, |body| {
             Finding::from_body(body).ok()
         });
-        self.states = Kind::load(&root, "change_state", states, may, |body| {
+        self.states = Kind::load(&root, "change_state", states, &may, |body| {
             canon_model::ChangeState::deserialize(body).ok().map(|_| ())
         });
+    }
+
+    /// [`Self::load_kinds`] for [`Self::of_unreadable`]: the files whose name `may` lets by that do not read.
+    fn look_for_damage(&mut self, may: &dyn Fn(&str) -> bool) {
+        let ledger: &GateContext = &self.ledger;
+        let reviews = Kind::damaged_only(ledger, RecordKind::Review, may, |body| {
+            Review::deserialize(body).is_ok()
+        });
+        let findings = Kind::damaged_only(ledger, RecordKind::Finding, may, |body| {
+            Finding::from_body(body).is_ok()
+        });
+        let states = Kind::damaged_only(ledger, RecordKind::ChangeState, may, |body| {
+            canon_model::ChangeState::deserialize(body).is_ok()
+        });
+        (self.reviews, self.findings, self.states) = (reviews, findings, states);
     }
 
     /// The findings of `change`, each at its latest version, by round and seq.
@@ -1020,8 +1137,13 @@ fn part<T>(name: &str, items: Vec<T>, damaged: Vec<String>, lines: &mut Vec<Stri
 }
 
 /// One line per part of `changes` that is there and cannot be read, ``change `<id>`: `` first, a change that is not found
-/// being such a part; empty when all of them read. The repository is read once for all of them.
-pub fn unreadable(repo: &Path, changes: &[ChangeId]) -> Vec<String> {
+/// being such a part; empty when all of them read. They are asked of `ledger`, the one load of the caller, and a ledger that
+/// did not load is the one line.
+pub fn unreadable(
+    repo: &Path,
+    changes: &[ChangeId],
+    ledger: Result<&GateContext, &CliError>,
+) -> Vec<String> {
     let line = |change: &str, part: &str| format!("change `{change}`: {part}");
     let mut lines = Vec::new();
     let mut there = Vec::with_capacity(changes.len());
@@ -1031,14 +1153,22 @@ pub fn unreadable(repo: &Path, changes: &[ChangeId]) -> Vec<String> {
             Err(e) => lines.push(line(change.as_str(), e.message())),
         }
     }
-    // what reads does not turn on the code, so no tree is built
-    match views(repo, &there, false) {
+    if there.is_empty() {
+        return lines;
+    }
+    let views = ledger
+        .map_err(|e| e.message().to_string())
+        .and_then(|ledger| {
+            view_all(&mut Reader::of_unreadable(repo, ledger), &there)
+                .map_err(|e| e.message().to_string())
+        });
+    match views {
         Ok(views) => lines.extend(views.iter().flat_map(|view| {
             view.unreadable
                 .iter()
                 .map(move |part| line(&view.change, part))
         })),
-        Err(e) => lines.push(e.message().to_string()),
+        Err(why) => lines.push(why),
     }
     lines
 }
@@ -1067,21 +1197,21 @@ fn about(repo: &Path) -> Value {
 }
 
 /// The views of `changes`, and the ledger reading they share.
-fn views(repo: &Path, changes: &[ChangeId], fresh: bool) -> Result<Vec<ChangeView>, CliError> {
+fn views(repo: &Path, changes: &[ChangeId]) -> Result<Vec<ChangeView>, CliError> {
     if changes.is_empty() {
         return Ok(Vec::new());
     }
-    let mut reader = Reader::open(repo, None, fresh)?;
+    let mut reader = Reader::open(repo, None)?;
     let views = view_all(&mut reader, changes)?;
-    reader.freshly.kept.save();
+    reader.freshly.save();
     Ok(views)
 }
 
 /// The view of `change` alone, from the records it turns on (#374).
 fn view_one(repo: &Path, change: &ChangeId) -> Result<Vec<ChangeView>, CliError> {
-    let mut reader = Reader::open(repo, Some(change), true)?;
+    let mut reader = Reader::open(repo, Some(change))?;
     let views = view_all(&mut reader, std::slice::from_ref(change))?;
-    reader.freshly.kept.save();
+    reader.freshly.save();
     Ok(views)
 }
 
@@ -1098,7 +1228,7 @@ fn view_all(reader: &mut Reader<'_>, changes: &[ChangeId]) -> Result<Vec<ChangeV
         None => FlowScenarios::lazy(repo, &states),
     };
     // only what does not read is asked for: a record whose name says another owner is never reported, so never opened
-    if !reader.freshly.asked {
+    if matches!(reader.ledger, Ledger::Lent(_)) {
         let owners: Vec<Owner<'_>> = changes
             .iter()
             .map(|change| Owner {
@@ -1106,9 +1236,7 @@ fn view_all(reader: &mut Reader<'_>, changes: &[ChangeId]) -> Result<Vec<ChangeV
                 scenarios: scenarios.of(change).map_or_default(tagged_ids),
             })
             .collect();
-        reader.load_kinds(None, None, None, &|name| {
-            owners.iter().any(|owner| owner.may_own(name))
-        });
+        reader.look_for_damage(&|name| owners.iter().any(|owner| owner.may_own(name)));
     }
     let replacements = crate::links::replacements(repo)?;
     Ok(changes
@@ -1224,7 +1352,7 @@ pub(crate) fn run_list(args: &ChangeListArgs) -> u8 {
                 |change| change.as_str().to_string(),
                 &args.page.page(),
             )?;
-            Ok((views(&repo, &changes, true)?, page, not_counted))
+            Ok((views(&repo, &changes)?, page, not_counted))
         });
     match listed {
         Ok((changes, page, not_counted)) => {
@@ -1282,7 +1410,7 @@ pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
             )
         })
         .and_then(|(changes, page)| {
-            let reader = Reader::open(&repo, None, true)?;
+            let reader = Reader::open(&repo, None)?;
             let mut complete =
                 reader.findings.damaged.is_empty() && reader.states.damaged.is_empty();
             let briefs = changes
@@ -1293,7 +1421,7 @@ pub(crate) fn run_briefs(args: &BriefListArgs) -> u8 {
                     row
                 })
                 .collect();
-            reader.freshly.kept.save();
+            reader.freshly.save();
             Ok((BriefListReport { complete, briefs }, page))
         });
     match listed {

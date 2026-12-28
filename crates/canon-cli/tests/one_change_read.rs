@@ -784,6 +784,29 @@ fn a_check_of_a_pull_request_opens_another_changes_record_once() {
     assert_eq!(reads_under(&others).files - before, held);
 }
 
+/// The check of a pull request loads the ledger once: what of the linked change does not read is asked of that load.
+#[test]
+fn a_check_of_a_pull_request_opens_the_linked_changes_record_once() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "changes",
+            "link",
+            SAVE,
+            "--url",
+            "https://github.com/acme/shop/pull/7",
+        ],
+    );
+    settle(r);
+    let own = r.join(format!(".canon/ledger/kind=finding/change={SAVE}"));
+    let held = records::files_below(&own).len();
+    let before = reads_under(&own).files;
+    here(r, &["gate", "check", "--pull-request", "7"]);
+    assert_eq!(reads_under(&own).files - before, held);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_warm_read_of_one_change_builds_no_tree() {

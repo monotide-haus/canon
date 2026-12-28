@@ -679,8 +679,25 @@ pub fn run_check(
         .map(|error| error.message().to_string())
         .into_iter()
         .collect();
+    let registry = SchemaRegistry::load();
+    // The ONE `Utc::now()` call for this invocation (s21
+    // `deterministic-gate-clock` D6, mirroring `scaffold.rs`'s
+    // `run_scenario_new`/`run_feature_new` dispatch-boundary idiom) —
+    // every check this run engages reads `gate_context.now`, never its
+    // own wall-clock read.
+    let now = Utc::now();
+    // The one load of the ledger: what of the linked changes cannot be read is asked of it too (#374).
+    let load = || {
+        checked_ctx(&repo).and_then(|ctx| {
+            GateContext::load_to_judge(ctx, &registry, now)
+                .map_err(|e| crate::read_cause::repo_error(e.to_string()))
+        })
+    };
+    let mut loaded = None;
     if let Some(asked) = &asked_for {
-        unread.extend(asked.unreadable(&repo));
+        let first = load();
+        unread.extend(asked.unreadable(&repo, first.as_ref()));
+        loaded = Some(first);
     }
     if !unread.is_empty() {
         return unverifiable_check(asked_for.as_ref(), unread, json);
@@ -692,24 +709,9 @@ pub fn run_check(
         },
         None => None,
     };
-    let ctx = match checked_ctx(&repo) {
-        Ok(ctx) => ctx,
-        Err(e) => {
-            return e.emit("canon gate check", json);
-        }
-    };
-    let registry = SchemaRegistry::load();
-    // The ONE `Utc::now()` call for this invocation (s21
-    // `deterministic-gate-clock` D6, mirroring `scaffold.rs`'s
-    // `run_scenario_new`/`run_feature_new` dispatch-boundary idiom) —
-    // every check this run engages reads `gate_context.now`, never its
-    // own wall-clock read.
-    let now = Utc::now();
-    let mut gate_context = match GateContext::load_to_judge(ctx, &registry, now) {
+    let mut gate_context = match loaded.unwrap_or_else(load) {
         Ok(gc) => gc,
-        Err(e) => {
-            return crate::read_cause::repo_error(e.to_string()).emit("canon gate check", json);
-        }
+        Err(e) => return e.emit("canon gate check", json),
     };
 
     // The code as it stands (D7b): the staleness check compares each record's code tree with it, not commits.

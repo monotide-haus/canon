@@ -150,9 +150,9 @@ impl PullRequest {
         }
     }
 
-    /// The parts of the linked changes that are there and cannot be read, one line each.
-    pub fn unreadable(&self, repo: &Path) -> Vec<String> {
-        crate::change_read::unreadable(repo, &self.changes)
+    /// The parts of the linked changes that are there and cannot be read, one line each, asked of the caller's one load.
+    pub fn unreadable(&self, repo: &Path, ledger: Result<&GateContext, &CliError>) -> Vec<String> {
+        crate::change_read::unreadable(repo, &self.changes, ledger)
     }
 
     /// What the text answer says before the verdict: the changes judged, the ones that were taken off, and what moved
