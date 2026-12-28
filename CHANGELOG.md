@@ -2,14 +2,32 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.72.0 (unreleased)
+## 0.72.0 (2026-12-29)
+
+A pull request that raises a workflow trigger and links no open change no longer passes (`canon-0-72-unlinked-pull-request`, #480).
 
 A repository on a server takes a new workflow together with the evidence schemas it names, and `canon workflows check` warns of a verified step that anyone may skip (`canon-0-72-workflow-files`, #482, #479).
+
+### Before you upgrade
+
+- **A green check of an open pull request can turn red in a repository whose `canon.yaml` has `workflows.triggers`.** Link the pull request to an open change (`canon changes link <change> --url <URL>`) and record the steps the trigger asks for. A repository without triggers gets the same checks as before, to the letter.
+- On a server a waiver recorded with `--one-pr` answers no trigger, because the server does not see which records a pull request brings. Record it without `--one-pr`.
+- Going back to 0.71.0 or 0.70.0 needs no migration: no record or setting changes. A schema saved with `canon texts put` stays where it is and is read as before.
 
 ### Added
 
 - `canon texts get`, `list` and `put` take the evidence schemas that the workflow definitions name below `.canon/`, such as `.canon/schemas/receipt.json`, outside what canon keeps there itself. Save the definition first: it is saved with the warning `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing. `put` does not change the bytes of a schema that a locked version names, and it saves no schema outside `.canon/`, which is committed with the code (#482).
 - `canon workflows check` warns (`WORKFLOW_SKIP_UNCHECKED`) of a step with an independent `verify` that is `skippable: true`, because a skip with any rationale settles it. No exit status or lock state changes (#479).
+
+### Changed
+
+- `canon gate check --pull-request <n> --diff <base>...<head>` is `fail` when the range raises a trigger and the pull request links no open change. Each trigger is one violation with some of the files that raised it and the command that links a change. It was `none`, which passes. Without a trigger in the range it is still `none`, and without `--diff` nothing changes (#480).
+- The check that `canon-server` puts on a pull request judges the triggers over what the pull request adds to its base, by the branches of that moment. When it cannot fetch the base it is `action_required` and asks again. Another base is judged again (#480).
+
+### Fixed
+
+- A pull request that links only closed changes, while its files record steps of an open one, is held to the steps of the open change. The gate asked for them and left them out of the answer (#480).
+- The storage guide told every session to set `CANON_SESSION`. Inside a harness that has a session of its own another value is refused, so the guide says to leave it unset there.
 
 ## 0.71.0 (2026-12-29)
 

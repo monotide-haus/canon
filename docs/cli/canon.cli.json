@@ -86717,7 +86717,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.71.0"
+    "version": "0.72.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",
@@ -89020,8 +89020,8 @@
       "scope": [
         "findings settle"
       ],
-      "since": "0.71.0",
-      "to": "0.71.0"
+      "since": "0.72.0",
+      "to": "0.72.0"
     },
     {
       "from": "0.70.0",
@@ -89033,8 +89033,8 @@
       "scope": [
         "findings settle"
       ],
-      "since": "0.71.0",
-      "to": "0.71.0"
+      "since": "0.72.0",
+      "to": "0.72.0"
     },
     {
       "from": "0.50.0",
