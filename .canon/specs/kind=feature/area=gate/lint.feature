@@ -77,11 +77,11 @@ Feature: gate lint
   @case:failure
   @flow:canon-0-72-lint.F1
   @gate.lint.07
-  Scenario: A broken record blocks when the policy writes a rule that reads it, even at off
+  Scenario: A broken record blocks under every policy, and a rule at off does not hide it
     Given a change with a finding file that does not parse, and policies that write only open-blocker, only blocker-unverified and only review-rounds at off
     When canon gate check runs under each, and under a policy that writes none of them
     Then it exits 1 and names the file under each of the first three
-    And under the last the file changes neither the violations nor the exit status
+    And under the last it exits 1 and names the file once, as it does for a repository without a lint section
 
   # canon: {"schema":1,"at":"2026-12-28T07:01:35Z","actor":{"agent_id":"lint-design","role":"planner"}}
   @subject:gate-trust-spine
