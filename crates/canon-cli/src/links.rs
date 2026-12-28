@@ -1,7 +1,11 @@
-//! The links of a change: the pull requests, branches and commits it is worked on in, kept in `links.json` beside its brief.
-//! A link is keyed by the change and the URL.
+//! The links of a change, kept in `links.json` beside its brief: the pull requests, branches and commits it is worked on in,
+//! and the changes that replaced it (`changes link --replaced-by`). A link is keyed by the change and what it names.
+//!
+//! A replacing change is kept apart from the URLs (`replacedBy`, beside `links`), since what reads `links` reads each as a
+//! URL. It says that a change was replaced and nothing more: no verdict moves, and closing the change stays a person's
+//! decision ([`crate::change_state`]). The other side, the changes a change replaced, is read from every links file.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use canon_model::{paths, ChangeId};
@@ -9,8 +13,8 @@ use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::change_read::{change_dir, read_failed, write_failed};
-use crate::cli::change::ChangeLinkArgs;
+use crate::change_read::{change_dir, change_ids, read_failed, write_failed};
+use crate::cli::change::{ChangeLinkArgs, ChangeUnlinkArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
@@ -39,31 +43,57 @@ pub struct Link {
     pub at: DateTime<Utc>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
-struct Links {
-    links: Vec<Link>,
+/// A change that replaced another one, as an agent recorded it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Replacement {
+    /// The other change: under `replacedBy` the one that replaced, under `replaces` the one that was replaced.
+    pub change: ChangeId,
+    /// Why, in the words of whoever recorded it.
+    pub reason: String,
+    /// Who put it there last, and when.
+    pub actor: String,
+    pub at: DateTime<Utc>,
 }
 
-/// The `changes link` report.
+/// Every replacement on record, by the change that was replaced.
+pub(crate) type Replacements = BTreeMap<ChangeId, Vec<Replacement>>;
+
+/// What a links file holds.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Links {
+    pub(crate) links: Vec<Link>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) replaced_by: Vec<Replacement>,
+}
+
+/// The `changes link` report: `link` for `--url`, `replacedBy` for `--replaced-by`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LinkReport {
     /// The item's id: the change's slug.
     pub id: String,
     pub change: String,
-    pub link: Link,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<Link>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<Replacement>,
 }
 
 impl Report for LinkReport {}
 
-/// The `changes unlink` report.
+/// The `changes unlink` report: `url` for `--url`, `replacedBy` for `--replaced-by`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UnlinkReport {
     /// The item's id: the change's slug.
     pub id: String,
     pub change: String,
-    pub url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replaced_by: Option<ChangeId>,
 }
 
 impl Report for UnlinkReport {}
@@ -165,17 +195,15 @@ fn file_of(repo: &Path, change: &str) -> PathBuf {
     repo.join(paths::CHANGES_DIR).join(change).join(FILE)
 }
 
-/// The links of `change`; `None` when it has no links file. An `Err` says why the file that is there does not read.
-pub(crate) fn load(repo: &Path, change: &str) -> Result<Option<Vec<Link>>, String> {
+/// The links of `change`, empty when it has no links file. An `Err` says why the file that is there does not read.
+pub(crate) fn load(repo: &Path, change: &str) -> Result<Links, String> {
     let named = || format!("{}/{change}/{FILE}", paths::CHANGES_DIR);
     let text = match canon_store::eio::read_to_string(file_of(repo, change)) {
         Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Links::default()),
         Err(e) => return Err(format!("{}: {e}", named())),
     };
-    serde_json::from_str::<Links>(&text)
-        .map(|links| Some(links.links))
-        .map_err(|e| format!("{}: {e}", named()))
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", named()))
 }
 
 /// The URLs in the bytes of a links file.
@@ -258,8 +286,8 @@ fn numbered(
                 let links = load(repo, change.as_str()).map_err(corrupt)?;
                 found.extend(
                     links
+                        .links
                         .iter()
-                        .flatten()
                         .filter_map(|link| of_number(change.as_str(), &link.url, true)),
                 );
             }
@@ -360,9 +388,37 @@ pub(crate) fn unlinked_from(
     Ok(gone)
 }
 
-fn save(repo: &Path, change: &str, links: Vec<Link>) -> Result<(), CliError> {
+/// Every replacement on record. A links file that does not read is left out: its own change says so when it is read.
+pub(crate) fn replacements(repo: &Path) -> Result<Replacements, CliError> {
+    let mut all = Replacements::new();
+    for change in change_ids(repo)? {
+        let Ok(links) = load(repo, change.as_str()) else {
+            continue;
+        };
+        if !links.replaced_by.is_empty() {
+            all.insert(change, links.replaced_by);
+        }
+    }
+    Ok(all)
+}
+
+/// The changes `change` replaced, as `all` records them.
+pub(crate) fn replaced_of(all: &Replacements, change: &ChangeId) -> Vec<Replacement> {
+    all.iter()
+        .flat_map(|(replaced, by)| {
+            by.iter()
+                .filter(|one| one.change == *change)
+                .map(|one| Replacement {
+                    change: replaced.clone(),
+                    ..one.clone()
+                })
+        })
+        .collect()
+}
+
+fn save(repo: &Path, change: &str, links: &Links) -> Result<(), CliError> {
     let file = file_of(repo, change);
-    let mut text = serde_json::to_string_pretty(&Links { links })
+    let mut text = serde_json::to_string_pretty(links)
         .map_err(|e| write_failed(FILE, &std::io::Error::other(e)))?;
     text.push('\n');
     canon_store::atomic::write_atomic(&file, text.as_bytes()).map_err(|e| write_failed(FILE, &e))
@@ -391,70 +447,149 @@ pub fn check_url(url: &str) -> Result<(), CliError> {
     named(url.trim().trim_end_matches('/')).map(|_kind| ())
 }
 
+/// The target of a replacement in the log of writes: no URL, so no reader of links takes it for one.
+fn replaced_by_target(by: &ChangeId) -> String {
+    format!("replacedBy:{by}")
+}
+
+/// Whether `from` is `change` or was replaced by it, directly or through others.
+fn replaced_through(repo: &Path, from: &ChangeId, change: &ChangeId) -> Result<bool, CliError> {
+    let mut seen = BTreeSet::new();
+    let mut next = vec![from.clone()];
+    while let Some(at) = next.pop() {
+        if at == *change {
+            return Ok(true);
+        }
+        if seen.insert(at.clone()) {
+            let links = load(repo, at.as_str()).map_err(corrupt)?;
+            next.extend(links.replaced_by.into_iter().map(|one| one.change));
+        }
+    }
+    Ok(false)
+}
+
+/// That `by` can be recorded as having replaced `change`: it is there, another change, and was not replaced by it.
+fn check_replacing(repo: &Path, change: &ChangeId, by: &ChangeId) -> Result<(), CliError> {
+    let conflict = |reason, why: String| {
+        crate::cli_error::refused("CHANGE_CONFLICT", why)
+            .reason(reason)
+            .field("/replacedBy")
+    };
+    if by == change {
+        return Err(
+            conflict("SELF_REPLACE", format!("`{change}` cannot replace itself"))
+                .hint(atip::Hint::text("name the change that replaced it")),
+        );
+    }
+    change_dir(repo, by).map_err(|e| e.field("/replacedBy"))?;
+    if replaced_through(repo, by, change)? {
+        return Err(conflict(
+            "CYCLE",
+            format!("`{by}` was replaced by `{change}`, directly or through others, so `{by}` replacing `{change}` would close a circle"),
+        )
+        .hint(atip::Hint::text(
+            "`canon changes get` shows what replaced each change; take the wrong record off with `canon changes unlink <change> --replaced-by <change>`",
+        )));
+    }
+    Ok(())
+}
+
 fn link(repo: &Path, args: &ChangeLinkArgs) -> Result<(LinkReport, bool), CliError> {
     let change = &args.change_id;
     change_dir(repo, change)?;
-    let url = args.url.trim().trim_end_matches('/');
-    let (kind, _) = named(url)?;
     let actor = args.author.actor.as_deref().unwrap_or_default().trim();
-    let mut links = load(repo, change.as_str())
-        .map_err(corrupt)?
-        .unwrap_or_default();
-    let report = |link: &Link| LinkReport {
+    let report = |link: Option<Link>, replaced_by: Option<Replacement>| LinkReport {
         id: change.as_str().to_string(),
         change: change.as_str().to_string(),
-        link: link.clone(),
+        link,
+        replaced_by,
     };
-    let link = Link {
-        url: url.to_string(),
-        kind,
-        actor: actor.to_string(),
-        at: Utc::now(),
-    };
-    let answer = match links.iter_mut().find(|held| held.url == url) {
-        // Added again by the same actor: the link stands as it is.
-        Some(held) if held.actor == actor => return Ok((report(held), false)),
-        Some(held) => {
-            *held = link;
-            report(held)
+    let (answer, target) = if let Some(by) = &args.target.replaced_by {
+        check_replacing(repo, change, by)?;
+        let reason = args.reason.as_deref().unwrap_or_default();
+        let mut links = load(repo, change.as_str()).map_err(corrupt)?;
+        let new = Replacement {
+            change: by.clone(),
+            reason: reason.to_string(),
+            actor: actor.to_string(),
+            at: Utc::now(),
+        };
+        match links.replaced_by.iter_mut().find(|held| held.change == *by) {
+            // Said again by the same actor with the same grounds: it stands as it is.
+            Some(held) if held.actor == actor && held.reason == reason => {
+                return Ok((report(None, Some(held.clone())), false))
+            }
+            Some(held) => held.clone_from(&new),
+            None => links.replaced_by.push(new.clone()),
         }
-        None => {
-            let answer = report(&link);
-            links.push(link);
-            answer
+        save(repo, change.as_str(), &links)?;
+        (report(None, Some(new)), replaced_by_target(by))
+    } else {
+        let url = args.target.url.as_deref().unwrap_or_default();
+        let url = url.trim().trim_end_matches('/');
+        let (kind, _) = named(url)?;
+        let mut links = load(repo, change.as_str()).map_err(corrupt)?;
+        let new = Link {
+            url: url.to_string(),
+            kind,
+            actor: actor.to_string(),
+            at: Utc::now(),
+        };
+        match links.links.iter_mut().find(|held| held.url == url) {
+            // Added again by the same actor: the link stands as it is.
+            Some(held) if held.actor == actor => {
+                return Ok((report(Some(held.clone()), None), false))
+            }
+            Some(held) => held.clone_from(&new),
+            None => links.links.push(new.clone()),
         }
+        save(repo, change.as_str(), &links)?;
+        (report(Some(new), None), url.to_string())
     };
-    save(repo, change.as_str(), links)?;
-    crate::write_log::record(repo, crate::write_log::Kind::Link, url, Some(change), actor)?;
+    crate::write_log::record(
+        repo,
+        crate::write_log::Kind::Link,
+        &target,
+        Some(change),
+        actor,
+    )?;
     Ok((answer, true))
 }
 
-fn unlink(repo: &Path, args: &ChangeLinkArgs) -> Result<(UnlinkReport, bool), CliError> {
+fn unlink(repo: &Path, args: &ChangeUnlinkArgs) -> Result<(UnlinkReport, bool), CliError> {
     let change = &args.change_id;
     change_dir(repo, change)?;
-    let url = args.url.trim().trim_end_matches('/');
-    let mut links = load(repo, change.as_str())
-        .map_err(corrupt)?
-        .unwrap_or_default();
-    let held = links.len();
-    links.retain(|link| link.url != url);
-    let changed = links.len() != held;
+    let mut links = load(repo, change.as_str()).map_err(corrupt)?;
+    let held = links.links.len() + links.replaced_by.len();
+    let mut report = UnlinkReport {
+        id: change.as_str().to_string(),
+        change: change.as_str().to_string(),
+        url: None,
+        replaced_by: None,
+    };
+    let target = if let Some(by) = &args.target.replaced_by {
+        links.replaced_by.retain(|one| one.change != *by);
+        report.replaced_by = Some(by.clone());
+        replaced_by_target(by)
+    } else {
+        let url = args.target.url.as_deref().unwrap_or_default();
+        let url = url.trim().trim_end_matches('/');
+        links.links.retain(|link| link.url != url);
+        report.url = Some(url.to_string());
+        url.to_string()
+    };
+    let changed = links.links.len() + links.replaced_by.len() != held;
     if changed {
         let actor = args.author.actor.as_deref().unwrap_or_default().trim();
-        save(repo, change.as_str(), links)?;
+        save(repo, change.as_str(), &links)?;
         crate::write_log::record(
             repo,
             crate::write_log::Kind::Unlink,
-            url,
+            &target,
             Some(change),
             actor,
         )?;
     }
-    let report = UnlinkReport {
-        id: change.as_str().to_string(),
-        change: change.as_str().to_string(),
-        url: url.to_string(),
-    };
     Ok((report, changed))
 }
 
@@ -467,12 +602,20 @@ pub(crate) fn run_link(args: &ChangeLinkArgs) -> u8 {
             }
             if args.json {
                 crate::json_out::data("changes link", &report);
-            } else {
+            } else if let Some(one) = &report.replaced_by {
+                println!(
+                    "canon changes link: {} {} replaced by {}: {}",
+                    report.change,
+                    if changed { "is now" } else { "is already" },
+                    one.change,
+                    one.reason
+                );
+            } else if let Some(link) = &report.link {
                 println!(
                     "canon changes link: {} {} {}",
                     report.change,
                     if changed { "links" } else { "already links" },
-                    report.link.url
+                    link.url
                 );
             }
             0
@@ -481,7 +624,7 @@ pub(crate) fn run_link(args: &ChangeLinkArgs) -> u8 {
     }
 }
 
-pub(crate) fn run_unlink(args: &ChangeLinkArgs) -> u8 {
+pub(crate) fn run_unlink(args: &ChangeUnlinkArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
     match unlink(&repo, args) {
         Ok((report, changed)) => {
@@ -490,16 +633,25 @@ pub(crate) fn run_unlink(args: &ChangeLinkArgs) -> u8 {
             }
             if args.json {
                 crate::json_out::data("changes unlink", &report);
-            } else {
+            } else if let Some(by) = &report.replaced_by {
                 println!(
-                    "canon changes unlink: {} {} {}",
+                    "canon changes unlink: {} {} replaced by {by}",
+                    report.change,
+                    if changed {
+                        "is no longer"
+                    } else {
+                        "was not recorded as"
+                    }
+                );
+            } else if let Some(url) = &report.url {
+                println!(
+                    "canon changes unlink: {} {} {url}",
                     report.change,
                     if changed {
                         "no longer links"
                     } else {
                         "did not link"
-                    },
-                    report.url
+                    }
                 );
             }
             0

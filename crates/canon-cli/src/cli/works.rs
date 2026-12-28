@@ -24,6 +24,11 @@ pub enum WorkCommand {
         after_help = "Examples:\n  canon works describe 5ad569a6 design#login\n  canon works describe 5ad569a6 design#login design#account --work-kind documentation --deliver text=ada --deliver review=bo\n\nSuch a work can be claimed and saved without it, and is handed over or closed only after it. The kind, the deliverables, the\nanswers and the reason are those of `canon works open`; what exists already is not asked for, since the work is under way."
     )]
     Describe(Box<WorkDescribeArgs>),
+    /// Add what was looked for to the search record of an open work
+    #[command(
+        after_help = "Examples:\n  canon works searched 5ad569a6 --closest code=src/session.rs\n  canon works searched 5ad569a6 --looked tests=tests --words tests=lockout\n\nAnybody who may write in the repository can, also while another holds the work. The options are those of `canon works open`."
+    )]
+    Searched(Box<WorkSearchedArgs>),
     /// Show one work: its state, who holds it, its draft and brief, what it waits for, its results
     Get(WorkGetArgs),
     /// List the works of the repository, the last opened first
@@ -246,6 +251,30 @@ impl WorkDescribeArgs {
     }
 }
 
+#[derive(Debug, Args)]
+pub struct WorkSearchedArgs {
+    /// The work: its id, or 8 or more digits of its short number
+    #[arg(id = "id", value_name = "ID")]
+    pub id: String,
+    /// The closest thing there is for a row, `<row>=<place>`
+    #[arg(long, value_name = "TEXT")]
+    pub closest: Vec<String>,
+    /// Where nothing was found for a row, `<row>=<place>`; goes with --words
+    #[arg(long, value_name = "TEXT")]
+    pub looked: Vec<String>,
+    /// The words used where nothing was found for a row, `<row>=<words>`
+    #[arg(long = "words", value_name = "TEXT")]
+    pub searched: Vec<String>,
+    #[command(flatten)]
+    pub key: KeyArgs,
+    #[command(flatten)]
+    pub author: AuthorArgs,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum KindArg {
     Build,
@@ -292,9 +321,12 @@ pub struct WorkListArgs {
     /// Only the works done separately that no other agent has looked at
     #[arg(long)]
     pub unread_separate: bool,
-    /// Only the works opened without saying what there is already for a row somebody delivers
+    /// Only the works that say nothing of what there is already for a row somebody delivers
     #[arg(long)]
     pub search_not_given: bool,
+    /// Only the open works nobody holds that are done already: what they owe was built or delivered since they were opened
+    #[arg(long)]
+    pub already_done: bool,
     /// Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of
     #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
     pub milestone: Option<String>,

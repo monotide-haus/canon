@@ -8,8 +8,9 @@ use super::compare::ItemRef;
 use super::db::one_moment;
 use super::event::{self, Stop};
 use super::find::{self, Found};
+use super::leftover::Leftovers;
 use super::place::{db_error, reader, Place};
-use super::report::{Wait, WorkListReport, WorkListed};
+use super::report::{AlreadyDone, Wait, WorkListReport, WorkListed};
 use super::target::{may_be_there, NONE};
 use super::{
     hold::{self, Caller},
@@ -108,7 +109,9 @@ fn listed(
     let keys: Vec<i64> = conn
         .prepare_cached("SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND (?2 IS NULL OR work.state = ?2) ORDER BY work.opened_at DESC, work.key DESC")
         .and_then(|mut keys| {
+            // only an open work can be done already: the others are not read for it
             let state = args.work_state.map(|state| state_of(state).as_str());
+            let state = state.or(args.already_done.then_some("open"));
             let keys = keys.query_map(params![place.here, state], |row| row.get(0))?;
             keys.collect()
         })
@@ -116,6 +119,7 @@ fn listed(
     let now = Utc::now();
     let mut works = Vec::new();
     let mut roadmaps = Roadmaps::new(place);
+    let leftovers = Leftovers::new(place);
     let asked = args
         .milestone
         .as_deref()
@@ -158,11 +162,17 @@ fn listed(
         if asked.as_ref().is_some_and(|asked| !membership.is_of(asked)) {
             continue;
         }
+        let line = view::line(place, &found)?;
+        let already_done = leftovers.of(&found, line.holder.as_ref())?;
+        if args.already_done && !matches!(already_done, Some(AlreadyDone::Yes { .. })) {
+            continue;
+        }
         let mut waits = view::waits(&found);
         waits.retain(|wait| wait.settled.is_none());
         works.push(WorkListed {
             membership,
-            work: view::line(place, &found)?,
+            already_done,
+            work: line,
             given: view::given(place, &found)?,
             former_ids: view::former_ids(&found),
             opened_at: view::opened_at(&found),
@@ -188,6 +198,9 @@ pub(crate) fn run(args: &WorkListArgs) -> u8 {
                 crate::say!(false, "{}", view::text(&listed.work));
                 if let Some(milestones) = listed.membership.text(&here) {
                     crate::say!(false, "  milestones: {milestones}");
+                }
+                if let Some(AlreadyDone::Yes { by }) = &listed.already_done {
+                    crate::say!(false, "  already done by {}", by.join(", "));
                 }
                 // said where the works were picked by it: a team then reads whose rows they are
                 if args.search_not_given {

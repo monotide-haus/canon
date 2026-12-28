@@ -8,10 +8,10 @@ Feature: atip claim 2.0: canon declares atip/2 2.0 CLI L2: the command spellings
   @flow:canon-0-49-atip-2.F1
   @flow:canon-0-62-workflow-retire.F1
   @atip.claim20.01
-  Scenario: canon schema --json lists exactly the approved command table and the operations added since, 110 operations in 19 collections and 6 singletons
+  Scenario: canon schema --json lists exactly the approved command table and the operations added since
     Given command-table.md and the operations added by later approved changes, findings settle and workflows retire among them
     When canon schema --json is read
-    Then the tree's operation ids, collections and singletons are exactly those, 110 operations, 19 collections and 6 singletons
+    Then the tree's operation ids, collections and singletons are exactly those
 
   # canon: {"schema":1,"at":"2026-12-03T12:04:03Z","actor":{"agent_id":"impl-0-49","role":"implementer","session_id":"s-0-49-impl"}}
   @subject:atip-contract

@@ -58,9 +58,12 @@ const ONE_DELIVERS_A_FIX: &str = "a work that several deliver is no fix: it name
 const OF_ROW_INSIDE: &[&str] = &["code=ada", "text=a b", "rows=x=y"];
 const OF_ROW_OUTSIDE: &[&str] = &["", "code", "code=", "code= ", "size=1", "=ada", "code=a\nb"];
 
-const fn of_a_row(option: &'static str) -> DomainRow {
+const OPENING: &[&str] = &["works open"];
+const SEARCHING: &[&str] = &["works open", "works searched"];
+
+const fn of_a_row(options: &'static [&'static str], option: &'static str) -> DomainRow {
     DomainRow::new(
-        Scope::Arguments(&["works open"], option),
+        Scope::Arguments(options, option),
         Domain::matching(OF_A_ROW),
     )
     .inside(OF_ROW_INSIDE)
@@ -80,7 +83,9 @@ pub(crate) static TABLES: Tables = Tables {
         ),
         ("changes defer", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("changes drop", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
+        ("changes link", &[Rule::exactly_one(&["url", "replaced-by"]), Rule::requires("replaced-by", &["reason"]), Rule::requires("reason", &["replaced-by"])]),
         ("changes reopen", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
+        ("changes unlink", &[Rule::exactly_one(&["url", "replaced-by"])]),
         (
             "findings settle",
             &[
@@ -521,6 +526,10 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works settle 5ad569a6 --note done --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works settle 5ad569a6 --note done --actor ada"] },
         ]),
+        ("works searched", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works searched 5ad569a6 --closest code=src/session.rs --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works searched 5ad569a6 --closest code=src/session.rs --actor ada"] },
+        ]),
         ("works look", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works look 5ad569a6 --verdict same --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works look 5ad569a6 --verdict same --actor ada"] },
@@ -615,12 +624,12 @@ pub(crate) static TABLES: Tables = Tables {
             .inside(&["decision:77", "#412", "acme/widget#412", "https://example.com/a", "3f2a91bc", "evidence:run-1"])
             .outside(&["", "why not", "<decision>", "decision:", "decision:<ref>", "#", "412"]),
         DomainRow::new(Scope::Arguments(&["items mark"], "for"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),
-        of_a_row("closest"),
-        of_a_row("looked"),
-        of_a_row("words"),
-        of_a_row("able"),
-        of_a_row("tried"),
-        of_a_row("gave"),
+        of_a_row(SEARCHING, "closest"),
+        of_a_row(SEARCHING, "looked"),
+        of_a_row(SEARCHING, "words"),
+        of_a_row(OPENING, "able"),
+        of_a_row(OPENING, "tried"),
+        of_a_row(OPENING, "gave"),
         DomainRow::new(Scope::Arguments(&["works close"], "delivered"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["works close"], "passed"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "because"), Domain::matching(BECAUSE)).inside(&["wrong:5ad569a6", "after:hof_1"]).outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),

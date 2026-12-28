@@ -406,7 +406,15 @@ impl States {
             return None;
         }
         let works = self.about(&self.lines.names(item));
-        let at = |ground: &Ground| match ground {
+        let grounds = judged.grounds.iter();
+        grounds
+            .filter_map(|ground| self.since(&works, ground))
+            .max()
+    }
+
+    /// When a ground of `built` came about; none for a line and a row, which build nothing.
+    fn since(&self, works: &BTreeSet<&About>, ground: &Ground) -> Option<DateTime<Utc>> {
+        match ground {
             Ground::Work { id, repository } => {
                 works
                     .iter()
@@ -415,8 +423,43 @@ impl States {
             }
             Ground::Scenario { id, .. } => self.scenarios.shipped_at(id),
             Ground::Line { .. } | Ground::Retired { .. } | Ground::Row { .. } => None,
-        };
-        judged.grounds.iter().filter_map(at).max()
+        }
+    }
+
+    /// The grounds of `built` for `item` whatever is open on it, each with when it came about, without the works `is_apart`
+    /// says of, by their repository, `None` for that of the item, and id: for a work that is itself about the item, whose state
+    /// is then `in_work`. None of an item that is dropped or has nothing to build.
+    pub(crate) fn built_aside(
+        &self,
+        item: &str,
+        is_apart: impl Fn(Option<&str>, &str) -> bool,
+    ) -> Vec<(DateTime<Utc>, Ground)> {
+        let names = self.lines.names(item);
+        let mut works = self.about(&names);
+        works.retain(|about| !is_apart(about.repository.as_deref(), &about.id));
+        if self.lines.dropped(item).is_some()
+            || self.lines.is_retired(item)
+            || matches!(
+                self.word(item).map(|line| &line.content),
+                Some(ItemContent::Note { .. })
+            )
+        {
+            return Vec::new();
+        }
+        self.grounds(item, &names, &works)
+            .into_iter()
+            .filter_map(|ground| Some((self.since(&works, &ground)?, ground)))
+            .collect()
+    }
+
+    /// The last line that says that there is nothing to build of `item`, or that puts it off.
+    fn word(&self, item: &str) -> Option<&ItemEvent> {
+        self.lines.last(item, |content| {
+            matches!(
+                content,
+                ItemContent::Note { .. } | ItemContent::Deferred { .. }
+            )
+        })
     }
 
     /// The state of `item`. One that went elsewhere is asked for by the id it has now ([`Lines::fate`]).
@@ -522,12 +565,7 @@ impl States {
         names: &[&str],
         works: &BTreeSet<&About>,
     ) -> (ItemState, Vec<Ground>) {
-        let word = self.lines.last(item, |content| {
-            matches!(
-                content,
-                ItemContent::Note { .. } | ItemContent::Deferred { .. }
-            )
-        });
+        let word = self.word(item);
         if let Some(line) = word {
             if matches!(line.content, ItemContent::Note { .. }) {
                 return (ItemState::Note, vec![Ground::of_line(line)]);
@@ -544,6 +582,20 @@ impl States {
                 open.iter().map(|about| of_work(about)).collect(),
             );
         }
+        let built = self.grounds(item, names, works);
+        if !built.is_empty() {
+            return (ItemState::Built, built);
+        }
+        match word {
+            Some(line) if matches!(line.content, ItemContent::Deferred { until, .. } if until >= self.today) => {
+                (ItemState::Deferred, vec![Ground::of_line(line)])
+            }
+            _ => (ItemState::Open, Vec::new()),
+        }
+    }
+
+    /// What `item` is built by: the works, the scenarios and the row of a survey.
+    fn grounds(&self, item: &str, names: &[&str], works: &BTreeSet<&About>) -> Vec<Ground> {
         let source = self.sources.get(item);
         let mut built = Vec::new();
         if !source.is_some_and(is_held_open) {
@@ -556,15 +608,7 @@ impl States {
             built.extend(self.proven(item, names, by_scenarios));
             built.extend(row);
         }
-        if !built.is_empty() {
-            return (ItemState::Built, built);
-        }
-        match word {
-            Some(line) if matches!(line.content, ItemContent::Deferred { until, .. } if until >= self.today) => {
-                (ItemState::Deferred, vec![Ground::of_line(line)])
-            }
-            _ => (ItemState::Open, Vec::new()),
-        }
+        built
     }
 
     /// The scenarios that show that `item` is built: itself, or all of those right below it. With `refuses_stale`, evidence

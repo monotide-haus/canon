@@ -32,6 +32,15 @@
 {"command":"changes drop","digest":"3b99909725daf762","found":{"alsoBreaks":[],"assignment":{"relay-ref":["text"]}},"goal":"violate","rules":[1],"source":"story"}
 {"command":"changes drop","digest":"3b99909725daf762","found":{"alsoBreaks":[],"assignment":{"actor":["alice"],"relayed-via":["text"]}},"goal":"satisfy","rules":[0],"source":"story"}
 {"command":"changes drop","digest":"3b99909725daf762","found":{"alsoBreaks":[],"assignment":{"relay-ref":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[1],"source":"story"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{"replaced-by":["add-login"]}},"goal":"violate","rules":[1],"source":"doc"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{"reason":["text"],"url":["https://github.com/acme/widget/pull/57"]}},"goal":"violate","rules":[2],"source":"doc"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{"replaced-by":["add-login"]}},"goal":"violate","rules":[1],"source":"story"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{"reason":["text"],"url":["https://github.com/acme/widget/pull/57"]}},"goal":"violate","rules":[2],"source":"story"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{"url":["https://github.com/acme/widget/pull/57"]}},"goal":"satisfy","rules":[0],"source":"story"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{"reason":["text"],"replaced-by":["add-login"]}},"goal":"satisfy","rules":[1],"source":"story"}
+{"command":"changes link","digest":"e862d51b2b3fccaa","found":{"alsoBreaks":[],"assignment":{"reason":["text"],"replaced-by":["add-login"]}},"goal":"satisfy","rules":[2],"source":"story"}
 {"command":"changes list","digest":"e06ceb195ad5a9e6","found":{"alsoBreaks":[],"assignment":{"all":["true"],"limit":["2"]}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"changes list","digest":"e06ceb195ad5a9e6","found":{"alsoBreaks":[],"assignment":{"all":["true"],"limit":["2"]}},"goal":"violate","rules":[0],"source":"story"}
 {"command":"changes list","digest":"e06ceb195ad5a9e6","found":{"alsoBreaks":[],"assignment":{"all":["true"]}},"goal":"satisfy","rules":[0],"source":"story"}
@@ -41,6 +50,9 @@
 {"command":"changes reopen","digest":"1ae492d714c3a2df","found":{"alsoBreaks":[],"assignment":{"relay-ref":["text"]}},"goal":"violate","rules":[1],"source":"story"}
 {"command":"changes reopen","digest":"1ae492d714c3a2df","found":{"alsoBreaks":[],"assignment":{"actor":["alice"],"relayed-via":["text"]}},"goal":"satisfy","rules":[0],"source":"story"}
 {"command":"changes reopen","digest":"1ae492d714c3a2df","found":{"alsoBreaks":[],"assignment":{"relay-ref":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[1],"source":"story"}
+{"command":"changes unlink","digest":"6895db2ecf686844","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"changes unlink","digest":"6895db2ecf686844","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"changes unlink","digest":"6895db2ecf686844","found":{"alsoBreaks":[],"assignment":{"replaced-by":["add-login"]}},"goal":"satisfy","rules":[0],"source":"story"}
 {"command":"directives list","digest":"617a2a00e60392af","found":{"alsoBreaks":[],"assignment":{"all":["true"],"limit":["2"]}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"directives list","digest":"617a2a00e60392af","found":{"alsoBreaks":[],"assignment":{"directive-state":["in_work"],"left":["true"]}},"goal":"violate","rules":[1],"source":"doc"}
 {"command":"directives list","digest":"617a2a00e60392af","found":{"alsoBreaks":[],"assignment":{"all":["true"],"limit":["2"]}},"goal":"violate","rules":[0],"source":"story"}

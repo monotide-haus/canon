@@ -57,10 +57,21 @@ pub(crate) struct Stamp {
     pub(crate) digest: String,
 }
 
+thread_local! {
+    static STAMPED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many records this thread has turned to JSON and hashed to order them ([`Stamp`]). It is most of what deriving from
+/// a whole kind costs, so the tests that hold a command to deriving once read it here instead of a clock.
+pub fn records_stamped() -> usize {
+    STAMPED.get()
+}
+
 impl Stamp {
     /// `None` for a record that does not serialize to an object carrying a
     /// parseable `at`: such a record joins no fold, as before.
     pub(crate) fn of<T: serde::Serialize>(record: &T) -> Option<Self> {
+        STAMPED.set(STAMPED.get() + 1);
         let body = serde_json::to_value(record).ok()?;
         let at = body.get("at")?.as_str()?.parse::<DateTime<Utc>>().ok()?;
         #[expect(
@@ -314,8 +325,8 @@ pub struct Derived {
     /// position in `ctx.findings`: asked at most once per finding, and only for one that evidence has not settled.
     pub(crate) brief_reviews: Mutex<HashMap<usize, Option<BriefReview>>>,
     staleness: OnceLock<crate::staleness::Staleness>,
-    /// What git has said to a read that judges records one at a time ([`GateContext::ask_about_all_bases`]); read from
-    /// git, not from a corpus vector.
+    /// What git has said to a read that judges records one at a time ([`GateContext::standing_alone`]); read from git, not
+    /// from a corpus vector.
     pub(crate) git: OnceLock<Mutex<crate::staleness::GitMemo>>,
     /// Read from the disk, not from a corpus vector.
     deferred: OnceLock<Vec<EvidenceViolation>>,

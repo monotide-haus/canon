@@ -249,6 +249,7 @@ impl World {
             acting: Acting::Agent {
                 actor: Some(call.who.0),
                 session: Some(call.who.1),
+                session_origin: None,
                 role: Some("reviewer"),
             },
             key: call.key,
@@ -1959,4 +1960,26 @@ fn works_milestone_21_a_superseded_scenario_is_seen_by_a_list_of_another_reposit
     until("the work is of the milestone", || {
         is_listed_under(&world, &work, "first")
     });
+}
+
+#[test]
+fn works_open_31_a_token_that_only_reads_records_no_search() {
+    let world = World::new();
+    let id = world.open("standing#tests", "k1");
+    let input = json!({"id": id, "closest": ["code=README.md"]});
+    let only_reads = Call {
+        caller: reader(),
+        ..Call::default()
+    };
+    let refused = world.asked("works.searched", input.clone(), only_reads);
+    assert_eq!(refused.unwrap_err().code(), "OWNER_DENIED");
+    let shown = world.ok("works.get", json!({"id": id}), Call::default());
+    assert_eq!(
+        shown["searchNotGiven"].as_array().map(Vec::len),
+        Some(1),
+        "{shown:#}"
+    );
+    world.ok("works.searched", input, Call::default());
+    let shown = world.ok("works.get", json!({"id": id}), Call::default());
+    assert_eq!(shown["searchNotGiven"], Value::Null, "{shown:#}");
 }

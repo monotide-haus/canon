@@ -49,6 +49,7 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("works.close", "a work this session holds"),
     ("works.describe", "a work that came from another tool"),
     ("works-import", "a file of works"),
+    ("works.searched", "a work with the id of the example"),
     ("works.get", "a work with the id of the example"),
     ("works.claim", "a work with the id of the example"),
     ("works.take-over", "a work with the id of the example"),

@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T21:40:48.072541849Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-replaced-change",
+  "code_tree": "1bb865bb81205d0875de792c7f049907930d3cff",
+  "digest": "sha256:f12d6683193b08039f3fc8ae89604b8fa39523cae92b93c069147231ddb9283e",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-replaced-change/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWQ5VWWA3AF8CH02D38YG8Q",
+  "reviewed_sha": "371edbc3e5b9bc842f51cf73e3fd5f5edeb392f8",
+  "reviewer": "plan-reviewer-069",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P3: Materials puts 'The human-only rule' in quotation marks as words of the module description of change_state.rs; that description has the heading 'Human only', and the quoted words are in the help text in cli/change.rs.",
+  "worktree_dirty": false
+}

@@ -1,0 +1,41 @@
+{
+  "activity": "plan-review",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer",
+    "session_id": "01a2b898-609d-773c-95ee-f796fda2e946"
+  },
+  "at": "2026-12-27T17:45:04.657563006Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "brief_read": {
+    "contract": {
+      "kind": "feature",
+      "sections": {
+        "Acceptance": "sha256:5236c2017b13c077a84f1b9d9b181c0f47226b346de8b3391331729978695f1f",
+        "Desired outcome": "sha256:216fba9779dda1d67e85990daed33379925c7669fb6f45b2a4323c20e2cb42d4",
+        "Intent": "sha256:9e42dc2e30693c05fd51e756eff88e02f2b491b5f75dd3747d8cfcce3420e423",
+        "Out of scope": "sha256:016cd2f4de160b3cf3f78ea43947120a39fab3980805b1c6ee856232d66e84dd",
+        "Questions and assumptions": "sha256:d08d5fcf788e414c03c1612c21f889b995436b3534f339ff06f650c4a2ba69ee",
+        "Step detail": "sha256:2e4b536c08b0afac90d4452545909cd187b74794aa57e629298bc781adbf0661",
+        "User flow": "sha256:75c4341827d5e5503c523d2932b04013b946533ccd567523be2af7e87b9874d9"
+      }
+    },
+    "touches": []
+  },
+  "change_id": "canon-0-69-brief-reading",
+  "digest": "sha256:eebd2b25707a1be4aa86443c3b00eb6b44ebfd6769c7177e5d149b12cc78be31",
+  "kind": "review",
+  "pin": "2d7d76c920f12580fe45efa2e4d36c1e45f686c7",
+  "plan": {
+    "digest": "sha256:1e80d04ae9fda340a83b1e2abbaef8db95b4669a68d3c582e1e97610c180a015",
+    "round": 1,
+    "verdict": "approve"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-69-brief-reading/brief.md"
+  },
+  "review_id": "01MAW9P8WHSQBJW99H8E4D0FY6",
+  "reviewer": "plan-reviewer-069",
+  "schema": 3
+}

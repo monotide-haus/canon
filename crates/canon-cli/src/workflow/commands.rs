@@ -16,14 +16,15 @@ use std::path::Path;
 use canon_model::files::brief::TouchEntry;
 use canon_model::files::workflow::{EvidenceSpec, ScaleLevel, VerifyMode};
 use canon_model::{
-    ChangeId, RecordKind, SubjectStatus, WorkflowEvent, WorkflowEventId, WorkflowEventKind,
+    ChangeId, RecordKind, SessionOrigin, SubjectStatus, WorkflowEvent, WorkflowEventId,
+    WorkflowEventKind,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::artifact::ArtifactGateError;
 use super::define::{Definitions, LockState, Problem, Step, LOCK_FILE};
-use super::progress::{Settling, StepStatus, WorkflowProgress};
+use super::progress::{Settling, StepProgress, StepStatus, WorkflowProgress};
 use super::record::{Context, Tag, Workflows, TAGGED_KINDS};
 use super::roles::{RoleRule, SeparateGroup};
 use crate::advisory::Tolerance;
@@ -392,6 +393,9 @@ pub struct JudgementView {
     pub actor: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
+    /// How `session` was known; absent is unknown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_origin: Option<SessionOrigin>,
     pub at: String,
     pub event: String,
 }
@@ -423,6 +427,9 @@ pub struct RetirementView {
     pub actor: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
+    /// How `session` was known; absent is unknown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_origin: Option<SessionOrigin>,
     pub at: String,
     pub event: String,
     /// Set when an agent recorded the person's relayed answer.
@@ -458,8 +465,9 @@ pub struct WorkflowStatusReport {
 }
 
 impl crate::reports::Report for WorkflowStatusReport {
-    /// 1.1 (0.62): the optional `retired`. 1.2 (0.63.1): the optional `concurrent`.
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// 1.1 (0.62): the optional `retired`. 1.2 (0.63.1): the optional `concurrent`. 1.3 (0.69): how a session was
+    /// known (`session_origin` on an event's actor, `sessionOrigin` on the judgement and a retirement).
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// The tagged records of `change`: its findings and change reviews, the evidence of its tasks, and the evidence and
@@ -568,6 +576,7 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
                 .session_id
                 .as_ref()
                 .map(ToString::to_string),
+            session_origin: event.envelope.actor.session_origin,
             at: event.envelope.at.to_rfc3339(),
             event: event.event_id.to_string(),
             relay: event.relay.clone(),
@@ -610,6 +619,7 @@ pub fn status_of(ctx: &Context<'_>, change: &ChangeId) -> Result<WorkflowStatusR
             .session_id
             .as_ref()
             .map(ToString::to_string),
+        session_origin: j.envelope.actor.session_origin,
         at: j.envelope.at.to_rfc3339(),
         event: j.event_id.to_string(),
     });
@@ -663,7 +673,7 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
         println!("  {}", workflow.workflow);
         for step in &workflow.steps {
             println!(
-                "    {:<24} {}{}{}",
+                "    {:<24} {}{}{}{}",
                 step.step,
                 step.status.as_str(),
                 step.event
@@ -671,6 +681,7 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
                     .map(|e| format!("  ({e})"))
                     .or_else(|| step.decided_by.as_ref().map(|e| format!("  (by {e})")))
                     .unwrap_or_default(),
+                sessions_of(step, &report.events),
                 step.covered_by
                     .as_ref()
                     .map_or_default(|c| format!("  via {c}"))
@@ -703,6 +714,38 @@ pub fn run_status(repo: &Path, change: &ChangeId, json: bool) -> u8 {
         println!("  concurrent: {note}");
     }
     0
+}
+
+/// How the sessions of a done step's `done` and of its passing verifications were known, for its line; empty for any
+/// other step.
+fn sessions_of(step: &StepProgress, events: &[WorkflowEvent]) -> String {
+    if !matches!(
+        step.status,
+        StepStatus::Done | StepStatus::AwaitingVerification
+    ) {
+        return String::new();
+    }
+    let known = |id: &str| {
+        events
+            .iter()
+            .find(|event| event.event_id.to_string() == id)
+            .and_then(|event| event.envelope.actor.session_origin)
+            .map_or("unknown", SessionOrigin::as_str)
+    };
+    let Some(done) = step.event.as_deref() else {
+        return String::new();
+    };
+    let mut said = format!("  session {}", known(done));
+    if step.verified_roles.is_empty() {
+        if let Some(verify) = &step.verified_by {
+            said.push_str(&format!(", verified {}", known(verify)));
+        }
+    } else {
+        for (role, verify) in &step.verified_roles {
+            said.push_str(&format!(", {role} verified {}", known(verify)));
+        }
+    }
+    said
 }
 
 // ------------------------------------------------------------------------------------------------ the gate

@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T21:45:24.446634891Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-brief-reading",
+  "code_tree": "1bb865bb81205d0875de792c7f049907930d3cff",
+  "digest": "sha256:b131a3195d595f23f9b1e8a9a120df054849d6499338121bcd8e8bda9c3eed98",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-brief-reading/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWQE6467T6Y7DFN8QHSFTQ7",
+  "reviewed_sha": "8839e6ef5db3444992c971272f10aab645de7180",
+  "reviewer": "plan-reviewer-069",
+  "round": 3,
+  "schema": 3,
+  "seq": 19,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "112: This line does not newly delete or end a person's data or credential, because the two quoted sentences are test inputs for briefs check; no draft is deleted and no session ended.",
+  "worktree_dirty": false
+}

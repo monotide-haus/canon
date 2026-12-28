@@ -14,7 +14,7 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use canon_model::envelope::{Actor, Envelope, RecordKind};
 use canon_model::ids::{ChangeId, TaskId};
@@ -45,7 +45,7 @@ pub(crate) struct ChangeDirLayout {
     /// run-derived value).
     pub(crate) actor: &'static str,
 
-    /// Whether a brief with a `Source:` line ([`crate::contract::source_of`]) is a pointer to an
+    /// Whether a brief whose `Source:` line names a plan ([`plan_pointer`]) is a pointer to an
     /// external plan's change rather than a change of its own (canon,
     /// 0.17 D3): such a directory is not discovered at all.
     pub(crate) pointer_briefs: bool,
@@ -144,7 +144,7 @@ pub(crate) fn locate(
     task_id: &TaskId,
 ) -> Option<PlanTaskLocation> {
     let dir = change_dir(root, &task_id.change_id());
-    if layout.pointer_briefs && is_pointer_brief(layout, &dir) {
+    if layout.pointer_briefs && pointer_in(layout, repo_of(root), &dir).is_some() {
         return None;
     }
     let path = dir.join("tasks.md");
@@ -219,11 +219,86 @@ fn actor(layout: &ChangeDirLayout) -> Actor {
     Actor::new_unattributed(layout.actor)
 }
 
-/// Whether `dir`'s brief is a pointer to an external plan's change (0.17 D3), not a change of its own: it carries the
-/// `Source:` line of [`crate::contract::source_of`].
-fn is_pointer_brief(layout: &ChangeDirLayout, dir: &Path) -> bool {
-    fs::read_to_string(dir.join(layout.brief))
-        .is_ok_and(|text| crate::contract::source_of(&text).is_some())
+/// The repository whose changes folder `changes` is: `<repo>/.canon/changes`.
+pub(crate) fn repo_of(changes: &Path) -> &Path {
+    changes.ancestors().nth(2).unwrap_or(changes)
+}
+
+/// The plan `dir`'s brief points at, when it is a pointer to an external plan's change (0.17 D3), not a change of its own.
+pub(crate) fn pointer_in(layout: &ChangeDirLayout, repo: &Path, dir: &Path) -> Option<PlanPointer> {
+    let text = fs::read_to_string(dir.join(layout.brief)).ok()?;
+    plan_pointer(repo, &text)
+}
+
+/// What a pointer brief names (0.69, #451).
+pub(crate) struct PlanPointer {
+    /// The path its `Source:` line names, out of its backticks, angle brackets or link.
+    pub(crate) path: String,
+    /// Whether a file or folder of the repository is there.
+    pub(crate) exists: bool,
+}
+
+/// The plan the brief `text` of the repository at `repo` points at. Its `Source:` line ([`crate::contract::source_of`]) is a
+/// pointer when the whole of it, a closing period apart, is one path inside the repository (bare, in backticks or angle
+/// brackets, or as a markdown link) and either a file or folder is there, or it names a `.md` file: a plan that was moved or
+/// removed does not turn its pointer into a change of its own, which would take the change id from the plan. Any other line
+/// says where the change comes from, and the brief is read like every brief.
+fn plan_pointer(repo: &Path, text: &str) -> Option<PlanPointer> {
+    let line = crate::contract::source_of(text)?;
+    let named = unwrapped(line.strip_suffix('.').unwrap_or(&line));
+    let inside = |part| matches!(part, Component::Normal(_) | Component::CurDir);
+    let path = Path::new(named);
+    if named.contains("://")
+        || !path.components().all(inside)
+        || !path
+            .components()
+            .any(|part| matches!(part, Component::Normal(_)))
+    {
+        return None;
+    }
+    let exists = repo.join(path).exists();
+    let plan_doc = !named.contains(char::is_whitespace)
+        && path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("md"));
+    (exists || plan_doc).then(|| PlanPointer {
+        path: named.to_string(),
+        exists,
+    })
+}
+
+/// `line` out of the one pair of backticks or angle brackets around the whole of it, or the target of the one markdown link
+/// that is the whole of it.
+fn unwrapped(line: &str) -> &str {
+    let around = |open: char, close: char| line.strip_prefix(open)?.strip_suffix(close);
+    let link = || {
+        let (text, target) = around('[', ')')?.split_once("](")?;
+        (!text.contains(']') && !target.contains(')')).then_some(target)
+    };
+    around('`', '`')
+        .or_else(|| around('<', '>'))
+        .or_else(link)
+        .unwrap_or(line)
+}
+
+/// The change dirs under `root` whose brief is a pointer, with what each points at, in path order.
+pub(crate) fn pointer_dirs(layout: &ChangeDirLayout, root: &Path) -> Vec<(PathBuf, PlanPointer)> {
+    let repo = repo_of(root);
+    all_change_dirs(root)
+        .into_iter()
+        .filter_map(|dir| pointer_in(layout, repo, &dir).map(|pointer| (dir, pointer)))
+        .collect()
+}
+
+/// The immediate children of `root` and of its `archive/`, which is itself never a change dir, in path order.
+fn all_change_dirs(root: &Path) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = list_subdirs(root)
+        .into_iter()
+        .filter(|p| p.file_name() != Some(OsStr::new("archive")))
+        .collect();
+    dirs.extend(list_subdirs(&root.join("archive")));
+    dirs.sort_unstable();
+    dirs
 }
 
 /// Find every change directory this adapter should read from `root`:
@@ -235,15 +310,11 @@ fn is_pointer_brief(layout: &ChangeDirLayout, dir: &Path) -> bool {
 /// path order, `list_subdirs`'s own sort) so two passes over the same
 /// tree enumerate identically.
 fn discover_change_dirs(layout: &ChangeDirLayout, root: &Path) -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = list_subdirs(root)
-        .into_iter()
-        .filter(|p| p.file_name() != Some(OsStr::new("archive")))
-        .collect();
-    dirs.extend(list_subdirs(&root.join("archive")));
+    let mut dirs = all_change_dirs(root);
     if layout.pointer_briefs {
-        dirs.retain(|dir| !is_pointer_brief(layout, dir));
+        let repo = repo_of(root);
+        dirs.retain(|dir| pointer_in(layout, repo, dir).is_none());
     }
-    dirs.sort_unstable();
     dirs
 }
 

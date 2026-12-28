@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T17:45:02.951419111Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-session-origin",
+  "code_tree": "092d8b62e6380dbe6135b266de53da6fe4a89e16",
+  "digest": "sha256:48d6a1ccc6e08fc6e32fca6f23ced2c1ffca72b21d899b3fdcf724201d350ad1",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-session-origin/brief.md",
+  "kind": "finding",
+  "review_id": "01MAW9P6HKY8MHV6P8C78JBK0F",
+  "reviewed_sha": "2d7d76c920f12580fe45efa2e4d36c1e45f686c7",
+  "reviewer": "plan-reviewer-069",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: #379 and #454 ask that the reference say beside 'independent' that declared names still pass the check; the brief writes there only the case of a subagent sharing its parent's id. Say both.",
+  "worktree_dirty": false
+}

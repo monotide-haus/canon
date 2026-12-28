@@ -426,6 +426,10 @@ pub struct SubjectSummary {
     /// The scenarios this subject owns that only closed changes made: no check asks for them. Omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub set_aside_scenarios: Vec<SetAsideScenario>,
+    /// The adopted changes an agent recorded as replaced, or as replacing another (`changes link --replaced-by`). Omitted
+    /// when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaced_changes: Vec<ReplacedChange>,
     /// The JUnit totals of the evidence bound to the subject's scenarios (0.50): the tests and failures of each distinct JUnit report the
     /// latest evidence of a counted scenario binds, and the latest `at` among that evidence. Omitted when no JUnit report could be read.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -685,6 +689,20 @@ pub struct SetAsideChange {
     pub approver: String,
     /// When the decision was recorded (UTC, seconds).
     pub at: String,
+}
+
+/// One change of [`SubjectSummary::replaced_changes`].
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplacedChange {
+    pub change: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaced_by: Vec<crate::links::Replacement>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<crate::links::Replacement>,
+    /// For a replaced change that is neither closed nor shipped: the command that gives it up. A person decides.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drop_command: Option<String>,
 }
 
 /// One set-aside scenario of a subject ([`SubjectSummary::set_aside_scenarios`]).
@@ -1164,6 +1182,9 @@ fn resolve_with(
             s.subject_id.as_str().to_string(),
         )
     });
+    if next_of.is_none() {
+        attach_replacements(repo, &ctx, &mut summaries, &mut warnings);
+    }
 
     let unowned: Vec<&Scenario> = scenarios
         .iter()
@@ -1555,6 +1576,58 @@ fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warnin
         Warning::new("LEDGER_RECORDS_UNREADABLE", format!("{named} ledger record(s) could not be read and are not counted; `canon gate check` names them"))
     });
     old_layout.into_iter().chain(named)
+}
+
+/// Fills [`SubjectSummary::replaced_changes`]. Every links file is read once; no next step and no verdict turns on it.
+fn attach_replacements(
+    repo: &Path,
+    ctx: &GateContext,
+    summaries: &mut [(&Subject, SubjectSummary)],
+    warnings: &mut Vec<Warning>,
+) {
+    let all = match crate::links::replacements(repo) {
+        Ok(all) => all,
+        Err(e) => {
+            warnings.push(Warning::new(
+                "LEDGER_RECORDS_UNREADABLE",
+                e.message().to_string(),
+            ));
+            return;
+        }
+    };
+    if all.is_empty() {
+        return;
+    }
+    let open: BTreeSet<ChangeId> = all
+        .keys()
+        .filter(|change| !ctx.set_aside.closed.contains_key(*change))
+        .cloned()
+        .collect();
+    let shipped = crate::change_state::shipped_among(repo, ctx, &open);
+    for (subject, summary) in summaries {
+        summary.replaced_changes = canon_gate::spec_coverage::adopted_change_ids(ctx, subject)
+            .iter()
+            .filter_map(|change| {
+                let replaced_by = all.get(change).cloned().unwrap_or_default();
+                let replaces = crate::links::replaced_of(&all, change);
+                if replaced_by.is_empty() && replaces.is_empty() {
+                    return None;
+                }
+                let drop_command = (!replaced_by.is_empty()
+                    && open.contains(change)
+                    && !shipped.contains(change))
+                .then(|| {
+                    format!("canon changes drop {change} --reason \"<why>\" --ref \"<ref>\" --approver <name>")
+                });
+                Some(ReplacedChange {
+                    change: change.as_str().to_string(),
+                    replaced_by,
+                    replaces,
+                    drop_command,
+                })
+            })
+            .collect();
+    }
 }
 
 fn finish(
@@ -1988,6 +2061,8 @@ fn summarize(
                 at: closed.at.format("%Y-%m-%dT%H:%M:%SZ").to_string(),
             })
             .collect(),
+        // Filled for the full report alone ([`attach_replacements`]).
+        replaced_changes: Vec::new(),
         set_aside_scenarios: canon_gate::spec_coverage::all_scenarios(ctx)
             .into_iter()
             .filter(|s| s.subject_id.as_ref() == Some(&subject.subject_id))
@@ -3182,6 +3257,26 @@ pub fn render(report: &StatusReport) -> String {
                 );
                 if closed.state == "deferred" {
                     let _ = writeln!(out, "      bring it back with `canon changes reopen {} --reason \"<why>\" --approver <name>` (a human decides; the brief then needs a new approval)", closed.change);
+                }
+            }
+            for replaced in &s.replaced_changes {
+                let change = &replaced.change;
+                for one in &replaced.replaced_by {
+                    let _ = writeln!(
+                        out,
+                        "      `{change}` is replaced by `{}`, recorded by {}: {}",
+                        one.change, one.actor, one.reason
+                    );
+                }
+                for one in &replaced.replaces {
+                    let _ = writeln!(
+                        out,
+                        "      `{change}` replaces `{}`, recorded by {}: {}",
+                        one.change, one.actor, one.reason
+                    );
+                }
+                if let Some(command) = &replaced.drop_command {
+                    let _ = writeln!(out, "      no verdict moved; giving `{change}` up is a person's decision: `{command}`");
                 }
             }
             if !s.set_aside_scenarios.is_empty() {

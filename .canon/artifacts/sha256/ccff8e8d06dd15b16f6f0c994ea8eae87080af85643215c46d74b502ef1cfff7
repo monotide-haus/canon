@@ -1,0 +1,7 @@
+{
+ "run": "https://github.com/monotide-haus/canon/actions/runs/52208760666",
+ "job": "atip check --deep L2 (canon)",
+ "conclusion": "success",
+ "command": "tools/atip-check/node_modules/.bin/atip check --bin target/debug/canon --level L2 --jobs 4 --deep --fixture crates/canon-cli/tests/atip/canon.fixture.json",
+ "result": "ATIP 2.0 CLI L2 met: 68 MUST passed, 0 MUST failed, 0 MUST unprovided, 5 not applicable, 0 SHOULD advisories"
+}

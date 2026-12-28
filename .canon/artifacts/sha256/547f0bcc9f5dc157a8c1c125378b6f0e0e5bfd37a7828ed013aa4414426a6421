@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::atip_inputorder" tests="1" failures="0" errors="0"><testcase name="atip_inputorder_08_integers_are_compared_by_the_number_they_denote" classname="canon-cli::atip_inputorder" /></testsuite></testsuites>

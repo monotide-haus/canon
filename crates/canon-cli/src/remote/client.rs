@@ -364,6 +364,12 @@ pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswe
     .into_iter()
     .filter_map(|(name, value)| Some((name, atip::step::encode_component(value.as_deref()?))))
     .collect();
+    if let Some(session) = &who.session {
+        headers.push((
+            server::SESSION_ORIGIN_HEADER,
+            crate::authors::caller_origin(session).as_str().to_string(),
+        ));
+    }
     headers.push(("Accept", server::RUN_JSON.to_string()));
     headers.push((server::OUTPUT_HEADER, call.output.to_string()));
     if let Some(key) = http.idempotency_key {

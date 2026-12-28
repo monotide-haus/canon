@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::atip_catalog_contract" tests="1" failures="0" errors="0"><testcase name="atip_claim20_01_the_live_catalog_matches_the_approved_command_table" classname="canon-cli::atip_catalog_contract" /></testsuite><testsuite name="canon-cli::works_commands" tests="1" failures="0" errors="0"><testcase name="works_list_03_and_05_a_work_done_by_another_since_it_was_opened_is_named_and_picked" classname="canon-cli::works_commands" /></testsuite></testsuites>

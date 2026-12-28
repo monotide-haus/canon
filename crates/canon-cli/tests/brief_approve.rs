@@ -177,7 +177,7 @@ fn a_scope_changed_mid_build_is_reapproved_before_its_scenarios_exist() {
         "coverage gates shipping, not approval: {}",
         stderr(&out)
     );
-    assert!(!status_text(repo).contains("BRIEF_APPROVAL_STALE"));
+    assert!(!status_text(repo).contains("changed after its approval"));
 }
 
 #[test]
@@ -275,7 +275,7 @@ fn approving_binds_the_brief_and_any_later_edit_is_refused_until_reapproved() {
     let brief = std::fs::read_to_string(brief_path(repo)).unwrap();
     assert_eq!(brief.matches("Approved:").count(), 1, "{brief}");
     assert!(
-        !status_text(repo).contains("BRIEF_APPROVAL_STALE"),
+        !status_text(repo).contains("changed after its approval"),
         "{}",
         status_text(repo)
     );
@@ -513,7 +513,7 @@ fn status_brief(repo: &Path) -> Value {
 /// The approval covers the brief as it is: status has nothing stale and evidence is recorded.
 fn assert_stands(repo: &Path) {
     let status = status_text(repo);
-    assert!(!status.contains("BRIEF_APPROVAL_STALE"), "{status}");
+    assert!(!status.contains("changed after its approval"), "{status}");
     ok(repo, &ATTEST);
 }
 
@@ -556,7 +556,7 @@ fn assert_carried(repo: &Path, sections: &[&str]) {
     assert!(out.status.success(), "{}", stderr(&out));
     assert!(
         stderr(&out).contains(&format!(
-            "(BRIEF_APPROVAL_STALE): {named}; the approval holds"
+            "(BRIEF_APPROVAL_CARRIED): {named}; the approval holds"
         )),
         "{}",
         stderr(&out)
@@ -564,7 +564,7 @@ fn assert_carried(repo: &Path, sections: &[&str]) {
     assert_eq!(
         carried_notes(repo),
         [json!({
-            "code": "BRIEF_APPROVAL_STALE", "reason": named, "subject": "add-login"
+            "code": "BRIEF_APPROVAL_CARRIED", "reason": named, "subject": "add-login"
         })]
     );
     assert_status_carried(repo, sections);
@@ -575,7 +575,7 @@ fn assert_status_carried(repo: &Path, sections: &[&str]) {
     let status = status_text(repo);
     assert!(
         status.contains(&format!(
-            "(BRIEF_APPROVAL_STALE): {}; the approval holds",
+            "(BRIEF_APPROVAL_CARRIED): {}; the approval holds",
             sections.join(", ")
         )),
         "{status}"
@@ -852,8 +852,8 @@ fn brief_contract_11_restored_text_leaves_no_warning() {
     assert_stands(repo);
 }
 
-/// brief.contract.12: a brief with a `Source:` line points at an external plan, so its own `tasks.md` is no longer read
-/// and `--task` names no task before any brief is judged. Status, which needs no task, is asked.
+/// brief.contract.12: a `Source:` line added in a section is contract text, so the edit is said as a warning there. Status,
+/// which needs no task, is asked.
 #[test]
 fn brief_contract_12_a_source_line_added_in_a_section_is_contract_text() {
     let dir = approved_repo(&en_brief(""));
@@ -969,7 +969,7 @@ fn brief_contract_20_a_061_approval_of_an_uncommitted_text_holds_and_says_it_is_
     let recorded = run(repo, &ATTEST);
     assert!(recorded.status.success(), "{}", stderr(&recorded));
     assert!(
-        stderr(&recorded).contains("BRIEF_APPROVAL_STALE")
+        stderr(&recorded).contains("BRIEF_APPROVAL_CARRIED")
             && stderr(&recorded).contains("the reviewed text cannot be recovered"),
         "{}",
         stderr(&recorded)
@@ -1080,7 +1080,7 @@ fn brief_contract_21_a_shallow_clone_names_the_fetch_and_stands_after_it() {
     );
     git(&clone, &["fetch", "-q", "--unshallow"]);
     let status = status_text(&clone);
-    assert!(!status.contains("BRIEF_APPROVAL_STALE"), "{status}");
+    assert!(!status.contains("changed after its approval"), "{status}");
 }
 
 /// brief.contract.22

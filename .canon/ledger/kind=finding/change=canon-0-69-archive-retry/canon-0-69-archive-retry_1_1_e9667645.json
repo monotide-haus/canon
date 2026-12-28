@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T21:40:46.527194552Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-archive-retry",
+  "code_tree": "1bb865bb81205d0875de792c7f049907930d3cff",
+  "digest": "sha256:6d28cfd608e2b605da4700768d1caa8ca6ef071e2fcef3f75a02113ee4a03932",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-archive-retry/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWQ5TERFC3ZNCGB7P09BB2V",
+  "reviewed_sha": "371edbc3e5b9bc842f51cf73e3fd5f5edeb392f8",
+  "reviewer": "plan-reviewer-069",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: the design sentence quoted in Materials says DuckDB runs once a day; with F1 a failing run starts it again after 10 seconds and then up to hourly, without end for a failure that does not clear. Add to server.md #large-files that a failed run is no run of the day and is tried again.",
+  "worktree_dirty": false
+}

@@ -480,6 +480,25 @@ for it and the scenarios only closed changes made are not asked for.
 - `canon query --kind change_state --change <change>` reads the current state;
   `--history` adds the records before a reopen.
 
+### A change that another one replaced: `canon changes link --replaced-by`
+
+When a later change replaced the plan of an earlier one and no human has decided
+to close it, record the fact; this is an agent's call, not one of the human-only
+leaves:
+
+```text
+canon changes link <replaced> --replaced-by <change> --reason "<why>" --actor <your actor id>
+```
+
+`canon changes get` and `list` show `replacedBy` on the replaced change and
+`replaces` on the other, and `canon status --json` lists both in
+`data.subjects[].replacedChanges`. No verdict moves: the approval stands, `gate
+check` judges the replaced change as before, and it is closed only by the human's
+`changes drop` (`status` names the command while the change is open and has not
+shipped). `changes unlink <replaced> --replaced-by <change>` takes the record off.
+The replacing change must exist; the change itself (`CHANGE_CONFLICT`, reason
+`SELF_REPLACE`) and a circle (`CYCLE`) are refused.
+
 ### Starting a new change: `canon changes create`
 
 For a change that does not exist yet, one command writes it and records
@@ -545,6 +564,9 @@ points at the external document and, once the human answers, the
 `Approved:` line that `canon briefs approve` writes. Canon never edits the external document. Such a
 pointer `brief.md` is not a change of its own: the native reader skips
 it, so the external source keeps the change, its summary and its tasks.
+Only a `Source:` line that is one path of the repository points
+(`canon skills get canon-plan-import`); with any other line the brief is
+canon's own change.
 
 **Done when:** `canon subjects get <id>` lists the new change in its
 `change_ids`, and `canon briefs get <slug>` names the next step on its
@@ -623,8 +645,8 @@ warn, and a command that writes and judges it is refused
   section. `## Materials`, the title, the frontmatter, the `Approved:` line canon writes, the one `Source:` line above
   the first section, blank lines, wrapping and repeated spaces are outside it; a brief with fewer than two known
   sections is bound whole. **An approval holds until its change ends.** Edit the contract afterwards and every reader
-  says `BRIEF_APPROVAL_STALE` as a warning, naming the changed sections (`changedContract` in JSON), and goes on; an
-  evidence or subject record written meanwhile names them in `approval_carried`. Two edits are refused with that code
+  warns `BRIEF_APPROVAL_CARRIED`, naming the changed sections (`changedContract` in JSON), and goes on; an
+  evidence or subject record written meanwhile names them in `approval_carried`. Two edits are refused with `BRIEF_APPROVAL_STALE`
   until the text is restored or a human answers again and `approve` runs again: of the User flow, the Out of scope or the
   kind of a brief a person approved with their own answer (a relayed one included; a delegated approval over one that holds is refused, `PERSON_APPROVED`, 0.68,
   and one of a changed scope too, `SCOPE_UNTOUCHED`; a brief bound whole counts as its scope), and a risk marked in `touches` after a delegated approval whose
@@ -754,7 +776,7 @@ uses, so status and the gate cannot disagree about a gap:
   `Approved: <who> <when> — "<the human's words>" (code tree <id>) (brief sha256:<digest>)`,
   the digest of the brief's contract (the tree marker is outside it; a line without one is read as before). A brief
   whose contract is edited after that stays approved with an `advisory:` that names the sections
-  (`BRIEF_APPROVAL_STALE`). One whose scope a person approved reads `brief: not approved (<brief> changed after its
+  (`BRIEF_APPROVAL_CARRIED`). One whose scope a person approved reads `brief: not approved (<brief> changed after its
   approval (BRIEF_APPROVAL_STALE): <sections>)` and names the re-approval command. A line with no
   digest (written before 0.19) stays approved, with an `advisory:` to
   re-approve so it binds to the contract. Fixes and follow-ups
@@ -930,6 +952,8 @@ review }], "gaps" }`.
 that has them: the changes a human closed with `canon changes defer` or `canon changes drop` that the subject adopted (`change`, `state` `deferred` or
 `dropped`, `reason`, `refs`, `approver`, `at`), and the scenarios only closed
 changes made (`scenario`, `project`, `changes`). No check asks for either.
+`replacedChanges` names the adopted changes recorded as replaced or replacing
+(`change`, `replacedBy`, `replaces`, `dropCommand`), and is omitted when empty.
 
 Each `meta.next` entry's `x-canon.actor` is `agent` or `human` (a step only the
 human takes; its `reason` says what to get from them).

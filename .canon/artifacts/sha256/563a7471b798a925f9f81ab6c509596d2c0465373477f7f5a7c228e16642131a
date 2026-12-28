@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli" tests="1" failures="0" errors="0"><testcase name="run::entry::tests::atip_contract11_11_tool_wide_options_after_a_group_word_move_to_the_leaf_or_are_dropped" classname="canon-cli" /></testsuite><testsuite name="canon-cli::atip_envelope_contract" tests="1" failures="0" errors="0"><testcase name="atip_contract11_11_a_tool_wide_option_after_a_group_word_is_command_required_and_an_unknown_one_is_usage" classname="canon-cli::atip_envelope_contract" /></testsuite></testsuites>

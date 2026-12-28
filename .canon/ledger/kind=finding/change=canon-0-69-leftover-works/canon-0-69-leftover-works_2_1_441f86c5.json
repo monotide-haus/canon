@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T22:58:27.841762143Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-leftover-works",
+  "code_tree": "f0cdf5019b0a0e3a8c627668ddb4731027bc8ed8",
+  "digest": "sha256:f558b88b4f454cbd4c2ebcc85347e8de90b02d38c67fbf502c77743b670db575",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-leftover-works/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWVM30J0KDY3HJQJRWVR6D2",
+  "reviewed_sha": "a60dfd49249d78cd5246fd29f9b76e0bad542d43",
+  "reviewer": "plan-reviewer-069",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: an open work that owes only tests or text for an item reads as done once any build, fix or documentation work on it delivered code or text afterwards, so also when that work gave no tests or no text; the assumption names only the case of documentation and a code fix. #452 asks for 'every item it is about is built', so --already-done readers should check 'by' for the deliverable they owe.",
+  "worktree_dirty": false
+}

@@ -1,13 +1,16 @@
 //! `canon works get`: one work whole.
 
-use canon_model::work_event::{AnswerKind, LookVerdict, ReopenReason, WorkState};
+use canon_model::work_event::{
+    AnswerKind, LookVerdict, ReopenReason, SearchFound, SearchNote, WorkState,
+};
 use canon_model::WorkContent;
 use rusqlite::params;
 
 use super::db::{one_moment, DbError};
 use super::find::{self, Found};
+use super::leftover::Leftovers;
 use super::place::{reader, Place};
-use super::report::{Answered, Branch, WorkReport};
+use super::report::{AlreadyDone, Answered, Branch, WorkReport};
 use super::{claim, event, found, hold, merged, notices, view};
 use crate::cli::works::WorkGetArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
@@ -176,6 +179,8 @@ fn get(args: &WorkGetArgs) -> Result<(WorkReport, String), CliError> {
             })
             .collect(),
         search_not_given: event::assigned(found.work.unsearched()),
+        search: found.work.searches().cloned().collect(),
+        already_done: Leftovers::new(&place).of(&found, line.holder.as_ref())?,
         hold_ended,
         brief: brief.map(|(brief, _)| brief),
         draft: draft.map(|(draft, _)| draft),
@@ -205,6 +210,19 @@ fn get(args: &WorkGetArgs) -> Result<(WorkReport, String), CliError> {
     let here = place.here.clone();
     place.answered()?;
     Ok((report, here))
+}
+
+/// One note of a search record in words.
+fn looked(note: &SearchNote) -> String {
+    let row = note.row.as_str();
+    match &note.found {
+        SearchFound::Closest { closest } => format!("{row}: {closest}"),
+        SearchFound::Nothing { places, words } => format!(
+            "{row}: nothing in {} by {}",
+            places.join(", "),
+            words.join(", ")
+        ),
+    }
 }
 
 /// Says the work `report`.
@@ -240,6 +258,22 @@ pub(crate) fn say(report: &WorkReport, here: &str) {
     );
     part("delivers", report.deliverables.join(", "));
     part("no search given for", report.search_not_given.join(", "));
+    part(
+        "looked for",
+        report
+            .search
+            .iter()
+            .map(looked)
+            .collect::<Vec<_>>()
+            .join("; "),
+    );
+    match &report.already_done {
+        Some(AlreadyDone::Yes { by }) => part("already done by", by.join(", ")),
+        Some(AlreadyDone::Unknown { items }) => {
+            part("whether it is done cannot be said of", items.join(", "));
+        }
+        None => {}
+    }
     part("directives", report.directives.join(", "));
     part("for", report.given.receiver.clone().unwrap_or_default());
     part("former ids", report.former_ids.join(", "));

@@ -28,7 +28,9 @@
 //! lists only external plans canon reads. Being first, it owns a change
 //! id an external source also carries (design D8 below). `canon.yaml`
 //! cannot name it, and the `--dialect`/`--source` one-shot reads only
-//! the source it names.
+//! the source it names. A brief there whose `Source:` line points at an
+//! external plan is no change of its own; every pass of the source names
+//! it (`leftToExternalPlans`, 0.69).
 //!
 //! # One-shot override (design D2, task 3.3)
 //! `--dialect <id> --source <path>` bypasses `canon.yaml` entirely for
@@ -112,9 +114,10 @@
 //! (`canon-plan-import-<dialect>`, set by the adapter, never here).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use canon_ingest::plan_adapter::{MalformedEntry, PlanParseOutcome, PlanSourceConfig};
+use canon_ingest::plan_adapters::canon::{left_to_external_plans, LeftBrief};
 use canon_ingest::plan_registry;
 use canon_model::envelope::{CanonRecord, RecordKind};
 use canon_model::ids::{ChangeId, SubjectId};
@@ -229,6 +232,46 @@ impl PlanSource {
         }
         plan_registry::find(&self.dialect)
     }
+
+    /// The folder to read this source from: its own, or, where a commit is named (a server has none of the product's
+    /// files), a copy of that commit's. `None` when that commit has no such folder: what lies on the disk is not its plan.
+    /// A folder among the records or outside the repository is in no commit of the product, and is read from the disk.
+    pub(crate) fn read_root(&self, repo: &Path) -> Option<ReadRoot> {
+        let of_the_product = self
+            .root
+            .strip_prefix(repo)
+            .ok()
+            .map(|root| {
+                let named = root.components().filter(|part| *part != Component::CurDir);
+                named.collect::<PathBuf>()
+            })
+            .filter(|root| {
+                !root.starts_with(canon_model::paths::CANON_DIR)
+                    && !root.components().any(|part| part == Component::ParentDir)
+            });
+        match (canon_store::code_commit::named(), of_the_product) {
+            (Some(_), Some(root)) => {
+                crate::git_rev::committed_dir(repo, &root).map(ReadRoot::Committed)
+            }
+            _ => Some(ReadRoot::Disk(self.root.clone())),
+        }
+    }
+}
+
+/// Where a plan source is read ([`PlanSource::read_root`]); a commit's copy is removed when this is dropped.
+#[derive(Debug)]
+pub(crate) enum ReadRoot {
+    Disk(PathBuf),
+    Committed(crate::git_rev::ExportedDir),
+}
+
+impl ReadRoot {
+    pub(crate) fn path(&self) -> &Path {
+        match self {
+            Self::Disk(root) => root,
+            Self::Committed(copy) => copy.path(),
+        }
+    }
 }
 
 /// One configured source's contribution to a pass (human + `--json`
@@ -310,14 +353,18 @@ pub struct PlansOutcome {
     /// (`PlansError::SourcesInvalid`), so it is a refusal's cause and never part of a report.
     #[serde(skip)]
     pub non_clean_sources: Vec<NonCleanSource>,
+    /// The briefs of `.canon/changes` this pass did not read as changes (0.69): the `Source:` line of each points at an external
+    /// plan. Named on every pass, one that skipped the unchanged source too; absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_to_external_plans: Vec<LeftBrief>,
     /// Where the progress records go (0.30): the progress store's location; absent on a `--dry-run` or with no progress store.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub progress_store: Option<String>,
 }
 
 impl Report for PlansOutcome {
-    /// 2.0 (0.51): the store member is `progressStore`.
-    const SCHEMA_VERSION: &'static str = "2.0";
+    /// 2.0 (0.51): the store member is `progressStore`. 2.1 (0.69): `leftToExternalPlans`.
+    const SCHEMA_VERSION: &'static str = "2.1";
 }
 
 /// One `scan(digest) -> gate -> parse -> collision-filter -> persist`
@@ -398,6 +445,16 @@ fn run_pass_for(
     let mut seen_change_ids: BTreeSet<ChangeId> = BTreeSet::new();
     let mut pending_cursors: Vec<SourceCursor> = Vec::new();
     let mut adoptions = Adoptions::default();
+
+    // The pass that only judges the sources reports nothing.
+    if !judge_only {
+        if let Some(native) = sources
+            .iter()
+            .find(|src| src.dialect == canon_ingest::NATIVE_DIALECT)
+        {
+            outcome.left_to_external_plans = left_to_external_plans(&native.root);
+        }
+    }
 
     for src in &sources {
         // Validated at `resolve_sources`/`load_plan_sources_from_config`
@@ -966,19 +1023,12 @@ pub(crate) fn declared_ids(
         let Some(entry) = source.entry() else {
             continue;
         };
-        // An external plan is a file of the product: on a server it is the named commit's.
-        let committed = source
-            .root
-            .strip_prefix(repo)
-            .ok()
-            .and_then(|root| crate::git_rev::committed_dir(repo, root));
-        let root = committed
-            .as_ref()
-            .map_or_else(|| source.root.clone(), |dir| dir.path().to_path_buf());
-        let Some(handle) = entry
-            .adapter
-            .resolve_source(&PlanSourceConfig { root: Some(root) })
-        else {
+        let Some(root) = source.read_root(repo) else {
+            continue;
+        };
+        let Some(handle) = entry.adapter.resolve_source(&PlanSourceConfig {
+            root: Some(root.path().to_path_buf()),
+        }) else {
             continue;
         };
         let PlanParseOutcome {
@@ -1207,6 +1257,18 @@ pub fn format_human(outcome: &PlansOutcome) -> String {
         if !src.cursor_advanced {
             out.push_str("  cursor NOT advanced (pass not fully durable)\n");
         }
+    }
+    for left in &outcome.left_to_external_plans {
+        out.push_str(&format!(
+            "left to an external plan: {} points at {}{}\n",
+            left.brief,
+            left.plan,
+            if left.plan_exists {
+                ""
+            } else {
+                ", where nothing is: correct its `Source:` line"
+            }
+        ));
     }
     out.push_str(&format!(
         "total: {} change(s) persisted, {} task(s) persisted, {} duplicate-change-id skipped\n",

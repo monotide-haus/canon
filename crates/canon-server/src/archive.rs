@@ -43,6 +43,10 @@ pub(crate) const FOLDER: &str = "archive";
 /// The most bytes of one part, unless one record is larger.
 pub(crate) const PART: usize = 32 << 20;
 const DAY: Duration = Duration::from_hours(24);
+/// How long [`daily`] waits after a run that failed; twice as long after each that follows, up to [`LONGEST_PAUSE`]. The network of
+/// a new pod was seen to take 6 to 7 seconds.
+pub const FIRST_PAUSE: Duration = Duration::from_secs(10);
+const LONGEST_PAUSE: Duration = Duration::from_hours(1);
 /// How long a query waits for the originals. It is a part of its wait in the line ([`crate::line::Line::enter`]), so that both
 /// and the run of canon end before a client gives the call up.
 const FETCH: Duration = Duration::from_secs(45);
@@ -488,9 +492,18 @@ pub fn refill(
     }))
 }
 
-/// [`send`] for every repository, one line of the log for each that had something to send or failed.
-fn round(store: &Store, lake: &dyn OldEvidence, keep_days: u32) {
-    for repository in store.repositories().unwrap_or_default() {
+/// [`send`] for every repository, one line of the log for each that had something to send or failed. Whether none failed.
+fn round(store: &Store, lake: &dyn OldEvidence, keep_days: u32) -> bool {
+    let mut whole = true;
+    let repositories = store.repositories().unwrap_or_else(|failure| {
+        whole = false;
+        eprintln!(
+            "{}",
+            json!({"event": "archive", "error": failure.to_string()})
+        );
+        Vec::new()
+    });
+    for repository in repositories {
         let line = match send(store, lake, &repository, keep_days, Utc::now()) {
             Ok(report) if report["files"] == 0 && report["unsound"].is_null() => continue,
             Ok(mut report) => {
@@ -498,24 +511,34 @@ fn round(store: &Store, lake: &dyn OldEvidence, keep_days: u32) {
                 report
             }
             Err(failure) => {
+                whole = false;
                 json!({"event": "archive", "repository": repository.to_string(), "error": failure.to_string()})
             }
         };
         eprintln!("{line}");
     }
+    whole
 }
 
 /// Send old evidence once a day, for a thread of the serving process. A server that is started again does not begin a new day.
+/// A run that failed is no run of the day: it is tried again after `pause` ([`FIRST_PAUSE`]), then after twice that, and so on.
 /// It does not return.
-pub fn daily(store: &Store, lake: &dyn OldEvidence, keep_days: u32) {
+pub fn daily(store: &Store, lake: &dyn OldEvidence, keep_days: u32, pause: Duration) {
     let last = store.data().join(FOLDER).join("last-run");
+    let mut next_pause = pause;
     loop {
         let ran = last.metadata().and_then(|meta| meta.modified()).ok();
         let age = ran.and_then(|at| SystemTime::now().duration_since(at).ok());
         if let Some(left) = age.and_then(|age| DAY.checked_sub(age)) {
             std::thread::sleep(left);
+            next_pause = pause;
         }
-        round(store, lake, keep_days);
+        if !round(store, lake, keep_days) {
+            std::thread::sleep(next_pause);
+            next_pause = (next_pause * 2).min(LONGEST_PAUSE);
+            continue;
+        }
+        next_pause = pause;
         let noted =
             fs::create_dir_all(store.data().join(FOLDER)).and_then(|()| fs::write(&last, ""));
         if noted.is_err() {

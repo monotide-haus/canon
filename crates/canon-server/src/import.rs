@@ -918,6 +918,7 @@ pub(crate) fn index_scenarios(
             acting: Acting::Agent {
                 actor: Some(SERVER),
                 session: None,
+                session_origin: None,
                 role: Some("orchestrator"),
             },
             key: None,

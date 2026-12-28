@@ -765,13 +765,13 @@ fn execute(
                     |role| Actor::new(&r.actor, role),
                 );
                 match resolved_session {
-                    Some(sess) => base.with_session(sess),
+                    Some(session) => session.attribute(base),
                     None => base,
                 }
             } else {
                 let base = Actor::new_unattributed(call.approver);
                 match resolved_session {
-                    Some(sess) => base.with_session(sess),
+                    Some(session) => session.attribute(base),
                     None => base,
                 }
             };

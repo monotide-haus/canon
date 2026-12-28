@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::atip_envelope_contract" tests="1" failures="0" errors="0"><testcase name="atip_contract11_16_a_group_given_an_option_and_no_command_is_asked_for_the_command" classname="canon-cli::atip_envelope_contract" /></testsuite></testsuites>

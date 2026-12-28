@@ -66,7 +66,7 @@ const SOFTENED: [&str; 13] = [
 ];
 
 /// Names a code said as a warning, for the audit that reads the warning sites out of the sources.
-const fn warning(code: &'static str) -> &'static str {
+pub(crate) const fn warning(code: &'static str) -> &'static str {
     code
 }
 

@@ -552,12 +552,12 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
             &target_scenarios,
             &indexed,
         );
-        if blocked_sessions.contains(reviewer_session.as_str()) {
+        if blocked_sessions.contains(reviewer_session.id.as_str()) {
             return crate::cli_error::refused(
                 "REVIEW_DENIED",
                 format!(
                     "session `{}` attested evidence or authored the brief for this review target; a signed review must come from an independent session",
-                    reviewer_session.as_str()
+                    reviewer_session.id.as_str()
                 ),
             )
             .reason("SELF_REVIEW")
@@ -570,8 +570,8 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         }
     }
     let mut actor = Actor::new(&args.actor_id, args.role.clone());
-    if let Some(session_id) = &resolved_session {
-        actor = actor.with_session(session_id.clone());
+    if let Some(session) = resolved_session {
+        actor = session.attribute(actor);
     }
     let at = Utc::now();
     let authority = crate::authority::for_policy(&repo);
@@ -775,16 +775,23 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
     // store lacks. All or nothing (0.18 D1): a failed write removes what
     // this call wrote and stored.
     let only_reviews: Vec<Review> = reviews.iter().map(|(review, _)| review.clone()).collect();
+    // The index refresh this writer owes happens with the first review, and none is owed where the records could be picked:
+    // that needs an index that lags no `.feature` file.
+    let mut owed = scope.is_none();
     let (stored, written) = match write_reviews(
         &repo,
-        &cmd,
         &gate_context.ctx.ledger_root,
         crate::evidence_attach::Attached {
             files: &files,
             attachments,
         },
         &only_reviews,
-        &mut |tier, review| tier.write(review),
+        &mut |tier, review| {
+            if std::mem::take(&mut owed) {
+                crate::inventory::refresh_stale_index(&repo, &cmd);
+            }
+            tier.write(review)
+        },
     ) {
         Ok(landed) => landed,
         Err(error) => {
@@ -977,25 +984,6 @@ impl crate::reports::Report for ReviewBriefReport {
     const SCHEMA_VERSION: &'static str = "1.2";
 }
 
-/// The text form of `asked`: what the reviewer signs beside the brief.
-fn say_asked(json: bool, asked: &[crate::brief_words::AskedLine]) {
-    for line in asked {
-        let answer = match &line.reason {
-            Some(reason) => format!("waived: {reason}"),
-            None if line.answered_by == "touches" => "declared in `touches`".to_string(),
-            None => "no answer".to_string(),
-        };
-        crate::say!(
-            json,
-            "  asked {} line {} ({}): {} — {answer}",
-            line.section,
-            line.line,
-            line.kind.as_str(),
-            line.text
-        );
-    }
-}
-
 /// The digest `--digest` names for `change`: `<change>=sha256:<digest>`, the change the operand's. Whether the digest is the brief's now is the next check's
 /// (`RELAY_DIGEST_STALE`), as for a relayed approval.
 pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, CliError> {
@@ -1067,10 +1055,11 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Err(error) => return error.emit(COMMAND, args.json),
     };
     let repo = resolve_repo_root(repo);
-    let digest = match given.map_or_else(|| noted_digest(&repo, &args.change, Some(&session)), Ok) {
-        Ok(digest) => digest,
-        Err(error) => return error.emit(COMMAND, args.json),
-    };
+    let digest =
+        match given.map_or_else(|| noted_digest(&repo, &args.change, Some(&session.id)), Ok) {
+            Ok(digest) => digest,
+            Err(error) => return error.emit(COMMAND, args.json),
+        };
     // The review round cap (0.61): read before any state, and refused when it cannot be read. An escalation the cap does
     // not call for is refused here, from the policy and the arguments alone, so a repeat never hides it.
     let cap = match crate::round_cap::read_cap(&repo).and_then(|cap| {
@@ -1170,7 +1159,11 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         Err(error) => return error.emit(COMMAND, args.json),
     };
     let reviewer_role = RoleId::parse("reviewer").expect("`reviewer` is a role id");
-    let actor = crate::role::attributed(&args.actor_id, Some(&reviewer_role), Some(&session));
+    let actor = session.attribute(crate::role::attributed(
+        &args.actor_id,
+        Some(&reviewer_role),
+        None,
+    ));
     let plan_authority = crate::authority::for_policy(&repo);
     let ask = crate::round_cap::Ask {
         change: &checked.change,
@@ -1292,7 +1285,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             checked.change.as_str(),
             existing.describe()
         );
-        say_asked(args.json, &asked);
+        crate::brief_words::say_asked(args.json, &asked);
         let entry = ReviewEntry {
             location: existing.committed,
             deduped: None,
@@ -1369,7 +1362,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         review_id.as_deref().unwrap_or_default(),
         crate::brief_approve::titled(title.as_deref())
     );
-    say_asked(args.json, &asked);
+    crate::brief_words::say_asked(args.json, &asked);
     let entry = ReviewEntry {
         location: Some(receipt.location),
         deduped: Some(receipt.deduped),
@@ -1420,7 +1413,6 @@ fn chore_brief_text(repo: &Path, change: &ChangeId) -> Result<String, String> {
 /// review's `(location, deduped)`.
 fn write_reviews(
     repo: &Path,
-    command: &str,
     ledger_root: &Path,
     attached: crate::evidence_attach::Attached<'_>,
     reviews: &[Review],
@@ -1446,8 +1438,6 @@ fn write_reviews(
     crate::evidence_attach::require_store(repo, attached).map_err(refused)?;
     ensure_review_dir(ledger_root)?;
     let held = crate::evidence_attach::store_files_held(repo, attached).map_err(refused)?;
-    // Every refusal is behind us (an unwritable directory and a blob that cannot be stored are two): the index refresh this writer owes happens with the first review.
-    crate::inventory::refresh_stale_index(repo, command);
     let committed = GitTier::new(ledger_root);
     let mut written: Vec<(String, bool)> = Vec::new();
     for review in reviews {
@@ -1914,7 +1904,6 @@ mod tests {
         };
         let error = write_reviews(
             dir.path(),
-            "canon reviews scenario",
             &ledger_root,
             crate::evidence_attach::Attached {
                 files: &files,
@@ -1938,7 +1927,6 @@ mod tests {
         let disk_full = || canon_store::tier::StoreError::Io(std::io::Error::other("disk full"));
         let single = write_reviews(
             dir.path(),
-            "canon reviews scenario",
             &ledger_root,
             crate::evidence_attach::Attached {
                 files: &files,
@@ -1958,7 +1946,6 @@ mod tests {
         std::fs::set_permissions(&review_dir, readonly).unwrap();
         let refused = write_reviews(
             dir.path(),
-            "canon reviews scenario",
             &ledger_root,
             crate::evidence_attach::Attached {
                 files: &files,
@@ -1974,7 +1961,6 @@ mod tests {
 
         let (stored, written) = write_reviews(
             dir.path(),
-            "canon reviews scenario",
             &ledger_root,
             crate::evidence_attach::Attached {
                 files: &files,

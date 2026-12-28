@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T17:45:06.050646396Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-brief-reading",
+  "code_tree": "092d8b62e6380dbe6135b266de53da6fe4a89e16",
+  "digest": "sha256:3b4a6b999cf1121bc85ed3da6245b75352cf58b06c50a53a4bbbaf0c2d28f07f",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-brief-reading/brief.md",
+  "kind": "finding",
+  "review_id": "01MAW9P8WHSQBJW99H8E4D0FY6",
+  "reviewed_sha": "2d7d76c920f12580fe45efa2e4d36c1e45f686c7",
+  "reviewer": "plan-reviewer-069",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: the check asks about more briefs (112 to 125 of 208) and by the brief's own count most new asks are remove/removes/removing used of something else; consider asking only where the object is data, or leaving these three out, since every such line costs an answer.",
+  "worktree_dirty": false
+}

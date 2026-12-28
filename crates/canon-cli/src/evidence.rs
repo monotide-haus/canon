@@ -1700,8 +1700,8 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     };
     let at = Utc::now();
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
-    if let Some(session_id) = resolved_session {
-        actor = actor.with_session(session_id);
+    if let Some(session) = resolved_session {
+        actor = session.attribute(actor);
     }
     if let (Some(project), Some(scenario), None) = (&args.project_id, &args.scenario_id, &audit) {
         crate::brief_findings::attach(&mut gate_context);
@@ -2098,14 +2098,17 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     }
 
     // Every refusal is behind us: the refresh this writer owes (`effectNote`) happens now, with the record it belongs to.
-    crate::inventory::refresh_stale_index(
-        &repo,
-        if args.kind == AUDIT_KIND {
-            "canon evidence audit"
-        } else {
-            "canon evidence add"
-        },
-    );
+    // None is owed where the records could be picked: that needs an index that lags no `.feature` file.
+    if picked.is_none() {
+        crate::inventory::refresh_stale_index(
+            &repo,
+            if args.kind == AUDIT_KIND {
+                "canon evidence audit"
+            } else {
+                "canon evidence add"
+            },
+        );
+    }
     let (location, settled) = if let Some((op_id, pres_event)) = pending_sig_event {
         // F6 Steps 0–3: stage the `preservation_event` and write `.canon/migrate/ops/<op_id>.json`
         // with real `before_sha256` -> `after_sha256` BEFORE writing the evidence file on disk.
@@ -3187,8 +3190,8 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         Err(error) => return error.emit(operation, args.json),
     };
     let mut actor = Actor::new(args.actor_id.as_str(), args.role.clone());
-    if let Some(session_id) = resolved_session {
-        actor = actor.with_session(session_id);
+    if let Some(session) = resolved_session {
+        actor = session.attribute(actor);
     }
     // A scenario whose recorder looked at a fix that waits for its evidence is skipped like one a brief stops (0.68).
     crate::brief_findings::attach(&mut gate_context);
@@ -3402,7 +3405,14 @@ fn run_add_all(repo: &Path, args: &EvidenceArgs, promote: bool, attachments: Att
         },
         bodies,
         promote,
-        &mut |tier, records| tier.write_batch(records),
+        &mut |tier, records| {
+            // Every refusal is behind us: the index refresh this writer owes happens with the first record, and none is owed
+            // where the records could be picked.
+            if picked.is_none() {
+                crate::inventory::refresh_stale_index(repo, "canon evidence add");
+            }
+            tier.write_batch(records)
+        },
     ) {
         Ok(landed) => landed,
         Err((error, None)) => return error.emit(operation, args.json),
@@ -3675,8 +3685,6 @@ fn land_batch_inner(
             ),
         )
     })?;
-    // Every refusal is behind us (a blob that cannot be stored is one): the index refresh this writer owes happens with the first record.
-    crate::inventory::refresh_stale_index(repo, "canon evidence add");
     let staging = GitTier::new(&staging_root);
     let count = bodies.len();
     let writes: Vec<RawWrite> = bodies

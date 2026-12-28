@@ -312,9 +312,22 @@ canon workflows retire add-login add-cart --workflow delivery@1.3.0 --successor 
   workflows verify` verifies the named workflow's own `done`.
 - A step with `verify` is done only once a passing `verify` follows its latest `done`. `independent: true` (the
   default when `verify` is set) refuses a verification from the session or actor of that `done`; `independent: false`
-  lets the doer verify. canon compares the actor and session the caller gives and authenticates neither. Where a harness
-  sets its session variable, a different `--session` is refused. This stops a mistake, not intent: the same process can
-  set or unset the variable.
+  lets the doer verify. canon compares the actor and session the caller gives and authenticates neither: names the caller
+  only declares still pass the check, so with no harness variable set, the shell that recorded `done` verifies it under a
+  new actor and session. Where a harness sets its session variable, a different `--session` is refused. This stops a
+  mistake, not intent: the same process can set or unset the variable.
+- A record says how canon knew its session (0.69), as `session_origin` of its `actor`: `harness` when a harness's
+  variable named it (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, also a `--session` equal to
+  it), `declared` when only `--session` or `CANON_SESSION` did. A record without it is unknown, and so is one written
+  before 0.69. `canon workflows status` shows it on each done step and its verifications, and `canon changes get` on the
+  reviews and evidence of a change. It says where the id was read, not that it is true. No definition and no gate check
+  asks for `harness`.
+- What canon can tell of a subagent depends on its harness. Where the harness gives each subagent a session id of its
+  own (omp sets each its own `PI_SESSION_ID`), a subagent's `verify` passes `independent: true`, and the record does not
+  say whose subagent it was. Where subagents share the id of the parent, canon cannot tell a subagent's check from the
+  author's: it refuses the `verify` when a variable it reads names that id, and otherwise records what the caller says.
+  canon does not read Claude Code's `CLAUDE_CODE_SESSION_ID`, so a session of Claude Code given with `--session` is
+  `declared`.
 - The events that hold a role are the `done` that settles a step now (awaiting verification included) and that `done`'s
   current passes: the latest, or each role's latest under `verify.mode: all`. An event that was replaced or reopened
   holds none, and what a write replaces or reopens is left out when that write is judged. A write that breaks no rule

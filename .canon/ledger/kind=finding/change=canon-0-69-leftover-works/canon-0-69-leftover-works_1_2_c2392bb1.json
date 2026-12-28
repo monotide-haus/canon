@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T17:45:04.330858354Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-leftover-works",
+  "code_tree": "092d8b62e6380dbe6135b266de53da6fe4a89e16",
+  "digest": "sha256:09d889ca5a985e371d97d51695b232adf6b7154fda397921c7f486f99e307b9d",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-leftover-works/brief.md",
+  "kind": "finding",
+  "review_id": "01MAW9P7N9JEEZBNZ1V70T8F41",
+  "reviewed_sha": "2d7d76c920f12580fe45efa2e4d36c1e45f686c7",
+  "reviewer": "plan-reviewer-069",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "P2: F3 changes the plan-graph.md #opening sentence that the unsearched rows are those 'that have no search record in the opening' and that nothing new is recorded; Materials does not show that sentence.",
+  "worktree_dirty": false
+}

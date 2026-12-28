@@ -451,6 +451,11 @@
       "keyedBatches": [[{"id": "fixture-held", "note": "The first one", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-works-settle"}]],
       "ok": [{"operation": "works.settle", "arguments": {"id": "fixture-held", "note": "The first one", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
+    "works.searched": {
+      "batchFailsAt": [{"input":[{"id":"fixture-held","closest":["code=fixture-doc.md"],"actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-held","closest":["code=fixture-doc.md"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "keyedBatches": [[{"id": "fixture-held", "closest": ["code=fixture-doc.md"], "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-works-searched"}]],
+      "ok": [{"operation": "works.searched", "arguments": {"id": "fixture-held", "closest": ["code=fixture-doc.md"], "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
     "works.look": {
       "batchFailsAt": [{"input":[{"id":"fixture-separate","verdict":"separate","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-separate","verdict":"separate","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "keyedBatches": [[{"id": "fixture-separate", "verdict": "separate", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-works-look"}]],

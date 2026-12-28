@@ -7,13 +7,16 @@
 //!
 //! The change-dir grammar is the engine's ([`super::change_dir`]): the
 //! brief is `brief.md`, the source root is always the changes dir
-//! itself, and a `brief.md` with a `Source: <path>` line in a paragraph
-//! of its own ([`crate::contract::source_of`])
+//! itself, and a `brief.md` whose `Source:` line, in a paragraph of its
+//! own ([`crate::contract::source_of`]), is one path of the repository
 //! is not a change. That file is the canon brief of a change imported
 //! from an external plan (0.17 D3): it points at the external document
 //! and holds the approval, while the change itself, its summary and its
 //! tasks come from that external source. Such a directory is invisible
-//! here, so the external source keeps owning the change id.
+//! here, so the external source keeps owning the change id;
+//! [`left_to_external_plans`] names it. A `Source:` line that says
+//! anything else is a note on where the change comes from (0.69, #451):
+//! that brief is read like every brief.
 //!
 //! Every record this dialect emits carries the actor
 //! `canon-plan-import-canon`: a `Change` with that actor was written by
@@ -22,6 +25,7 @@
 use std::path::{Path, PathBuf};
 
 use canon_model::ids::{ChangeId, TaskId};
+use serde::Serialize;
 
 use super::change_dir::{self, ChangeDirLayout};
 use crate::plan_adapter::{
@@ -40,6 +44,60 @@ const CANON_LAYOUT: ChangeDirLayout = ChangeDirLayout {
 
 #[derive(Debug)]
 pub struct CanonPlanAdapter;
+
+/// A brief of `.canon/changes` that is left to an external plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftBrief {
+    /// The change the brief is of: the name of its directory.
+    pub change: String,
+    /// The brief, relative to the repository.
+    pub brief: String,
+    /// The path its `Source:` line names.
+    pub plan: String,
+    /// `false` when nothing is at `plan`: the plan was moved or removed, or the path is wrong.
+    pub plan_exists: bool,
+}
+
+/// Every brief under `changes`, the repository's `.canon/changes`, that is left to an external plan, archived ones too, in
+/// path order.
+pub fn left_to_external_plans(changes: &Path) -> Vec<LeftBrief> {
+    change_dir::pointer_dirs(&CANON_LAYOUT, changes)
+        .into_iter()
+        .map(|(dir, pointer)| left_brief_of(changes, &dir, pointer))
+        .collect()
+}
+
+/// The brief of `change_id` under `changes` when it is left to an external plan.
+pub fn left_brief(changes: &Path, change_id: &ChangeId) -> Option<LeftBrief> {
+    let repo = change_dir::repo_of(changes);
+    [changes.to_path_buf(), changes.join("archive")]
+        .iter()
+        .map(|parent| change_dir::change_dir(parent, change_id))
+        .find_map(|dir| {
+            change_dir::pointer_in(&CANON_LAYOUT, repo, &dir)
+                .map(|pointer| left_brief_of(changes, &dir, pointer))
+        })
+}
+
+fn left_brief_of(changes: &Path, dir: &Path, pointer: change_dir::PlanPointer) -> LeftBrief {
+    let brief = dir.join(CANON_LAYOUT.brief);
+    let repo = change_dir::repo_of(changes);
+    LeftBrief {
+        change: dir
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
+        brief: brief
+            .strip_prefix(repo)
+            .unwrap_or(&brief)
+            .to_string_lossy()
+            .into_owned(),
+        plan: pointer.path,
+        plan_exists: pointer.exists,
+    }
+}
 
 impl PlanAdapter for CanonPlanAdapter {
     fn dialect_id(&self) -> &'static str {
@@ -186,7 +244,7 @@ mod tests {
         write(
             tmp.path(),
             "sectioned/brief.md",
-            "## Why\n\nSource: a later request\n",
+            "## Why\n\nSource: docs/plans/later.md\n",
         );
         write(
             tmp.path(),
@@ -200,6 +258,67 @@ mod tests {
             .map(|c| c.change_id.as_str())
             .collect();
         assert_eq!(ids, vec!["wrapped"]);
+    }
+
+    /// ingest.plans.15 and .16: only a line that is one path of the repository is a pointer.
+    #[test]
+    fn only_a_source_line_that_is_a_path_of_the_repository_makes_a_pointer() {
+        let repo = tempfile::tempdir().unwrap();
+        let changes = repo.path().join(".canon/changes");
+        write(repo.path(), "docs/plans/here.md", "# Plan\n");
+        write(repo.path(), "tickets/7", "seven\n");
+        for (slug, source) in [
+            ("bare", "docs/plans/here.md"),
+            ("quoted", "`docs/plans/here.md`."),
+            ("linked", "[the plan](docs/plans/here.md)"),
+            ("folder", "docs/plans"),
+            ("any-file", "tickets/7"),
+            ("moved", "docs/plans/gone.md"),
+            ("note", "a note in our tracker"),
+            ("issue", "acme/shop#12."),
+            ("sentence", "issue 7; [Login](docs/plans/here.md)."),
+            ("section", "[Login](docs/plans/here.md#login)"),
+            ("url", "https://example.com/plan.md"),
+            ("outside", "../elsewhere/plan.md"),
+            ("no-such-folder", "tickets/8"),
+        ] {
+            write(
+                &changes,
+                &format!("{slug}/brief.md"),
+                &format!("# T\n\nSource: {source}\n\n## Intent\n\nDo it.\n"),
+            );
+        }
+        let read: Vec<String> = parse(&changes)
+            .changes
+            .iter()
+            .map(|change| change.change_id.as_str().to_string())
+            .collect();
+        assert_eq!(
+            read,
+            [
+                "issue",
+                "no-such-folder",
+                "note",
+                "outside",
+                "section",
+                "sentence",
+                "url"
+            ]
+        );
+        let left: Vec<(String, bool)> = left_to_external_plans(&changes)
+            .into_iter()
+            .map(|brief| (brief.change, brief.plan_exists))
+            .collect();
+        let expected = [
+            ("any-file", true),
+            ("bare", true),
+            ("folder", true),
+            ("linked", true),
+            ("moved", false),
+            ("quoted", true),
+        ]
+        .map(|(change, exists)| (change.to_string(), exists));
+        assert_eq!(left, expected);
     }
 
     #[test]

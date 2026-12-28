@@ -160,6 +160,7 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         WorkCommand::Block(args) => ("canon works block", &args.author),
         WorkCommand::Settle(args) => ("canon works settle", &args.author),
         WorkCommand::Look(args) => ("canon works look", &args.author),
+        WorkCommand::Searched(args) => ("canon works searched", &args.author),
         WorkCommand::Close(args) => ("canon works close", &args.author),
         WorkCommand::Withdraw(args) => ("canon works withdraw", &args.author),
         WorkCommand::Open(_)
@@ -262,12 +263,16 @@ pub fn refusal(
             ChangeCommand::Get(_) | ChangeCommand::List(_) => return None,
             ChangeCommand::Link(args) => (
                 "canon changes link",
-                crate::links::check_url(&args.url).and_then(|()| {
-                    crate::authors::check_arguments(
-                        args.author.actor.as_deref(),
-                        args.author.session_id.as_ref(),
-                    )
-                }),
+                args.target
+                    .url
+                    .as_deref()
+                    .map_or(Ok(()), crate::links::check_url)
+                    .and_then(|()| {
+                        crate::authors::check_arguments(
+                            args.author.actor.as_deref(),
+                            args.author.session_id.as_ref(),
+                        )
+                    }),
             ),
             ChangeCommand::Unlink(args) => (
                 "canon changes unlink",

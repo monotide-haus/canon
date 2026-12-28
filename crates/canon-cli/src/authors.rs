@@ -12,7 +12,8 @@
 
 use std::path::{Path, PathBuf};
 
-use canon_model::{paths, ChangeId, Review, SessionId};
+use canon_model::server::SESSION_ORIGIN_ENV;
+use canon_model::{paths, Actor, ChangeId, Review, SessionId, SessionOrigin};
 use chrono::{DateTime, SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -339,23 +340,59 @@ impl SessionUse {
     }
 }
 
+/// A session and how canon knows it ([`SessionOrigin`]; `None`: a canon server was not told).
+#[derive(Debug, Clone)]
+pub(crate) struct Session {
+    pub id: canon_model::SessionId,
+    pub origin: Option<SessionOrigin>,
+}
+
+impl Session {
+    /// `actor` in this session: the one way a resolved session gets into a record.
+    pub fn attribute(self, actor: Actor) -> Actor {
+        actor.with_session(self.id).with_session_origin(self.origin)
+    }
+}
+
+/// How this process knows the session `id`: the harness names it, or the caller alone does.
+pub(crate) fn caller_origin(id: &str) -> SessionOrigin {
+    match harness_session() {
+        Some((_, named)) if named == id => SessionOrigin::Harness,
+        _ => SessionOrigin::Declared,
+    }
+}
+
+/// [`caller_origin`], or on a canon server, whose canon runs under no harness, what the client of the call said: it
+/// speaks of the session of its header ([`SESSION_ENV`] here), and any other one the call names is the caller's own.
+fn origin_of(id: &str) -> Option<SessionOrigin> {
+    if !crate::served::served() {
+        return Some(caller_origin(id));
+    }
+    if std::env::var(SESSION_ENV).is_ok_and(|told| told == id) {
+        return SessionOrigin::parse(&std::env::var(SESSION_ORIGIN_ENV).ok()?);
+    }
+    Some(SessionOrigin::Declared)
+}
+
 /// Resolves an optional session (0.58): `explicit` (`--session`, else `CANON_SESSION`), else the session the harness names
 /// ([`HARNESS_SESSION_ENV`]). An explicit session that differs from the harness's is refused (`INPUT_INVALID` / `VALIDATOR`);
 /// when neither is set, returns `Ok(None)`.
 pub(crate) fn resolve_optional_session(
     explicit: Option<&canon_model::SessionId>,
-) -> Result<Option<canon_model::SessionId>, CliError> {
+) -> Result<Option<Session>, CliError> {
     let harness = harness_session();
-    match (explicit, harness) {
-        (Some(given), Some((name, value))) if given.as_str() != value => Err(crate::cli_error::refused("INPUT_INVALID", format!("--session (or {SESSION_ENV}) names another session than {name}, the session this harness runs under")).reason("VALIDATOR").field("/session")
+    let id = match (explicit, harness) {
+        (Some(given), Some((name, value))) if given.as_str() != value => return Err(crate::cli_error::refused("INPUT_INVALID", format!("--session (or {SESSION_ENV}) names another session than {name}, the session this harness runs under")).reason("VALIDATOR").field("/session")
             .hint(atip::Hint::text(format!("drop --session and {SESSION_ENV} and let {name} fill it, or unset {name} when this really is another session")))),
-        (Some(given), _) => Ok(Some(given.clone())),
-        (None, Some((name, value))) => canon_model::SessionId::parse(value).map(Some).map_err(|_unparsed| {
+        (Some(given), _) => given.clone(),
+        (None, Some((name, value))) => canon_model::SessionId::parse(value).map_err(|_unparsed| {
             crate::cli_error::refused("INPUT_INVALID", format!("{name} is not a session id canon accepts")).reason("VALIDATOR").field("/session")
                 .hint(atip::Hint::text(format!("pass --session <your session id>, or fix {name}")))
-        }),
-        (None, None) => Ok(None),
-    }
+        })?,
+        (None, None) => return Ok(None),
+    };
+    let origin = origin_of(id.as_str());
+    Ok(Some(Session { id, origin }))
 }
 
 /// The session a call records or approves as (0.56): `explicit` (`--session`, else `CANON_SESSION`), else the session the harness names
@@ -364,7 +401,7 @@ pub(crate) fn resolve_optional_session(
 pub(crate) fn resolve_session(
     explicit: Option<&canon_model::SessionId>,
     purpose: SessionUse,
-) -> Result<canon_model::SessionId, CliError> {
+) -> Result<Session, CliError> {
     match resolve_optional_session(explicit)? {
         Some(session) => Ok(session),
         None => Err(crate::cli_error::refused("INPUT_INVALID", format!("a session is required: pass --session <your session id>, set {SESSION_ENV}, or run under a harness that sets {}", HARNESS_SESSION_ENV.join(", "))).reason("VALIDATOR").field("/session")
@@ -376,7 +413,7 @@ pub(crate) fn resolve_session(
 /// skipped the check, which would record an empty session: it fails in debug builds (the tests), and records nothing a delegation could read.
 pub(crate) fn session_of(explicit: Option<&canon_model::SessionId>) -> String {
     match resolve_session(explicit, SessionUse::Author) {
-        Ok(session) => session.to_string(),
+        Ok(session) => session.id.to_string(),
         Err(refused) => {
             debug_assert!(
                 false,

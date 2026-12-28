@@ -301,6 +301,7 @@ impl Server {
             acting: Acting::Agent {
                 actor: Some(actor),
                 session: Some(session),
+                session_origin: None,
                 role: Some(role),
             },
             key,

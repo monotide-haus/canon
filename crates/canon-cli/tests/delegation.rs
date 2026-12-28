@@ -2232,7 +2232,7 @@ fn brief_contract_51_a_delegated_approval_holds_past_an_edited_flow() {
     let r = dir.path();
     let edited = read(r, "a").replace("lands on the catalog", "lands on the cart");
     std::fs::write(brief_path(r, "a"), edited).unwrap();
-    assert_recorded(r, "(BRIEF_APPROVAL_STALE): User flow; the approval holds");
+    assert_recorded(r, "(BRIEF_APPROVAL_CARRIED): User flow; the approval holds");
     let shown = json(&ok(r, &["briefs", "get", "a", "--json"]))["data"].clone();
     assert_eq!(shown["state"], "approved", "{shown}");
     assert_eq!(
@@ -2287,7 +2287,7 @@ fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_an
     std::fs::write(brief_path(r, "a"), &approved).unwrap();
     let out = attest(r);
     assert!(out.status.success(), "{}", text(&out));
-    assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
+    assert!(!text(&out).contains("changed after its approval"));
     std::fs::write(brief_path(r, "a"), &marked).unwrap();
     assert_asked(r, "touches (deletion)");
 
@@ -2305,7 +2305,7 @@ fn brief_contract_52_a_risk_marked_after_a_delegated_approval_is_a_persons_to_an
     );
     let out = attest(r);
     assert!(out.status.success(), "{}", text(&out));
-    assert!(!text(&out).contains("BRIEF_APPROVAL_STALE"));
+    assert!(!text(&out).contains("changed after its approval"));
 }
 
 /// The delegated approval canon before 0.68 recorded over a person's of `change`, resting on its one plan review.
@@ -4625,4 +4625,65 @@ fn a_deleting_word_is_found_however_it_is_written() {
     .collect();
     let need = Some("EDITS_NEED_REVIEW".to_string());
     assert_eq!(judged(&untouching(&[]), &edits), vec![need; edits.len()]);
+}
+
+// ── the words of 0.69 (#434) ──
+
+/// `lines` in the Step detail of a brief under an entry that keeps deletion and contact out, and the lines `briefs check`
+/// quotes of them under each rule.
+fn quoted_under(lines: &[&str]) -> [Vec<String>; 2] {
+    let dir = repo_with(Some(&scoped("    untouched: [deletion, contact]\n")));
+    let r = dir.path();
+    let paragraph = format!("{}\n\nThe server issues the session.", lines.join("\n"));
+    let text = declaring("touches: []").replace("The server issues the session.", &paragraph);
+    put(r, "a", &text);
+    let (code, report) = checked(r, "a");
+    assert_eq!(code, Some(0), "{report}");
+    ["brief.deletion-word", "brief.contact-word"].map(|rule| {
+        found(&report, rule)
+            .iter()
+            .map(|finding| finding["excerpt"].as_str().unwrap().to_string())
+            .collect()
+    })
+}
+
+/// gate.risk-words.15 (F3): the common forms that delete or contact are asked about.
+#[test]
+fn gate_risk_words_15_the_common_forms_of_deleting_and_contacting_are_asked_about() {
+    let deleting = [
+        "30일이 지난 초안을 제거한다.",
+        "해지를 누르면 구독을 끊는다.",
+        "탈퇴한 사람의 기록을 말소한다.",
+        "모든 기기의 세션을 끊는다.",
+        "The user logs out.",
+    ];
+    let contacting = [
+        "가입자에게 결과를 통지한다.",
+        "재고가 떨어지면 담당자에게 SMS를 보낸다.",
+        "The server notifies the owner.",
+    ];
+    let lines: Vec<&str> = deleting.iter().chain(&contacting).copied().collect();
+    let [deletion, contact] = quoted_under(&lines);
+    assert_eq!(deletion, deleting);
+    assert_eq!(contact, contacting);
+}
+
+/// gate.risk-words.14 (F3): a line that only holds the letters of a word, or speaks of an interruption or of finishing, is
+/// not asked about.
+#[test]
+fn gate_risk_words_14_a_line_that_only_holds_the_letters_is_not_asked_about() {
+    let [deletion, contact] = quoted_under(&[
+        "네트워크가 느리면 대응이 끊긴다.",
+        "빌드를 끝내는 단계에서 저장한다.",
+        "The design output is kept, and the log output too.",
+        "A swipe to the left opens the menu.",
+        "We send every row to the report.",
+        "인공지능이 화면을 그린다.",
+        "전화번호를 입력하는 이전화면이 있다.",
+        "보관 기간이 정해지면 값이 더해지고 화면에 남는다.",
+        "The mechanisms stay as they were.",
+        "The job removes the prefix.",
+    ]);
+    assert_eq!(deletion, Vec::<String>::new());
+    assert_eq!(contact, Vec::<String>::new());
 }

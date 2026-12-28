@@ -16,8 +16,8 @@ use std::path::Path;
 use canon_model::files::workflow::{AnswerType, EvidenceSpec, ScaleFile, VerifyMode};
 use canon_model::{
     Actor, Change, ChangeId, Envelope, RecordKind, ReviewId, RoleId, ScenarioId, SessionId,
-    Subject, SubjectId, SubjectStatus, VerifyVerdict, WorkflowEvent, WorkflowEventId,
-    WorkflowEventKind,
+    SessionOrigin, Subject, SubjectId, SubjectStatus, VerifyVerdict, WorkflowEvent,
+    WorkflowEventId, WorkflowEventKind,
 };
 use chrono::Utc;
 use schemars::JsonSchema;
@@ -143,6 +143,8 @@ pub fn run_lock(repo: &Path, json: bool) -> u8 {
 pub struct Writer {
     pub actor: String,
     pub session: SessionId,
+    /// How the session was known.
+    pub origin: Option<SessionOrigin>,
 }
 
 /// The actor and session of an event writer: `--actor` (or `CANON_ACTOR`), one word, and the session resolved as
@@ -156,7 +158,8 @@ pub fn writer(actor: Option<&str>, session: Option<&SessionId>) -> Result<Writer
         crate::authors::resolve_session(session, crate::authors::SessionUse::WorkflowEvent)?;
     Ok(Writer {
         actor: actor.to_string(),
-        session,
+        session: session.id,
+        origin: session.origin,
     })
 }
 
@@ -177,8 +180,8 @@ pub struct WorkflowEventReport {
 }
 
 impl crate::reports::Report for WorkflowEventReport {
-    /// 1.1 (0.62): the optional `reopened` and `conflicts`.
-    const SCHEMA_VERSION: &'static str = "1.1";
+    /// 1.1 (0.62): the optional `reopened` and `conflicts`. 1.2 (0.69): `session_origin` on the event's actor.
+    const SCHEMA_VERSION: &'static str = "1.2";
 }
 
 /// What `canon workflows done` was called with.
@@ -376,7 +379,9 @@ fn write_event(
         Some(role) => Actor::new(&writer.actor, role),
         None => Actor::new_unattributed(&writer.actor),
     };
-    actor = actor.with_session(writer.session.clone());
+    actor = actor
+        .with_session(writer.session.clone())
+        .with_session_origin(writer.origin);
     let mut event = WorkflowEvent::new(
         Envelope::current(RecordKind::WorkflowEvent, Utc::now(), actor)
             .with_authority(crate::authority::for_policy(repo)),

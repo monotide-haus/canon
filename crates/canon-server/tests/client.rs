@@ -438,7 +438,7 @@ fn delegating() -> Fixture {
 /// delegated role alone. Each step runs on the
 /// server from an empty folder, and in a checkout of the same commit.
 #[test]
-fn server_client_19_a_delegated_approval_is_judged_on_the_server_as_in_local_mode() {
+fn a_delegated_approval_is_judged_on_the_server_as_in_local_mode() {
     let server = serve(delegating());
     let dir = server.folder("nothing");
     server.login(&dir);

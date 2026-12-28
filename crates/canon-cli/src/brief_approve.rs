@@ -12,8 +12,9 @@
 //! message naming the file, which is no input of the call and so no `field`)
 //! before anything is written. `<when>` is the UTC time to the second, RFC 3339: the
 //! chore re-verification rule (0.22 D2) reads it. The digest is of the brief's contract
-//! ([`crate::brief_bind::bind`], 0.62), so a later edit of a contract section makes every reader say
-//! `BRIEF_APPROVAL_STALE` and name the section; the `change_state` record keeps what it read beside the digest.
+//! ([`crate::brief_bind::bind`], 0.62), so a later edit of a contract section makes every reader name the section, with
+//! the warning `BRIEF_APPROVAL_CARRIED` while the approval holds and `BRIEF_APPROVAL_STALE` when it is void
+//! ([`crate::brief`]); the `change_state` record keeps what it read beside the digest.
 //!
 //! The line also records the code tree of the work tree at that moment (0.37,
 //! `(code tree <id>)` before the digest, outside it, [`crate::brief::approval_tree`]):

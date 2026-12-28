@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "plan-reviewer-069",
+    "role": "reviewer"
+  },
+  "at": "2026-12-27T22:58:28.042997933Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-69-leftover-works",
+  "code_tree": "f0cdf5019b0a0e3a8c627668ddb4731027bc8ed8",
+  "digest": "sha256:81da507f8221317bba4a802735fdfd556733465b2400b53adcf7e42001ee9c3b",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-69-leftover-works/brief.md",
+  "kind": "finding",
+  "review_id": "01MAWVM30J0KDY3HJQJRWVR6D2",
+  "reviewed_sha": "a60dfd49249d78cd5246fd29f9b76e0bad542d43",
+  "reviewer": "plan-reviewer-069",
+  "round": 2,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "101: This line does not newly delete or end a person's data or credential, because it lists what is out of scope: canon closing or withdrawing works itself, and changing or erasing an existing search record, are not done.",
+  "worktree_dirty": false
+}

@@ -301,3 +301,23 @@ Feature: works open
     Given a repository with no source `issues`, and then one with it
     When a work is opened on `issues#abc`, on an issue of a repository canon does not see, and on a number the source does not have
     Then each is refused with `ITEM_NOT_FOUND`
+
+  # canon: {"schema":1,"at":"2026-12-27T17:26:01Z","actor":{"agent_id":"works-planner"}}
+  @subject:works
+  @case:happy
+  @flow:canon-0-69-leftover-works.F3
+  @works.open.30
+  Scenario: A search record is added to an open work
+    Given a fix opened without a search record, with code and tests
+    When another agent says what was looked for with `works searched`, one row at a time, once with a key and again
+    Then each row leaves the warning and `searchNotGiven`, `works get` shows the record, and the repeat records nothing new
+
+  # canon: {"schema":1,"at":"2026-12-27T17:26:02Z","actor":{"agent_id":"works-planner"}}
+  @subject:works
+  @case:failure
+  @flow:canon-0-69-leftover-works.F3
+  @works.open.31
+  Scenario: A search record that is not whole, late or from one who may not write is refused
+    Given an open work and a token that only reads
+    When nothing, places without words, a row the work does not deliver, a withdrawn work or a read token is given to `works searched`
+    Then each is refused and nothing is recorded

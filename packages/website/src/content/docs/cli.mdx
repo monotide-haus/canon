@@ -102,10 +102,10 @@ Write a plan change (.canon/changes/&lt;slug&gt;/brief.md) and adopt it into a s
 | `canon changes defer` | `<id>` | `--reason <TEXT>`, `--ref <TEXT>`, `--approver <NAME>` | write: Set an approved change aside for now (a human's decision | `canon changes defer add-login --reason "waiting on the vendor" --ref "chat 2026-11-16" --approver alice --json` |
 | `canon changes drop` | `<id>` | `--reason <TEXT>`, `--ref <TEXT>`, `--approver <NAME>` | write: Give up an approved change for good (a human's decision | `canon changes drop add-login --reason "not building it" --ref "chat 2026-11-16" --approver alice --json` |
 | `canon changes get` | `<id>` | none | read: Read a whole change | `canon changes get add-login --json` |
-| `canon changes link` | `<id>` | `--url <URL>`, `--actor <ACTOR_ID>` | write: Put a pull request, branch or commit URL on a change; adding it again updates it | `canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
+| `canon changes link` | `<id>` | `--actor <ACTOR_ID>`, one of `--url` or `--replaced-by` | write: Put a pull request, branch or commit URL on a change, or say which change replaced it; adding it again updates it | `canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
 | `canon changes list` | none | none | read: Read changes whole: every one, or those linked to a pull request | `canon changes list --json` |
 | `canon changes reopen` | `<id>` | `--reason <TEXT>`, `--approver <NAME>` | write: Bring a deferred change back (a human's decision); the old approval is void and the brief needs a new one | `canon changes reopen add-login --reason "the vendor answered" --approver alice --json` |
-| `canon changes unlink` | `<id>` | `--url <URL>`, `--actor <ACTOR_ID>` | write: Take a link off a change | `canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
+| `canon changes unlink` | `<id>` | `--actor <ACTOR_ID>`, one of `--url` or `--replaced-by` | write: Take a link off a change | `canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
 {/* canon:generated cli-changes end */}
 
 ### `canon context-packs`
@@ -421,6 +421,7 @@ Who does what about which item, what came of it, and who holds it now.
 | `canon works release` | `<work-id>` (optional) | `--actor <ACTOR_ID>` | write: Let go of a work, or of every work this session holds when none is named | `canon works release 5ad569a6 --actor ada --session s-1 --json` |
 | `canon works save` | `<id>` | `--file <PATH>`, `--actor <ACTOR_ID>` | write: Save the draft of the next brief of a work you hold | `canon works save 5ad569a6 --file draft.md --actor ada --session s-1 --json` |
 | `canon works search` | `<word>` (optional) (repeatable) | one of `--word` or `--item` | read: Look for what exists: for each word one line per repository, then the works and results that have it | `canon works search login --json` |
+| `canon works searched` | `<id>` | `--actor <ACTOR_ID>` | write: Add what was looked for to the search record of an open work | `canon works searched 5ad569a6 --closest code=src/session.rs --actor ada --session s-1 --json` |
 | `canon works settle` | `<id>` | `--actor <ACTOR_ID>`, one of `--ref` or `--note` | write: End a question, a wait or a block | `canon works settle 5ad569a6 --note "the first one" --actor ada --session s-1 --json` |
 | `canon works take-over` | `<id>` | `--reason <TEXT>`, `--actor <ACTOR_ID>` | write: Hold a work somebody else holds, with a reason that is recorded | `canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor ada --session s-1 --json` |
 | `canon works wait` | `<id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | write: Record what a work waits for | `canon works wait 5ad569a6 --on "the release" --actor ada --session s-1 --json` |

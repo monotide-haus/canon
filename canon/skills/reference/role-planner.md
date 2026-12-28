@@ -76,8 +76,8 @@ usage: canon changes get <ID> [--rev <REV>]
 canon changes get add-login --json
 ```
 ```text
-# Put a pull request, branch or commit URL on a change; adding it again updates it
-usage: canon changes link <ID> --url <URL> --actor <ACTOR_ID> [--session <SESSION_ID>]
+# Put a pull request, branch or commit URL on a change, or say which change replaced it; adding it again updates it
+usage: canon changes link <ID> --actor <ACTOR_ID> (--url <URL> | --replaced-by <CHANGE_ID>) [--reason <TEXT> (with --replaced-by)] [--session <SESSION_ID>]
 ```
 ```bash
 canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json
@@ -91,7 +91,7 @@ canon changes list --json
 ```
 ```text
 # Take a link off a change
-usage: canon changes unlink <ID> --url <URL> --actor <ACTOR_ID> [--session <SESSION_ID>]
+usage: canon changes unlink <ID> --actor <ACTOR_ID> (--url <URL> | --replaced-by <CHANGE_ID>) [--session <SESSION_ID>]
 ```
 ```bash
 canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json
@@ -478,7 +478,7 @@ canon works hand 5ad569a6 --receiver bo --file brief.md --actor ada --session s-
 ```
 ```text
 # List the works of the repository, the last opened first
-usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--search-not-given] [--milestone <MILESTONE_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon works list [--mine] [--item <ITEM_ID>] [--work-state <open|closed|withdrawn>] [--directive <N>]* [--receiver <NAME>] [--for-repository <NAME>]* [--unread-separate] [--search-not-given] [--already-done] [--milestone <MILESTONE_ID>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon works list --work-state open --json
@@ -517,6 +517,13 @@ usage: canon works search [<WORD>]* (--item <ITEM_ID>) [--limit <LIMIT>]
 ```
 ```bash
 canon works search login --json
+```
+```text
+# Add what was looked for to the search record of an open work
+usage: canon works searched <ID> --actor <ACTOR_ID> [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works searched 5ad569a6 --closest code=src/session.rs --actor ada --session s-1 --json
 ```
 ```text
 # End a question, a wait or a block
@@ -614,7 +621,9 @@ ids); the human step comes after it. A policy that no longer matches its approva
    comes from an external plan the human
    prepared (a superpowers plan document read through `plans.sources`) gets a
    `brief.md` whose `Source: <path>` line, in a paragraph of its own above the
-   first section, points at the plan; canon never edits the plan.
+   first section, points at the plan; canon never edits the plan. A `Source:`
+   line that is anything but one path of the repository points nowhere: it
+   says where the change comes from, and the brief is canon's own change.
 3. **Check it.** `briefs check` (read-only) lists findings: fix every blocker
    (structure, code citations) before you stop. Four optional refinement passes, each
    standing alone and none needing another first; the text of each is
@@ -704,12 +713,13 @@ ids); the human step comes after it. A policy that no longer matches its approva
    the title, the frontmatter, the one `Source:` line above the first section,
    blank lines, wrapping and repeated spaces are outside it: editing them keeps
    the approval and its plan review. The approval holds until the change ends:
-   any other edit is a warning (`BRIEF_APPROVAL_STALE`, naming the sections) that
+   any other edit is a warning (`BRIEF_APPROVAL_CARRIED`, naming the sections) that
    the records written meanwhile keep. Correct a number or tell a step more
    exactly without asking. Two edits need a new answer, shown and asked again,
    and a new `briefs approve`: of the User flow, the Out of scope or the kind of
    a brief a person approved with their own answer, and a risk marked in
-   `touches` after a delegated approval that keeps it for a person.
+   `touches` after a delegated approval that keeps it for a person; until then
+   they are refused with `BRIEF_APPROVAL_STALE`.
 
 When the owner delegated the approval (`delegation:` in the approved policy; `canon status` and `canon briefs get` say so), a clean
 brief does not wait for a human: an independent reviewer records a plan review (`canon reviews brief`), and on `revise` or an open
@@ -784,6 +794,12 @@ status --json` lists it per subject in `setAsideChanges` and its scenarios in
 `setAsideScenarios` (omitted when empty), `canon gate check` prints the advisory
 `closed_change` for each, and `canon query --kind change_state --change <slug>`
 reads its state (`--history` adds the records before a reopen).
+
+A change whose plan a later change replaced is not yours to close. Record what
+replaced it, `canon changes link <replaced> --replaced-by <change> --reason
+"<why>" --actor <your actor id>`: `changes get`, `list` and `status` show it on
+both, `gate check` judges it as before, and dropping it stays the human's answer
+above.
 
 ## Non-behavior work is a chore
 

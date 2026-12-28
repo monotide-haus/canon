@@ -143,3 +143,24 @@ Feature: server code
     Given two changes linked to pull requests with one number in two repositories
     When the gate is asked about the bare number
     Then the check is refused with INPUT_INVALID and names both repositories
+
+  # canon: {"schema":1,"at":"2026-12-27T17:15:14Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:canon-0-69-plan-tasks-on-server.F1
+  @server.code.13
+  Scenario: Evidence for a task of a plan document is recorded on a server
+    Given a repository on a server whose plan document lies in the product's commit and not on the server
+    When evidence is added for a task of that plan about that commit
+    Then the evidence is recorded, as in a checkout
+    And "tasks done" gives the answer it gives in a checkout
+
+  # canon: {"schema":1,"at":"2026-12-27T17:15:14Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:canon-0-69-plan-tasks-on-server.F1
+  @server.code.14
+  Scenario: A task is not found in a commit without its plan document
+    Given the same repository and a commit older than the plan document
+    When evidence is added for a task of that plan about the older commit
+    Then it is refused with TASK_NOT_FOUND and nothing is recorded

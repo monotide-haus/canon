@@ -121,8 +121,13 @@ again, `items list` names them under `notLookedAtSince`.
 4. **A trial**, only when something may already do it: `--able <row>=<place>`, `--tried <row>=<input>`, `--gave <row>=<outcome>`.
 
 A fix may leave the third part out. It is opened, and the answer warns `WORK_SEARCH_NOT_GIVEN` with the rows: say the third part
-for a fix too when you looked. An open work takes none later. `works get` shows such rows (`searchNotGiven`), and
-`canon works list --search-not-given` lists the works opened so, with who delivers each row.
+for a fix too when you looked. `works get` shows such rows (`searchNotGiven`), and `canon works list --search-not-given` lists
+the works that lack it, with who delivers each row. Say it later on the open work, with the options of the opening; anybody who
+may write in the repository can:
+
+```bash
+canon works searched 5ad569a6 --looked code=src --words code=lockout --actor ada
+```
 
 | `--work-kind` | rows |
 | --- | --- |
@@ -189,6 +194,12 @@ Each row of `canon works list --json` has `movedAt`, when something was last sai
 waits and blocks that stand, each with `at`, when it was asked or began. Whoever keeps a board reads again only the works whose
 `movedAt` changed. A saved draft moves nothing. A work brought in from another tool has `at` on a question when its file said
 one, and none on a wait, whose time no file says.
+
+A row of an open work that nobody holds says `alreadyDone` when it is done already: since it was opened other works delivered
+each row it owes, where for `text` an item built since is enough, and for `code` and `tests` too when shipped scenarios built it;
+`tests` are also delivered with the `code` of a build or a fix of an item that counts as built (`answer: "yes"`, with `by`). Or canon cannot look at an item
+(`answer: "unknown"`, with `items`). `canon works list --already-done` picks the first kind, and `works get` says the same. canon
+closes nothing: open what `by` names, then withdraw the work, or claim it and do what is left.
 
 ## Close it
 

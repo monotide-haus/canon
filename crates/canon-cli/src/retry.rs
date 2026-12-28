@@ -112,6 +112,11 @@ fn comparable(body: &Value, stamped: &[&str]) -> Value {
         if let Some(approval) = object.get_mut("approval").and_then(Value::as_object_mut) {
             approval.remove("operation_id");
         }
+        // How the session was known (0.69) is no news about its subject: the same record in the same session is a
+        // repeat, also of one written before it was recorded.
+        if let Some(actor) = object.get_mut("actor").and_then(Value::as_object_mut) {
+            actor.remove("session_origin");
+        }
     }
     body
 }

@@ -74,16 +74,24 @@ reopen a shipped subject use `canon subjects move --to verifying`.")]
         after_help = "Examples:\n  canon changes list --json\n  canon changes list --pull-request acme/widget#57 --rev 4f2a91c0d3b5e6a7f8091a2b3c4d5e6f70819203 --json"
     )]
     List(ChangeListArgs),
-    /// Put a pull request, branch or commit URL on a change; adding it again updates it
-    #[command(
-        after_help = "Examples:\n  canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c"
-    )]
+    /// Put a pull request, branch or commit URL on a change, or say which change replaced it; adding it again updates it
+    #[command(after_help = "\
+Examples:
+  canon changes link add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c
+  canon changes link add-login --replaced-by add-passkeys --reason 'the passkey brief replaces its sign-in' --actor impl-1 --session 0f3a9c
+
+--replaced-by records that the other change replaced this one, with --reason. `canon changes get`, `list` and `status` show it
+on both changes. Nothing else moves: the approval stands, `gate check` judges the replaced change as before, and closing it
+is a person's decision (`canon changes drop`).
+
+Refused (nothing written): CHANGE_NOT_FOUND for a change that is not there; CHANGE_CONFLICT with reason SELF_REPLACE for the
+change itself, or CYCLE when the other change was already replaced by this one, directly or through others.")]
     Link(ChangeLinkArgs),
     /// Take a link off a change
     #[command(
-        after_help = "Examples:\n  canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c"
+        after_help = "Examples:\n  canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c\n  canon changes unlink add-login --replaced-by add-passkeys --actor impl-1 --session 0f3a9c"
     )]
-    Unlink(ChangeLinkArgs),
+    Unlink(ChangeUnlinkArgs),
 }
 
 /// The flags of `changes get`.
@@ -118,15 +126,44 @@ pub struct ChangeListArgs {
     pub json: bool,
 }
 
-/// The flags of `changes link` and `changes unlink`.
+/// What a link names: a URL or a change, exactly one.
+#[derive(Debug, Args)]
+pub struct LinkTarget {
+    /// The URL of a pull request, a branch or a commit
+    #[arg(long, value_name = "URL")]
+    pub url: Option<String>,
+    /// The change that replaced this one
+    #[arg(long, value_name = "CHANGE_ID", value_parser = crate::subject::parse_change_id)]
+    pub replaced_by: Option<ChangeId>,
+}
+
+/// The flags of `changes link`.
 #[derive(Debug, Args)]
 pub struct ChangeLinkArgs {
     /// The change
     #[arg(id = "id", value_name = "ID", value_parser = crate::subject::parse_change_id)]
     pub change_id: ChangeId,
-    /// The URL of a pull request, a branch or a commit
-    #[arg(long, value_name = "URL")]
-    pub url: String,
+    #[command(flatten)]
+    pub target: LinkTarget,
+    /// With --replaced-by, why that change replaced this one (one line)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub reason: Option<String>,
+    #[command(flatten)]
+    pub author: crate::cli::AuthorArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+/// The flags of `changes unlink`.
+#[derive(Debug, Args)]
+pub struct ChangeUnlinkArgs {
+    /// The change
+    #[arg(id = "id", value_name = "ID", value_parser = crate::subject::parse_change_id)]
+    pub change_id: ChangeId,
+    #[command(flatten)]
+    pub target: LinkTarget,
     #[command(flatten)]
     pub author: crate::cli::AuthorArgs,
     #[command(flatten)]

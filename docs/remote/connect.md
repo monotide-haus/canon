@@ -20,7 +20,7 @@ The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflo
 |---|---|
 | `files` | how many files were taken |
 | `notTaken` | files left out, such as local databases |
-| `leftInProduct` | folders that `canon.yaml` names (`plans.sources`, `learn.root`, `learn.demotion.strategies_root`) outside `.canon/`, with the number of their files that were not imported. They stay in the product and are not on the server: `tasks done` and `evidence add --task` find no task of a plan there |
+| `leftInProduct` | folders that `canon.yaml` names (`plans.sources`, `learn.root`, `learn.demotion.strategies_root`) outside `.canon/`, with the number of their files that were not imported. They stay in the product and are not on the server. `evidence add --task` finds a task in the plan of the commit `--rev` names; `runs create --task` and `tasks done` look at the tip of the default branch |
 | `otherBranches` | branches with records (under `.canon/`, or in a spec or workflow root outside it) that the imported commit and its history lack: how many, and the changes they belong to |
 | `migrated` | what `canon migrate` did to the record files. A record kept once that stood in two places is counted, and a file removed because its name is not that of its content and a file of the right name is byte-equal to it is named |
 | `warnings` | `RECORD_MISNAMED` for each record file whose name is not that of its content and that no file of the right name equals: it is imported as it is, and `canon gate check` reports it. An evidence file of that sort stops the import, which names it: restore the file in the product repository under its right name (from git history), or remove it, push, and import again |

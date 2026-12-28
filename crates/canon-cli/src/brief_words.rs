@@ -32,20 +32,23 @@ pub const TOUCHES_MISSING_RULE: &str = "brief.touches-missing";
 /// The section a waiver names for a line above the first `## ` heading, and for a finding of the whole brief.
 pub const WHOLE_BRIEF: &str = "brief";
 
-const DELETION: [&str; 24] = [
+// Each kind's forms (0.69, #434): one is listed when the lines it finds in this repository's briefs are mostly worth asking
+// about, or when it is seldom in ordinary text. So a verb is listed where its noun or its bare stem finds other talk.
+const DELETION: &[&str] = &[
     "delet",
     "destroy",
     "erase",
+    "erasing",
+    "erasure",
     "purge",
+    "purging",
     "revok",
-    "wipe",
+    "revoc",
     "drop table",
     "drop column",
-    "sign out",
-    "sign-out",
-    "signout",
-    "end every",
-    "end all",
+    "truncate table",
+    "logout",
+    // No form of `remove`: most lines with one delete nothing.
     "삭제",
     "파기",
     "폐기",
@@ -53,28 +56,145 @@ const DELETION: [&str; 24] = [
     "지운",
     "지워",
     "지웁",
+    "지울",
+    "지웠",
+    "지움",
     "없애",
-    "끝내",
-    "끊",
+    "없앨",
+    "없앤다",
+    "없앴",
+    "없앱",
+    "제거하",
+    "제거한",
+    "제거할",
+    "제거합",
+    "제거해",
+    "제거했",
+    "제거되",
+    "제거된다",
+    "제거됩",
+    "제거됐",
+    "말소",
+    "탈퇴",
+    "철회",
+    // Not `해지` alone, which `정해지다` and `더해지다` hold.
+    "해지하",
+    "해지한",
+    "해지할",
+    "해지해",
+    "해지합",
+    "해지했",
+    "해지를",
+    "해지된",
+    "해지됩",
+    "구독 해지",
+    "계약 해지",
+    "계정 해지",
     "로그아웃",
+    // Ending a session or a connection; `끊` and `끝내` alone find any interruption and any finishing.
+    "세션을 끊",
+    "세션을 끝",
+    "세션을 모두 끊",
+    "세션을 모두 끝",
+    "로그인을 끊",
+    "로그인을 끝",
+    "접속을 끊",
+    "연결을 끊",
+    "접근을 끊",
+    "구독을 끊",
+    "계정을 끊",
 ];
-const CONTACT: [&str; 9] = [
+/// Deletion words found only as words of their own ([`Word::whole`]): `swipe`, `design output`, `send every` and `log output`
+/// hold one of them.
+const DELETION_WHOLE: &[&str] = &[
+    "wipe",
+    "wipes",
+    "wiped",
+    "wiping",
+    "sign out",
+    "signs out",
+    "sign-out",
+    "signout",
+    "log out",
+    "logs out",
+    "end every",
+    "end all",
+];
+const CONTACT: &[&str] = &[
     "email",
     "e-mail",
     "notif",
     "send a message",
     "sends a message",
+    "text message",
+    "direct message",
+    "contact the user",
+    "contacts the user",
+    "slack",
+    "invit",
+    "remind",
+    "unsubscrib",
     "연락",
     "메일",
     "발송",
     "알림",
+    "통지",
+    "통보",
+    "초대",
+    "문자 메시지",
+    // Not `공지` alone, which `인공지능` holds, nor `전화`, which `전화번호` and `이전화면` hold.
+    "공지를",
+    "공지하",
+    "공지한",
+    "공지합",
+    "공지해",
+    "전화를 걸",
+    "전화를 건",
+    "전화로",
+    "전화한",
+    "전화합",
+    "전화해",
 ];
+const CONTACT_WHOLE: &[&str] = &["sms"];
 
-/// The words of each kind, in lower case: canon's own, or those of the policy's `briefs.risk_words`.
+/// One word of a list, in lower case. A policy's word is found wherever its letters stand.
+#[derive(Debug, Clone)]
+struct Word {
+    text: String,
+    /// Found only where no letter or digit of the Latin alphabet goes on before or after it; a particle may (`SMS를`).
+    whole: bool,
+}
+
+impl Word {
+    fn is_in(&self, text: &str) -> bool {
+        if !self.whole {
+            return text.contains(&self.text);
+        }
+        let goes_on = |next: Option<char>| next.is_some_and(|c| c.is_ascii_alphanumeric());
+        text.match_indices(&self.text).any(|(at, found)| {
+            !goes_on(text[..at].chars().next_back())
+                && !goes_on(text[at + found.len()..].chars().next())
+        })
+    }
+}
+
+/// canon's own words of one kind.
+fn own(anywhere: &[&str], whole: &[&str]) -> Vec<Word> {
+    let word = |whole: bool| {
+        move |text: &&str| Word {
+            text: (*text).to_string(),
+            whole,
+        }
+    };
+    let anywhere = anywhere.iter().map(word(false));
+    anywhere.chain(whole.iter().map(word(true))).collect()
+}
+
+/// The words of each kind: canon's own, or those of the policy's `briefs.risk_words`.
 #[derive(Debug, Clone)]
 pub struct Words {
-    deletion: Vec<String>,
-    contact: Vec<String>,
+    deletion: Vec<Word>,
+    contact: Vec<Word>,
     /// What the `untouched` of some `delegation:` entry holds. Nothing is asked about a brief where no entry has one.
     kept: Vec<Touch>,
 }
@@ -83,8 +203,8 @@ impl Default for Words {
     /// canon's own words, under a policy that keeps nothing out.
     fn default() -> Self {
         Self {
-            deletion: DELETION.map(str::to_string).to_vec(),
-            contact: CONTACT.map(str::to_string).to_vec(),
+            deletion: own(DELETION, DELETION_WHOLE),
+            contact: own(CONTACT, CONTACT_WHOLE),
             kept: Vec::new(),
         }
     }
@@ -130,10 +250,11 @@ impl Words {
             .hint(atip::Hint::text("`briefs.risk_words` has the optional keys `deletion` and `contact`, each a list of words; fix it, then the owner approves the policy again (`canon policy approve`)"))
         })?;
         let listed = section.risk_words.unwrap_or_default();
-        let lower = |list: Vec<String>| -> Vec<String> {
+        let lower = |list: Vec<String>| -> Vec<Word> {
             list.iter()
                 .map(|word| word.trim().to_lowercase())
                 .filter(|word| !word.is_empty())
+                .map(|text| Word { text, whole: false })
                 .collect()
         };
         if let Some(list) = listed.deletion {
@@ -189,9 +310,7 @@ pub fn asked(text: &str, brief: &Brief, words: &Words) -> Vec<Asked> {
             (Touch::Deletion, &words.deletion),
             (Touch::Contact, &words.contact),
         ] {
-            if !words.kept.contains(&touch)
-                || !list.iter().any(|word| lower.contains(word.as_str()))
-            {
+            if !words.kept.contains(&touch) || !list.iter().any(|word| word.is_in(&lower)) {
                 continue;
             }
             let section = brief
@@ -238,8 +357,11 @@ pub fn risk_lines(text: &str, words: &Words, required: &[String]) -> Vec<RiskLin
         (
             touch,
             list.iter()
-                .map(|word| plain(word))
-                .filter(|word| !word.is_empty())
+                .map(|word| Word {
+                    text: plain(&word.text),
+                    whole: word.whole,
+                })
+                .filter(|word| !word.text.is_empty())
                 .collect::<Vec<_>>(),
         )
     });
@@ -247,7 +369,7 @@ pub fn risk_lines(text: &str, words: &Words, required: &[String]) -> Vec<RiskLin
         let text = plain(text);
         kinds
             .iter()
-            .find(|(_, list)| list.iter().any(|word| text.contains(word.as_str())))
+            .find(|(_, list)| list.iter().any(|word| word.is_in(&text)))
             .map(|(touch, _)| *touch)
     };
     let raw: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
@@ -420,4 +542,23 @@ pub fn with_answers(text: &str, brief: &Brief, words: &Words) -> Vec<AskedLine> 
             }
         })
         .collect()
+}
+
+/// The text form of `asked`: what the reviewer signs beside the brief.
+pub(crate) fn say_asked(json: bool, asked: &[AskedLine]) {
+    for line in asked {
+        let answer = match &line.reason {
+            Some(reason) => format!("waived: {reason}"),
+            None if line.answered_by == "touches" => "declared in `touches`".to_string(),
+            None => "no answer".to_string(),
+        };
+        crate::say!(
+            json,
+            "  asked {} line {} ({}): {} — {answer}",
+            line.section,
+            line.line,
+            line.kind.as_str(),
+            line.text
+        );
+    }
 }

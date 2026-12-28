@@ -829,3 +829,185 @@ fn server_code_10_local_mode_answers_as_before() {
     }
     assert_eq!(judged.exit, Some(1));
 }
+
+/// `docs/plans/login.md`, a plan of one task, committed in the product and fetched by the server: its commit. The
+/// server's folder has the setting that names the plans, and no plan.
+fn plan(world: &World) -> String {
+    let config = std::fs::read_to_string(world.local.join("canon.yaml")).unwrap();
+    let sources = "  sources:\n    - dialect: superpowers\n      root: docs/plans\n";
+    let config = config.replacen("  sources: []\n", sources, 1);
+    assert!(config.contains(sources), "{config}");
+    write(&world.local, "canon.yaml", &config);
+    write(
+        &world.local,
+        "docs/plans/login.md",
+        "# Login\n\n**Goal:** People sign in.\n\n### Task 1: The form\n\n- [ ] **Step 1:** Draw it\n",
+    );
+    git(&world.local, &["add", "docs", "canon.yaml"]);
+    git(&world.local, &["commit", "-qm", "the plan"]);
+    let planned = git(&world.local, &["rev-parse", "HEAD"]);
+    let from = world.local.to_str().unwrap();
+    let kept = format!("main:refs/canon/code/{planned}");
+    git(&world.server, &["fetch", "-q", from, &kept]);
+    write(&world.server, "canon.yaml", &config);
+    planned
+}
+
+/// The exit status and the error code of `canon <args> --json`.
+fn answer(repo: &Path, commit: Option<&str>, args: &[&str]) -> (Option<i32>, String) {
+    let out = command(repo, commit, args)
+        .arg("--json")
+        .output()
+        .expect("spawn canon");
+    let body: Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("not JSON ({e}): {}", text(&out.stderr)));
+    let code = body["error"]["code"].as_str().unwrap_or("none").to_string();
+    (out.status.code(), code)
+}
+
+const ADD_FOR_TASK: [&str; 10] = [
+    "evidence",
+    "add",
+    "--task",
+    "login#1",
+    "--class",
+    "test-run",
+    "--ref",
+    "cargo test",
+    "--role",
+    "implementer",
+];
+
+#[test]
+fn server_code_13_evidence_for_a_task_of_a_plan_document_is_recorded_on_a_server() {
+    let world = world();
+    let planned = plan(&world);
+    for (repo, commit) in [
+        (&world.local, None),
+        (&world.server, Some(planned.as_str())),
+    ] {
+        assert_eq!(
+            answer(repo, commit, &ADD_FOR_TASK),
+            (Some(0), "none".to_string()),
+            "{commit:?}"
+        );
+        // Plans of this form have no row to mark.
+        assert_eq!(
+            answer(repo, commit, &["tasks", "done", "1", "--parent", "login"]),
+            (Some(2), "TASK_UNSUPPORTED".to_string()),
+            "{commit:?}"
+        );
+    }
+    assert!(!world.server.join("docs").exists());
+}
+
+/// A folder of plans among the records is no part of the product's commit, however the setting spells it.
+#[test]
+fn server_code_13_a_plan_among_the_records_is_read_from_the_records() {
+    let world = world();
+    plan(&world);
+    let config = std::fs::read_to_string(world.server.join("canon.yaml")).unwrap();
+    let document = std::fs::read_to_string(world.local.join("docs/plans/login.md")).unwrap();
+    write(&world.server, ".canon/plans/login.md", &document);
+    for root in [".canon/plans", "./.canon/plans"] {
+        let spelled = config.replacen("root: docs/plans", &format!("root: {root}"), 1);
+        write(&world.server, "canon.yaml", &spelled);
+        assert_eq!(
+            answer(
+                &world.server,
+                Some(&world.last),
+                &["tasks", "done", "1", "--parent", "login"]
+            ),
+            (Some(2), "TASK_UNSUPPORTED".to_string()),
+            "{root}"
+        );
+    }
+}
+
+#[test]
+fn server_code_14_a_task_is_not_found_in_a_commit_without_its_plan_document() {
+    let world = world();
+    plan(&world);
+    let before = git(&world.server, &["status", "--short", "-uall"]);
+    assert_eq!(
+        answer(&world.server, Some(&world.last), &ADD_FOR_TASK),
+        (Some(2), "TASK_NOT_FOUND".to_string())
+    );
+    assert_eq!(
+        git(&world.server, &["status", "--short", "-uall"]),
+        before,
+        "a refused call writes nothing"
+    );
+    // A checkout that has the plan answers of the commit too, not of its own files.
+    assert_eq!(
+        answer(&world.local, Some(&world.last), &ADD_FOR_TASK),
+        (Some(2), "TASK_NOT_FOUND".to_string())
+    );
+}
+
+/// change.replaced.04: on a server the replacement is recorded with the commit of the call, and the gate of a pull request
+/// judges the replaced change as before.
+#[test]
+fn change_replaced_04_a_server_records_it_and_judges_the_replaced_change_as_before() {
+    let world = world();
+    link(&world, "link", "add-engine", PULL_57);
+    let served = |args: &[&str]| {
+        let out = command(&world.server, Some(&world.first), args)
+            .env("CANON_SERVED", "1")
+            .output()
+            .expect("spawn canon");
+        assert!(
+            out.status.success(),
+            "canon {args:?}: {}{}",
+            text(&out.stdout),
+            text(&out.stderr)
+        );
+        serde_json::from_slice::<Value>(&out.stdout).expect("an envelope")["data"].clone()
+    };
+    let check = ["gate", "check", "--pull-request", "57", "--json"];
+    let before = served(&check);
+    served(&[
+        "changes",
+        "link",
+        "add-engine",
+        "--replaced-by",
+        "half-done",
+        "--reason",
+        "the screen rebuilds the engine",
+        "--actor",
+        "impl",
+        "--session",
+        "s1",
+        "--json",
+    ]);
+    let shown = served(&["changes", "get", "add-engine", "--json"]);
+    assert_eq!(shown["replacedBy"][0]["change"], "half-done", "{shown}");
+    let other = served(&["changes", "get", "half-done", "--json"]);
+    assert_eq!(other["replaces"][0]["change"], "add-engine", "{other}");
+
+    let after = served(&check);
+    assert_eq!(
+        before["pullRequest"]["changes"],
+        serde_json::json!(["add-engine"]),
+        "{before}"
+    );
+    assert!(before["verdict"].is_string(), "{before}");
+    for member in ["verdict", "violations"] {
+        assert_eq!(after[member], before[member], "{member}: {after}");
+    }
+    assert_eq!(
+        after["pullRequest"]["changes"], before["pullRequest"]["changes"],
+        "{after}"
+    );
+    // The replacement is one more write since the approval, as any link is.
+    let moved = |judged: &Value| -> Vec<String> {
+        judged["pullRequest"]["movedSinceApproval"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .map(|moved| moved["write"]["target"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(moved(&before), [PULL_57]);
+    assert_eq!(moved(&after), [PULL_57, "replacedBy:half-done"]);
+}

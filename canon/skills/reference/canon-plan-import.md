@@ -19,12 +19,20 @@ first whenever the directory exists, with no `plans:` entry. Being first,
 it owns a change id an external source also carries (the external copy
 is the later duplicate, skipped and counted under `duplicate_change_id`).
 Its records carry the actor `canon-plan-import-canon`; an external
-plan's carry its dialect's own actor. A `brief.md` with a
-`Source: <path>` line is not a change of its own: it is the canon brief
-of a change imported from an external plan (it points at the external
-document and holds the human's `Approved:` line, written by
-`canon briefs approve`), so the native reader
-skips that directory and the external source keeps the change id.
+plan's carry its dialect's own actor. A `brief.md` whose `Source:`
+line, in a paragraph of its own, is one path of the repository is not a
+change of its own: it is the canon brief of a change imported from an
+external plan (it points at the external document and holds the human's
+`Approved:` line, written by `canon briefs approve`), so the native
+reader skips that directory and the external source keeps the change id.
+The path may stand bare, in backticks or angle brackets, or as one
+markdown link, and a file or folder is there, or it ends in `.md`: a
+plan that was moved or removed leaves its brief a pointer. Any other
+`Source:` line (a sentence, an issue number, a URL, a link to a section
+of a document) says where the change comes from, and the brief is read
+like every brief. `canon ingest-plans` names every brief it left to an
+external plan, on a pass that skips the unchanged source too
+(`leftToExternalPlans`: `change`, `brief`, `plan`, `planExists`).
 
 `plans.sources` lists only EXTERNAL plans — documents you prepare outside
 canon, which canon only reads and never writes into. Their briefs and
@@ -113,8 +121,8 @@ basename that isn't a valid `change_id`, skips the WHOLE dir (counted
 `malformed`); siblings unaffected. A brief-only dir imports as
 `Change { status: proposed }` with zero tasks and zero diagnostics. The
 source root is always `.canon/changes/` itself (archived changes under
-`.canon/changes/archive/`), and a `brief.md` carrying a `Source:` line is
-skipped (a pointer brief, above). The change's approval lives in the
+`.canon/changes/archive/`), and a pointer brief (above) is skipped. The
+change's approval lives in the
 `Approved:` line of its `brief.md` (see `canon-subject`).
 
 ## The `superpowers` dialect

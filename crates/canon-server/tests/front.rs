@@ -2551,6 +2551,35 @@ fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_th
         .filter_map(|line| line.split_once('='))
         .filter(|(name, _)| !matches!(*name, "PWD" | "SHLVL" | "_" | "OLDPWD"))
         .collect();
+    // what the client said of how it knew its session reaches canon, which records it
+    assert!(!environment.contains("CANON_SESSION_ORIGIN"));
+    let bearer = format!("Bearer {}", PLANNER.token);
+    let told = [
+        ("Authorization", bearer.as_str()),
+        ("Canon-Role", "planner"),
+        ("Canon-Actor", "plan"),
+        ("Canon-Session", "plan-1"),
+        ("Canon-Session-Origin", "harness"),
+    ];
+    let path = format!("/repos/{REPOSITORY}/v2/status");
+    let answered = send(server.address, "GET", &path, &told, &[], None);
+    assert_eq!(answered.status, 200);
+    let after = fs::read_to_string(&seen).expect("the script saw its environment");
+    assert!(
+        after
+            .lines()
+            .any(|line| line == "CANON_SESSION_ORIGIN=harness"),
+        "{after}"
+    );
+    // a value nobody knows, or one that does not even decode, refuses nothing
+    for odd in ["sworn", "%ZZ", ""] {
+        let told = told.map(|(name, value)| match name {
+            "Canon-Session-Origin" => (name, odd),
+            _ => (name, value),
+        });
+        let answered = send(server.address, "GET", &path, &told, &[], None);
+        assert_eq!(answered.status, 200, "{odd:?}");
+    }
     let allowed = [
         "PATH",
         "HOME",
@@ -3002,6 +3031,7 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
     ("works.get", "the work of its number; the tests of the works show one"),
     ("works.hand", "the work of its number; the tests of the works hand one over"),
     ("works.look", "the work of its number"),
+    ("works.searched", "the work of its number"),
     ("works.open", "the design section it is about; the tests of the works open one"),
     ("works.release", "the work of its number; the tests of the works let one go"),
     ("works.save", "the work of its number; the tests of the works save a draft"),
@@ -3077,6 +3107,7 @@ const WRITES: &[&str] = &[
     "works.block",
     "works.settle",
     "works.look",
+    "works.searched",
     "works.close",
     "works.withdraw",
     "works.release",

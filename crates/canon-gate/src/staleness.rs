@@ -103,6 +103,7 @@ use chrono::{DateTime, Utc};
 
 use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
+use crate::derived::Stamp;
 use crate::failure_class::{FailureClass, Violation};
 use crate::policy::{
     PolicyDiagnostic, StalenessMode, DEFAULT_MAX_COMMITS_BEHIND, DEFAULT_SURFACE_SCOPED,
@@ -235,10 +236,18 @@ impl Candidate<'_> {
 /// every content-malformed record (module doc) — no separate skip
 /// logic needed here.
 fn fold_latest_green_cells(ctx: &GateContext) -> Vec<GreenCell> {
+    let stamps = ctx.evidence_index().stamps.iter().map(Option::as_ref);
+    green_cells_of(ctx, ctx.evidence.iter().zip(stamps))
+}
+
+/// [`fold_latest_green_cells`] over `records`, each with its [`Stamp`], as if the ledger held no other evidence.
+fn green_cells_of<'a>(
+    ctx: &GateContext,
+    records: impl Iterator<Item = (&'a EvidenceRecord, Option<&'a Stamp>)>,
+) -> Vec<GreenCell> {
     // Every cell the record answers (`CellSubject::all_of`): a
     // task+scenario record's staleness degrades its scenario cell too.
-    let stamps = &ctx.evidence_index().stamps;
-    let candidates = ctx.evidence.iter().enumerate().flat_map(|(i, record)| {
+    let candidates = records.flat_map(|(record, stamp)| {
         let role = record
             .envelope
             .actor
@@ -246,7 +255,7 @@ fn fold_latest_green_cells(ctx: &GateContext) -> Vec<GreenCell> {
             .as_ref()
             .map(|r| r.as_str().to_string());
         // The record's digest is the one the shared stamp already holds.
-        let digest = match &stamps[i] {
+        let digest = match stamp {
             Some(stamp) => stamp.digest.clone(),
             None => content_digest(&serde_json::to_value(record).unwrap_or_default()),
         };
@@ -601,12 +610,9 @@ impl GitMemo {
         if let Some(&known) = self.base.get(sha) {
             return known;
         }
-        let commit = format!("{sha}^{{commit}}");
-        let found = match self.probe(repo, &["rev-parse", "--verify", "--quiet", &commit]) {
-            Probe::Yes => match self.probe(
-                repo,
-                &["merge-base", "--is-ancestor", sha, code_commit::head()],
-            ) {
+        let ancestor = ["merge-base", "--is-ancestor", sha, code_commit::head()];
+        let found = match self.probe(|| commit_is_here(repo, sha)) {
+            Probe::Yes => match self.probe(|| asked(repo, &ancestor)) {
                 Probe::Yes => Base::Ancestor,
                 Probe::No => Base::NotAncestor,
                 Probe::Unanswered => Base::Unavailable,
@@ -618,17 +624,14 @@ impl GitMemo {
         found
     }
 
-    /// A call whose answer is its exit status: zero is yes, one is no, anything else (git did not start, ran out of
-    /// time or size, or failed for a reason that is not the question) is no answer.
-    fn probe(&mut self, repo: &Path, args: &[&str]) -> Probe {
+    /// A question of [`asked`], unless git has stopped answering.
+    fn probe(&mut self, question: impl FnOnce() -> Result<bool, GitError>) -> Probe {
         if self.stopped {
             return Probe::Unanswered;
         }
-        #[cfg(test)]
-        tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
-        match GitCall::new(repo).args(args).no_lazy_fetch().run() {
-            Ok(_) => Probe::Yes,
-            Err(GitError::Exit { code: Some(1), .. }) => Probe::No,
+        match question() {
+            Ok(true) => Probe::Yes,
+            Ok(false) => Probe::No,
             Err(error) => {
                 self.stopped = error.is_stopped();
                 Probe::Unanswered
@@ -694,6 +697,28 @@ impl GitMemo {
         let out = self.run_git(repo, &["rev-list", "--count", &range])?;
         out.trim().parse().ok()
     }
+}
+
+/// A call whose answer is its exit status: zero is yes, one is no, anything else (git did not start, ran out of time or
+/// size, or failed for a reason that is not the question) is no answer. No remote is asked.
+fn asked(repo: &Path, args: &[&str]) -> Result<bool, GitError> {
+    #[cfg(test)]
+    tests::ASKED.with_borrow_mut(|asked| asked.push(args.join(" ")));
+    match GitCall::new(repo).args(args).no_lazy_fetch().run() {
+        Ok(_) => Ok(true),
+        Err(GitError::Exit { code: Some(1), .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether this clone holds the commit `sha`. A partial clone asks its remote for none it lacks, so it answers as a full
+/// one does.
+///
+/// # Errors
+/// Git gave no answer.
+pub fn commit_is_here(repo: &Path, sha: &str) -> Result<bool, GitError> {
+    let commit = format!("{sha}^{{commit}}");
+    asked(repo, &["rev-parse", "--verify", "--quiet", &commit])
 }
 
 /// One call of [`GitMemo::prefill`]: what it wrote, when it succeeded. Whatever else it did says nothing: the batch is
@@ -889,7 +914,7 @@ impl GateCheck for StalenessCheck {
 pub(crate) fn compute(ctx: &GateContext) -> Staleness {
     let cells = fold_latest_green_cells(ctx);
     let judge = |memo: &mut GitMemo| evaluate(ctx, &cells, ctx.code_tree.as_deref(), memo);
-    // a read that judges records one at a time keeps one memo for all of them ([`GateContext::ask_about_all_bases`])
+    // a read that judges records one at a time keeps one memo for all of them ([`GateContext::standing_alone`])
     if let Some(kept) = ctx.derived.git.get() {
         judge(&mut kept.lock().unwrap_or_else(PoisonError::into_inner))
     } else {
@@ -897,15 +922,45 @@ pub(crate) fn compute(ctx: &GateContext) -> Staleness {
     }
 }
 
+/// What a record of passing evidence says of the code, judged alone ([`GateContext::standing_alone`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    Current,
+    Stale,
+    /// Its base commit could not be read, or git gave no answer about it.
+    Unknown,
+}
+
 impl GateContext {
-    /// For a read that then judges the records one at a time, with [`GateContext::evidence`] holding one of them: asks
-    /// git at once about the base commits of all passing evidence, and keeps every answer of git's for those checks, so
-    /// none is asked twice. The first call asks and a later one does nothing, as every call does under
-    /// `staleness.mode: off`.
-    pub fn ask_about_all_bases(&self) {
-        if self.policy.staleness.mode == StalenessMode::Off {
-            return;
+    /// Where `record` stands against the code whose tree is `code_tree`, as if the ledger held no other evidence: what
+    /// [`Self::staleness_violations`] and [`Self::staleness_unresolvable`] would say of it. For a read that judges the
+    /// records one at a time: nothing the context derives from its corpus is derived again for one, and git is asked
+    /// nothing twice.
+    pub fn standing_alone(&self, record: &EvidenceRecord, code_tree: Option<&str>) -> Standing {
+        let mode = self.policy.staleness.mode;
+        if mode == StalenessMode::Off {
+            return Standing::Current;
         }
+        let stamp = Stamp::of(record);
+        let cells = green_cells_of(self, std::iter::once((record, stamp.as_ref())));
+        let mut memo = self
+            .answers_about_all_bases()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let found = evaluate(self, &cells, code_tree, &mut memo);
+        // what git gave no answer about is not known to be stale
+        if mode == StalenessMode::Require && found.violations.len() > found.unanswered {
+            Standing::Stale
+        } else if found.unresolvable.is_empty() {
+            Standing::Current
+        } else {
+            Standing::Unknown
+        }
+    }
+
+    /// Every answer of git's to a read that judges the records one at a time. The first call asks git at once about the
+    /// base commits of all passing evidence.
+    fn answers_about_all_bases(&self) -> &Mutex<GitMemo> {
         self.derived.git.get_or_init(|| {
             let mut memo = GitMemo::default();
             let passing = self
@@ -915,7 +970,7 @@ impl GateContext {
             let bases = passing.filter_map(|record| record.evidence_sha.as_ref());
             memo.prefill(&self.ctx.repo, bases.map(Sha::as_str));
             Mutex::new(memo)
-        });
+        })
     }
 }
 
@@ -2116,30 +2171,32 @@ mod tests {
         let missing = "3".repeat(40);
         write_green_record(&ledger_root, "s1#1.3", "implementer", &missing, &["src/"]);
 
-        let judged = |at_once: bool| {
-            let mut ctx = ctx_for(dir.path(), &ledger_root, policy_with(0, true), fixed_now());
-            let records = ctx.evidence.clone();
-            ASKED.take();
-            if at_once {
-                ctx.ask_about_all_bases();
-            }
-            let of_each: Vec<String> = records
-                .into_iter()
-                .map(|record| {
-                    ctx.evidence = vec![record];
-                    ctx.invalidate_derived();
-                    format!(
-                        "{:?} {:?}",
-                        ctx.staleness_violations(),
-                        ctx.staleness_unresolvable()
-                    )
-                })
-                .collect();
-            (of_each, ASKED.take())
-        };
-        let (alone, singly) = judged(false);
-        let (told, together) = judged(true);
+        let mut ctx = ctx_for(dir.path(), &ledger_root, policy_with(0, true), fixed_now());
+        ASKED.take();
+        let told: Vec<Standing> = ctx
+            .evidence
+            .iter()
+            .map(|record| ctx.standing_alone(record, None))
+            .collect();
+        let together = ASKED.take();
+        let alone: Vec<Standing> = std::mem::take(&mut ctx.evidence)
+            .into_iter()
+            .map(|record| {
+                let mut ctx = ctx_for(dir.path(), &ledger_root, policy_with(0, true), fixed_now());
+                ctx.evidence = vec![record];
+                if !ctx.staleness_violations().is_empty() {
+                    Standing::Stale
+                } else if ctx.staleness_unresolvable().is_empty() {
+                    Standing::Current
+                } else {
+                    Standing::Unknown
+                }
+            })
+            .collect();
+        let singly = ASKED.take();
         assert_eq!(told, alone);
+        let of = |standing| told.iter().filter(|said| **said == standing).count();
+        assert_eq!((of(Standing::Stale), of(Standing::Unknown)), (2, 1));
         let calls = |asked: &[String]| {
             [
                 "cat-file --batch-check",
@@ -2161,15 +2218,11 @@ mod tests {
         write_green_record(&ledger_root, "s1#1.3", "implementer", &base, &["src/"]);
         write_and_commit(dir.path(), "src/a.rs", "2", "code moved");
 
-        let mut ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
-        let records = ctx.evidence.clone();
-        assert_eq!(records.len(), 3);
+        let ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
+        assert_eq!(ctx.evidence.len(), 3);
         ASKED.take();
-        ctx.ask_about_all_bases();
-        for record in records {
-            ctx.evidence = vec![record];
-            ctx.invalidate_derived();
-            assert_eq!(ctx.staleness_violations().len(), 1);
+        for record in &ctx.evidence {
+            assert_eq!(ctx.standing_alone(record, None), Standing::Stale);
         }
         let asked = ASKED.take();
         let once: std::collections::BTreeSet<&String> = asked.iter().collect();
