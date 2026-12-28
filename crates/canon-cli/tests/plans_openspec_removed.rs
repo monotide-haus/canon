@@ -408,8 +408,12 @@ const ALLOWLIST: &[(&str, &str)] = &[
         "the `PLANS` and `ARTIFACTS` reasons of CONFIG_INVALID",
     ),
     (
-        "crates/canon-cli/src/artifact_ingest.rs",
+        "crates/canon-cli/src/artifact_ingest/mod.rs",
         "the refusal of the removed `artifacts.openspec_root` key",
+    ),
+    (
+        "crates/canon-cli/src/artifact_ingest/source_config.rs",
+        "the removed `artifacts.openspec_root` key that is refused",
     ),
     (
         "crates/canon-cli/src/scaffold_comments.rs",

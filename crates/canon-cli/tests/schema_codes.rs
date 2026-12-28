@@ -1380,6 +1380,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "directives",
         "evidence",
         "evidence_attach",
+        "artifact_ingest",
         "gate",
         "status",
         "git_rev",
