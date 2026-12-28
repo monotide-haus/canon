@@ -3,12 +3,15 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/records.rs"]
+mod records;
 
 use std::path::Path;
 
 use canon_cli::next::{scoped, After, Scope};
 use canon_cli::status::StatusReport;
 use canon_cli::work_count::{self, Work};
+use canon_store::git_tier::{reads_under, FileStamp};
 use clap::Parser as _;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -480,4 +483,46 @@ fn the_next_steps_of_a_write_are_the_same_before_any_scenario() {
         assert_eq!(summarised(r, &scope).len(), 1, "{scope:?}");
         answers_as_every_subject(r, &every, &scope);
     }
+}
+
+/// The ledger's reviews are loaded to judge the scenarios, and the check of references asks the same load for their ids.
+#[test]
+fn status_opens_each_review_record_once() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "reviews",
+            "scenario",
+            "cart.view.01",
+            "--project",
+            "root",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev",
+            "--role",
+            "reviewer",
+            "--original-spec-ref",
+            "cart.feature",
+        ],
+    );
+    let reviews = r.join(".canon/ledger/kind=review");
+    let files = records::files_below(&reviews);
+    assert!(!files.is_empty());
+    // a file written in the last seconds is read again each time, whoever asks
+    let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
+    for file in &files {
+        std::fs::File::options()
+            .write(true)
+            .open(file)
+            .unwrap()
+            .set_modified(written)
+            .unwrap();
+    }
+    let before = reads_under(&reviews).files;
+    let line = ["canon", "status", "--json", "--repo", r.to_str().unwrap()];
+    let _exit = canon_cli::run::run(canon_cli::cli::Cli::try_parse_from(line).unwrap());
+    assert_eq!(reads_under(&reviews).files - before, files.len());
 }

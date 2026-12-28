@@ -621,6 +621,19 @@ impl GitTier {
         kind == RecordKind::Evidence && !self.one_file_a_record
     }
 
+    /// The record of `kind` in the file at `absolute` as this process read and validated it, when the file has not changed
+    /// since: for a reader of record bodies that need not open it again.
+    pub fn remembered(&self, kind: RecordKind, absolute: &Path) -> Option<Arc<RawRecord>> {
+        let stamp = FileStamp::of(&std::fs::symlink_metadata(absolute).ok()?);
+        let candidate = Candidate {
+            absolute: absolute.to_path_buf(),
+            relative: PathBuf::new(),
+            stamp,
+            one_file_a_record: self.one_file_a_record,
+        };
+        remembered(kind, &candidate)?.ok()
+    }
+
     /// Where this tier keeps a record of `kind` with this body.
     pub fn path_of(
         &self,
