@@ -25,14 +25,14 @@ use canon_cli::schema::META;
 const EMIT_WINDOW: usize = 6;
 
 /// Files that are not error sites: the registry and the generated table, and
-/// `context.rs`, whose one code (`CONFIG_REQUIRED`, built by `require_config`)
+/// `context/config.rs`, whose one code (`CONFIG_REQUIRED`, built by `require_config`)
 /// is emitted by `run::entry` for every command that needs canon state (see
 /// [`needs_config_leaves`]); `input.rs`, whose INPUT_* codes `derive` attributes to every
 /// leaf that takes `--input`.
 const IGNORED: &[&str] = &[
     "cli_error.rs",
     "schema_codes.rs",
-    "context.rs",
+    "context/config.rs",
     "input.rs",
     "old_layout.rs",
     "read_cause.rs",
@@ -1384,6 +1384,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "gate",
         "status",
         "git_rev",
+        "context",
         "brief_check",
         "brief_approve",
         "brief",
