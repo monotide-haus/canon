@@ -85089,8 +85089,8 @@
           },
           {
             "code": "SCENARIO_CONFLICT",
-            "fix": "Inspect the reason (`ALREADY_CLOSED`, `CYCLE`, `FORKED_STATE`, `MISSING_REQUIRED_CASE`, `REPLACEMENT_NOT_ACTIVE`, `SELF_SUPERSEDE`) and adjust the target or replacement scenario ids.",
-            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, or creates a supersession cycle; under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
+            "fix": "Inspect the reason (`ALREADY_CLOSED`, `CYCLE`, `FORKED_STATE`, `MISSING_REQUIRED_CASE`, `NUMBER_HAS_RECORDS`, `REPLACEMENT_NOT_ACTIVE`, `SELF_SUPERSEDE`) and adjust the target or replacement scenario ids.",
+            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, creates a supersession cycle, or a new scenario asks for a number that records name; under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
             "reasons": [
               {
                 "fix": "Use an active scenario id or pass the identical decision arguments for an idempotent repeat.",
@@ -85111,6 +85111,11 @@
                 "fix": "Add another required-case scenario on that surface first, or close the remaining active scenarios on that surface.",
                 "meaning": "closing this scenario would leave its feature surface with active scenarios and no required case (such as `@case:failure`)",
                 "reason": "MISSING_REQUIRED_CASE"
+              },
+              {
+                "fix": "Create the id the hint names, or restore the removed scenario's part of the file from git.",
+                "meaning": "`scenarios create`: no `.feature` file declares the id, yet evidence, reviews, audits or divergences of the spec root name it, and a new scenario would count them as its own",
+                "reason": "NUMBER_HAS_RECORDS"
               },
               {
                 "fix": "Point `--by` at an active scenario declared in the spec corpus.",
@@ -86451,7 +86456,7 @@
           {
             "code": "SCENARIO_CONFLICT",
             "fix": "Add a scenario of the case the message names to the feature surface; after the mode ends `canon gate check` asks for it where the policy requires the case.",
-            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, or creates a supersession cycle; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
+            "meaning": "the scenario's lifecycle state or surface coverage does not allow the call: it is already retired/superseded, has a forked scenario_state, would leave an active surface missing a required case, supersedes itself, names a closed replacement, creates a supersession cycle, or a new scenario asks for a number that records name; under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
           },
           {
             "code": "SCENARIO_INDEX_CHECK_FAILED",

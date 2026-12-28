@@ -490,12 +490,16 @@ pub fn gives(leaf: &clap::ArgMatches, name: &str) -> bool {
 }
 
 /// The lock for the leaf `parsed` names, taken by `main` once every refusal that needs no state is behind it and before the
-/// leaf runs, and released when the run ends. `Ok(None)` for a leaf that does not hold it, a run that writes nothing, a
+/// leaf runs, and released when the run ends. `Ok(None)` for a leaf that does not hold it, a run that writes nothing (a
+/// batch judging its elements is one: it takes the lock itself, [`crate::scenario_batch::hold`]), a
 /// directory with no `canon.yaml` and one whose records are on a canon server (nothing there for a plan to read); the refusal is the exit code of the answer already printed.
 pub fn hold_for_call(
     command_tree: &clap::Command,
     parsed: &clap::ArgMatches,
 ) -> Result<Option<Hold>, ExitCode> {
+    if crate::scenario_batch::judging() {
+        return Ok(None);
+    }
     let mut names = Vec::new();
     let mut leaf = parsed;
     while let Some((name, sub)) = leaf.subcommand() {

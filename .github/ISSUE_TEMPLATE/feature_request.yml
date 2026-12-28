@@ -1,0 +1,24 @@
+name: Request
+description: Something canon does not do yet, or should do differently
+labels: ["enhancement", "kind:request"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What were you doing, and where did canon stop helping?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should canon answer or do then? An example of the command and its output helps.
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What you do today
+    validations:
+      required: false
