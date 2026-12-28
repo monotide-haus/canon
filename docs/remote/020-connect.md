@@ -1,6 +1,6 @@
 # Connect a repository
 
-Moving a repository in copies its settings and records to the server. From then on the records on the server count, or those on the [git host](records-host.md) the server keeps them on, and the product repository keeps a pointer to the server. You can move it out again at any time.
+Moving a repository in copies its settings and records to the server. From then on the records on the server count, or those on the [git host](070-records-host.md) the server keeps them on, and the product repository keeps a pointer to the server. You can move it out again at any time.
 
 The commands below run where the server runs. On Kubernetes put `kubectl -n canon exec deploy/canon-server --` in front, with compose `docker compose exec canon-server`.
 
@@ -85,13 +85,13 @@ git push -q origin "$commit:refs/heads/collect/records"
 echo "$commit"
 ```
 
-[Move the first import aside](backup.md#bring-a-repository-back) and import with `--commit <that commit>`. `otherBranches` now names only the branches you gave up, and `missingCommits` only commits that no branch or pull request holds. Both should be empty. It does not check the files you merged by hand.
+[Move the first import aside](060-backup.md#bring-a-repository-back) and import with `--commit <that commit>`. `otherBranches` now names only the branches you gave up, and `missingCommits` only commits that no branch or pull request holds. Both should be empty. It does not check the files you merged by hand.
 
 Then delete `collect/records`; the server keeps the commit. Evidence and reviews of an open branch count on that branch's commits, so `canon gate check` on the default branch may call them stale until the branch lands. When you bring an open branch up to date with the pointer of step 2, let it delete its `.canon/` too: from now on its records are on the server.
 
 It refuses a repository the server already has, and an owner that is not in the settings. It also refuses a commit whose feature files `canon inventory sync` refuses, and names each problem. A refused import leaves nothing behind.
 
-If the repository was in the remote mode of 0.51 to 0.62, its records are not in the commit: use [Move from the old remote mode](migrate.md).
+If the repository was in the remote mode of 0.51 to 0.62, its records are not in the commit: use [Move from the old remote mode](100-migrate.md).
 
 ## 2. Leave a pointer in the product
 
@@ -107,7 +107,7 @@ skills:
 
 Keep the `skills:` block the file had: `canon skills-install` reads it here. Then run `canon init` and `canon skills-install` in the checkout and commit what they change. In a repository with a pointer, `init` rewrites canon's block in `AGENTS.md` for work on a server.
 
-Nothing else goes into the `remote:` block. The settings now live on the server: read them with `canon texts get canon.yaml` and change them with `canon texts put`. Commands that read or write records, and the gate, now work on the server when run in the checkout. A command the server does not run, such as `canon export` or `canon report check`, answers `REMOTE_OPERATION_UNSUPPORTED`. Outside a checkout, name both as [Clients and tokens](clients.md) shows.
+Nothing else goes into the `remote:` block. The settings now live on the server: read them with `canon texts get canon.yaml` and change them with `canon texts put`. Commands that read or write records, and the gate, now work on the server when run in the checkout. A command the server does not run, such as `canon export` or `canon report check`, answers `REMOTE_OPERATION_UNSUPPORTED`. Outside a checkout, name both as [Clients and tokens](040-clients.md) shows.
 
 Remove canon's own steps from the product's CI, except those that send test reports. A job that cannot reach the server cannot ask it for the gate; an agent does.
 
@@ -119,9 +119,9 @@ A canon server before 0.68 imported `.canon/vocab/` and left `canon.project.yaml
 canon texts put canon.project.yaml --expected none --content "$(git show <imported commit>:canon.project.yaml)" --actor <your id> --session <any id>
 ```
 
-The next command reads it. This keeps every record written since the import, also where the records [live on a git host](records-host.md).
+The next command reads it. This keeps every record written since the import, also where the records [live on a git host](070-records-host.md).
 
-`texts put` brings no plugin files. A repository whose `vocabDir` lies outside `.canon/` needs another import, and that works only while nobody has written to the server and its records are on no git host: [move the server's copy aside](backup.md#bring-a-repository-back) and import again. A second import does not hold what was written since the first. With a git host the server refuses it, because the host has the records and [the host wins](records-host.md#switch-it-off-or-go-back-to-an-older-version). canon has no command that adds plugin files to such a repository.
+`texts put` brings no plugin files. A repository whose `vocabDir` lies outside `.canon/` needs another import, and that works only while nobody has written to the server and its records are on no git host: [move the server's copy aside](060-backup.md#bring-a-repository-back) and import again. A second import does not hold what was written since the first. With a git host the server refuses it, because the host has the records and [the host wins](070-records-host.md#switch-it-off-or-go-back-to-an-older-version). canon has no command that adds plugin files to such a repository.
 
 ## 3. Link a change to its pull request
 

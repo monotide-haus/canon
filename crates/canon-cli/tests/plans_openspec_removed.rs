@@ -379,7 +379,7 @@ const HISTORY_DIRS: &[&str] = &[
     ".canon/changes/canon-0-52/",
     ".canon/changes/canon-0-54-openspec-end/",
     "docs/research/",
-    "docs/design/ledger-layout.md",
+    "docs/design/010-ledger-layout.md",
 ];
 
 /// The conformance case that holds the refusal's input and its expected output, and the cases that print the removed-spellings table

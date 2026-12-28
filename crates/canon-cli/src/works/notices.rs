@@ -1,4 +1,4 @@
-//! What a holder is told of the items its work is about (`docs/design/plan-graph.md`, "Replacing a design"): one means
+//! What a holder is told of the items its work is about (`docs/design/020-plan-graph.md`, "Replacing a design"): one means
 //! something else now, or is dropped. A session is told once of each such line, with the answer of its next command, as of a
 //! take-over; `works open` and `works list` say nothing of items ([`Place::enter_without_items`]) and read their lines only
 //! to judge which milestones a work belongs to. `works get` names the changed items that nobody looked at for the work.

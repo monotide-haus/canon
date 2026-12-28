@@ -2732,7 +2732,7 @@ def main(argv: list[str] | None = None) -> int:
         "renovate.json",
         "Cargo.lock",
         "Cargo.toml",
-        # Workspace clippy configuration (rust-coding-rules.md §1); clippy reads it from the root.
+        # Workspace clippy configuration (030-rust-coding-rules.md §1); clippy reads it from the root.
         "clippy.toml",
         # The cargo-deny configuration (advisories, licenses, bans, sources); `cargo deny` reads it from the root.
         "deny.toml",

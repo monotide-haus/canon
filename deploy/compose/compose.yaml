@@ -1,4 +1,4 @@
-# The canon server on one machine, to try it. docs/remote/try.md walks through it, from the first start to a review that is
+# The canon server on one machine, to try it. docs/remote/000-try.md walks through it, from the first start to a review that is
 # written in one empty folder and read in another. It listens on this machine only.
 #
 # The image is built from this checkout (deploy/image/Dockerfile, `source`), which takes some minutes the first time. To run a
@@ -36,7 +36,7 @@ volumes:
   data: {}
   backup: {}
 
-# One line each; see docs/remote/try.md
+# One line each; see docs/remote/000-try.md
 secrets:
   code-username:
     file: ./secrets/code-username

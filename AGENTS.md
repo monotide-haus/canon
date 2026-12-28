@@ -13,7 +13,7 @@ This repository holds Canon, a 12-crate Rust workspace (`crates/`) and Bun packa
 ## Coding and documentation rules
 
 - **Toolchain:** `rust-toolchain.toml` pins the Rust channel (`1.100.1`) shared by local builds, CI jobs, and release workflows.
-- **Lints and boundaries:** Root `Cargo.toml` (`[workspace.lints]`) and `clippy.toml` define the workspace lints (`docs/design/rust-coding-rules.md`). Production code (`--lib --bins`) forbids `unwrap()`, crate sources forbid `pub(super)` and `pub(in ..)` (`scripts/check_visibility.sh`), and every `git` invocation in `crates/*/src` goes through `canon_store::git::GitCall` (except `crates/canon-server/src/git.rs`, which cannot depend on `canon-store`; enforced by `scripts/check_git_boundary.py`).
+- **Lints and boundaries:** Root `Cargo.toml` (`[workspace.lints]`) and `clippy.toml` define the workspace lints (`docs/design/030-rust-coding-rules.md`). Production code (`--lib --bins`) forbids `unwrap()`, crate sources forbid `pub(super)` and `pub(in ..)` (`scripts/check_visibility.sh`), and every `git` invocation in `crates/*/src` goes through `canon_store::git::GitCall` (except `crates/canon-server/src/git.rs`, which cannot depend on `canon-store`; enforced by `scripts/check_git_boundary.py`).
 - **Generated files:** Do not hand-edit generated blocks or specs.
   - Regenerate `canon:generated` blocks (`CHANGELOG.md`, `canon/skills/reference/role-*.md`, `packages/website/src/content/docs/{,ko/}cli.mdx`) with `just docs` (`CANON_BLESS_DOCS=1 cargo test -p canon-cli --test docs_generated`).
   - Regenerate `docs/cli/canon.cli.json` with `CANON_BLESS_CLI_SPEC=1 cargo test -p canon-cli --test cli_spec`.

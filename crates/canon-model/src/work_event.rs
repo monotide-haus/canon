@@ -1,4 +1,4 @@
-//! `WorkEvent`: one event of a work, the record kind `work_event` (`docs/design/plan-graph.md`, "The records").
+//! `WorkEvent`: one event of a work, the record kind `work_event` (`docs/design/020-plan-graph.md`, "The records").
 //!
 //! A work is somebody doing something about one or more items. It is the sum of its events and nothing else: every event is a
 //! record of its own that no other event replaces, so two clones that both wrote merge without a conflict.

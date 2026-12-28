@@ -1,4 +1,4 @@
-//! The lines about items, read once and followed (`docs/design/plan-graph.md`, "Replacing a design").
+//! The lines about items, read once and followed (`docs/design/020-plan-graph.md`, "Replacing a design").
 //!
 //! The lines of an item are in one order, that of the events of a work: the counter, then the time, then the id. Where an item
 //! went is what its last line of `same`, `changed_into`, `split`, `dropped` or `source_dropped` says; whether it is put off or

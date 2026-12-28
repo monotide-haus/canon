@@ -20,7 +20,7 @@ mirror:
   url: https://git.example.com
 ```
 
-Give the server the user name and token as files ([Settings](settings.md)); with the chart, as the Secret `secrets.mirror.name`. A new token needs no restart.
+Give the server the user name and token as files ([Settings](120-settings.md)); with the chart, as the Secret `secrets.mirror.name`. A new token needs no restart.
 
 If the mirror does not have a commit yet, the server answers 503 and records nothing: a mirror may lag behind, so it proves no absence. Try again when the mirror has caught up.
 
