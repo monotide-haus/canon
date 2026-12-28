@@ -388,12 +388,11 @@ impl<T> Kind<T> {
             .records()
             .ledger_tier()
             .read_located(kind)
-            .map(|(read, _)| {
+            .map_or_default(|(read, _)| {
                 read.into_iter()
                     .map(|(relative, raw)| (root.join(relative), raw))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         let mut found = Kind::none();
         for file in found.files(root, kind.as_str(), may) {
             let Some(id) = file.file_stem().and_then(|stem| stem.to_str()) else {
