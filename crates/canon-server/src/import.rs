@@ -178,7 +178,7 @@ pub fn import(
             commit: &commit,
             history: RECORDS_REF,
         };
-        let moved = crate::migrate::move_files(request.canon, &imported)?;
+        let moved = crate::migrate::move_files(request.canon, &imported, None)?;
         index_scenarios(repository, request.canon, folder, &commit)?;
         save(folder, "import", &commit, &taken.left)?;
         store.publish_new(repository, folder)?;

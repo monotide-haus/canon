@@ -23,7 +23,7 @@ use canon_server::code::{
 };
 use canon_server::config::Config;
 use canon_server::import::{export, import, OldHost, Request};
-use canon_server::migrate::migrate;
+use canon_server::migrate::{migrate, Approval};
 use canon_server::run::{
     Code as _, Folder, Found, Placed, Records as _, Repository, StoreError, Writer, RECORDS_REF,
 };
@@ -1694,7 +1694,7 @@ fn server_store_26_a_repository_of_an_older_canon_is_moved_in_one_commit() {
     assert!(hint.contains("canon-server migrate --repository"), "{hint}");
 
     let before = commits(&folder);
-    let done = migrate(&moved.store, &CANON, &widget()).unwrap();
+    let done = migrate(&moved.store, &CANON, &widget(), None).unwrap();
     assert_eq!(done["changed"], true, "{done}");
     assert_eq!(commits(&folder), before + 1, "one commit");
     assert_eq!(before_0631::digests(&canon), held);
@@ -1708,7 +1708,7 @@ fn server_store_26_a_repository_of_an_older_canon_is_moved_in_one_commit() {
         "what the move needed for itself is not kept"
     );
 
-    let again = migrate(&moved.store, &CANON, &widget()).unwrap();
+    let again = migrate(&moved.store, &CANON, &widget(), None).unwrap();
     assert_eq!(again["changed"], false, "{again}");
     assert_eq!(commits(&folder), before + 1);
     moved.note(2, 1);
@@ -1738,7 +1738,7 @@ fn a_setting_canon_no_longer_reads_goes_in_the_commit_that_moves_the_records() {
         )
         .unwrap();
     let count = commits(&folder);
-    let done = migrate(&moved.store, &CANON, &widget()).unwrap();
+    let done = migrate(&moved.store, &CANON, &widget(), None).unwrap();
     let effects = done["effects"].to_string();
     assert!(effects.contains("delete handoff_templates"), "{done}");
     assert_eq!(commits(&folder), count + 1, "one commit");
@@ -1746,7 +1746,62 @@ fn a_setting_canon_no_longer_reads_goes_in_the_commit_that_moves_the_records() {
     assert_eq!(before_0631::digests(&folder.join(".canon")), held);
     let (code, found, _) = moved.gate();
     assert_eq!((code, found), (gate.0, gate.1));
-    let again = migrate(&moved.store, &CANON, &widget()).unwrap();
+    let again = migrate(&moved.store, &CANON, &widget(), None).unwrap();
+    assert_eq!(again["changed"], false, "{again}");
+}
+
+/// The policy waits for a person while the records move, and moves in one commit with their answer.
+#[test]
+fn the_old_keys_of_a_policy_wait_for_the_answer_of_a_person_and_hold_nothing_up() {
+    let moved = moved();
+    let folder = moved.folder();
+    let policy = folder.join(".canon/policy.yaml");
+    let old = "reviews: { max_rounds: 3 } # three\n";
+    moved
+        .store
+        .write(
+            &widget(),
+            &moved.fixture.main,
+            &WRITER,
+            "texts.put",
+            &[],
+            &mut |folder| {
+                before_0631::take_apart(&folder.path.join(".canon"), digest8);
+                fs::write(folder.path.join(".canon/policy.yaml"), old).unwrap();
+                let _ = fs::remove_file(folder.path.join(".canon/policy.approval.json"));
+                true
+            },
+        )
+        .unwrap();
+    let done = migrate(&moved.store, &CANON, &widget(), None).unwrap();
+    assert_eq!(done["changed"], true, "the records move: {done}");
+    let waits = &done["warnings"][0];
+    assert_eq!(waits["code"], "POLICY_MIGRATION_WAITS", "{done}");
+    let said = waits["message"].as_str().unwrap();
+    assert!(
+        said.contains("review-rounds: error (max_rounds: 3)"),
+        "{said}"
+    );
+    assert!(said.contains("canon-server migrate --repository"), "{said}");
+    assert_eq!(fs::read_to_string(&policy).unwrap(), old);
+
+    let count = commits(&folder);
+    let answer = Approval {
+        approver: "Ada",
+        note: "yes, move it",
+    };
+    let done = migrate(&moved.store, &CANON, &widget(), Some(&answer)).unwrap();
+    assert_eq!(done["changed"], true, "{done}");
+    assert_eq!(done["warnings"], json!([]), "{done}");
+    assert_eq!(commits(&folder), count + 1, "one commit");
+    let text = fs::read_to_string(&policy).unwrap();
+    assert!(text.starts_with("# reviews: three\nlint:\n"), "{text}");
+    let held = fs::read(folder.join(".canon/policy.approval.json")).unwrap();
+    let held: Value = serde_json::from_slice(&held).unwrap();
+    assert_eq!(held["approved_by"], "Ada", "{held}");
+    assert_eq!(held["note"], "yes, move it", "{held}");
+    assert!(held.get("relay").is_none_or(Value::is_null), "{held}");
+    let again = migrate(&moved.store, &CANON, &widget(), Some(&answer)).unwrap();
     assert_eq!(again["changed"], false, "{again}");
 }
 
@@ -1774,7 +1829,7 @@ fn server_store_25_an_import_moves_the_records_of_an_older_canon_before_its_firs
     let folder = store.folder(&widget()).unwrap();
     assert_eq!(before_0631::digests(&folder.join(".canon")), held);
     assert_eq!(
-        migrate(&store, &CANON, &widget()).unwrap()["changed"],
+        migrate(&store, &CANON, &widget(), None).unwrap()["changed"],
         false
     );
     // the commit the records name is not on main, and was found in them all the same

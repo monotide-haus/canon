@@ -1,6 +1,6 @@
 //! The authoring surface as a value: the types `canon context` answers with.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use canon_vocab::CapabilitySnapshot;
 use schemars::JsonSchema;
@@ -231,6 +231,17 @@ pub enum ReviewsSurface {
     },
 }
 
+/// `lint:` (0.72): the lanes left out, and every rule with its level, its options and since when it is so, those the policy
+/// does not set included.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct LintSurface {
+    pub exclude_lanes: Vec<String>,
+    pub rules: Vec<crate::lint_view::RuleLine>,
+    /// The rules the policy sets: the outline names only these.
+    #[serde(skip)]
+    pub(crate) set: BTreeSet<&'static str>,
+}
+
 /// `canon_gate::PolicyResolution`'s own fields, summarized field-by-field
 /// via [`PolicyFieldSurface`] — one Rust field per `PolicyResolution` field,
 /// so the mapping between "what the gate resolved" and "what context shows"
@@ -254,6 +265,8 @@ pub struct PolicySurface {
     /// `reviews:` (0.61), the review round cap. Skipped when absent (no round is capped).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reviews: Option<ReviewsSurface>,
+    /// The lint rules (0.72), as `canon policy get` shows them.
+    pub lint: LintSurface,
     /// `PolicyResolution::is_clean()` — whether `policy.yaml` loaded with
     /// zero problems for this repo.
     pub clean: bool,
@@ -330,8 +343,7 @@ pub struct ReviewSurface {
     /// The `review` kind's fields → required, the SAME map
     /// `kinds.review.envelopeFields` carries.
     pub review_fields: BTreeMap<String, bool>,
-    /// `spec_coverage.require_review`. `None` = not required here
-    /// (absent, or `spec_coverage` itself is absent or invalid).
+    /// What the rule `review-missing` asks for. `None` = not required here (its level is not `error`).
     pub require_review: Option<ReviewRequirementSurface>,
 }
 

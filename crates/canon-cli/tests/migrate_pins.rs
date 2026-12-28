@@ -243,7 +243,10 @@ fn commit_ledger(repo: &Path) {
 /// Preview, then commit that plan.
 fn apply_plan(repo: &Path) -> String {
     let digest = plan_digest(repo);
-    ok(repo, &["migrate", "--commit", "--plan-digest", &digest])
+    // The plan after the reviews are done is the policy's, which a person approves (0.72).
+    let approver = ["--approver", "owner"];
+    let commit = ["migrate", "--commit", "--plan-digest", &digest];
+    ok(repo, &[&commit[..], &approver].concat())
 }
 
 fn plan_digest(repo: &Path) -> String {

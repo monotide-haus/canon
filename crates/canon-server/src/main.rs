@@ -27,7 +27,7 @@ const USAGE: &str = "usage: canon-server <command> --config <file>, the command 
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
 restore --repository <owner/name> --from <dir>; publish --repository <owner/name>; \
-migrate --repository <owner/name>; create --repository <owner/name> [--closed]; \
+migrate --repository <owner/name> [--approver <name> --note <text>]; create --repository <owner/name> [--closed]; \
 import-works --repository <owner/name> --input <file> [--dry-run]; open --repository <owner/name>; archive [--repository <owner/name>] [--refill]; \
 replaced --repository <owner/name> [--confirmed <commit> --by <name>]; tokens <create|list|revoke> [--name <host>] \
 [--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; check (takes no --config); --version";
@@ -379,8 +379,18 @@ fn command(args: &Args) -> Result<Value, String> {
         }
         "migrate" => {
             let repository = args.repository()?;
-            migrate::migrate(&parts(&config)?.store, &config.canon, &repository)
-                .map_err(|problem| problem.to_string())
+            let approval = match (args.get("approver"), args.get("note")) {
+                (Some(approver), Some(note)) => Some(migrate::Approval { approver, note }),
+                (None, None) => None,
+                _ => return Err("--approver and --note go together: who approved the policy, and what they said".into()),
+            };
+            migrate::migrate(
+                &parts(&config)?.store,
+                &config.canon,
+                &repository,
+                approval.as_ref(),
+            )
+            .map_err(|problem| problem.to_string())
         }
         "archive" => {
             let parts = parts(&config)?;

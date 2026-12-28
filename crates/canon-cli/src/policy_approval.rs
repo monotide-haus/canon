@@ -80,8 +80,13 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
     let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
         return Ok(());
     };
-    require_sound_lint(&text)?;
-    let violations = file_schema::yaml_violations(File::PolicyYaml, &text);
+    require_valid_text(&text)
+}
+
+/// [`require_valid_policy`] of the policy `text`, which need not be on disk yet.
+pub(crate) fn require_valid_text(text: &str) -> Result<(), crate::cli_error::CliError> {
+    require_sound_lint(text)?;
+    let violations = file_schema::yaml_violations(File::PolicyYaml, text);
     // No document at all has nothing to hold against the schema: it is approved as before (#398), and said.
     if violations.is_none() {
         crate::json_out::warn(
@@ -106,7 +111,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
         )))),
         _ => {}
     }
-    if let Some(problem) = crate::advisory::unapprovable(&text, Utc::now().date_naive()) {
+    if let Some(problem) = crate::advisory::unapprovable(text, Utc::now().date_naive()) {
         return Err(crate::cli_error::refused(
             "CONFIG_INVALID",
             format!(
@@ -123,7 +128,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
             crate::served::within(paths::POLICY_FILE)
         ))));
     }
-    let refused = crate::delegation::refused_in(&text);
+    let refused = crate::delegation::refused_in(text);
     if refused.is_empty() {
         return Ok(());
     }

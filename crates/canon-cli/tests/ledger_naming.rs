@@ -1957,8 +1957,8 @@ fn ledger_naming_23_a_misnamed_divergence_is_a_layout_violation_that_gate_check_
     assert!(
         std::fs::read_to_string(repo.join(".canon/policy.yaml"))
             .unwrap()
-            .contains("spec_coverage:"),
-        "the scaffolded policy turns spec coverage on"
+            .contains("evidence-missing: { level: error"),
+        "the scaffolded policy judges the spec corpus"
     );
 
     let gate = canon_in(repo, &["gate", "check", "--json"], &[]);

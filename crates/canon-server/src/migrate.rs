@@ -21,12 +21,25 @@ const TIMEOUT: Duration = Duration::from_mins(15);
 /// The name the server's own work is recorded under.
 const SERVER: &str = "canon-server";
 
-/// Move the record files of `repository`: whether there were any to move, and what was done.
+/// The answer of a person to the move of the policy, which whoever runs the server gives.
+#[derive(Debug)]
+pub struct Approval<'a> {
+    pub approver: &'a str,
+    pub note: &'a str,
+}
+
+/// Move the record files of `repository`, and with an `approval` the old keys of its policy: whether there was anything to
+/// move, and what was done.
 ///
 /// # Errors
 /// [`StoreError::NotFound`]; [`StoreError::Invalid`] when canon refuses, with its reason; what a write of the repository
 /// answers otherwise. The records are then as they were.
-pub fn migrate(store: &Store, canon: &Path, repository: &Repository) -> Result<Value, StoreError> {
+pub fn migrate(
+    store: &Store,
+    canon: &Path,
+    repository: &Repository,
+    approval: Option<&Approval<'_>>,
+) -> Result<Value, StoreError> {
     let commit = code::tip(&store.folder(repository)?)?
         .ok_or_else(|| unavailable("the default branch of the product is not known"))?;
     let writer = Writer {
@@ -43,7 +56,7 @@ pub fn migrate(store: &Store, canon: &Path, repository: &Repository) -> Result<V
         "migrate",
         &[],
         &mut |folder| {
-            let moved = move_files(canon, folder);
+            let moved = move_files(canon, folder, approval);
             let keep = matches!(&moved, Ok(moved) if moved.effects.is_some());
             done = Some(moved);
             keep
@@ -63,23 +76,35 @@ pub fn migrate(store: &Store, canon: &Path, repository: &Repository) -> Result<V
 pub(crate) struct Moved {
     /// What `canon migrate` says it did, `None` when nothing had to move.
     pub(crate) effects: Option<Vec<Value>>,
-    /// Its `RECORD_MISNAMED` warnings: the files it leaves as they are.
+    /// What it leaves as it is: a file of another name (`RECORD_MISNAMED`), a policy that a person has to approve
+    /// (`POLICY_MIGRATION_WAITS`).
     pub(crate) warnings: Vec<Value>,
 }
 
-/// Run `canon migrate` in `folder`, preview and commit, until it has nothing left to do.
-pub(crate) fn move_files(canon: &Path, folder: &Folder<'_>) -> Result<Moved, StoreError> {
+/// Run `canon migrate` in `folder`, preview and commit, until it has nothing left to do. Without an `approval` the policy
+/// stays as it is.
+pub(crate) fn move_files(
+    canon: &Path,
+    folder: &Folder<'_>,
+    approval: Option<&Approval<'_>>,
+) -> Result<Moved, StoreError> {
+    let words = approval.map_or_else(Vec::new, |given| {
+        vec!["--approver", given.approver, "--note", given.note]
+    });
     let mut effects: Option<Vec<Value>> = None;
     let mut last = Value::Null;
     loop {
-        let mut answer = run(canon, folder, &[])?;
+        let mut answer = run(canon, folder, &words)?;
         let preview = &mut answer["data"];
         let Some(plan) = preview["planDigest"].as_str() else {
             // the last preview sees the records as they stay
             let warnings = match answer["meta"]["warnings"].take() {
                 Value::Array(warnings) => warnings
                     .into_iter()
-                    .filter(|warning| warning["code"] == "RECORD_MISNAMED")
+                    .filter(|warning| {
+                        warning["code"] == "RECORD_MISNAMED"
+                            || warning["code"] == "POLICY_MIGRATION_WAITS"
+                    })
                     .collect(),
                 _ => Vec::new(),
             };
@@ -90,7 +115,11 @@ pub(crate) fn move_files(canon: &Path, folder: &Folder<'_>) -> Result<Moved, Sto
                 "`canon migrate` did what it had planned and plans it again",
             ));
         }
-        let done = run(canon, folder, &["--commit", "--plan-digest", plan])?;
+        let done = run(
+            canon,
+            folder,
+            &[&["--commit", "--plan-digest", plan], words.as_slice()].concat(),
+        )?;
         // the history of the records is what takes a move back here
         let journal = folder.path.join(paths::MIGRATE_JOURNAL_FILE);
         if at("read", &journal, journal.try_exists())? {

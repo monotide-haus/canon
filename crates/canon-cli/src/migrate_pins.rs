@@ -39,7 +39,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_gate::freshness::{current_checks, current_pins, scenario_evidence};
-use canon_gate::review_gate::{active_require_review, in_effect_reviews, review_gap};
+use canon_gate::lint::{Level, Options, RuleId};
+use canon_gate::review_gate::{in_effect_reviews, review_gap};
 use canon_gate::spec_coverage::{latest_by_key, latest_scenarios};
 use canon_gate::{GateContext, GateCtx};
 use canon_model::EvidenceViolation;
@@ -340,7 +341,15 @@ pub fn run_in(
         migrate_legacy_pins::resolve(repo, &to_read, || crate::inventory::spec_sources(repo))?;
 
     // Every review is judged before the first write: a run that cannot judge one refuses whole.
-    let distinct_actor = active_require_review(&ctx).is_some_and(|(rule, _)| rule.distinct_actor);
+    let rule = ctx.policy.lint.now(RuleId::REVIEW_MISSING);
+    let distinct_actor = rule.level != Level::Off
+        && matches!(
+            rule.options,
+            Options::ReviewMissing {
+                distinct_actor: true,
+                ..
+            }
+        );
     let mut current = Vec::new();
     let mut missing = MissingHistory::default();
     let (mut commits, mut files) = (false, false);

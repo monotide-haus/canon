@@ -20,7 +20,7 @@ use serde_json::{json, Value};
 use tempfile::TempDir;
 
 #[path = "hermetic.rs"]
-mod hermetic;
+pub mod hermetic;
 
 pub const EVIDENCED: &str = "2026-10-08T17:15:15Z";
 pub const CLAIMED: &str = "2026-10-11T14:43:59Z";

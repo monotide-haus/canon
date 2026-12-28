@@ -82,9 +82,9 @@ pub fn maybe_run_layout(repo: &Path, mode: &Mode, more_left: bool, json: bool) -
     }
 }
 
-/// `canon migrate` that a server runs: a key of `canon.yaml` that stops every other command, then the layout stage, each in a
-/// run of its own. The other stages change files of the product's checkout, which a server does not have.
-pub fn run_served(repo: &Path, mode: &Mode, json: bool) -> u8 {
+/// `canon migrate` that a server runs: a key of `canon.yaml` that stops every other command, then the layout stage, then the
+/// old keys of the policy, each in a run of its own. The other stages change files of the product's checkout, which a server does not have.
+pub fn run_served(repo: &Path, mode: &Mode, relay_args: &RelayArgs, json: bool) -> u8 {
     match served_settings(repo, mode) {
         Ok(None) => {}
         Ok(Some(report)) => {
@@ -105,6 +105,9 @@ pub fn run_served(repo: &Path, mode: &Mode, json: bool) -> u8 {
     // the records are older than format 0.58
     if let Err(err) = check_admission(repo, "status") {
         return err.emit("canon migrate", json);
+    }
+    if let Some(code) = crate::migrate_lint::run_served(repo, mode, relay_args, json) {
+        return code;
     }
     crate::json_out::mark_unchanged();
     if json {

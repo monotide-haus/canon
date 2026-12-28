@@ -1517,43 +1517,8 @@ mod tests {
         }
     }
 
-    /// The default (`strict`) starter is 0.15's starter byte for byte,
-    /// under one added level line.
     #[test]
-    fn strict_starter_policy_is_the_pre_level_starter_under_one_level_line() {
-        const PRE_LEVEL_STARTER: &str = "\
-# .canon/policy.yaml -- scaffolded by `canon init`.
-#
-# This file is what `canon gate check` grades the work against. A human
-# should review and approve it, and every later change to it, with
-# `canon policy approve --approver <who>`: the agent doing the work should not
-# write the rules it is graded by.
-spec_coverage:
-  # Every scenario in the spec corpus needs evidence (`canon evidence
-  # add`). Add `scope: [building, verifying]` to check only scenarios
-  # whose subject is in one of those statuses.
-  require_evidence: true
-  # Every feature surface (`<area>.<surface>`) needs at least one
-  # `@case:failure` scenario, so no feature is specified by its golden
-  # path alone.
-  require_cases: [failure]
-  # Every scenario of a subject in `verifying` or `shipped` needs a
-  # review (`canon reviews scenario`) by an actor other than its evidence
-  # author, and an open blocker finding on an adopted change blocks.
-  require_review: {}
-";
-        assert_eq!(
-            starter_policy(PolicyLevel::Strict),
-            format!(
-                "# canon policy level: strict\n{PRE_LEVEL_STARTER}{}{}",
-                crate::policy_level::REVIEWS_SECTION,
-                crate::policy_level::DELEGATION_DOC
-            )
-        );
-    }
-
-    #[test]
-    fn starter_policy_resolves_with_zero_diagnostics_and_turns_spec_coverage_on() {
+    fn starter_policy_resolves_with_zero_diagnostics_and_asks_for_evidence_cases_and_review() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
         std::fs::write(
@@ -1570,18 +1535,10 @@ spec_coverage:
             "the starter policy must load clean, unknown-key check included: {:?}",
             policy.diagnostics
         );
-        match policy.spec_coverage {
-            Some(canon_gate::SpecCoverage::Active {
-                require_evidence,
-                require_cases,
-                require_review,
-                ..
-            }) => {
-                assert!(require_evidence);
-                assert_eq!(require_cases, vec!["failure".to_string()]);
-                assert!(require_review.is_some(), "require_review must be on");
-            }
-            other => panic!("expected an active spec_coverage section, got {other:?}"),
+        for rule in ["evidence-missing", "case-missing", "review-missing"] {
+            let rule = canon_gate::lint::RuleId::parse(rule).unwrap();
+            assert!(policy.lint.is_written(rule), "{rule:?}");
+            assert!(policy.lint.now(rule).level.blocks(), "{rule:?}");
         }
     }
 

@@ -85,7 +85,12 @@ pub(crate) fn moved_with(
         problems.extend(
             read.err()
                 .into_iter()
-                .chain(wrong.into_iter().map(|problem| problem.detail))
+                .chain(wrong.into_iter().map(|problem| {
+                    let option = problem.entry.rsplit_once(".options.");
+                    option.map_or(problem.detail.clone(), |(_, option)| {
+                        format!("`{option}`: {}", problem.detail)
+                    })
+                }))
                 .map(|detail| OldKeyProblem { key, detail }),
         );
         if !lint.exclude_lanes.is_empty() {

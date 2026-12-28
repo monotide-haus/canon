@@ -554,6 +554,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("works/save.rs", &["works save"]),
     // The layout stage's own refusals; `refusal` is the admission check's, which `derive` gives to every leaf it can stop.
     ("migrate_layout.rs", &["migrate"]),
+    ("migrate_lint.rs", &["migrate"]),
     ("write_log.rs", &["changes link", "changes unlink"]),
     ("texts.rs", &["texts put"]),
     // `COMMIT_REQUIRED`: `git_rev::bind` refuses the leaves that take a commit option (`--rev`, `--resolution-rev`, `--introduced-rev`).

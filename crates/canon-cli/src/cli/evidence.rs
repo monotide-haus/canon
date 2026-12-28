@@ -110,7 +110,7 @@ pub struct EvidenceAddArgs {
     /// The attesting role; `canon gate promote` derives its run_seq partition key from it. Default: the declared role (--as / CANON_ROLE); required when none is declared
     #[arg(long, value_parser = crate::retrieve::parse_role, value_name = "ROLE")]
     pub role: Option<RoleId>,
-    /// The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under require_review.distinct_actor a review from this session does not count
+    /// The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under `distinct_actor` of the rule `review-missing` a review from this session does not count
     #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
     pub session_id: Option<canon_model::SessionId>,
     /// Human approval identity; authentication comes only from the detached signature.
@@ -148,7 +148,7 @@ pub struct EvidenceAddArgs {
     /// Source test file inside the repository backing a `--report` whose runner omits file metadata (checked by `canon gate check`)
     #[arg(long = "test-file", value_name = "FILE")]
     pub test_file: Option<PathBuf>,
-    /// Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`
+    /// Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under the lint rule `proof-level`
     #[arg(long, value_parser = crate::cli_error::closed_set(["package", "stack", "live"], |word| ProofLevel::parse(word).ok_or("expected one of: package, stack, live")), value_name = "LEVEL")]
     pub proof: Option<ProofLevel>,
     /// The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does
@@ -220,7 +220,7 @@ pub struct EvidenceAddAllArgs {
     /// The test report to split by scenario, `junit:<path>`, `cucumber:<path>` or `swift-testing:<path>`; repeatable
     #[arg(long = "report", value_name = "FORMAT:PATH", value_parser = crate::evidence_attach::parse_report_spec)]
     pub reports: Vec<(canon_model::ReportFormat, PathBuf)>,
-    /// Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`
+    /// Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under the lint rule `proof-level`
     #[arg(long, value_parser = crate::cli_error::closed_set(["package", "stack", "live"], |word| ProofLevel::parse(word).ok_or("expected one of: package, stack, live")), value_name = "LEVEL")]
     pub proof: Option<ProofLevel>,
     /// The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does

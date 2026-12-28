@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use canon_gate::lint::{At, Options, RuleId, Scope, RULES};
 use canon_gate::{PolicyField, PolicyResolution, RiskTierRule, SpecCoverage};
 use canon_model::SubjectStatus;
 use canon_policy::SchemaRegistry;
@@ -12,9 +13,10 @@ use serde::Serialize;
 use crate::context::resolve_repo_root;
 use crate::context::surface::{
     CelSurface, CommandSurface, ContextReport, EvidenceBindingSurface, FamilySurface, KindSurface,
-    PartitionLayout, PolicyFieldSurface, PolicySurface, RequireAuditSurface, RequireCiRunSurface,
-    RequireProofSurface, RequireReviewSurface, ReviewRequirementSurface, ReviewSurface,
-    ReviewsSurface, RiskTierSurface, SpecCoverageSurface, StalenessSurface, VocabularySurface,
+    LintSurface, PartitionLayout, PolicyFieldSurface, PolicySurface, RequireAuditSurface,
+    RequireCiRunSurface, RequireProofSurface, RequireReviewSurface, ReviewRequirementSurface,
+    ReviewSurface, ReviewsSurface, RiskTierSurface, SpecCoverageSurface, StalenessSurface,
+    VocabularySurface,
 };
 use crate::context::{ContextOptions, CURRENT_CAPABILITY_VERSION};
 
@@ -72,19 +74,23 @@ pub fn resolve_surface(repo: &Path, opts: ContextOptions) -> ContextReport {
 
 /// `review` (issue #2): the finding vocabulary from the parsers that
 /// accept it, the review kind's fields from the `kinds` projection, and
-/// the resolved `require_review` settings.
+/// what the rule `review-missing` asks for.
 fn summarize_review(
     policy: &PolicyResolution,
     kinds: &BTreeMap<String, KindSurface>,
 ) -> ReviewSurface {
-    let require_review = match &policy.spec_coverage {
-        Some(SpecCoverage::Active {
-            require_review: Some(rr),
-            ..
-        }) => Some(ReviewRequirementSurface {
-            scope: status_slugs(&rr.scope),
-            distinct_actor: rr.distinct_actor,
-            block_on_findings: rr.block_on_findings,
+    let review = policy.lint.now(RuleId::REVIEW_MISSING);
+    let require_review = match &review.options {
+        Options::ReviewMissing {
+            scope,
+            distinct_actor,
+        } if review.level.blocks() => Some(ReviewRequirementSurface {
+            scope: match scope {
+                Scope::All => Vec::new(),
+                Scope::Statuses(statuses) => status_slugs(statuses),
+            },
+            distinct_actor: *distinct_actor,
+            block_on_findings: policy.lint.now(RuleId::OPEN_BLOCKER).level.blocks(),
         }),
         _ => None,
     };
@@ -154,76 +160,6 @@ pub fn require_ci_run_line(rc: &RequireCiRunSurface) -> String {
 /// The one-line `require_proof` summary `canon context` and `canon status` print.
 pub fn require_proof_line(rp: &RequireProofSurface) -> String {
     format!("scope={} mode={}", scope_text(&rp.scope), rp.mode)
-}
-
-impl SpecCoverageSurface {
-    /// The outline's one-line summary.
-    pub(crate) fn outline(&self) -> String {
-        match self {
-            SpecCoverageSurface::Active {
-                require_evidence,
-                scope,
-                exclude_lanes,
-                require_cases,
-                require_review,
-                require_audit,
-                require_ci_run,
-                require_proof,
-            } => {
-                let mut summary = format!(
-                    "require_evidence={require_evidence} scope={}",
-                    scope_text(scope)
-                );
-                if !exclude_lanes.is_empty() {
-                    summary.push_str(&format!(" exclude_lanes={}", exclude_lanes.join(", ")));
-                }
-                if !require_cases.is_empty() {
-                    summary.push_str(&format!(" require_cases={}", require_cases.join(", ")));
-                }
-                if let Some(rr) = require_review {
-                    summary.push_str(&format!(
-                        " require_review=({})",
-                        require_review_line(&rr.scope, rr.distinct_actor, rr.block_on_findings)
-                    ));
-                }
-                if let Some(ra) = require_audit {
-                    summary.push_str(&format!(" require_audit=({})", require_audit_line(ra)));
-                }
-                if let Some(rc) = require_ci_run {
-                    summary.push_str(&format!(" require_ci_run=({})", require_ci_run_line(rc)));
-                }
-                if let Some(rp) = require_proof {
-                    summary.push_str(&format!(" require_proof=({})", require_proof_line(rp)));
-                }
-                summary
-            }
-            SpecCoverageSurface::Invalid { invalid } => format!("INVALID — {invalid}"),
-        }
-    }
-}
-
-impl EvidenceBindingSurface {
-    /// The outline's one-line summary.
-    pub(crate) fn outline(&self) -> String {
-        match self {
-            EvidenceBindingSurface::Active {
-                mode,
-                strength,
-                case,
-                lane,
-                scope,
-            } => {
-                let mut summary = format!("mode={mode} strength={strength}");
-                for (field, values) in [("case", case), ("lane", lane), ("scope", scope)] {
-                    if !values.is_empty() {
-                        summary.push_str(&format!(" {field}={}", values.join(", ")));
-                    }
-                }
-                summary
-            }
-            EvidenceBindingSurface::Invalid { invalid } => format!("INVALID — {invalid}"),
-        }
-    }
 }
 
 /// `kinds` (design D3/task 2.2): walks whatever kinds `registry` actually
@@ -466,6 +402,15 @@ fn summarize_policy(policy: &PolicyResolution) -> PolicySurface {
                 invalid: detail.clone(),
             },
         }),
+        lint: LintSurface {
+            exclude_lanes: policy.lint.settings_at(At::Now).exclude_lanes().to_vec(),
+            rules: crate::lint_view::rules(&policy.lint),
+            set: RULES
+                .iter()
+                .filter(|spec| policy.lint.is_written(spec.id))
+                .map(|spec| spec.id.as_str())
+                .collect(),
+        },
         clean: policy.is_clean(),
         diagnostics: policy.diagnostics.iter().map(ToString::to_string).collect(),
     }
@@ -1006,7 +951,10 @@ mod tests {
             !surface.policy.clean,
             "a poisoned section makes the policy unclean"
         );
-        assert!(render_outline(&surface, None).contains("spec_coverage: INVALID — "));
+        // The outline names what is wrong and takes no rule from the section.
+        let outline = render_outline(&surface, None);
+        assert!(outline.contains("Not-A-Case"), "{outline}");
+        assert!(outline.contains("\n  lint (0 rules set"), "{outline}");
         let json: serde_json::Value = serde_json::from_str(&render_json(&surface)).unwrap();
         let invalid = json["policy"]["spec_coverage"]
             .as_object()
@@ -1020,14 +968,21 @@ mod tests {
 
         let valid = fixture_repo(Some("spec_coverage:\n  require_evidence: true\n  exclude_lanes: [process]\n  require_cases: [failure]\n"));
         let surface = resolve_surface(valid.path(), ContextOptions::default());
-        assert!(render_outline(&surface, None).contains("\n  spec_coverage: require_evidence=true scope=<every scenario> exclude_lanes=process require_cases=failure\n"));
+        let outline = render_outline(&surface, None);
+        for line in [
+            "\n    exclude_lanes: process\n",
+            "\n    evidence-missing: error (scope: all), from the beginning\n",
+            "\n    case-missing: error (cases: [\"failure\"], scope: all), from the beginning\n",
+        ] {
+            assert!(outline.contains(line), "missing {line:?} in:\n{outline}");
+        }
     }
 
     /// D4: `spec_coverage`, `evidence_binding`, and `review.requireReview`
     /// are typed JSON objects (booleans, arrays), keyed like their
-    /// surrounding section, while the outline lines stay the 0.12 ones.
+    /// surrounding section. The outline names the lint rules they ask for.
     #[test]
-    fn policy_sections_are_typed_json_and_the_outline_is_unchanged() {
+    fn policy_sections_are_typed_json_and_the_outline_names_their_rules() {
         let dir = fixture_repo(Some(
             "spec_coverage:\n  require_evidence: true\n  scope: [building, verifying]\n  exclude_lanes: [process]\n  require_cases: [failure]\n  require_review:\n    distinct_actor: true\n    block_on_findings: true\nexperimental:\n  evidence_binding:\n    mode: warn\n    strength: report\n    case: [failure]\n    lane: [e2e, unit]\n    scope: [verifying]\n",
         ));
@@ -1056,8 +1011,9 @@ mod tests {
 
         let outline = render_outline(&surface, None);
         for line in [
-            "  spec_coverage: require_evidence=true scope=building, verifying exclude_lanes=process require_cases=failure require_review=(scope=verifying, shipped distinct_actor=true block_on_findings=true)\n",
-            "  experimental.evidence_binding: mode=warn strength=report case=failure lane=e2e, unit scope=verifying\n",
+            "    evidence-missing: error (scope: [\"building\",\"verifying\"]), from the beginning\n",
+            "    open-blocker: error (scope: [\"verifying\",\"shipped\"]), default off, from the beginning\n",
+            "    evidence-binding: warn (cases: [\"failure\"], lanes: [\"e2e\",\"unit\"], scope: [\"verifying\"], strength: report), default off, from the beginning\n",
             "  require_review: scope=verifying, shipped distinct_actor=true block_on_findings=true\n",
         ] {
             assert!(outline.contains(line), "missing {line:?} in:\n{outline}");
@@ -1080,12 +1036,16 @@ mod tests {
             json["policy"]["evidence_binding"],
             serde_json::json!({"mode": "off", "strength": "artifact", "case": [], "lane": [], "scope": []})
         );
+        assert_eq!(
+            json["review"]["requireReview"]["scope"],
+            serde_json::json!([])
+        );
         let outline = render_outline(&surface, None);
-        assert!(outline.contains("\n  spec_coverage: require_evidence=false scope=<every scenario> require_review=(scope=<every scenario> distinct_actor=true block_on_findings=true)\n"), "{outline}");
         assert!(
-            outline.contains("\n  experimental.evidence_binding: mode=off strength=artifact\n"),
+            outline.contains("\n    review-missing: error (distinct_actor: true, scope: all)"),
             "{outline}"
         );
+        assert!(!outline.contains("\n    evidence-missing: "), "{outline}");
     }
 
     #[test]
@@ -1106,9 +1066,7 @@ mod tests {
                 .len(),
             1
         );
-        assert!(render_outline(&surface, None).contains(&format!(
-            "\n  experimental.evidence_binding: INVALID — {invalid}\n"
-        )));
+        assert!(render_outline(&surface, None).contains(invalid));
         assert!(json["policy"]["spec_coverage"].is_null());
 
         let absent = fixture_repo(Some("trust_required:\n  p1: human\n"));

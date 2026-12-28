@@ -998,7 +998,7 @@ fn gate_proof_18_only_in_scope_scenarios_outside_excluded_lanes_with_declared_ev
     );
 }
 
-/// gate.proof.19 (F1): `context` lists the proof levels and the `require_proof` line, and `status` prints the same line.
+/// gate.proof.19 (F1): `context` lists the proof levels and the rule `proof-level`, and `status` prints the `require_proof` line.
 #[test]
 fn gate_proof_19_context_and_status_name_the_levels_and_the_policy() {
     let dir = proof_repo(
@@ -1019,7 +1019,7 @@ fn gate_proof_19_context_and_status_name_the_levels_and_the_policy() {
     );
     let outline = text(&ok(repo, &["context"]));
     assert!(
-        outline.contains("require_proof=(scope=verifying, shipped mode=warn)"),
+        outline.contains("\n    proof-level: warn (scope: [\"verifying\",\"shipped\"])"),
         "{outline}"
     );
     assert!(

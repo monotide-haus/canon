@@ -55,7 +55,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         return code;
     }
     if crate::served::served() {
-        return crate::migrate_058b::run_served(&repo, mode, json);
+        return crate::migrate_058b::run_served(&repo, mode, &relay_args, json);
     }
     let git = in_git_work_tree(&repo);
     // 0.51 F9: the progress database's move is planned first.
@@ -172,8 +172,8 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         || config != text;
     // 0.63.1: the files of evidence, reviews and findings, as soon as every record has the format of 0.58. No other command runs
     // before that, so it comes before any other step that is left.
-    if let Some(code) = crate::migrate_058b::maybe_run_layout(&repo, mode, has_pre_058b_work, json)
-    {
+    let more_left = has_pre_058b_work || crate::migrate_lint::waits(&repo);
+    if let Some(code) = crate::migrate_058b::maybe_run_layout(&repo, mode, more_left, json) {
         return code;
     }
     if !has_pre_058b_work {
@@ -181,8 +181,12 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             return code;
         }
     }
-    // 0.60.1 #314: this run does the earlier-format steps, and the ledger stage is a run of its own after it.
-    let second_run = has_pre_058b_work && second_run_follows(&repo);
+    // 0.60.1 #314: this run does the earlier-format steps, and the ledger stage or the policy is a run of its own after it.
+    let second_run = if has_pre_058b_work {
+        SecondRun::follows(&repo)
+    } else {
+        crate::migrate_lint::waits(&repo).then_some(SecondRun::Policy)
+    };
     let index_changes = index_changes(&repo, &plan, &names);
     // The old reviews are judged before a line of the plan is printed: a clone that lacks the history to judge one
     // refuses the whole run. A repo that is renamed first is judged in its renamed state: a scratch copy of the ledger
@@ -209,18 +213,6 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         }
         pins => pins,
     };
-    print_plan(
-        &repo,
-        &plan,
-        &progress,
-        &names,
-        &step,
-        &briefs,
-        &retired,
-        config != text,
-        index_changes,
-        &mut log,
-    );
     // The read-only compaction step after the file moves, judged on the same renamed state.
     let ledger_lines = match crate::ledger::migrate_lines(view, true) {
         Ok(lines) => lines,
@@ -243,6 +235,27 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     );
     listed.extend(briefs.effects());
     listed.extend(retired.effects());
+    // 0.72: the policy after every step that needs no person, so that its approval holds none of them up. The rebuild of the
+    // index is none: a corpus that is not clean plans it every time.
+    if listed.iter().all(|effect| effect.action == "rebuild") {
+        if let Some(code) =
+            crate::migrate_lint::run(&repo, mode, &relay_args, pins.as_ref().ok(), json)
+        {
+            return code;
+        }
+    }
+    print_plan(
+        &repo,
+        &plan,
+        &progress,
+        &names,
+        &step,
+        &briefs,
+        &retired,
+        config != text,
+        index_changes,
+        &mut log,
+    );
     // What the plan read: canon.yaml and every path it moves, rewrites, renames or removes, by content (the files and the
     // trees under the directories it moves).
     let mut reads = safety::Reads::new()
@@ -303,12 +316,13 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
             }
             Err(e) => log.line(format!("canon migrate: could not check the reviews against their evidence ({e}); a run that applies the plan checks them again")),
         }
-        if second_run {
-            log.line(second_run_line());
+        if let Some(second_run) = second_run {
+            log.line(second_run.line());
         }
         log.line(safe_plan.commit_hint());
         let report = MigrateReport {
             steps: log.into_lines(),
+            policy: None,
             backup_dir: None,
             index_records_written: None,
             index: None,
@@ -591,29 +605,55 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     )
 }
 
-/// Whether a second `canon migrate` follows this one for the ledger (0.60.1 #314): `.canon/format` does not say that the
-/// records have the format of 0.58. Judged by the marker alone, because the earlier steps move and rename the files a scan would
-/// read. Files laid out as before 0.63.1 are never left here: with records of 0.58 they are moved first.
-fn second_run_follows(repo: &Path) -> bool {
-    let marker = crate::migrate_058b::read_format_marker(repo);
-    !crate::migrate_layout::records_are_current(marker.as_deref())
+/// What a second `canon migrate` does after a run of the earlier-format steps (0.60.1 #314).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum SecondRun {
+    /// `.canon/format` does not say that the records have the format of 0.58. Judged by the marker alone, because the earlier
+    /// steps move and rename the files a scan would read. Files laid out as before 0.63.1 are never left here: with records of
+    /// 0.58 they are moved first.
+    Ledger,
+    /// The policy has keys that move into `lint` (0.72).
+    Policy,
 }
 
-/// The step line of a run after which a second `canon migrate` follows.
-pub(crate) fn second_run_line() -> String {
-    format!(
-        "canon migrate: after this plan is committed, run `canon migrate` again; it migrates the ledger to format {} when it needs it",
-        paths::FORMAT_VERSION
-    )
-}
+impl SecondRun {
+    fn follows(repo: &Path) -> Option<Self> {
+        let marker = crate::migrate_058b::read_format_marker(repo);
+        if !crate::migrate_layout::records_are_current(marker.as_deref()) {
+            Some(Self::Ledger)
+        } else if crate::migrate_lint::waits(repo) {
+            Some(Self::Policy)
+        } else {
+            None
+        }
+    }
 
-/// Why `canon migrate` is next after a committed run that did the earlier-format steps.
-const SECOND_RUN_WHY: &str =
-    "the earlier-format steps are done; a second `canon migrate` previews the ledger stage";
+    /// The step line of the run before it.
+    pub(crate) fn line(self) -> String {
+        let does = match self {
+            Self::Ledger => format!(
+                "it migrates the ledger to format {} when it needs it",
+                paths::FORMAT_VERSION
+            ),
+            Self::Policy => {
+                "it moves the old keys of the policy into `lint`, which a person approves"
+                    .to_string()
+            }
+        };
+        format!("canon migrate: after this plan is committed, run `canon migrate` again; {does}")
+    }
 
-/// `meta.next` after a committed run that did the earlier-format steps: `canon migrate` again.
-pub(crate) fn second_run_next() -> crate::next::After {
-    run_again(SECOND_RUN_WHY)
+    /// `meta.next` after a committed run that did the earlier-format steps: `canon migrate` again.
+    pub(crate) fn next(self) -> crate::next::After {
+        run_again(match self {
+            Self::Ledger => {
+                "the earlier-format steps are done; a second `canon migrate` previews the ledger stage"
+            }
+            Self::Policy => {
+                "the earlier-format steps are done; a second `canon migrate` previews the move of the policy"
+            }
+        })
+    }
 }
 
 /// `meta.next` after a committed run that another one follows, and why.

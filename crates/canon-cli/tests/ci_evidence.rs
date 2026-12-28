@@ -1322,7 +1322,7 @@ fn gate_ci_run_09_context_and_status_name_the_requirement() {
     );
     let outline = text(&ok(repo, &["context"]));
     assert!(
-        outline.contains("require_ci_run=(scope=shipped min_cases=100)"),
+        outline.contains("\n    ci-run: error (min_cases: 100, scope: [\"shipped\"])"),
         "{outline}"
     );
 

@@ -32,7 +32,7 @@ pub(crate) fn render_config(text: &str, plan: &Plan, roots_done: usize) -> Resul
 }
 
 /// The file's newline: `\r\n` when it uses it, else `\n`.
-fn newline_of(text: &str) -> &'static str {
+pub(crate) fn newline_of(text: &str) -> &'static str {
     if text.contains("\r\n") {
         "\r\n"
     } else {

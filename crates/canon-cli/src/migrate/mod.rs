@@ -35,6 +35,8 @@
 //! - **Gitignore.** The canon `.gitignore` lines the repo lacks are added
 //!   ([`crate::init::scaffold_gitignore`]), and with `attachments: lfs` the LFS filter line of `.canon/artifacts/.gitattributes`.
 //! - **Evidence files.** The line of `.canon/.gitattributes` that keeps git from writing other line ends into them.
+//! - **Policy** ([`crate::migrate_lint`], 0.72). The keys that set the lint rules before the `lint` section move into it. It is
+//!   a plan of its own after the steps above, because a person approves it: the policy and its approval are written together.
 //! - **Index.** The scenario index is rebuilt last with a full
 //!   `canon inventory sync`, which rewrites any generation a reader would
 //!   not (a pre-0.15 one without `scenario_digest`).
@@ -75,6 +77,7 @@ mod work_tree;
 
 pub use command::run;
 pub(crate) use command::run_again;
+pub(crate) use config_edit::newline_of;
 pub(crate) use effects::storage_detail;
 pub(crate) use refusal::stopped;
 
@@ -160,6 +163,9 @@ impl Plan {
 pub struct MigrateReport {
     /// What the run planned, did and noted, one line each.
     pub steps: Vec<String>,
+    /// The old keys of `.canon/policy.yaml` as its `lint` section, when the plan is that move (0.72).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy: Option<crate::migrate_lint::PolicyMove>,
     /// Where `--commit` copied the files it rewrites or removes, repo-relative (`.canon/migrate-backup/<timestamp>`); absent when it copied none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub backup_dir: Option<String>,
@@ -178,8 +184,8 @@ pub struct MigrateReport {
 }
 
 impl Report for MigrateReport {
-    /// 1.1: the plan is `atip::plan::Preview` (`planDigest` is `sha256:` and 64 hex digits). 1.2: `leftReviews`.
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// 1.1: the plan is `atip::plan::Preview` (`planDigest` is `sha256:` and 64 hex digits). 1.2: `leftReviews`. 1.3: `policy`.
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// `canon migrate [--commit --plan-digest D]` (module doc). The bare run
@@ -187,8 +193,8 @@ impl Report for MigrateReport {
 /// exactly that plan. Exit `0` previewed, migrated or nothing to do, `1`
 /// migrated but the index rebuild found the corpus unclean, `2` refused or
 /// failed.
-/// The options of a relayed commit (0.32): an agent recording the human's
-/// answer to a plan that re-binds `Approved:` lines.
+/// Who approves a commit and in which words: the person in their own shell, or an agent recording the human's answer to a
+/// plan that re-binds `Approved:` lines (0.32) or moves the policy (0.72).
 #[derive(Debug, Default)]
 pub struct RelayArgs {
     pub via: Option<String>,

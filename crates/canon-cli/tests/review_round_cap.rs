@@ -30,6 +30,8 @@ use tempfile::TempDir;
 
 const CHANGE: &str = "add-login";
 const CAP: &str = "reviews:\n  max_rounds: 3\n";
+/// The starter policy before 0.72, without its cap.
+const BEFORE_LINT: &str = "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n  require_review: {}\n\n";
 const DELEGATION: &str = "\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n";
 
 fn git(repo: &Path, args: &[&str]) {
@@ -145,7 +147,7 @@ fn create_change(repo: &Path, change: &str) {
     attribute(repo, change);
 }
 
-/// A git repository set up by `canon init` (whose starter policy caps review rounds at 3), with the subject `demo` and the change
+/// A git repository set up by `canon init`, whose policy caps review rounds at 3 in the key of before 0.72, with the subject `demo` and the change
 /// `add-login`.
 fn repo() -> TempDir {
     let dir = TempDir::new().unwrap();
@@ -162,7 +164,7 @@ fn repo() -> TempDir {
         ],
     );
     create_change(repo, CHANGE);
-    assert!(policy(repo).contains(CAP), "{}", policy(repo));
+    set_policy(repo, &format!("{BEFORE_LINT}{CAP}"));
     dir
 }
 
@@ -405,7 +407,7 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
     );
     let policy_text = text(&ok(r, &["context", "--fields", "policy"]));
     assert!(
-        policy_text.contains("  reviews: max_rounds=3\n"),
+        policy_text.contains("\n    review-rounds: error (max_rounds: 3)"),
         "the text form shows it too: {policy_text}"
     );
     reviewed(&review(r, CHANGE, "r1", 3, &[]));
@@ -1066,15 +1068,18 @@ fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until
 
 // ── F5 ──
 
-/// review.round-cap.09: `canon init` writes `reviews: { max_rounds: 3 }` into a new repository's policy, which the gate reads as a
-/// known, well-formed section.
+/// review.round-cap.09: `canon init` caps review rounds at 3 in a new repository's policy (`review-rounds` since 0.72), which
+/// the gate reads as well-formed.
 #[test]
-fn review_round_cap_09_canon_init_writes_reviews_max_rounds_3_into_a_new_policy() {
+fn review_round_cap_09_canon_init_caps_review_rounds_at_3_in_a_new_policy() {
     let dir = TempDir::new().unwrap();
     let r = dir.path();
     ok(r, &["init", "--no-harness", "--no-agents-md"]);
     let text = policy(r);
-    assert!(text.contains(&format!("\n{CAP}")), "{text}");
+    assert!(
+        text.contains("\n    review-rounds: { level: error, options: { max_rounds: 3 } }\n"),
+        "{text}"
+    );
     let all = violations(r);
     assert!(
         !all.iter()
@@ -1083,13 +1088,13 @@ fn review_round_cap_09_canon_init_writes_reviews_max_rounds_3_into_a_new_policy(
     );
 }
 
-/// review.round-cap.10: `canon migrate` on a repository whose policy has no `reviews:` adds none, and the policy's bytes and digest
+/// review.round-cap.10: `canon migrate` on a repository whose policy has no round cap adds none, and the policy's bytes and digest
 /// are unchanged.
 #[test]
-fn review_round_cap_10_canon_migrate_leaves_an_existing_policy_without_reviews_unchanged() {
+fn review_round_cap_10_canon_migrate_leaves_an_existing_policy_without_a_cap_unchanged() {
     let dir = repo();
     let r = dir.path();
-    uncap(r);
+    set_policy(r, "lint:\n  rules:\n    review-missing: error\n");
     commit_all(r);
     let before = std::fs::read(r.join(".canon/policy.yaml")).unwrap();
     let preview = json_of(&ok(r, &["migrate", "--json"]));

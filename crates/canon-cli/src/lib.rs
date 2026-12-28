@@ -98,6 +98,7 @@ pub mod migrate_058b;
 pub mod migrate_briefs;
 pub mod migrate_layout;
 pub mod migrate_legacy_pins;
+pub mod migrate_lint;
 pub mod migrate_names;
 pub mod migrate_pins;
 pub mod migrate_progress;

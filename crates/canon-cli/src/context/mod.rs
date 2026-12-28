@@ -65,10 +65,10 @@ pub use resolve::{
 };
 pub use surface::{
     CelSurface, CommandSurface, ContextReport, EvidenceBindingSurface, FamilySurface, KindSurface,
-    PartitionLayout, PolicyFieldSurface, PolicyFlatValue, PolicySurface, RequireAuditSurface,
-    RequireCiRunSurface, RequireProofSurface, RequireReviewSurface, ReviewRequirementSurface,
-    ReviewSurface, ReviewsSurface, RiskTierSurface, SpecCoverageSurface, StalenessSurface,
-    VocabularySurface,
+    LintSurface, PartitionLayout, PolicyFieldSurface, PolicyFlatValue, PolicySurface,
+    RequireAuditSurface, RequireCiRunSurface, RequireProofSurface, RequireReviewSurface,
+    ReviewRequirementSurface, ReviewSurface, ReviewsSurface, RiskTierSurface, SpecCoverageSurface,
+    StalenessSurface, VocabularySurface,
 };
 
 /// The authoring-surface CAPABILITY version — `canon context`'s own

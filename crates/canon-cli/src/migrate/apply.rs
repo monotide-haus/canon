@@ -5,8 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
-use super::command::second_run_line;
-use super::command::second_run_next;
+use super::command::SecondRun;
 use super::preview::rel;
 use super::refusal::stopped;
 use super::work_tree::git_output;
@@ -99,7 +98,7 @@ pub(crate) fn rebuild_index(
     backup_dir: Option<String>,
     seal: bool,
     old_world: &migrate_names::OldWorld,
-    second_run: bool,
+    second_run: Option<SecondRun>,
     json: bool,
 ) -> u8 {
     match crate::inventory::rebuild(repo, None) {
@@ -132,13 +131,13 @@ pub(crate) fn rebuild_index(
                     log.line(format!("canon migrate: note — {e}; `canon migrate-revert` cannot tell later changes from the migrate's own"));
                 }
             }
-            if second_run {
-                log.line(second_run_line());
+            if let Some(second_run) = second_run {
+                log.line(second_run.line());
             }
             if json {
-                let report = MigrateReport { steps: log.into_lines(), backup_dir, index_records_written: Some(outcome.total_written()), index: None, left_reviews, plan };
-                if second_run {
-                    crate::json_out::data_with_next("migrate", &report, &second_run_next());
+                let report = MigrateReport { steps: log.into_lines(), policy: None, backup_dir, index_records_written: Some(outcome.total_written()), index: None, left_reviews, plan };
+                if let Some(second_run) = second_run {
+                    crate::json_out::data_with_next("migrate", &report, &second_run.next());
                 } else {
                     crate::json_out::data("migrate", &report);
                 }
@@ -149,7 +148,7 @@ pub(crate) fn rebuild_index(
             crate::say_raw!(json, "{}", crate::inventory::format_human(&outcome));
             crate::incomplete::read_status("read what `canon migrate` changed before it stopped (what changed stays changed; the originals are in .canon/migrate-backup/)");
             crate::cli_error::failed("MIGRATION_INCOMPLETE", "the files moved, but the scenario index rebuild found the problems; fix them, then run `canon inventory sync`").reason("INDEX").hint(atip::Hint::text("run `canon inventory sync` and fix what it reports"))
-                .emit_with_data("canon migrate", json, &MigrateReport { steps: log.into_lines(), backup_dir, index_records_written: None, index: Some(serde_json::to_value(crate::inventory::format_json(&outcome)).expect("a report serializes")), left_reviews: Vec::new(), plan })
+                .emit_with_data("canon migrate", json, &MigrateReport { steps: log.into_lines(), policy: None, backup_dir, index_records_written: None, index: Some(serde_json::to_value(crate::inventory::format_json(&outcome)).expect("a report serializes")), left_reviews: Vec::new(), plan })
         }
         Err(e) => {
             stopped("INDEX", format!("the files moved, but the scenario index was not rebuilt: {e}; run `canon inventory sync`"), "run `canon inventory sync` and fix what it reports").emit("canon migrate", json)

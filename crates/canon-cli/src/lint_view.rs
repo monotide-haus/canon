@@ -63,23 +63,32 @@ impl std::fmt::Display for RuleSince {
 impl std::fmt::Display for RuleLine {
     /// `review-rounds: error (max_rounds: 3), default off, since 2026-12-30T09:00:00Z`.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}: {}", self.rule, self.level)?;
-        if !self.options.is_empty() {
-            let options: Vec<String> = self
-                .options
-                .iter()
-                .map(|(name, value)| match value.as_str() {
-                    Some(text) if !text.is_empty() => format!("{name}: {text}"),
-                    _ => format!("{name}: {value}"),
-                })
-                .collect();
-            write!(f, " ({})", options.join(", "))?;
-        }
+        write!(
+            f,
+            "{}: {}",
+            self.rule,
+            setting_text(self.level, &self.options)
+        )?;
         if self.level != self.default {
             write!(f, ", default {}", self.default)?;
         }
         write!(f, ", {}", self.since)
     }
+}
+
+/// `error (max_rounds: 3)`.
+pub(crate) fn setting_text(level: Level, options: &BTreeMap<String, serde_json::Value>) -> String {
+    if options.is_empty() {
+        return level.to_string();
+    }
+    let options: Vec<String> = options
+        .iter()
+        .map(|(name, value)| match value.as_str() {
+            Some(text) if !text.is_empty() => format!("{name}: {text}"),
+            _ => format!("{name}: {value}"),
+        })
+        .collect();
+    format!("{level} ({})", options.join(", "))
 }
 
 /// Every rule, in the order of the table of rules.
