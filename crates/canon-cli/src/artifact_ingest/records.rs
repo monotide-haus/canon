@@ -21,7 +21,7 @@ fn record_kind_for_records_adapter(adapter_id: &str) -> Result<RecordKind, Strin
 }
 
 /// Reads every `RawRecord` of `adapter_id`'s mapped `RecordKind` off
-/// `store` -- the [`canon_store::store::Store`] [`runNone`](super::run) opens ONCE, up front
+/// `store` -- the [`canon_store::store::Store`] [`run`](super::run) opens ONCE, up front
 /// -- the module doc's "records-source adapters
 /// ... fed by THIS canon-cli driver" step. `Err` (a `String` reason,
 /// never a panic) when `store` is `None` (`canon.yaml` missing/
@@ -44,7 +44,7 @@ pub(crate) fn read_records_for(
 /// The kind-level read core [`read_records_for`] is a thin,
 /// adapter-keyed wrapper around — extracted by s39
 /// (`joined-evidence-grounding`) so its second reader, the
-/// [`ScenarioTitleIndexNone`](super::scenario_titles::ScenarioTitleIndex) join, reuses the EXACT same read path
+/// [`ScenarioTitleIndex`](super::scenario_titles::ScenarioTitleIndex) join, reuses the EXACT same read path
 /// ([`Store::query`]) instead of growing a second one beside it
 /// with its own subtly different degrade rules. Every mechanic and
 /// every failure mode is documented on [`read_records_for`] above; the

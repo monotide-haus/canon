@@ -7,13 +7,13 @@ use canon_model::ids::{ProjectId, RegimeKey};
 use std::path::Path;
 
 /// The `project_id` an event's own adapter recorded in `detail`, if any
-/// — the second half of [`ScenarioTitleIndexNone`](super::scenario_titles::ScenarioTitleIndex)'s join key (s39
+/// — the second half of [`ScenarioTitleIndex`](super::scenario_titles::ScenarioTitleIndex)'s join key (s39
 /// `joined-evidence-grounding`).
 ///
 /// The native `review`/`divergence-native` adapters emit it explicitly,
 /// and the raw `ledger`/`divergence` adapters copy their source JSON
 /// verbatim, so it is usually present; `None` when it is not, which
-/// [`ScenarioTitleIndex::title_forNone`](super::scenario_titles::ScenarioTitleIndex::title_for) resolves through its
+/// [`ScenarioTitleIndex::title_for`](super::scenario_titles::ScenarioTitleIndex::title_for) resolves through its
 /// single-project fallback rather than failing. Read from `detail` —
 /// artifact-supplied content — is safe here precisely because a wrong
 /// value can only ever cost a title lookup a hit: unlike
@@ -52,7 +52,7 @@ const UNKNOWN_PROJECT: &str = "-";
 /// A stable, source-kind-tagged identity string for one
 /// [`ArtifactJoinKey`] plus — for a `Scenario` key — the `project_id`
 /// of the event that carried it. This is the input to [`regime_hash`]'s
-/// digest and the [`AntecedentIndexNone`](super::regime_evidence::AntecedentIndex)'s bucket key; it is never itself
+/// digest and the [`AntecedentIndex`](super::regime_evidence::AntecedentIndex)'s bucket key; it is never itself
 /// the `regime_key` hash (module doc: two events sharing an identity
 /// fold onto the SAME trajectory).
 ///
@@ -61,7 +61,7 @@ const UNKNOWN_PROJECT: &str = "-";
 /// `(project_id, scenario_id)` — `Review`, `Divergence`, and this
 /// index's own two-level key all say so, and this module already
 /// supports one scenario id being defined by several projects
-/// ([`ScenarioTitleIndex::title_forNone`](super::scenario_titles::ScenarioTitleIndex::title_for)). Keyed on the bare scenario id,
+/// ([`ScenarioTitleIndex::title_for`](super::scenario_titles::ScenarioTitleIndex::title_for)). Keyed on the bare scenario id,
 /// project A's `open` finding attached itself to project B's later
 /// `resolved` verdict, and `regime_hash` folded both projects' events
 /// onto ONE regime — distilling a claim neither corpus supports.
@@ -116,7 +116,7 @@ pub(crate) fn regime_hash(identity: &str) -> String {
 const TRAJECTORY_IDENTITY_VERSION: u32 = 2;
 
 /// The tag every trajectory THIS driver writes carries, and the marker
-/// [`plan_trajectoryNone`](super::convergence::plan_trajectory) uses to scope supersession to rows it is
+/// [`plan_trajectory`](super::convergence::plan_trajectory) uses to scope supersession to rows it is
 /// entitled to replace: a trajectory seeded by a fixture, a webhook, or
 /// any future writer is never overwritten by an artifact-ingest pass,
 /// however closely its verdict rows match.
@@ -134,7 +134,7 @@ fn verdict_rows_json(verdicts: &[VerdictRow]) -> Vec<serde_json::Value> {
 /// answers may differ in TEXT ([`trajectory_content_digest`] is what
 /// tells those apart).
 ///
-/// [`plan_trajectoryNone`](super::convergence::plan_trajectory) uses it to find the row a rebuild supersedes.
+/// [`plan_trajectory`](super::convergence::plan_trajectory) uses it to find the row a rebuild supersedes.
 /// Deliberately UNVERSIONED, and deliberately byte-identical to the
 /// pre-s38 digest's input shape: it is computed from a STORED row's own
 /// `regime_key`/`verdicts` at read time, and its whole job is to
@@ -159,7 +159,7 @@ pub(crate) fn trajectory_derivation_key(regime_key: &RegimeKey, verdicts: &[Verd
 /// which is exactly how an upgrade silently kept re-distilling
 /// pre-s38 ingest-driver text (module doc, ReviewCore).
 ///
-/// [`plan_trajectoryNone`](super::convergence::plan_trajectory) calls this identically for a freshly-derived
+/// [`plan_trajectory`](super::convergence::plan_trajectory) calls this identically for a freshly-derived
 /// candidate and for every already-persisted trajectory under the same
 /// `regime_key`: an unchanged corpus re-derives the identical identity
 /// (write-time idempotence), a changed corpus — or a changed RENDERER —

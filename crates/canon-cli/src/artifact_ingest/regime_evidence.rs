@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 /// One derived verdict PLUS the salient evidence of the event it came
 /// from (`s38-evidence-bearing-memory`).
 ///
-/// [`runNone`](super::run)'s accumulator used to collapse to a bare
+/// [`run`](super::run)'s accumulator used to collapse to a bare
 /// `(RegimeKey, VerdictRow, DateTime<Utc>)` tuple and drop the event on
 /// the floor — so the only material left for the trajectory's
 /// `task`/`context` (which become a distilled
@@ -26,12 +26,12 @@ pub(crate) struct DerivedVerdict {
     pub(crate) regime_key: RegimeKey,
     pub(crate) row: VerdictRow,
     pub(crate) at: DateTime<Utc>,
-    /// The event's [`ArtifactJoinKey::as_strNone`](canon_ingest::artifact_adapter::ArtifactJoinKey::as_str) — the CONCRETE artifact
+    /// The event's [`ArtifactJoinKey::as_str`](canon_ingest::artifact_adapter::ArtifactJoinKey::as_str) — the CONCRETE artifact
     /// id (`platformer.hud.01`) the trajectory names.
     pub(crate) join_key: String,
     /// The joined `Scenario.title` for that id, when this pass's
-    /// [`ScenarioTitleIndexNone`](super::scenario_titles::ScenarioTitleIndex) holds one (s39 `joined-evidence-grounding`)
-    /// — resolved in [`runNone`](super::run)'s accumulation loop, the one place that has
+    /// [`ScenarioTitleIndex`](super::scenario_titles::ScenarioTitleIndex) holds one (s39 `joined-evidence-grounding`)
+    /// — resolved in [`run`](super::run)'s accumulation loop, the one place that has
     /// both the index and the event's own `detail` `project_id` in hand.
     /// `None` for a non-scenario join key, an unindexed id, or an
     /// unreadable/unrouted scenario tier, and then the rendered `task`
@@ -57,7 +57,7 @@ impl DerivedVerdict {
     /// two records for one regime routinely carry the IDENTICAL
     /// timestamp and can arrive in either order. Everything downstream
     /// is order-sensitive — `rows` is an ORDERED list inside
-    /// [`trajectory_content_digestNone`](super::identity::trajectory_content_digest), and `kind_labels`/`evidence_lines`
+    /// [`trajectory_content_digest`](super::identity::trajectory_content_digest), and `kind_labels`/`evidence_lines`
     /// render in first-seen order — so arrival order would decide the
     /// persisted bytes, and a repeat ingest of an unchanged record set
     /// would append another trajectory instead of skipping a duplicate.
@@ -95,7 +95,7 @@ pub(crate) struct RegimeEvidence {
     pub(crate) latest_at: DateTime<Utc>,
     /// `Some(id)` while every absorbed verdict shared ONE join key —
     /// which is the invariant by construction, since `regime_key`'s
-    /// `<hash>` component IS [`regime_hashNone`](super::identity::regime_hash) of the join key, so one
+    /// `<hash>` component IS [`regime_hash`](super::identity::regime_hash) of the join key, so one
     /// regime group can only ever hold one key. `None` is the honest
     /// degrade if that ever stops holding: [`Self::trajectory_text`]
     /// then names the regime key rather than picking one member's id
@@ -259,7 +259,7 @@ impl RegimeEvidence {
     /// - `task` names the concrete artifact plus its deduped kind
     ///   labels (`platformer.hud.01: review promotion`), so a retrieved
     ///   `avoid: …` guardrail says what to avoid on WHAT — followed,
-    ///   when s39's [`ScenarioTitleIndexNone`](super::scenario_titles::ScenarioTitleIndex) joined one, by the
+    ///   when s39's [`ScenarioTitleIndex`](super::scenario_titles::ScenarioTitleIndex) joined one, by the
     ///   scenario's own `title` after an em dash
     ///   (`platformer.moving.01: review attestation — A moving platform
     ///   carries the standing player`). The id stays first and stays
@@ -281,7 +281,7 @@ impl RegimeEvidence {
     /// input, and `canon_ingest::scanner::scan_dir` hands this driver a
     /// byte-lexically deterministic event order — so two passes over an
     /// unchanged corpus produce byte-identical strings and
-    /// [`trajectory_content_digestNone`](super::identity::trajectory_content_digest)'s duplicate skip still fires.
+    /// [`trajectory_content_digest`](super::identity::trajectory_content_digest)'s duplicate skip still fires.
     pub(crate) fn trajectory_text(&self, regime_key: &RegimeKey) -> (String, String) {
         let subject = self
             .join_key
@@ -370,20 +370,20 @@ pub(crate) struct AntecedentEvent {
     pub(crate) line: String,
 }
 
-/// Prose-bearing non-verdict events bucketed by [`join_key_identityNone`](super::identity::join_key_identity),
+/// Prose-bearing non-verdict events bucketed by [`join_key_identity`](super::identity::join_key_identity),
 /// each bucket totally ordered by `(at, line)` and deduped by line —
 /// [`index_antecedents`]'s output and [`antecedents_before`]'s input
 /// (s39 `joined-evidence-grounding`).
 ///
 /// Keyed by the SOURCE-KIND-TAGGED identity rather than the bare
-/// [`ArtifactJoinKey::as_strNone`](canon_ingest::artifact_adapter::ArtifactJoinKey::as_str). It is the same string
-/// [`regime_hashNone`](super::identity::regime_hash) digests, which makes "shares my join key" and "would
+/// [`ArtifactJoinKey::as_str`](canon_ingest::artifact_adapter::ArtifactJoinKey::as_str). It is the same string
+/// [`regime_hash`](super::identity::regime_hash) digests, which makes "shares my join key" and "would
 /// have folded onto my regime" one question instead of two that can
 /// disagree. `BTreeMap` (not a hash map) because a bucket's contents
 /// reach rendered, agent-facing text.
 pub(crate) type AntecedentIndex = BTreeMap<String, Vec<AntecedentEvent>>;
 
-/// Indexes the events [`runNone`](super::run)'s accumulation loop is about to DROP but
+/// Indexes the events [`run`](super::run)'s accumulation loop is about to DROP but
 /// which still carry real evidence (s39 `joined-evidence-grounding`) —
 /// extracted from `run` for the same reason [`group_by_regime`] was:
 /// the join it drives is then unit-testable without a live store.
@@ -468,7 +468,7 @@ pub(crate) fn antecedents_before(
 }
 
 /// Groups every derived verdict onto its `regime_key`
-/// (`s38-evidence-bearing-memory`) — extracted from [`runNone`](super::run) so the
+/// (`s38-evidence-bearing-memory`) — extracted from [`run`](super::run) so the
 /// evidence accumulation this drives is unit-testable without a live
 /// store. `BTreeMap` (not a hash map) keeps the persist loop's regime
 /// order deterministic, as it was before.

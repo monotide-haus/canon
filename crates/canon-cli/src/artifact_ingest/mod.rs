@@ -81,7 +81,7 @@
 //! enforced here, over the trajectory's FULL identity
 //! ([`trajectory_content_digest`]: an identity-shape version, the
 //! `regime_key`, the ordered `VerdictRow` contents, AND the rendered
-//! `task`/`context` — reusing the SAME [`content_digestNone`](canon_ingest::digest::content_digest) primitive
+//! `task`/`context` — reusing the SAME [`content_digest`](canon_ingest::digest::content_digest) primitive
 //! `regime_key`'s own `<hash>` component uses, not a new hashing
 //! scheme). Before persisting, [`run`] compares that identity against
 //! every trajectory already recorded under the EXACT SAME `regime_key`
@@ -134,7 +134,7 @@
 //! row's pre-s38 prose in the distilled tier forever.
 //!
 //! So the whole candidate set converges, on ONE rule stated in ONE place
-//! ([`canonical_driver_rowNone`](convergence::canonical_driver_row)): among this driver's own rows sharing a
+//! ([`canonical_driver_row`](convergence::canonical_driver_row)): among this driver's own rows sharing a
 //! derivation key, the SMALLEST id is CANONICAL and every other is
 //! SUPERSEDED. [`plan_trajectory`] keeps the canonical row current — it
 //! skips a pass only when the CANONICAL row itself already carries the
@@ -171,10 +171,10 @@
 //! ### The derivation key is NOT enough to authorize that delete
 //! Being superseded means only that the canonical row answers the same
 //! QUESTION: same `regime_key`, same ordered `VerdictRow`s (that IS
-//! [`trajectory_derivation_key`]), same [`ARTIFACT_INGEST_TAGNone`](identity::ARTIFACT_INGEST_TAG). It says
+//! [`trajectory_derivation_key`]), same [`ARTIFACT_INGEST_TAG`](identity::ARTIFACT_INGEST_TAG). It says
 //! nothing about the two fields a stored row carries that no derivation
 //! determines, because both are written independently and LATER
-//! ([`RowProvenanceNone`](convergence::RowProvenance)): S7's rolled-up `verdict_record` (outcome+reward,
+//! ([`RowProvenance`](convergence::RowProvenance)): S7's rolled-up `verdict_record` (outcome+reward,
 //! written back by `canon_learn::mark_trajectory_verdict` — this
 //! driver's own persist loop, or the S7 webhook receiver) and the
 //! `run_id` a `--run` pass stamped. Both are deliberately outside
@@ -196,7 +196,7 @@
 //! attribution is stamped per WRITE, not per verdict set.
 //!
 //! So the delete carries a SECOND bar, on top of supersession
-//! ([`RawConvergenceNone`](convergence::RawConvergence)): a superseded row is removed only when every
+//! ([`RawConvergence`](convergence::RawConvergence)): a superseded row is removed only when every
 //! independently-written field it carries is also carried by the
 //! canonical row — either unset on the loser (`Pending` at the default
 //! reward; no `run_id`), i.e. no claim at all, or byte-for-byte the
@@ -222,7 +222,7 @@
 //! consumes, so nothing served to an agent could cite them before the
 //! delete either; what changes is that the deletable ones stop costing
 //! bytes and stop inflating a raw-tier count. A row this driver did not
-//! write is never a candidate ([`canonical_driver_rowNone`](convergence::canonical_driver_row) rung 2), so no
+//! write is never a candidate ([`canonical_driver_row`](convergence::canonical_driver_row) rung 2), so no
 //! fixture, no webhook write and no future writer's evidence is reachable
 //! down this path.
 //!
@@ -303,7 +303,7 @@
 //! project's finding can never attach to another project's verdict. A
 //! `resolved` divergence therefore distills together with the `open`
 //! findings it closed, rendered as a visibly distinct block in the
-//! trajectory's `context` ([`RegimeEvidence::trajectory_textNone`](regime_evidence::RegimeEvidence::trajectory_text)).
+//! trajectory's `context` ([`RegimeEvidence::trajectory_text`](regime_evidence::RegimeEvidence::trajectory_text)).
 //!
 //! Nothing about verdict derivation moves. An open finding still mints
 //! no verdict, no reward and no trajectory of its own — it contributes

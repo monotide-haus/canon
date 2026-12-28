@@ -39,9 +39,9 @@ const SCENARIO_TITLE_MAX_CHARS: usize = 160;
 ///
 /// Keyed scenario-id-OUTER / project-id-inner, which looks inverted
 /// against the `(project_id, scenario_id)` join pair and is deliberate:
-/// an [`ArtifactEventNone`](canon_ingest::artifact_adapter::ArtifactEvent)'s `join_key` carries the scenario id ALONE
+/// an [`ArtifactEvent`](canon_ingest::artifact_adapter::ArtifactEvent)'s `join_key` carries the scenario id ALONE
 /// (`ArtifactJoinKey::Scenario`), and its `project_id` is only
-/// recoverable from adapter-emitted `detail` ([`event_project_idNone`](super::identity::event_project_id)),
+/// recoverable from adapter-emitted `detail` ([`event_project_id`](super::identity::event_project_id)),
 /// which not every adapter populates. Scenario-first therefore makes
 /// the always-available half the lookup's first level, and keeps the
 /// project level a real part of the key rather than dropping it: a
@@ -162,7 +162,7 @@ impl ScenarioTitleIndex {
     /// projects both define that `project_id` does not disambiguate.
     ///
     /// `None` is not a degraded rendering, it is the s38 rendering:
-    /// [`RegimeEvidence::trajectory_textNone`](super::regime_evidence::RegimeEvidence::trajectory_text) then emits its pre-s39 `task`
+    /// [`RegimeEvidence::trajectory_text`](super::regime_evidence::RegimeEvidence::trajectory_text) then emits its pre-s39 `task`
     /// byte for byte, so this whole join is purely additive.
     pub(crate) fn title_for(
         &self,

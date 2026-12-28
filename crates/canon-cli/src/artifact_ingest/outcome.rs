@@ -14,7 +14,7 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 pub struct ArtifactAdapterSummary {
     pub adapter_id: &'static str,
-    /// `"path"` | `"records"` (mirrors [`ArtifactSourceKindNone`](canon_ingest::artifact_registry::ArtifactSourceKind)).
+    /// `"path"` | `"records"` (mirrors [`ArtifactSourceKind`](canon_ingest::artifact_registry::ArtifactSourceKind)).
     pub source_kind: &'static str,
     /// `"read"` (this adapter's source was actually reached, whether
     /// or not it was configured/had records) | `"unavailable"` (a
@@ -37,7 +37,7 @@ pub struct PersistedTrajectory {
     pub verdict_count: usize,
     /// `true` when this write REPLACED this driver's own earlier
     /// derivation of the same logical verdict set in place
-    /// ([`plan_trajectoryNone`](super::convergence::plan_trajectory)) rather than appending a new row — the
+    /// ([`plan_trajectory`](super::convergence::plan_trajectory)) rather than appending a new row — the
     /// upgrade path the module doc describes. Reported per row rather
     /// than as a second top-level counter, so the tally
     /// [`format_human`] prints can never desync from the rows it
@@ -62,15 +62,15 @@ pub struct ConvergenceConflict {
     /// The namespace both rows sit under.
     pub regime_key: String,
     /// The row the smallest-id rule keeps
-    /// ([`canonical_driver_rowNone`](super::convergence::canonical_driver_row)) — the one whose provenance the kept
+    /// ([`canonical_driver_row`](super::convergence::canonical_driver_row)) — the one whose provenance the kept
     /// row was compared against.
     pub canonical_id: String,
     /// The superseded row that survived the delete. Still withheld from
     /// the distiller exactly as s41 left it: kept is not served.
     pub retained_id: String,
     /// Every claim `retained_id` makes that `canonical_id` does not,
-    /// one line per disagreeing field in [`RowProvenanceNone`](super::convergence::RowProvenance)'s fixed field
-    /// order ([`RowProvenance::claims_beyondNone`](super::convergence::RowProvenance::claims_beyond)). Never empty — an empty
+    /// one line per disagreeing field in [`RowProvenance`](super::convergence::RowProvenance)'s fixed field
+    /// order ([`RowProvenance::claims_beyond`](super::convergence::RowProvenance::claims_beyond)). Never empty — an empty
     /// list IS the deletable case, and no conflict is constructed for it.
     pub claims: Vec<String>,
 }
@@ -94,7 +94,7 @@ pub struct ArtifactIngestOutcome {
     /// A trajectory whose FULL identity (identity-shape version +
     /// `regime_key` + ordered `VerdictRow` contents + the rendered
     /// `task`/`context`) already matches a trajectory this exact
-    /// `regime_key` holds ([`trajectory_content_digestNone`](super::identity::trajectory_content_digest)) — skipped and
+    /// `regime_key` holds ([`trajectory_content_digest`](super::identity::trajectory_content_digest)) — skipped and
     /// counted (module doc's write-time idempotence), never a
     /// double-write of an unchanged corpus. A row whose verdict set
     /// matches but whose TEXT does not is not this: it is superseded in
@@ -102,7 +102,7 @@ pub struct ArtifactIngestOutcome {
     pub trajectories_skipped_duplicate: usize,
     /// Raw `Trajectory` rows this pass DELETED as this driver's own
     /// superseded copies whose independently-written provenance the
-    /// canonical row also carries ([`RawConvergence::deletableNone`](super::convergence::RawConvergence::deletable)) — s42
+    /// canonical row also carries ([`RawConvergence::deletable`](super::convergence::RawConvergence::deletable)) — s42
     /// (`close-the-open-loops`).
     ///
     /// Reported rather than left silent, on the same "reported, never
@@ -133,7 +133,7 @@ pub struct ArtifactIngestOutcome {
     /// them.
     pub convergence_conflicts: Vec<ConvergenceConflict>,
     /// Sum of every regime's freshly-distilled `StrategyItem` count
-    /// ([`NamespaceConvergence::itemsNone`](super::convergence::NamespaceConvergence::items)) — the count that actually lands
+    /// ([`NamespaceConvergence::items`](super::convergence::NamespaceConvergence::items)) — the count that actually lands
     /// in `stg_strategy_items`, i.e. what makes S9's `mart_role_memory`
     /// non-empty.
     pub strategy_items_rebuilt: usize,
@@ -150,7 +150,7 @@ pub struct ArtifactIngestOutcome {
     /// artifact-ingest half of the flywheel observable.
     pub trajectories_marked: usize,
     /// Trajectories deliberately LEFT `Pending`: the role's own
-    /// `RewardFn` resolved to [`VerdictOutcome::PendingNone`](canon_learn::VerdictOutcome::Pending), which
+    /// `RewardFn` resolved to [`VerdictOutcome::Pending`](canon_learn::VerdictOutcome::Pending), which
     /// `mark_trajectory_verdict` rejects outright
     /// ([`canon_learn::LearnError::CannotMarkVerdictPending`]) because
     /// `Pending` is the unset default, never a covering-verdict write.

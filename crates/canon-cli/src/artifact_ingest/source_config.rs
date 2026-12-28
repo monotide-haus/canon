@@ -57,8 +57,8 @@ pub fn removed_artifact_key(canon_yaml_text: &str) -> Option<&'static str> {
 /// raw-artifact path field is rejected BEFORE any adapter read runs
 /// (spec `native-record-flywheel` Requirement 3 — the raw and native
 /// paths' verdict rows differ slightly, so
-/// [`trajectory_content_digestNone`](super::identity::trajectory_content_digest) would not dedupe them, silently
-/// double-counting the same underlying evidence). [`runNone`](super::run) calls this
+/// [`trajectory_content_digest`](super::identity::trajectory_content_digest) would not dedupe them, silently
+/// double-counting the same underlying evidence). [`run`](super::run) calls this
 /// immediately after [`load_artifact_source_config`], before touching
 /// any adapter.
 pub(crate) fn validate_artifact_source_config(

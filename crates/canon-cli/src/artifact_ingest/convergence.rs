@@ -9,7 +9,7 @@ use canon_learn::{
 };
 use canon_model::ids::{RegimeKey, RunId};
 
-/// What [`runNone`](super::run) does with one freshly-derived regime group — resolved
+/// What [`run`](super::run) does with one freshly-derived regime group — resolved
 /// BEFORE any store write by [`plan_trajectory`], so the decision is
 /// unit-testable against a plain slice of already-stored trajectories.
 pub(crate) enum PersistPlan {
@@ -45,7 +45,7 @@ pub(crate) enum PersistPlan {
     /// reading — the condition really has not been converged — and it
     /// costs nothing: the rebuild it drives is a fixpoint that rewrites
     /// byte-identical strategy rows, and the pass re-reports the conflict
-    /// ([`ArtifactIngestOutcome::convergence_conflictsNone`](super::outcome::ArtifactIngestOutcome::convergence_conflicts)) instead of
+    /// ([`ArtifactIngestOutcome::convergence_conflicts`](super::outcome::ArtifactIngestOutcome::convergence_conflicts)) instead of
     /// quietly forgetting it.
     ConvergeDistilled,
     /// A first derivation of this logical verdict set — a new row
@@ -148,7 +148,7 @@ fn superseded_driver_ids(existing: &[Trajectory]) -> Vec<TrajectoryId> {
 /// - `verdict_record`: S7's rolled-up outcome+reward. Every freshly
 ///   constructed row starts `TrajectoryVerdict::pending()`; a covering
 ///   value arrives later through
-///   [`canon_learn::mark_trajectory_verdict`] — [`runNone`](super::run)'s own persist
+///   [`canon_learn::mark_trajectory_verdict`] — [`run`](super::run)'s own persist
 ///   loop, or the S7 webhook receiver, aimed at ONE id.
 /// - `run_id`: the dispatched run a `--run` pass was executing inside,
 ///   stamped by [`plan_trajectory`] onto the row that pass writes and
@@ -353,7 +353,7 @@ pub(crate) struct NamespaceConvergence {
     /// reports from.
     pub(crate) rows_deleted: usize,
     /// [`RawConvergence::conflicts`], passed straight through to
-    /// [`ArtifactIngestOutcome::convergence_conflictsNone`](super::outcome::ArtifactIngestOutcome::convergence_conflicts).
+    /// [`ArtifactIngestOutcome::convergence_conflicts`](super::outcome::ArtifactIngestOutcome::convergence_conflicts).
     pub(crate) conflicts: Vec<ConvergenceConflict>,
 }
 
