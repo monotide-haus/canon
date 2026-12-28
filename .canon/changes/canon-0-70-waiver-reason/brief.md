@@ -141,3 +141,5 @@ trigger `ui` names the reasons a waiver stands on: pass --waive-reason with one 
 - 건너뛴 단계를 거두는 명령. 같은 단계를 `canon workflows done`으로 적으면 지금도 바뀐다.
 - 사유마다 다른 허용 역할, 사유를 반드시 선언하게 하는 설정.
 - 면제 말고 다른 워크플로 기록(`done`, `verify`, `judge`, `retire`)을 거두는 일.
+
+Approved: journey 2026-12-28T02:11:11Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAX6HA0W6ATE8AHZCSGHAN9Y)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAX6HA0W6ATE8AHZCSGHAN9Y) (code tree 46bd22e5d59fbf21ca15a3b89159740c656316ba) (brief sha256:8fdfad107f3bbbbb97340ceaece42fe840d7fe4b86f3e0995e975a20fa691582)
