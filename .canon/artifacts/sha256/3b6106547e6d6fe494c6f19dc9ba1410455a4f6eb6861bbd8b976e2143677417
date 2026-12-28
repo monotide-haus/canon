@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="scripts/test-release-workflow-safety.py" tests="1" failures="0" errors="0"><testcase name="test_atip_release050_23_the_launcher_goes_out_only_after_the_wait" classname="scripts/test-release-workflow-safety.py" /></testsuite></testsuites>

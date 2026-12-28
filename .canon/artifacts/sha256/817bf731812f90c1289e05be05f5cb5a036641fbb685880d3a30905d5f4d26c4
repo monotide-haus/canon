@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli" tests="1" failures="0" errors="0"><testcase name="directives::rule::tests::directives_state_07_a_whole_says_what_of_its_parts_was_not_read" classname="canon-cli" /></testsuite></testsuites>

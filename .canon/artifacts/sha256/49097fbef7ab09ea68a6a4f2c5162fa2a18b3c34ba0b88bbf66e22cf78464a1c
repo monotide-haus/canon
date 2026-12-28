@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-report" tests="1" failures="0" errors="0"><testcase name="render::tests::report_generation_20_the_review_rounds_table_shows_a_commit_in_eight_digits" classname="canon-report" /></testsuite></testsuites>

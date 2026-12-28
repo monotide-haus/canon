@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="test/short-numbers.test.ts" tests="1" failures="0" errors="0"><testcase name="report.dashboard.45 an unknown commit stands as it is, and two values that begin alike are longer" classname="" /></testsuite></testsuites>

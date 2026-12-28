@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="test/briefs-render.test.ts" tests="1" failures="0" errors="0"><testcase name="report.dashboard.41 two plan reviews whose numbers begin alike are both shown longer, until they differ" classname="" /></testsuite></testsuites>

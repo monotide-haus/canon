@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::code_scopes" tests="1" failures="0" errors="0"><testcase name="gate_staleness_scope_18_a_chore_without_code_scopes_lists_the_changed_paths" classname="canon-cli::code_scopes" /></testsuite></testsuites>

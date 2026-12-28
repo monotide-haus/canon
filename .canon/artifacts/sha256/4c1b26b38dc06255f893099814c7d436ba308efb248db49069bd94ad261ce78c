@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::search" tests="1" failures="0" errors="0"><testcase name="search_trace_07_the_text_shows_a_commit_in_eight_digits_and_takes_them_back" classname="canon-cli::search" /></testsuite></testsuites>

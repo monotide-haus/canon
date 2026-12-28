@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::code_scopes" tests="1" failures="0" errors="0"><testcase name="gate_code_scopes_02_a_policy_edited_after_its_approval_or_never_approved_states_no_scope" classname="canon-cli::code_scopes" /></testsuite></testsuites>

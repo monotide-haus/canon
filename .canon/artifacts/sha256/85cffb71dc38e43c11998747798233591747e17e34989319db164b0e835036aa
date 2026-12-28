@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::staleness_scope" tests="2" failures="0" errors="0"><testcase name="gate_staleness_scope_24_a_repository_below_the_top_of_its_work_tree_lists_its_code_alone" classname="canon-cli::staleness_scope" /><testcase name="gate_staleness_scope_24_commits_past_the_ceiling_are_listed_with_the_code_paths" classname="canon-cli::staleness_scope" /></testsuite></testsuites>

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::staleness_scope" tests="1" failures="0" errors="0"><testcase name="gate_staleness_scope_17_a_scenario_of_no_subject_and_a_pull_request_check" classname="canon-cli::staleness_scope" /></testsuite></testsuites>

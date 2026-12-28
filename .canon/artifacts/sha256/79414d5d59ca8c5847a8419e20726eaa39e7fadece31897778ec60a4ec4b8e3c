@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="test/smoke.test.ts" tests="1" failures="0" errors="0"><testcase name="report.dashboard.42 a commit of the Review Rounds table is eight digits, and the long or the short one finds its row" classname="" /></testsuite></testsuites>

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::staleness_scope" tests="1" failures="0" errors="0"><testcase name="gate_staleness_scope_23_both_commands_list_a_changed_declared_surface_with_its_paths" classname="canon-cli::staleness_scope" /></testsuite></testsuites>

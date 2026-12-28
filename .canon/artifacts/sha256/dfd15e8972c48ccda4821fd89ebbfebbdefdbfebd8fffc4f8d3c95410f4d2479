@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="workflow_trigger_09_withdrawing_an_invalid_waiver_clears_the_gate" classname="canon-cli::workflows" /></testsuite></testsuites>
