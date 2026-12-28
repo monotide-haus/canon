@@ -28,8 +28,8 @@ use super::progress::{Settling, StepProgress, StepStatus, WorkflowProgress};
 use super::record::{Context, Tag, Workflows, TAGGED_KINDS};
 use super::roles::{RoleRule, SeparateGroup};
 use super::waivers::{
-    reason_words, released_by_waiver, valid_waived_triggers, valid_waivers, waived_trigger,
-    waiver_views, withdrawn_waivers, WaiverView,
+    counted, reason_words, released_by_waiver, valid_waived_triggers, valid_waivers,
+    waived_trigger, waiver_views, withdrawn_waivers, WaiverView,
 };
 use crate::advisory::Tolerance;
 use crate::brief_check::FlowChangesIndex;
@@ -1494,8 +1494,10 @@ fn change_completion_violations(
             }
         }
     }
-    let has_activity =
-        !events.is_empty() || !tags.is_empty() || brief_wf.is_some() || !forced_all.is_empty();
+    let has_activity = counted(&events).next().is_some()
+        || !tags.is_empty()
+        || brief_wf.is_some()
+        || !forced_all.is_empty();
     if !require_unconditional && !has_activity {
         return out;
     }
@@ -2422,8 +2424,8 @@ fn shipped_judged(
 }
 
 /// The changes a plain `canon gate check` did not judge and `--change` would fail: not closed, not governing a shipped
-/// subject, with a workflow event of their own and an unsettled step (#380). Empty when the workflows cannot be read: the
-/// check has already failed on that.
+/// subject, with a workflow event of their own that is not withdrawn and an unsettled step (#380). Empty when the
+/// workflows cannot be read: the check has already failed on that.
 pub fn unjudged_unsettled(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Vec<ChangeId> {
     let records = gate_ctx.records();
     let (Ok(events), Ok(defs)) = (
@@ -2435,7 +2437,7 @@ pub fn unjudged_unsettled(repo: &Path, gate_ctx: &canon_gate::GateContext) -> Ve
     if !defs.configured {
         return Vec::new();
     }
-    let with_events: BTreeSet<ChangeId> = events.iter().map(|e| e.change_id.clone()).collect();
+    let with_events: BTreeSet<ChangeId> = counted(&events).map(|e| e.change_id.clone()).collect();
     if with_events.is_empty() {
         return Vec::new();
     }

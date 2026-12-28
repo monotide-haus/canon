@@ -27,6 +27,16 @@ pub fn withdrawn_waivers(events: &[WorkflowEvent]) -> BTreeSet<WorkflowEventId> 
         .collect()
 }
 
+/// The events that leave a change with something recorded: all but the withdrawals and the waivers they withdraw
+/// (0.70), so that a waiver recorded by mistake and withdrawn leaves the change as it was.
+pub fn counted(events: &[WorkflowEvent]) -> impl Iterator<Item = &WorkflowEvent> {
+    let withdrawn = withdrawn_waivers(events);
+    events.iter().filter(move |event| {
+        event.withdraws.is_empty()
+            && !(waived_trigger(event).is_some() && withdrawn.contains(&event.event_id))
+    })
+}
+
 /// The waivers of `trigger` among `events` that are not withdrawn yet, whether or not they still may waive it.
 pub fn standing_waivers(events: &[WorkflowEvent], trigger: &str) -> Vec<WorkflowEventId> {
     let withdrawn = withdrawn_waivers(events);

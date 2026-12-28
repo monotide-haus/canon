@@ -5775,6 +5775,32 @@ fn workflow_trigger_08_a_withdrawn_waiver_is_counted_by_no_check() {
     );
     let said = status_text(r);
     assert!(said.contains("ui@1.0.0"), "{said}");
+
+    // A past change with no record, under a shipped subject, before a scale judgement came to be required: a waiver
+    // recorded by mistake and withdrawn leaves it as it was.
+    let dir = ready_to_ship_repo(UI_TRIGGER, &[("workflows/ui/1.0.0.yaml", UI)], "");
+    let r = dir.path();
+    ship(r);
+    let config = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
+    let required = config.replacen(
+        "  root: workflows\n",
+        "  root: workflows\n  required: true\n  scale: scale/1.0.0.yaml\n",
+        1,
+    );
+    std::fs::write(r.join("canon.yaml"), required).unwrap();
+    write(r, "scale/1.0.0.yaml", SCALE);
+    ok(r, &["workflows", "lock"]);
+    new_change(r, "n");
+    let before = gate_unjudged(r, &[]);
+    assert_eq!(before.1, Some(0), "{before:?}");
+    waive_ui(r, "a");
+    waive_ui(r, "n");
+    let (advisory, exit, violations) = gate_unjudged(r, &[]);
+    assert_eq!(exit, Some(1), "a standing waiver counts: {violations}");
+    assert!(advisory.is_some(), "a standing waiver counts: {violations}");
+    assert_ok(&unwaive(r, "a", "ui", &[]));
+    assert_ok(&unwaive(r, "n", "ui", &[]));
+    assert_eq!(gate_unjudged(r, &[]), before);
 }
 
 /// workflow.trigger.09 (F3): a waiver the gate fails on, of a renamed trigger or by a role no longer permitted, is
