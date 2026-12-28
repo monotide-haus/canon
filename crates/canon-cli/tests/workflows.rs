@@ -4521,7 +4521,9 @@ fn gate_pull_request_07_records_written_at_once_on_a_change_not_linked_are_not_t
     }
     let told = |args: &[&str]| {
         let args: Vec<&str> = ["gate", "check"].iter().chain(args).copied().collect();
-        json(&run(r, &args))["data"]["advisories"]
+        let answer = json(&run(r, &args));
+        assert!(answer["data"].is_object(), "{answer}");
+        answer["data"]["advisories"]
             .to_string()
             .contains("concurrent_events")
     };

@@ -2447,11 +2447,8 @@ fn authoring_migrate_33_an_approval_recorded_without_a_line_stands_through_a_lat
         "verdict": "faithful"
     });
     let digest = canon_store::partition::content_digest(&old);
-    write_file(
-        r,
-        &format!(".canon/ledger/kind=evidence/late_{digest}.json"),
-        &serde_json::to_string_pretty(&old).unwrap(),
-    );
+    let late = format!(".canon/ledger/kind=evidence/late_{digest}.json");
+    write_file(r, &late, &serde_json::to_string_pretty(&old).unwrap());
     std::fs::remove_file(r.join(".canon/format")).unwrap();
     git(r, &["add", "-A"]);
     git(
@@ -2470,6 +2467,11 @@ fn authoring_migrate_33_an_approval_recorded_without_a_line_stands_through_a_lat
         git(r, &["add", "-A"]);
         git(r, &["commit", "-q", "-m", step]);
     }
+    assert!(!r.join(&late).exists(), "the record did not move");
+    let moved = ledger_files(r, "evidence")
+        .iter()
+        .any(|file| std::fs::read_to_string(file).unwrap().contains("late#1"));
+    assert!(moved, "the record is gone");
     let got = json_of(&ok(r, &["briefs", "get", "recorded", "--json"]));
     assert_eq!(got["data"]["state"], json!("approved"), "{got}");
 }

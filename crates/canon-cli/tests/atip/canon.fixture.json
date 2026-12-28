@@ -85,6 +85,12 @@
       "-eu",
       "-c",
       "mkdir -p retire-seed/workflows/retired && cd retire-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n' > canon.yaml && for v in 1.0.0 2.0.0; do printf '%s\\n' 'schema: workflow/1' 'id: retired' \"version: $v\" 'title: Retired' 'steps:' '  - {id: check, title: Check, requires: [], evidence: {required: false, kind: command}, next: []}' > workflows/retired/$v.yaml; done && git add . && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
+    ],
+    [
+      "sh",
+      "-eu",
+      "-c",
+      "# Two repositories for a batch of closings that passes judgement and stops at a write: the second cannot hold the record, a file stands where the folder of the records goes.\nfor s in closing-seed unwritable-seed; do d=\"$s/.canon/specs/kind=feature/area=auth\"; mkdir -p \"$d\"; git init -q -b main \"$s\"; printf 'storage: { mode: local, attachments: git }\\n' > \"$s/canon.yaml\"; { printf 'Feature: login\\n'; for n in 1 2 3; do printf '\\n  @auth.login.0%s\\n  Scenario: Closing %s\\n    Given a login page\\n' $n $n; done; } > \"$d/login.feature\"; done; mkdir -p unwritable-seed/.canon/ledger; : > unwritable-seed/.canon/ledger/kind=scenario_state; for s in closing-seed unwritable-seed; do git -C \"$s\" add . && git -C \"$s\" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture; done"
     ]
   ],
   "env": {},
@@ -337,11 +343,11 @@
       "ok": [{"operation": "scenarios.create", "arguments": {"id": "auth.login.03", "subject": "alpha", "title": "Third scenario"}}]
     },
     "scenarios.retire": {
-      "batchFailsAt": [{"input":[{"id":"auth.login.01","reason":"Retire fixture scenario","ref":["fixture decision"],"approver":"Fixture owner"},{"id":"auth.login.01","reason":"Retire fixture scenario","ref":["fixture decision"],"approver":"Fixture owner","repo":"fixture-doc.md"}],"index":1}],
+      "batchFailsAt": [{"input":[{"id":"auth.login.01","reason":"Retire fixture scenario","ref":["fixture decision"],"approver":"Fixture owner","repo":"closing-seed"},{"id":"auth.login.01","reason":"Retire fixture scenario","ref":["fixture decision"],"approver":"Fixture owner","repo":"unwritable-seed"}],"index":1}],
       "ok": [{"operation": "scenarios.retire", "arguments": {"id": "auth.login.01", "reason": "Retire fixture scenario", "ref": ["fixture decision"], "approver": "Fixture owner"}}]
     },
     "scenarios.supersede": {
-      "batchFailsAt": [{"input":[{"id":"auth.login.01","by":["auth.login.02"],"reason":"Supersede fixture scenario","ref":["fixture decision"],"approver":"Fixture owner"},{"id":"auth.login.01","by":["auth.login.02"],"reason":"Supersede fixture scenario","ref":["fixture decision"],"approver":"Fixture owner","repo":"fixture-doc.md"}],"index":1}],
+      "batchFailsAt": [{"input":[{"id":"auth.login.02","by":["auth.login.03"],"reason":"Supersede fixture scenario","ref":["fixture decision"],"approver":"Fixture owner","repo":"closing-seed"},{"id":"auth.login.02","by":["auth.login.03"],"reason":"Supersede fixture scenario","ref":["fixture decision"],"approver":"Fixture owner","repo":"unwritable-seed"}],"index":1}],
       "ok": [{"operation": "scenarios.supersede", "arguments": {"id": "auth.login.01", "by": ["auth.login.02"], "reason": "Supersede fixture scenario", "ref": ["fixture decision"], "approver": "Fixture owner"}}]
     },
     "skills-install": {

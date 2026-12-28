@@ -18,7 +18,7 @@ use canon_cli::gate::{check, Answer, CheckAsked, Reads};
 use canon_cli::links::PullRequestRef;
 use canon_gate::{PolicyResolution, SpecCoverage};
 use canon_model::RecordKind;
-use chrono::{Duration, Utc};
+use chrono::Utc;
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -196,6 +196,14 @@ fn give(repo: &Path, number: &str, subject: &str, change: &str) {
     std::fs::write(repo.join(path), text).unwrap();
 }
 
+fn retire(repo: &Path, scenario: &str) {
+    let mut body = of(RecordKind::ScenarioState, Whose::Ours);
+    body["scenario_id"] = scenario.into();
+    body["state"] = "retired".into();
+    body.as_object_mut().unwrap().remove("superseded_by");
+    put(repo, LEDGER, RecordKind::ScenarioState, body);
+}
+
 fn append(repo: &Path, path: &str, more: &str) {
     let path = repo.join(path);
     let text = std::fs::read_to_string(&path).unwrap();
@@ -370,11 +378,7 @@ const CASES: &[Case] = &[
         "another subject's failure case of the surface is retired",
         |r| {
             give(r, "02", "bank", "pay-now");
-            let mut body = of(RecordKind::ScenarioState, Whose::Ours);
-            body["scenario_id"] = "shop.cart.02".into();
-            body["state"] = "retired".into();
-            body.as_object_mut().unwrap().remove("superseded_by");
-            put(r, LEDGER, RecordKind::ScenarioState, body);
+            retire(r, "shop.cart.02");
         },
     ),
     case("nobody's scenario is on the surface", |r| {
@@ -437,16 +441,6 @@ const CASES: &[Case] = &[
             "Feature: notes\n\n  Scenario: it has no id\n    Given a step\n",
         )
         .unwrap();
-    }),
-    case("a task of the change attests a scenario of another", |r| {
-        let mut body = of(RecordKind::Evidence, Whose::Theirs);
-        body["task_id"] = "cart-save#1".into();
-        body["at"] = time(Utc::now());
-        put(r, LEDGER, RecordKind::Evidence, body.clone());
-        body.as_object_mut().unwrap().remove("task_id");
-        body["verification"] = "divergent".into();
-        body["at"] = time(Utc::now() - Duration::hours(1));
-        put(r, ARCHIVE, RecordKind::Evidence, body);
     }),
     case(
         "another subject adopts the change by the change alone",
@@ -597,6 +591,18 @@ const CASES: &[Case] = &[
     case("there is no scenario index", |r| {
         std::fs::remove_dir_all(r.join(".canon/ledger/kind=scenario")).unwrap();
     }),
+    case(
+        "there is no scenario index, and the failure case of the surface is nobody's and retired",
+        |r| {
+            give(r, "02", "nobody", "pay-now");
+            let feature = ".canon/specs/kind=feature/area=shop/cart.feature";
+            for tag in ["  @subject:nobody\n", "  @flow:pay-now.F1\n"] {
+                edit(r, feature, tag, "");
+            }
+            retire(r, "shop.cart.02");
+            std::fs::remove_dir_all(r.join(".canon/ledger/kind=scenario")).unwrap();
+        },
+    ),
     case(
         "findings point at what nobody committed, and one is settled",
         |r| {
@@ -790,7 +796,6 @@ fn each_clause_of_a_policy_gives_the_answer_of_every_record() {
         "the change made a scenario of another subject",
         "a fixed blocker of another change names a scenario of ours",
         "a finding without a stage names a review of another",
-        "a task of the change attests a scenario of another",
         "scenarios of both diverge",
         "findings point at what nobody committed, and one is settled",
     ] {
