@@ -380,8 +380,8 @@ impl Index {
 
 #[cfg(test)]
 mod tests {
-    use crate::record_scope::Keys;
     use super::*;
+    use crate::record_scope::Keys;
 
     #[test]
     fn a_file_changed_while_it_was_read_is_not_noted() {
