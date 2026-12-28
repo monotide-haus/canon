@@ -780,7 +780,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("scaffold.rs", &["scenarios create"]),
     // The schema operation is owned by atip.
     ("schema.rs", &[]),
-    ("status.rs", &["status"]),
+    ("status/mod.rs", &["status"]),
     ("subject.rs", &["subjects"]),
     // `unavailable`: the up-front refusal of a target that cannot be written, made by every command that checks it before its first write.
     (
@@ -1335,6 +1335,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "directives",
         "evidence",
         "gate",
+        "status",
         "brief_check",
         "brief_approve",
     ]
