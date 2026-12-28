@@ -636,15 +636,15 @@ mod tests {
     }
 
     pub(crate) const JUNIT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-    <testsuites>
-      <testsuite name="canon-gate">
+<testsuites>
+  <testsuite name="canon-gate">
     <testcase classname="canon-gate" name="spec_coverage::tests::cart_add_04_refuses_out_of_stock"/>
     <testcase classname="cart" name="cart.add.01 adds &amp; counts"></testcase>
     <testcase classname="cart" name="cart.add.010 later"><failure message="boom"/></testcase>
     <testcase classname="cart" name="cart.add.02 flaky"><skipped/></testcase>
     <testcase classname="cart" name="cart.add.03 broken"><system-out>x</system-out><error type="E"/></testcase>
-      </testsuite>
-    </testsuites>"#;
+  </testsuite>
+</testsuites>"#;
 
     pub(crate) fn names(matched: &[&ReportCase]) -> Vec<(String, ReportOutcome)> {
         matched

@@ -830,31 +830,31 @@ mod tests {
     #[test]
     fn evidence_release053_10_junit_entities_cdata_attributes_and_namespaces_decode_once() {
         let report = r#"<?xml version="1.0" encoding="UTF-8"?>
-    <j:testsuites xmlns:j="urn:junit:report">
-      <j:testsuite name="cart &amp; checkout" tests="6" failures="2" skipped="1">
+<j:testsuites xmlns:j="urn:junit:report">
+  <j:testsuite name="cart &amp; checkout" tests="6" failures="2" skipped="1">
     <j:system-out>[[ATTACHMENT|suite-level.png]]</j:system-out>
     <j:testcase classname="cart &gt; totals" name="cart.add.01 adds &quot;a&quot; &amp; &apos;b&apos; &#x41;&#66;" time="0.012"/>
     <j:testcase classname="cart" name="cart.add.02 two&#10;lines, one
-    literal break">
+literal break">
       <j:system-out>stock &lt;low&gt; &amp; &#35;ok
-    [[ATTACHMENT|shots/a&amp;b.png]]
-    [[ATTACHMENT|shots/x&amp;lt;y.png]]
-    <![CDATA[
-    [[ATTACHMENT|shots/<raw>&amp;.png]]
-    not an attachment: &amp;
-    ]]>&#10;[[ATTACHMENT|shots/c&#x2f;d.png]]</j:system-out>
+[[ATTACHMENT|shots/a&amp;b.png]]
+[[ATTACHMENT|shots/x&amp;lt;y.png]]
+<![CDATA[
+[[ATTACHMENT|shots/<raw>&amp;.png]]
+not an attachment: &amp;
+]]>&#10;[[ATTACHMENT|shots/c&#x2f;d.png]]</j:system-out>
     </j:testcase>
     <j:testcase classname="cart" name="cart.add.03 fails &lt;1&gt;">
       <j:failure message="expected &lt;1&gt; but was &lt;2&gt;" type="AssertionError"><![CDATA[
-    at cart.rs:10 <1> != <2> && more
-    [[ATTACHMENT|inside-failure.png]]
-    ]]></j:failure>
+at cart.rs:10 <1> != <2> && more
+[[ATTACHMENT|inside-failure.png]]
+]]></j:failure>
     </j:testcase>
     <j:testcase classname="cart" name="cart.add.04 skipped"><j:skipped message="not on &amp;ios"/></j:testcase>
     <j:testcase name="cart.add.05 error &amp; skip"><j:skipped/><j:error message="x &#38; y"/></j:testcase>
     <j:testcase classname="cart" name="a &amp;lt;b&amp;gt;"/>
-      </j:testsuite>
-    </j:testsuites>"#;
+  </j:testsuite>
+</j:testsuites>"#;
         let cases = parse_junit(report).unwrap();
 
         let rows: Vec<(&str, &str, ReportOutcome)> = cases
