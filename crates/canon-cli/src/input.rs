@@ -259,6 +259,15 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             {
                 error = crate::finding_settle::reason_required();
             }
+            if error.reason_name() == Some("UNKNOWN_ARGUMENT") {
+                if let Some(hint) = error
+                    .field_pointer()
+                    .and_then(|field| field.strip_prefix('/'))
+                    .and_then(|key| crate::removed::renamed_key_hint(&leaf.words.join(" "), key))
+                {
+                    error = error.hint(atip::Hint::text(hint));
+                }
+            }
             if operation == "directives.get"
                 && error.reason_name() == Some("INVALID_VALUE")
                 && error.field_pointer() == Some("/id")

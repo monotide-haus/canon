@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::removed_028::{Kind, ROWS, V31, V49, V63};
+use crate::removed_028::{Kind, ROWS, V31, V49, V63, V71};
 use crate::safety::Effect;
 use crate::skills;
 use crate::status::{NextStep, StepActor};
@@ -84,10 +84,10 @@ pub enum Rewrite {
     Listed(String),
 }
 
-/// The 0.49 and 0.63 option rows: the removed options of the commands they were typed on.
+/// The 0.49, 0.63 and 0.71 option rows: the removed options of the commands they were typed on.
 fn removed_options() -> impl Iterator<Item = &'static crate::removed_028::Row> {
     ROWS.iter()
-        .filter(|row| row.kind == Kind::Option && (row.since == V49 || row.since == V63))
+        .filter(|row| row.kind == Kind::Option && [V49, V63, V71].contains(&row.since))
 }
 
 /// Whether `word` types the option `old`; a one-letter option may carry its value in the same word (`-ofile`).

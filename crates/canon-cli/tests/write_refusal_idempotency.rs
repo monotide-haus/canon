@@ -178,7 +178,7 @@ const REFUSALS: &[Row] = &[
     lit("workflows waive", &["workflows", "waive", "add-login", "--trigger", "no-such-trigger", "--workflow-role", "reviewer", "--rationale", "copy edit", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_NOT_FOUND"),
     lit("workflows unwaive", &["workflows", "unwaive", "add-login", "--trigger", "no-such-trigger", "--rationale", "copy edit", "--actor", "rev-1", "--session", "s2"], "WORKFLOW_NOT_FOUND"),
     lit("workflows retire", &["workflows", "retire", "add-login", "--workflow", "delivery@1.0.0", "--successor", "delivery@9.9.9"], "WORKFLOW_NOT_FOUND"),
-    lit("findings settle", &["findings", "settle", "--change", "no-such-change"], "FINDING_NOT_FOUND"),
+    lit("findings settle", &["findings", "settle", "--missing-change", "no-such-change"], "FINDING_NOT_FOUND"),
     // canon works (0.64): a work that is not there; `open` has no item to be about, and what a server runs beside the calls meets a broken configuration and a folder that is missing.
     lit("works open", &["works", "open", "design#login", "--actor", "ada", "--session", "s1"], "ITEM_NOT_FOUND"),
     // the lines about items (0.68): nobody knows the item

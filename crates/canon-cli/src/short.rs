@@ -26,7 +26,7 @@ const ID_ARGUMENTS: &[(&str, &[&str])] = &[
     ("evidence.approval-payload", &["run"]),
     ("evidence.audit", &["run"]),
     ("findings.create", &["review"]),
-    ("findings.settle", &["review"]),
+    ("findings.settle", &["missingReview"]),
     ("ingest-records", &["run"]),
     ("runs.create", &["parentRun"]),
     ("runs.end", &["id"]),

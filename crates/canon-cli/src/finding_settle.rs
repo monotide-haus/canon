@@ -131,10 +131,10 @@ fn asked<'a>(
     let reason = reason_of(call)?;
     let mut base = COMMAND.to_string();
     for change in call.changes {
-        base.push_str(&format!(" --change {}", change.as_str()));
+        base.push_str(&format!(" --missing-change {}", change.as_str()));
     }
     for review in call.reviews {
-        base.push_str(&format!(" --review {review}"));
+        base.push_str(&format!(" --missing-review {review}"));
     }
     base.push_str(&format!(
         " --commit --plan-digest {given} --reason \"<why>\""
@@ -280,7 +280,7 @@ fn list(
             format!("no committed finding refers to the missing source `{}`", unreferred.id),
         )
         .hint(atip::Hint::text(
-            "run `canon findings settle` without --change and --review to list every finding with a missing source",
+            "run `canon findings settle` without --missing-change and --missing-review to list every finding with a missing source",
         )));
     }
     Ok(listed)
@@ -368,8 +368,8 @@ fn settle(repo: &Path, call: &SettleCall<'_>, json: bool) -> Result<(), CliError
     for reference in &named {
         if sources.holds(reference.target, &reference.id) {
             let (field, kind) = match reference.target {
-                SettledTarget::Change => ("/change", "change"),
-                SettledTarget::Review => ("/review", "review"),
+                SettledTarget::Change => ("/missingChange", "change"),
+                SettledTarget::Review => ("/missingReview", "review"),
             };
             return Err(conflict(
                 "SOURCE_PRESENT",

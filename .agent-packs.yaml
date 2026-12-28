@@ -134,8 +134,6 @@ packs:
       # The binary built from this tree (`cargo build -p canon-cli`), so the check reads the surface under review.
       tool: ["target/debug/canon"]
       vocabulary: { file: docs/design/cli-vocabulary.jsonl }
-      # Dated exemptions for the breaking fixes left to a minor release.
-      baseline: .cli-design-baseline.json
       # Verbs canon has besides list, get, create, update and delete.
       verbs: [
         accept, adapter-authorize, adapter-validate, add, add-all, adopt, approval-payload, approve, archive, ask, attribute,

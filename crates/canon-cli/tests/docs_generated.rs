@@ -71,6 +71,7 @@ fn atip_release050_07_the_removed_tables_are_byte_identical_to_the_generated_one
             "removed-051",
             "removed-054",
             "removed-063",
+            "removed-071",
         ] {
             let Some(body) = doc_gen::block_body(&text, name, mdx) else {
                 continue;

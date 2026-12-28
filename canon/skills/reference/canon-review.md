@@ -152,8 +152,8 @@ disposition, not its references. `canon findings settle` records that the source
 ```bash
 # preview: each finding, each missing source, a digest
 canon findings settle
-# narrow to one missing change (--review narrows to a review)
-canon findings settle --change add-login
+# narrow to one missing change (--missing-review narrows to a missing review)
+canon findings settle --missing-change add-login
 # record the settlement of what the preview listed
 canon findings settle --commit --plan-digest <digest> \
   --reason "the branch was dropped before its change was committed" --approver "Alex Rivera"

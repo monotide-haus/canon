@@ -1,8 +1,8 @@
 //! The removed-spellings table: every removed spelling (a command, a bare group
 //! that used to run, an option) with the spelling that replaced it: the 0.27
 //! spellings 0.28 replaced, the 0.30 `--<noun>-id` options 0.31 made bare nouns,
-//! the 0.37 `--providers` list 0.38 made the repeatable `--harness`, and the 0.48 commands and options 0.49 made atip/2
-//! operations (`canon-0-49-atip-2`, its `command-table.md`).
+//! the 0.37 `--providers` list 0.38 made the repeatable `--harness`, the 0.48 commands and options 0.49 made atip/2
+//! operations (`canon-0-49-atip-2`, its `command-table.md`), and the later renames, each marked by its release.
 //!
 //! One data table, three consumers: [`crate::removed`] reads it to turn an old
 //! spelling into a usage error (exit 2, `error.hint` names the replacement,
@@ -68,6 +68,9 @@ pub const PLAN_DIALECT: &str = "openspec";
 /// The release in which canon became a client of a canon server and its first remote mode ended (`canon-0-63-server`), and
 /// its grammar became uniform (`canon-0-63-cli-grammar`, #385).
 pub const V63: &str = "0.63.0";
+/// The release that named the options of `findings settle` for what they take, a source that is gone
+/// (`canon-0-71-missing-source-options`).
+pub const V71: &str = "0.71.0";
 /// The decisions of the 0.63 rows.
 const SERVER: &str = "a command works on a canon server without a copy (canon-0-63-server)";
 const GRAMMAR: &str =
@@ -109,8 +112,24 @@ pub const fn releases(since: &str) -> (&'static str, &'static str) {
         ("0.50.0", "0.51.0")
     } else if is(since, V54) {
         ("0.53.0", "0.54.0")
-    } else {
+    } else if is(since, V63) {
         ("0.62.4", "0.63.0")
+    } else {
+        ("0.70.0", "0.71.0")
+    }
+}
+
+/// An option 0.71 renamed on `findings settle`.
+const fn missing_source(old: &'static str, new: &'static str) -> Row {
+    Row {
+        kind: Kind::Option,
+        old,
+        scope: &["findings settle"],
+        new,
+        note: "",
+        rule: "an option name keeps one meaning (canon-0-71-missing-source-options)",
+        since: V71,
+        operand: false,
     }
 }
 
@@ -534,6 +553,9 @@ pub const ROWS: &[Row] = &[
         since: V54,
         operand: false,
     },
+    // ── 0.71: the options that name a source that is gone ──
+    missing_source("--change", "--missing-change"),
+    missing_source("--review", "--missing-review"),
     // ── 0.51: the progress database's name ──
     Row {
         kind: Kind::File,

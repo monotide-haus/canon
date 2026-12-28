@@ -113,6 +113,8 @@
 {"id": "meaning", "valueName": "MEANING", "concept": "signing meaning of an approval's DSSE statement"}
 {"id": "milestone", "valueName": "MILESTONE_ID", "concept": "milestone of the roadmap a work belongs to"}
 {"id": "mine", "concept": "mode: only what this actor and session hold"}
+{"id": "missing-change", "valueName": "CHANGE_ID", "concept": "a change that is gone, which findings still name"}
+{"id": "missing-review", "valueName": "REVIEW_ID", "concept": "a review that is gone, which findings still name"}
 {"id": "model", "valueName": "NAME", "concept": "declared model"}
 {"id": "moved", "concept": "mode: record every item of the diff range that only moved"}
 {"id": "no-agents-md", "concept": "mode: leave AGENTS.md alone"}
