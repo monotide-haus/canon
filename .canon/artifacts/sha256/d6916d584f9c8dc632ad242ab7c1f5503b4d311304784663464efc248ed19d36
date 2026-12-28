@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::atip_constraints" tests="1" failures="0" errors="0"><testcase name="atip_constraints_21_a_negative_integer_names_its_option_and_minus_zero_is_zero" classname="canon-cli::atip_constraints" /></testsuite></testsuites>

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::atip_envelope_contract" tests="1" failures="0" errors="0"><testcase name="atip_contract11_08_a_value_the_caller_sent_empty_or_not_is_never_repeated" classname="canon-cli::atip_envelope_contract" /></testsuite></testsuites>

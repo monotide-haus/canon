@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::atip_constraints" tests="1" failures="0" errors="0"><testcase name="atip_constraints_25_an_integer_refusal_names_the_declared_bound" classname="canon-cli::atip_constraints" /></testsuite></testsuites>
