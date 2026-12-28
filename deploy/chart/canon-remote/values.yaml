@@ -1,4 +1,4 @@
-# The canon server. Read docs/remote/install.md first.
+# The canon server. Read docs/remote/010-install.md first.
 
 image:
   repository: ghcr.io/monotide-haus/canon-server
@@ -12,7 +12,7 @@ imagePullSecrets: []
 # The name of every object. Empty: the release's name when it contains `canon-server`, else `<release>-canon-server`.
 fullnameOverride: ""
 
-# The settings file, as docs/remote/install.md lists it. The chart adds the paths: `data`, `backup`, `approversFile`, and the
+# The settings file, as docs/remote/010-install.md lists it. The chart adds the paths: `data`, `backup`, `approversFile`, and the
 # files of `mirror`, `records`, `archive` and `githubApp`, from `secrets` below.
 settings:
   # the address clients and browsers use
@@ -25,7 +25,7 @@ settings:
   # a git host that keeps the records of the repositories named here; without it the volume has the only copy
   # records: {url: "https://git.example.com/canon/{owner}-{name}.git", repositories: [acme/widget]}
   # a DuckLake that takes superseded evidence after `keepDays`; without it the evidence stays in the records.
-  # Read docs/remote/archive.md first
+  # Read docs/remote/080-archive.md first
   # archive: {dataPath: "s3://records-archive/", endpoint: https://s3.example.com, region: us-east-1, keepDays: 30}
   # how large one file a client sends may be, in MiB (default 25); a proxy in front must let as much through
   # uploads: {maxMib: 25}
@@ -35,7 +35,7 @@ settings:
   # githubApp: {webhookPath: /webhooks/github}
   # accept the identity token of a GitHub Actions job for its own repository
   githubActions: false
-  # pods that sign in with their platform's identity token, without a stored token: docs/remote/clients.md#pods. A file
+  # pods that sign in with their platform's identity token, without a stored token: docs/remote/040-clients.md#pods. A file
   # named under /etc/canon/platform/ is mounted: `token`, the server's own, and `ca.crt`, the cluster's
   # workloadIssuers:
   #   - issuer: https://kubernetes.default.svc.cluster.local

@@ -1,4 +1,4 @@
-canon 0.70.0
+canon 0.71.0
 policy: .canon/policy.yaml
   evidence-missing: warn (scope: all), default error, not approved yet
   level: custom

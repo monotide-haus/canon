@@ -8,15 +8,15 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 |---|---|
 | `url` | the address clients and browsers use. An approval must come from it, and it is the audience of a CI job's and of a pod's identity token |
 | `data` (chart) | the folder of the records, uploads and hashed tokens. One server process owns it |
-| `uploads.maxMib` | optional: how large one file a client sends may be, in MiB, a whole number from 1 on. Default 25. A file put beside a brief (`canon files put`) lies in git as it is, also with `attachments: lfs`, and is at most 25 MiB whatever this says: attach videos and large pictures to evidence. A file must arrive within 150 seconds, and each write waits at most 45 seconds for its files to reach the [git host](records-host.md#attached-files). How much room they take: [Attached files](records-host.md#attached-files) |
+| `uploads.maxMib` | optional: how large one file a client sends may be, in MiB, a whole number from 1 on. Default 25. A file put beside a brief (`canon files put`) lies in git as it is, also with `attachments: lfs`, and is at most 25 MiB whatever this says: attach videos and large pictures to evidence. A file must arrive within 150 seconds, and each write waits at most 45 seconds for its files to reach the [git host](070-records-host.md#attached-files). How much room they take: [Attached files](070-records-host.md#attached-files) |
 | `owners` | the GitHub accounts served, each `{name, code}` with `code: mirror` or `code: github-app` |
-| `repositories` | optional: repositories that hold records and no code, each `{name, code: none}`. See [A repository without code](without-code.md) |
+| `repositories` | optional: repositories that hold records and no code, each `{name, code: none}`. See [A repository without code](030-without-code.md) |
 | `mirror.url` | a git host that serves `<url>/<owner>/<name>.git`; needed by an owner on the mirror |
 | `mirror.usernameFile`, `mirror.tokenFile` (chart) | files with its user name and token |
-| `records.url` | optional: the git host that keeps the records, an address with `{owner}` and `{name}`. See [Keep the records on a git host](records-host.md) |
+| `records.url` | optional: the git host that keeps the records, an address with `{owner}` and `{name}`. See [Keep the records on a git host](070-records-host.md) |
 | `records.repositories` | the repositories whose records it keeps, each `<owner>/<name>`; the others keep theirs in `data` alone |
 | `records.usernameFile`, `records.tokenFile` (chart) | files with a user name and token that may write there. The server reads them at each use |
-| `archive.dataPath` | optional: the S3 bucket that takes superseded evidence, `s3://<bucket>/` or a folder in it. Without `archive` the evidence stays in the records. See [Move old evidence to a DuckLake](archive.md) |
+| `archive.dataPath` | optional: the S3 bucket that takes superseded evidence, `s3://<bucket>/` or a folder in it. Without `archive` the evidence stays in the records. See [Move old evidence to a DuckLake](080-archive.md) |
 | `archive.endpoint`, `archive.region` | optional: the address of the S3 store, by default AWS, and its region, by default `us-east-1` |
 | `archive.keepDays` | optional: how many days superseded evidence stays before it is moved. Default 30 |
 | `archive.catalogFile` (chart) | a file with the address of the DuckLake's Postgres database, `host=... dbname=... user=... password=...`. The server reads it at each use |
@@ -32,7 +32,7 @@ The chart takes the same keys under `settings`. It writes the ones marked "chart
 | `approversFile` (chart) | who may approve on the web: `name=sub` entries, separated by commas or line breaks. Needed with `signOn` |
 | `githubActions` | `true` accepts the identity token of a GitHub Actions job, for the job's own repository. Default `false` |
 | `githubActionsIssuer` | optional: who signs that identity token, by default `https://token.actions.githubusercontent.com`. Set it for GitHub Enterprise |
-| `workloadIssuers` | optional: the issuers whose [pods](clients.md#pods) sign in with the identity token of their platform, without a stored token. Each entry has the keys below |
+| `workloadIssuers` | optional: the issuers whose [pods](040-clients.md#pods) sign in with the identity token of their platform, without a stored token. Each entry has the keys below |
 | `workloadIssuers[].issuer` | the tokens' `iss`, exactly. It is neither `signOn.issuer` nor `githubActionsIssuer`, and stands once |
 | `workloadIssuers[].jwksUrl` | where the issuer's public keys are: `https`, or `http` on the server's own machine. A redirect is not followed and no discovery document is read. Read keys are used for 5 minutes; a read that failed is tried again after 10 s, and until then a token that needs it is answered `UPSTREAM_UNAVAILABLE` |
 | `workloadIssuers[].tokenFile`, `.caFile` | optional: a file with the bearer token the keys are read with, and a PEM file with the only certificate authorities trusted for that address. Both are read at each reading of the keys, and with either no proxy is used |
@@ -56,17 +56,17 @@ The proxy in front must remove the sign-on headers from requests that come from 
 | command | does |
 |---|---|
 | `serve [--listen <host:port>]` | runs the server, on `0.0.0.0:8080` by default |
-| `import --repository <owner/name> [--commit <sha>]` | [moves a repository in](connect.md); `--records` and `--leave` are for [the old remote mode](migrate.md) |
-| `create --repository <owner/name> [--closed]`, `open --repository <owner/name>` | makes [a repository without code](without-code.md), and opens a closed one |
-| `import-works --repository <owner/name> --input <file> [--dry-run]` | [brings in the works](without-code.md#bring-in-the-works-of-another-tool) of another tool |
+| `import --repository <owner/name> [--commit <sha>]` | [moves a repository in](020-connect.md); `--records` and `--leave` are for [the old remote mode](100-migrate.md) |
+| `create --repository <owner/name> [--closed]`, `open --repository <owner/name>` | makes [a repository without code](030-without-code.md), and opens a closed one |
+| `import-works --repository <owner/name> --input <file> [--dry-run]` | [brings in the works](030-without-code.md#bring-in-the-works-of-another-tool) of another tool |
 | `export --repository <owner/name> --out <dir>` | writes the records as a folder for local mode |
-| `migrate --repository <owner/name> [--approver <name> --note <text> --relayed-via <tool> --relay-ref <source>]` | moves the records to [the layout of this version](upgrade.md); with these four options, which pass on the answer of a person, also the old keys of the policy into `lint` |
-| `backup --out <dir>`, `restore --repository <owner/name> --from <dir>` | [backup and restore](backup.md) |
-| `publish --repository <owner/name>` | [puts the records on a git host](records-host.md#the-branch-is-gone) that lost its branch, and makes the [attached files](records-host.md#attached-files) whole on both sides |
-| `archive [--repository <owner/name>] [--refill]` | [moves old evidence to the lake](archive.md) now, for one repository or all; `--refill` gives [a lake that was lost](backup.md#the-lake-is-lost) its records again |
-| `replaced --repository <owner/name> [--confirmed <commit> --by <name>]` | lists the writes that are missing after [the git host was put back](records-host.md#the-host-was-put-back), and ends the notice |
-| `tokens create`, `tokens list`, `tokens revoke` | [agent tokens](clients.md) |
-| `github-app --name <name>` | prints the manifest to [create the GitHub App](code-access.md#create-the-github-app) from |
+| `migrate --repository <owner/name> [--approver <name> --note <text> --relayed-via <tool> --relay-ref <source>]` | moves the records to [the layout of this version](110-upgrade.md); with these four options, which pass on the answer of a person, also the old keys of the policy into `lint` |
+| `backup --out <dir>`, `restore --repository <owner/name> --from <dir>` | [backup and restore](060-backup.md) |
+| `publish --repository <owner/name>` | [puts the records on a git host](070-records-host.md#the-branch-is-gone) that lost its branch, and makes the [attached files](070-records-host.md#attached-files) whole on both sides |
+| `archive [--repository <owner/name>] [--refill]` | [moves old evidence to the lake](080-archive.md) now, for one repository or all; `--refill` gives [a lake that was lost](060-backup.md#the-lake-is-lost) its records again |
+| `replaced --repository <owner/name> [--confirmed <commit> --by <name>]` | lists the writes that are missing after [the git host was put back](070-records-host.md#the-host-was-put-back), and ends the notice |
+| `tokens create`, `tokens list`, `tokens revoke` | [agent tokens](040-clients.md) |
+| `github-app --name <name>` | prints the manifest to [create the GitHub App](050-code-access.md#create-the-github-app) from |
 | `check` | compares the server's operations with those of the canon binary beside it; needs no settings. `serve` does the same before it starts, and does not start when they differ |
 | `--version` | prints the version; needs no settings |
 

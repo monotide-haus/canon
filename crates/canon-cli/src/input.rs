@@ -764,23 +764,24 @@ fn run_batch(
         lines.push(line);
     }
 
+    // A server is sent one element after another, each judged alone.
+    let judged_whole = match closing_on_folders(&calls, closing.len()) {
+        Ok(on_folders) => on_folders,
+        Err(error) => return refuse(error),
+    };
     // Each element takes the lock for its own write; a batch that finds it held starts none. On a server the lock is the
-    // server's.
+    // server's. The probe leaves nothing behind: an element that writes makes the file again.
     if let Some(parsed) = calls.first() {
         match crate::remote::client::address_of(parsed) {
             Ok(Some(_)) => {}
             Ok(None) => match crate::write_lock::hold_for_call(root, parsed) {
-                Ok(hold) => drop(hold),
+                Ok(Some(hold)) => hold.leave_no_trace(),
+                Ok(None) => {}
                 Err(code) => return code,
             },
             Err(error) => return refuse(error),
         }
     }
-    // a server is sent one element after another, each judged alone
-    let judged_whole = !closing.is_empty()
-        && calls
-            .iter()
-            .all(|call| matches!(crate::remote::client::address_of(call), Ok(None)));
     let mut worker = None;
     let (report, failure) = if judged_whole {
         let mut pass = Pass {
@@ -840,6 +841,33 @@ fn run_batch(
         }
         None => ExitCode::SUCCESS,
     }
+}
+
+/// Whether the batch `calls`, `closing` of which close a scenario, is one to judge whole: a closing batch on folders. Where
+/// each element writes is told before any of them does: one that cannot say refuses the batch, and so does a closing batch of
+/// folders and servers, since a server's element cannot be judged with the others.
+fn closing_on_folders(calls: &[clap::ArgMatches], closing: usize) -> Result<bool, CliError> {
+    if closing == 0 {
+        return Ok(false);
+    }
+    let mut served = None;
+    for (index, call) in calls.iter().enumerate() {
+        let address =
+            crate::remote::client::address_of(call).map_err(|error| at_item(error, index))?;
+        if served.is_some_and(|served| served != address.is_some()) {
+            return Err(crate::cli_error::refused(
+                "INPUT_INVALID",
+                "a batch that closes scenarios is of folders or of canon servers: a server judges its elements alone, and nothing of a mix could be judged whole; nothing was written",
+            )
+            .reason("CONSTRAINT")
+            .field(format!("/{index}"))
+            .hint(atip::Hint::text(
+                "give the elements of the folders and those of each server as batches of their own",
+            )));
+        }
+        served = Some(address.is_some());
+    }
+    Ok(served == Some(false))
 }
 
 /// Tells the process of the batch, started when there is none yet, which pass over the elements comes. One that did not

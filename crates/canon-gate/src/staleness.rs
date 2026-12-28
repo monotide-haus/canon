@@ -2527,7 +2527,8 @@ mod tests {
         assert_eq!(batched.commits_behind(repo, &base), Some(3));
     }
 
-    /// The batch says of every base commit what the single questions say, whatever the repository is like.
+    /// The batch says of every base commit what the single questions say, whatever the repository is like. Each commit asked
+    /// starts git several times, so the histories are as short as the cases allow.
     #[cfg(unix)]
     #[test]
     fn a_batch_answers_as_the_single_questions_do() {
@@ -2536,24 +2537,24 @@ mod tests {
         let gone = "0123456789abcdef0123456789abcdef01234567".to_string();
         for seed in 0..6 {
             let dir = TempDir::new().unwrap();
-            let mut bases = history(dir.path(), 70, seed);
+            let mut bases = history(dir.path(), 20, seed);
             bases.push(gone.clone());
             let case = format!("random history {seed}, one id missing");
-            assert_eq!(both_ways(&case, dir.path(), &bases), 70, "{case}");
+            assert_eq!(both_ways(&case, dir.path(), &bases), 20, "{case}");
         }
 
         let dir = TempDir::new().unwrap();
         let odd = dir.path().join("odd");
         std::fs::create_dir(&odd).unwrap();
-        let commits = history(&odd, 60, 7);
-        let head = commits[59].clone();
+        let commits = history(&odd, 24, 7);
+        let head = commits[23].clone();
         let blob = GitCall::new(&odd)
             .args(["hash-object", "-w", "--stdin"])
             .stdin(b"x")
             .run()
             .unwrap()
             .stdout_trimmed();
-        git(&odd, &["tag", "-a", "-m", "t", "t1", &commits[20]]);
+        git(&odd, &["tag", "-a", "-m", "t", "t1", &commits[10]]);
         let mut bases = commits.clone();
         bases.extend([
             said(&odd, &["rev-parse", "t1"]),
@@ -2563,7 +2564,7 @@ mod tests {
             // longer where another object starts with the same four digits
             said(&odd, &["rev-parse", "--short=4", &commits[7]]),
         ]);
-        assert!(both_ways("a tag, a tree, a blob and short ids", &odd, &bases) >= 60);
+        assert!(both_ways("a tag, a tree, a blob and short ids", &odd, &bases) >= 24);
 
         let unborn = dir.path().join("unborn");
         std::fs::create_dir(&unborn).unwrap();
@@ -2592,14 +2593,14 @@ mod tests {
         std::fs::create_dir_all(grafted.join(".git/info")).unwrap();
         std::fs::write(
             grafted.join(".git/info/grafts"),
-            format!("{} {}\n{head} {}\n", commits[30], commits[3], commits[30]),
+            format!("{} {}\n{head} {}\n", commits[12], commits[3], commits[12]),
         )
         .unwrap();
-        assert_eq!(both_ways("grafts", &grafted, &commits), 60);
+        assert_eq!(both_ways("grafts", &grafted, &commits), 24);
         let replaced = dir.path().join("replaced");
         copy_tree(&odd, &replaced);
-        git(&replaced, &["replace", &commits[25], &commits[2]]);
-        assert_eq!(both_ways("replace refs", &replaced, &commits), 60);
+        git(&replaced, &["replace", &commits[10], &commits[2]]);
+        assert_eq!(both_ways("replace refs", &replaced, &commits), 24);
 
         // the history of a head that is not there
         let headless = dir.path().join("headless");

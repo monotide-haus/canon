@@ -348,7 +348,7 @@ fn build_rows() -> Vec<ReportRow> {
             "workflows retire",
             "WorkflowRetireReport",
         ),
-        entry::<gate::GateCheckReport<'static>>("gate check", "GateCheckReport"),
+        entry::<gate::GateCheckReport>("gate check", "GateCheckReport"),
         entry::<gate::GateInstallHooksReport>("gate install-hooks", "GateInstallHooksReport"),
         entry::<gate::GatePromoteReport>("gate promote", "GatePromoteReport"),
         entry::<gate::TaskDoneReport<'static>>("tasks done", "TaskDoneReport"),

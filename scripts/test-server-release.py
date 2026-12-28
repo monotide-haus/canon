@@ -24,7 +24,7 @@ CHART = ROOT / "deploy/chart/canon-remote"
 EXAMPLE = ("--values", str(CHART / "ci/example-values.yaml"))
 MIRROR_ONLY = ("--set", "secrets.mirror.name=code")
 PUBLISH = ROOT / ".github/workflows/publish.yml"
-OLD_HOST = "docs/remote/migrate.md"
+OLD_HOST = "docs/remote/100-migrate.md"
 
 
 def version() -> str:

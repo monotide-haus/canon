@@ -1,5 +1,5 @@
 //! The one rule every store names a record by (0.30 `ledger-naming`,
-//! `docs/design/ledger-layout.md` R1–R10).
+//! `docs/design/010-ledger-layout.md` R1–R10).
 //!
 //! ```text
 //! kind=<kind>/<component>_<component>…_<digest8>.json

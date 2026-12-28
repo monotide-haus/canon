@@ -50,18 +50,21 @@ pub(crate) fn overlay_picked(ctx: &mut GateContext, current: bool) -> bool {
     true
 }
 
-/// The scenarios of the `.feature` files that name a subject, each with it.
-pub(crate) fn scenario_owners(repo: &Path) -> Vec<(String, String)> {
+/// The scenarios of the `.feature` files, each with the subject it names.
+pub(crate) fn scenario_owners(repo: &Path) -> Vec<(String, Option<String>)> {
     let roots = super::load_spec_roots(&repo.join("canon.yaml")).unwrap_or_default();
     let owner = |root: &SpecRoot, scanned: &ScannedScenario| {
-        let subject = subject_of(scanned, &root.id)?;
+        let subject = subject_of(scanned, &root.id);
         let scenario = scanned.scenario_id.as_str().to_string();
-        Some((scenario, subject.as_str().to_string()))
+        (
+            scenario,
+            subject.map(|subject| subject.as_str().to_string()),
+        )
     };
     let mut owners = Vec::new();
     for root in &roots {
         let scanned = scan_feature_corpus_detailed(&root.root);
-        owners.extend(scanned.iter().filter_map(|scanned| owner(root, scanned)));
+        owners.extend(scanned.iter().map(|scanned| owner(root, scanned)));
     }
     owners
 }

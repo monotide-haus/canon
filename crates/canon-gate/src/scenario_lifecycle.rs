@@ -13,7 +13,7 @@
 //!   regular file, and still contains `test_symbol` when present, emitting
 //!   [`FailureClass::StaleEvidence`] otherwise. On a server the file is the one the commit it judges
 //!   holds ([`canon_store::code_commit`]).
-//! - [`test_targets`] (0.68, `docs/design/test-targets.md`) judges what the file rule cannot: a case
+//! - [`test_targets`] (0.68, `docs/design/050-test-targets.md`) judges what the file rule cannot: a case
 //!   whose report named no file, looked up by name in the tree ([`crate::test_tree`]), and a Rust
 //!   symbol that survives only inside a longer word. What is missing is a violation of the lint rule
 //!   `test-missing` ([`TestTargetCheck`]), at its level; what cannot be told, `canon gate check`

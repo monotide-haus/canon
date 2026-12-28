@@ -34,6 +34,30 @@ fn change_id_from_ledger_path(repo: &Path, path: &str) -> Option<ChangeId> {
     ChangeId::parse(slug).ok()
 }
 
+/// The change whose brief or workflow record stands at `path`.
+fn change_at(repo: &Path, path: &str) -> Option<ChangeId> {
+    if let Some(rest) = path.strip_prefix(".canon/changes/") {
+        match rest.split_once('/') {
+            Some((slug, "brief.md")) => ChangeId::parse(slug).ok(),
+            _ => None,
+        }
+    } else if path.starts_with(".canon/ledger/kind=workflow_event/") && path.ends_with(".json") {
+        change_id_from_ledger_path(repo, path)
+    } else {
+        None
+    }
+}
+
+/// The changes the triggers of a diff can be asked of when no change is named.
+pub(crate) fn changes_of_diff(repo: &Path, diff: &crate::gate_diff::Diff) -> Vec<ChangeId> {
+    let found: BTreeSet<ChangeId> = diff
+        .paths
+        .iter()
+        .filter_map(|path| change_at(repo, path))
+        .collect();
+    found.into_iter().collect()
+}
+
 /// The changes of a diff: those whose brief or workflow records it holds, closed ones left out, and apart from them the
 /// ones left out because their subject is shipped, each with that subject.
 fn candidate_changes_from_diff(
@@ -63,18 +87,7 @@ fn candidate_changes_from_diff(
     let mut out = Vec::new();
     let mut left_out = Vec::new();
     for path in diff_paths {
-        let candidate = if let Some(rest) = path.strip_prefix(".canon/changes/") {
-            match rest.split_once('/') {
-                Some((slug, "brief.md")) => ChangeId::parse(slug).ok(),
-                _ => None,
-            }
-        } else if path.starts_with(".canon/ledger/kind=workflow_event/") && path.ends_with(".json")
-        {
-            change_id_from_ledger_path(repo, path)
-        } else {
-            None
-        };
-        let Some(cid) = candidate else {
+        let Some(cid) = change_at(repo, path) else {
             continue;
         };
         if gate_ctx.set_aside.is_closed(&cid) || !seen.insert(cid.as_str().to_string()) {

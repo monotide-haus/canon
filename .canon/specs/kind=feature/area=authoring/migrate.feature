@@ -293,3 +293,14 @@ Feature: canon migrate
     Given a migrated repository cloned without the reviewed history
     When `canon migrate` previews in a worktree of the commit before the migration
     Then it is refused instead of answering
+
+  # canon: {"schema":1,"at":"2026-12-28T14:45:00Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:record-format
+  @case:failure
+  @flow:canon-0-61-4-migrate-truth.F5
+  @authoring.migrate.33
+  Scenario: Old records that came in later move beside an approval no line repeats
+    Given a repository whose change was approved in a record, its brief without an `Approved:` line, and a record of the old format merged from a branch
+    When `canon migrate` previews and is committed
+    Then the record moves
+    And the change is approved as before, instead of the migration being rolled back with `APPROVAL_STATE_CHANGED`

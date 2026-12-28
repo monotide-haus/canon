@@ -457,9 +457,14 @@ fn kept_in(ctx: &GateContext, project: &ProjectId, scenario: &ScenarioId) -> Rec
     )
 }
 
+/// Whether a record that names the spec root `named` is of `project`: evidence written before records named a spec root names
+/// none, and is of every one.
+pub(crate) fn of_root(named: Option<&str>, project: &str) -> bool {
+    named.is_none_or(|named| named == project)
+}
+
 /// How many of `records`, each its kind, spec root and scenario, are of `scenario` in spec root `project`: what closing it
-/// keeps, and what keeps its number taken once no `.feature` file declares it. Evidence written before records named a spec
-/// root names none.
+/// keeps, and what keeps its number taken once no `.feature` file declares it.
 pub(crate) fn records_kept<'a>(
     records: impl IntoIterator<Item = (RecordKind, Option<&'a str>, &'a str)>,
     project: &ProjectId,
@@ -467,7 +472,7 @@ pub(crate) fn records_kept<'a>(
 ) -> RecordsKept {
     let mut kept = RecordsKept::default();
     for (kind, of, named) in records {
-        if named != scenario.as_str() || of.is_some_and(|of| of != project.as_str()) {
+        if named != scenario.as_str() || !of_root(of, project.as_str()) {
             continue;
         }
         match kind {

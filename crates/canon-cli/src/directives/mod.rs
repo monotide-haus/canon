@@ -1,4 +1,4 @@
-//! What became of the directives a team was given (`docs/design/plan-graph.md`, "Directives").
+//! What became of the directives a team was given (`docs/design/020-plan-graph.md`, "Directives").
 //!
 //! canon keeps no list of them and no word of what they say: whoever keeps them asks by number. A state is computed on every
 //! call from the works that name the number, the lines about it ([`canon_model::DirectiveEvent`]) and the items the lines settle

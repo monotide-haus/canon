@@ -1,5 +1,6 @@
 //! Gathering the verdicts: every violation the gate finds in a repository, whatever its level and before advisory mode is asked.
 
+use std::cell::OnceCell;
 use std::path::Path;
 
 use std::collections::BTreeMap;
@@ -168,13 +169,13 @@ pub(crate) fn collect_violations(
     let checks = canon_gate::check_set(release);
     // An index the `.feature` edits are not in grades specs that no longer
     // exist (0.16 M6): fail closed, one violation per unrefreshable root. A context of some changes alone is made only
-    // when there is none.
-    let unrefreshable = elsewhere
-        .is_none()
-        .then(|| crate::inventory::unrefreshable_roots(repo, gate_context.records()))
-        .into_iter()
-        .flatten()
-        .map(|root| root.violation(""));
+    // when there is none, and its records, which leave scenarios out, cannot be asked.
+    let roots = OnceCell::from(match elsewhere {
+        Some(_) => Vec::new(),
+        None => crate::inventory::unrefreshable_roots(repo, gate_context.records()),
+    });
+    let unrefreshable = roots.get().into_iter().flatten();
+    let unrefreshable = unrefreshable.map(|root| root.violation(""));
     // A chore approved on a subject asks for the suite again (0.22 D2): a
     // subject past `building` with evidenced scenarios and none newer.
     let mut reverify = Vec::new();
@@ -250,7 +251,8 @@ pub(crate) fn collect_violations(
         ))
         .collect();
     // A subject shipped under advisory mode is held to the ship guard as long as it stands shipped by that move.
-    let held = crate::subject::shipped_under_advisory(repo, gate_context, code_tree, &found);
+    let held =
+        crate::subject::shipped_under_advisory(repo, gate_context, code_tree, &roots, &found);
     found.extend(held);
     if let Some(scope) = scope {
         found.retain(|violation| scope.judges(violation));

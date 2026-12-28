@@ -79,7 +79,7 @@ pub(crate) struct Keys {
     /// The subjects a change lists.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     subjects: Vec<String>,
-    /// The scenarios a finding names.
+    /// The scenarios a finding names, and those that supersede a closed one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     scenarios: Vec<String>,
     /// A finding that was closed `fixed`: one a look at the fix can be asked of.
@@ -103,6 +103,11 @@ pub(crate) struct Keys {
     /// The operation a migration record says was promoted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     operation: Option<String>,
+    /// The id of a workflow event, and that of the one it takes over from: of any change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    event: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    from: Option<String>,
 }
 
 /// One generation of a scenario in the scenario index: what says which is the latest, and whether that one is as the
@@ -158,6 +163,7 @@ impl Keys {
         } else {
             list("change_ids")
         };
+        let of_event = |field: &str| text(field).filter(|_| kind == RecordKind::WorkflowEvent);
         let versions = match kind {
             RecordKind::WorkflowEvent => vec![text("workflow"), text("successor")],
             RecordKind::Review | RecordKind::Finding => vec![text("workflow")],
@@ -181,7 +187,10 @@ impl Keys {
             subject: text("subject_id"),
             changes,
             subjects,
-            scenarios: list("scenario_ids"),
+            scenarios: list(match kind {
+                RecordKind::ScenarioState => "superseded_by",
+                _ => "scenario_ids",
+            }),
             first_fixed: !raw.0["first_fixed"].is_null(),
             removed: raw.0["removed"] == true,
             review_id: (kind == RecordKind::Review)
@@ -192,6 +201,8 @@ impl Keys {
                 .then(|| text("scale"))
                 .flatten(),
             operation: None,
+            event: of_event("event_id"),
+            from: of_event("from"),
         }
     }
 }
@@ -211,60 +222,87 @@ pub(crate) enum Facts {
     Feature(FeatureFacts),
 }
 
+/// What becomes of the bodies a sweep reads for the index.
+#[derive(Debug, Clone, Copy)]
+enum Bodies {
+    /// This process remembers them, and opens no file again that a later question is about.
+    Kept,
+    /// Each goes once its facts are taken: for a sweep of far more records than the caller then judges.
+    Dropped,
+}
+
+impl Bodies {
+    /// What `of` makes of each file of `kind` at `paths`; `None` when one cannot be read.
+    fn read<T: Send>(
+        self,
+        tier: &GitTier,
+        kind: RecordKind,
+        paths: &[&Path],
+        of: impl Fn(Result<&RawRecord, EvidenceViolation>) -> T + Sync,
+    ) -> Option<Vec<T>> {
+        match self {
+            Bodies::Kept => {
+                let read = tier.read_files(kind, paths).ok()?;
+                let facts = read
+                    .iter()
+                    .map(|read| of(read.as_deref().map_err(Clone::clone)));
+                Some(facts.collect())
+            }
+            Bodies::Dropped => tier.each_of_files(kind, paths, of).ok(),
+        }
+    }
+}
+
 /// What an archived subject or change record says of when a subject first had a change.
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Adoption {
-    /// Whether the record read; one that did not says nothing, and is opened again by the next call.
-    read: bool,
+    /// Why the record does not read; one that does not says nothing, and is opened again by the next call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    violation: Option<EvidenceViolation>,
+    /// The subject the record is of, or those a change lists.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     subjects: Vec<String>,
-    /// The changes a version of a subject lists.
+    /// The changes a version of a subject lists, or the one the record is of.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     changes: Vec<String>,
+    /// When it was written, if it says of a subject that it has a change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     at: Option<DateTime<Utc>>,
 }
 
 impl Adoption {
     fn of(kind: RecordKind, read: Result<&RawRecord, EvidenceViolation>) -> Adoption {
-        let Ok(raw) = read else {
-            return Adoption {
-                read: false,
-                subjects: Vec::new(),
-                changes: Vec::new(),
-                at: None,
+        let told = |violation| Adoption {
+            violation,
+            subjects: Vec::new(),
+            changes: Vec::new(),
+            at: None,
+        };
+        let raw = match read {
+            Ok(raw) => raw,
+            Err(violation) => return told(Some(violation)),
+        };
+        if kind == RecordKind::Subject {
+            let Ok(subject) = canon_model::Subject::deserialize(&raw.0) else {
+                return told(None);
             };
+            let listed = subject.change_ids.iter();
+            return Adoption {
+                violation: None,
+                at: (!subject.change_ids.is_empty()).then_some(subject.envelope.at),
+                changes: listed.map(|id| id.as_str().to_string()).collect(),
+                subjects: vec![subject.subject_id.as_str().to_string()],
+            };
+        }
+        let Ok(change) = canon_model::Change::deserialize(&raw.0) else {
+            return told(None);
         };
-        let mut changes = Vec::new();
-        let (subjects, at) = if kind == RecordKind::Subject {
-            canon_model::Subject::deserialize(&raw.0)
-                .ok()
-                .filter(|subject| !subject.change_ids.is_empty())
-                .map(|subject| {
-                    let listed = subject.change_ids.iter();
-                    changes = listed.map(|id| id.as_str().to_string()).collect();
-                    let id = subject.subject_id.as_str().to_string();
-                    (vec![id], subject.envelope.at)
-                })
-                .unzip()
-        } else {
-            canon_model::Change::deserialize(&raw.0)
-                .ok()
-                .map(|change| {
-                    let ids = change
-                        .subject_ids
-                        .iter()
-                        .map(|id| id.as_str().to_string())
-                        .collect();
-                    (ids, change.envelope.at)
-                })
-                .unzip()
-        };
+        let listed = change.subject_ids.iter();
         Adoption {
-            read: true,
-            subjects: subjects.unwrap_or_default(),
-            changes,
-            at,
+            violation: None,
+            at: Some(change.envelope.at),
+            changes: vec![change.change_id.as_str().to_string()],
+            subjects: listed.map(|id| id.as_str().to_string()).collect(),
         }
     }
 }
@@ -286,7 +324,7 @@ impl Facts {
             Facts::Evidence(facts) => facts.is_sound(),
             // one that is not sound says so, and is opened whenever it is asked about
             Facts::Archived(_) | Facts::Feature(_) => true,
-            Facts::Adoption(adoption) => adoption.read,
+            Facts::Adoption(adoption) => adoption.violation.is_none(),
         }
     }
 }
@@ -383,10 +421,25 @@ struct Picks {
     subjects: BTreeSet<String>,
     /// Every subject that holds one of [`Self::changes`]: whether one of those shipped is read off their versions.
     history: BTreeSet<String>,
+    /// What [`Self::widen_to_surfaces`] adds: the subjects of every scenario on the surfaces of the picked ones, and the
+    /// scenarios whose closing is asked about.
+    owners: BTreeSet<String>,
+    closed: BTreeSet<String>,
+    /// The changes a workflow event of [`Self::changes`] takes over a step from ([`Self::widen_to_handing`]).
+    handing: BTreeSet<String>,
 }
 
 fn among(held: Option<&String>, set: &BTreeSet<String>) -> bool {
     held.is_some_and(|value| set.contains(value))
+}
+
+/// The `<area>.<surface>` of the scenario `id`.
+fn surface(id: &str) -> Option<&str> {
+    id.rsplit_once('.').map(|(surface, _)| surface)
+}
+
+fn surfaces(scenarios: &BTreeSet<String>) -> BTreeSet<&str> {
+    scenarios.iter().filter_map(|id| surface(id)).collect()
 }
 
 impl Picks {
@@ -491,28 +544,79 @@ impl Picks {
             .collect();
         self.scenarios.extend(self.tagged.iter().cloned());
         if of == Of::Subjects {
-            // A dropped or deferred change sets the scenarios it made aside, which frees their numbers: the decisions on
-            // every change tagged on a surface of a picked scenario are asked about.
-            let surfaces: BTreeSet<&str> = self
-                .scenarios
-                .iter()
-                .filter_map(|id| id.rsplit_once('.'))
-                .map(|(surface, _)| surface)
-                .collect();
-            self.named = features
-                .values()
-                .flatten()
-                .filter(|scenario| {
-                    scenario
-                        .id
-                        .rsplit_once('.')
-                        .is_some_and(|(surface, _)| surfaces.contains(surface))
-                })
-                .flat_map(|scenario| &scenario.flows)
-                .filter_map(|tag| tag.rsplit_once('.'))
-                .map(|(change, _)| change.to_string())
-                .collect();
+            self.name_tagged(features);
         }
+    }
+
+    /// A dropped or deferred change sets the scenarios it made aside, which frees their numbers: the decisions on every
+    /// change tagged on a surface of a picked scenario are asked about.
+    fn name_tagged(&mut self, features: &Features) {
+        let surfaces = surfaces(&self.scenarios);
+        let named = features
+            .values()
+            .flatten()
+            .filter(|scenario| surface(&scenario.id).is_some_and(|of| surfaces.contains(of)))
+            .flat_map(|scenario| &scenario.flows)
+            .filter_map(|tag| tag.rsplit_once('.'))
+            .map(|(change, _)| change.to_string())
+            .collect();
+        self.named = named;
+    }
+
+    /// A clause of the policy judges a surface by every scenario on it, and a scenario by where its subject stands: the
+    /// subjects of all of them are asked about, and whether each was closed. A closed scenario names those that supersede it,
+    /// which may lead back to it.
+    fn widen_to_surfaces<'k>(
+        &mut self,
+        records: impl Iterator<Item = (RecordKind, &'k Keys)> + Clone,
+        features: &Features,
+    ) {
+        self.name_tagged(features);
+        let surfaces = surfaces(&self.scenarios);
+        let mut asked: Vec<&str> = self.scenarios.iter().map(String::as_str).collect();
+        let mut owners = BTreeSet::new();
+        let mut successors: HashMap<&str, Vec<&str>> = HashMap::new();
+        for (kind, keys) in records {
+            let Some(id) = keys.scenario.as_deref() else {
+                continue;
+            };
+            match kind {
+                RecordKind::Scenario if surface(id).is_some_and(|of| surfaces.contains(of)) => {
+                    asked.push(id);
+                    owners.extend(keys.subject.iter().cloned());
+                }
+                RecordKind::ScenarioState => {
+                    let next = successors.entry(id).or_default();
+                    next.extend(keys.scenarios.iter().map(String::as_str));
+                }
+                _ => {}
+            }
+        }
+        let mut closed = BTreeSet::new();
+        while let Some(id) = asked.pop() {
+            if closed.insert(id.to_string()) {
+                asked.extend(successors.get(id).into_iter().flatten());
+            }
+        }
+        self.owners = owners;
+        self.closed = closed;
+    }
+
+    /// A step taken over from another change is judged by the events of that one.
+    fn widen_to_handing<'k>(
+        &mut self,
+        records: impl Iterator<Item = (RecordKind, &'k Keys)> + Clone,
+    ) {
+        let events = records.filter(|(kind, _)| *kind == RecordKind::WorkflowEvent);
+        let from: BTreeSet<&str> = events
+            .clone()
+            .filter(|(_, keys)| among(keys.change.as_ref(), &self.changes))
+            .filter_map(|(_, keys)| keys.from.as_deref())
+            .collect();
+        self.handing = events
+            .filter(|(_, keys)| keys.event.as_deref().is_some_and(|id| from.contains(id)))
+            .filter_map(|(_, keys)| keys.change.clone())
+            .collect();
     }
 
     /// What a fixed finding of a picked change can ask a look about spans every subject that holds the change, and what
@@ -565,23 +669,23 @@ impl Picks {
     fn takes(&self, kind: RecordKind, keys: &Keys) -> bool {
         let change = among(keys.change.as_ref(), &self.changes);
         match kind {
-            RecordKind::Change
-            | RecordKind::Finding
-            | RecordKind::WorkflowEvent
-            | RecordKind::FindingSettlement => change,
+            RecordKind::Change | RecordKind::Finding | RecordKind::FindingSettlement => change,
+            RecordKind::WorkflowEvent => change || among(keys.change.as_ref(), &self.handing),
             RecordKind::ChangeState => change || among(keys.change.as_ref(), &self.named),
             RecordKind::Review => {
                 change
                     || among(keys.scenario.as_ref(), &self.reviewed)
                     || keys.changes.iter().any(|id| self.changes.contains(id))
             }
-            RecordKind::ScenarioState | RecordKind::Scenario | RecordKind::Divergence => {
+            RecordKind::Scenario | RecordKind::Divergence => {
                 among(keys.scenario.as_ref(), &self.scenarios)
             }
-            RecordKind::Subject => {
-                among(keys.subject.as_ref(), &self.subjects)
-                    || among(keys.subject.as_ref(), &self.history)
-            }
+            RecordKind::ScenarioState => [&self.scenarios, &self.closed]
+                .into_iter()
+                .any(|of| among(keys.scenario.as_ref(), of)),
+            RecordKind::Subject => [&self.subjects, &self.history, &self.owners]
+                .into_iter()
+                .any(|of| among(keys.subject.as_ref(), of)),
             _ => false,
         }
     }
@@ -756,7 +860,12 @@ impl Scope {
 
         let ledger_kinds: Vec<(RecordKind, Option<Vec<Swept>>)> = KINDS
             .into_iter()
-            .map(|kind| (kind, sweep_kind(&mut index, &tier, "ledger", kind)))
+            .map(|kind| {
+                (
+                    kind,
+                    sweep_kind(&mut index, &tier, "ledger", kind, Bodies::Kept),
+                )
+            })
             .collect();
         // swept whether or not records can be picked, so that the index holds it for the next call
         let mut evidence = sweep_evidence(&tier, &mut index);
@@ -969,7 +1078,7 @@ fn staged_reviews(
             .is_some_and(|id| named.contains(id))
     };
     if let Some(archive) = tier.archive_tier().filter(|_| !named.is_empty()) {
-        *swept = sweep_kind(index, &archive, ARCHIVE, RecordKind::Review)?;
+        *swept = sweep_kind(index, &archive, ARCHIVE, RecordKind::Review, Bodies::Kept)?;
         index.forget("archive/kind=review/");
     }
     let found: HashSet<&str> = files
@@ -1005,11 +1114,13 @@ fn sweep_kind(
     tier: &GitTier,
     side: &str,
     kind: RecordKind,
+    bodies: Bodies,
 ) -> Option<Vec<Swept>> {
     let listed = listing(tier, kind)?;
     index.sweep(side, tier.root(), &listed.files, |paths| {
-        tier.each_of_files(kind, paths, |read| Facts::Record(Keys::of(kind, read)))
-            .ok()
+        bodies.read(tier, kind, paths, |read| {
+            Facts::Record(Keys::of(kind, read))
+        })
     })
 }
 
@@ -1193,7 +1304,7 @@ fn adoptions(repo: &Path, ledger: &Path) -> Option<HashMap<String, DateTime<Utc>
         (RecordKind::Change, "archive/kind=change/"),
     ] {
         let mut index = Index::open(repo);
-        let files = sweep_adoptions(&archive, &mut index, kind)?;
+        let files = sweep_adoptions(&archive, &mut index, kind, Bodies::Kept)?;
         index.save_part(repo, prefix, &files);
         note_adoptions(&files, &mut adopted);
     }
@@ -1201,14 +1312,17 @@ fn adoptions(repo: &Path, ledger: &Path) -> Option<HashMap<String, DateTime<Utc>
 }
 
 /// The archived records of `kind`, a subject's or a change's, with what each says of an adoption.
-fn sweep_adoptions(archive: &GitTier, index: &mut Index, kind: RecordKind) -> Option<Vec<Swept>> {
+fn sweep_adoptions(
+    archive: &GitTier,
+    index: &mut Index,
+    kind: RecordKind,
+    bodies: Bodies,
+) -> Option<Vec<Swept>> {
     let listed = listing(archive, kind)?;
     index.sweep(ARCHIVE, archive.root(), &listed.files, |paths| {
-        archive
-            .each_of_files(kind, paths, |read| {
-                Facts::Adoption(Adoption::of(kind, read))
-            })
-            .ok()
+        bodies.read(archive, kind, paths, |read| {
+            Facts::Adoption(Adoption::of(kind, read))
+        })
     })
 }
 
@@ -1288,7 +1402,10 @@ fn evidence_picked(
                 .iter()
                 .filter_map(|line| line.subjects().1.map(str::to_string)),
         );
-        for loaded in tier.evidence_lines(path, &wanted).ok()? {
+        for loaded in tier
+            .evidence_lines(path, facts[of_file[0].0], &wanted)
+            .ok()?
+        {
             match loaded {
                 Ok(raw) => records.push((path.clone(), Arc::new(raw))),
                 Err(violation) => violations.push(violation),

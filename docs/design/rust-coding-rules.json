@@ -5,7 +5,7 @@
     {
       "id": "lints",
       "topic": "Lints",
-      "decision": "Declared once in `[workspace.lints]`; every crate sets `lints.workspace = true`. `clippy.toml` holds the configuration. The `cargo`, `complexity`, `correctness`, `pedantic`, `perf`, `style` and `suspicious` groups are `warn`, and the lints in §1 are set one by one on top. A lint the code cannot meet is `allow` repo-wide with its row in `docs/rust-lint-decisions.md`, the decisions note of `pack-rust`; one site that cannot meet a lint is `#[expect]` with a reason. A `clippy` CI job runs with `-D warnings` on the toolchain pinned in `rust-toolchain.toml`.",
+      "decision": "Declared once in `[workspace.lints]`; every crate sets `lints.workspace = true`. `clippy.toml` holds the configuration. The `cargo`, `complexity`, `correctness`, `pedantic`, `perf`, `style` and `suspicious` groups are `warn`, and the lints in §1 are set one by one on top. A lint the code cannot meet is `allow` repo-wide with its row in `docs/000-rust-lint-decisions.md`, the decisions note of `pack-rust`; one site that cannot meet a lint is `#[expect]` with a reason. A `clippy` CI job runs with `-D warnings` on the toolchain pinned in `rust-toolchain.toml`.",
       "sameAsLute": "yes, plus the CI job canon lacks"
     },
     {

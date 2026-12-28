@@ -135,7 +135,7 @@ impl Sources {
     }
 
     /// [`Self::load`] where `told` says what the change, scenario or review record in a file is named by: that file is not
-    /// opened. How a scenario of such a file was closed is not told.
+    /// opened. How a scenario of such a file was closed is not told. A settlement it names is of a change nobody asks about.
     pub(crate) fn load_told(
         repo: &Path,
         told: HashMap<PathBuf, String>,
@@ -411,9 +411,12 @@ impl CommittedLedger {
         }
     }
 
+    /// Call `visit` with each record of `kind` in a file nothing is told of.
     fn each(&self, kind: RecordKind, mut visit: impl FnMut(&Value)) {
         for file in self.files(kind) {
-            self.visit(kind, &file, &mut visit);
+            if !self.told.contains_key(&file) {
+                self.visit(kind, &file, &mut visit);
+            }
         }
     }
 

@@ -8,7 +8,7 @@
 //! spelling into a usage error (exit 2, `error.hint` names the replacement,
 //! `error.expected` lists it), [`crate::spec`] emits it as the spec's `removed`
 //! section, and the CHANGELOG's Upgrading tables are generated from that section.
-//! It mirrors the 0.27 → 0.28 sections of `docs/design/cli-commands-0.28.md`;
+//! It mirrors the 0.27 → 0.28 sections of `docs/design/000-cli-commands-0-28.md`;
 //! the 0.24 option renames the 0.25 hints already covered stay here too
 //! (`since`), so one lookup answers every removed spelling.
 
@@ -120,13 +120,13 @@ pub const fn releases(since: &str) -> (&'static str, &'static str) {
 }
 
 /// An option 0.71 renamed on `findings settle`.
-const fn missing_source(old: &'static str, new: &'static str) -> Row {
+const fn missing_source(old: &'static str, new: &'static str, note: &'static str) -> Row {
     Row {
         kind: Kind::Option,
         old,
         scope: &["findings settle"],
         new,
-        note: "",
+        note,
         rule: "an option name keeps one meaning (canon-0-71-missing-source-options)",
         since: V71,
         operand: false,
@@ -554,8 +554,16 @@ pub const ROWS: &[Row] = &[
         operand: false,
     },
     // ── 0.71: the options that name a source that is gone ──
-    missing_source("--change", "--missing-change"),
-    missing_source("--review", "--missing-review"),
+    missing_source(
+        "--change",
+        "--missing-change",
+        "it names a change whose record is gone",
+    ),
+    missing_source(
+        "--review",
+        "--missing-review",
+        "it names a review whose record is gone",
+    ),
     // ── 0.51: the progress database's name ──
     Row {
         kind: Kind::File,

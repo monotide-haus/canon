@@ -1129,7 +1129,7 @@ fn a_server_killed_while_it_copies_the_database_leaves_the_last_copy_whole() {
     assert_eq!(shown["holder"]["number"], 4, "{shown:#}");
 }
 
-/// The steps of `docs/remote/backup.md` for a server whose database is damaged.
+/// The steps of `docs/remote/060-backup.md` for a server whose database is damaged.
 #[test]
 fn a_damaged_database_is_replaced_by_the_copy_which_no_backup_touched() {
     let world = World::with(true, true);

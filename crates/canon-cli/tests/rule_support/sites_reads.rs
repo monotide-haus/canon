@@ -7,6 +7,7 @@ pub const SITES: &[Site] = &[
     site("init.rs:run_init_in:INPUT_INVALID#1", Kind::Domain { command: "init", argument: "language" }),
     site("input.rs:run_batch:INPUT_INVALID#1", Kind::Other("`--fields` with a batch: the output of a batch declares no `fields` (spec 6.10, 10.9.1), which is where the contract says it; the paging change's")),
     site("input.rs:gathered:INPUT_INVALID#1", Kind::Other("the elements of a `texts get` batch differ in something besides `id`: a rule across the elements of a batch, not one of the command's arguments")),
+    site("input.rs:closing_on_folders:INPUT_INVALID#1", Kind::Other("the elements of a batch that closes scenarios are of folders and of servers: a rule across the elements of a batch, not one of the command's arguments")),
     site("query.rs:to_cli_error:QUERY_ARGUMENT_INVALID#1", Kind::Rule { command: "query", rule: "forbids", arguments: &["kind", "change"] }),
     site("query.rs:to_cli_error:QUERY_ARGUMENT_INVALID#2", Kind::Validator { command: "query", arguments: &["kind", "status"] }),
     site("query.rs:to_cli_error:INPUT_INVALID#1", Kind::Validator { command: "query", arguments: &["kind", "status"] }),

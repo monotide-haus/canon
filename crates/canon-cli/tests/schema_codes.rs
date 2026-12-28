@@ -592,15 +592,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // The typed-atom errors `canon evidence add` reports with `task done`'s grading;
     // `promote_after_stage`'s command comes from its caller.
     ("gate/mod.rs", &[]),
-    (
-        "gate/check.rs",
-        &[
-            "tasks done",
-            "evidence add",
-            "evidence audit",
-            "gate promote",
-        ],
-    ),
+    ("gate/check.rs", &["gate check"]),
     (
         "gate/task.rs",
         &[

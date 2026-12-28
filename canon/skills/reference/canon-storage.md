@@ -137,7 +137,7 @@ store. Readers take the digest from the record body, never the name. Evidence
 is `evidence` everywhere (the 0.29 spelling `evidence_record` is gone). A
 0.29 repo warns on read and refuses writes until `canon migrate` (preview),
 then `canon migrate --commit --plan-digest <digest>`, moves it. Full rule:
-`docs/design/ledger-layout.md`.
+`docs/design/010-ledger-layout.md`.
 
 ## Where artifact bytes live (`attachments:`)
 

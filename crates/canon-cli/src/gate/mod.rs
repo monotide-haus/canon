@@ -104,7 +104,7 @@ mod report;
 mod task;
 mod text;
 
-pub use check::{parse_commit, run_check};
+pub use check::{check, parse_commit, run_check, Answer, CheckAsked, Reads};
 pub(crate) use collect::{collect_violations, Asked};
 pub use hooks::{run_install_hooks, GateInstallHooksReport};
 pub(crate) use promote::{

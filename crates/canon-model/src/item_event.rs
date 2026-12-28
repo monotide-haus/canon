@@ -1,4 +1,4 @@
-//! `ItemEvent`: one line about an item, the record kind `item_event` (`docs/design/plan-graph.md`, "Replacing a design").
+//! `ItemEvent`: one line about an item, the record kind `item_event` (`docs/design/020-plan-graph.md`, "Replacing a design").
 //!
 //! An item lives in the file that holds it and has no record. What that file cannot say is a line: where an item went, that it is
 //! put off, that there is nothing to build, that its meaning changed. A line is a record of its own that no other line replaces,

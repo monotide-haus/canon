@@ -17,11 +17,13 @@ pub fn run(cmd: GateCommand) -> ExitCode {
             json,
         }) => ExitCode::from(crate::gate::run_check(
             &repo,
-            release,
-            pull_request.as_ref(),
-            rev.as_deref(),
-            diff.as_deref(),
-            change.as_ref(),
+            &crate::gate::CheckAsked {
+                release,
+                pull_request: pull_request.as_ref(),
+                rev: rev.as_deref(),
+                diff: diff.as_deref(),
+                change: change.as_ref(),
+            },
             json,
         )),
         GateCommand::Promote(GatePromoteArgs {

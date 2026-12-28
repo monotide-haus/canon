@@ -6,7 +6,7 @@
 //! One row per leaf, in [`FACTS`], keyed by canonical path like `META`;
 //! [`check_facts`] reports every leaf without a row and every row without a
 //! leaf, and `tests/cli_tree.rs` fails on either. Report names are the
-//! per-leaf table's (`docs/design/cli-commands-0.28.md`, Output column), so
+//! per-leaf table's (`docs/design/000-cli-commands-0-28.md`, Output column), so
 //! a leaf whose 0.28 spelling differs from its path today carries the report
 //! of its 0.28 row.
 

@@ -697,12 +697,14 @@ fn refuse_changed(
 }
 
 /// The archive's side: every line of the archive's `files`, and the lines of the ledger that are not in force, each checked whole
-/// and handed over once. `wanted` looks at the text of a line first; one it does not want is not parsed, and then an archive's
+/// and handed over once. `wanted` looks at the text of a line first; one it does not want is not parsed. With `held_to_name` a
+/// file of the archive that is not the one its name says is told, every line of it checked, whatever `wanted` takes; without it a
 /// file is held to its checksum only for a line it alone vouches for. Returns what does not read. Nothing is kept but the digests.
 pub(crate) fn each_archived(
     ledger: Option<&LedgerEvidence>,
     files: &[EvidenceFile],
     wanted: Option<&Wanted<'_>>,
+    held_to_name: bool,
     each: &mut dyn FnMut(&Path, RawRecord),
 ) -> Result<Vec<EvidenceViolation>, StoreError> {
     let mut violations = Vec::new();
@@ -733,7 +735,7 @@ pub(crate) fn each_archived(
     {
         crate::git_tier::read_counted_into(&file.absolute, &mut bytes)?;
         let changed = if archived {
-            wanted.is_none() && !is_as_named(&file.relative, &bytes)
+            held_to_name && !is_as_named(&file.relative, &bytes)
         } else {
             ledger.is_some_and(|ledger| ledger.damaged.contains(&index))
         };
@@ -756,7 +758,7 @@ pub(crate) fn each_archived(
             })
             .map(|(place, _)| place)
             .collect();
-        let mut as_named = wanted.is_none().then_some(true);
+        let mut as_named = held_to_name.then_some(true);
         for loaded in check_lines(&file.relative, &bytes, &places) {
             match loaded {
                 Ok(raw) => {
@@ -1058,23 +1060,41 @@ pub fn in_force_of<'a>(files: &[&'a FileFacts]) -> Result<InForce<'a>, StoreErro
     })
 }
 
-/// The records of `wanted`, lines of the file at `relative` holding `bytes`. A line the file no longer holds is one that does
-/// not read.
-pub(crate) fn lines_of<'a>(
-    relative: &'a Path,
-    bytes: &'a [u8],
-    wanted: &'a [&LineFacts],
-) -> impl Iterator<Item = Result<RawRecord, EvidenceViolation>> + 'a {
-    wanted.iter().map(
-        move |line| match bytes.get(line.start as usize..line.end as usize) {
+/// The records of `wanted`, lines of the file at `relative` holding `bytes`, of which `facts` told before. What changed in the
+/// file since then does not read: a line it no longer holds, and in a file that was the one its name says and is not any more
+/// every line a read of the whole file refuses.
+pub(crate) fn lines_of(
+    relative: &Path,
+    bytes: &[u8],
+    facts: &FileFacts,
+    wanted: &[&LineFacts],
+) -> Vec<Result<RawRecord, EvidenceViolation>> {
+    let mut changed = Vec::new();
+    let refused = if facts.refusals.is_empty() && !is_as_named(relative, bytes) {
+        refuse_changed(relative, 0, bytes, &mut changed)
+    } else {
+        HashSet::new()
+    };
+    let read = wanted.iter().filter_map(|line| {
+        let (start, end) = (line.start, line.end);
+        if refused.contains(&Place {
+            file: 0,
+            start,
+            end,
+        }) {
+            return None;
+        }
+        Some(match bytes.get(start as usize..end as usize) {
             Some(text) => check_line(relative, bytes, text),
             None => Err(EvidenceViolation::new(
                 FailureClass::Malformed,
                 relative.display().to_string(),
                 "the file changed while it was being read",
             )),
-        },
-    )
+        })
+    });
+    let read: Vec<_> = read.collect();
+    changed.into_iter().map(Err).chain(read).collect()
 }
 
 /// What a read of one record's canonical line would refuse.
@@ -1703,5 +1723,65 @@ mod tests {
             (of("cart.add.01"), of("cart.add.02"), of("cart.add.0")),
             (2, 1, 0)
         );
+    }
+
+    #[test]
+    fn an_archived_file_that_changed_after_its_facts_were_taken_is_told() {
+        use crate::outline::ArchivedFacts;
+
+        let dir = tempfile::tempdir().unwrap();
+        let tier = ledger(&dir);
+        let written = write(
+            &tier,
+            &[evidence("cart.add.01", 0), evidence("cart.add.02", 1)],
+        );
+        let archive = tier.archive_tier().unwrap();
+        let relative = written.strip_prefix(tier.root()).unwrap_or(&written);
+        let file = archive.root().join(relative);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::rename(tier.root().join(relative), &file).unwrap();
+        let facts = archive
+            .evidence_facts(&[relative], |facts| ArchivedFacts::of(&facts))
+            .unwrap();
+        let read = || {
+            let mut taken = 0;
+            let named = |_: Option<&str>, scenario: Option<&str>| scenario == Some("cart.add.02");
+            tier.archived_side(&[], &[(relative, &facts[0])], &named, &mut |_| taken += 1)
+                .map(|unread| (taken, unread.len()))
+        };
+        assert_eq!(read().unwrap(), (1, 0));
+
+        // the line that was wanted is gone, and no other is wanted
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, text.split_inclusive('\n').next().unwrap()).unwrap();
+        assert_eq!(read().unwrap(), (0, 1));
+
+        std::fs::remove_file(&file).unwrap();
+        read().unwrap_err();
+    }
+
+    /// Of a line that has no digest of its own the name of the file vouches, and of the lines beside it too.
+    #[test]
+    fn a_ledger_file_that_changed_after_its_facts_were_taken_is_told() {
+        let dir = tempfile::tempdir().unwrap();
+        let tier = ledger(&dir);
+        let written = write(
+            &tier,
+            &[evidence("cart.add.01", 0), evidence("cart.add.02", 1)],
+        );
+        let relative = written.strip_prefix(tier.root()).unwrap_or(&written);
+        let file = tier.root().join(relative);
+        let facts = tier.evidence_facts(&[relative], |facts| facts).unwrap();
+        let read = || {
+            let named = |_: Option<&str>, scenario: Option<&str>| scenario == Some("cart.add.01");
+            let sides = tier.ledger_side(&[(relative, &facts[0])], &named).unwrap();
+            (sides.ledger.0.len(), sides.ledger.1.len())
+        };
+        assert_eq!(read(), (1, 0));
+
+        // as long as it was, and only a line that is not wanted differs: the wanted one has nothing left that vouches for it
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, text.replace("cart.add.02", "cart.add.03")).unwrap();
+        assert_eq!(read(), (0, 1));
     }
 }

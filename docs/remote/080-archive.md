@@ -76,4 +76,4 @@ The answer is all or nothing. When the lake does not answer within 45 seconds, o
 
 A server that is killed in the middle loses nothing: git has every record until the lake has shown them all, and the next run sends none twice.
 
-If the lake is lost, see [Backup and restore](backup.md#the-lake-is-lost).
+If the lake is lost, see [Backup and restore](060-backup.md#the-lake-is-lost).
