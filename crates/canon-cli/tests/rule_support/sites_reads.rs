@@ -39,6 +39,7 @@ pub const SITES: &[Site] = &[
     site("remote/client.rs:post:INPUT_INVALID#1", Kind::Precondition("reads canon.yaml and the environment: only a call of a canon server puts an operand into a path")),
     site("run/remote.rs:keep:INPUT_INVALID#1", Kind::Precondition("reads stdin: it is a terminal, cannot be read or holds no token")),
     site("run/remote.rs:keep:INPUT_INVALID#2", Kind::Undeclared("`login` reads its token from stdin only, so `--token-stdin` is a boolean that must be set: the contract has no form for a boolean that must be true")),
+    site("migrate_lint.rs:commit:INPUT_INVALID#1", Kind::Precondition("`--commit` without `--approver` where the plan moves the policy into `lint`: reads the policy and the plan")),
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#1", Kind::Precondition("relayed 0.58b migration requires non-blank --note")),
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#2", Kind::Precondition("relayed 0.58b migration requires --relay-ref")),
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#3", Kind::Precondition("relayed 0.58b migration requires non-empty --relay-ref")),
