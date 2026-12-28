@@ -17,8 +17,9 @@
 //! verdict-ledger check (task 1.3), staleness (task 1.7), and `canon
 //! gate check`'s dispatcher (task 1.9) are S5 wave-2.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
 
 use canon_model::{
     validate_evidence_batch, Change, Divergence, EvidenceRecord, EvidenceViolation, Finding,
@@ -31,6 +32,7 @@ use canon_store::tier::StoreError;
 use chrono::{DateTime, Utc};
 
 use crate::derived::Derived;
+use crate::lint::{At, Level, Outcome, RuleId, Settings};
 use crate::policy::PolicyResolution;
 use crate::review_gate::JudgeBriefReview;
 use crate::Violation;
@@ -68,6 +70,9 @@ impl GateCtx {
         Self::from_repo(fixture_dir)
     }
 }
+
+/// Reads when a scenario was written ([`GateContext::scenario_written`]); `None` where its file does not say.
+pub type ScenarioWritten = fn(&GateContext, &Scenario) -> Option<DateTime<Utc>>;
 
 /// Every piece an S5 wave-2 [`GateCheck`] needs, loaded once per gate
 /// run.
@@ -110,6 +115,9 @@ pub struct GateContext {
     /// author records and the change's ship history are read by canon-cli, which sets this after [`GateContext::load`].
     /// `None` (a context nobody set it on) keeps the evidence rule for every blocker, the stricter one.
     pub judge_brief_review: Option<JudgeBriefReview>,
+    /// When a scenario was written, by the provenance line of its `.feature` file, which canon-cli reads; set as
+    /// [`Self::judge_brief_review`] is. The scenario index is no answer: it is built again on every machine.
+    pub scenario_written: Option<ScenarioWritten>,
     /// The `(project_id, scenario_id)` of every scenario whose latest generation is a tombstone: the keys
     /// [`without_removed`] dropped from [`GateContext::scenarios`], kept so a reader can tell "a scenario
     /// a feature file used to declare" from "nothing is known about it", including when the corpus is empty
@@ -184,6 +192,9 @@ pub struct GateContext {
     /// command ([`crate::derived`]). After changing a corpus vector, call
     /// [`GateContext::invalidate_derived`].
     pub derived: Derived,
+    /// What a lint rule judged more leniently than the policy in force says, by rule and what it judged
+    /// ([`GateContext::lint`]). A set: a rule asked twice about one record passed over it once.
+    pub(crate) softened: Mutex<BTreeSet<(RuleId, String)>>,
     pub now: DateTime<Utc>,
 }
 
@@ -373,6 +384,7 @@ impl GateContext {
             scenario_states,
             set_aside,
             judge_brief_review: None,
+            scenario_written: None,
             divergences,
             subjects,
             changes,
@@ -385,8 +397,59 @@ impl GateContext {
             review_record_violations,
             code_tree: None,
             derived: Derived::over(records, judges),
+            softened: Mutex::default(),
             now,
         })
+    }
+
+    /// The level at which `rule` is broken for `subject`, written at `at`; `None` where it is not
+    /// ([`crate::LintPolicy::judge`]). `at` is asked only where the time can matter. A subject judged more leniently because it is older than an approval is counted in
+    /// [`Self::softened`].
+    pub fn lint(
+        &self,
+        rule: RuleId,
+        at: impl FnOnce() -> At,
+        subject: &str,
+        breaks: impl Fn(&Settings) -> bool,
+    ) -> Option<Level> {
+        let lint = &self.policy.lint;
+        let Outcome::Broken(now) = lint.judge(rule, At::Now, &breaks) else {
+            return None;
+        };
+        if lint.asks_every_record_alike(rule) {
+            return Some(now);
+        }
+        // `Clear` cannot come of a rule that is broken now.
+        let level = match lint.judge(rule, at(), breaks) {
+            Outcome::Broken(level) => Some(level),
+            Outcome::Spared | Outcome::Clear => None,
+        };
+        if level != Some(now) {
+            self.pass_over(rule, subject);
+        }
+        level
+    }
+
+    /// Count `subject` in [`Self::softened`]: `rule` judged it more leniently than the policy in force says.
+    pub(crate) fn pass_over(&self, rule: RuleId, subject: &str) {
+        self.softened
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert((rule, subject.to_string()));
+    }
+
+    /// How many earlier records each rule judged more leniently than the policy in force says, by the rules asked so far.
+    pub fn softened(&self) -> BTreeMap<RuleId, usize> {
+        let mut counts = BTreeMap::new();
+        for (rule, _) in self
+            .softened
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+        {
+            *counts.entry(*rule).or_insert(0) += 1;
+        }
+        counts
     }
 
     /// Whether `(project, scenario)` has a committed `scenario_state` (`retired` or `superseded`).

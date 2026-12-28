@@ -63,6 +63,8 @@ pub enum Outcome {
 pub struct LintPolicy {
     now: Settings,
     history: History,
+    /// The rules no approval ever changed ([`History::unchanged`]).
+    unchanged: BTreeSet<RuleId>,
     written: BTreeSet<RuleId>,
     problems: Vec<LintProblem>,
 }
@@ -73,6 +75,7 @@ impl Default for LintPolicy {
         Self {
             now: Settings::default(),
             history: History::none(),
+            unchanged: RULES.iter().map(|spec| spec.id).collect(),
             written: BTreeSet::new(),
             problems: Vec::new(),
         }
@@ -113,6 +116,7 @@ impl LintPolicy {
             Kind::Neither => History::in_force(repo, &stated, false, predicates),
         };
         Self {
+            unchanged: history.unchanged(&stated.settings),
             now: stated.settings,
             history,
             written: stated.written,
@@ -141,6 +145,17 @@ impl LintPolicy {
     /// Since when `rule` is as it is now.
     pub fn since(&self, rule: RuleId) -> Since {
         self.history.since(rule, self.now(rule))
+    }
+
+    /// Since when `holds` has been true of what the policy asks, up to now. A rule that keeps a limit asks with it when that
+    /// limit began, which a change of its level does not move.
+    pub fn since_when(&self, holds: impl Fn(&Settings) -> bool) -> Since {
+        self.history.since_when(holds)
+    }
+
+    /// Whether every record is judged by what the policy says of `rule` now, whenever it was written.
+    pub(crate) fn asks_every_record_alike(&self, rule: RuleId) -> bool {
+        rule.spec().since.is_none() && self.unchanged.contains(&rule)
     }
 
     /// The rules below their default, each with its level, in the order of [`RULES`].

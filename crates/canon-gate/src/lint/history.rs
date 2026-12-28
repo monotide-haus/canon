@@ -4,6 +4,7 @@
 //! policy without a `lint` section starts no history while it changes nothing a rule asks by: such a repository is judged as
 //! before, and a canon that does not know the field still reads its approval.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use canon_model::files::approval::{PolicyApproval, PolicyHistoryStep};
@@ -118,6 +119,28 @@ impl History {
         Ok(history)
     }
 
+    /// The rules that every record is asked as `now` asks them: no step had another setting, nor other shared keys.
+    pub(crate) fn unchanged(&self, now: &Settings) -> BTreeSet<RuleId> {
+        let from_the_beginning =
+            matches!(self.steps.first(), Some((at, _)) if *at == DateTime::UNIX_EPOCH);
+        let held: Vec<&Settings> = (!from_the_beginning)
+            .then_some(&self.before)
+            .into_iter()
+            .chain(self.steps.iter().map(|(_, settings)| settings))
+            .collect();
+        let routing = now.risk_routing_json();
+        if held.iter().any(|then| {
+            then.exclude_lanes != now.exclude_lanes || then.risk_routing_json() != routing
+        }) {
+            return BTreeSet::new();
+        }
+        RULES
+            .iter()
+            .map(|spec| spec.id)
+            .filter(|rule| held.iter().all(|then| then.rule(*rule) == now.rule(*rule)))
+            .collect()
+    }
+
     /// The settings the last approval left in force.
     fn latest(&self) -> &Settings {
         self.steps
@@ -135,9 +158,14 @@ impl History {
 
     /// Since when `rule` has been `now` without a break.
     pub(crate) fn since(&self, rule: RuleId, now: &Setting) -> Since {
+        self.since_when(|settings| settings.rule(rule) == now)
+    }
+
+    /// Since when `holds` has been true of the settings without a break.
+    pub(crate) fn since_when(&self, holds: impl Fn(&Settings) -> bool) -> Since {
         let mut since = Since::Unapproved;
         for (at, settings) in self.steps.iter().rev() {
-            if settings.rule(rule) != now {
+            if !holds(settings) {
                 return since;
             }
             since = if *at == DateTime::UNIX_EPOCH {
@@ -146,7 +174,7 @@ impl History {
                 Since::Approval(*at)
             };
         }
-        if self.before.rule(rule) == now {
+        if holds(&self.before) {
             Since::Beginning
         } else {
             since

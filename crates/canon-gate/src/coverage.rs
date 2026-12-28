@@ -308,6 +308,8 @@ mod tests {
             scenario_states: Vec::new(),
             set_aside: SetAside::default(),
             judge_brief_review: None,
+            scenario_written: None,
+            softened: std::sync::Mutex::default(),
             strategy_items: Vec::new(),
             promoted_operations: std::collections::BTreeSet::new(),
             code_tree: None,
