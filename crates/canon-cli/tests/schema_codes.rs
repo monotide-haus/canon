@@ -878,7 +878,21 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // (`check`, `show`, `status`) and `write` (`lock` and the event leaves) are the group's handlers, which emit under
     // a constant the scan cannot read.
     (
-        "workflow/define.rs",
+        "workflow/define/lock.rs",
+        &[
+            "workflows",
+            "evidence add",
+            "evidence add-all",
+            "reviews",
+            "findings create",
+            "findings close",
+            "briefs check",
+            "briefs approve",
+            "briefs get",
+        ],
+    ),
+    (
+        "workflow/define/resolve.rs",
         &[
             "workflows",
             "evidence add",
@@ -1394,6 +1408,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "remote",
         "workflow",
         "workflow/commands",
+        "workflow/define",
         "works",
         "finding",
         "subject",
