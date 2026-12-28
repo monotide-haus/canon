@@ -6,6 +6,9 @@ use crate::cli::finding::{
 use std::process::ExitCode;
 
 pub fn run(cmd: FindingCommand) -> ExitCode {
+    // What a write asks of the records before it is asked again by the promotion and the next steps (#374).
+    let _one_command = matches!(cmd, FindingCommand::Add(_) | FindingCommand::Close(_))
+        .then(crate::record_scope::hold);
     match cmd {
         FindingCommand::Add(FindingAddArgs {
             change_id,

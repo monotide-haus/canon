@@ -731,8 +731,6 @@ pub(crate) fn check_add(args: &crate::cli::finding::FindingAddArgs) -> Result<()
 /// two times are two pieces of evidence, but two records claiming to be
 /// the same numbered finding are a corrupted count.
 pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
-    // What it asks of the records before the write is asked again by the promotion and the next steps (#374).
-    let _one_command = crate::record_scope::hold();
     let repo = resolve_repo_root(repo);
     let promote = match crate::write_mode::should_promote(&repo, args.promote) {
         Ok(promote) => promote,
@@ -1372,8 +1370,6 @@ pub fn run_close(repo: &Path, args: &FindingCloseArgs) -> u8 {
 
 /// [`run_close`] for the caller `declared` (`--as`, else `CANON_ROLE`, else none).
 fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::role::Role>) -> u8 {
-    // What it asks of the records before the write is asked again by the promotion and the next steps (#374).
-    let _one_command = crate::record_scope::hold();
     let repo = resolve_repo_root(repo);
     let promote = match crate::write_mode::should_promote(&repo, args.promote) {
         Ok(promote) => promote,
