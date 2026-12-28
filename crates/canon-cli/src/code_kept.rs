@@ -549,7 +549,13 @@ impl CodeTrees {
                 .as_ref()
                 .is_some_and(|place| place.head == commit && place.head_tree == base.head)
         };
-        if let Some(tree) = self.held.base.as_ref().filter(heads).map(|b| b.tree.clone()) {
+        if let Some(tree) = self
+            .held
+            .base
+            .as_ref()
+            .filter(heads)
+            .map(|b| b.tree.clone())
+        {
             // under the commit too, which stays when `HEAD` moves
             if named {
                 self.held.commits.insert(commit.to_string(), tree.clone());
