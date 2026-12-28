@@ -68,7 +68,8 @@ fn a_write_records_the_code_tree_a_computation_gives() {
         "the tree is kept"
     );
 
-    write(r, "src/b.rs", "2\n");
+    // of another length: git tells a file of one length by the second of its time, which `write` sets back
+    write(r, "src/b.rs", "22\n");
     assert_ne!(bound_as_computed(r, "dirty"), clean);
 
     commit(r);
