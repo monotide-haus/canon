@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::server_ops" tests="1" failures="0" errors="0"><testcase name="server_ops_14_a_definition_is_saved_before_the_schema_it_names" classname="canon-cli::server_ops" /></testsuite></testsuites>

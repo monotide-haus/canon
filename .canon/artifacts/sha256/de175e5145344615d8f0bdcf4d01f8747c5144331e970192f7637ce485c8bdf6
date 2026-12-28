@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::github" tests="1" failures="0" errors="0"><testcase name="gate_unlinked_07_a_base_nobody_has_leaves_the_pull_request_unverifiable" classname="canon-server::github" /></testsuite></testsuites>

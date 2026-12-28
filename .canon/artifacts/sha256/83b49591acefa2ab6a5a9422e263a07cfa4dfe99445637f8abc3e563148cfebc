@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::client" tests="1" failures="0" errors="0"><testcase name="server_ops_17_a_server_takes_a_new_workflow_and_its_schema_and_locks_it" classname="canon-server::client" /></testsuite></testsuites>

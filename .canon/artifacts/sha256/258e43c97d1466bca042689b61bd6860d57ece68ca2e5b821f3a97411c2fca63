@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_answers" tests="1" failures="0" errors="0"><testcase name="gate_unlinked_02_a_range_that_raises_no_trigger_leaves_nothing_judged" classname="canon-cli::pull_request_answers" /></testsuite></testsuites>
