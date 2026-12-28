@@ -61,6 +61,7 @@ struct Head<'a> {
     audit: Option<IgnoredAny>,
     brief_override: Option<IgnoredAny>,
     approval: Option<IgnoredAny>,
+    workflow: Option<&'a str>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -350,6 +351,7 @@ fn unread_head(json: &Value) -> Head<'_> {
         audit: (!json["audit"].is_null()).then_some(IgnoredAny),
         brief_override: None,
         approval: None,
+        workflow: None,
     }
 }
 
@@ -828,6 +830,9 @@ struct Offer {
     brief_override: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     approval: bool,
+    /// Held because a version nobody can find fails every check, whichever change's record names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    workflow: Option<String>,
     digest: String,
 }
 
@@ -851,6 +856,7 @@ impl Offer {
             audit: head.audit.is_some(),
             brief_override: head.brief_override.is_some(),
             approval: head.approval.is_some(),
+            workflow: owned(head.workflow),
             digest,
         }
     }
@@ -881,6 +887,7 @@ impl Offer {
             audit: present(self.audit),
             brief_override: present(self.brief_override),
             approval: present(self.approval),
+            workflow: self.workflow.as_deref(),
         }
     }
 }
@@ -909,6 +916,16 @@ impl LineFacts {
     /// The line's `run_seq`, when it has one.
     pub fn run_seq(&self) -> Option<u64> {
         self.offer.as_ref()?.run_seq
+    }
+
+    /// The workflow version the line names.
+    pub fn workflow(&self) -> Option<&str> {
+        self.offer.as_ref()?.workflow.as_deref()
+    }
+
+    /// The [`identity`] of the line's record, or why it does not read.
+    pub(crate) fn identity(&self) -> Result<&str, &EvidenceViolation> {
+        self.checked.as_deref()
     }
 
     /// The task and the scenario the line names.
@@ -975,6 +992,8 @@ pub(crate) fn file_facts(relative: &Path, bytes: &[u8]) -> FileFacts {
 pub struct InForce<'a> {
     /// The lines in force in path order, each with the place of its file in the list given.
     pub lines: Vec<(usize, &'a LineFacts)>,
+    /// The other lines, in the same order, which count as the archive's; none that is refused.
+    pub superseded: Vec<(usize, &'a LineFacts)>,
     /// What does not read, in the order a read of the files reports it.
     pub violations: Vec<EvidenceViolation>,
 }
@@ -1007,7 +1026,18 @@ pub fn in_force_of<'a>(files: &[&'a FileFacts]) -> Result<InForce<'a>, StoreErro
     }
     let mut seen = HashSet::new();
     let mut lines = Vec::new();
-    for place in fold.in_force() {
+    let in_force = fold.in_force();
+    let mut superseded: Vec<Place> = at
+        .iter()
+        .filter(|(place, line)| !line.refused && in_force.binary_search(place).is_err())
+        .map(|(place, _)| *place)
+        .collect();
+    superseded.sort_unstable();
+    let superseded = superseded
+        .into_iter()
+        .map(|place| (place.file as usize, at[&place]))
+        .collect();
+    for place in in_force {
         let line = at[&place];
         if line.refused {
             continue;
@@ -1021,7 +1051,11 @@ pub fn in_force_of<'a>(files: &[&'a FileFacts]) -> Result<InForce<'a>, StoreErro
             Err(violation) => violations.push(violation.clone()),
         }
     }
-    Ok(InForce { lines, violations })
+    Ok(InForce {
+        lines,
+        superseded,
+        violations,
+    })
 }
 
 /// The records of `wanted`, lines of the file at `relative` holding `bytes`. A line the file no longer holds is one that does

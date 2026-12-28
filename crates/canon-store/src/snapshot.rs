@@ -78,6 +78,8 @@ pub struct Snapshot {
     /// The ledger's evidence files as read, and what of them does not read. The archive's side of evidence is what these leave
     /// over, so both sides stand on one listing.
     evidence: OnceLock<(Arc<LedgerEvidence>, Vec<EvidenceViolation>)>,
+    /// The ledger's evidence a caller holds in place of a scan ([`Self::hold_evidence`]).
+    located: Option<SharedScanResult>,
 }
 
 impl Snapshot {
@@ -92,6 +94,7 @@ impl Snapshot {
             archive: tier.archive_tier().map(Side::new),
             ledger: Side::new(tier),
             evidence: OnceLock::new(),
+            located: None,
         }
     }
 
@@ -99,6 +102,28 @@ impl Snapshot {
     /// questions turn on, and holds those and every file that does not read.
     pub fn hold_ledger(&mut self, kind: RecordKind, read: SharedRead) {
         self.ledger.kinds[Side::at(kind)] = OnceLock::from(read);
+    }
+
+    /// [`Self::hold_ledger`] for the archive's side of `kind`.
+    pub fn hold_archive(&mut self, kind: RecordKind, read: SharedRead) {
+        if let Some(side) = &mut self.archive {
+            side.kinds[Side::at(kind)] = OnceLock::from(read);
+        }
+    }
+
+    /// [`Self::hold_ledger`] for evidence, each record with the file it stands in.
+    pub fn hold_evidence(&mut self, located: SharedScanResult) {
+        let read = SharedRead {
+            records: located.0.iter().map(|(_, raw)| Arc::clone(raw)).collect(),
+            violations: located.1.clone(),
+        };
+        self.hold_ledger(RecordKind::Evidence, read);
+        self.located = Some(located);
+    }
+
+    /// The ledger's side of `kind` when it is held already: read before, or given by [`Self::hold_ledger`].
+    pub fn held_ledger(&self, kind: RecordKind) -> Option<&SharedRead> {
+        self.ledger.kinds[Side::at(kind)].get()
     }
 
     /// Makes [`Self::archive`] answer for `kind` with the records of the files in `names` alone, opened when first asked
@@ -146,6 +171,9 @@ impl Snapshot {
 
     /// The records [`Self::ledger`] gives of evidence, each with the file it stands in.
     pub fn ledger_evidence_located(&self) -> Result<SharedScanResult, StoreError> {
+        if let Some(located) = &self.located {
+            return Ok(located.clone());
+        }
         if !self.is_divided(RecordKind::Evidence) {
             return self.ledger.tier.read_located(RecordKind::Evidence);
         }

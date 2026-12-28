@@ -762,6 +762,20 @@ impl GitTier {
         Ok((files, violations))
     }
 
+    /// The file at `relative` below this tier, to be read as a scan reads it.
+    fn candidate(&self, relative: &Path) -> Candidate {
+        let absolute = self.absolute(relative);
+        let stamp = std::fs::symlink_metadata(&absolute)
+            .ok()
+            .and_then(|metadata| FileStamp::of(&metadata));
+        Candidate {
+            absolute,
+            relative: relative.to_path_buf(),
+            stamp,
+            one_file_a_record: self.one_file_a_record,
+        }
+    }
+
     /// The files at `relative` below this tier, each read and validated as [`Tier::read`]'s scan does it, in the order given.
     pub fn read_files(
         &self,
@@ -770,23 +784,32 @@ impl GitTier {
     ) -> Result<Vec<Result<Arc<RawRecord>, EvidenceViolation>>, StoreError> {
         let candidates = relative
             .iter()
-            .map(|relative| {
-                let absolute = self.absolute(relative);
-                let stamp = std::fs::symlink_metadata(&absolute)
-                    .ok()
-                    .and_then(|metadata| FileStamp::of(&metadata));
-                Candidate {
-                    absolute,
-                    relative: relative.to_path_buf(),
-                    stamp,
-                    one_file_a_record: self.one_file_a_record,
-                }
-            })
+            .map(|relative| self.candidate(relative))
             .collect();
         Ok(load_candidates(kind, candidates)?
             .into_iter()
             .map(|(_, loaded)| loaded)
             .collect())
+    }
+
+    /// What `of` makes of each file [`Self::read_files`] would give; no body is kept.
+    pub fn each_of_files<T: Send>(
+        &self,
+        kind: RecordKind,
+        relative: &[&Path],
+        of: impl Fn(Result<&RawRecord, EvidenceViolation>) -> T + Sync,
+    ) -> Result<Vec<T>, StoreError> {
+        load_each(relative, |relative| {
+            let candidate = self.candidate(relative);
+            Ok(match remembered(kind, &candidate) {
+                Some(loaded) => of(loaded.as_deref().map_err(Clone::clone)),
+                None => of(read_validated(kind, &candidate)?
+                    .as_ref()
+                    .map_err(Clone::clone)),
+            })
+        })
+        .into_iter()
+        .collect()
     }
 
     /// The [`evidence_files::FileFacts`] of the evidence files at `relative` below this tier, in the order given.
@@ -1053,16 +1076,7 @@ impl GitTier {
     /// each time. `None` when it cannot be read or is no JSON. Evidence, whose files hold many records, is asked with
     /// [`Self::read_located`].
     pub fn read_body(&self, kind: RecordKind, relative: &Path) -> Option<Arc<RawRecord>> {
-        let absolute = self.absolute(relative);
-        let stamp = std::fs::symlink_metadata(&absolute)
-            .ok()
-            .and_then(|metadata| FileStamp::of(&metadata));
-        let candidate = Candidate {
-            absolute,
-            relative: relative.to_path_buf(),
-            stamp,
-            one_file_a_record: self.one_file_a_record,
-        };
+        let candidate = self.candidate(relative);
         if let Ok(record) = load_candidate(kind, &candidate).ok()? {
             return Some(record);
         }

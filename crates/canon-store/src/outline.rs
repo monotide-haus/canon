@@ -3,15 +3,15 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
-use canon_model::evidence::EvidenceViolation;
+use canon_model::evidence::{EvidenceViolation, RawRecord};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::evidence_files::{self, EvidenceFile, FileFacts, Wanted};
-use crate::git_tier::{GitTier, SharedScanResult};
+use crate::git_tier::{GitTier, SharedRead, SharedScanResult};
 use crate::tier::StoreError;
 
 /// The evidence files a caller knows, each by its path below its root: the ledger's line by line, the archive's by whom
@@ -129,6 +129,15 @@ pub struct Numbered<'a> {
     pub path: &'a std::path::Path,
 }
 
+/// The evidence of both sides a reader wants, and all of either that does not read.
+#[derive(Debug, Default)]
+pub struct EvidenceSides {
+    /// The ledger's records in force, each with its file.
+    pub ledger: SharedScanResult,
+    /// The archive's side: what its files hold and what the ledger's hold superseded.
+    pub archive: SharedRead,
+}
+
 /// The ledger's evidence files, each with what is known of it.
 type Known<'a> = Vec<(EvidenceFile, Cow<'a, FileFacts>)>;
 
@@ -154,6 +163,85 @@ impl GitTier {
             known.push((file, facts));
         }
         Ok(known)
+    }
+
+    /// Of the evidence of this ledger and the archive beside it the records `named` takes, as reads of both sides give them, and
+    /// everything there that does not read. `ledger` and `archived` are what is known of every evidence file of the two, in path
+    /// order: a file is opened for a record that is wanted, and an archived one that does not read whole.
+    pub fn evidence_sides(
+        &self,
+        ledger: &[(&Path, &FileFacts)],
+        archived: &[(&Path, &ArchivedFacts)],
+        named: &Named<'_>,
+    ) -> Result<EvidenceSides, StoreError> {
+        type Lines<'a> = Vec<(usize, &'a evidence_files::LineFacts)>;
+        let facts: Vec<&FileFacts> = ledger.iter().map(|(_, facts)| *facts).collect();
+        let mut told = evidence_files::in_force_of(&facts)?;
+        let mut sides = EvidenceSides::default();
+        sides.ledger.1.append(&mut told.violations);
+        let mut seen: HashSet<String> = told
+            .lines
+            .iter()
+            .filter_map(|(_, line)| line.identity().ok().map(str::to_string))
+            .collect();
+        let mut superseded: Lines<'_> = Vec::new();
+        for (file, line) in told.superseded {
+            match line.identity() {
+                Err(violation) => sides.archive.violations.push(violation.clone()),
+                Ok(id) => {
+                    let (task, scenario) = line.subjects();
+                    if named(task, scenario) && seen.insert(id.to_string()) {
+                        superseded.push((file, line));
+                    }
+                }
+            }
+        }
+        told.lines.retain(|(_, line)| {
+            let (task, scenario) = line.subjects();
+            named(task, scenario)
+        });
+        let read = |lines: &Lines<'_>,
+                    each: &mut dyn FnMut(&Path, Result<RawRecord, EvidenceViolation>)|
+         -> Result<(), StoreError> {
+            for of_file in lines.chunk_by(|a, b| a.0 == b.0) {
+                let relative = ledger[of_file[0].0].0;
+                let wanted: Vec<&evidence_files::LineFacts> =
+                    of_file.iter().map(|(_, line)| *line).collect();
+                for loaded in self.evidence_lines(relative, &wanted)? {
+                    each(relative, loaded);
+                }
+            }
+            Ok(())
+        };
+        read(&told.lines, &mut |relative, loaded| match loaded {
+            Ok(raw) => sides.ledger.0.push((relative.to_path_buf(), Arc::new(raw))),
+            Err(violation) => sides.ledger.1.push(violation),
+        })?;
+        read(&superseded, &mut |_, loaded| match loaded {
+            Ok(raw) => sides.archive.records.push(Arc::new(raw)),
+            Err(violation) => sides.archive.violations.push(violation),
+        })?;
+        if let Some(archive) = self.archive_tier() {
+            let files: Vec<EvidenceFile> = archived
+                .iter()
+                .filter(|(_, facts)| facts.may_hold(named))
+                .map(|(relative, _)| EvidenceFile {
+                    absolute: archive.root().join(relative),
+                    relative: relative.to_path_buf(),
+                    stamp: None,
+                })
+                .collect();
+            let unread = evidence_files::each_archived(None, &files, None, &mut |_, raw| {
+                let text = |field: &str| raw.0[field].as_str();
+                if named(text("task_id"), text("scenario_id"))
+                    && seen.insert(evidence_files::identity(&raw.0))
+                {
+                    sides.archive.records.push(Arc::new(raw));
+                }
+            })?;
+            sides.archive.violations.extend(unread);
+        }
+        Ok(sides)
     }
 
     /// The files of the ledger with no line in force, told by the outline; `None` without one, or while something of the
