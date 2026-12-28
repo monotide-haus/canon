@@ -2,6 +2,41 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.70.0 (2026-12-28)
+
+canon names the files that made each piece of evidence stale (`canon-0-70-stale-paths`, #130).
+
+A waiver of a workflow trigger can say which of the trigger's reasons it stands on, and one recorded by mistake can be withdrawn (`canon-0-70-waiver-reason`, #422).
+
+`status`, `gate check` and the writes read each record and each code tree once per call (#374).
+
+A checkout whose records moved to a server works again, whatever an old canon left in its `.canon` (`canon-0-70-moved-checkout`, #463).
+
+The rest of the identifiers people read are short (`canon-0-70-short-ids`, #427).
+
+### Before you upgrade
+
+- **Upgrade every checkout, CI job and server that reads the repository before you write `waive_reasons` into `canon.yaml` or run `canon workflows unwaive`.** An older canon still counts a withdrawn waiver, and refuses a `canon.yaml` whose keys it does not know.
+- A committed `.canon/REPORT.md` differs once, because its identifiers are shorter: run `canon report build` and commit it.
+- Going back to 0.69.0 needs no migration. Take `waive_reasons` out of `canon.yaml` first; withdrawn waivers count again.
+
+### Added
+
+- `staleEvidence` in the answers of `canon status` (for each subject) and `canon gate check`: the scenarios whose evidence is stale because code moved, with the cause and the changed paths. The text shows the first three paths and how many more there are. What cannot be known reads `changed paths unknown`. Violations and exit codes stay as they are (#130).
+- `waive_reasons` on an entry of `workflows.triggers` in `canon.yaml`. `canon workflows waive` then asks for one of them as `--waive-reason`, and `canon workflows status` and `canon gate check --diff` show it. An older waiver of such a trigger reads `reason not named` and still counts (#422).
+- `canon workflows unwaive <change> --trigger <id> --rationale <why>` withdraws the waivers of a trigger. Their records are kept, and `canon workflows status` shows who withdrew them (#422).
+
+### Changed
+
+- A write, `canon status` and `canon gate check` read each record and each code tree once per call. In canon's own repository `canon evidence add` takes 0.54 s instead of 1.23 s, `canon reviews scenario` 0.83 s instead of 1.33 s, and `canon gate check --pull-request` 2.4 s and 395 MB instead of 3.1 s and 521 MB. The answers stay the same (#374).
+- The Review Rounds panel, the snapshot banner and the delegated approvals of the dashboard, the Inputs and Review rounds tables of the report, and the text of `canon trace` show eight digits, more only where two shown together begin alike. `--json`, records and snapshots keep the full values (#427).
+- The message of a launcher that has no binary for its platform says how to repair the install. For `bunx` and `npx` it names the folder to remove, since they use the broken install again (#464).
+
+### Fixed
+
+- `canon init`, `canon init-check`, `canon skills-install` and `canon skills-check` no longer stop with `MIGRATION_REQUIRED` over records that an old checkout left in `.canon` when `canon.yaml` points to a server. The files are neither read nor deleted (#463).
+- A release publishes `@monotide/canon` only after npm shows its four platform packages, so an install right after a release gets its binary (#464).
+
 ## 0.69.0 (2026-12-28)
 
 An open work that is already done says so, and what was looked for before a work can be recorded after it was opened (`canon-0-69-leftover-works`, #452, #458).
