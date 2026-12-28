@@ -727,7 +727,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "run/skills.rs",
         &["skills-install", "skills-check", "skills-doctor"],
     ),
-    ("migrate.rs", &["migrate"]),
+    ("migrate/apply.rs", &["migrate"]),
+    ("migrate/command.rs", &["migrate"]),
+    ("migrate/planning.rs", &["migrate"]),
+    ("migrate/refusal.rs", &["migrate"]),
     ("migrate_briefs.rs", &["migrate"]),
     ("migrate_storage.rs", &["migrate"]),
     // the progress database step (0.51): its plan refuses through a `corrupt` closure and `read_cause`.
@@ -1430,6 +1433,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "brief_refs",
         "migrate_058b",
         "migrate_058b/build",
+        "migrate",
     ]
     .iter()
     .flat_map(|dir| {
