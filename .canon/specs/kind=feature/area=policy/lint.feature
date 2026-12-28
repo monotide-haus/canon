@@ -64,7 +64,7 @@ Feature: policy lint
     Given a subject without evidence that moved to verifying before evidence-missing was given a scope of verifying, one that moved after it, evidence recorded before test-missing was raised to error whose test is gone, and such evidence recorded after it
     When canon gate check runs, and runs again after the scenario index is built again
     Then both times only the later subject and the later evidence are violations
-    And moving the earlier subject to building and to verifying again makes it one too
+    And the earlier subject becomes one too once it adopts another change
 
   # canon: {"schema":1,"at":"2026-12-28T07:01:35Z","actor":{"agent_id":"lint-design","role":"planner"}}
   @subject:gate-trust-spine
