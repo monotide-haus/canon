@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-070",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T03:29:39.809954801Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-70-release-order",
+  "code_tree": "8d95e592d0be415b0e3ab5ed2748268e3998fa5b",
+  "digest": "sha256:8004e62382aae08d614d9ba3970ceca61cbde43442f724148bc4f6a7eda82566",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 셋째 줄이 새것이다. `bunx`나 `npx`가 만든 설치이면 그 설치의 폴더를 적는다. 다른 설치이면 `install @monotide/canon again, with optional dependencies on`이라고 적는다.",
+    "prefix": "ild --release -p canon-cli\n```\n\n",
+    "suffix": "\n- 나머지 줄과 종료 값 1은 지금과 같다. 꾸러미가 없"
+  },
+  "file_ref": ".canon/changes/canon-0-70-release-order/brief.md:58",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAXB4NJNQQB6QXE74D2DZCTX",
+  "reviewed_sha": "6f5c6fad744bddd33fbdee48d052ca9c9f7db0cd",
+  "reviewer": "brief-reviewer-070",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "bunx has more than one install layout: Bun 1.5.0 installs under <install cache>/.bunx-<uid>/@monotide/canon@<tag>[+registry=<hash>]/node_modules, not only a bunx-<uid>-... folder in the temp directory. The launcher has to match exact path segments of each layout (and npx's _npx/<hash>), so that it names the install folder and never an ordinary project.",
+  "worktree_dirty": true
+}

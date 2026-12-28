@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-070",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T03:29:40.215939990Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-70-release-order",
+  "code_tree": "8d95e592d0be415b0e3ab5ed2748268e3998fa5b",
+  "digest": "sha256:cdb8bbd1dbb732aab78442687b6299a17097744b18d72b01ed6217e2d9f7d943",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 아무것도 올리지 않는 예행에서는 기다리지 않는다.",
+    "prefix": "`)을 글로 말한다. 앞 판은 그대로 `latest`다.\n",
+    "suffix": "\n- `next`로 나가는 시험판도 같다.\n\n### F2 "
+  },
+  "file_ref": ".canon/changes/canon-0-70-release-order/brief.md:46",
+  "kind": "finding",
+  "review_id": "01MAXB4NJNQQB6QXE74D2DZCTX",
+  "reviewed_sha": "6f5c6fad744bddd33fbdee48d052ca9c9f7db0cd",
+  "reviewer": "brief-reviewer-070",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The dry-run skip of the wait cannot be an if: on dry_run (check-release-workflow-safety.py refuses one); the step has to read dry_run from its env in the script, and must not reuse a cached registry answer from the pre-flight.",
+  "worktree_dirty": true
+}
