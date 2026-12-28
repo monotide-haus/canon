@@ -691,16 +691,23 @@ pub fn run_check(
     // own wall-clock read.
     let now = Utc::now();
     // The one load of the ledger: what of the linked changes cannot be read is asked of it too (#374).
-    let load = || {
+    let load = |judged: bool| {
+        let read = if judged {
+            GateContext::load_to_judge
+        } else {
+            GateContext::load
+        };
         checked_ctx(&repo).and_then(|ctx| {
-            GateContext::load_to_judge(ctx, &registry, now)
-                .map_err(|e| crate::read_cause::repo_error(e.to_string()))
+            read(ctx, &registry, now).map_err(|e| crate::read_cause::repo_error(e.to_string()))
         })
     };
     let mut loaded = None;
     if let Some(asked) = &asked_for {
-        let first = load();
-        unread.extend(asked.unreadable(&repo, first.as_ref()));
+        let first = load(true);
+        // A judgement reads more than says whether a change reads. Where that stops the load, the load without it answers
+        // for the changes, and the stop is told after what comes before it.
+        let plain = first.is_err().then(|| load(false));
+        unread.extend(asked.unreadable(&repo, plain.as_ref().unwrap_or(&first).as_ref()));
         loaded = Some(first);
     }
     if !unread.is_empty() {
@@ -713,7 +720,7 @@ pub fn run_check(
         },
         None => None,
     };
-    let mut gate_context = match loaded.unwrap_or_else(load) {
+    let mut gate_context = match loaded.unwrap_or_else(|| load(true)) {
         Ok(gc) => gc,
         Err(e) => return e.emit("canon gate check", json),
     };

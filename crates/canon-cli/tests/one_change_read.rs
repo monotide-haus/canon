@@ -818,6 +818,41 @@ fn a_check_of_a_pull_request_opens_the_linked_changes_record_once() {
     assert_eq!(reads_under(&own).files - before, held);
 }
 
+/// A file only a judgement reads that cannot be listed stops the check as it did before the one load: after a diff that
+/// does not read, and never as a change that does not.
+#[cfg(unix)]
+#[test]
+fn a_damaged_event_file_stops_the_check_of_a_pull_request_after_its_diff() {
+    let dir = repo();
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "changes",
+            "link",
+            SAVE,
+            "--url",
+            "https://github.com/acme/shop/pull/7",
+        ],
+    );
+    let events = r.join(".canon/ledger/kind=work_event");
+    std::fs::create_dir_all(&events).unwrap();
+    std::os::unix::fs::symlink("/nonexistent", events.join("bad.json")).unwrap();
+    let asked = |more: &[&str]| {
+        let out = hermetic::canon()
+            .args(["gate", "check", "--pull-request", "7", "--json"])
+            .args(more)
+            .current_dir(r)
+            .output()
+            .expect("spawn canon binary");
+        let body: Value = serde_json::from_slice(&out.stdout).unwrap();
+        (out.status.code(), body["error"]["code"].clone())
+    };
+    assert_eq!(asked(&[]), (Some(2), Value::from("REPO_INVALID")));
+    let diff = ["--diff", "no-such-rev..HEAD"];
+    assert_eq!(asked(&diff), (Some(2), Value::from("GATE_DIFF_INVALID")));
+}
+
 #[cfg(unix)]
 #[test]
 fn a_warm_read_of_one_change_builds_no_tree() {

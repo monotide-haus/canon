@@ -2,7 +2,8 @@
 //! migration touched, so it can be the largest record a repository holds, and a check asks only its operation id (#374).
 //!
 //! A sound file is told from its bytes: the record type reads them, which is the shape of the body; its members but the
-//! lists answer what the envelope and the name ask; and the bytes without the space between them are what the digest is over.
+//! lists answer what the envelope and the name ask; and the bytes without the space between them are what the digest is
+//! over, as long as the keys and escapes in them are the canonical ones.
 //! A file that this does not prove sound is read as every record is, so what is wrong with it is said in the same words.
 
 use std::collections::BTreeMap;
@@ -59,8 +60,12 @@ fn sound(mut bytes: Vec<u8>, relative: &Path) -> Option<PreservationEvent> {
     }
     let head = RawRecord(Value::Object(head));
     compact(&mut bytes);
+    // the digests are over the canonical form, and these bytes may be another writing of the same record
+    if !canonical(&bytes) {
+        return None;
+    }
     let found = head.0.get("digest")?.as_str()?;
-    // equal digests also say that the bytes are in canonical form, which the digest in the name is taken over
+    // the digest in the record is over these bytes without it, the one in the name over all of them
     if line_digest(&bytes, found).as_deref() != Some(found) {
         return None;
     }
@@ -84,4 +89,124 @@ fn compact(json: &mut Vec<u8>) {
             !matches!(byte, b' ' | b'\n' | b'\r' | b'\t')
         }
     });
+}
+
+/// Whether `json`, a compact document that reads, writes its keys and escapes as the canonical form does: the keys of
+/// every object ascend, and a string escapes only what has to be. A key with an escape, or with a character above U+DFFF,
+/// whose order in bytes is not its order in UTF-16, is not told here and counts against.
+fn canonical(json: &[u8]) -> bool {
+    // for each open object its last key, for each open array nothing
+    let mut open: Vec<Option<Option<&[u8]>>> = Vec::new();
+    let mut key_next = false;
+    let mut at = 0;
+    while let Some(&byte) = json.get(at) {
+        match byte {
+            b'{' => {
+                open.push(Some(None));
+                key_next = true;
+            }
+            b'[' => {
+                open.push(None);
+                key_next = false;
+            }
+            b'}' | b']' => {
+                open.pop();
+                key_next = false;
+            }
+            b',' => key_next = matches!(open.last(), Some(Some(_))),
+            b'"' => {
+                let start = at + 1;
+                let mut escaped = false;
+                at = start;
+                while json.get(at).is_some_and(|&byte| byte != b'"') {
+                    if json[at] == b'\\' {
+                        if !canonical_escape(&json[at + 1..]) {
+                            return false;
+                        }
+                        escaped = true;
+                        at += 1;
+                    }
+                    at += 1;
+                }
+                if key_next {
+                    let key = &json[start..at];
+                    if escaped || key.iter().any(|&byte| byte >= 0xEE) {
+                        return false;
+                    }
+                    if let Some(Some(last)) = open.last_mut() {
+                        if last.is_some_and(|last| last >= key) {
+                            return false;
+                        }
+                        *last = Some(key);
+                    }
+                    key_next = false;
+                }
+            }
+            _ => {}
+        }
+        at += 1;
+    }
+    true
+}
+
+/// Whether `rest`, what follows a backslash, is an escape the canonical form writes: the short ones, and `\u00..` in small
+/// letters for a control character that has no short one.
+fn canonical_escape(rest: &[u8]) -> bool {
+    match rest {
+        [b'"' | b'\\' | b'b' | b'f' | b'n' | b'r' | b't', ..] => true,
+        [b'u', b'0', b'0', b'0', low, ..] => matches!(low, b'0'..=b'7' | b'b' | b'e' | b'f'),
+        [b'u', b'0', b'0', b'1', low, ..] => matches!(low, b'0'..=b'9' | b'a'..=b'f'),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use canon_model::{Actor, Envelope, PreservationEventType, PreservationOutcome, RoleId};
+
+    use super::*;
+    use crate::tier::Tier as _;
+
+    /// A record written with a key out of order, its digest and its name taken over those bytes, is not vouched for.
+    #[test]
+    fn a_record_in_another_order_of_its_keys_is_left_to_the_full_reader() {
+        let dir = tempfile::tempdir().unwrap();
+        let actor = Actor::new("dev-1", RoleId::parse("implementer").unwrap());
+        let envelope = Envelope::current(KIND, "2026-01-01T00:00:00Z".parse().unwrap(), actor);
+        let tier = GitTier::new(dir.path());
+        tier.write(&PreservationEvent::new(
+            envelope,
+            PreservationEventType::Migration,
+            PreservationOutcome::Success,
+            "moved",
+            Vec::new(),
+            "op-1",
+        ))
+        .unwrap();
+        let candidates = tier.candidates(KIND).unwrap();
+        let candidate = candidates.first().expect("one record was written");
+        let written = std::fs::read_to_string(&candidate.absolute).unwrap();
+        assert!(sound(written.clone().into_bytes(), &candidate.relative).is_some());
+        let mut written = written.into_bytes();
+        compact(&mut written);
+        let written = String::from_utf8(written).unwrap();
+
+        let id = "\"operation_id\":\"op-1\"";
+        let rest = written[1..].replacen(&format!(",{id}"), "", 1);
+        assert_eq!(rest.len(), written.len() - id.len() - 2, "{written}");
+        let reordered = format!("{{{id},{rest}");
+        let found = serde_json::from_str::<Value>(&written).unwrap()["digest"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let bytes = reordered.replace(&found, &line_digest(reordered.as_bytes(), &found).unwrap());
+        let head = serde_json::from_str::<Value>(&bytes).unwrap();
+        let components = layout::components(KIND, &head).unwrap();
+        let name = layout::name(
+            &components,
+            &crate::partition::digest_of_bytes(bytes.as_bytes()),
+        );
+        let relative = name.relative_path(KIND.as_str(), "json");
+        assert!(sound(bytes.into_bytes(), &relative).is_none());
+    }
 }
