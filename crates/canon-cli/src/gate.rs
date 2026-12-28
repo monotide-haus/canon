@@ -715,7 +715,7 @@ pub fn run_check(
     };
 
     // The code as it stands (D7b): the staleness check compares each record's code tree with it, not commits.
-    let code_tree = crate::reverify::CodeTreeMemo::lazy();
+    let code_tree = crate::reverify::CodeTreeMemo::kept();
     gate_context.code_tree = code_tree.get(&repo).map(str::to_string);
 
     // A stale scenario index is graded as the refresh would leave it, in memory: a read command writes nothing.

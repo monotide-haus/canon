@@ -312,6 +312,11 @@ const PATHS_SHOWN: usize = 3;
 /// (0.38) come from the one reading of the work tree.
 #[derive(Debug)]
 pub struct CodeTreeMemo {
+    /// Whether the tree id alone is taken from the trees kept between calls, which the call then writes
+    /// ([`crate::git_rev::worktree_tree`]).
+    kept: bool,
+    /// That id, while nothing has asked for more.
+    tree: std::cell::OnceCell<Option<String>>,
     differ: std::cell::OnceCell<Option<crate::git_rev::TreeDiffer>>,
     changed: std::cell::RefCell<std::collections::HashMap<(String, String), Changed>>,
     files: std::cell::OnceCell<Option<Vec<String>>>,
@@ -322,6 +327,8 @@ impl CodeTreeMemo {
     /// A memo that computes the tree on first use.
     pub fn lazy() -> Self {
         Self {
+            kept: false,
+            tree: std::cell::OnceCell::new(),
             differ: std::cell::OnceCell::new(),
             changed: std::cell::RefCell::default(),
             files: std::cell::OnceCell::new(),
@@ -329,9 +336,23 @@ impl CodeTreeMemo {
         }
     }
 
-    /// The code tree now, computed on first use.
+    /// [`Self::lazy`] for `canon status`, the steps after a write and the gate check, whose tree id comes from the kept
+    /// ones.
+    pub fn kept() -> Self {
+        Self {
+            kept: true,
+            ..Self::lazy()
+        }
+    }
+
+    /// The code tree now, had on first use.
     pub fn get(&self, repo: &Path) -> Option<&str> {
-        self.differ(repo).map(crate::git_rev::TreeDiffer::tree)
+        if !self.kept || self.differ.get().is_some() {
+            return self.differ(repo).map(crate::git_rev::TreeDiffer::tree);
+        }
+        self.tree
+            .get_or_init(|| crate::git_rev::worktree_tree(repo).ok())
+            .as_deref()
     }
 
     fn differ(&self, repo: &Path) -> Option<&crate::git_rev::TreeDiffer> {

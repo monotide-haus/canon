@@ -653,16 +653,13 @@ fn git_calls(repo: &Path, args: &[&str]) -> (Vec<u8>, Vec<String>) {
     (out.stdout, calls)
 }
 
-/// A warm read asks git for where the repository stands, its settings, its status and `HEAD`'s commit, and builds no tree.
+/// Commits the records of `r` and ages every file: a code file written a moment ago is not vouched for yet.
 #[cfg(unix)]
-fn builds_no_tree_once_warm(args: &[&str]) {
-    let dir = repo();
-    let r = dir.path();
+fn commit_and_age(r: &Path) {
     for args in [&["add", "-A"][..], &["commit", "-q", "-m", "records"]] {
         let done = Command::new("git").args(args).current_dir(r).status();
         assert!(done.expect("spawn git").success(), "git {args:?}");
     }
-    // a code file written a moment ago is not vouched for yet
     let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
     for file in records::files_below(r) {
         if !file.starts_with(r.join(".git")) {
@@ -674,6 +671,14 @@ fn builds_no_tree_once_warm(args: &[&str]) {
                 .unwrap();
         }
     }
+}
+
+/// A warm read asks git for where the repository stands, its settings, its status and `HEAD`'s commit, and builds no tree.
+#[cfg(unix)]
+fn builds_no_tree_once_warm(args: &[&str]) {
+    let dir = repo();
+    let r = dir.path();
+    commit_and_age(r);
     let first = canon(r, args);
 
     let (printed, calls) = git_calls(r, args);
@@ -682,11 +687,11 @@ fn builds_no_tree_once_warm(args: &[&str]) {
     assert_eq!(calls, ["rev-parse", "config", "status", "rev-parse"]);
 }
 
-/// The check of a pull request builds the working tree's code once, for what it judges: finding which parts of the
-/// linked changes do not read asks nothing of the code.
+/// The check of a pull request takes the code tree the call before it kept, and finding which parts of the linked
+/// changes do not read asks nothing of the code.
 #[cfg(unix)]
 #[test]
-fn a_check_of_a_pull_request_builds_the_code_tree_once() {
+fn a_warm_check_of_a_pull_request_builds_no_tree() {
     let dir = repo();
     let r = dir.path();
     canon(
@@ -699,9 +704,14 @@ fn a_check_of_a_pull_request_builds_the_code_tree_once() {
             "https://github.com/acme/shop/pull/7",
         ],
     );
+    commit_and_age(r);
+    git_calls(r, &["gate", "check", "--pull-request", "7"]);
     let (_, calls) = git_calls(r, &["gate", "check", "--pull-request", "7"]);
-    let built = calls.iter().filter(|call| *call == "write-tree").count();
-    assert_eq!(built, 1, "{calls:?}");
+    let built = ["add", "read-tree", "write-tree"];
+    assert!(
+        !calls.iter().any(|call| built.contains(&call.as_str())),
+        "{calls:?}"
+    );
 }
 
 /// What this process has read of the files that lie in `.canon` itself: records lie in folders under it.

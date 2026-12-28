@@ -1079,7 +1079,7 @@ fn resolve_with(
         crate::set_aside::attach(&mut ctx);
     }
     crate::brief_findings::attach(&mut ctx);
-    let code_tree = crate::reverify::CodeTreeMemo::lazy();
+    let code_tree = crate::reverify::CodeTreeMemo::kept();
     let advisory_mode = whole
         .then(|| advisory_state(repo, &mut ctx, &code_tree))
         .flatten();

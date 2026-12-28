@@ -1,4 +1,5 @@
-//! The code trees a read of one change asks for, kept under `.canon/index/` (#374). Each is computed by
+//! The code trees a command asks for, kept under `.canon/index/` (#374): a write records them, and `status`, the gate check
+//! and a read of one change judge by them. Each is computed by
 //! [`crate::git_rev`]: nothing here says what a code tree is.
 //!
 //! # A commit's
@@ -265,7 +266,10 @@ impl Place {
         let mut hash = Sha256::new();
         let (mut attributes, mut ignored) = (None, None);
         for entry in listed.split(|&b| b == 0) {
-            if entry.starts_with(b"core.") || entry.starts_with(b"filter.") {
+            if [b"core.".as_slice(), b"filter.", b"attr."]
+                .iter()
+                .any(|section| entry.starts_with(section))
+            {
                 feed(&mut hash, entry);
             }
             let named = |key: &[u8]| {
@@ -415,6 +419,16 @@ impl Place {
             feed(&mut hash, path.as_bytes());
             settled &= state_of(&mut hash, &repo.join(path));
         }
+        // an attributes file git ignores reaches a file of a new directory too, and `status` does not name it
+        let new_dirs: BTreeSet<&str> = paths
+            .iter()
+            .filter(|path| base.at(path).is_none())
+            .flat_map(|path| path.match_indices('/').map(|(at, _)| &path[..at]))
+            .filter(|dir| base.dirs.binary_search_by(|held| held.as_str().cmp(dir)).is_err())
+            .collect();
+        for dir in new_dirs {
+            settled &= state_of(&mut hash, &repo.join(dir).join(".gitattributes"));
+        }
         if !staged.is_empty() {
             let mut dirs = BTreeSet::from([""]);
             for path in staged {
@@ -511,6 +525,15 @@ impl CodeTrees {
             && commit.bytes().all(|b| b.is_ascii_hexdigit());
         if let Some(tree) = named.then(|| self.held.commits.get(commit)).flatten() {
             return Some(tree.clone());
+        }
+        // `HEAD`'s own is what its code is kept with
+        let heads = |base: &&Base| {
+            self.place
+                .as_ref()
+                .is_some_and(|place| place.head == commit && place.head_tree == base.head)
+        };
+        if let Some(base) = self.held.base.as_ref().filter(heads) {
+            return Some(base.tree.clone());
         }
         if matches!(
             canon_gate::staleness::commit_is_here(&self.repo, commit),
