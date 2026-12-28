@@ -122,4 +122,4 @@ User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `optio
 - `canon.yaml`에 적는 흐름의 트리거가 이전 변경을 부르는 일. 사람이 승인하는 파일이 아니라 언제 바뀌었는지 남지 않는다. 지금과 같다.
 - 저장소가 규칙을 새로 짓는 일.
 
-Approved: journey 2026-12-28T06:40:58Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAXP11VHY10F1TZSCQD4TKT1)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAXP11VHY10F1TZSCQD4TKT1) (code tree 9f421fa493d6c60c1c4492913ed62a0ce3a293f0) (brief sha256:40fe726de7d803845ffedbebdbd2896eb42915e145bbcc6cfa376d63cfbe69ed)
+Approved: journey 2026-12-28T06:56:27Z (approval) — "clean plan review: round 4 approve, no open blocker (review 01MAXPSA4EN93DPCCDW2NRJBFK)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAXPSA4EN93DPCCDW2NRJBFK) (code tree 3214c40626f0ca8049868e16ba597ca3b2ce4852) (brief sha256:f4a09acdb0ce1781b604320cedb87c829117e2f6e3d7c804187e494eb09b2eb2)
