@@ -1,0 +1,40 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-071b",
+    "role": "reviewer",
+    "session_id": "canon-reviewer-071b-1",
+    "session_origin": "declared"
+  },
+  "at": "2026-12-28T17:34:57.407862909Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "e500acd0009b694851454284b6a146abd05a7997",
+  "digest": "sha256:88b4d5b984f41d638fe1ee4665a19ffc07de4c6630444c13186ab974b5076806",
+  "kind": "review",
+  "pin": "412c93877cdd7aff546b80dc8aff7dddf1f733b2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:finding_settle_01_a_preview_lists_the_findings_whose_source_is_gone"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "e83b64512ff275842d618e65b70e564d9a5f48e29b9ed11d5b6b0a334e94b58a",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "412c93877cdd7aff546b80dc8aff7dddf1f733b2"
+  },
+  "review_id": "01MAYVGEW0244HPSX9VY4F4X54",
+  "reviewer": "canon-reviewer-071b",
+  "reviewer_harness": "omp",
+  "reviewer_model": "claude-sonnet-5-6",
+  "reviewer_provider": "anthropic",
+  "scenario_id": "finding.settle.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::server_ops" tests="1" failures="0" errors="0"><testcase name="server_ops_15_a_path_no_definition_names_is_no_text_and_nothing_of_canons_becomes_one" classname="canon-cli::server_ops" /></testsuite></testsuites>

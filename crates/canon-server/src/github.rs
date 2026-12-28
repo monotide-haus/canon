@@ -109,6 +109,9 @@ struct Place {
 pub struct Head {
     pub number: u64,
     pub sha: String,
+    /// The commit GitHub names for the branch it goes into. The branch may have gone on since, and the pull request may
+    /// have begun before it.
+    pub base: String,
 }
 
 /// A check run of this app as GitHub holds it.
@@ -123,11 +126,13 @@ pub struct Posted {
 struct PullAnswer {
     number: u64,
     state: String,
-    head: HeadAnswer,
+    head: SideAnswer,
+    base: SideAnswer,
 }
 
+/// One side of a pull request.
 #[derive(Deserialize)]
-struct HeadAnswer {
+struct SideAnswer {
     sha: String,
 }
 
@@ -640,15 +645,16 @@ fn parse<T: DeserializeOwned>(body: &[u8], what: &str) -> Result<T, Trouble> {
 }
 
 fn head(pull: PullAnswer) -> Result<Head, Trouble> {
-    let sha = pull.head.sha;
-    if is_sha(&sha) {
+    let (sha, base) = (pull.head.sha, pull.base.sha);
+    if is_sha(&sha) && is_sha(&base) {
         Ok(Head {
             number: pull.number,
             sha,
+            base,
         })
     } else {
         Err(Trouble::Unreachable(
-            "a pull request's head is not a commit".to_string(),
+            "a pull request's head or base is not a commit".to_string(),
         ))
     }
 }

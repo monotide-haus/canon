@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-scenario-review-72b",
+    "role": "reviewer",
+    "session_id": "canon-scenario-review-72b-1",
+    "session_origin": "declared"
+  },
+  "at": "2026-12-28T22:33:11.860699154Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "code_tree": "0ccd9ee969078c9c03cf91233bb3687f4b367243",
+  "digest": "sha256:3c76b5719788964de19173d018dc75baf3998f03d1023f779db6c5aa283db1d8",
+  "kind": "review",
+  "pin": "ccb50638ef6d34b41966430f27c02e7e9eca323c",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server_ops_18_a_schema_outside_canon_is_a_file_of_the_code",
+          "junit:server_ops_18_a_server_saves_no_schema_that_is_a_file_of_the_code"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "c8d967577dd7b6e523719aefc9b7e4f741d81214851a3ba28001462d2ee57f5f",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-workflow-files; tests and code read by the reviewer, who ran no test; results from CI run 52393242229 on this commit (nextest shards and canon-only partitions passed)"
+  },
+  "review_id": "01MAZCJHXMCATHJMKBK2ZPT6E7",
+  "reviewer": "canon-scenario-review-72b",
+  "scenario_id": "server.ops.18",
+  "schema": 3,
+  "worktree_dirty": false
+}

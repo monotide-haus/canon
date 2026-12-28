@@ -49,7 +49,7 @@ pub struct BriefCheckReport<'a> {
 }
 
 impl Report for BriefCheckReport<'_> {
-    /// 2.0 (0.72): a finding and a waiver have a `level`, and no `severity`; a finding says whether it is `fixed`.
+    /// 2.0 (0.73): a finding and a waiver have a `level`, and no `severity`; a finding says whether it is `fixed`.
     const SCHEMA_VERSION: &'static str = "2.0";
 }
 

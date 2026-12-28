@@ -351,7 +351,7 @@ pub struct DashboardBriefsReport {
 }
 
 impl crate::json_out::Report for DashboardBriefsReport {
-    /// 2.0 (0.72): a finding has a `level` and says whether it is `fixed`, and has no `severity`.
+    /// 2.0 (0.73): a finding has a `level` and says whether it is `fixed`, and has no `severity`.
     const SCHEMA_VERSION: &'static str = "2.0";
 }
 

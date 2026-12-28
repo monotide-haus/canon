@@ -39,7 +39,7 @@ pub struct StatusReport {
     /// `audit-missing` is off and no latest audit is refuted.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub audits: Option<AuditSummary>,
-    /// What the lint rules of the policy say of the repository (0.72): `canon status` itself fills it, for a policy with a
+    /// What the lint rules of the policy say of the repository (0.73): `canon status` itself fills it, for a policy with a
     /// `lint` section; absent when no rule says anything.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lint: Option<LintStanding>,
@@ -99,7 +99,7 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
-    /// 1.4 (0.72): the optional `lint`, `policy.lint` and `audits.warned`; 1.3 (0.70): the optional `subjects[].staleEvidence`; 1.2 (0.62): the optional `danglingReferences.settled` and
+    /// 1.4 (0.73): the optional `lint`, `policy.lint` and `audits.warned`; 1.3 (0.70): the optional `subjects[].staleEvidence`; 1.2 (0.62): the optional `danglingReferences.settled` and
     /// `advisoryMode`; 1.1 (0.51): the optional `storage`.
     const SCHEMA_VERSION: &'static str = "1.4";
 }
@@ -156,7 +156,7 @@ pub struct AuditSummary {
     /// Sampled scenarios still owing an audit: none recorded, or the
     /// latest is `indeterminate`. Empty at `warn`, which only counts them ([`Self::warned`]).
     pub owed: Vec<AuditEntry>,
-    /// How many sampled scenarios owe an audit `audit-missing` only warns of (0.72); absent when none does.
+    /// How many sampled scenarios owe an audit `audit-missing` only warns of (0.73); absent when none does.
     #[serde(skip_serializing_if = "is_zero")]
     pub warned: usize,
     /// Every scenario whose latest audit is `refuted` (`false-success`),
@@ -180,7 +180,7 @@ pub struct AuditEntry {
 pub struct PolicyStatus {
     /// Whether `.canon/policy.yaml` exists.
     pub present: bool,
-    /// The rules the policy's `lint` section writes (0.72); absent without the section.
+    /// The rules the policy's `lint` section writes (0.73); absent without the section.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lint: Option<Vec<crate::lint_view::RuleLine>>,
     /// The policy's level (0.16 D3, [`crate::policy_level::detect`]):

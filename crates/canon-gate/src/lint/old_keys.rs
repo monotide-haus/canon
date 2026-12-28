@@ -32,7 +32,7 @@ pub(crate) fn left(policy: &Value) -> Option<LintProblem> {
         .collect();
     (!keys.is_empty()).then(|| LintProblem {
         entry: keys.join(", "),
-        detail: format!("the lint rules are set in `lint` since 0.72, and while an old key is left nothing of it or of `lint` is read; {MIGRATE}"),
+        detail: format!("the lint rules are set in `lint` since 0.73, and while an old key is left nothing of it or of `lint` is read; {MIGRATE}"),
     })
 }
 

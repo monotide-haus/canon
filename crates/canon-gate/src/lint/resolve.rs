@@ -293,7 +293,7 @@ pub(crate) struct Document {
 }
 
 impl Document {
-    /// The document `value`, whose `risk_routing` is `risk_routing`. It may be one approved before 0.72, so its old keys are
+    /// The document `value`, whose `risk_routing` is `risk_routing`. It may be one approved before 0.73, so its old keys are
     /// read where it has no section. `None` when one of them does not read.
     fn of(
         value: &Value,

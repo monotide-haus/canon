@@ -509,7 +509,7 @@ pub(crate) fn asks_for_evidence(ctx: &GateContext) -> bool {
 
 /// The scenario count behind `canon gate check`'s "no lint rule asks for evidence"
 /// advisory (0.14 D3): `Some(n)` when `policy.yaml` has NO
-/// rule about the corpus (0.72: nor `evidence-steps`) and the corpus holds `n > 0` scenarios
+/// rule about the corpus (0.73: nor `evidence-steps`) and the corpus holds `n > 0` scenarios
 /// (latest generation per `(project_id, scenario_id)`), else `None`. A
 /// policy that is wrong (already a violation) is never "off". Advisory only: it never adds a violation, so the exit
 /// code is unchanged.

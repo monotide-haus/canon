@@ -22,7 +22,7 @@ pub struct GateViolation {
     /// proven the ship.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// The lint rule the violation is of (0.72); absent for one no level reaches.
+    /// The lint rule the violation is of (0.73); absent for one no level reaches.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rule: Option<&'static str>,
     /// The level the rule is broken at: `error` in `violations`, below it in `warnings`.
@@ -88,7 +88,8 @@ pub struct GateAlcoaSummary {
 #[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateCheckReport {
-    /// Whether nothing fails the check; `true` too when no change is linked to the pull request.
+    /// Whether nothing fails the check; `true` too when no change is linked to the pull request and its range raises no
+    /// workflow trigger.
     pub clean: bool,
     /// Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks
     /// about could not be read (`reasons`).
@@ -99,14 +100,14 @@ pub struct GateCheckReport {
     pub asked: Option<GateAsked>,
     /// What fails the check.
     pub violations: Vec<GateViolation>,
-    /// What the lint rules below `error` say (0.72) and the process problems advisory mode lets pass (0.62), shaped like
+    /// What the lint rules below `error` say (0.73) and the process problems advisory mode lets pass (0.62), shaped like
     /// violations; absent when there is none and the mode is off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warnings: Option<Vec<GateViolation>>,
-    /// The lint rules that judged earlier records by what was approved when they were written (0.72); absent when none did.
+    /// The lint rules that judged earlier records by what was approved when they were written (0.73); absent when none did.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub passed_over: Vec<GatePassedOver>,
-    /// The lint rules below their default (0.72), whether or not anything breaks them; absent when none is.
+    /// The lint rules below their default (0.73), whether or not anything breaks them; absent when none is.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lowered: Vec<GateLowered>,
     /// Advisory mode, while it is on (0.62).
@@ -197,7 +198,7 @@ impl GateAsked {
 impl crate::reports::Report for GateCheckReport {
     /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
     /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes. 1.3
-    /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`. 1.4 (0.72): the optional `rule` and `level` of a
+    /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`. 1.4 (0.73): the optional `rule` and `level` of a
     /// violation, `passedOver` and `lowered`.
     const SCHEMA_VERSION: &'static str = "1.4";
 }

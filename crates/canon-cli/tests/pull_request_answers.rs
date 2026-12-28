@@ -22,7 +22,7 @@ use canon_gate::lint::RULES;
 use canon_gate::selftest::write_policy_always_in_force;
 use canon_gate::PolicyResolution;
 use canon_model::RecordKind;
-use chrono::Utc;
+use chrono::{Duration, Utc};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -568,6 +568,18 @@ const CASES: &[Case] = &[
         ranged: true,
         picked: true,
     },
+    Case {
+        name: "a trigger fires and every linked change is closed",
+        tangle: |r| {
+            workflows(
+            r,
+            "  triggers:\n    - id: any\n      paths: [\"**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n",
+        );
+            decide(r, "cart-save", "dropped", "no");
+        },
+        ranged: true,
+        picked: true,
+    },
     case("there is no scenario index", |r| {
         std::fs::remove_dir_all(r.join(".canon/ledger/kind=scenario")).unwrap();
     }),
@@ -879,4 +891,280 @@ fn records_of_every_kind_that_do_not_read_give_the_answer_of_every_record() {
         }
     }
     assert!(differ.is_empty(), "\n{differ}");
+}
+
+// ------------------------------------------------------------------------------------------------ no open change is linked
+
+const TRIGGERS: &str = "  triggers:
+    - {id: screens, paths: [\"apps/**\"], require_workflows: [\"delivery@1.0.0\"]}
+    - {id: code, paths: [\"**/*.ts\"], require_workflows: [\"delivery@1.0.0\"]}
+    - {id: guides, paths: [\"docs/**\"], require_workflows: [\"delivery@1.0.0\"]}
+";
+const LINK: &str = "canon changes link <change> --url <address>";
+
+/// A repository without a change, and with `triggers`: its folder and the commit a pull request begins at.
+fn unlinked(triggers: &str) -> (TempDir, String) {
+    let dir = TempDir::new().unwrap();
+    let r = dir.path();
+    two_sides::git(r, &["init", "-q", "-b", "main"]);
+    two_sides::git(r, &["config", "user.name", "t"]);
+    two_sides::git(r, &["config", "user.email", "t@example.com"]);
+    canon(r, &["init", "--no-harness", "--no-agents-md"]);
+    workflows(r, triggers);
+    let start = commit(r);
+    (dir, start)
+}
+
+/// Commits a file at `path`: the range from `start` to that commit.
+fn change_file(repo: &Path, start: &str, path: &str) -> String {
+    let file = repo.join(path);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, "words\n").unwrap();
+    format!("{start}..{}", commit(repo))
+}
+
+/// What the check says of the pull request 5, the same by the records picked and by every record.
+fn asked(repo: &Path, diff: Option<&str>) -> Value {
+    let pull_request = PullRequestRef {
+        repository: None,
+        number: 5,
+    };
+    let asked = CheckAsked {
+        pull_request: Some(&pull_request),
+        diff,
+        ..CheckAsked::default()
+    };
+    let [picked, every] =
+        [Reads::Picked, Reads::Every].map(|reads| said(&check(repo, &asked, reads, true)));
+    assert_eq!(picked, every);
+    picked
+}
+
+/// The message of each of `rows` about a trigger, by its subject.
+fn of_triggers(rows: &Value) -> Vec<(&str, &str)> {
+    let mut found: Vec<(&str, &str)> = rows
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| Some((row["subject"].as_str()?, row["message"].as_str()?)))
+        .filter(|(subject, _)| subject.starts_with("workflow trigger:"))
+        .collect();
+    found.sort_unstable();
+    found
+}
+
+/// A change of the subject `shop`.
+fn propose(repo: &Path, id: &str) {
+    let change = ["changes", "create", "--id", id];
+    canon(
+        repo,
+        &[&change[..], &["--subject", "shop", "--title", id]].concat(),
+    );
+}
+
+#[test]
+fn gate_unlinked_01_a_pull_request_without_a_linked_change_fails_for_each_raised_trigger() {
+    let (dir, start) = unlinked(TRIGGERS);
+    let range = change_file(dir.path(), &start, "apps/cart.ts");
+    let answer = asked(dir.path(), Some(&range));
+    assert_eq!(answer["exit"], 1, "{answer:#}");
+    assert_eq!(answer["report"]["verdict"], "fail", "{answer:#}");
+    assert_eq!(answer["report"]["clean"], false);
+    let violations = &answer["report"]["violations"];
+    assert_eq!(violations.as_array().unwrap().len(), 2, "{answer:#}");
+    let found = of_triggers(violations);
+    let subjects: Vec<&str> = found.iter().map(|(subject, _)| *subject).collect();
+    assert_eq!(
+        subjects,
+        ["workflow trigger:code", "workflow trigger:screens"]
+    );
+    for (_, message) in found {
+        assert!(
+            message.contains("apps/cart.ts") && message.contains(LINK),
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn gate_unlinked_02_a_range_that_raises_no_trigger_leaves_nothing_judged() {
+    let (dir, start) = unlinked(TRIGGERS);
+    let r = dir.path();
+    let quiet = change_file(r, &start, "notes.txt");
+    let raising = change_file(r, &start, "apps/cart.ts");
+    assert_eq!(asked(r, Some(&raising))["report"]["verdict"], "fail");
+    for diff in [Some(quiet.as_str()), None] {
+        let answer = asked(r, diff);
+        assert_eq!(answer["exit"], 0, "{answer:#}");
+        assert_eq!(answer["report"]["verdict"], "none", "{answer:#}");
+        assert_eq!(answer["report"]["clean"], true);
+    }
+}
+
+#[test]
+fn gate_unlinked_03_a_range_that_cannot_be_read_is_refused_where_there_are_triggers() {
+    let range = format!("{}..HEAD", "1".repeat(40));
+    let (dir, _) = unlinked(TRIGGERS);
+    let answer = asked(dir.path(), Some(&range));
+    assert_eq!(answer["exit"], 2, "{answer:#}");
+    assert!(answer["report"].is_null(), "{answer:#}");
+    let out = hermetic::canon()
+        .args(["gate", "check", "--pull-request", "7", "--json"])
+        .args(["--diff", &range])
+        .current_dir(dir.path())
+        .output()
+        .expect("spawn canon binary");
+    let body: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(body["error"]["code"], "GATE_DIFF_INVALID", "{body}");
+
+    let (without, _) = unlinked("");
+    let answer = asked(without.path(), Some(&range));
+    assert_eq!(answer["exit"], 0, "{answer:#}");
+    assert_eq!(answer["report"]["verdict"], "none", "{answer:#}");
+}
+
+/// gate.unlinked.12, then gate.unlinked.04: the range comes to edit an open change.
+#[test]
+fn gate_unlinked_12_04_a_closed_change_answers_no_trigger_and_an_open_one_in_the_range_is_asked() {
+    let (dir, _) = unlinked(TRIGGERS);
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "dev", "--title", "shop",
+        ],
+    );
+    propose(r, "old");
+    propose(r, "new");
+    let url = "https://github.com/acme/shop/pull/5";
+    canon(r, &["changes", "link", "old", "--url", url]);
+    decide(r, "old", "dropped", "no");
+    let start = commit(r);
+    let range = change_file(r, &start, "apps/cart.ts");
+    let answer = asked(r, Some(&range));
+    assert_eq!(answer["report"]["verdict"], "fail", "{answer:#}");
+    let found = of_triggers(&answer["report"]["violations"]);
+    assert_eq!(found.len(), 2, "{answer:#}");
+    assert!(
+        found.iter().all(|(_, message)| message.contains(LINK)),
+        "{answer:#}"
+    );
+
+    append(r, ".canon/changes/new/brief.md", "More words.\n");
+    let range = format!("{start}..{}", commit(r));
+    let answer = asked(r, Some(&range));
+    assert_eq!(
+        of_triggers(&answer["report"]["violations"]),
+        [],
+        "{answer:#}"
+    );
+    assert_eq!(answer["report"]["verdict"], "fail", "{answer:#}");
+    assert!(answer.to_string().contains("workflow new:"), "{answer:#}");
+}
+
+/// What is asked of a change as a whole, here a scale judgement, is asked of the open one in the range too, and nothing of a
+/// closed one there.
+#[test]
+fn gate_unlinked_04_the_open_change_is_asked_for_more_than_its_steps() {
+    let (dir, _) = unlinked(TRIGGERS);
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "dev", "--title", "shop",
+        ],
+    );
+    // `workflows.required` asks each brief for its step
+    let brief = two_sides::BRIEF.replacen(
+        "kind: feature\n",
+        "kind: feature\nworkflow: delivery@1.0.0\nstep: build\n",
+        1,
+    );
+    for change in ["old", "new", "gone"] {
+        propose(r, change);
+        std::fs::write(r.join(format!(".canon/changes/{change}/brief.md")), &brief).unwrap();
+    }
+    let url = "https://github.com/acme/shop/pull/5";
+    canon(r, &["changes", "link", "old", "--url", url]);
+    for (step, role) in [("build", "implementer"), ("accept", "owner")] {
+        let done = ["workflows", "done", "new", "--workflow", "delivery@1.0.0"];
+        let by = ["--workflow-role", role, "--actor", role, "--session", role];
+        canon(r, &[&done[..], &["--step", step], &by].concat());
+    }
+    std::fs::write(
+        r.join("scale.yaml"),
+        "schema: scale/1
+version: 1.0.0
+levels:
+  - id: full
+    title: Full
+    criteria:
+      - {id: touches-users, text: Does the change touch what users see?, yes: true}
+    steps: all
+",
+    )
+    .unwrap();
+    let root = "  root: workflows\n";
+    edit(
+        r,
+        "canon.yaml",
+        root,
+        &format!("{root}  required: true\n  scale: scale.yaml\n"),
+    );
+    canon(r, &["workflows", "lock"]);
+    // the check of a pull request reads the brief of a linked change, closed or not, and that asks for its judgement
+    canon(
+        r,
+        &[
+            "workflows",
+            "judge",
+            "old",
+            "--level",
+            "full",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    for closed in ["old", "gone"] {
+        decide(r, closed, "dropped", "no");
+    }
+    let start = commit(r);
+    change_file(r, &start, "apps/cart.ts");
+    // a done step that waives a trigger is held against a change that is judged
+    step(r, "gone", 1, |body| {
+        body["waived_trigger"] = "screens".into();
+    });
+    append(r, ".canon/changes/new/brief.md", "More words.\n");
+    let answer = asked(r, Some(&format!("{start}..{}", commit(r))));
+    assert_eq!(answer["report"]["verdict"], "fail", "{answer:#}");
+    let held: Vec<&Value> = answer["report"]["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|violation| &violation["subject"])
+        .collect();
+    assert_eq!(held, ["workflow new"], "{answer:#}");
+}
+
+#[test]
+fn gate_unlinked_05_advisory_mode_warns_of_the_raised_triggers() {
+    let (dir, start) = unlinked(TRIGGERS);
+    let r = dir.path();
+    let until = (Utc::now() + Duration::days(10)).format("%Y-%m-%d");
+    unapproved(
+        r,
+        &format!("advisory: {{ until: {until}, reason: record only }}\n"),
+    );
+    canon(r, &["policy", "approve", "--approver", "Ana"]);
+    let range = change_file(r, &start, "apps/cart.ts");
+    let answer = asked(r, Some(&range));
+    assert_eq!(answer["exit"], 0, "{answer:#}");
+    assert_eq!(answer["report"]["verdict"], "none", "{answer:#}");
+    assert_eq!(answer["report"]["violations"], json!([]));
+    assert_eq!(
+        of_triggers(&answer["report"]["warnings"]).len(),
+        2,
+        "{answer:#}"
+    );
+    assert_eq!(answer["report"]["advisoryMode"]["warned"], 2);
 }

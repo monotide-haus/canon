@@ -1,4 +1,4 @@
-canon 0.71.0
+canon 0.73.0
 policy: .canon/policy.yaml
   review-missing: error (distinct_actor: true, scope: ["verifying","shipped"]), default off, from the beginning
   open-blocker: error (scope: ["verifying","shipped"]), default off, from the beginning

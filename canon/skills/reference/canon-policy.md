@@ -23,7 +23,7 @@ uncovered-cell lnt — `lnt` is not a known top-level policy.yaml key (known key
 The known keys still resolve normally, and `canon context` lists the
 diagnostic and reports `clean: false`.
 
-`reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` set the lint rules before 0.72.
+`reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` set the lint rules before 0.73.
 canon no longer reads them. A policy that still has one is one violation of `canon gate check` that names the keys, whatever
 `lint` says beside them, and no write that a rule judges passes. `canon migrate` moves them into `lint` (below).
 
@@ -72,7 +72,7 @@ as well. canon cannot tell such a change from another, so an implementation with
   the date is past, or `until` is more than 30 days after the approval. `canon gate check` says which. A malformed section
   fails the gate check, and `canon policy approve` refuses it (`CONFIG_INVALID`).
 
-### `lint:` (0.72)
+### `lint:` (0.73)
 
 Some records are true and still fall short: no review yet, no failure case, an old test run. A lint rule judges each of these, and
 the policy gives every rule a level. A record that is false or does not read, and a writer without the right, always block: no level
@@ -140,7 +140,7 @@ few that say a brief is false or its writer had no right take no level.
 policy says now. So a rule you turn on or tighten leaves the earlier records alone, and one you lower is lower for all of them. A
 policy nobody approved judges what is written now and no earlier record.
 
-#### Moving a policy from before 0.72
+#### Moving a policy from before 0.73
 
 Upgrade canon on every machine, in CI and on the server first: an older canon fails on the unknown key `lint`. Then:
 

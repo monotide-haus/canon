@@ -3211,13 +3211,13 @@ fn event_times(repo: &Path) -> Vec<chrono::DateTime<Utc>> {
 fn format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_run() {
     let dir = seed_indexed_057_repo();
     let r = dir.path();
-    // Old keys of the policy are a stage of their own, which waits for a person (0.72).
+    // Old keys of the policy are a stage of their own, which waits for a person (0.73).
     policy::put(
         r,
         "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n",
     );
     git(r, &["add", "-A"]);
-    git(r, &["commit", "-q", "-m", "a policy of 0.72"]);
+    git(r, &["commit", "-q", "-m", "a policy of 0.73"]);
     let digest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
     let before = Utc::now();
     ok(

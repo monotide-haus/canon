@@ -150,7 +150,7 @@ fn create_change(repo: &Path, change: &str) {
     attribute(repo, change);
 }
 
-/// A git repository set up by `canon init`, whose policy caps review rounds at 3 in the key of before 0.72, with the subject `demo` and the change
+/// A git repository set up by `canon init`, whose policy caps review rounds at 3 in the key of before 0.73, with the subject `demo` and the change
 /// `add-login`.
 fn repo() -> TempDir {
     let dir = TempDir::new().unwrap();
@@ -1115,7 +1115,7 @@ fn review_round_cap_08_unescalated_over_cap_rounds_fail_and_block_shipping_until
 
 // ── F5 ──
 
-/// review.round-cap.09: `canon init` caps review rounds at 3 in a new repository's policy (`review-rounds` since 0.72), which
+/// review.round-cap.09: `canon init` caps review rounds at 3 in a new repository's policy (`review-rounds` since 0.73), which
 /// the gate reads as well-formed.
 #[test]
 fn review_round_cap_09_canon_init_caps_review_rounds_at_3_in_a_new_policy() {

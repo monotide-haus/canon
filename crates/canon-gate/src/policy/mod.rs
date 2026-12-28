@@ -129,7 +129,7 @@ pub struct PolicyResolution {
     /// diagnostic; the owning gate fails closed for a present malformed
     /// section. These rules are intentionally separate from risk routing.
     pub risk_tiers: BTreeMap<String, RiskTierRule>,
-    /// `lint:` (0.72): the level and the options of every lint rule, now and as each approval left them. A policy that
+    /// `lint:` (0.73): the level and the options of every lint rule, now and as each approval left them. A policy that
     /// still has a key the section replaced ([`crate::lint::OLD_KEYS`]) says nothing here until it is moved.
     pub lint: LintPolicy,
     /// Every load/compile problem `resolve()` encountered — see

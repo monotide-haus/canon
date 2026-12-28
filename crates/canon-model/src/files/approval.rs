@@ -47,7 +47,7 @@ pub struct PolicyApproval {
     /// Unified operation journal ULID linking this approval to its `policy assignment` `preservation_event` (0.58b F6).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation_id: Option<String>,
-    /// What the approved policies asked over time (0.72), the earliest step first: a record is judged by what was approved
+    /// What the approved policies asked over time (0.73), the earliest step first: a record is judged by what was approved
     /// when it was written. Absent while no approval had a `lint` section or a changed `risk_routing` to keep; a `null`
     /// breaks the schema, so a history somebody blanked never reads as one that was not there.
     #[serde(default, skip_serializing_if = "Option::is_none")]

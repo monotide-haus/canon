@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::scenario_ids" tests="1" failures="0" errors="0"><testcase name="authoring_scaffold_19_every_kind_of_record_takes_a_number_archived_ones_too_in_its_spec_root" classname="canon-cli::scenario_ids" /></testsuite></testsuites>

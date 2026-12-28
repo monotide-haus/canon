@@ -75,7 +75,7 @@ pub fn policy_digest(bytes: &[u8]) -> String {
 /// `Err(CONFIG_INVALID)`, reason `POLICY`, when a `delegation:` entry for `finding-settle` or `workflow-retire` asks for
 /// keys or a condition its act does not take (0.62, [`crate::delegation::refused_in`]), when `advisory:` is malformed or
 /// asks for a date the mode could not last to ([`crate::advisory::unapprovable`]), and when an entry of `lint:` is wrong
-/// or a key it replaced is left (0.72). `lint:` is asked before the schema, which knows neither the rules nor their options.
+/// or a key it replaced is left (0.73). `lint:` is asked before the schema, which knows neither the rules nor their options.
 pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliError> {
     let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
         return Ok(());

@@ -1,5 +1,5 @@
 //! `policy-keys`: an unknown top-level `policy.yaml` key fails the gate, and so do a malformed `advisory:` section (0.62) and each
-//! wrong entry of `lint:` and the keys it replaced (0.72).
+//! wrong entry of `lint:` and the keys it replaced (0.73).
 //!
 //! `PolicyResolution::resolve` records each key outside
 //! [`KNOWN_TOP_LEVEL_KEYS`] as a [`PolicyDiagnostic::UnknownKey`] and

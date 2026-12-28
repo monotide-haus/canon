@@ -876,6 +876,10 @@ impl Commits for Unfinished {
         Ok(Found::Found)
     }
 
+    fn refresh(&self, _repository: &Repository) -> Result<(), StoreError> {
+        Ok(())
+    }
+
     fn tip(&self, _repository: &Repository) -> Result<Option<String>, StoreError> {
         Ok(Some(self.commit.clone()))
     }

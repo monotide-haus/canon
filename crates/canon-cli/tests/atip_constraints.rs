@@ -1344,7 +1344,7 @@ fn atip_constraints_18_a_declared_domain_or_rule_answers_before_any_state_is_rea
 fn atip_constraints_20_a_requires_clap_skips_because_of_a_conflict_is_enforced() {
     let digest =
         "--commit --plan-digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-    // `--approver` stands alone since 0.72: a person approves the move of the policy with it, and `--note` is what they said.
+    // `--approver` stands alone since 0.73: a person approves the move of the policy with it, and `--note` is what they said.
     for (given, missing) in [("--actor a", "/relayedVia"), ("--note c", "/approver")] {
         assert_refused(
             &empty(&format!("canon migrate {digest} {given}"), None),

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::scenario_ids" tests="1" failures="0" errors="0"><testcase name="scenario_retire_05_one_refused_element_leaves_every_element_unwritten" classname="canon-cli::scenario_ids" /></testsuite></testsuites>

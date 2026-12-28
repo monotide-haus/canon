@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::github" tests="1" failures="0" errors="0"><testcase name="gate_unlinked_06_10_the_check_fails_until_a_linked_change_did_the_triggered_workflow" classname="canon-server::github" /></testsuite></testsuites>

@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_gate::lint::{Level, RuleId};
+use canon_model::files::canon_yaml::WorkflowTrigger;
 use canon_model::{ChangeId, RecordKind, SubjectStatus, WorkflowEvent};
 use canon_store::snapshot::Snapshot;
 
@@ -14,6 +15,7 @@ use super::record::Context;
 use super::status::change_tags;
 use super::tags::{brief_touched_paths, brief_workflow_tag};
 use super::waivers::{valid_waivers, waived_trigger};
+use crate::cli_error::CliError;
 
 /// One field of the record file at `path`, when the file is there and parses.
 fn record_field(repo: &Path, path: &str, field: &str) -> Option<String> {
@@ -48,14 +50,75 @@ fn change_at(repo: &Path, path: &str) -> Option<ChangeId> {
     }
 }
 
-/// The changes the triggers of a diff can be asked of when no change is named.
+/// The changes the triggers `diff` raises can be asked of when no change is named: none where it raises none.
 pub(crate) fn changes_of_diff(repo: &Path, diff: &crate::gate_diff::Diff) -> Vec<ChangeId> {
+    // settings that do not read are told by the checks
+    let raises = super::define::config(repo).map_or(true, |config| {
+        !super::define::matching_triggers(&config.triggers, &diff.paths).is_empty()
+    });
+    if !raises {
+        return Vec::new();
+    }
     let found: BTreeSet<ChangeId> = diff
         .paths
         .iter()
         .filter_map(|path| change_at(repo, path))
         .collect();
     found.into_iter().collect()
+}
+
+/// What a violation says first of a trigger the `hits` of a range raise: its id, a few of the files, what it requires.
+fn raised(trigger: &WorkflowTrigger, hits: &[String]) -> String {
+    let sample: Vec<&str> = hits.iter().take(3).map(String::as_str).collect();
+    let required: Vec<&str> = trigger
+        .require_workflows
+        .iter()
+        .map(|w| w.0.as_str())
+        .collect();
+    format!(
+        "diff matched workflow trigger `{}` (files: {}) requiring [{}]",
+        trigger.id,
+        sample.join(", "),
+        required.join(", ")
+    )
+}
+
+/// The violation of a trigger that no change answers.
+fn trigger_violation(trigger: &WorkflowTrigger, message: String) -> canon_gate::Violation {
+    canon_gate::Violation::new(
+        canon_gate::FailureClass::UncoveredCell,
+        format!("workflow trigger:{}", trigger.id),
+        message,
+    )
+    .process()
+}
+
+/// Says of what a trigger `matched` that the pull request has no open change to ask, and how to link one.
+fn no_open_change(matched: &str) -> String {
+    format!("{matched}, and no open change is linked to the pull request — link the one that answers it: `canon changes link <change> --url <address>`, with the address of the pull request")
+}
+
+/// What `range` holds against a pull request no change is linked to: one violation for each trigger it raises. `range` is
+/// not read where the repository has no trigger.
+///
+/// # Errors
+/// What the settings or the range refuse with.
+pub(crate) fn unlinked_violations(
+    repo: &Path,
+    range: &str,
+) -> Result<Vec<canon_gate::Violation>, CliError> {
+    let triggers = super::define::config(repo)?.triggers;
+    if triggers.is_empty() {
+        return Ok(Vec::new());
+    }
+    let diff = crate::gate_diff::read(repo, range)?;
+    Ok(super::define::matching_triggers(&triggers, &diff.paths)
+        .into_iter()
+        .map(|(trigger, hits)| {
+            let matched = raised(trigger, &hits);
+            trigger_violation(trigger, no_open_change(&matched))
+        })
+        .collect())
 }
 
 /// The changes of a diff: those whose brief or workflow records it holds, closed ones left out, and apart from them the
@@ -205,7 +268,8 @@ fn started(repo: &Path, ctx: &Context<'_>, candidate: &Candidate) -> bool {
 }
 
 /// Judge the triggers `diff` fires (0.62.3): each is asked once of the pull request. `named` is the one change `--change`
-/// judges alone (empty when it cannot be judged).
+/// judges alone (empty when it cannot be judged). `of_pull_request`: `--pull-request` named one, so a change is found by its
+/// link too.
 ///
 /// A trigger is met when one change answers it, with a waiver or every required step, by a record the pull request adds;
 /// or when some change answers it and none that still owes it lacks an answer.
@@ -215,6 +279,7 @@ pub(crate) fn diff_demands(
     ctx: &Context<'_>,
     diff: &crate::gate_diff::Diff,
     named: Option<Vec<ChangeId>>,
+    of_pull_request: bool,
 ) -> DiffDemands {
     let mut demands = DiffDemands::default();
     let fired = super::define::matching_triggers(&ctx.defs.config.triggers, &diff.paths);
@@ -324,11 +389,13 @@ pub(crate) fn diff_demands(
         for candidate in &candidates {
             for (id, event) in valid_waivers(&ctx.defs, &candidate.events) {
                 if id == trigger.id && event.waived_once.is_some() && !is_recorded(event) {
-                    lapsed.push_str(&format!(
-                        "; the waiver of `{id}` on `{}` (event {}) covered only the pull request that added it: record a new one",
-                        candidate.change.as_str(),
-                        event.event_id
-                    ));
+                    let change = candidate.change.as_str();
+                    let event = &event.event_id;
+                    lapsed.push_str(&if crate::served::served() {
+                        format!("; the waiver of `{id}` on `{change}` (event {event}) is for one pull request, and a server cannot tell which one added it: record one without `--one-pr`")
+                    } else {
+                        format!("; the waiver of `{id}` on `{change}` (event {event}) covered only the pull request that added it: record a new one")
+                    });
                 }
             }
         }
@@ -354,14 +421,11 @@ pub(crate) fn diff_demands(
             continue;
         }
         if owing.is_empty() {
-            let sample: Vec<&str> = hits.iter().take(3).map(String::as_str).collect();
-            let matched = format!(
-                "diff matched workflow trigger `{}` (files: {}) requiring [{}]",
-                trigger.id,
-                sample.join(", "),
-                required.join(", ")
-            );
-            let message = if candidates.is_empty() && left_out.is_empty() {
+            let matched = raised(trigger, hits);
+            let unlinked = candidates.is_empty() && left_out.is_empty() && of_pull_request;
+            let message = if unlinked {
+                no_open_change(&matched)
+            } else if candidates.is_empty() && left_out.is_empty() {
                 format!("{matched}, but no change was named or found in the diff — pass `--change <slug>` or include the change's workflow events")
             } else {
                 let finished: Vec<String> = candidates
@@ -376,14 +440,13 @@ pub(crate) fn diff_demands(
                 };
                 format!("{matched}, and no change of this pull request answers it{finished}{lapsed}{not_counted}")
             };
-            demands.violations.push(
-                canon_gate::Violation::new(
-                    canon_gate::FailureClass::UncoveredCell,
-                    format!("workflow trigger:{}", trigger.id),
-                    message,
-                )
-                .lint(RuleId::WORKFLOW_TRIGGER, Level::Error),
-            );
+            let violation = trigger_violation(trigger, message);
+            // With no open change linked there is nothing a rule of the process is about: no level reaches it (#480).
+            demands.violations.push(if unlinked {
+                violation
+            } else {
+                violation.lint(RuleId::WORKFLOW_TRIGGER, Level::Error)
+            });
             continue;
         }
         // `--change` names one change: its report says what it always said.

@@ -235,7 +235,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     );
     listed.extend(briefs.effects());
     listed.extend(retired.effects());
-    // 0.72: the policy after every step that needs no person, so that its approval holds none of them up. The rebuild of the
+    // 0.73: the policy after every step that needs no person, so that its approval holds none of them up. The rebuild of the
     // index is none: a corpus that is not clean plans it every time.
     if listed.iter().all(|effect| effect.action == "rebuild") {
         if let Some(code) =
@@ -612,7 +612,7 @@ pub(crate) enum SecondRun {
     /// steps move and rename the files a scan would read. Files laid out as before 0.63.1 are never left here: with records of
     /// 0.58 they are moved first.
     Ledger,
-    /// The policy has keys that move into `lint` (0.72).
+    /// The policy has keys that move into `lint` (0.73).
     Policy,
 }
 

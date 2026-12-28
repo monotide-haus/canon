@@ -588,7 +588,7 @@ fn init_starter_policy_makes_the_gate_report_an_unevidenced_scenario() {
 
 // ── starter policy levels (0.16 D3) ──
 
-/// A rule judges what is written after a person approved it (0.72).
+/// A rule judges what is written after a person approved it (0.73).
 fn approve_policy(dir: &Path) {
     let out = run_canon(&["policy", "approve", "--approver", "owner"], dir);
     assert!(out.status.success(), "{}", stderr(&out));

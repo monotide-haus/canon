@@ -88,7 +88,7 @@
       }
     },
     "lint": {
-      "description": "The level and the options of each lint rule (0.72); parsed into [`LintSection`]. Kept as YAML, `null` included, so\n`lint: null` is a malformed section and never reads as absent.",
+      "description": "The level and the options of each lint rule (0.73); parsed into [`LintSection`]. Kept as YAML, `null` included, so\n`lint: null` is a malformed section and never reads as absent.",
       "anyOf": [
         {
           "$ref": "#/$defs/LintSection"

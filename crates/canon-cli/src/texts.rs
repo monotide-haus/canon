@@ -1,8 +1,9 @@
-//! The repository's texts, read and saved whole: briefs, feature files, workflow definitions and settings files. A save names
-//! the sha256 of the text that was read, so the second of two saves from one text is refused and nothing of it is written; a
-//! text that does not pass canon's check of its kind is taken back. A brief with blockers is a draft: it is saved and the
-//! answer says so; only a brief that cannot be judged is taken back.
+//! The repository's texts, read and saved whole: briefs, feature files, workflow definitions, the evidence schemas they name and
+//! settings files. A save names the sha256 of the text that was read, so the second of two saves from one text is refused and
+//! nothing of it is written; a text that does not pass canon's check of its kind is taken back. A brief with blockers is a draft,
+//! and a definition whose schema is not there yet waits for it: each is saved and the answer says so.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,9 +25,13 @@ use crate::next::After;
 use crate::paging::{Page, PageMeta};
 use crate::role::Role;
 use crate::status::{NextStep, StepActor};
+use crate::workflow::define::{Definitions, Problem};
 
 const CANON_YAML: &str = "canon.yaml";
 const POLICY_YAML: &str = ".canon/policy.yaml";
+
+/// The one folder below `.canon/` where a schema that a definition names is a text.
+const SCHEMAS_DIR: &str = ".canon/schemas/";
 
 /// Which kind of text a path holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -35,6 +40,8 @@ pub enum TextKind {
     Brief,
     Feature,
     Workflow,
+    /// A JSON Schema that a workflow definition names for an evidence.
+    Schema,
     Settings,
 }
 
@@ -167,16 +174,68 @@ pub(crate) fn contained(repo: &Path, path: &str) -> bool {
     })
 }
 
-/// Where the repository keeps the texts whose place `canon.yaml` says, as paths from its root.
-struct Layout {
+/// Whether a path that a definition names as a schema is a text: one in [`SCHEMAS_DIR`]. Everything else below `.canon/` is
+/// canon's own (records, approvals, the lock), and a schema may hold any key, so a save there could write one of them.
+fn takes_schema(repo: &Path, path: &str) -> bool {
+    path.starts_with(SCHEMAS_DIR) && contained(repo, path)
+}
+
+/// A schema that a definition names, that is not there yet and that a save can bring.
+struct Awaited<'a> {
+    /// The version file that names it, and where.
+    file: &'a str,
+    pointer: &'a str,
+    schema: &'a str,
+    /// What canon's check says of the name while the file is not there.
+    said: &'a str,
+}
+
+impl Awaited<'_> {
+    fn is(&self, problem: &Problem) -> bool {
+        problem.file == self.file && problem.pointer == self.pointer && problem.message == self.said
+    }
+}
+
+fn awaited<'a>(repo: &Path, definitions: &'a Definitions) -> Vec<Awaited<'a>> {
+    let absent = |path: &str| {
+        repo.join(path)
+            .symlink_metadata()
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+    };
+    definitions
+        .versions
+        .values()
+        .flat_map(|version| version.schemas.iter().map(move |named| (version, named)))
+        .filter_map(|(version, named)| {
+            let read = definitions.schemas.get(&named.path)?;
+            let said = read.compiled.as_ref().err()?;
+            (read.digest.is_none()
+                && takes_schema(repo, &named.path)
+                && id_of(&named.path).is_ok()
+                && absent(&named.path))
+            .then_some(Awaited {
+                file: &version.file,
+                pointer: &named.pointer,
+                schema: &named.path,
+                said,
+            })
+        })
+        .collect()
+}
+
+/// Where the repository keeps the texts whose place `canon.yaml` and the workflow definitions say, as paths from its root.
+struct Layout<'a> {
+    repo: &'a Path,
     specs: Vec<String>,
     workflows: Option<String>,
     scale: Option<String>,
+    /// The evidence schemas the definitions name, read when first asked for.
+    schemas: OnceCell<BTreeSet<String>>,
 }
 
-impl Layout {
+impl<'a> Layout<'a> {
     /// A `canon.yaml` that does not read leaves only the fixed places, so that it can still be read and repaired here.
-    fn read(repo: &Path) -> Layout {
+    fn read(repo: &'a Path) -> Self {
         let specs = crate::inventory::load_spec_roots(&repo.join(CANON_YAML))
             .unwrap_or_default()
             .into_iter()
@@ -184,10 +243,28 @@ impl Layout {
             .collect();
         let config = crate::workflow::define::config(repo).unwrap_or_default();
         Layout {
+            repo,
             specs,
             workflows: config.root,
             scale: config.scale,
+            schemas: OnceCell::new(),
         }
+    }
+
+    fn schemas(&self) -> &BTreeSet<String> {
+        self.schemas.get_or_init(|| {
+            if self.workflows.is_none() {
+                return BTreeSet::new();
+            }
+            Definitions::load(self.repo).map_or_default(|definitions| {
+                definitions
+                    .versions
+                    .into_values()
+                    .flat_map(|version| version.schemas)
+                    .map(|named| named.path)
+                    .collect()
+            })
+        })
     }
 
     fn kind(&self, path: &str) -> Option<TextKind> {
@@ -219,11 +296,22 @@ impl Layout {
         if definition && self.workflows.as_deref().is_some_and(under) {
             return Some(TextKind::Workflow);
         }
-        None
+        (self.schemas().contains(path) && takes_schema(self.repo, path)).then_some(TextKind::Schema)
+    }
+
+    /// Whether `path` is a schema a definition names outside `.canon/`: a file of the code, which is committed with the code
+    /// and never saved here. A definition is a `.yaml` file, so that one stays repairable whoever names it.
+    fn is_schema_of_the_code(&self, path: &str) -> bool {
+        !Path::new(path).starts_with(paths::CANON_DIR)
+            && !path.ends_with(".yaml")
+            && contained(self.repo, path)
+            && matches!(self.kind(path), None | Some(TextKind::Workflow))
+            && self.schemas().contains(path)
     }
 
     /// Every text there is, by its path.
-    fn texts(&self, repo: &Path) -> BTreeMap<String, TextKind> {
+    fn texts(&self) -> BTreeMap<String, TextKind> {
+        let repo = self.repo;
         let mut found = BTreeSet::new();
         found.extend([CANON_YAML, POLICY_YAML, paths::PROJECT_FILE].map(str::to_string));
         found.extend(self.scale.clone());
@@ -246,9 +334,10 @@ impl Layout {
                 canon_fmt::util::walk_files(repo, root).filter_map(|path| relative(repo, &path)),
             );
         }
+        found.extend(self.schemas().iter().cloned());
         found
             .into_iter()
-            .filter(|path| repo.join(path).is_file())
+            .filter(|path| repo.join(path).is_file() && !self.is_schema_of_the_code(path))
             .filter_map(|path| self.kind(&path).map(|kind| (path, kind)))
             .collect()
     }
@@ -290,7 +379,7 @@ fn named(repo: &Path, layout: &Layout, id: &str) -> Result<Named, CliError> {
     let Some(kind) = kind else {
         return Err(crate::cli_error::refused(
             "TEXT_NOT_FOUND",
-            format!("`{path}` is no brief, feature file, workflow definition or settings file of this repository"),
+            format!("`{path}` is no brief, feature file, workflow definition, evidence schema or settings file of this repository"),
         )
         .field("/id")
         .hint(atip::Hint::text("run `canon texts list` for the ids")));
@@ -336,7 +425,7 @@ fn get(repo: &Path, layout: &Layout, id: &str) -> Result<TextReport, CliError> {
 
 fn list(repo: &Path) -> Vec<TextEntry> {
     Layout::read(repo)
-        .texts(repo)
+        .texts()
         .into_iter()
         .map(|(path, kind)| {
             let bytes = std::fs::read(repo.join(&path));
@@ -432,16 +521,17 @@ pub(crate) fn expects(expected: &str, current: Option<&str>) -> bool {
     }
 }
 
-/// The problems canon's check of `kind` finds in the repository as it is, so that a save is judged by what it adds; and,
-/// for a brief, the rule of each blocker `canon briefs check` would fail on, which takes nothing back.
+/// The problems canon's check of `kind` finds in the repository as it is, so that a save is judged by what it adds; and what
+/// the save of `path` leaves to do, which takes nothing back: for a brief, the rule of each blocker `canon briefs check` would
+/// fail on; for a definition, each schema it names that is not there yet.
 fn problems(
     repo: &Path,
-    layout: &Layout,
+    layout: &Layout<'_>,
     path: &str,
     kind: TextKind,
 ) -> (BTreeSet<String>, Vec<String>) {
     let mut found = BTreeSet::new();
-    let mut blockers = Vec::new();
+    let mut unfinished = Vec::new();
     match kind {
         TextKind::Feature => {
             for root in &layout.specs {
@@ -514,16 +604,30 @@ fn problems(
                 .into_iter()
                 .map(|diagnostic| format!("{}: {}", diagnostic.code, diagnostic.message)),
         ),
-        TextKind::Workflow | TextKind::Settings => {
-            match crate::workflow::define::Definitions::load(repo) {
+        TextKind::Workflow | TextKind::Settings | TextKind::Schema => {
+            match Definitions::load(repo) {
                 Ok(definitions) => {
+                    // A definition is saved before the schemas it names: that one is not there yet does not take it back.
+                    let awaited = if kind == TextKind::Workflow {
+                        awaited(repo, &definitions)
+                    } else {
+                        Vec::new()
+                    };
                     let report = crate::workflow::commands::check_report(&definitions);
                     found.extend(
                         report
                             .problems
                             .iter()
-                            .map(crate::workflow::define::Problem::line),
+                            .filter(|problem| !awaited.iter().any(|named| named.is(problem)))
+                            .map(Problem::line),
                     );
+                    unfinished.extend(
+                        awaited
+                            .iter()
+                            .filter(|named| named.file == path)
+                            .map(|named| named.schema.to_string()),
+                    );
+                    // With the bytes a changed file has now, so that no save changes them again.
                     found.extend(
                         report
                             .versions
@@ -531,8 +635,8 @@ fn problems(
                             .filter(|version| version.lock == "changed")
                             .map(|version| {
                                 format!(
-                                    "{}: `{}` is published, and a published version never changes",
-                                    version.file, version.workflow
+                                    "{}: `{}` is published, and a published version never changes (it is {} now)",
+                                    version.file, version.workflow, version.digest
                                 )
                             }),
                     );
@@ -563,7 +667,7 @@ fn problems(
                             if finding.rule == "brief.frontmatter-invalid" {
                                 found.insert(format!("{}: {}", finding.rule, finding.excerpt));
                             }
-                            blockers.push(finding.rule);
+                            unfinished.push(finding.rule);
                         }
                     }
                     Err(e) => {
@@ -573,7 +677,7 @@ fn problems(
             }
         }
     }
-    (found, blockers)
+    (found, unfinished)
 }
 
 /// Puts `path` back to `previous`, removing a file that was not there.
@@ -587,12 +691,24 @@ fn put_back(file: &Path, previous: Option<&[u8]>) -> std::io::Result<()> {
 struct Saved {
     report: TextPutReport,
     changed: bool,
-    /// The rule of each blocker of a saved brief.
-    blockers: Vec<String>,
+    /// The rule of each blocker of a saved brief, or each schema a saved definition waits for.
+    unfinished: Vec<String>,
 }
 
 fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
-    let Named { path, kind } = named(repo, &Layout::read(repo), &args.id)?;
+    let layout = Layout::read(repo);
+    let path = path_of(&args.id);
+    if layout.is_schema_of_the_code(&path) {
+        return Err(crate::cli_error::refused(
+            "TEXT_NOT_FOUND",
+            format!("`{path}` is a file of the code, which is no text: an evidence schema is one only below `.canon/schemas/`"),
+        )
+        .field("/id")
+        .hint(atip::Hint::text(
+            "commit the file with the code, or name a schema below `.canon/schemas/` in a new workflow version",
+        )));
+    }
+    let Named { path, kind } = named(repo, &layout, &args.id)?;
     let previous = read_bytes(repo, &path)?;
     let current = previous.as_deref().map(sha256_hex);
     let report = |previous: Option<String>| TextPutReport {
@@ -605,14 +721,14 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     };
     // A save repeated after its answer was lost finds its own text there.
     if previous.as_deref() == Some(args.content.as_bytes()) {
-        let blockers = match kind {
-            TextKind::Brief => problems(repo, &Layout::read(repo), &path, kind).1,
+        let unfinished = match kind {
+            TextKind::Brief | TextKind::Workflow => problems(repo, &layout, &path, kind).1,
             _ => Vec::new(),
         };
         return Ok(Saved {
             report: report(current),
             changed: false,
-            blockers,
+            unfinished,
         });
     }
     if !expects(&args.expected, current.as_deref()) {
@@ -632,7 +748,6 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
             )));
         }
     }
-    let layout = Layout::read(repo);
     let (before, _) = problems(repo, &layout, &path, kind);
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent).map_err(|e| write_failed(&path, &e))?;
@@ -641,7 +756,7 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
         .map_err(|e| write_failed(&path, &e))?;
     // `canon.yaml` says where the others are, so it is read again after its own save.
     let layout = Layout::read(repo);
-    let (after, blockers) = problems(repo, &layout, &path, kind);
+    let (after, unfinished) = problems(repo, &layout, &path, kind);
     let mut new: Vec<String> = after.difference(&before).cloned().collect();
     if path == CANON_YAML {
         // no other command runs while the file breaks its schema, so that it did before is no reason to save it
@@ -681,7 +796,7 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     Ok(Saved {
         report: report(current),
         changed: true,
-        blockers,
+        unfinished,
     })
 }
 
@@ -890,6 +1005,23 @@ pub(crate) fn run_list(args: &TextListArgs) -> u8 {
     }
 }
 
+/// Warns that the saved definition names schemas that are not there yet, each by the id a save brings it under.
+fn schema_warning(saved: &TextPutReport, awaited: &[String]) {
+    if awaited.is_empty() {
+        return;
+    }
+    let named = crate::served::named(&saved.path, || format!("the text `{}`", saved.id));
+    // only a schema with an id is awaited
+    let ids: BTreeSet<String> = awaited.iter().filter_map(|path| id_of(path).ok()).collect();
+    crate::json_out::warn(
+        "WORKFLOW_SCHEMA_REQUIRED",
+        format!(
+            "{named} is saved and names schemas that are not there yet: save each with `canon texts put <id> --expected none` ({}); `canon workflows lock` is refused until then",
+            ids.into_iter().collect::<Vec<_>>().join(", ")
+        ),
+    );
+}
+
 /// Warns that the saved brief has blockers, and names the check that reads them as the next step.
 fn draft_warning(saved: &TextPutReport, blockers: &[String]) -> Option<After> {
     let change = brief_change(&saved.path).filter(|_| !blockers.is_empty())?;
@@ -922,7 +1054,12 @@ pub(crate) fn run_put(args: &TextPutArgs) -> u8 {
             if !saved.changed {
                 crate::json_out::mark_unchanged();
             }
-            let next = draft_warning(&saved.report, &saved.blockers);
+            let next = if saved.report.kind == TextKind::Workflow {
+                schema_warning(&saved.report, &saved.unfinished);
+                None
+            } else {
+                draft_warning(&saved.report, &saved.unfinished)
+            };
             if args.json {
                 match &next {
                     Some(next) => {

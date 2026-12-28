@@ -158,7 +158,7 @@ pub struct Approved {
     /// The design reference waivers in force, listed when a design `pin` is on for the brief (0.62).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reference_waivers: Vec<ReferenceWaiver>,
-    /// The findings at `warn` the brief was approved with (0.72); omitted when the call wrote nothing or found none.
+    /// The findings at `warn` the brief was approved with (0.73); omitted when the call wrote nothing or found none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub findings: Vec<Finding>,
 }
@@ -183,7 +183,7 @@ impl RelayAnswer {
 }
 
 impl Report for Approved {
-    /// 1.3: `findings` (0.72); 1.2: `delegation.editsSinceReview` (0.68); 1.1: `title` (0.62.3).
+    /// 1.3: `findings` (0.73); 1.2: `delegation.editsSinceReview` (0.68); 1.1: `title` (0.62.3).
     const SCHEMA_VERSION: &'static str = "1.3";
 }
 
@@ -246,7 +246,7 @@ pub struct ApprovalEntry {
     /// The design reference waivers in force (see [`Approved::reference_waivers`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reference_waivers: Vec<ReferenceWaiver>,
-    /// The findings at `warn` the brief was approved with (0.72); omitted when the call wrote nothing or found none.
+    /// The findings at `warn` the brief was approved with (0.73); omitted when the call wrote nothing or found none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub findings: Vec<Finding>,
 }
@@ -267,7 +267,7 @@ pub struct ApprovedMany {
 }
 
 impl Report for ApprovedMany {
-    /// 1.3: `findings` of each approval (0.72); 1.2: `delegation.editsSinceReview` of each approval (0.68); 1.1: `title` of
+    /// 1.3: `findings` of each approval (0.73); 1.2: `delegation.editsSinceReview` of each approval (0.68); 1.1: `title` of
     /// each approval (0.62.3).
     const SCHEMA_VERSION: &'static str = "1.3";
 }

@@ -25,7 +25,7 @@
       "minimum": 0
     },
     "history": {
-      "description": "What the approved policies asked over time (0.72), the earliest step first: a record is judged by what was approved\nwhen it was written. Absent while no approval had a `lint` section or a changed `risk_routing` to keep; a `null`\nbreaks the schema, so a history somebody blanked never reads as one that was not there.",
+      "description": "What the approved policies asked over time (0.73), the earliest step first: a record is judged by what was approved\nwhen it was written. Absent while no approval had a `lint` section or a changed `risk_routing` to keep; a `null`\nbreaks the schema, so a history somebody blanked never reads as one that was not there.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/PolicyHistoryStep"

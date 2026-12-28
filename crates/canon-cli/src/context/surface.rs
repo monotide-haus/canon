@@ -120,7 +120,7 @@ pub struct ReviewRequirementSurface {
     pub block_on_findings: bool,
 }
 
-/// `lint:` (0.72): the lanes left out, and every rule with its level, its options and since when it is so, those the policy
+/// `lint:` (0.73): the lanes left out, and every rule with its level, its options and since when it is so, those the policy
 /// does not set included.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct LintSurface {
@@ -141,7 +141,7 @@ pub struct PolicySurface {
     pub trust_sample: BTreeMap<String, PolicyFieldSurface>,
     pub risk_routing: BTreeMap<String, PolicyFieldSurface>,
     pub risk_tiers: BTreeMap<String, RiskTierSurface>,
-    /// The lint rules (0.72), as `canon policy get` shows them.
+    /// The lint rules (0.73), as `canon policy get` shows them.
     pub lint: LintSurface,
     /// `PolicyResolution::is_clean()` — whether `policy.yaml` loaded with
     /// zero problems for this repo.

@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use ring::hmac;
+use serde::de::IgnoredAny;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -91,7 +92,23 @@ struct Payload {
     #[serde(default)]
     after: String,
     pull_request: Option<Numbered>,
+    /// What an `edited` pull request had before.
+    changes: Option<Changes>,
     check_suite: Option<Suite>,
+}
+
+impl Payload {
+    /// Whether the pull request goes into another branch now: the files it is judged by are others then.
+    fn has_new_base(&self) -> bool {
+        self.changes
+            .as_ref()
+            .is_some_and(|before| before.base.is_some())
+    }
+}
+
+#[derive(Deserialize)]
+struct Changes {
+    base: Option<IgnoredAny>,
 }
 
 #[derive(Deserialize)]
@@ -235,7 +252,7 @@ fn tasks(repository: &Repository, event: &str, payload: &Payload) -> (Vec<Task>,
             if matches!(
                 payload.action.as_str(),
                 "opened" | "synchronize" | "reopened" | "closed"
-            ) =>
+            ) || payload.action == "edited" && payload.has_new_base() =>
         {
             tasks.extend(payload.pull_request.iter().map(pull));
         }

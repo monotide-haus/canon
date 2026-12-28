@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_reads" tests="1" failures="0" errors="0"><testcase name="gate_pull_request_01_another_subjects_records_stay_closed_and_the_answer_is_that_of_every_record" classname="canon-cli::pull_request_reads" /></testsuite></testsuites>

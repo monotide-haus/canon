@@ -111,6 +111,18 @@ Nothing else goes into the `remote:` block. The settings now live on the server:
 
 Remove canon's own steps from the product's CI, except those that send test reports. A job that cannot reach the server cannot ask it for the gate; an agent does.
 
+### A new workflow that names a schema
+
+Save the definition first, then each schema it names, then lock:
+
+```sh
+canon texts put 'workflows~delivery~1.1.0.yaml' --expected none --content "$(cat delivery-1.1.0.yaml)" --actor <your id> --session <any id>
+canon texts put '.canon~schemas~receipt.json' --expected none --content "$(cat receipt.json)" --actor <your id> --session <any id>
+canon workflows lock
+```
+
+A schema is a text only below `.canon/schemas/`, and only once a definition names it: before that it is `TEXT_NOT_FOUND`. The definition is saved with the warning `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing. The rest of `.canon/` is canon's own. A schema elsewhere is a file of the product's code: commit and push it, and `texts put` does not save it. The same holds in a folder ([workflows](../../canon/skills/reference/canon-workflows.md#an-artifact-step-can-name-a-json-schema)).
+
 ### A repository imported without its vocabulary
 
 A canon server before 0.68 imported `.canon/vocab/` and left `canon.project.yaml` behind, so it takes any domain. Save the file from a checkout, taking it from the commit that was imported:
@@ -130,7 +142,7 @@ canon changes link add-login --url https://github.com/acme/widget/pull/57
 canon gate check --pull-request 57 --rev <the pull request's head commit>
 ```
 
-The gate judges the changes linked to that pull request, at that commit. With none linked it answers that nothing was judged. A branch belongs to no record any more, so nothing has to be landed after a merge.
+The gate judges the changes linked to that pull request, at that commit. With none linked it answers that nothing was judged. With `--diff <base>...<head>` it also asks for the workflows the changed files trigger, and then a pull request that raises a trigger fails until an open change is linked; the check a GitHub App posts always asks. A branch belongs to no record any more, so nothing has to be landed after a merge.
 
 ## Move a repository out
 

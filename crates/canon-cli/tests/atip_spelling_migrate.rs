@@ -154,7 +154,7 @@ fn commit_plan(repo: &Path, preview: &Value) -> Value {
     ))
 }
 
-/// The second run plans the move of the old policy keys alone, which a person approves (0.72); it is committed as theirs.
+/// The second run plans the move of the old policy keys alone, which a person approves (0.73); it is committed as theirs.
 fn move_policy(repo: &Path) {
     let planned = preview(repo);
     let paths: Vec<&str> = planned["data"]["effects"]

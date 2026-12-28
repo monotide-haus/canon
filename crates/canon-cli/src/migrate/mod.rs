@@ -35,7 +35,7 @@
 //! - **Gitignore.** The canon `.gitignore` lines the repo lacks are added
 //!   ([`crate::init::scaffold_gitignore`]), and with `attachments: lfs` the LFS filter line of `.canon/artifacts/.gitattributes`.
 //! - **Evidence files.** The line of `.canon/.gitattributes` that keeps git from writing other line ends into them.
-//! - **Policy** ([`crate::migrate_lint`], 0.72). The keys that set the lint rules before the `lint` section move into it. It is
+//! - **Policy** ([`crate::migrate_lint`], 0.73). The keys that set the lint rules before the `lint` section move into it. It is
 //!   a plan of its own after the steps above, because a person approves it: the policy and its approval are written together.
 //! - **Index.** The scenario index is rebuilt last with a full
 //!   `canon inventory sync`, which rewrites any generation a reader would
@@ -163,7 +163,7 @@ impl Plan {
 pub struct MigrateReport {
     /// What the run planned, did and noted, one line each.
     pub steps: Vec<String>,
-    /// The old keys of `.canon/policy.yaml` as its `lint` section, when the plan is that move (0.72).
+    /// The old keys of `.canon/policy.yaml` as its `lint` section, when the plan is that move (0.73).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub policy: Option<crate::migrate_lint::PolicyMove>,
     /// Where `--commit` copied the files it rewrites or removes, repo-relative (`.canon/migrate-backup/<timestamp>`); absent when it copied none.
@@ -194,7 +194,7 @@ impl Report for MigrateReport {
 /// migrated but the index rebuild found the corpus unclean, `2` refused or
 /// failed.
 /// Who approves a commit and in which words: the person in their own shell, or an agent recording the human's answer to a
-/// plan that re-binds `Approved:` lines (0.32) or moves the policy (0.72).
+/// plan that re-binds `Approved:` lines (0.32) or moves the policy (0.73).
 #[derive(Debug, Default)]
 pub struct RelayArgs {
     pub via: Option<String>,

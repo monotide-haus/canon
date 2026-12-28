@@ -53,7 +53,7 @@ pub(crate) struct Checked {
     pub(crate) unrecorded: Vec<String>,
     /// The code names the approval passes over because a standing approving review read them (0.62.3), said as a warning.
     pub(crate) passed: Option<String>,
-    /// The findings at `warn` the brief is approved with (0.72), said as one warning.
+    /// The findings at `warn` the brief is approved with (0.73), said as one warning.
     pub(crate) warned: Vec<Finding>,
     /// True when the `change_state` approved head already matches this brief and only the
     /// `Approved:` display line (and/or policy co-approval) needs repair without appending a

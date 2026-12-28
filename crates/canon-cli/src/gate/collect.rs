@@ -227,6 +227,7 @@ pub(crate) fn collect_violations(
         elsewhere,
         diff,
         changes,
+        scope.is_some(),
     );
     // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
     let mut found: Vec<canon_gate::Violation> = checked

@@ -55,18 +55,20 @@ pub fn gate_violations(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
 ) -> Vec<canon_gate::Violation> {
-    gate_violations_with_scope(repo, gate_ctx, None, None, &[]).0
+    gate_violations_with_scope(repo, gate_ctx, None, None, &[], false).0
 }
 
 /// [`gate_violations`] extended with PR-level `--diff` paths and/or the changes the caller names (0.59 F4: `--change
-/// <CHANGE_ID>`; 0.63: the changes linked to a pull request), with the waivers among the answers to the requirements the
-/// diff met. `gate_ctx` holds every record, or those some changes turn on with `elsewhere`, what the others name.
+/// <CHANGE_ID>`; 0.63: the open changes linked to a pull request, `of_pull_request`), with the waivers among the answers
+/// to the requirements the diff met. `gate_ctx` holds every record, or those some changes turn on with `elsewhere`, what
+/// the others name.
 pub(crate) fn gate_violations_with_scope(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
     elsewhere: Option<&Elsewhere>,
     diff: Option<&crate::gate_diff::Diff>,
     explicit: &[ChangeId],
+    of_pull_request: bool,
 ) -> (Vec<canon_gate::Violation>, Vec<WaivedRequirement>) {
     let class = canon_gate::FailureClass::MalformedEvidence;
     let records = gate_ctx.records();
@@ -182,7 +184,7 @@ pub(crate) fn gate_violations_with_scope(
         }
         let mut demands = diff.map_or_else(DiffDemands::default, |diff| {
             let named = (!explicit.is_empty()).then_some(explicit_valid);
-            diff_demands(repo, gate_ctx, &wf_ctx, diff, named)
+            diff_demands(repo, gate_ctx, &wf_ctx, diff, named, of_pull_request)
         });
         waived = std::mem::take(&mut demands.waived);
         scope_violations.extend(leveled(

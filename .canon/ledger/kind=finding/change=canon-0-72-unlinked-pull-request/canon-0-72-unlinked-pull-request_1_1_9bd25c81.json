@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-brief-reviewer-072",
+    "role": "reviewer",
+    "session_id": "canon-brief-reviewer-072-1798475460"
+  },
+  "at": "2026-12-28T16:31:01.931579217Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-unlinked-pull-request",
+  "code_tree": "52b48b42487f07e0151810a23fdd08f014787175",
+  "digest": "sha256:46997e1deaeb174670aa60dffe3a4a79e5714f5a78da2cf6e448f585cc8faf0f",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 이은 변경이 모두 닫힌 PR은 지금처럼 판정한다.",
+    "prefix": "저장소에서 범위를 읽지 못하면 통과시키지 않고 거절한다.\n",
+    "suffix": "\n- advisory mode가 켜져 있으면 다른 절차 문"
+  },
+  "file_ref": ".canon/changes/canon-0-72-unlinked-pull-request/brief.md:43",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAYQVC1W6KM4PK7B925BANY9",
+  "reviewed_sha": "41433fa9f891041ef0f1c086cee3c938a410aa22",
+  "reviewer": "canon-brief-reviewer-072",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "A pull request whose only linked change is closed (dropped or deferred) asks no trigger at all: the closed change is filtered out and an empty list raises no demand (demands.rs diff_demands). Linking a dropped change is then the same way around the workflow that leaving the link out is, and gate.unlinked.04 pins it. Ask the trigger of the pull request when no open change is linked.",
+  "worktree_dirty": false
+}

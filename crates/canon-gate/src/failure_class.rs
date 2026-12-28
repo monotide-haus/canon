@@ -227,6 +227,9 @@ pub struct Violation {
     /// The lint rule the violation is of and the level it was found at. A violation without one is fixed: no level reaches it.
     #[serde(skip)]
     lint: Option<(RuleId, Level)>,
+    /// A process problem of no rule, which advisory mode may still turn into a warning.
+    #[serde(skip)]
+    process: bool,
     /// The step the violation asks for, where the check can name it (0.68).
     #[serde(skip)]
     step: Option<Box<Step>>,
@@ -247,6 +250,7 @@ impl Violation {
             detail: detail.into(),
             reason: None,
             lint: None,
+            process: false,
             step: None,
         }
     }
@@ -282,10 +286,21 @@ impl Violation {
         self
     }
 
-    /// Whether the violation is of a lint rule: the only kind advisory mode may turn into a warning. A check that names no rule
-    /// blocks until someone decides otherwise.
+    /// Whether the violation is of a lint rule.
     pub fn is_lint(&self) -> bool {
         self.lint.is_some()
+    }
+
+    /// The violation as a process problem no rule's level reaches: a trigger of a pull request no change answers (#480).
+    pub fn process(mut self) -> Self {
+        self.process = true;
+        self
+    }
+
+    /// Whether advisory mode may turn the violation into a warning: one of a lint rule, and a [`Self::process`] one. A check
+    /// that says neither blocks until someone decides otherwise.
+    pub fn is_process(&self) -> bool {
+        self.process || self.is_lint()
     }
 
     /// The violation as one of the lint rule `rule`, broken at `level`: a true record whose process or shape falls short.

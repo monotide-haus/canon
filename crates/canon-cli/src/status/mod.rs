@@ -156,7 +156,7 @@ pub(crate) use steps::reopen_command;
 /// and `reason`; `pendingDrafts` holds only drafts, and `flow` the steps of
 /// every tagged change. `5` (0.58a): subjects gain `validated` (verification +
 /// faithful validation with no divergent validation), and `divergent`/`accepted`
-/// follow the 0.58a F3 verification+validation decision table. `6` (0.72): `policy.lint` takes the place of the coverage
+/// follow the 0.58a F3 verification+validation decision table. `6` (0.73): `policy.lint` takes the place of the coverage
 /// section in `policy`.
 const STATUS_VERSION: u32 = 6;
 

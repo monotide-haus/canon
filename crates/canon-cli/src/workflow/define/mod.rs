@@ -229,6 +229,8 @@ pub struct Definitions {
     /// What `canon workflows check` also reports and nothing refuses: a `notNeededWhen` that can leave out a step with
     /// a `verify` or a `role`.
     pub condition_warnings: Vec<Problem>,
+    /// What `canon workflows check` also reports and nothing refuses: an independently verified step that is `skippable`.
+    pub skip_warnings: Vec<Problem>,
     /// The versions with a problem of their own or of a version they extend.
     pub broken: BTreeSet<String>,
     pub lock: Lock,

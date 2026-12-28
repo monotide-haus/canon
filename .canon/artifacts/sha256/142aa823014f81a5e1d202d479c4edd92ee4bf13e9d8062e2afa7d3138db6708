@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_answers" tests="1" failures="0" errors="0"><testcase name="gate_unlinked_12_04_a_closed_change_answers_no_trigger_and_an_open_one_in_the_range_is_asked" classname="canon-cli::pull_request_answers" /></testsuite></testsuites>

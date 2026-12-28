@@ -29,7 +29,7 @@
 | --- | --- |
 | <a id="verdict-pass-fail"></a>`pass`, `fail` | the commit and the records could be read |
 | <a id="verdict-unverifiable"></a>`unverifiable` | a commit is not there or the code host does not answer; it fails |
-| <a id="verdict-none"></a>`none` | no change is linked: nothing was judged, and nothing is blocked |
+| <a id="verdict-none"></a>`none` | no change is linked, and the range, when one is given, raises no workflow trigger: nothing was judged, and nothing is blocked |
 
 ## What a commit gets as an answer
 

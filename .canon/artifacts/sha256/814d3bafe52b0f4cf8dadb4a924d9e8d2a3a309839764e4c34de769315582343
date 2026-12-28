@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_reads" tests="1" failures="0" errors="0"><testcase name="gate_pull_request_05_a_version_nobody_can_find_blocks_whoever_names_it" classname="canon-cli::pull_request_reads" /></testsuite></testsuites>

@@ -1,4 +1,4 @@
-//! The stage of `canon migrate` that moves the keys which set the lint rules before 0.72 (`reviews`, `staleness`,
+//! The stage of `canon migrate` that moves the keys which set the lint rules before 0.73 (`reviews`, `staleness`,
 //! `test_targets`, `spec_coverage`, `experimental.evidence_binding`) into the `lint` section of `.canon/policy.yaml`.
 //!
 //! It is a plan of its own, after every other stage, because a person has to approve it: the policy and its approval are

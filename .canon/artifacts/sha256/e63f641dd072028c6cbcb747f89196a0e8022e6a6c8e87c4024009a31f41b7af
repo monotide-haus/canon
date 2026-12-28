@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::github" tests="1" failures="0" errors="0"><testcase name="gate_unlinked_08_a_merge_of_the_default_branch_raises_nothing" classname="canon-server::github" /></testsuite></testsuites>

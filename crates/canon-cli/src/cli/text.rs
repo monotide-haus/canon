@@ -9,7 +9,7 @@ use crate::paging::PageFlags;
 
 #[derive(Debug, Subcommand)]
 pub enum TextCommand {
-    /// Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256
+    /// Read one text (a brief, a feature file, a workflow definition, an evidence schema it names or a settings file) with its sha256
     #[command(
         after_help = "Examples:\n  canon texts get canon.yaml\n  canon texts get .canon~changes~add-login~brief.md --json\n  canon texts get canon.yaml .canon~policy.yaml --json\n  canon texts get --input ids.json --json    with [{\"id\": \"canon.yaml\"}, {\"id\": \".canon~policy.yaml\"}]\n\nSeveral ids are read in one call: `data.texts` has one entry for each, in the order asked, the text or its `error`. A page\nholds up to 8 MiB of text; `--cursor` continues."
     )]
@@ -18,7 +18,7 @@ pub enum TextCommand {
     List(TextListArgs),
     /// Save one text whole, if it is still the text you read; a text that does not pass its check is taken back
     #[command(
-        after_help = "Examples:\n  canon texts put canon.yaml --content=\"$(cat canon.yaml)\" --expected <sha256 of the text you read>\n\n`--expected` is the `sha256` `texts get` answered, or `none` for a new text. When the text has moved since, nothing is saved\nand the refusal (TEXT_CONFLICT) names the current sha256, writer and time. A published workflow version cannot change.\nSaving a brief records its author (`--actor`, `--session`). A brief with blockers is saved as a draft, and the answer says so."
+        after_help = "Examples:\n  canon texts put canon.yaml --content=\"$(cat canon.yaml)\" --expected <sha256 of the text you read>\n\n`--expected` is the `sha256` `texts get` answered, or `none` for a new text. When the text has moved since, nothing is saved\nand the refusal (TEXT_CONFLICT) names the current sha256, writer and time. A published workflow version and the schema it names cannot change.\nAn evidence schema is a text only below `.canon/schemas/`, once a definition names it: save the definition first.\nSaving a brief records its author (`--actor`, `--session`). A brief with blockers is saved as a draft, and the answer says so."
     )]
     Put(TextPutArgs),
 }

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::github" tests="1" failures="0" errors="0"><testcase name="gate_unlinked_09_without_triggers_the_check_is_the_one_of_before" classname="canon-server::github" /></testsuite></testsuites>

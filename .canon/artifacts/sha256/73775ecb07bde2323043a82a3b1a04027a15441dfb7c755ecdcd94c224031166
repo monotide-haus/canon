@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::scenario_ids" tests="1" failures="0" errors="0"><testcase name="scenario_retire_08_a_refused_batch_leaves_no_lock_file_and_no_line_in_gits_exclude_file" classname="canon-cli::scenario_ids" /></testsuite></testsuites>

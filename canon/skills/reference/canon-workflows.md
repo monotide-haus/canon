@@ -105,12 +105,21 @@ JSON, relative to the repository root.
 - `format` is an annotation, not a rule: state what must hold with `pattern`, `enum` or `const`. canon does not
   compare versions; write "1.4.0 or later" as a `pattern`.
 - canon before 0.62 refuses a definition with `schema`, so every reader upgrades before a repository publishes one.
+- `canon texts get`, `list` and `put` take a schema that a definition names when it lies below `.canon/schemas/`, such as
+  `.canon/schemas/review-receipt-1.schema.json`. The rest of `.canon/` is canon's own. Save the definition first: a path no definition names is `TEXT_NOT_FOUND`. The definition is saved with
+  `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing, and until it is there `canon workflows lock` and
+  `canon workflows check` fail, `canon gate check` reports the problem and nothing can be recorded against that
+  version. Saving the schema, or saving the definition again without the name, ends it. `put` does not change the
+  bytes of a schema that a locked version names (`TEXT_INVALID`).
+- A schema outside `.canon/` is a file of the code, which `texts put` does not save: commit it with the code.
 
 ## Commands
 
 - `canon workflows check`: every problem with its file and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then each
   version's lock state. A warning (`data.warnings`, `meta.warnings`) refuses nothing and leaves the exit status as it
-  is. Reads only.
+  is. It warns (`WORKFLOW_SKIP_UNCHECKED`) of a step with an independent `verify` that is `skippable: true`, because
+  `workflows skip` settles it with any rationale and nobody verifies it: write `skippable: false`, or `notNeededWhen`
+  with the step that replaces it. Reads only.
 - `canon workflows lock`: lock the versions not yet locked, each with the schemas it names.
 - `canon workflows get <id>@<version> [--effective]`: one version as written, or its steps after `extends` with every
   rule of `roles` and `separate` and the version it comes from.
@@ -200,6 +209,14 @@ change.
   the waiver or a step of it. An older answer serves only its own change, unless no change still owing lacks one.
 - After an answer, another change is still asked for what it started (a recorded step or scale judgement, a workflow its
   brief or records name) and for the files its own brief's `touches` lists. A waiver is not a start.
+- `--pull-request <n> --diff <range>` asks a pull request that has no open change linked too: each trigger the range raises
+  is a violation that names the trigger, a few of the files and `canon changes link <change> --url <address>`. Leaving the
+  link out, or linking a dropped or deferred change, goes around no workflow. Where the linked changes are all closed and
+  the range edits the brief or the workflow records of an open change, that change is asked. A range that raises no trigger
+  leaves an unlinked pull request at `none`, exit `0`.
+- On a canon server the records are not in the pull request's files, so nobody can tell which it recorded. There each linked
+  change answers for itself, one change's answer serves no other, and a `--one-pr` waiver answers nothing the files raise:
+  record one without `--one-pr`. The check the server posts on GitHub is judged so.
 - A check names each waiver among the answers it accepted, with its reason and rationale (`data.waivedRequirements`).
 - A pull request begins where its branch left `refs/remotes/origin/HEAD`, so a later merge of the default branch adds
   nothing. In a clone with an `origin` that records no default branch, every change answers for itself:

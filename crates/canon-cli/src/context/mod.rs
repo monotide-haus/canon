@@ -85,7 +85,7 @@ pub use surface::{
 /// spec) and `families` joined the surface, the evidence kind is named
 /// `evidence` (what `--kind` takes), and each kind carries its schema link.
 ///
-/// Bumped to `7` (0.72): `policy.lint` took the place of the sections it replaced (`staleness`, `reviews`, the evidence
+/// Bumped to `7` (0.73): `policy.lint` took the place of the sections it replaced (`staleness`, `reviews`, the evidence
 /// binding and the coverage of the spec corpus).
 const CURRENT_CAPABILITY_VERSION: u32 = 7;
 

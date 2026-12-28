@@ -94,7 +94,7 @@ pub struct PolicyYaml {
     #[serde(default)]
     #[schemars(with = "Option<CapabilityPolicy>")]
     pub adapter_capabilities: Option<serde_yaml::Value>,
-    /// The level and the options of each lint rule (0.72); parsed into [`LintSection`]. Kept as YAML, `null` included, so
+    /// The level and the options of each lint rule (0.73); parsed into [`LintSection`]. Kept as YAML, `null` included, so
     /// `lint: null` is a malformed section and never reads as absent.
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<LintSection>")]
