@@ -263,6 +263,9 @@ pub struct GateCheckReport<'a> {
     /// absent when none is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub records_missing: Option<crate::missing::RecordsMissing>,
+    /// Of each scenario whose evidence the code moved under, the changed paths (0.70); absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stale_evidence: Vec<crate::stale_list::StaleEvidence>,
 }
 
 /// The part of the report of a check of a pull request or of a named commit (0.63).
@@ -334,7 +337,7 @@ impl GateAsked {
 impl crate::reports::Report for GateCheckReport<'_> {
     /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
     /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes. 1.3
-    /// (0.70): the optional `waivedRequirements[].reason`.
+    /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`.
     const SCHEMA_VERSION: &'static str = "1.3";
 }
 
@@ -481,7 +484,8 @@ pub(crate) struct Asked<'a> {
 }
 
 /// Every violation the gate finds in the repository at `repo`, before advisory mode is asked: what `canon gate check` fails
-/// on, or warns of, and what `canon status` counts in the last days of the mode.
+/// on, or warns of, and what `canon status` counts in the last days of the mode. With it, the waived requirements and the
+/// chore gaps behind the violations that ask for evidence.
 pub(crate) fn collect_violations(
     repo: &Path,
     gate_context: &GateContext,
@@ -490,6 +494,7 @@ pub(crate) fn collect_violations(
 ) -> (
     Vec<canon_gate::Violation>,
     Vec<crate::workflow::commands::WaivedRequirement>,
+    Vec<crate::reverify::Gap>,
 ) {
     let &Asked {
         release,
@@ -511,7 +516,9 @@ pub(crate) fn collect_violations(
         .map(|root| root.violation(""));
     // A chore approved on a subject asks for the suite again (0.22 D2): a
     // subject past `building` with evidenced scenarios and none newer.
-    let reverify = canon_gate::spec_coverage::latest_subjects(gate_context)
+    let mut reverify = Vec::new();
+    let mut chore_gaps = Vec::new();
+    for subject in canon_gate::spec_coverage::latest_subjects(gate_context)
         .into_iter()
         .filter(|s| {
             matches!(
@@ -519,12 +526,23 @@ pub(crate) fn collect_violations(
                 canon_model::SubjectStatus::Verifying | canon_model::SubjectStatus::Shipped
             )
         })
-        .flat_map(|s| crate::reverify::violations_by_chore(repo, gate_context, code_tree, s))
-        .filter(|(chore, _)| {
+    {
+        let ours = |chore: &Option<ChangeId>| {
             scope.is_none_or(|scope| chore.as_ref().is_none_or(|chore| scope.holds_change(chore)))
-        })
-        .map(|(_, violation)| violation)
-        .collect::<Vec<_>>();
+        };
+        let (violations, gaps) =
+            crate::reverify::violations_by_chore(repo, gate_context, code_tree, subject);
+        reverify.extend(
+            violations
+                .into_iter()
+                .filter(|(chore, _)| ours(chore))
+                .map(|(_, violation)| violation),
+        );
+        // as the violations of these gaps are judged below
+        if scope.is_none_or(|scope| scope.holds(subject.subject_id.as_str())) {
+            chore_gaps.extend(gaps.into_iter().filter(|gap| ours(&gap.chore)));
+        }
+    }
     // `review-round-cap` judges open changes only (0.61): the ones that shipped are taken out here, because whether a
     // change shipped is read from history canon-gate does not read.
     let checked = crate::round_cap::without_shipped(
@@ -562,7 +580,7 @@ pub(crate) fn collect_violations(
         found.retain(|violation| scope.judges(violation));
     }
     crate::served::violations(&mut found);
-    (found, waived)
+    (found, waived, chore_gaps)
 }
 
 /// The first lines of a check under advisory mode: until when, why and how many warnings; in the mode's last days what blocks
@@ -745,7 +763,7 @@ pub fn run_check(
             .collect(),
         None => change.cloned().into_iter().collect(),
     };
-    let (mut found, waived_requirements) = collect_violations(
+    let (mut found, waived_requirements, chore_gaps) = collect_violations(
         &repo,
         &gate_context,
         &code_tree,
@@ -822,6 +840,15 @@ pub fn run_check(
         crate::say_raw!(json, "canon gate check: unverifiable — nothing to examine (0 scenarios, 0 subjects, 0 changes, 0 evidence records)\n");
     } else {
         crate::say_raw!(json, "{}", format_gate_report(&report));
+    }
+    let cells = gate_context.stale_cells();
+    let stale_evidence = crate::stale_list::Listing::new(&repo, &gate_context, &code_tree).groups(
+        &cells,
+        &chore_gaps.iter().collect::<Vec<_>>(),
+        |scenario, _| ours(scenario),
+    );
+    if !stale_evidence.is_empty() {
+        crate::say_raw!(json, "\n{}", crate::stale_list::text(&stale_evidence, ""));
     }
     let waived_lines: String = waived_requirements
         .iter()
@@ -1270,6 +1297,7 @@ pub fn run_check(
         advisories,
         alcoa,
         records_missing: missing.map(|missing| missing.told),
+        stale_evidence,
     };
     if let Some(asked) = &data.asked {
         crate::say_raw!(json, "\nverdict: {}\n", asked.verdict.as_str());

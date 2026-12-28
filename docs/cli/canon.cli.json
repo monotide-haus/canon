@@ -27672,6 +27672,13 @@
                 ],
                 "description": "The writes answered as done that are missing since the git host of a server's records was put back (0.63);\nabsent when none is."
               },
+              "staleEvidence": {
+                "description": "Of each scenario whose evidence the code moved under, the changed paths (0.70); absent when there is none.",
+                "items": {
+                  "$ref": "#/schemas/StaleEvidence"
+                },
+                "type": "array"
+              },
               "unverifiable": {
                 "description": "Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks\nabout could not be read (`reasons`).",
                 "type": [
@@ -27963,6 +27970,114 @@
             "required": [
               "writes",
               "kept"
+            ],
+            "type": "object"
+          },
+          "StaleCause": {
+            "description": "Why the evidence of a group is stale.",
+            "oneOf": [
+              {
+                "const": "declared_surface",
+                "description": "A surface the evidence declared changed.",
+                "type": "string"
+              },
+              {
+                "const": "commits_behind",
+                "description": "More commits since the evidence than `max_commits_behind`.",
+                "type": "string"
+              },
+              {
+                "const": "chore",
+                "description": "An approved chore asks for new evidence.",
+                "type": "string"
+              }
+            ]
+          },
+          "StaleEvidence": {
+            "description": "The scenarios whose evidence is stale for one cause, commit, chore, scope and list of changed paths.",
+            "properties": {
+              "cause": {
+                "$ref": "#/schemas/StaleCause"
+              },
+              "change": {
+                "description": "The chore change that asks, for `chore`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "commit": {
+                "description": "The commit the evidence names; absent when it names none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "commitsBehind": {
+                "description": "For `commits_behind`: the commits since the evidence.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "maxCommitsBehind": {
+                "description": "For `commits_behind`: the ceiling they pass.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "paths": {
+                "description": "Every changed path, sorted; absent when they cannot be known.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "scenarios": {
+                "items": {
+                  "$ref": "#/schemas/StaleScenario"
+                },
+                "type": "array"
+              },
+              "scope": {
+                "description": "The `code_scopes` key of the scenarios, for a `chore` whose scope stands for them.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "warnOnly": {
+                "description": "`true` for a group `staleness.mode: warn` lets pass.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "cause",
+              "scenarios"
+            ],
+            "type": "object"
+          },
+          "StaleScenario": {
+            "description": "A scenario whose evidence is stale.",
+            "properties": {
+              "project": {
+                "type": "string"
+              },
+              "scenario": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "scenario"
             ],
             "type": "object"
           },
@@ -48963,7 +49078,7 @@
               "records": ""
             },
             "schemaRef": "#/schemas/StatusReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           }
         ],
         "summary": "Show where this repo stands: subjects by status, their gaps, and the next commands",
@@ -50181,6 +50296,114 @@
             ],
             "description": "`spec_coverage`, keyed like `policy.yaml`. Serialized untagged: an\nactive section is its fields; a present-but-unusable one is\n`{\"invalid\": \"<detail>\"}`."
           },
+          "StaleCause": {
+            "description": "Why the evidence of a group is stale.",
+            "oneOf": [
+              {
+                "const": "declared_surface",
+                "description": "A surface the evidence declared changed.",
+                "type": "string"
+              },
+              {
+                "const": "commits_behind",
+                "description": "More commits since the evidence than `max_commits_behind`.",
+                "type": "string"
+              },
+              {
+                "const": "chore",
+                "description": "An approved chore asks for new evidence.",
+                "type": "string"
+              }
+            ]
+          },
+          "StaleEvidence": {
+            "description": "The scenarios whose evidence is stale for one cause, commit, chore, scope and list of changed paths.",
+            "properties": {
+              "cause": {
+                "$ref": "#/schemas/StaleCause"
+              },
+              "change": {
+                "description": "The chore change that asks, for `chore`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "commit": {
+                "description": "The commit the evidence names; absent when it names none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "commitsBehind": {
+                "description": "For `commits_behind`: the commits since the evidence.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "maxCommitsBehind": {
+                "description": "For `commits_behind`: the ceiling they pass.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "paths": {
+                "description": "Every changed path, sorted; absent when they cannot be known.",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "scenarios": {
+                "items": {
+                  "$ref": "#/schemas/StaleScenario"
+                },
+                "type": "array"
+              },
+              "scope": {
+                "description": "The `code_scopes` key of the scenarios, for a `chore` whose scope stands for them.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "warnOnly": {
+                "description": "`true` for a group `staleness.mode: warn` lets pass.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "cause",
+              "scenarios"
+            ],
+            "type": "object"
+          },
+          "StaleScenario": {
+            "description": "A scenario whose evidence is stale.",
+            "properties": {
+              "project": {
+                "type": "string"
+              },
+              "scenario": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "project",
+              "scenario"
+            ],
+            "type": "object"
+          },
           "StatusHealth": {
             "description": "Health state of the status snapshot `roadmap.status_path` names; `disabled` when it names none.",
             "enum": [
@@ -50629,6 +50852,13 @@
                 "description": "The scenarios this subject owns that only closed changes made: no check asks for them. Omitted when empty.",
                 "items": {
                   "$ref": "#/schemas/SetAsideScenario"
+                },
+                "type": "array"
+              },
+              "staleEvidence": {
+                "description": "Of each scenario of the subject whose evidence the code moved under, the changed paths (0.70,\n[`crate::stale_list`]). Omitted when empty.",
+                "items": {
+                  "$ref": "#/schemas/StaleEvidence"
                 },
                 "type": "array"
               },

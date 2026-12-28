@@ -1592,6 +1592,8 @@ pub(crate) fn code_tree_from(
 #[derive(Debug)]
 pub struct TreeDiffer {
     now: Rc<Reading>,
+    /// The code tree of each commit asked about, `None` where it cannot be read.
+    old: RefCell<HashMap<String, Option<String>>>,
 }
 
 impl TreeDiffer {
@@ -1600,7 +1602,18 @@ impl TreeDiffer {
         let head = resolve_rev(repo, DEFAULT_REV).ok();
         Ok(Self {
             now: read_worktree(repo, head)?,
+            old: RefCell::default(),
         })
+    }
+
+    /// The code tree of commit `sha`, read once however many records name it.
+    fn commit_tree(&self, sha: &str) -> Option<String> {
+        if let Some(known) = self.old.borrow().get(sha) {
+            return known.clone();
+        }
+        let tree = self.now.scratch.commit(sha).ok();
+        self.old.borrow_mut().insert(sha.to_string(), tree.clone());
+        tree
     }
 
     /// The tree id of the working tree's code.
@@ -1632,7 +1645,7 @@ impl TreeDiffer {
     /// commit is gone, or its code tree is not `recorded` (the record was made over uncommitted code, or
     /// `code.exclude` changed since).
     pub fn changed_since(&self, sha: &str, recorded: &str) -> Option<Vec<String>> {
-        let old = self.now.scratch.commit(sha).ok()?;
+        let old = self.commit_tree(sha)?;
         if old != recorded {
             return None;
         }

@@ -100,24 +100,39 @@ fn scenario(n: usize) -> String {
 
 /// A committed canon project with `scenarios` scenarios (`game.run.01` ...) and the files of `files`, each holding `1`.
 fn project(scenarios: usize, files: &[&str]) -> TempDir {
+    project_owned(scenarios, 0, files)
+}
+
+/// [`project`], where the first `owned` scenarios are of the subject `demo`.
+fn project_owned(scenarios: usize, owned: usize, files: &[&str]) -> TempDir {
     let dir = TempDir::new().unwrap();
     let repo = dir.path();
     git(repo, &["init", "-q", "-b", "main"]);
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
-    for n in 1..=scenarios {
+    if owned > 0 {
         ok(
             repo,
             &[
-                "scenarios",
-                "create",
-                "--id",
-                &scenario(n),
-                "--title",
-                &format!("A run ends {n}"),
-                "--case",
-                "failure",
+                "subjects", "create", "--id", "demo", "--domain", "dev", "--title", "Demo",
             ],
         );
+    }
+    for n in 1..=scenarios {
+        let (id, title) = (scenario(n), format!("A run ends {n}"));
+        let mut args = vec![
+            "scenarios",
+            "create",
+            "--id",
+            &id,
+            "--title",
+            &title,
+            "--case",
+            "failure",
+        ];
+        if n <= owned {
+            args.extend(["--subject", "demo"]);
+        }
+        ok(repo, &args);
     }
     ok(repo, &["inventory", "sync"]);
     for file in files {
@@ -732,4 +747,243 @@ fn gate_staleness_scope_12_when_every_base_is_read_neither_gate_check_nor_status
         (None, None),
         "no evidence, no cell"
     );
+}
+
+// ── canon-0-70-stale-paths: the list of stale evidence ──
+
+/// The text of `canon <args>`, which must exit `status`.
+fn printed(repo: &Path, args: &[&str], status: i32) -> String {
+    let out = hermetic::canon()
+        .args(args)
+        .current_dir(repo)
+        .env("CANON_ACTOR", "canon")
+        .output()
+        .expect("spawn canon");
+    assert_eq!(out.status.code(), Some(status), "{args:?}: {}", text(&out));
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// `data.subjects[].staleEvidence` of the subject `demo` in `canon status`; null when it has none.
+fn status_list(repo: &Path) -> Value {
+    let status = ok(repo, &["status"]);
+    let subjects = status["data"]["subjects"].as_array().unwrap().clone();
+    let demo = subjects.into_iter().find(|s| s["id"] == "demo");
+    demo.unwrap_or_else(|| panic!("no subject demo: {status}"))["staleEvidence"].clone()
+}
+
+/// `data.staleEvidence` of `canon gate check <args>`; null when it has none.
+fn gate_list(repo: &Path, args: &[&str]) -> Value {
+    let mut all = vec!["gate", "check"];
+    all.extend(args);
+    body(&canon(repo, &all))["data"]["staleEvidence"].clone()
+}
+
+fn head(repo: &Path) -> String {
+    git(repo, &["rev-parse", "HEAD"])
+}
+
+/// The scenarios `n` of the spec root `root`, as a group of a list names them.
+fn listed(numbers: &[usize]) -> Value {
+    numbers
+        .iter()
+        .map(|&n| serde_json::json!({"project": "root", "scenario": scenario(n)}))
+        .collect()
+}
+
+/// The ids of the scenarios of every group of `list`, each once.
+fn ids(list: &Value) -> std::collections::BTreeSet<String> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|group| group["scenarios"].as_array().unwrap())
+        .map(|s| s["scenario"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn set_policy(repo: &Path, staleness: &str) {
+    write(
+        repo,
+        ".canon/policy.yaml",
+        &format!("staleness:\n{staleness}"),
+    );
+}
+
+/// gate.staleness-scope.13: both commands name every changed path under the declared surface, and a text the first three.
+#[test]
+fn gate_staleness_scope_13_both_commands_list_a_changed_declared_surface_with_its_paths() {
+    let files = ["src/a.rs", "src/b.rs", "src/c.rs", "src/d.rs", "src/e.rs"];
+    let dir = project_owned(1, 1, &files);
+    let repo = dir.path();
+    let base = head(repo);
+    add_evidence_ok(repo, 1, "src");
+    commit_all(repo, "evidence");
+    for file in files {
+        write(repo, file, "2");
+    }
+    commit_all(repo, "edit src");
+
+    let expected = serde_json::json!([{
+        "cause": "declared_surface",
+        "scenarios": listed(&[1]),
+        "commit": base,
+        "paths": files,
+    }]);
+    assert_eq!(status_list(repo), expected);
+    assert_eq!(gate_list(repo, &[]), expected);
+    let header = "stale evidence: code moved under 1 scenario(s)\n";
+    let line = format!(
+        "game.run.01 — declared surface, since {}: src/a.rs, src/b.rs, src/c.rs, … 2 more\n",
+        &base[..8]
+    );
+    for (args, status) in [(&["status"][..], 0), (&["gate", "check"][..], 1)] {
+        let out = printed(repo, args, status);
+        assert!(out.contains(header) && out.contains(&line), "{out}");
+        assert!(!out.contains(&base), "the commit is short in text: {out}");
+    }
+}
+
+/// gate.staleness-scope.14: past `max_commits_behind` both counts and the code paths, without canon's records and
+/// `code.exclude`.
+#[test]
+fn gate_staleness_scope_14_commits_past_the_ceiling_are_listed_with_the_code_paths() {
+    let dir = project_owned(1, 1, &["src/a.rs", "src/b.rs"]);
+    let repo = dir.path();
+    set_policy(repo, "  max_commits_behind: 1\n");
+    commit_all(repo, "policy");
+    let base = head(repo);
+    add_evidence_ok(repo, 1, "");
+    // the record of the evidence goes into the first code commit, with a file of `code.exclude`
+    write(repo, "src/a.rs", "2");
+    write(repo, "docs/notes.md", "notes");
+    commit_all(repo, "one");
+    write(repo, "src/b.rs", "2");
+    commit_all(repo, "two");
+    let changed = git(repo, &["diff", "--name-only", &base, "HEAD"]);
+    assert!(changed.contains(".canon/ledger/"), "{changed}");
+
+    let expected = serde_json::json!([{
+        "cause": "commits_behind",
+        "scenarios": listed(&[1]),
+        "commit": base,
+        "paths": ["src/a.rs", "src/b.rs"],
+        "commitsBehind": 2,
+        "maxCommitsBehind": 1,
+    }]);
+    assert_eq!(status_list(repo), expected);
+    assert_eq!(gate_list(repo, &[]), expected);
+    let line = format!(
+        "game.run.01 — 2 commits behind (max 1), since {}: src/a.rs, src/b.rs\n",
+        &base[..8]
+    );
+    for (args, status) in [(&["status"][..], 0), (&["gate", "check"][..], 1)] {
+        let out = printed(repo, args, status);
+        assert!(out.contains(&line), "{out}");
+    }
+}
+
+/// gate.staleness-scope.15: a change outside the surface and evidence of the code as it stands list nothing, and with
+/// nothing stale neither answer has a list.
+#[test]
+fn gate_staleness_scope_15_evidence_the_code_did_not_move_under_is_not_listed() {
+    let dir = project_owned(2, 2, &["src/a.rs", "lib/z.rs"]);
+    let repo = dir.path();
+    add_evidence_ok(repo, 1, "src");
+    add_evidence_ok(repo, 2, "lib");
+    commit_all(repo, "evidence");
+    write(repo, "lib/z.rs", "2");
+    commit_all(repo, "outside src");
+    add_evidence_ok(repo, 2, "lib");
+    commit_all(repo, "evidence again");
+
+    assert_eq!(status_list(repo), Value::Null);
+    assert_eq!(gate_list(repo, &[]), Value::Null);
+    for args in [&["status"][..], &["gate", "check"][..]] {
+        let out = printed(repo, args, 0);
+        assert!(!out.contains("stale evidence"), "{out}");
+    }
+
+    write(repo, "src/a.rs", "2");
+    commit_all(repo, "under src");
+    let expected = ids(&serde_json::json!([{ "scenarios": listed(&[1]) }]));
+    assert_eq!(ids(&status_list(repo)), expected);
+    assert_eq!(ids(&gate_list(repo, &[])), expected);
+}
+
+/// gate.staleness-scope.16: `staleness.mode: warn` marks each group, and `off` lists none.
+#[test]
+fn gate_staleness_scope_16_warn_marks_its_groups_and_off_lists_none() {
+    let dir = project_owned(1, 1, &["src/a.rs"]);
+    let repo = dir.path();
+    set_policy(repo, "  mode: warn\n  max_commits_behind: 1\n");
+    commit_all(repo, "policy");
+    add_evidence_ok(repo, 1, "src");
+    commit_all(repo, "evidence");
+    write(repo, "src/a.rs", "2");
+    commit_all(repo, "edit");
+
+    for list in [status_list(repo), gate_list(repo, &[])] {
+        let groups = list.as_array().unwrap_or_else(|| panic!("{list}"));
+        let causes: Vec<&str> = groups
+            .iter()
+            .map(|g| g["cause"].as_str().unwrap())
+            .collect();
+        assert_eq!(causes, ["declared_surface", "commits_behind"], "{list}");
+        assert!(groups.iter().all(|g| g["warnOnly"] == true), "{list}");
+    }
+    for args in [&["status"][..], &["gate", "check"][..]] {
+        let out = printed(repo, args, 0);
+        assert_eq!(
+            out.matches("src/a.rs (staleness.mode: warn)\n").count(),
+            2,
+            "{out}"
+        );
+    }
+
+    set_policy(repo, "  mode: off\n  max_commits_behind: 1\n");
+    assert_eq!(status_list(repo), Value::Null);
+    assert_eq!(gate_list(repo, &[]), Value::Null);
+}
+
+/// gate.staleness-scope.17: a scenario of no subject is for `gate check` alone, and a check of a pull request lists what it
+/// judges.
+#[test]
+fn gate_staleness_scope_17_a_scenario_of_no_subject_and_a_pull_request_check() {
+    let dir = project_owned(2, 1, &["src/a.rs"]);
+    let repo = dir.path();
+    // recorded first: a change that waits for its brief's approval takes no evidence
+    add_evidence_ok(repo, 1, "src");
+    add_evidence_ok(repo, 2, "src");
+    let session = [("CANON_SESSION", "sess-stale")];
+    for args in [
+        &[
+            "changes",
+            "create",
+            "--id",
+            "faster-run",
+            "--subject",
+            "demo",
+            "--title",
+            "Faster",
+        ][..],
+        &[
+            "changes",
+            "link",
+            "faster-run",
+            "--url",
+            "https://github.com/acme/app/pull/57",
+        ][..],
+    ] {
+        let out = canon_with(repo, args, None, &session);
+        assert_eq!(out.status.code(), Some(0), "{args:?}: {}", text(&out));
+    }
+    commit_all(repo, "evidence");
+    write(repo, "src/a.rs", "2");
+    commit_all(repo, "edit");
+
+    let owned = ids(&serde_json::json!([{ "scenarios": listed(&[1]) }]));
+    let both = ids(&serde_json::json!([{ "scenarios": listed(&[1, 2]) }]));
+    assert_eq!(ids(&status_list(repo)), owned);
+    assert_eq!(ids(&gate_list(repo, &[])), both);
+    assert_eq!(ids(&gate_list(repo, &["--change", "faster-run"])), both);
+    assert_eq!(ids(&gate_list(repo, &["--pull-request", "57"])), owned);
 }

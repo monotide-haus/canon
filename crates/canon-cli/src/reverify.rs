@@ -366,7 +366,12 @@ impl CodeTreeMemo {
 
     /// The paths that changed between the code tree `recorded` of commit `sha` and the
     /// working tree's; `None` when that cannot be known ([`crate::git_rev::TreeDiffer::changed_since`]).
-    fn changed(&self, repo: &Path, sha: &str, recorded: &str) -> Option<std::rc::Rc<Vec<String>>> {
+    pub(crate) fn changed(
+        &self,
+        repo: &Path,
+        sha: &str,
+        recorded: &str,
+    ) -> Option<std::rc::Rc<Vec<String>>> {
         let key = (sha.to_string(), recorded.to_string());
         if let Some(known) = self.changed.borrow().get(&key) {
             return known.clone();
@@ -448,6 +453,7 @@ pub fn chore_gaps(
 /// changed since its latest evidence lie in its scope.
 #[derive(Debug, Clone)]
 pub struct ScopeHit {
+    pub project: String,
     pub scenario: String,
     /// The `code_scopes` key the scenario's scope came from.
     pub key: String,
@@ -508,6 +514,7 @@ fn scoped(
         Scoped::Exempt(key.to_string())
     } else {
         Scoped::Changed(ScopeHit {
+            project: scenario.project_id.as_str().to_string(),
             scenario: scenario.scenario_id.as_str().to_string(),
             key: key.to_string(),
             paths: inside,
@@ -837,18 +844,20 @@ pub fn chore_violations(
     subject: &Subject,
 ) -> Vec<Violation> {
     violations_by_chore(repo, ctx, code_tree, subject)
+        .0
         .into_iter()
         .map(|(_, violation)| violation)
         .collect()
 }
 
-/// [`chore_violations`], each with the chore change that asks for it.
+/// [`chore_violations`], each with the chore change that asks for it, and the gaps of [`chore_gaps`] behind those
+/// that ask for evidence.
 pub fn violations_by_chore(
     repo: &Path,
     ctx: &GateContext,
     code_tree: &CodeTreeMemo,
     subject: &Subject,
-) -> Vec<(Option<ChangeId>, Violation)> {
+) -> (Vec<(Option<ChangeId>, Violation)>, Vec<Gap>) {
     let reviews = chore_review_gaps(repo, ctx, code_tree, subject)
         .into_iter()
         .map(|(change, why)| {
@@ -864,8 +873,9 @@ pub fn violations_by_chore(
             .process();
             (Some(change), violation)
         });
-    chore_gaps(repo, ctx, code_tree, subject)
-        .into_iter()
+    let gaps = chore_gaps(repo, ctx, code_tree, subject);
+    let violations = gaps
+        .iter()
         .map(|gap| {
             let violation = Violation::new(
                 FailureClass::UncoveredCell,
@@ -881,10 +891,11 @@ pub fn violations_by_chore(
                 ),
             )
             .process();
-            (gap.chore, violation)
+            (gap.chore.clone(), violation)
         })
         .chain(reviews)
-        .collect()
+        .collect();
+    (violations, gaps)
 }
 
 /// The `canon reviews change` step a chore's review gap names.

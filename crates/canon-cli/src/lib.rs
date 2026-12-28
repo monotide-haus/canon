@@ -155,6 +155,7 @@ mod shown;
 pub mod skills;
 pub mod spec;
 pub mod spec_facts;
+pub mod stale_list;
 pub mod stale_temps;
 pub mod status;
 pub mod stores;

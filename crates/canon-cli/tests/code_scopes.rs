@@ -1065,3 +1065,223 @@ fn one_command_reads_the_work_tree_once() {
         assert_eq!(reads, 1, "{args:?}: {calls}");
     }
 }
+
+// ── canon-0-70-stale-paths: the list of stale evidence after a chore ──
+
+/// The id `rev` names.
+fn rev(repo: &Path, rev: &str) -> String {
+    let out = Command::new("git")
+        .current_dir(repo)
+        .args(["rev-parse", rev])
+        .output()
+        .expect("spawn git");
+    text(&out.stdout).trim().to_string()
+}
+
+/// `data.subjects[].staleEvidence` of `demo` in `canon status`, and `data.staleEvidence` of `canon gate check`.
+fn lists(repo: &Path) -> [Value; 2] {
+    let status = status_json(repo);
+    let demo = status["data"]["subjects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["id"] == "demo")
+        .unwrap_or_else(|| panic!("no subject demo: {status}"))
+        .clone();
+    let (_, gate) = gate_json(repo);
+    [
+        demo["staleEvidence"].clone(),
+        gate["data"]["staleEvidence"].clone(),
+    ]
+}
+
+fn listed(ids: &[&str]) -> Value {
+    ids.iter()
+        .map(|id| serde_json::json!({"project": "root", "scenario": id}))
+        .collect()
+}
+
+/// The two text forms, `canon status` and `canon gate check`.
+fn texts(repo: &Path) -> [String; 2] {
+    [&["status"][..], &["gate", "check"][..]].map(|args| text(&canon(repo, args).stdout))
+}
+
+const ALL_LISTED: [&str; 3] = ["app.bulkread.01", "app.screen.01", "core.engine.01"];
+const APP: [&str; 2] = ["app.bulkread.01", "app.screen.01"];
+
+/// gate.staleness-scope.18: without a code scope every scenario a chore asks for is listed with the changed path.
+#[test]
+fn gate_staleness_scope_18_a_chore_without_code_scopes_lists_the_changed_paths() {
+    let dir = repo_with("", true);
+    let r = dir.path();
+    let recorded = rev(r, "HEAD~1");
+    approve(r);
+    edit(r, "util/notes.txt");
+
+    let expected = serde_json::json!([{
+        "cause": "chore",
+        "scenarios": listed(&ALL_LISTED),
+        "commit": recorded,
+        "paths": ["util/notes.txt"],
+        "change": "bump-client",
+    }]);
+    assert_eq!(lists(r), [expected.clone(), expected]);
+    let line = format!(
+        "{} — chore bump-client, since {}: util/notes.txt\n",
+        ALL_LISTED.join(", "),
+        &recorded[..8]
+    );
+    for out in texts(r) {
+        assert!(
+            out.contains("stale evidence: code moved under 3 scenario(s)\n") && out.contains(&line),
+            "{out}"
+        );
+    }
+    let violations = gate_evidence_violations(r);
+    assert!(!violations[0].contains("util/notes.txt"), "{violations:?}");
+    assert_eq!(gate_json(r).0, Some(1));
+}
+
+/// gate.staleness-scope.19: a scenario the code scopes let go and a chore nobody approved are not listed.
+#[test]
+fn gate_staleness_scope_19_an_exempt_scenario_and_an_unapproved_chore_are_not_listed() {
+    let dir = repo();
+    let r = dir.path();
+    edit(r, "app/main.rs");
+    assert_eq!(lists(r), [Value::Null, Value::Null]);
+    approve(r);
+    edit(r, "app/main.rs");
+    for list in lists(r) {
+        assert_eq!(list.as_array().map(Vec::len), Some(1), "{list}");
+        assert_eq!(list[0]["scenarios"], listed(&APP), "{list}");
+    }
+    for out in texts(r) {
+        assert!(
+            out.contains("stale evidence: code moved under 2 scenario(s)\n"),
+            "{out}"
+        );
+    }
+}
+
+/// gate.staleness-scope.20: a scoped scenario is listed with its scope, on a verifying subject and on a shipped one.
+#[test]
+fn gate_staleness_scope_20_a_scoped_scenario_is_listed_with_its_scope_also_once_shipped() {
+    let dir = repo();
+    let r = dir.path();
+    let recorded = rev(r, "HEAD~1");
+    approve(r);
+    edit(r, "app/main.rs");
+    let expected = serde_json::json!([{
+        "cause": "chore",
+        "scenarios": listed(&APP),
+        "commit": recorded,
+        "paths": ["app/main.rs"],
+        "change": "bump-client",
+        "scope": "app",
+    }]);
+    assert_eq!(lists(r), [expected.clone(), expected.clone()]);
+
+    let envelope = Envelope::current(
+        RecordKind::Subject,
+        Utc::now(),
+        actor("canon", "implementer"),
+    );
+    let subject = Subject::new(
+        envelope,
+        SubjectId::parse("demo").unwrap(),
+        "Demo",
+        "s",
+        "dev",
+        SubjectStatus::Shipped,
+        RoleId::parse("implementer").unwrap(),
+    )
+    .with_change_ids(
+        ["add-engine", "bump-client"]
+            .iter()
+            .map(|c| ChangeId::parse(*c).unwrap())
+            .collect(),
+    );
+    GitTier::new(r.join(".canon/ledger"))
+        .write(&subject)
+        .unwrap();
+    let status = status_json(r);
+    assert_eq!(
+        status["data"]["subjects"][0]["status"], "shipped",
+        "{status}"
+    );
+    assert_eq!(lists(r), [expected.clone(), expected]);
+}
+
+/// gate.staleness-scope.21: evidence recorded over uncommitted code has unknown paths, never those since its commit.
+#[test]
+fn gate_staleness_scope_21_evidence_over_uncommitted_code_has_unknown_paths() {
+    let dir = repo_custom("", true, |r| {
+        write(r, "core/lib.rs", "pub fn engine() {}\n// not committed\n");
+        ok(
+            r,
+            &[
+                "evidence",
+                "add-all",
+                "--report",
+                "junit:a.xml",
+                "--report",
+                "junit:b.xml",
+                "--role",
+                "implementer",
+            ],
+        );
+    });
+    let r = dir.path();
+    let recorded = rev(r, "HEAD~1");
+    approve(r);
+    edit(r, "util/notes.txt");
+
+    let expected = serde_json::json!([{
+        "cause": "chore",
+        "scenarios": listed(&ALL_LISTED),
+        "commit": recorded,
+        "change": "bump-client",
+    }]);
+    assert_eq!(lists(r), [expected.clone(), expected]);
+    for out in texts(r) {
+        let line = format!(
+            "chore bump-client, since {}: changed paths unknown\n",
+            &recorded[..8]
+        );
+        assert!(out.contains(&line), "{out}");
+    }
+}
+
+/// gate.staleness-scope.22: no recorded tree and a commit that is gone leave the paths unknown, and the commit git cannot
+/// read is the warning's alone.
+#[test]
+fn gate_staleness_scope_22_no_tree_and_a_gone_commit_have_unknown_paths() {
+    let gone = "1".repeat(40);
+    let dir = repo_custom("", true, |r| {
+        later_evidence(r, "core.engine.01", None, Some(&head(r)));
+        later_evidence(r, "app.screen.01", Some(&code_tree_now(r)), Some(&gone));
+    });
+    let r = dir.path();
+    approve(r);
+    edit(r, "util/notes.txt");
+
+    for list in lists(r) {
+        let groups = list.as_array().unwrap_or_else(|| panic!("{list}"));
+        assert!(groups.iter().all(|g| g["cause"] == "chore"), "{list}");
+        let mut unknown: Vec<&str> = groups
+            .iter()
+            .filter(|g| g.get("paths").is_none())
+            .flat_map(|g| g["scenarios"].as_array().unwrap())
+            .map(|s| s["scenario"].as_str().unwrap())
+            .collect();
+        unknown.sort_unstable();
+        assert_eq!(unknown, ["app.screen.01", "core.engine.01"], "{list}");
+    }
+    let status = status_json(r);
+    let warned = status["meta"]["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|w| w["code"] == "STALENESS_UNRESOLVABLE");
+    assert!(warned, "{status}");
+}

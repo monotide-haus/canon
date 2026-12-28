@@ -70,6 +70,11 @@
 //! fails, its deadline and its output limit included, is asked singly, so that `base_missing` and `git_unavailable` come
 //! from the same questions whatever their number. Nothing is kept between commands.
 //!
+//! # What moved, for the list of `status` and `gate check` (0.70)
+//! A scenario's cell the commits moved under is also held in parts ([`StaleCell`]): the changed paths its surfaces
+//! matched, and the commits past the ceiling. The paths committed since the base of a cell past the ceiling are read
+//! only when a list asks ([`looked`], [`GateContext::stale_cells`]), once for a base commit.
+//!
 //! # The commit a server judges (0.63)
 //! With `CANON_CODE_COMMIT` ([`canon_store::code_commit`]) every `HEAD` above is that commit. A base commit that is not
 //! there is judged as in local mode: the cell adds nothing and is counted as `base_missing`, so that a repository that
@@ -91,10 +96,12 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use canon_model::path_glob::{Anchor, Glob};
-use canon_model::{validate_evidence_batch, EvidenceRecord, EvidenceVerdict, RecordKind, Sha};
+use canon_model::{
+    validate_evidence_batch, EvidenceRecord, EvidenceVerdict, ProjectId, RecordKind, Sha,
+};
 use canon_store::code_commit;
 use canon_store::fold_latest_by_key;
 use canon_store::git::{GitCall, GitError, NAMES_SHAPE};
@@ -121,6 +128,9 @@ use crate::spec_coverage::latest_scenario;
 /// last-wins fold.
 struct GreenCell {
     subject: String,
+    /// The cell is a scenario's (not a task's).
+    scenario: bool,
+    project: Option<ProjectId>,
     evidence_sha: Option<Sha>,
     /// The code tree the record was written against (0.28 D7b).
     code_tree: Option<String>,
@@ -286,6 +296,8 @@ fn green_cells_of<'a>(
     })
     .map(|c| GreenCell {
         subject: c.subject,
+        scenario: c.scenario,
+        project: c.record.project_id.clone(),
         evidence_sha: c.record.evidence_sha.clone(),
         code_tree: c.record.code_tree.clone(),
         surface_ref: c.record.surface_ref.clone(),
@@ -499,6 +511,59 @@ pub struct Staleness {
     /// How many of [`Self::violations`] those are: they are violations in `warn` mode too.
     pub unanswered: usize,
     pub unresolvable: Unresolvable,
+    /// The scenarios' cells the commits moved under, in parts.
+    stale: Vec<StaleCell>,
+    /// The changed paths the judgement read, by base commit.
+    changed: HashMap<String, Option<Vec<String>>>,
+}
+
+/// A scenario's cell the commits moved under (0.70): what its violation says, in parts.
+#[derive(Debug, Clone)]
+pub struct StaleCell {
+    pub scenario: String,
+    pub project: Option<ProjectId>,
+    /// The commit of the evidence.
+    pub commit: Sha,
+    /// The changed paths its declared surfaces matched; empty when none did.
+    pub surface: Vec<String>,
+    /// Set when the commits since are more than the ceiling.
+    pub behind: Option<Behind>,
+}
+
+/// How far the commit of a cell is behind HEAD, past its ceiling.
+#[derive(Debug, Clone)]
+pub struct Behind {
+    pub commits: u32,
+    pub max: u32,
+    /// The paths committed since the base, sorted; `None` when git did not say, and until a list asks.
+    pub paths: Option<Arc<[String]>>,
+}
+
+/// Gives each cell past its ceiling the paths committed since its base: what `known` holds from the judgement, or one
+/// reading for a base commit.
+fn read_committed(
+    repo: &Path,
+    cells: &mut [StaleCell],
+    known: &HashMap<String, Option<Vec<String>>>,
+    memo: &mut GitMemo,
+) {
+    let mut read: HashMap<Sha, Option<Arc<[String]>>> = HashMap::new();
+    for cell in cells {
+        let Some(behind) = &mut cell.behind else {
+            continue;
+        };
+        if let Some(paths) = read.get(&cell.commit) {
+            behind.paths.clone_from(paths);
+            continue;
+        }
+        let sha = cell.commit.as_str();
+        behind.paths = match known.get(sha) {
+            Some(paths) => paths.as_deref().map(Arc::from),
+            None => memo.changed_files_since(repo, sha).map(Arc::from),
+        };
+        // the next cells of this commit share the list
+        read.insert(cell.commit.clone(), behind.paths.clone());
+    }
 }
 
 /// What git says of a base commit.
@@ -907,7 +972,6 @@ impl GateCheck for StalenessCheck {
         violations
     }
 }
-
 /// What [`StalenessCheck`] reports for `ctx`. Callers go through
 /// [`GateContext::staleness_violations`] and [`GateContext::staleness_unresolvable`], which hold the result for the
 /// command: the staleness check, the risk check and the reports of what could not be read share it.
@@ -918,7 +982,10 @@ pub(crate) fn compute(ctx: &GateContext) -> Staleness {
     if let Some(kept) = ctx.derived.git.get() {
         judge(&mut kept.lock().unwrap_or_else(PoisonError::into_inner))
     } else {
-        judge(&mut GitMemo::default())
+        let mut memo = GitMemo::default();
+        let mut found = judge(&mut memo);
+        found.changed = memo.changed;
+        found
     }
 }
 
@@ -975,29 +1042,56 @@ impl GateContext {
 }
 
 /// The cells whose base commit git could not read, without the violations: `canon status` says what `canon gate
-/// check` does, and asks git about the base commits and nothing else. `code_tree` is the code tree now
-/// (the one `canon gate check` sets on its context); it is asked for only when a cell is unread without it, since
-/// a cell whose record's code tree is the current one never reaches git.
-pub fn unresolvable_cells(
+/// check` does. With `listed`, also the scenarios' cells the commits moved under, as [`GateContext::stale_cells`]
+/// gives them. `code_tree` is the code tree now (the one `canon gate check` sets on its context); it is asked for
+/// only when a cell is unread or, for a list, stale without it, since a cell whose record's code tree is the current
+/// one never reaches git.
+pub fn looked(
     ctx: &GateContext,
     code_tree: impl FnOnce() -> Option<String>,
-) -> Unresolvable {
+    listed: bool,
+) -> (Unresolvable, Vec<StaleCell>) {
     // `off` asks git nothing, here and in `canon gate check` alike.
     if ctx.policy.staleness.mode == StalenessMode::Off {
-        return Unresolvable::none();
+        return (Unresolvable::none(), Vec::new());
     }
     let cells = fold_latest_green_cells(ctx);
     // The look with the code tree asks git nothing this one asked.
     let mut memo = GitMemo::default();
-    let without = evaluate(ctx, &cells, None, &mut memo).unresolvable;
-    if without.is_empty() {
-        return without;
+    let without = evaluate(ctx, &cells, None, &mut memo);
+    if without.unresolvable.is_empty() && (!listed || without.stale.is_empty()) {
+        return (without.unresolvable, Vec::new());
     }
     if memo.stopped {
         // A git that ran out of time may answer the second look.
         memo = GitMemo::default();
     }
-    evaluate(ctx, &cells, code_tree().as_deref(), &mut memo).unresolvable
+    let mut found = evaluate(ctx, &cells, code_tree().as_deref(), &mut memo);
+    if listed {
+        read_committed(&ctx.ctx.repo, &mut found.stale, &HashMap::new(), &mut memo);
+    } else {
+        found.stale.clear();
+    }
+    (found.unresolvable, found.stale)
+}
+
+impl GateContext {
+    /// The scenarios' cells the commits moved under (0.70), for the list of `canon gate check`: those of the violations,
+    /// and under `staleness.mode: warn` of the advisories. None under `off`, which reads nothing.
+    pub fn stale_cells(&self) -> Vec<StaleCell> {
+        if self.policy.staleness.mode == StalenessMode::Off {
+            return Vec::new();
+        }
+        let found = self.staleness();
+        let mut cells = found.stale.clone();
+        read_committed(
+            &self.ctx.repo,
+            &mut cells,
+            &found.changed,
+            &mut GitMemo::default(),
+        );
+        cells
+    }
 }
 
 /// Whether `violation` says that git gave no answer, so that it is not known whether the evidence still holds.
@@ -1052,6 +1146,7 @@ fn evaluate(
     let now = ctx.now;
     let mut violations = Vec::new();
     let mut unread: Vec<UnreadCell> = Vec::new();
+    let mut stale: Vec<StaleCell> = Vec::new();
     let bases = cells.iter().filter_map(|cell| cell.asks_about(code_tree));
     memo.prefill(repo, bases.map(Sha::as_str));
 
@@ -1083,6 +1178,8 @@ fn evaluate(
         let mut unanswered = false;
 
         let mut reasons: Vec<String> = Vec::new();
+        let mut surface: Vec<String> = Vec::new();
+        let mut behind = None;
 
         let surface_scoped = ctx
             .policy
@@ -1103,6 +1200,7 @@ fn evaluate(
                         first_of(&matched.declared),
                         first_of(&matched.paths)
                     ));
+                    surface = matched.paths.into_iter().map(str::to_string).collect();
                 }
             }
         }
@@ -1121,6 +1219,11 @@ fn evaluate(
                 reasons.push(format!(
                     "{commits_behind} commits behind HEAD (max_commits_behind={ceiling})"
                 ));
+                behind = Some(Behind {
+                    commits: commits_behind,
+                    max: ceiling,
+                    paths: None,
+                });
             }
         }
 
@@ -1133,6 +1236,15 @@ fn evaluate(
         }
 
         if !reasons.is_empty() {
+            if cell.scenario {
+                stale.push(StaleCell {
+                    scenario: cell.subject.clone(),
+                    project: cell.project.clone(),
+                    commit: sha.clone(),
+                    surface,
+                    behind,
+                });
+            }
             violations.push(
                 Violation::new(
                     FailureClass::StaleEvidence,
@@ -1152,6 +1264,8 @@ fn evaluate(
         violations,
         unanswered,
         unresolvable: Unresolvable::counted(unread, shallow),
+        stale,
+        changed: HashMap::new(),
     }
 }
 
@@ -2095,9 +2209,12 @@ mod tests {
         let ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
         assert_eq!(StalenessCheck.run(&ctx).len(), 1);
         assert!(ctx.staleness_unresolvable().is_empty());
-        assert!(unresolvable_cells(&ctx, || panic!(
-            "the code tree is not asked for when nothing is unread"
-        ))
+        assert!(looked(
+            &ctx,
+            || panic!("the code tree is not asked for when nothing is unread"),
+            false
+        )
+        .0
         .is_empty());
     }
 
@@ -2120,10 +2237,14 @@ mod tests {
         );
         let ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
         let asked = std::cell::Cell::new(0);
-        let alone = unresolvable_cells(&ctx, || {
-            asked.set(asked.get() + 1);
-            None
-        });
+        let (alone, _) = looked(
+            &ctx,
+            || {
+                asked.set(asked.get() + 1);
+                None
+            },
+            false,
+        );
         assert_eq!(&alone, ctx.staleness_unresolvable());
         assert_eq!(asked.get(), 1);
         assert_eq!(alone.base_missing, 2);
@@ -2138,7 +2259,7 @@ mod tests {
         write_green_record(&ledger_root, "s1#1.2", "implementer", &missing, &["src/"]);
         let ctx = ctx_for(dir.path(), &ledger_root, policy_with(50, true), fixed_now());
         ASKED.take();
-        let found = unresolvable_cells(&ctx, || Some("another tree".to_string()));
+        let found = looked(&ctx, || Some("another tree".to_string()), false).0;
         let asked = ASKED.take();
         assert_eq!(found.base_missing, 1);
         let calls = |of: &str| asked.iter().filter(|call| call.starts_with(of)).count();
@@ -2528,8 +2649,7 @@ mod tests {
         );
         let (_dir, mut ctx) = scenario_ctx(3);
         ctx.tombstoned_scenarios.insert(key("gone.leaf.01"));
-        let (violations, unresolvable) =
-            (StalenessCheck.run(&ctx), unresolvable_cells(&ctx, || None));
+        let (violations, unresolvable) = (StalenessCheck.run(&ctx), looked(&ctx, || None, false).0);
         assert!(violations.is_empty(), "{violations:?}");
         assert!(unresolvable.is_empty(), "{unresolvable:?}");
     }
