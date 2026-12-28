@@ -609,7 +609,9 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "scenarios create",
         ],
     ),
-    ("learn.rs", &["strategies"]),
+    ("learn/mod.rs", &["strategies"]),
+    ("learn/approval_payload.rs", &["strategies"]),
+    ("learn/rollback.rs", &["strategies"]),
     ("ledger.rs", &["ledger compact"]),
     ("migrate_058b.rs", &["migrate"]),
     (
@@ -1386,6 +1388,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "evidence",
         "evidence_attach",
         "artifact_ingest",
+        "learn",
         "gate",
         "status",
         "git_rev",
