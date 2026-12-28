@@ -44,10 +44,10 @@ Feature: gate unlinked
   @case:edge
   @flow:canon-0-72-unlinked-pull-request.F1
   @gate.unlinked.04
-  Scenario: A pull request whose linked changes are all closed is judged as before
-    Given a pull request whose one linked change was dropped, and a range that raises a trigger
+  Scenario: A pull request whose closed changes left an open one in its range is judged as before
+    Given a pull request whose one linked change was dropped, and a range that raises a trigger and edits an open change
     When the gate checks the pull request with its range
-    Then the answer still judges the linked change and does not ask for a link
+    Then the open change is asked for the steps of the workflow, and no link is asked for
 
   # canon: {"schema":1,"at":"2026-12-28T16:29:30Z","actor":{"agent_id":"unlinked-pull"}}
   @subject:gate-trust-spine
@@ -127,3 +127,14 @@ Feature: gate unlinked
     Given a pull request whose check is not green because its base cannot be had
     When GitHub says that the pull request has another base
     Then the check is judged again from the new base
+
+  # canon: {"schema":1,"at":"2026-12-28T16:32:17Z","actor":{"agent_id":"unlinked-pull"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-72-unlinked-pull-request.F1
+  @gate.unlinked.12
+  Scenario: A pull request whose linked changes are all closed fails for each trigger its range raises
+    Given a pull request whose one linked change was dropped, and a range that raises a trigger and touches no open change
+    When the gate checks the pull request with its range
+    Then the verdict is fail, and the violation names the trigger and the call that links an open change
