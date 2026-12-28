@@ -1,15 +1,16 @@
 schema: agent-packs/1
 packs:
   docs:
-    version: 12.1.4
+    version: 12.4.0
     config:
+      language: en
       exclude:
         - "docs/design/schemas/**"
         - "docs/research/**"
         # an ATIP document generated from the clap tree: its shape is ATIP's, and `atip check` judges it
         - "docs/cli/canon.cli.json"
   writing:
-    version: 2.4.6
+    version: 2.5.0
     config:
       exclude:
         - "**/.git/**"
@@ -21,7 +22,7 @@ packs:
         - "**/.canon/**"
         - "**/*.gen.md"
   rust:
-    version: 8.1.7
+    version: 8.2.0
     # the lints canon allows repo-wide, one row each with its reason
     decisions: docs/rust-lint-decisions.md
     config:
@@ -32,72 +33,6 @@ packs:
         - "target/**"
         - "**/target/**"
         - "**/node_modules/**"
-      # These files are over 1500 lines and may not grow past their number (non-test lines); a file that is split leaves the list.
-      maxFileLines:
-        overrides:
-          - limit: 1750
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/brief.rs"
-              - "crates/canon-cli/src/brief_refs.rs"
-              - "crates/canon-cli/src/context.rs"
-              - "crates/canon-cli/src/git_rev.rs"
-              - "crates/canon-cli/src/learn.rs"
-          - limit: 2000
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/migrate.rs"
-              - "crates/canon-cli/src/migrate_names.rs"
-              - "crates/canon-cli/src/works/items.rs"
-              - "crates/canon-gate/src/policy.rs"
-              - "crates/canon-gate/src/promote.rs"
-              - "crates/canon-server/src/run.rs"
-          - limit: 2250
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/brief_approve.rs"
-              - "crates/canon-cli/src/inventory.rs"
-              - "crates/canon-cli/src/workflow/define.rs"
-              - "crates/canon-server/src/host.rs"
-              - "crates/canon-store/src/git_tier.rs"
-          - limit: 2500
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/dispatch.rs"
-              - "crates/canon-cli/src/evidence_attach.rs"
-          - limit: 2750
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/delegation.rs"
-              - "crates/canon-cli/src/finding.rs"
-              - "crates/canon-cli/src/subject.rs"
-              - "crates/canon-cli/src/workflow/commands.rs"
-          - limit: 3000
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/skills.rs"
-          - limit: 3250
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/artifact_ingest.rs"
-              - "crates/canon-cli/src/gate.rs"
-          - limit: 3500
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/status.rs"
-          - limit: 4250
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/evidence.rs"
-              - "crates/canon-model/src/records.rs"
-          - limit: 4750
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/brief_check.rs"
-          - limit: 5000
-            reason: over 1500 lines when the check came to CI (#216)
-            files:
-              - "crates/canon-cli/src/migrate_058b.rs"
       # Crate layers, read from the normal and build dependencies of `cargo metadata` (dev-dependencies are not in the graph).
       # Crates of one layer may depend on each other. `store` holds the crates that rest on the model alone. `gate`, `report` and
       # `plugin` are one layer each, so canon-gate cannot depend on canon-report or canon-plugin and canon-report cannot depend
@@ -129,7 +64,7 @@ packs:
           paths: ["crates/canon-server"]
           mayImport: [model]
   cli-design:
-    version: 3.1.6
+    version: 3.2.0
     config:
       # The binary built from this tree (`cargo build -p canon-cli`), so the check reads the surface under review.
       tool: ["target/debug/canon"]

@@ -1,4 +1,4 @@
-<!-- 생성됨: cli-commands-0-28.json에서 `pack-docs render`가 만든다. 손으로 고치지 않는다. -->
+<!-- Generated from cli-commands-0-28.json by `pack-docs render`. Do not edit by hand. -->
 
 # Canon 0.28: per-leaf command tables
 

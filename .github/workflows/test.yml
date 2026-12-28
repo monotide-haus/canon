@@ -324,7 +324,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-deny
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
         with:
           tool: cargo-deny
 
@@ -357,7 +357,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
         with:
           tool: cargo-nextest@0.9.152
 
@@ -420,7 +420,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
         with:
           tool: cargo-nextest@0.9.152
 
@@ -501,7 +501,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: monotide-haus/ci/.github/workflows/rust.yml@bb19b516c6ab9bb2ccb1bbe26233f5bc8aeacfc1 # v1.7.0
+    uses: monotide-haus/ci/.github/workflows/rust.yml@ed30903089bdf8e7374ff3e68988be7def367868 # v1.10.0
     with:
       runs-on: '["ubuntu-26.04"]'
       cache: github
@@ -535,7 +535,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
         with:
           tool: cargo-nextest@0.9.152
 
@@ -704,7 +704,7 @@ jobs:
         uses: ./.github/actions/setup-rust
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        uses: taiki-e/install-action@b36b4e6350e00acc48a8ae693c5e5a637a0b4786 # v2.91.11
         with:
           tool: cargo-nextest@0.9.152
 
