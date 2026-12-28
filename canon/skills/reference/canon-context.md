@@ -6,7 +6,7 @@ validation itself. It answers "what CAN I author in this repo, and how?":
 record kinds + their envelope fields, enum domains, join-key grammars,
 partition layout, policy-derived evidence requirements, the typed
 authoring vocabulary, the review vocabulary (`review`: finding severities
-and dispositions, Review fields, the active `require_review`; see
+and dispositions, Review fields, what `review-missing` asks for; see
 `canon-review`), and the CEL binding surface — folded into one
 deterministic authoring surface.
 
@@ -30,12 +30,10 @@ warning: no policy: .canon/policy.yaml not found, so `canon gate check` requires
 ```
 
 The `warning:` line appears when the policy file is absent or unreadable
-or has no `spec_coverage` section (the gate then requires no evidence,
-cases or review), or when that section is invalid (the gate refuses until
-it is fixed); it is omitted when coverage is in force. `context` describes what CAN be
+or its `lint` section is invalid (the gate refuses until it is fixed). `context` describes what CAN be
 authored; `canon status` (see `canon-subject`) says where the repo stands
 and what to run next. `--json` prints the `{ok, data, meta}` envelope: the
-header adds no field, and `policy.spec_coverage`/`policy.diagnostics`
+header adds no field, and `policy.lint`/`policy.diagnostics`
 already carry the same fact. `--fields <list>` keeps only the named
 top-level fields (`kinds`, `enums`, `policy`, `review`, …), spelled as the report spells them; an unknown name is
 `INPUT_INVALID` (exit 2; `reason` `INVALID_VALUE`, `field` `/fields`, `expected` lists the selectable fields), and `meta.fields` lists the kept ones.
@@ -131,26 +129,21 @@ output form includes captured prompt bytes.
   `session_id`, `task_id`, …).
 - **`policy`** — the resolved `policy.yaml`-derived evidence/trust
   requirements per kind, plus `clean` and the policy `diagnostics`
-  (an unknown top-level key is one). In `--json`, `spec_coverage` and
-  `evidence_binding` are objects keyed like `policy.yaml`, with booleans
-  as booleans and lists as arrays (an empty `scope`/`case`/`lane` means
-  unfiltered):
+  (an unknown top-level key is one). `lint` holds the lint rules: in
+  `--json` every rule with its level, its options, its default and since
+  when it holds, as `canon policy get` shows them, and in the text only the
+  rules the policy sets. A wrong entry is a diagnostic, and its rule is
+  shown at its default:
 
   ```json
-  "spec_coverage": {"require_evidence": true, "scope": ["building", "verifying"],
-    "exclude_lanes": ["process"], "require_cases": ["failure"],
-    "require_review": {"scope": ["verifying", "shipped"], "distinct_actor": true, "block_on_findings": true}},
-  "evidence_binding": {"mode": "warn", "strength": "report", "case": ["failure"], "lane": [], "scope": []}
+  "lint": {"exclude_lanes": ["process"], "rules": [
+    {"rule": "case-missing", "level": "error", "options": {"cases": ["failure"], "scope": "all"},
+     "default": "error", "since": {"kind": "beginning"}}]}
   ```
-
-  `spec_coverage` is `null` when absent, `require_review` is `null` when
-  its sub-section is absent, and `evidence_binding` is omitted when absent.
-  A present but unusable section is `{"invalid": "<detail>"}`. The text
-  outline keeps its one-line summaries (`spec_coverage: INVALID — …`).
 - **`review`** — finding severities and dispositions, the Review fields,
   and `requireReview`: `{"scope": [...], "distinctActor": true,
   "blockOnFindings": true}`, or `null` when review is not required
-  (absent, or `spec_coverage` is absent or invalid).
+  (the level of `review-missing` is not `error`).
 - **`vocab`** — the typed authoring vocabulary (directive/enum/evidence-
   kind index) + its content-hash version.
 - **`cel`** — the per-kind CEL binding surface: the bindable

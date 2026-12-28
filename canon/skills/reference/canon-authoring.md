@@ -35,10 +35,10 @@ be `faithful` from a test. Keep them out of the coverage number:
 
 ```yaml
 # .canon/policy.yaml
-spec_coverage:
-  require_evidence: true
-  scope: [building, verifying]
+lint:
   exclude_lanes: [process]
+  rules:
+    evidence-missing: { level: error, options: { scope: [building, verifying] } }
 ```
 
 The base set comes from `canon.core`; a repo declares its own `lane`
@@ -62,14 +62,13 @@ A second, independent axis, tagged `@case:<value>`:
 | `edge` | A boundary that is neither: empty sets, limits, duplicates, re-runs, ordering. |
 
 A spec can be fully attested and still describe only its golden path.
-Evidence presence cannot see that gap; `require_cases` can:
+Evidence presence cannot see that gap; the rule `case-missing` can:
 
 ```yaml
 # .canon/policy.yaml
-spec_coverage:
-  require_evidence: true
-  scope: [building, verifying]
-  require_cases: [failure]
+lint:
+  rules:
+    case-missing: { level: error, options: { scope: [building, verifying], cases: [failure] } }
 ```
 
 Every feature surface (`<area>.<surface>`) with in-scope scenarios must
@@ -109,7 +108,7 @@ canon scenarios create --id omp.adapter.03 --title "The adapter reads a frame of
 and the sync prints a diagnostic, so read it. `canon context` lists the levels
 (`ProofLevel` under `enums`).
 
-The tag is a request: `spec_coverage.require_proof` (see `canon-policy`) holds a
+The tag is a request: the rule `proof-level` (see `canon-policy`) holds a
 `@proof:live` scenario open until its newest evidence was recorded with
 `canon evidence add --proof live --environment "<host or device, and the build>"` (see
 `canon-gate`). `canon status` and `canon subjects get` count a subject's `@proof:live`
@@ -120,7 +119,7 @@ scenarios still waiting for live evidence, with or without the policy.
 Every scenario belongs to a Subject (the durable product unit, see
 `canon-subject`). Write the Subject first, then pin with `--subject`;
 the scenario index carries the tag onto the index record and
-`spec_coverage.scope` filters on it. An unpinned scenario is invisible to
+the `scope` of a lint rule filters on it. An unpinned scenario is invisible to
 a scoped gate.
 
 ## The commands — and the one thing you never type
@@ -208,7 +207,7 @@ wait for evidence, which `canon gate check` reports.
 - **The golden-path-only surface.** Five scenarios, all of the form
   "doing X works". Nothing says what happens on a missing field, a
   denied user, a duplicate submit. Write the refusal as its own
-  `@case:failure` scenario; `require_cases` makes the gap a gate failure.
+  `@case:failure` scenario; `case-missing` makes the gap a gate failure.
 
 ## Worked example
 
@@ -250,5 +249,5 @@ Feature: Cart
     Then it names the device and OS the review ran on
 ```
 
-`.03` is excluded from coverage by `exclude_lanes: [process]`; `.01` is
+`.03` is left out by `lint.exclude_lanes: [process]`; `.01` is
 attested by a test, `.02` by a design review.

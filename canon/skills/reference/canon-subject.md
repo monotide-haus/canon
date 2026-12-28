@@ -24,7 +24,7 @@ authored in one place:
   records; `canon status` and `canon gate check` read it as the refresh
   would leave it, without writing).
   The Subject record carries no scenario list — the spec corpus is the
-  only source, and the Subjects report panel, `spec_coverage.scope`, and
+  only source, and the Subjects report panel, the `scope` of the lint rules, and
   the shipped gate all read it from there. To link a scenario, tag it;
   the next `canon status` or `canon gate check` reads the tag. There is
   no subject-side command for it.
@@ -141,10 +141,10 @@ record. On a gate block it prints violations by failure class to stderr,
 exits 2 (the code names the condition: `SUBJECT_APPROVAL_REQUIRED`, `EVIDENCE_STALE`, `LAYOUT_MIGRATION_REQUIRED` or `SUBJECT_INVALID`; several causes are `error.details[]`), and the record is unchanged.
 
 **Corpus-wide, the same join:** `canon gate check` with
-`.canon/policy.yaml`'s opt-in `spec_coverage` section generalizes this
-gate past one transition — it left-joins the WHOLE Scenario corpus
+the lint rules of `.canon/policy.yaml` about scenarios (`evidence-missing`,
+`case-missing`, …) take this gate past one transition — it left-joins the WHOLE Scenario corpus
 against evidence, so an unimplemented or mismatched spec is reported
-whether or not a Subject links it. `spec_coverage.scope` narrows
+whether or not a Subject links it. The `scope` of a rule narrows
 blocking to subjects in named statuses, and `@subject:<id>` tagging is
 what brings a scenario into that scope. See `canon-gate`.
 
@@ -154,7 +154,7 @@ synced generation carries `@subject:<id>`), and that EVERY owned
 scenario carries a latest, non-`Divergent` verdict in the ledger (the
 same last-wins rule `canon gate check` uses; a record keyed by both a
 task and the scenario counts for the scenario). With
-`spec_coverage.require_cases` set, every feature surface the Subject
+`cases` of `case-missing` set, every feature surface the Subject
 owns must also carry a scenario of each required `@case:` (e.g. one
 `@case:failure`) — attested golden-path scenarios alone do not ship. A
 Subject with no tagged scenario is refused rather than shipped on an
@@ -257,27 +257,27 @@ change for a `building`, `verifying` or `shipped` subject does not freeze
 re-verification of its existing scenarios; scenarios written for the new
 change (`canon scenarios create --flow <F-id>` tags them) wait for its approval.
 
-### The review guard (`spec_coverage.require_review`, opt-in)
+### The review guard (`review-missing` and `open-blocker`, opt-in)
 
-When `.canon/policy.yaml` sets `spec_coverage.require_review` (see
+When `.canon/policy.yaml` sets these rules at `error` (see
 `canon-review`), every status write also runs the review checks and
 prints on stderr which it ran or skipped:
 
 ```output
-output: canon subjects move: review guard for building → verifying (spec_coverage.require_review, scope: verifying, shipped)
+output: canon subjects move: review guard for building → verifying
   ran unreviewed-promotion — every owned scenario needs a review by an actor, and from a session, other than its evidence's
   ran open-blocker — 1 adopted change(s) checked for open blocker findings
 ```
 
-A target outside `require_review.scope` prints `skipped
-unreviewed-promotion — `specced` is not in require_review.scope`. A
+A target outside the scope prints `skipped
+unreviewed-promotion — `specced` is not in the scope of `review-missing`. A
 transition INTO an in-scope status with gaps — an owned scenario with no
 qualifying review (`unreviewed-promotion`), or an open blocker finding
 on an adopted change (`open-blocker`) — prints the violations, exits 2,
 leaves the record unchanged, and names `--override-reason`. `shipped`
 also refuses a `false-success` (a scenario whose latest audit is
-`refuted`) and, when `require_audit.scope` covers `shipped`, an owed
-sampled audit; see `canon-gate`. With `spec_coverage.require_ci_run` covering
+`refuted`) and, when the scope of `audit-missing` covers `shipped`, an owed
+sampled audit; see `canon-gate`. With `ci-run` covering
 `shipped` (the default scope) it also refuses a scenario whose newest evidence
 is not a CI record (`canon evidence add-all --from-ci`) of the
 code as it stands now from a run of at least `min_cases` cases: one
@@ -285,7 +285,7 @@ code as it stands now from a run of at least `min_cases` cases: one
 (`no_ci_run`, `other_code_tree`, `dirty_worktree`, `short_run`,
 `code_tree_unknown`). `--override-reason` does not waive it; see
 `canon-policy`. `canon status` flags a shipped subject red for the same reason.
-With `spec_coverage.require_proof` (`mode: require`) covering `shipped` (the default
+With `proof-level` at `error` covering `shipped` (the default
 scope has it) it also refuses an owned `@proof:live` scenario whose newest evidence
 was not recorded with `--proof live` (`live_proof_missing`) and a `@proof:stack`
 scenario whose newest evidence is `package` (`stack_proof_missing`), one
@@ -318,7 +318,7 @@ subject's next status write, so it never outlives the status it was
 granted for. While it stands, `canon gate check` lists the recorded gaps
 as advisories instead of failing; a gap it did not record (a blocker
 raised later, a scenario tagged later) still fails the gate. Without
-`require_review`, nothing is printed and nothing changes, except that
+these rules, nothing is printed and nothing changes, except that
 `shipped` still runs the brief check above.
 
 ### Reopening a shipped subject (0.18)
@@ -740,25 +740,23 @@ A read: it always exits 0 and writes nothing (no ledger record, no
 uses, so status and the gate cannot disagree about a gap:
 
 - **Header** — the canon version, and the policy in force:
-  `spec_coverage` (with `scope`/`exclude_lanes`), `require_cases` and
-  `require_review`. When `.canon/policy.yaml` is absent, unreadable, has
-  no `spec_coverage` section, or has an invalid one, a `warning:` line
-  says the gate requires no evidence, failure cases or review (or refuses
-  until it is fixed). When the policy has the `advisory` key, a line says whether advisory mode is on, until when and why, or why it is
+  the lint rules it sets and its level. When `.canon/policy.yaml` is absent,
+  unreadable or has an invalid `lint` section, a `warning:` line says what the
+  gate does then. When the policy has the `advisory` key, a line says whether advisory mode is on, until when and why, or why it is
   off, and in its last seven days what blocks after it (`data.advisoryMode`; see `canon-policy`).
 - **Subjects grouped by status** (lifecycle order). Per subject:
   scenarios it owns through `@subject:` (after `exclude_lanes`, which
   are counted separately), how many carry a ledger verdict (the
   `verifying → shipped` gate's reading; divergent ones are counted too),
-  how many carry a review that satisfies `require_review` (any current
+  how many carry a review that satisfies `review-missing` (any current
   signed review when it is off; with `distinct_actor`, a self-review does
   not count), open blocker findings on its adopted changes, and each
-  feature surface missing a `require_cases` case. `(N due)` marks reviews
+  feature surface missing a case of `case-missing`. `(N due)` marks reviews
   the next transition will require; `N stale review(s)` and `N unsigned
   review(s)` (printed when non-zero) count scenarios whose review went
   stale or whose latest reviews are all `indeterminate`/`unavailable`
   (see `canon-review`), and the `canon reviews scenario` step names both. With
-  `require_review` on, a `warning:` line counts the in-effect reviews that
+  `review-missing` on, a `warning:` line counts the in-effect reviews that
   predate 0.23 review pinning and do not count (`canon migrate` rewrites only
   those it can show are still current; review the others again).
 - **Brief** (0.16, 0.17, 0.19) — for each `building`, `verifying` or `shipped`
@@ -798,14 +796,14 @@ uses, so status and the gate cannot disagree about a gap:
 - **Red shipped subject** (0.18) — a `shipped` subject that the
   `verifying → shipped` guard would now refuse, by the guard's own checks
   (owned scenarios, verdicts, required cases, audits, and, where
-  `require_review` covers `shipped`, reviews and open blockers under
-  `block_on_findings`; a gap its waiver recorded is not counted), prints
+  `review-missing` and `open-blocker` cover `shipped`, reviews and open
+  blockers; a gap its waiver recorded is not counted), prints
   ``gate: red — <n> <class> (first: <subject>), …; reopen with `canon subjects move <id> --to verifying --reason "<why it reopens>" --actor <unit>` ``,
   carries `red: [...]` in `--json`, and that reopen is its only `next:`
   step. Open blockers count against every subject a change belongs to.
 - **Unowned** — scenarios with no `@subject:` tag.
 - **Audits** — how many scenarios are sampled for
-  `spec_coverage.require_audit`, confirmed, owed (no audit or
+  `audit-missing`, confirmed, owed (no audit or
   `indeterminate`) and refuted (`false-success`). An owed or
   refuted audit adds a `next:` step suggesting `canon evidence audit`
   (recorded from an external evaluator; canon never runs
@@ -875,7 +873,7 @@ uses, so status and the gate cannot disagree about a gap:
 
 Status fails closed rather than suggest progress the gate would refuse:
 
-- When `spec_coverage` is present but unusable, `canon gate check`
+- When the `lint` section is unusable, `canon gate check`
   refuses. The first `next:` step is `canon gate check`, with the reason
   naming the section to fix, and no subject is suggested to move to its
   next status until it parses.
@@ -886,7 +884,7 @@ Status fails closed rather than suggest progress the gate would refuse:
 {
   "statusVersion": 5,
   "canonVersion": "0.29.0",
-  "policy": { "present": true, "spec_coverage": { "require_evidence": true, "scope": [], "exclude_lanes": [], "require_cases": ["failure"], "require_review": { "scope": ["verifying", "shipped"], "distinct_actor": true, "block_on_findings": true } } },
+  "policy": { "present": true, "level": "strict" },
   "warnings": [],
   "subjects": [
     { "id": "cart", "title": "Cart", "status": "building", "scenarios": 2, "excluded": 0, "evidenced": 2, "divergent": 0,
@@ -958,8 +956,7 @@ changes made (`scenario`, `project`, `changes`). No check asks for either.
 Each `meta.next` entry's `x-canon.actor` is `agent` or `human` (a step only the
 human takes; its `reason` says what to get from them).
 
-`policy.spec_coverage` has the shape `canon context --json` prints
-(`null` when absent, `{"invalid": …}` when unusable). `statusVersion`
+`statusVersion`
 changes only when a field changes meaning or is removed. It became `2`
 in 0.16, when `next[].command` stopped always being a command line
 (`actor` told which), and `brief` was added alongside. It is `3` since

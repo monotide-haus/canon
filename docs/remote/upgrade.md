@@ -27,6 +27,18 @@ An upgrade replaces one pod. The server is away for a moment. Clients that ask m
 
    It is one commit, made like any write, and the answer lists what moved. Until then the server refuses every call of that repository and changes nothing.
 
+6. When that answer has the warning `POLICY_MIGRATION_WAITS`, the policy of the repository has keys that moved into its `lint` section, and a person has to approve the move. The records are moved without it. The message lists each rule before and after. Show it to the person who approves the policy, and with their answer run:
+
+   ```sh
+   kubectl -n canon exec deploy/canon-server -- \
+     canon-server migrate --config /etc/canon/canon-server.yaml --repository acme/widget \
+     --approver "<their name>" --note "<their own words>"
+   ```
+
+   The policy and its approval are one commit, and the approval stands in that name. When the message says that a key does not read, correct the policy first: `canon texts put .canon~policy.yaml` saves it.
+
+   An older canon does not know `lint` and fails on it, so upgrade every client and CI job of the repository before this step.
+
 Clients can be upgraded before or after the server, as long as both have the same surface ([Versions](clients.md#versions)).
 
 **Going back.** Run step 3 with the version you had. An older canon may misread records a newer one wrote, so go back soon, or [restore](backup.md#bring-a-repository-back) the backup of step 2.

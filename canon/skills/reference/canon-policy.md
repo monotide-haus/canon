@@ -10,19 +10,21 @@ appears, it is a CEL expression evaluated against the target record.
 
 `.canon/policy.yaml` accepts exactly these top-level keys:
 `adapter_capabilities`, `advisory`, `allowed_signers`, `approval`, `briefs`,
-`code_scopes`, `delegation`, `experimental`, `query`, `reviews`, `risk_approvals`,
-`risk_routing`, `risk_tiers`, `schema`, `spec_coverage`, `staleness`,
-`test_targets`, `trust_required`, `trust_sample`
+`code_scopes`, `delegation`, `lint`, `query`, `risk_approvals`,
+`risk_routing`, `risk_tiers`, `schema`, `trust_required`, `trust_sample`
 (`risk_approvals` and a top-level `allowed_signers` are compatibility
 aliases for `approval.allowed_signers`). Any other key, usually a typo,
 is a policy diagnostic, and `canon gate check` fails on it:
 
 ```
-uncovered-cell spec_coverag — `spec_coverag` is not a known top-level policy.yaml key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, query, reviews, risk_approvals, risk_routing, risk_tiers, schema, spec_coverage, staleness, test_targets, trust_required, trust_sample); fix it or remove it — an unknown key is never silently ignored
+uncovered-cell lnt — `lnt` is not a known top-level policy.yaml key (known keys: …, lint, …); fix it or remove it — an unknown key is never silently ignored
 ```
 
 The known keys still resolve normally, and `canon context` lists the
 diagnostic and reports `clean: false`.
+
+`reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` set the lint rules before 0.72.
+`canon migrate` moves them into `lint` (below).
 
 ### `advisory:` (0.62)
 
@@ -69,15 +71,119 @@ as well. canon cannot tell such a change from another, so an implementation with
   the date is past, or `until` is more than 30 days after the approval. `canon gate check` says which. A malformed section
   fails the gate check, and `canon policy approve` refuses it (`CONFIG_INVALID`).
 
-### `reviews:` (0.61)
+### `lint:` (0.72)
+
+Some records are true and still fall short: no review yet, no failure case, an old test run. A lint rule judges each of these, and
+the policy gives every rule a level. A record that is false or does not read, and a writer without the right, always block: no level
+reaches them.
+
+```yaml
+lint:
+  exclude_lanes: [process]      # optional: scenario lanes the rules about scenarios leave out
+  rules:
+    review-missing: error       # a level alone
+    evidence-missing: { level: error, options: { scope: [building, verifying] } }
+    prose.sentence-length: off
+```
+
+| Level | The gate and the writes | Where it is said |
+|---|---|---|
+| `error` | the gate exits 1 and the write is refused | everywhere |
+| `warn` | pass; the write is made | as a warning |
+| `info` | pass | counted in the text, whole in `--json` |
+| `hint` | pass | in `--json` only |
+| `off` | not asked | nowhere |
+
+A rule the policy does not write has the default of this table. `canon policy get` lists every rule with its level, its options and
+since when it holds. `canon gate check` names the rules set below their default.
+
+| Rule | Broken when | Default | Options (their defaults) |
+|---|---|---|---|
+| `review-rounds` | a change records more review rounds in a stage than allowed | `off` | `max_rounds` (required) |
+| `review-missing` | a scenario has no current review by someone else, or a chore change no review | `off` | `scope` (`[verifying, shipped]`), `distinct_actor` (`true`) |
+| `open-blocker` | a change a subject adopted has an open `blocker` finding | `off` | `scope` (`[verifying, shipped]`) |
+| `blocker-unverified` | a `blocker` closed as `fixed` has no new evidence, or nobody else looked at the fix | `off` | `scope` (`[verifying, shipped]`), `distinct_actor` (`true`) |
+| `evidence-missing` | a scenario has no evidence | `error` | `scope` (`[]`) |
+| `evidence-divergent` | the latest verdict of a scenario is `divergent` and nobody accepted it, or a divergence is open | `error` | `scope` (`[]`) |
+| `evidence-steps` | the evidence was recorded for other steps than the scenario has now | `error` | `scope` (`all`) |
+| `evidence-reverify` | a scenario has no new evidence after an approved chore | `error` | none |
+| `evidence-role` | evidence of a role that `risk_routing` asks for is missing | `error` | none |
+| `evidence-stale` | the code moved after the evidence | `error` | `max_commits_behind`, `surface_scoped` |
+| `test-missing` | the test a record names is gone | `warn` | none |
+| `proof-level` | the evidence ran at a lower level than `@proof:` asks | `off` | `scope` (`[verifying, shipped]`) |
+| `evidence-binding` | the evidence has weaker attachments than asked | `off` | `strength` (`artifact`), `cases`, `lanes` (every one), `scope` (`all`) |
+| `ci-run` | the newest evidence is not a full CI run of the code as it is now | `off` | `scope` (`[shipped]`), `min_cases` |
+| `audit-missing` | a sampled scenario has no conclusive audit | `off` | `rate` (required), `seed` (`""`), `scope` (`[verifying, shipped]`) |
+| `case-missing` | a feature surface has no scenario of a listed `@case:` | `error` | `scope` (`all`), `cases` (`[]`) |
+| `scenario-unowned` | a scenario names no subject | `off` | none |
+| `reference-dangling` | a record names one the repository does not have | `off` | none |
+| `workflow-scale` | a change has no scale verdict | `error` | none; `workflows` of `canon.yaml` says what is asked |
+| `workflow-step` | a workflow step is not done, or done out of order | `error` | none; as above |
+| `workflow-trigger` | no change answers a workflow that a path calls for | `error` | none; as above |
+| `task-evidence` | a task is closed without evidence | `error` | none |
+| `brief-unapproved` | a subject ships or evidence is recorded on a brief nobody approved | `error` | none |
+
+The findings of `canon briefs check` (`brief.*` and `prose.*`) are rules too, without options. `canon policy get` lists them. The
+few that say a brief is false or its writer had no right take no level.
+
+- `scope` is `all`, or a list of subject statuses. With `[]` the rule holds only at `canon subjects move --to shipped`.
+  `evidence-missing`, `evidence-divergent` and `evidence-steps` hold there whatever their scope is, and `case-missing` does when
+  `cases` names any.
+- A scenario whose subject has no record is a violation where a rule about evidence or cases has a list of statuses as its `scope`.
+  The other rules count it when `evidence-steps` has one.
+- An entry that is wrong (an unknown rule or option, a value of the wrong kind) fails the gate, and `canon policy approve` refuses the
+  policy.
+
+**A rule judges what was written after it was approved.** The approval keeps a history of the rules (`history` in
+`.canon/policy.approval.json`). Each record is judged by the policy approved when it was written, and never more strictly than the
+policy says now. So a rule you turn on or tighten leaves the earlier records alone, and one you lower is lower for all of them. A
+policy nobody approved judges what is written now and no earlier record.
+
+#### Moving a policy from before 0.72
+
+Upgrade canon on every machine, in CI and on the server first: an older canon fails on the unknown key `lint`. Then:
+
+1. Run `canon migrate`. It shows the new `lint` section, and the level and options of each rule before and after. Nothing is written.
+   Work of other kinds comes first, each in a run of its own.
+2. A person reads the rules and runs `canon migrate --commit --plan-digest <digest> --approver <their name>`. An agent that records a
+   person's answer adds `--note "<their own words>" --relayed-via <tool> --relay-ref <source> --actor <id>`, as for
+   `canon policy approve`.
+
+The policy and its approval are written together. The moved rules count as held from the beginning, so what was a violation stays one.
+`review-rounds` holds since the date `reviews.since` had. Comments beside an old key stand above `lint`. A key that does not read is
+refused with its name, and no value is guessed.
+
+One verdict can change, and the preview says so: with `spec_coverage.scope` and nothing but `require_proof: { mode: warn }`, a scenario
+that names a subject without a record becomes a warning.
+
+On a canon server whoever runs the server moves the policy: `canon-server migrate --repository <owner/name> --approver <name> --note
+"<their own words>"`.
+
+| Before | Now, under `lint.rules` |
+|---|---|
+| `reviews.max_rounds` | `review-rounds` with `max_rounds` |
+| `staleness` | `evidence-stale`; `mode` is its level |
+| `test_targets.mode` | the level of `test-missing` |
+| `spec_coverage.require_evidence` | `evidence-missing` and `evidence-divergent` |
+| `spec_coverage.scope` | `scope` of those two, of `case-missing` and of `evidence-steps` |
+| `spec_coverage.exclude_lanes` | `lint.exclude_lanes` |
+| `spec_coverage.require_cases` | `case-missing` with `cases` |
+| `spec_coverage.require_review` | `review-missing`; with `block_on_findings` also `open-blocker` and `blocker-unverified` |
+| `spec_coverage.require_audit`, `require_ci_run`, `require_proof` | `audit-missing`, `ci-run`, `proof-level` |
+| `spec_coverage.disallow_unowned`, `disallow_dangling_references` | `scenario-unowned`, `reference-dangling` |
+| `experimental.evidence_binding` | `evidence-binding`; `case` and `lane` are `cases` and `lanes` |
+
+A `mode` of `require` is the level `error`.
+
+### The rule `review-rounds`
 
 The review round cap: a change records at most `max_rounds` review rounds in each stage, and a later round needs an
 escalation to the human. The team rule is three rounds per stage, then the open P0/P1 findings go to the human.
 
 ```yaml
-reviews:
-  max_rounds: 3        # an integer of at least 1; required
-  since: 2026-12-22    # optional (0.61.5): the cap's start time
+lint:
+  rules:
+    review-rounds: { level: error, options: { max_rounds: 3 } }   # an integer of at least 1; required
 ```
 
 - Rounds count per change and per stage. The plan stage is the change's plan reviews (`canon reviews brief --round`)
@@ -98,18 +204,12 @@ reviews:
   shipped) that no escalated record at that round or later covers, subject `<change>#plan.<round>` or
   `<change>#code.<round>`. `canon subjects move --to shipped` refuses it (`SUBJECT_INVALID`, reason `REVIEW_ROUND_CAP`),
   and a status override does not waive it.
-- `since` gives the cap a start time, for a repository that sets a cap after it has recorded rounds. It takes a date (00:00
-  UTC of that day) or an RFC 3339 time with `Z` or an offset. Only a round recorded at or after it can break the cap.
-  The limit of a stage is then the larger of `max_rounds` and one past the highest round recorded before the start: with a
-  cap of 3, a stage at round 2 ends at 3, one at 3 ends at 4 and one at 5 ends at 6. The write commands, the gate and the
-  delegation hints all use that limit, and each refusal says how it was reached. A round's time is when its record was
-  first written, as its writer recorded it; closing a finding does not move it. Moving `since` later gives every stage a
-  new last round, and like every policy edit it needs the human's approval again. `canon init` does not write it. A canon
-  before 0.61.5 reads the key as a malformed section.
-- A malformed section (`reviews: null`, `reviews: {}`, `max_rounds` that is not a whole number of at least 1, a `since`
-  that names no time or a time later than now, an unknown key) is one `review-round-cap` violation, and the two write commands refuse with `CONFIG_INVALID` reason `POLICY`, as
-  they do for a `policy.yaml` that does not parse.
-- Without the section nothing is capped and no round is checked. The write commands read the working-tree policy
+- The cap starts when it is approved. Only a round recorded at or after that can break it. The limit of a stage is then the larger of
+  `max_rounds` and one past the highest round recorded before the start: with a cap of 3, a stage at round 2 ends at 3, one at 3 ends
+  at 4 and one at 5 ends at 6. The write commands, the gate and the delegation hints all use that limit, and each refusal says how it
+  was reached. A round's time is when its record was first written, as its writer recorded it; closing a finding does not move it.
+- At `warn` a round past the cap is recorded, with a warning.
+- At `off`, the default, nothing is capped and no round is checked. The write commands read the working-tree policy
   whatever its approval state.
 
 ### `delegation:` (0.46)
@@ -345,28 +445,28 @@ light|standard|strict` picks how much it asks for; the default is
 
 The canonical list of these level names is `docs/cli/canon.cli.json`.
 
-| Level | `spec_coverage` |
+| Level | `lint.rules` |
 |---|---|
-| `light` | `require_evidence: true` — every scenario needs evidence |
-| `standard` | light, plus `require_cases: [failure]` — every feature surface needs a `@case:failure` scenario |
-| `strict` | standard, plus `require_review: {}` — verifying/shipped subjects need an independent review |
+| `light` | `evidence-missing` and `evidence-divergent` with `scope: all`: every scenario needs evidence. `review-rounds` with `max_rounds: 3` |
+| `standard` | light, plus `case-missing` with `cases: [failure]`: every feature surface needs a `@case:failure` scenario |
+| `strict` | standard, plus `review-missing`, `open-blocker` and `blocker-unverified`: verifying/shipped subjects need an independent review |
 
 ```yaml
 # canon policy level: strict
-spec_coverage:
-  require_evidence: true    # every scenario needs evidence
-  require_cases: [failure]  # every feature surface needs a @case:failure scenario
-  require_review: {}        # verifying/shipped subjects need an independent review
-
-reviews:
-  max_rounds: 3             # at most three review rounds per stage without an escalation
+lint:
+  rules:
+    evidence-missing: { level: error, options: { scope: all } }
+    evidence-divergent: { level: error, options: { scope: all } }
+    review-rounds: { level: error, options: { max_rounds: 3 } }
+    case-missing: { level: error, options: { cases: [failure] } }
+    review-missing: error
+    open-blocker: error
+    blocker-unverified: error
 ```
 
-Every level writes `reviews: { max_rounds: 3 }` (0.61). `canon migrate` never adds it to an existing policy.
-
 The first line names the level. The file carries comments explaining
-each field, and a `light` or `standard` starter carries the next levels'
-keys as commented lines: to raise the level, uncomment them and change
+each rule, and a `light` or `standard` starter carries the next levels'
+rules as commented lines: to raise the level, uncomment them and change
 the level line, and a human approves the edit (next section). An
 unknown `--policy` value exits 2, and so does `--policy` with `--no-policy`.
 
@@ -374,9 +474,9 @@ unknown `--policy` value exits 2, and so does `--policy` with `--no-policy`.
 (`level: strict`, or `level: light — raise it by …` with how to raise
 it) and in `--json` as `policy.level`. It reads the level line when the
 file's leading comment block has one naming a known level; otherwise it
-infers the level from the `spec_coverage` section, which must match a
-level exactly (no `scope`, `exclude_lanes`, `require_audit`, `require_ci_run`, `require_proof`, or
-non-default `require_review` settings); anything else is `custom`.
+infers the level from the rules about scenarios, which must match a
+level exactly (no `exclude_lanes`, no other `scope`, option or rule); anything
+else is `custom`. `review-rounds`, `evidence-stale` and the rules of a brief do not count.
 `policy.level` is `null` when there is no policy.
 
 Every level loads with zero diagnostics. The policy is what `canon gate
@@ -552,24 +652,21 @@ question rather than adding an expression field. Conditional logic about
 what a record *means* lives in `policy.yaml`/`applies_when:`, evaluated
 against the record's fields, never inside the record.
 
-## Sampled audits: `spec_coverage.require_audit`
+## Sampled audits: `audit-missing`
 
-Optional; absent means no audit is ever owed (a recorded `refuted` audit
+At `off`, the default, no audit is ever owed (a recorded `refuted` audit
 is still `false-success` regardless — see `canon-gate`).
 
 ```yaml
-spec_coverage:
-  require_audit:
-    rate: 0.1                  # required: a number in [0, 1]
-    seed: "2026-q4"            # optional string; default ""
-    scope: [verifying, shipped] # optional subject statuses; this is the default; [] = every scenario
+lint:
+  rules:
+    audit-missing:
+      level: error
+      options:
+        rate: 0.1                   # required: a number in [0, 1]
+        seed: "2026-q4"             # optional string; default ""
+        scope: [verifying, shipped] # this is the default
 ```
-
-`spec_coverage.exclude_lanes` applies. A malformed `require_audit` —
-unknown key, missing `rate`, `rate` out of range or a string, bad
-`scope`, `null` or a non-mapping — poisons the whole `spec_coverage`
-section: the gate reports `uncovered-cell spec_coverage — ... unusable`
-rather than checking anything under it.
 
 Sampling is deterministic. A scenario is in the sample iff the first 8
 bytes of
@@ -583,22 +680,24 @@ as a comparison against `ceil(rate · 2^64)`, so `rate: 0` samples nothing
 and `rate: 1` samples everything. A sampled in-scope scenario whose
 latest audit is missing or `indeterminate` is `uncovered-cell`; with
 `shipped` in `scope`, `canon subjects move <id> --to shipped` also refuses
-it. `canon context` and the `canon status` policy line show
-`require_audit=(rate=… seed=`…` scope=…)`.
+it.
 
-## CI evidence: `spec_coverage.require_ci_run` (0.40)
+## CI evidence: `ci-run` (0.40)
 
-Optional; absent means nothing is asked of where evidence came from.
+At `off`, the default, nothing is asked of where evidence came from.
 
 ```yaml
-spec_coverage:
-  require_ci_run: {}           # every default
-  # require_ci_run:
-  #   scope: [shipped]         # subject statuses the gate and the ship guard watch; this is the default; [] = every scenario
-  #   min_cases: 120           # optional: the fewest cases (passed + failed over the record's reports) a run may have run
+lint:
+  rules:
+    ci-run: error                # every default
+    # ci-run:
+    #   level: error
+    #   options:
+    #     scope: [shipped]       # the default
+    #     min_cases: 120         # optional: the fewest cases (passed + failed over the record's reports) a run may have run
 ```
 
-For every in-scope scenario (`spec_coverage.exclude_lanes` applies) that has
+For every in-scope scenario (`lint.exclude_lanes` applies) that has
 declared evidence, its newest record (the latest `at`; an audit is not one)
 must be a CI record (`canon evidence add-all --from-ci`, see
 `canon-gate`) of the code as it stands now, from a run that ran enough
@@ -614,7 +713,7 @@ its reason is in the detail:
 | `short_run` | ran fewer than `min_cases` cases | `uncovered-cell` |
 
 A scenario with no evidence at all is the evidence requirement's
-(`require_evidence`), not this one's. The code tree compared is the one
+(`evidence-missing`), not this one's. The code tree compared is the one
 `canon gate check` already uses for stale evidence; commit shas are not
 compared (a record commit changes `.canon/` only). `canon gate check`, the
 `verifying → shipped` guard and `canon status`' red flag on a shipped subject
@@ -624,24 +723,17 @@ means a shipped subject goes red again when its code changes, until CI records
 the suite at the new code: it assumes CI records on every push to the main
 branch.
 
-`min_cases` is an integer of 1 or more. An unknown key, `null`, `0`, a
-negative or non-integer `min_cases`, a bad `scope` or a non-mapping poisons
-the whole `spec_coverage` section, like the other sub-sections. A policy with
-`require_ci_run` is level `custom`. `canon context` and the `canon status`
-policy line show `require_ci_run=(scope=… min_cases=…)`; there is no line
-without the key.
+`min_cases` is an integer of 1 or more. A policy with `ci-run` is level `custom`.
 
-## Where it ran: `spec_coverage.require_proof` (0.56)
+## Where it ran: `proof-level` (0.56)
 
-Optional; absent means nothing is asked of where the code under test ran, and a
-repo answers as it did in 0.55.
+At `off`, the default, nothing is asked of where the code under test ran.
 
 ```yaml
-spec_coverage:
-  require_proof: {}            # every default
-  # require_proof:
-  #   scope: [verifying, shipped]   # subject statuses the gate and the ship guard watch; this is the default; [] = every scenario
-  #   mode: require                 # `require` (the default) or `warn`
+lint:
+  rules:
+    proof-level: error                  # every default
+    # proof-level: { level: warn, options: { scope: [verifying, shipped] } }
 ```
 
 A scenario carries a proof level from its `@proof:package`, `@proof:stack` or
@@ -651,7 +743,7 @@ ordered `package < stack < live`: it is not a vocabulary enum, because the order
 the default and the `live`-only rules depend on it. A record carries the level it
 was recorded at (`canon evidence add --proof`, see `canon-gate`).
 
-For every in-scope scenario (`spec_coverage.exclude_lanes` applies) that has
+For every in-scope scenario (`lint.exclude_lanes` applies) that has
 declared evidence, its newest record (the latest `at`; an audit is not one)
 must prove at least the scenario's level. The scenario's one violation, and the
 reason in its detail:
@@ -663,27 +755,17 @@ reason in its detail:
 | `proof_tag_invalid` | has a `@proof:` tag outside `package\|stack\|live` | not read | `uncovered-cell` |
 
 `live` evidence also satisfies `stack`. A scenario with no evidence at all is the
-evidence requirement's (`require_evidence`), not this one's. A newer `package`
+evidence requirement's (`evidence-missing`), not this one's. A newer `package`
 record after a `live` one reopens a `@proof:live` scenario, as a newer person's
-record reopens `require_ci_run`. canon does not check that `--environment` is
+record reopens `ci-run`. canon does not check that `--environment` is
 true: the reviewer of the scenario does.
 
-| `mode` | `canon gate check` | the ship guard |
-|---|---|---|
-| `require` (the default) | each cell is an `uncovered-cell` violation | with `shipped` in `scope`, `canon subjects move <id> --to shipped` refuses it; `--override-reason` does not waive it |
-| `warn` | one `proof_missing` advisory per scenario (`advisories[]` of `--json`, shaped like `stale_evidence`); exit 0 | does not ask |
+At `error` each cell is an `uncovered-cell` violation, and with `shipped` in `scope` `canon subjects move <id> --to shipped`
+refuses it; `--override-reason` does not waive it. At `warn` the gate says one warning per scenario and the ship guard does not ask.
 
-`canon status` reads the same decision as a subject's red under `require`. `off`
-is not a `mode`: omit the section to turn the check off. An unknown key, `null`, a
-`mode` other than `require` or `warn`, a bad `scope` or a non-mapping poisons the
-whole `spec_coverage` section (`uncovered-cell spec_coverage`, naming the allowed
-keys or values), like the other sub-sections, so a typo fails closed. When
-`require_ci_run` and `require_proof` both cover a scenario, its newest record must
-satisfy both (a CI job on the live host records `--from-ci --proof live
---environment …`), or the repo separates them by `scope` or `exclude_lanes`. A
-policy with `require_proof` is level `custom`, and changing the policy needs
-`canon policy approve`, as today. `canon context` and the `canon status` policy
-line show `require_proof=(scope=… mode=…)`; there is no line without the key.
+`canon status` reads the same decision as a subject's red under `error`. When `ci-run` and `proof-level` both cover a scenario, its
+newest record must satisfy both (a CI job on the live host records `--from-ci --proof live --environment …`), or the repo separates
+them by `scope` or `exclude_lanes`. A policy with `proof-level` is level `custom`.
 
 ## Effect-aware risk tiers
 
@@ -715,62 +797,46 @@ against the signers pinned by `approval.allowed_signers`, and
 `--approval-role human`. `CANON_ACTOR`, arbitrary caller strings, and
 agent roles do not count.
 
-## `staleness:` (commit-based staleness)
+## Code that moved after the evidence: `evidence-stale`
 
 ```yaml
-staleness:
-  mode: require             # off | warn | require; absent means require
-  max_commits_behind: 300   # a number or {cel: ...}
-  surface_scoped: true      # a boolean or {cel: ...}
+lint:
+  rules:
+    evidence-stale:
+      level: error                # the default
+      options:
+        max_commits_behind: 300   # a number or {cel: ...}
+        surface_scoped: true      # a boolean or {cel: ...}
 ```
 
 `canon gate check` degrades green evidence to `stale-evidence` once the code moves under it: a changed path that
-matches the record's surface, or HEAD more than `max_commits_behind` commits past the record. `mode` says what
-the gate does with that check:
+matches the record's surface, or HEAD more than `max_commits_behind` commits past the record.
 
-| `mode` | The check | `canon gate check` |
+| Level | The check | `canon gate check` |
 |---|---|---|
-| `require` (the default) | runs | each stale cell is a `stale-evidence` violation |
-| `warn` | runs | the stale cells are one `stale_evidence` advisory (the first 20 items and the total, in `advisories[]` of `--json`); the exit status is as if they were green |
-| `off` | does not run: no violation, no advisory, no git process | no `stale-evidence` from commits |
+| `error` (the default) | runs | each stale cell is a `stale-evidence` violation |
+| `warn`, `info`, `hint` | runs | the stale cells are said as the level says; the exit status is as if they were green |
+| `off` | does not run: no git process | no `stale-evidence` from commits |
 
-Under `off`, `canon status` asks git nothing for staleness either and prints no `STALENESS_UNRESOLVABLE`;
-`max_commits_behind` and `surface_scoped` may stay in the file and are ignored. The mode does not change the
-`stale-evidence` that is not about commits (a bound file whose bytes are gone, evidence of other steps than its
-scenario has now, `spec_coverage.require_ci_run`'s `other_code_tree`), and it does not change the risk-tier check: with `risk_tiers` declared, an approval older than
-a commit that changed its paths does not count in any mode, and that check still reads git.
+At `off`, `canon status` asks git nothing for staleness either and prints no `STALENESS_UNRESOLVABLE`. The level does not change the
+`stale-evidence` that is not about commits (a bound file whose bytes are gone, `ci-run`'s `other_code_tree`, and `evidence-steps`,
+which has a level of its own), and it does not change the risk-tier check: with `risk_tiers` declared, an approval older than
+a commit that changed its paths does not count at any level, and that check still reads git.
 
-A `mode` other than `off`, `warn` or `require`, or an unknown key under `staleness:` (`enabled`, say), is an
-`uncovered-cell staleness — ...` violation naming the allowed values or keys, and the check keeps running as
-under `require`: a typo never reads as off. Setting the mode is a policy change, so run `canon policy approve`
-as for any other edit. `canon context` shows `mode` beside `max_commits_behind` and `surface_scoped`.
-
-## `test_targets:` (the test behind a record, 0.68)
-
-```yaml
-test_targets:
-  mode: require             # warn | require; absent means warn
-```
+## The test behind a record: `test-missing` (0.68)
 
 A record of a `cargo nextest` report names no file, so `canon gate check` looks the test up by name among the `.rs`
-files of the package the report names (`canon skills get canon-gate`, "The test behind a record"). `mode` says what a
-test that is gone does:
-
-| `mode` | `canon gate check` |
-|---|---|
-| `warn` (the default) | the `missing_tests` advisory; the exit status is as if the test were there |
-| `require` | `stale-evidence` for each such scenario |
+files of the package the report names (`canon skills get canon-gate`, "The test behind a record"). At `warn`, the default, a
+test that is gone is the `missing_tests` advisory. At `error` it is `stale-evidence` for each such scenario.
 
 To turn it on: read the advisory (`canon gate check --json` lists every item), record fresh evidence where the test
-exists under another name, retire or supersede the scenario where the behavior is gone, then set `mode: require` and run
-`canon policy approve`. An older canon does not know the key and fails on it, so upgrade every checkout and CI first. A
-value other than `warn` or `require` is an `uncovered-cell test_targets — ...` violation.
+exists under another name, retire or supersede the scenario where the behavior is gone, then write `test-missing: error` and run
+`canon policy approve`.
 
-## Experimental: `experimental.evidence_binding`
+## Bound evidence: `evidence-binding`
 
-Off by default. Holds scenario evidence to a minimum strength —
+`off` by default. Holds scenario evidence to a minimum strength:
 `artifact` (a file bound by `canon evidence add --artifact`) or `report`
-(a JUnit/Cucumber report whose matched case passed, `--report`) — in
-`mode: warn` (advisories only) or `mode: require` (gate violations),
-optionally narrowed by `case`, `lane`, and subject-status `scope`. See
+(a JUnit/Cucumber report whose matched case passed, `--report`),
+optionally narrowed by `cases`, `lanes` and `scope`. See
 `canon-gate` for the full contract.

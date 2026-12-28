@@ -2,6 +2,30 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.72.0 (unreleased)
+
+Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one section of the policy (`canon-0-72-lint`).
+
+### Before you upgrade
+
+- **Upgrade canon on every machine, in CI and on the server first. Then move the policy.** An older canon fails `canon gate check` on the key `lint`.
+- `canon migrate` moves `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` into `lint`. It shows each rule before and after and writes nothing. A person then runs `canon migrate --commit --plan-digest <digest> --approver <name>`, which writes the policy and its approval together. An agent that records a person's answer adds `--note`, `--relayed-via`, `--relay-ref` and `--actor`, as for `canon policy approve`.
+- The moved policy asks for the same as before, and what was a violation stays one. One case changes, and the preview says so: with `spec_coverage.scope` and nothing but `require_proof: { mode: warn }`, a scenario that names a subject without a record becomes a warning.
+- Whoever runs a canon server moves the policy of each repository with `canon-server migrate --repository <owner/name> --approver <name> --note "<their words>"`. Without `--approver` the command, like `canon-server import`, finishes everything else and warns with `POLICY_MIGRATION_WAITS`.
+- `canon migrate-revert` does not take back a policy that a person approved. Restore `.canon/policy.yaml` and `.canon/policy.approval.json` from git.
+
+### Added
+
+- `lint` in `.canon/policy.yaml`: `lint.rules` gives a rule a level and its options, and `lint.exclude_lanes` names the scenario lanes left out. The rules are listed in `canon skills get canon-policy`.
+- A rule judges the records written after a person approved it. One you turn on or tighten leaves the earlier records alone.
+- `canon policy get` lists every rule with its level, its options and since when it holds. `canon context` shows the same under `policy.lint`.
+
+### Changed
+
+- `canon init` writes the levels `light`, `standard` and `strict` as `lint` rules. Until a person approves that policy, its rules judge no record.
+- The text of `canon context` names the lint rules the policy sets instead of `staleness`, `spec_coverage`, `experimental.evidence_binding` and `reviews`.
+- `canon migrate` takes `--approver` and `--note` without `--relayed-via`.
+
 ## 0.70.0 (2026-12-28)
 
 canon names the files that made each piece of evidence stale (`canon-0-70-stale-paths`, #130).
