@@ -428,3 +428,69 @@ Feature: report dashboard
     Given a page of the dashboard that still crosses with the one before it
     When the reader presses a button, a checkbox, a link with Ctrl held, or a link with the middle button
     Then the button and the checkbox do what they do and the link opens in a new tab
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:happy
+  @flow:canon-0-70-short-ids.F1
+  @report.dashboard.40
+  Scenario: A delegated approval names its plan review by the short number canon trace takes
+    Given a brief approved under a delegation that rests on a clean plan review
+    When a person reads the approval on the briefs page
+    Then the description shows eight digits after "plan review" and the 26 characters of the id nowhere
+    And canon trace given those eight digits finds that review
+    And the reviewId in the page's data is the whole id
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:edge
+  @flow:canon-0-70-short-ids.F1
+  @report.dashboard.41
+  Scenario: Two plan reviews on the briefs page whose numbers begin alike are both shown longer
+    Given two delegated approvals whose plan review numbers share their first eight digits
+    When a person reads the approvals on the briefs page
+    Then both numbers are shown longer, until they differ
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:happy
+  @flow:canon-0-70-short-ids.F2
+  @report.dashboard.42
+  Scenario: The Review Rounds table shows a commit in eight digits and its search finds the long one
+    Given a Review Rounds table long enough to have a search field
+    When a person reads it
+    Then the Reviewed commit column shows eight digits
+    And searching for the whole 40-digit sha of a row, or for its eight digits, keeps that row
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:failure
+  @flow:canon-0-70-short-ids.F2
+  @report.dashboard.43
+  Scenario: A round with no commit is as before, and two commits that begin alike are shown longer
+    Given rounds where one recorded no commit and two recorded commits that share their first eight digits
+    When a person reads the Review Rounds table
+    Then the cell with no commit reads as it did before
+    And the two commits are shown longer, until they differ
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:happy
+  @flow:canon-0-70-short-ids.F5
+  @report.dashboard.44
+  Scenario: The snapshot banner shows the commit and the digest in eight digits
+    Given a snapshot whose manifest holds a 40-digit commit and a 12-digit digest
+    When a person reads the banner of the panels page
+    Then the commit and the digest are shown in eight digits and the time as it stands
+    And the manifest keeps both values whole
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:report-generation
+  @case:failure
+  @flow:canon-0-70-short-ids.F5
+  @report.dashboard.45
+  Scenario: An unknown commit stands as it is on the banner, and two values alike are shown longer
+    Given a snapshot of a tree whose commit is unknown, and one whose commit and digest share their first eight digits
+    When a person reads each banner
+    Then the first shows unknown as it stands
+    And the second shows both values longer, until they differ

@@ -48,6 +48,7 @@ const NO_SNAPSHOT: SnapshotStatus = {
   fix: "install DuckDB (https://duckdb.org/docs/installation)",
 };
 const LONG_FILE = "mart_trust_matrix.parquet";
+const ROUNDS_FILE = "mart_review_rounds.parquet";
 /** A browser launch and a first DuckDB-Wasm load are external-process latency. */
 const PAGE_TIMEOUT_MS = 60_000;
 
@@ -59,7 +60,8 @@ let browser: Browser;
  * The built app as `canon dashboard` serves it: `/api/status` (absent when `status` is null, as under any other
  * server) and `/live-snapshot/`. Two more snapshots fail part way: `/torn/` lists a file it does not have, and
  * `/short/` lacks the last panel's table. `/long/` has the trust matrix `writeLongMatrix` made. `requested` holds
- * every path asked for, the workers' too. `/empty/` has the tables `writeEmptyTables` made.
+ * every path asked for, the workers' too. `/empty/` has the tables `writeEmptyTables` made, `/rounds/` the review
+ * rounds `writeLongRounds` made.
  */
 function serve(status: SnapshotStatus | null, answerAfter?: Promise<void>) {
   const requested: string[] = [];
@@ -78,10 +80,12 @@ function serve(status: SnapshotStatus | null, answerAfter?: Promise<void>) {
         return Response.json({ ...MANIFEST, tables });
       }
       if (pathname === `/torn/${PANELS.at(-1)?.source}.parquet`) return notFound();
-      const snapshot = /^\/(?:live-snapshot|empty|long|short|torn)\/([\w.-]+)$/.exec(pathname);
+      const snapshot = /^\/(?:live-snapshot|empty|long|rounds|short|torn)\/([\w.-]+)$/.exec(
+        pathname,
+      );
       const file = Bun.file(
-        pathname === `/long/${LONG_FILE}`
-          ? join(scratch, LONG_FILE)
+        pathname === `/long/${LONG_FILE}` || pathname === `/rounds/${ROUNDS_FILE}`
+          ? join(scratch, snapshot![1]!)
           : pathname.startsWith("/empty/") && pathname.endsWith(".parquet")
             ? join(scratch, `empty-${snapshot?.[1]}`)
             : snapshot
@@ -101,6 +105,17 @@ function writeLongMatrix(): void {
     `COPY (SELECT matrix.* REPLACE (matrix.task_id || '.' || lpad(copy::VARCHAR, 2, '0') AS task_id)
        FROM read_parquet(${sqlLiteral(`${FIXTURE}/${LONG_FILE}`)}) AS matrix, range(60) AS copies(copy))
      TO ${sqlLiteral(join(scratch, LONG_FILE))} (FORMAT parquet)`,
+  );
+}
+
+/** 201 review rounds, each with a commit of its own: `change-137` reviewed `00000089` five times over. */
+function writeLongRounds(): void {
+  queryJson(
+    `COPY (SELECT round.* REPLACE ('change-' || lpad(nth::VARCHAR, 3, '0') AS change_id,
+                                   repeat(lpad(lower(to_hex(nth)), 8, '0'), 5) AS reviewed_sha)
+       FROM (SELECT * FROM read_parquet(${sqlLiteral(`${FIXTURE}/${ROUNDS_FILE}`)}) LIMIT 1) AS round,
+            range(201) AS copies(nth))
+     TO ${sqlLiteral(join(scratch, ROUNDS_FILE))} (FORMAT parquet)`,
   );
 }
 
@@ -226,9 +241,11 @@ function expectedRows(): string[][][] {
     .join("");
   return PANELS.map((panel) =>
     queryJson(`${views}${panel.query}`).map((row) =>
-      panel.columns.map(({ key, format }) => {
+      panel.columns.map(({ key, format, hex }) => {
         const value = row[key];
         if (value === null || value === undefined) return "-";
+        // No two commits of the fixture begin alike.
+        if (hex) return String(value).slice(0, 8);
         if (typeof value === "boolean") return value ? "yes" : "no";
         return format ? format(value) : String(value);
       }),
@@ -267,8 +284,12 @@ test(
       expect(banner).toContain("not necessarily the live checkout");
       for (const field of ["generated_at", "source_git_sha", "source_digest"] as const) {
         expect(banner).toContain(field);
-        expect(banner).toContain(MANIFEST[field]);
       }
+      // The commit of the fixture is no hex number and stands whole; its digest is shown in eight digits.
+      expect(banner).toContain(MANIFEST.generated_at);
+      expect(banner).toContain(MANIFEST.source_git_sha);
+      expect(banner).toContain(MANIFEST.source_digest.slice(0, 8));
+      expect(banner).not.toContain(MANIFEST.source_digest);
       // It can be neither dismissed nor collapsed, and it is no alert.
       expect(
         await page.$$eval(
@@ -918,6 +939,49 @@ test(
       dashboard.requested.filter((path) => /^\/(?:live-)?snapshot(?:\/|$)/.test(path)),
     ).toEqual([]);
     await page.close();
+  },
+  PAGE_TIMEOUT_MS,
+);
+
+test(
+  "report.dashboard.42 a commit of the Review Rounds table is eight digits, and the long or the short one finds its row",
+  async () => {
+    writeLongRounds();
+    const dashboard = serve(null);
+    const { page } = await newPage();
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.goto(`${dashboard.url}?snapshot=/rounds/`);
+    await settled(page, "ready");
+
+    const panel = "#panel-review-rounds";
+    const input = `${panel} input`;
+    const says = (count: string) =>
+      page.waitForFunction(
+        (selector, wanted) => document.querySelector(selector)?.textContent === wanted,
+        { timeout: 5_000 },
+        `${panel} [role='status']`,
+        count,
+      );
+    /** The change and the reviewed commit of each row drawn. */
+    const rows = async () => {
+      await still(page);
+      return page.$$eval(`${panel} tbody tr`, (drawn) =>
+        drawn.map((row) => [row.children[0]!.textContent, row.children[2]!.textContent]),
+      );
+    };
+    expect((await rows()).slice(0, 2)).toEqual([
+      ["change-000", "00000000"],
+      ["change-001", "00000001"],
+    ]);
+
+    for (const typed of ["00000089".repeat(5), "00000089"]) {
+      await page.type(input, typed);
+      await says("1 of 201 rows");
+      expect(await rows()).toEqual([["change-137", "00000089"]]);
+      await page.$eval(input, (field) => (field as HTMLInputElement).select());
+      await page.keyboard.press("Backspace");
+      await says("201 of 201 rows");
+    }
   },
   PAGE_TIMEOUT_MS,
 );

@@ -9,12 +9,12 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::Path;
 
+use canon_model::short::{telling, LEN};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
 use crate::cli_error::CliError;
 
-const LEN: usize = 8;
 const PREFIX: &str = "sha256:";
 
 /// The arguments of an operation that find a record by its id.
@@ -168,18 +168,6 @@ fn find(text: &str) -> Vec<Found> {
         }
     }
     found
-}
-
-/// The number of digits of `short` that tell it from every other of `others`: eight, or more where two begin alike.
-fn telling<'a>(short: &str, others: impl Iterator<Item = &'a str>) -> usize {
-    others.fold(LEN, |length, other| {
-        let alike = short
-            .bytes()
-            .zip(other.bytes())
-            .take_while(|(a, b)| a == b)
-            .count();
-        length.max((alike + 1).min(short.len()))
-    })
 }
 
 fn shorten(text: &str) -> Cow<'_, str> {

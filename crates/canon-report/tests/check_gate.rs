@@ -3,6 +3,7 @@
 
 mod support;
 
+use canon_report::digest::DigestHeader;
 use canon_report::{check_report, write_report, CheckOutcome, ReportInputs};
 
 fn inputs(dir: &std::path::Path) -> ReportInputs {
@@ -140,4 +141,36 @@ fn check_reports_no_drift_after_the_commit_that_adds_the_report_itself_moves_hea
         CheckOutcome::NoDrift,
         "a committed report must show no drift on unchanged inputs, even though HEAD moved when the report itself was committed"
     );
+}
+
+#[test]
+fn report_generation_19_a_file_holding_twelve_digits_is_drift_until_it_is_built_again() {
+    if !support::duckdb_available() {
+        eprintln!("skipping: `duckdb` CLI not found on PATH");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let report_path = dir.path().join("REPORT.md");
+    let in_ = inputs(dir.path());
+
+    // The file as an earlier canon wrote it: today's text with each digest in its twelve digits.
+    write_report(&in_, &report_path).unwrap();
+    let digest = DigestHeader::compute(&in_.repo_root, &in_.roots.git_root).unwrap();
+    let mut old = std::fs::read_to_string(&report_path).unwrap();
+    for long in [&digest.corpus_hash, &digest.ledger_hash] {
+        assert_eq!(long.len(), 12);
+        let short = format!("`{}`", &long[..8]);
+        assert!(old.contains(&short), "{old}");
+        old = old.replace(&short, &format!("`{long}`"));
+    }
+    std::fs::write(&report_path, old).unwrap();
+
+    let outcome = check_report(&in_, &report_path).unwrap();
+    assert_eq!(outcome, CheckOutcome::Drift);
+    assert_eq!(outcome.exit_code(), 1);
+
+    write_report(&in_, &report_path).unwrap();
+    let outcome = check_report(&in_, &report_path).unwrap();
+    assert_eq!(outcome, CheckOutcome::NoDrift);
+    assert_eq!(outcome.exit_code(), 0);
 }

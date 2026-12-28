@@ -14,6 +14,7 @@ mod support;
 
 use canon_report::{snapshot, ReportInputs};
 use parquet::file::reader::{FileReader, SerializedFileReader};
+use parquet::record::Field;
 
 /// `(table, [declared columns in views.sql SELECT order])` — the
 /// locked contract (Main's directive: "same column set per mart" is a
@@ -247,6 +248,57 @@ fn report_generation_07_snapshot_writes_nine_parquet_files_and_a_manifest_listin
             "{table}'s exported parquet columns must match views.sql exactly (name + order)"
         );
     }
+}
+
+#[test]
+fn report_generation_22_the_snapshot_keeps_its_digest_and_its_commits_as_long_as_before() {
+    if !support::duckdb_available() {
+        eprintln!("skipping: `duckdb` CLI not found on PATH");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let roots = support::corpus::build(dir.path());
+    let inputs = ReportInputs::new(dir.path(), roots);
+    for args in [
+        &["init", "-q"][..],
+        &["config", "user.email", "s9-fixture@example.com"],
+        &["config", "user.name", "S9 Fixture"],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        let status = std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir.path())
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?} failed");
+    }
+    let out_dir = dir.path().join("snapshot-out");
+
+    let manifest = snapshot(&inputs, &out_dir).unwrap();
+
+    assert_eq!(manifest.source_digest.len(), 12);
+    assert_eq!(manifest.source_git_sha.len(), 40);
+    let file = std::fs::File::open(out_dir.join("mart_review_rounds.parquet")).unwrap();
+    let commits: Vec<String> = SerializedFileReader::new(file)
+        .unwrap()
+        .get_row_iter(None)
+        .unwrap()
+        .filter_map(|row| {
+            let row = row.unwrap();
+            let commit = row
+                .get_column_iter()
+                .find(|(name, _)| *name == "reviewed_sha")
+                .and_then(|(_, value)| match value {
+                    Field::Str(commit) => Some(commit.clone()),
+                    _ => None,
+                });
+            commit
+        })
+        .collect();
+    assert_eq!(
+        commits,
+        [support::corpus::review_rounds::ROUND_1_REVIEWED_SHA]
+    );
 }
 
 /// Regression test for a `COPY "<table>" TO '<path>' (FORMAT parquet)`

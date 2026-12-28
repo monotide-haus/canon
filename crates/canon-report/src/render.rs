@@ -9,6 +9,10 @@
 //! random-order input anywhere in this module, the byte-stability
 //! property `crate::check` relies on.
 
+use std::collections::BTreeSet;
+
+use canon_model::short;
+
 use crate::digest::{self, DigestHeader};
 use crate::marts::{MartResult, ReportMarts};
 
@@ -261,6 +265,9 @@ fn cell(row: &crate::query::Row, column: &str) -> String {
     }
 }
 
+/// The mart column that holds a commit: a text shows it short.
+const COMMIT_COLUMN: &str = "reviewed_sha";
+
 fn render_table(out: &mut String, mart: &MartResult) {
     if mart.rows.is_empty() {
         out.push_str("_No rows._\n\n");
@@ -276,10 +283,22 @@ fn render_table(out: &mut String, mart: &MartResult) {
         out.push_str("---|");
     }
     out.push('\n');
+    // A commit is told apart from the others of its column, which is as far as a reader compares it.
+    let commits: BTreeSet<&str> = mart
+        .rows
+        .iter()
+        .filter_map(|row| row.get(COMMIT_COLUMN)?.as_str())
+        .collect();
     for row in &mart.rows {
         out.push('|');
         for column in mart.columns {
-            out.push_str(&format!(" {} |", cell(row, column)));
+            let cell = cell(row, column);
+            let shown = if *column == COMMIT_COLUMN {
+                short::among(&cell, &commits)
+            } else {
+                &cell
+            };
+            out.push_str(&format!(" {shown} |"));
         }
         out.push('\n');
     }
@@ -301,16 +320,24 @@ pub fn render(digest: &DigestHeader, marts: &ReportMarts) -> String {
 
     out.push_str("## Inputs (digest)\n\n");
     out.push_str("| input | digest |\n|---|---|\n");
+    let inputs = BTreeSet::from([
+        digest.corpus_hash.as_str(),
+        digest.policy_hash.as_str(),
+        digest.ledger_hash.as_str(),
+    ]);
     out.push_str(&format!(
         "| corpus ({}) | `{}` |\n",
         digest::corpus_coverage_label(),
-        digest.corpus_hash
+        short::among(&digest.corpus_hash, &inputs)
     ));
-    out.push_str(&format!("| policy | `{}` |\n", digest.policy_hash));
+    out.push_str(&format!(
+        "| policy | `{}` |\n",
+        short::among(&digest.policy_hash, &inputs)
+    ));
     out.push_str(&format!(
         "| ledger head ({}) | `{}` |\n",
         digest::ledger_coverage_label(),
-        digest.ledger_hash
+        short::among(&digest.ledger_hash, &inputs)
     ));
     out.push('\n');
 
@@ -513,5 +540,84 @@ mod tests {
                 "ledger label disagrees with the ledger digest about `{name}`: {ledger_line}"
             );
         }
+    }
+
+    /// The three values of the Inputs table, in its order.
+    fn inputs_shown(corpus: &str, policy: &str, ledger: &str) -> Vec<String> {
+        let digest = DigestHeader {
+            corpus_hash: corpus.to_string(),
+            policy_hash: policy.to_string(),
+            ledger_hash: ledger.to_string(),
+        };
+        render(&digest, &empty_marts())
+            .lines()
+            .filter(|line| {
+                ["| corpus ", "| policy ", "| ledger head "]
+                    .iter()
+                    .any(|row| line.starts_with(row))
+            })
+            .map(|line| line.split('`').nth(1).expect("a value").to_string())
+            .collect()
+    }
+
+    #[test]
+    fn report_generation_18_the_inputs_table_shows_eight_digits_and_longer_only_where_two_are_alike(
+    ) {
+        assert_eq!(
+            inputs_shown("be4de02cd338", "0123456789ab", "811d889442b9"),
+            ["be4de02c", "01234567", "811d8894"]
+        );
+        assert_eq!(
+            inputs_shown("be4de02cd338", "—", "be4de02ca111"),
+            ["be4de02cd", "—", "be4de02ca"]
+        );
+    }
+
+    /// The `reviewed_sha` cells of a report whose review rounds recorded `commits`, one a round.
+    fn commits_shown(commits: &[Option<&str>]) -> Vec<String> {
+        let mut rounds = empty(marts::REVIEW_ROUNDS_COLUMNS);
+        rounds.rows = commits
+            .iter()
+            .map(|commit| {
+                let mut row = crate::query::Row::new();
+                row.insert("change_id".into(), "a-change".into());
+                row.insert("reviewed_sha".into(), serde_json::json!(commit));
+                row
+            })
+            .collect();
+        let mut marts = empty_marts();
+        marts.review_rounds = rounds;
+        let digest = DigestHeader {
+            corpus_hash: "c".to_string(),
+            policy_hash: "p".to_string(),
+            ledger_hash: "l".to_string(),
+        };
+        render(&digest, &marts)
+            .lines()
+            .filter(|line| line.starts_with("| a-change |"))
+            .map(|line| line.split('|').nth(3).expect("a cell").trim().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn report_generation_20_the_review_rounds_table_shows_a_commit_in_eight_digits() {
+        let commit = "f438c610d9b4a71e0c53e2b8a19d7c46f0b3e185";
+        // The same commit in two rounds is one value, not two that begin alike.
+        assert_eq!(
+            commits_shown(&[Some(commit), Some(commit)]),
+            ["f438c610", "f438c610"]
+        );
+    }
+
+    #[test]
+    fn report_generation_21_a_round_with_no_commit_keeps_its_dash_and_two_alike_commits_are_longer()
+    {
+        let first = format!("abcdef01a{}", "0".repeat(31));
+        let second = format!("abcdef01b{}", "0".repeat(31));
+        let third = "9c1d0a7b4e6f28315d0ab9c7e4f1268a35bd90c2";
+        assert_eq!(
+            commits_shown(&[None, Some(&first), Some(&second), Some(third)]),
+            ["—", "abcdef01a", "abcdef01b", "9c1d0a7b"]
+        );
     }
 }

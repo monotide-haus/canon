@@ -1,5 +1,6 @@
 import { AlertBanner, Button, DescriptionList, InlineCode, Swap } from "@rhodeve/rhei-ui";
 import type { PageState } from "./boot";
+import { shortAmong } from "./web-view";
 
 // Freshness banner (task 5.4): surfaces manifest.json's own provenance
 // fields. design.md's Risk section is explicit that "matches `canon
@@ -25,7 +26,10 @@ function Banner({ state }: { state: PageState }) {
   switch (state.status) {
     case "loading":
       return <AlertBanner className={STANDING}>Loading snapshot…</AlertBanner>;
-    case "ready":
+    case "ready": {
+      const { generated_at, source_git_sha, source_digest } = state.manifest;
+      // A commit that is `unknown` is no number, and stays as it is.
+      const shown = shortAmong([source_git_sha, source_digest]);
       return (
         <AlertBanner className={STANDING}>
           <div className="flex flex-col gap-2">
@@ -35,17 +39,18 @@ function Banner({ state }: { state: PageState }) {
             </p>
             <DescriptionList
               className="text-foreground"
-              items={(["generated_at", "source_git_sha", "source_digest"] as const).map(
-                (field) => ({
-                  label: field,
-                  value: state.manifest[field],
-                  mono: true,
-                }),
-              )}
+              items={(
+                [
+                  ["generated_at", generated_at],
+                  ["source_git_sha", shown(source_git_sha)],
+                  ["source_digest", shown(source_digest)],
+                ] as const
+              ).map(([label, value]) => ({ label, value, mono: true }))}
             />
           </div>
         </AlertBanner>
       );
+    }
     case "error":
       return (
         <AlertBanner className={STANDING} tone="destructive">

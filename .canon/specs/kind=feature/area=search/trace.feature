@@ -65,3 +65,25 @@ Feature: Trace chain
     When canon trace runs with the key of finding A
     Then the chain holds A, its fix, B, its fix and C joined by re-review and fix-of-fix edges
     And equal times are ordered by id
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:search-index
+  @case:happy
+  @flow:canon-0-70-short-ids.F4
+  @search.trace.07
+  Scenario: canon trace shows a commit in eight digits and takes them back
+    Given the records of the chain of search.trace.01
+    When canon trace runs with the finding key
+    Then each line with a commit shows its first eight digits
+    And canon trace given those eight digits answers with the items of that commit
+
+  # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
+  @subject:search-index
+  @case:failure
+  @flow:canon-0-70-short-ids.F4
+  @search.trace.08
+  Scenario: canon trace --json keeps the whole commit, and two commits that begin alike are shown longer
+    Given a finding reviewed at one commit and fixed at another that shares its first eight digits
+    When canon trace runs with the finding key, as text and with --json
+    Then the --json answer holds both commits whole
+    And the text shows both longer, until they differ, and takes each back

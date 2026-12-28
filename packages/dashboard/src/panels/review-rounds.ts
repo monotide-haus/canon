@@ -96,6 +96,7 @@ export const COLUMNS: ColumnDef[] = [
   {
     key: "reviewed_sha",
     label: "Reviewed commit",
+    hex: true,
     description:
       "The greatest reviewed_sha any of the round's findings recorded, or — when none recorded one. A round that reviewed an uncommitted working tree is the usual reason and the common case, but nothing here distinguishes that from a round whose findings simply left the field unset, so a blank is not evidence of a worktree review. The view does not require a round's findings to agree on it.",
   },

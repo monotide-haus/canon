@@ -458,10 +458,8 @@ fn format_trace(report: &TraceReport) -> String {
         }
     );
     for item in &report.chain {
-        let sha = item
-            .sha
-            .as_deref()
-            .map_or("-".to_string(), |sha| sha.chars().take(10).collect());
+        // Whole here: the print of this text shortens every commit and id in it together.
+        let sha = item.sha.as_deref().unwrap_or("-");
         let _ = writeln!(
             out,
             "{}  {:<8} {:<8} {}  {sha}{}",

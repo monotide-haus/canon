@@ -1831,3 +1831,108 @@ fn gate_advisory_06_approving_from_the_page_never_switches_the_mode_on() {
     assert_eq!(reply.json()["data"]["policyHeld"], json!(["advisory"]));
     assert_eq!(policy_approval(repo), before);
 }
+
+/// The `data` of one `--json` call of canon that succeeds.
+fn data(repo: &Path, args: &[&str]) -> Value {
+    let out = canon(repo, args);
+    assert!(
+        out.status.success(),
+        "{args:?}: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice::<Value>(&out.stdout).expect("one JSON document")["data"].clone()
+}
+
+/// report.dashboard.40
+#[test]
+fn report_dashboard_40_a_delegated_approval_carries_the_number_canon_trace_finds_its_plan_review_by(
+) {
+    let dir = repo_with_briefs();
+    let repo = dir.path();
+    // A plan review records the commit it was made at.
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "t"],
+        &["config", "user.email", "t@example.com"],
+        &["commit", "-q", "--allow-empty", "-m", "x"],
+    ] {
+        let status = Command::new("git")
+            .args(args)
+            .current_dir(repo)
+            .status()
+            .expect("spawn git");
+        assert!(status.success(), "git {args:?}");
+    }
+    let policy = repo.join(".canon/policy.yaml");
+    let entry = "\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n";
+    let text = std::fs::read_to_string(&policy).unwrap();
+    std::fs::write(&policy, format!("{}\n{entry}", text.trim_end())).unwrap();
+    ok(
+        repo,
+        &["policy", "approve", "--approver", "Ana", "--note", "ok"],
+    );
+    ok(
+        repo,
+        &[
+            "briefs",
+            "attribute",
+            "ready",
+            "--actor",
+            "test-author",
+            "--session",
+            "test-author-session",
+        ],
+    );
+    let shown = data(repo, &["briefs", "get", "ready", "--body", "--json"]);
+    let digest = format!("ready={}", shown["digest"].as_str().unwrap());
+    let review = data(
+        repo,
+        &[
+            "reviews",
+            "brief",
+            "ready",
+            "--as",
+            "reviewer",
+            "--actor",
+            "rev-1",
+            "--session",
+            "s-rev-1",
+            "--round",
+            "1",
+            "--verdict",
+            "approve",
+            "--digest",
+            &digest,
+            "--json",
+        ],
+    );
+    let id = review["reviewId"].as_str().unwrap();
+    ok(
+        repo,
+        &[
+            "briefs",
+            "approve",
+            "ready",
+            "--as",
+            "orchestrator",
+            "--actor",
+            "orch-1",
+            "--session",
+            "orch-session",
+            "--delegated",
+        ],
+    );
+
+    let live = serve_with(repo, true);
+    let list = get(&live, "/api/briefs").json();
+    let delegated = &list["data"]["delegated"][0];
+    assert_eq!(delegated["delegation"]["reviewId"], id, "{list}");
+    let number = delegated["reviewNumber"].as_str().expect("reviewNumber");
+    assert_eq!(number, canon_cli::short::of_id(id));
+
+    let traced = data(repo, &["trace", &number[..8], "--json"]);
+    assert_eq!(traced["resolvedAs"], "review", "{traced}");
+    assert_eq!(traced["operand"], id, "{traced}");
+    assert!(!traced["chain"].as_array().unwrap().is_empty(), "{traced}");
+}
