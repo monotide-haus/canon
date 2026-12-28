@@ -669,10 +669,13 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("migrate_058b/digests.rs", &["migrate"]),
     ("migrate_058b/dispatch.rs", &["migrate"]),
     ("migrate_058b/execute.rs", &["migrate"]),
+    ("migrate_058b/files.rs", &["migrate"]),
     ("migrate_058b/format_marker.rs", &["migrate"]),
+    ("migrate_058b/git_state.rs", &["migrate"]),
     ("migrate_058b/journal.rs", &["migrate"]),
     ("migrate_058b/plan.rs", &["migrate"]),
     ("migrate_058b/restore_progress.rs", &["migrate"]),
+    ("migrate_058b/unmigrated.rs", &["migrate"]),
     (
         "idempotency.rs",
         &[
@@ -1495,6 +1498,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "migrate_058b/build",
         "migrate",
         "migrate_names",
+        "skills",
     ]
     .iter()
     .flat_map(|dir| {

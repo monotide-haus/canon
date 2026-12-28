@@ -68,7 +68,7 @@ unicode-normalization.workspace = true
 flate2 = { workspace = true }
 
 # No-follow directory handles (`openat(O_NOFOLLOW)`/`unlinkat`) for the legacy
-# `.codex/skills` cleanup in `skills.rs`. Already in the lockfile via tempfile.
+# `.codex/skills` cleanup in `skills/legacy_codex.rs`. Already in the lockfile via tempfile.
 # Man pages (`examples/canon-man.rs`), generated at packaging only: the `man` feature is never on for the shipped binary.
 clap_mangen = { version = "0.2", optional = true }
 

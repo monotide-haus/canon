@@ -102,7 +102,7 @@ are code contracts, not merely labels:
   `canon-store`, `canon-gate` or `canon-cli`.
 - [`canon-cli`](crates/canon-cli/src/main.rs) is composition and user-facing
   command wiring. Provider-specific skill materialization lives in
-  `crates/canon-cli/src/skills.rs`; it does not change the canonical source.
+  `crates/canon-cli/src/skills/`; it does not change the canonical source.
 
 The provider-neutral adapter boundary lives in
 [`crates/canon-cli/src/adapter.rs`](crates/canon-cli/src/adapter.rs). It

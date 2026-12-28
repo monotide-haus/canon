@@ -16,7 +16,7 @@ use super::SNAPSHOT_DIR;
 
 // ------------------------------------------------------- the revert of the whole migrate
 
-/// One file of the snapshot: what [`revert_plan`] compares the tree against.
+/// One file of the snapshot: what [`revert_plan`](super::revert_plan) compares the tree against.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Entry {
     pub(crate) sha256: String,
@@ -198,7 +198,7 @@ pub(crate) fn index_entries(repo: &Path, scope: &[String]) -> Result<Vec<String>
 }
 
 /// Copy everything `canon migrate` may touch (`scope`), and the git index entries of it, under `backup`, before the
-/// first step acts: [`revert_plan`] and [`revert_apply`] restore exactly this state, whatever the steps did (the
+/// first step acts: [`revert_plan`](super::revert_plan) and [`revert_apply`](super::revert_apply) restore exactly this state, whatever the steps did (the
 /// renaming, spec and change moves, hooks and skill, the ledger compaction, the review pins, the index rebuild).
 pub fn snapshot(repo: &Path, backup: &Path, scope: &[String]) -> Result<(), String> {
     let tree = scan(repo, scope)?;
@@ -243,7 +243,7 @@ pub(crate) fn derived(relative: &str) -> bool {
 }
 
 /// Records, next to the snapshot, the hash of every file of its scope as `canon migrate` left it, after its last
-/// step. [`revert_plan`] refuses a revert that would restore or remove a file whose hash differs.
+/// step. [`revert_plan`](super::revert_plan) refuses a revert that would restore or remove a file whose hash differs.
 pub fn seal(repo: &Path, backup: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(backup.join(MANIFEST))
         .map_err(|e| format!("no tree manifest in {}: {e}", backup.display()))?;
