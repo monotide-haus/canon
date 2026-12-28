@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::finding_settle" tests="1" failures="0" errors="0"><testcase name="finding_settle_12_the_old_option_names_are_refused_with_the_new_ones" classname="canon-cli::finding_settle" /></testsuite></testsuites>

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::scenario_ids" tests="1" failures="0" errors="0"><testcase name="scenario_retire_04_a_batch_that_leaves_a_surface_without_its_failure_case_closes_nothing" classname="canon-cli::scenario_ids" /></testsuite></testsuites>

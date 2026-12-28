@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::scenario_ids" tests="1" failures="0" errors="0"><testcase name="authoring_scaffold_20_a_batch_of_creations_stops_at_the_number_that_records_name" classname="canon-cli::scenario_ids" /></testsuite></testsuites>

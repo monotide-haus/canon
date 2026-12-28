@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_reads" tests="1" failures="0" errors="0"><testcase name="gate_pull_request_10_an_archived_record_of_another_change_blocks_the_range_that_brings_it_in" classname="canon-cli::pull_request_reads" /></testsuite></testsuites>
