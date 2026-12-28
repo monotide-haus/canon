@@ -251,14 +251,23 @@ fn authoring_scaffold_18_the_offered_number_counts_no_evidence_and_the_block_put
     let (dir, block) = removed_with_evidence();
     let r = dir.path();
 
-    create(r, "demo.one.03", "happy");
-    let kept = records_of(r, "demo.one.03");
+    let (_, refused) = answer(r, &create_args("demo.one.01", "happy", "root"));
+    let hint = refused["error"]["hint"]["text"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{refused}"));
+    let offered = hint
+        .split('`')
+        .find(|word| word.starts_with("demo.one."))
+        .unwrap_or_else(|| panic!("{hint}"));
+    assert_ne!(offered, "demo.one.01", "{hint}");
+    create(r, offered, "happy");
+    let kept = records_of(r, offered);
     assert_eq!(
         kept,
         json!({"evidence": 0, "reviews": 0, "divergences": 0}),
         "{kept}"
     );
-    assert!(gate_names(r, "demo.one.03"), "it has no evidence");
+    assert!(gate_names(r, offered), "it has no evidence");
 
     let feature = std::fs::read_to_string(r.join(SURFACE)).unwrap();
     std::fs::write(r.join(SURFACE), format!("{feature}\n{block}")).unwrap();
