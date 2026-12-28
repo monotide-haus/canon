@@ -976,6 +976,14 @@ fn gate_unlinked_03_a_range_that_cannot_be_read_is_refused_where_there_are_trigg
     let answer = asked(dir.path(), Some(&range));
     assert_eq!(answer["exit"], 2, "{answer:#}");
     assert!(answer["report"].is_null(), "{answer:#}");
+    let out = hermetic::canon()
+        .args(["gate", "check", "--pull-request", "7", "--json"])
+        .args(["--diff", &range])
+        .current_dir(dir.path())
+        .output()
+        .expect("spawn canon binary");
+    let body: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(body["error"]["code"], "GATE_DIFF_INVALID", "{body}");
 
     let (without, _) = unlinked("");
     let answer = asked(without.path(), Some(&range));

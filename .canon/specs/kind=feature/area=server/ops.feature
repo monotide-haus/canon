@@ -147,7 +147,7 @@ Feature: server ops
   @server.ops.14
   Scenario: A definition is saved before the schema it names, and the lock passes once both are there
     Given a repository with a workflows.root and no schema file yet
-    When a writer saves a definition whose steps name a schema below .canon/ in evidence.schema and in verify.evidence.schema
+    When a writer saves a definition whose steps name a schema below .canon/schemas/ in evidence.schema and in verify.evidence.schema
     Then the definition is saved with the warning WORKFLOW_SCHEMA_REQUIRED, and until both schemas are there workflows lock and workflows check fail, gate check reports the problem and nothing is recorded against the version
     And once both schemas are saved with expected none, texts list lists them, texts get answers them and workflows lock passes
     And saving the definition again without the names ends the wait too
@@ -160,7 +160,7 @@ Feature: server ops
   @server.ops.15
   Scenario: A path no definition names is no text, and nothing canon keeps becomes one
     Given a repository whose definitions name no file at a path
-    When a writer saves a schema there first, saves text that is no JSON Schema at a named path, or saves at a record, a file directly in .canon/ or the vocabulary folder that a definition names as its schema
+    When a writer saves a schema there first, saves text that is no JSON Schema at a named path, or saves at a path below .canon/ outside .canon/schemas/ that a definition names as its schema
     Then the first and the last are refused with TEXT_NOT_FOUND and the second with TEXT_INVALID
     And no file is left or changed, and saving the definition and then the schema afterwards ends in a lock that passes
 

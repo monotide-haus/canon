@@ -30,29 +30,8 @@ use crate::workflow::define::{Definitions, Problem};
 const CANON_YAML: &str = "canon.yaml";
 const POLICY_YAML: &str = ".canon/policy.yaml";
 
-/// The folders of `.canon/` that hold what canon writes or runs itself.
-const CANONS_FOLDERS: [&str; 20] = [
-    "archive",
-    "artifacts",
-    "audit",
-    "changes",
-    "context-packs",
-    "dashboard-snapshot",
-    "dispatch",
-    "history",
-    "index",
-    "ingest",
-    "learn",
-    "ledger",
-    "migrate",
-    "migrate-backup",
-    "plugins",
-    "scripts",
-    "skills",
-    "specs",
-    "strategies",
-    "vocab",
-];
+/// The one folder below `.canon/` where a schema that a definition names is a text.
+const SCHEMAS_DIR: &str = ".canon/schemas/";
 
 /// Which kind of text a path holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -195,24 +174,10 @@ pub(crate) fn contained(repo: &Path, path: &str) -> bool {
     })
 }
 
-/// Whether a path that a definition names as a schema is a text: one below `.canon/` where canon keeps nothing of its own.
-/// canon's records, approvals and lock lie directly in `.canon/` or in its folders, and a schema may hold any key, so a save
-/// there could write one of them. A schema outside `.canon/` is a file of the code.
-fn takes_schema(repo: &Path) -> impl Fn(&str) -> bool + '_ {
-    let vocabulary = canon_vocab::manifest::project::load_project(repo)
-        .ok()
-        .flatten()
-        .map(|project| project.vocab_dir);
-    move |path| {
-        path.strip_prefix(paths::CANON_DIR)
-            .and_then(|rest| rest.strip_prefix('/'))
-            .and_then(|rest| rest.split_once('/'))
-            .is_some_and(|(folder, _)| !CANONS_FOLDERS.contains(&folder))
-            && !vocabulary
-                .as_ref()
-                .is_some_and(|folder| repo.join(path).starts_with(folder))
-            && contained(repo, path)
-    }
+/// Whether a path that a definition names as a schema is a text: one in [`SCHEMAS_DIR`]. Everything else below `.canon/` is
+/// canon's own (records, approvals, the lock), and a schema may hold any key, so a save there could write one of them.
+fn takes_schema(repo: &Path, path: &str) -> bool {
+    path.starts_with(SCHEMAS_DIR) && contained(repo, path)
 }
 
 /// A schema that a definition names, that is not there yet and that a save can bring.
@@ -232,7 +197,6 @@ impl Awaited<'_> {
 }
 
 fn awaited<'a>(repo: &Path, definitions: &'a Definitions) -> Vec<Awaited<'a>> {
-    let takes = takes_schema(repo);
     let absent = |path: &str| {
         repo.join(path)
             .symlink_metadata()
@@ -246,7 +210,7 @@ fn awaited<'a>(repo: &Path, definitions: &'a Definitions) -> Vec<Awaited<'a>> {
             let read = definitions.schemas.get(&named.path)?;
             let said = read.compiled.as_ref().err()?;
             (read.digest.is_none()
-                && takes(&named.path)
+                && takes_schema(repo, &named.path)
                 && id_of(&named.path).is_ok()
                 && absent(&named.path))
             .then_some(Awaited {
@@ -332,7 +296,7 @@ impl<'a> Layout<'a> {
         if definition && self.workflows.as_deref().is_some_and(under) {
             return Some(TextKind::Workflow);
         }
-        (self.schemas().contains(path) && takes_schema(self.repo)(path)).then_some(TextKind::Schema)
+        (self.schemas().contains(path) && takes_schema(self.repo, path)).then_some(TextKind::Schema)
     }
 
     /// Whether `path` is a schema a definition names outside `.canon/`: a file of the code, which is committed with the code
@@ -373,7 +337,7 @@ impl<'a> Layout<'a> {
         found.extend(self.schemas().iter().cloned());
         found
             .into_iter()
-            .filter(|path| repo.join(path).is_file())
+            .filter(|path| repo.join(path).is_file() && !self.is_schema_of_the_code(path))
             .filter_map(|path| self.kind(&path).map(|kind| (path, kind)))
             .collect()
     }
@@ -736,11 +700,11 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
     if layout.is_schema_of_the_code(&path) {
         return Err(crate::cli_error::refused(
             "TEXT_NOT_FOUND",
-            format!("`{path}` is a file of the code, which is no text: an evidence schema is one only below `.canon/`"),
+            format!("`{path}` is a file of the code, which is no text: an evidence schema is one only below `.canon/schemas/`"),
         )
         .field("/id")
         .hint(atip::Hint::text(
-            "commit the file with the code, or name a schema below `.canon/` in a new workflow version",
+            "commit the file with the code, or name a schema below `.canon/schemas/` in a new workflow version",
         )));
     }
     let Named { path, kind } = named(repo, &layout, &args.id)?;

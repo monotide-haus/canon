@@ -85637,7 +85637,7 @@
           {
             "code": "TEXT_NOT_FOUND",
             "fix": "`canon texts list` lists the ids; a new text is saved with `--expected none` under the id of its path.",
-            "meaning": "the id names no text of the repository: not a brief, feature file, workflow definition, evidence schema below `.canon/` or settings file, or one that does not exist yet",
+            "meaning": "the id names no text of the repository: not a brief, feature file, workflow definition, evidence schema below `.canon/schemas/` or settings file, or one that does not exist yet",
             "refused": true,
             "retryable": false
           },
@@ -86628,7 +86628,7 @@
           {
             "code": "WORKFLOW_SCHEMA_REQUIRED",
             "fix": "Save each schema with `canon texts put <id> --expected none`, or save the definition again without the name, then run `canon workflows lock`.",
-            "meaning": "`texts put` saved a workflow definition that names an evidence schema below `.canon/` which is not there yet: until it is, `workflows lock` and `workflows check` fail, `gate check` reports it, and nothing can be recorded against the version. The message names the ids of the schemas"
+            "meaning": "`texts put` saved a workflow definition that names an evidence schema below `.canon/schemas/` which is not there yet: until it is, `workflows lock` and `workflows check` fail, `gate check` reports it, and nothing can be recorded against the version. The message names the ids of the schemas"
           },
           {
             "code": "WORKFLOW_SKIP_UNCHECKED",
@@ -89020,8 +89020,8 @@
       "scope": [
         "findings settle"
       ],
-      "since": "0.72.0",
-      "to": "0.72.0"
+      "since": "0.71.0",
+      "to": "0.71.0"
     },
     {
       "from": "0.70.0",
@@ -89033,8 +89033,8 @@
       "scope": [
         "findings settle"
       ],
-      "since": "0.72.0",
-      "to": "0.72.0"
+      "since": "0.71.0",
+      "to": "0.71.0"
     },
     {
       "from": "0.50.0",

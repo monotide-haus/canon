@@ -1484,6 +1484,7 @@ fn server_ops_14_a_definition_is_saved_before_the_schema_it_names() {
     let writer = [("CANON_ACTOR", "a1"), ("CANON_SESSION", "s1")];
     let (exit, body) = run_env(r, &done, &writer);
     assert_eq!(exit, Some(2), "{body}");
+    assert!(!r.join(".canon/ledger/kind=workflow_event").exists());
 
     saved_text(r, RECEIPT_ID, SCHEMA, "none");
     refused(r, &["workflows", "lock"], "WORKFLOW_CHECK_FAILED");
@@ -1561,6 +1562,10 @@ fn server_ops_15_a_path_no_definition_names_is_no_text_and_nothing_of_canons_bec
         ".canon/artifacts/x.json",
         ".canon/vocab/x.json",
         ".canon/words/x.json",
+        // a folder in the place of a file of canon's, a folder only canon reads, and one that is the ledger where case folds
+        ".canon/policy.approval.json/x.json",
+        ".canon/prompts/reviewer/v1.json",
+        ".canon/Ledger/x.json",
     ] {
         let named = r.join("workflows/delivery/2.0.0.yaml");
         std::fs::write(&named, definition("2.0.0", Some(path), None)).unwrap();
@@ -1631,6 +1636,8 @@ fn server_ops_18_a_schema_outside_canon_is_a_file_of_the_code() {
         assert!(error["hint"].to_string().contains("commit"), "{error}");
         assert_eq!(std::fs::read_to_string(r.join(path)).unwrap(), SCHEMA);
     }
-    assert!(listed(r).iter().all(|(path, _)| path != paths[0]));
+    assert!(listed(r)
+        .iter()
+        .all(|(path, _)| !paths.contains(&path.as_str())));
     ok(r, &["workflows", "lock"]);
 }

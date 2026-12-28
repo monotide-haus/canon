@@ -102,7 +102,7 @@ Secrets are files. Git gets them from a credential helper. They are never in an 
 
 ## Texts and files {#server-texts}
 
-`texts.put` saves a brief, a feature file, a workflow definition, an evidence schema that a definition names below `.canon/`, or a settings file (`canon.yaml`, the policy, the scale, `canon.project.yaml`) whole, with the `sha256` of the text that was read, or `none` for a new one. A schema outside `.canon/` is a file of the code, and nothing canon keeps itself under `.canon/` becomes a text by being named.
+`texts.put` saves a brief, a feature file, a workflow definition, an evidence schema that a definition names below `.canon/schemas/`, or a settings file (`canon.yaml`, the policy, the scale, `canon.project.yaml`) whole, with the `sha256` of the text that was read, or `none` for a new one. A schema outside `.canon/` is a file of the code, and nothing else below `.canon/` becomes a text by being named.
 
 - If the text has moved, the answer is 409 with the current hash, writer and time, and nothing is saved. An `If-Match` header was rejected: atip does not carry it, and its weak entity tags do not qualify for it.
 - A text that does not pass canon's own check is taken back. A published workflow version and the schemas it names cannot change. A definition is saved while a schema it names is not there yet. A brief with blockers is saved and says so: it is a draft, and its approval refuses them.

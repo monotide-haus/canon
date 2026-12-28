@@ -105,10 +105,8 @@ JSON, relative to the repository root.
 - `format` is an annotation, not a rule: state what must hold with `pattern`, `enum` or `const`. canon does not
   compare versions; write "1.4.0 or later" as a `pattern`.
 - canon before 0.62 refuses a definition with `schema`, so every reader upgrades before a repository publishes one.
-- `canon texts get`, `list` and `put` take a schema that a definition names when it lies below `.canon/`, such as
-  `.canon/schemas/review-receipt-1.schema.json`, outside what canon keeps there itself (`ledger`, `archive`, `changes`,
-  `index`, `specs`, `artifacts`, the vocabulary folder, the files directly in `.canon/` and the like). Save the
-  definition first: a path no definition names is `TEXT_NOT_FOUND`. The definition is saved with
+- `canon texts get`, `list` and `put` take a schema that a definition names when it lies below `.canon/schemas/`, such as
+  `.canon/schemas/review-receipt-1.schema.json`. The rest of `.canon/` is canon's own. Save the definition first: a path no definition names is `TEXT_NOT_FOUND`. The definition is saved with
   `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing, and until it is there `canon workflows lock` and
   `canon workflows check` fail, `canon gate check` reports the problem and nothing can be recorded against that
   version. Saving the schema, or saving the definition again without the name, ends it. `put` does not change the

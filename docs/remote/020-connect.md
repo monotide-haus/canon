@@ -121,7 +121,7 @@ canon texts put '.canon~schemas~receipt.json' --expected none --content "$(cat r
 canon workflows lock
 ```
 
-A schema is a text only below `.canon/`, where canon keeps nothing of its own, and only once a definition names it: before that it is `TEXT_NOT_FOUND`. The definition is saved with the warning `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing. A schema elsewhere is a file of the product's code: commit and push it, and `texts put` does not save it. The same holds in a folder ([workflows](../../canon/skills/reference/canon-workflows.md#an-artifact-step-can-name-a-json-schema)).
+A schema is a text only below `.canon/schemas/`, and only once a definition names it: before that it is `TEXT_NOT_FOUND`. The definition is saved with the warning `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing. The rest of `.canon/` is canon's own. A schema elsewhere is a file of the product's code: commit and push it, and `texts put` does not save it. The same holds in a folder ([workflows](../../canon/skills/reference/canon-workflows.md#an-artifact-step-can-name-a-json-schema)).
 
 ### A repository imported without its vocabulary
 

@@ -16,7 +16,7 @@ A repository on a server takes a new workflow together with the evidence schemas
 
 ### Added
 
-- `canon texts get`, `list` and `put` take the evidence schemas that the workflow definitions name below `.canon/`, such as `.canon/schemas/receipt.json`, outside what canon keeps there itself. Save the definition first: it is saved with the warning `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing. `put` does not change the bytes of a schema that a locked version names, and it saves no schema outside `.canon/`, which is committed with the code (#482).
+- `canon texts get`, `list` and `put` take the evidence schemas that the workflow definitions name below `.canon/schemas/`. Save the definition first: it is saved with the warning `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing. `put` does not change the bytes of a schema that a locked version names, and it saves no schema outside `.canon/`, which is committed with the code (#482).
 - `canon workflows check` warns (`WORKFLOW_SKIP_UNCHECKED`) of a step with an independent `verify` that is `skippable: true`, because a skip with any rationale settles it. No exit status or lock state changes (#479).
 
 ### Changed
