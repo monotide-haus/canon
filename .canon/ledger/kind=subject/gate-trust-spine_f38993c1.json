@@ -3,7 +3,7 @@
     "agent_id": "canon",
     "role": "implementer"
   },
-  "at": "2026-12-28T06:38:00.090948255Z",
+  "at": "2026-12-28T05:52:21.928570670Z",
   "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
   "change_ids": [
     "canon-0-30-rust-sweep",
@@ -37,10 +37,9 @@
     "canon-0-63-git-batch-reads",
     "canon-0-66-deleted-tests",
     "canon-0-70-stale-paths",
-    "canon-0-71-pull-request-reads",
-    "canon-0-72-lint"
+    "canon-0-71-pull-request-reads"
   ],
-  "digest": "sha256:3d49caf26cdd16ccf8a191e70d4578c9708160fe2c3a04f8406c18a7fb26c07c",
+  "digest": "sha256:6c9ef10ae9313018754dc213c2e0e3801bacf4dd7139c448b16493582d44acf8",
   "domain": "dev",
   "kind": "subject",
   "owner_role": "implementer",

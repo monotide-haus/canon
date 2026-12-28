@@ -2,7 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.71.0 (2026-12-28)
+## 0.71.0 (2026-12-29)
 
 The check of a pull request reads the records of its own changes and little else (`canon-0-71-pull-request-reads`, #374).
 
