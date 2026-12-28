@@ -1,23 +1,35 @@
 {
-  "activity": "finding-raised",
+  "activity": "finding-closed",
   "actor": {
     "agent_id": "brief-reviewer-072",
-    "role": "reviewer"
+    "role": "reviewer",
+    "session_id": "01a2ba67-075d-76fc-a833-384001355975"
   },
-  "at": "2026-12-28T06:38:59.971844170Z",
+  "at": "2026-12-28T06:39:58.401349504Z",
   "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
   "change_id": "canon-0-72-lint",
   "code_tree": "ec62fdc269673778c9cfe53f7f413aeb23ae9c91",
-  "digest": "sha256:a852f7e279d4811e3292bdf19201bfa7521797a9bfd5b3ea99eeb3202158daae",
-  "disposition": "open",
+  "digest": "sha256:7eaa04f8343eb0c1437cc3ff29f46226033494c11e322487caeeb25b81fbecad",
+  "disposition": "fixed",
   "file_quote": {
     "exact": "- 가정: 새로 더하는 규칙의 기본값은 `warn` 이하로 낸다. canon을 올렸다고 저장소가 붉어지지 않는다.",
     "prefix": " 막는 안은 버렸다. 드물고, 걸리면 결정 번호로 푼다.\n",
     "suffix": "\n- 가정: `canon lint`라는 명령은 두지 않는다"
   },
   "file_ref": ".canon/changes/canon-0-72-lint/brief.md:103",
+  "first_fixed": {
+    "at": "2026-12-28T06:39:58.401349504Z",
+    "by": {
+      "agent_id": "brief-reviewer-072",
+      "role": "reviewer",
+      "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+    }
+  },
   "introduced_unknown": true,
   "kind": "finding",
+  "resolution_code_tree": "9f421fa493d6c60c1c4492913ed62a0ce3a293f0",
+  "resolution_sha": "bde4b4a5e6e0053894a8dc5a7ae62e9ff3beb42a",
+  "resolution_worktree_dirty": false,
   "review_id": "01MAXNZ97ZFR593M0Y8QGZW0CT",
   "reviewed_sha": "2c3ff03a7488c6a5a05e17c96e4e1bcfe3ee59fc",
   "reviewer": "brief-reviewer-072",

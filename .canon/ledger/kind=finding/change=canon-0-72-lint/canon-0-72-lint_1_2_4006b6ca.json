@@ -1,23 +1,35 @@
 {
-  "activity": "finding-raised",
+  "activity": "finding-closed",
   "actor": {
     "agent_id": "brief-reviewer-072",
-    "role": "reviewer"
+    "role": "reviewer",
+    "session_id": "01a2ba67-075d-76fc-a833-384001355975"
   },
-  "at": "2026-12-28T06:38:58.718094365Z",
+  "at": "2026-12-28T06:39:57.678559264Z",
   "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
   "change_id": "canon-0-72-lint",
   "code_tree": "ec62fdc269673778c9cfe53f7f413aeb23ae9c91",
-  "digest": "sha256:10c8a8af06420ae046600a2a2f7e6a23bcce131b633a7ad41036d29851f4ec18",
-  "disposition": "open",
+  "digest": "sha256:767d5767d8be9f25c5404ee99a464009657fe1dcc3c9bf193c38861ab3064492",
+  "disposition": "fixed",
   "file_quote": {
     "exact": "- 브리프의 규칙. 그다음 판에서 옮긴다. 브리프마다 적는 `waive`는 그대로다.",
     "prefix": "머지와 흐름의 규칙. 다음 판에서 `lint`로 옮긴다.\n",
     "suffix": "\n- 저장소가 규칙을 새로 짓는 일.\n"
   },
   "file_ref": ".canon/changes/canon-0-72-lint/brief.md:110",
+  "first_fixed": {
+    "at": "2026-12-28T06:39:57.678559264Z",
+    "by": {
+      "agent_id": "brief-reviewer-072",
+      "role": "reviewer",
+      "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+    }
+  },
   "introduced_unknown": true,
   "kind": "finding",
+  "resolution_code_tree": "9f421fa493d6c60c1c4492913ed62a0ce3a293f0",
+  "resolution_sha": "bde4b4a5e6e0053894a8dc5a7ae62e9ff3beb42a",
+  "resolution_worktree_dirty": false,
   "review_id": "01MAXNZ97ZFR593M0Y8QGZW0CT",
   "reviewed_sha": "2c3ff03a7488c6a5a05e17c96e4e1bcfe3ee59fc",
   "reviewer": "brief-reviewer-072",
