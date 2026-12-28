@@ -392,7 +392,19 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("items/defer.rs", &["items defer"]),
     ("items/mark.rs", &["items mark"]),
     (
-        "works/items.rs",
+        "works/items/files.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
+    (
+        "works/items/load.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
+    (
+        "works/items/mod.rs",
+        &["items list", "items replace", "items defer", "items mark"],
+    ),
+    (
+        "works/items/scenarios.rs",
         &["items list", "items replace", "items defer", "items mark"],
     ),
     (
@@ -595,6 +607,21 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("init.rs", &["init"]),
     // `require_spec_root`: the refusal of a `--project` no configured spec root carries, made by every write command that takes one.
+    (
+        "inventory/corpus.rs",
+        &[
+            "evidence add",
+            "evidence audit",
+            "evidence approval-payload",
+            "reviews scenario",
+            "reviews change",
+            "divergences add",
+            "divergences resolve",
+            "divergences defer",
+            "divergences accept",
+            "scenarios create",
+        ],
+    ),
     (
         "inventory/refresh.rs",
         &[
@@ -896,6 +923,20 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // names one (the `workflows` leaves, the tagged writers and the brief's frontmatter through `briefs check`); `commands`
     // (`check`, `show`, `status`) and `write` (`lock` and the event leaves) are the group's handlers, which emit under
     // a constant the scan cannot read.
+    (
+        "workflow/define/config.rs",
+        &[
+            "workflows",
+            "evidence add",
+            "evidence add-all",
+            "reviews",
+            "findings create",
+            "findings close",
+            "briefs check",
+            "briefs approve",
+            "briefs get",
+        ],
+    ),
     (
         "workflow/define/lock.rs",
         &[
@@ -1431,6 +1472,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "dispatch",
         "inventory",
         "works",
+        "works/items",
         "finding",
         "subject",
         "delegation",
