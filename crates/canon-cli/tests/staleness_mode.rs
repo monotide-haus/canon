@@ -388,13 +388,25 @@ fn gate_staleness_off_09_a_wrong_mode_and_an_unknown_key_fail_the_gate_as_uncove
     }
 }
 
-/// gate.staleness-off.10 (F3): `canon context` prints `mode` beside `max_commits_behind` and `surface_scoped`, in text and in JSON; absent, it is `require`.
+/// gate.staleness-off.10 (F3): `canon context` says the mode of `staleness`: in text as the level of `evidence-stale` with its options, in JSON as `mode`. Absent, it is `require` in JSON, and the text says that the rule is at its default.
 #[test]
 fn gate_staleness_off_10_canon_context_prints_the_staleness_mode() {
-    for (policy, mode) in [
-        ("staleness:\n  mode: warn\n", "warn"),
-        ("staleness:\n  mode: off\n", "off"),
-        ("", "require"),
+    for (policy, mode, line) in [
+        (
+            "staleness:\n  mode: warn\n",
+            "warn",
+            "    evidence-stale: warn (max_commits_behind: ",
+        ),
+        (
+            "staleness:\n  mode: off\n",
+            "off",
+            "    evidence-stale: off",
+        ),
+        (
+            "",
+            "require",
+            "  lint (0 rules set, the others at their default;",
+        ),
     ] {
         let dir = project(policy);
         let repo = dir.path();
@@ -407,9 +419,6 @@ fn gate_staleness_off_10_canon_context_prints_the_staleness_mode() {
             .output()
             .expect("spawn canon");
         let printed = text(&out);
-        assert!(
-            printed.contains(&format!("staleness: mode={mode} max_commits_behind=")),
-            "{printed}"
-        );
+        assert!(printed.contains(line), "{line:?} is not in {printed}");
     }
 }

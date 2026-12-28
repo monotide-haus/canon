@@ -26,7 +26,7 @@ pub fn render_json(surface: &ContextReport) -> String {
 /// prompt injection, never a full schema dump (ported from the donor's
 /// `context_outline`). It opens with a short header: a pointer to `canon
 /// status` (this outline says what CAN be authored, never where the repo
-/// stands) and, when no `spec_coverage` section is in force, the policy
+/// stands) and, when the policy asks nothing of a scenario, the policy
 /// warning, then a blank line before `capabilityVersion:`.
 pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> String {
     let want = |name: &str| fields.is_none_or(|f| f.iter().any(|x| x == name));

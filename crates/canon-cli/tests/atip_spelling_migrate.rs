@@ -154,6 +154,35 @@ fn commit_plan(repo: &Path, preview: &Value) -> Value {
     ))
 }
 
+/// The second run plans the move of the old policy keys alone, which a person approves (0.72); it is committed as theirs.
+fn move_policy(repo: &Path) {
+    let planned = preview(repo);
+    let paths: Vec<&str> = planned["data"]["effects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|effect| effect["path"].as_str())
+        .collect();
+    assert_eq!(
+        paths,
+        [".canon/policy.yaml", ".canon/policy.approval.json"],
+        "{planned}"
+    );
+    let digest = planned["data"]["planDigest"].as_str().unwrap();
+    ok(
+        repo,
+        &[
+            "migrate",
+            "--commit",
+            "--plan-digest",
+            digest,
+            "--approver",
+            "owner",
+            "--json",
+        ],
+    );
+}
+
 fn steps(report: &Value) -> Vec<String> {
     report["data"]["steps"]
         .as_array()
@@ -347,6 +376,7 @@ fn atip_claim20_16_migrate_moves_a_0_48_repository_and_the_retrieve_hook_speaks_
             "{envelope}"
         );
     }
+    move_policy(repo);
     let again = preview(repo);
     assert!(
         again["data"]["effects"].as_array().unwrap().is_empty(),
@@ -462,6 +492,7 @@ fn atip_claim20_18_a_hook_line_a_word_change_would_not_mend_is_listed_and_left()
             "other-cli hook run"
         ]
     );
+    move_policy(repo);
     let again = preview(repo);
     assert!(
         again["data"]["effects"].as_array().unwrap().is_empty(),
