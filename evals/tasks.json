@@ -441,7 +441,7 @@
       "instructions": "Repair subject-to-change/evidence joins so a report cannot attach evidence from another repository or work identity. Keep unknown joins visible as violations.",
       "setup_seed": {"files": [{"path": "join.txt", "content": "subject repo-a must not join evidence repo-b\n"}]},
       "expected_contract": {"checks": [{"name": "subject-tests", "kind": "command", "command": ["cargo", "test", "-p", "canon-cli", "--test", "subject"], "exit_code": 0}]},
-      "allowed_diff_paths": ["crates/canon-cli/src/subject.rs", "crates/canon-cli/src/evidence.rs", "crates/canon-cli/tests/subject.rs", "crates/canon-model/src/**"],
+      "allowed_diff_paths": ["crates/canon-cli/src/subject.rs", "crates/canon-cli/src/evidence/**", "crates/canon-cli/tests/subject.rs", "crates/canon-model/src/**"],
       "forbidden_side_effects": {"paths": ["Cargo.lock", ".github/**", "target/**"]},
       "grader": {"command": ["cargo", "test", "-p", "canon-cli", "--test", "subject"], "exit_code": 0, "output_schema": {"type": "text"}},
       "required_evidence": [{"path": ".canon/evidence/subject-join.json", "format": "json", "required_keys": ["status", "joined", "violations", "commands"]}],

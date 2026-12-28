@@ -37,7 +37,7 @@ written, so the first run measures steady state. It holds:
 - with `--staged-batch B`, `bench/batch-B.xml`, a JUnit report with one case for
   each of B scenarios spread over the corpus. The batch entry point is
   `canon evidence add-all --project root --report junit:bench/batch-B.xml --class test-run --ref bench --role implementer --actor bench-batch`
-  (`land_batch` in `crates/canon-cli/src/evidence.rs`).
+  (`land_batch` in `crates/canon-cli/src/evidence/add_all.rs`).
 
 The policy asks for evidence, a failure case per feature and reviews, so the
 gate reports violations. That is intended: the per-scenario checks have

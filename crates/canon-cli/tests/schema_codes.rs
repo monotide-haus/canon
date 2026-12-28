@@ -317,7 +317,20 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     ("dispatch.rs", &["runs create", "runs end"]),
     ("divergence.rs", &["divergences"]),
-    ("evidence.rs", &["evidence add", "evidence audit"]),
+    ("evidence/mod.rs", &["evidence add", "evidence audit"]),
+    ("evidence/add_all.rs", &["evidence add", "evidence audit"]),
+    (
+        "evidence/approval_payload.rs",
+        &["evidence add", "evidence audit"],
+    ),
+    ("evidence/args.rs", &["evidence add", "evidence audit"]),
+    (
+        "evidence/argument_checks.rs",
+        &["evidence add", "evidence audit"],
+    ),
+    ("evidence/briefs.rs", &["evidence add", "evidence audit"]),
+    ("evidence/own_looks.rs", &["evidence add", "evidence audit"]),
+    ("evidence/store.rs", &["evidence add", "evidence audit"]),
     ("finding/add.rs", &["findings create", "findings close"]),
     (
         "finding/citations.rs",
@@ -1316,6 +1329,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "items",
         "roadmap",
         "directives",
+        "evidence",
         "gate",
         "brief_check",
     ]
@@ -1402,7 +1416,9 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
                     continue;
                 }
                 file_has_codes = true;
-                if name == "evidence.rs" && matches!(function, "run_add_all" | "land_batch_inner") {
+                if name == "evidence/add_all.rs"
+                    && matches!(function, "run_add_all" | "land_batch_inner")
+                {
                     table
                         .get_mut("evidence add-all")
                         .expect("declared operation")

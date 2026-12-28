@@ -31,7 +31,7 @@ every 2nd subject adopts a chore change with an approved brief (the gate and
 report with one case for each of B scenarios spread across the corpus. The
 batch entry point under test is
 `canon evidence add-all --project root --report junit:bench/batch-B.xml ...`
-(`land_batch` in canon-cli/src/evidence.rs): B records landing in a ledger
+(`land_batch` in canon-cli/src/evidence/add_all.rs): B records landing in a ledger
 that already holds S*N*E.
 
 Python 3, standard library only.

@@ -253,7 +253,7 @@ fn atip_codesplit_01_a_missing_subject_a_contradiction_and_an_empty_value_answer
 /// corpus is `TASK_NOT_FOUND` in both (never a catch-all code), with the hint of the task and not of the other command; `EVIDENCE_INVALID`, the
 /// catch-all they shared, is no longer a code. A malformed `--surface-ref` is refused by the argument validator (`USAGE`) in both commands before
 /// any state is read; a `--surface-ref` that gets past it is `EVIDENCE_ARGUMENT_INVALID` with the field `--surface-ref` (the unit test of
-/// `evidence.rs`, `atip_codesplit_01_a_surface_ref_that_gets_past_the_validator_is_an_invalid_argument`).
+/// `evidence/mod.rs`, `atip_codesplit_01_a_surface_ref_that_gets_past_the_validator_is_an_invalid_argument`).
 #[test]
 fn atip_codesplit_01_a_task_that_names_no_task_is_task_not_found_for_the_payload_and_the_attestation_alike(
 ) {
