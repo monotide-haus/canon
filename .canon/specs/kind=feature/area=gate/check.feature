@@ -116,7 +116,7 @@ Feature: gate check
   @case:failure
   @gate.check.11
   Scenario: A non-slug entry in exclude_lanes poisons the section rather than vanishing
-    Given a spec_coverage section whose exclude_lanes carries a value that is not a kebab-case slug
+    Given a lint section whose exclude_lanes carries a value that is not a kebab-case slug
     When the policy is resolved
     Then the section is reported unusable, naming the value
     And the gate refuses rather than treating the section as absent
@@ -148,7 +148,7 @@ Feature: gate check
   @case:failure
   @gate.check.14
   Scenario: A surface that specifies only its golden path is reported when failure cases are required
-    Given a spec_coverage policy that requires the failure case
+    Given a policy whose rule case-missing requires the failure case
     And one surface whose scenarios are all tagged happy and another with a failure scenario
     When the gate checks the repository
     Then it reports uncovered-cell for the golden-path-only surface naming the missing case
@@ -179,10 +179,10 @@ Feature: gate check
   @subject:gate-trust-spine
   @case:failure
   @gate.check.17
-  Scenario: With require_review the gate reports unreviewed and open-blocker gaps on a subject claimed done
+  Scenario: With review-missing and open-blocker the gate reports unreviewed and open-blocker gaps on a subject claimed done
     Given a verifying subject whose scenario carries only its implementer's evidence and no review
     And an open blocker finding on a change the subject adopted
-    And a spec_coverage policy whose require_review section takes its defaults
+    And a policy that sets review-missing, open-blocker and blocker-unverified to error with their defaults
     When the gate checks the repository
     Then it reports unreviewed-promotion naming the scenario and the missing review
     And it reports open-blocker naming the change, round and seq of the finding
@@ -191,21 +191,21 @@ Feature: gate check
   @subject:gate-trust-spine
   @case:happy
   @gate.check.18
-  Scenario: require_review takes its defaults from an empty section and resolves each field on its own
-    Given a spec_coverage section with an empty require_review mapping
+  Scenario: review-missing takes its defaults from a level alone and resolves each option on its own
+    Given a policy that sets review-missing to error and writes no options
     When the policy is resolved
-    Then review is required at verifying and shipped, by a distinct actor, with open blockers blocking
-    And setting scope, distinct_actor or block_on_findings changes only that field
-    And a section without require_review resolves exactly as it did before
+    Then review is required at verifying and shipped, by a distinct actor
+    And setting scope or distinct_actor changes only that option
+    And a policy without review-missing asks for no review
 
   # canon: {"schema":1,"at":"2026-10-09T00:00:00Z","actor":{"agent_id":"canon"}}
   @subject:gate-trust-spine
   @case:failure
   @gate.check.19
-  Scenario: A malformed require_review fails the gate instead of reading as off
-    Given a require_review section with an unknown status, an unknown key, a null or a scalar
+  Scenario: A malformed review-missing fails the gate instead of reading as off
+    Given a review-missing entry with an unknown status, an unknown key, a null or a scalar
     When the policy is resolved
-    Then the whole spec_coverage section is invalid and names the problem
+    Then the entry is one violation that names the problem
     And the gate reports it rather than skipping review
 
   # canon: {"schema":1,"at":"2026-10-10T15:34:48Z","actor":{"agent_id":"canon"}}
@@ -213,7 +213,7 @@ Feature: gate check
   @case:edge
   @gate.check.20
   Scenario: The gate says when spec coverage is off without changing its exit code
-    Given a spec corpus with scenarios and a policy without a spec_coverage section
+    Given a spec corpus with scenarios and a policy whose lint rules ask for no evidence
     When the gate checks the repository
     Then it prints one advisory on stdout naming the scenario count and .canon/policy.yaml
     And the exit code is what it would be without the advisory
@@ -223,7 +223,7 @@ Feature: gate check
   @case:edge
   @gate.check.21
   Scenario: The coverage-off advisory is silent with the section present or no scenarios
-    Given a spec_coverage section, even one with require_evidence false, or a corpus with no scenarios
+    Given a policy that writes a rule about evidence, even at off, or a corpus with no scenarios
     When the gate checks the repository
     Then no coverage-off advisory is printed
 
@@ -279,8 +279,8 @@ Feature: gate check
   @subject:gate-trust-spine
   @case:failure
   @gate.check.62
-  Scenario: A scenario the require_audit sample selects is uncovered-cell until a decided audit exists
-    Given spec_coverage.require_audit with rate 0.5, seed canon-0.15 and every scenario in scope
+  Scenario: A scenario the audit-missing sample selects is uncovered-cell until a decided audit exists
+    Given audit-missing at error with rate 0.5, seed canon-0.15 and every scenario in scope
     When the gate is checked
     Then exactly the scenarios whose sha256(seed, 0x00, project, 0x00, scenario) first 8 bytes fall below rate times 2^64 are uncovered-cell with an audit detail
     And an indeterminate latest audit still owes one, and a confirmed audit clears it
@@ -290,8 +290,8 @@ Feature: gate check
   @subject:gate-trust-spine
   @case:edge
   @gate.check.63
-  Scenario: require_audit scope defaults to claimed-done subjects and its rate bounds are inclusive
-    Given require_audit with rate 1 and no scope
+  Scenario: The scope of audit-missing defaults to claimed-done subjects and its rate bounds are inclusive
+    Given audit-missing at error with rate 1 and no scope
     When the owning subject is building, then verifying
     Then the gate is clean while building and red while verifying, and the ship guard refuses the owed audit
     And with rate 0 nothing is sampled
@@ -300,10 +300,10 @@ Feature: gate check
   @subject:gate-trust-spine
   @case:failure
   @gate.check.64
-  Scenario: A malformed require_audit poisons the spec_coverage section
-    Given require_audit with a rate out of range, no rate, an unknown key, a string rate, an unknown scope status, or null
+  Scenario: A malformed audit-missing fails the gate
+    Given audit-missing with a rate out of range, no rate, an unknown key, a string rate, an unknown scope status, or null
     When the gate is checked
-    Then it exits 1 with spec_coverage unusable, naming the problem
+    Then it exits 1 naming the wrong entry of audit-missing
 
   # canon: {"schema":1,"at":"2026-10-10T19:30:46Z","actor":{"agent_id":"canon"}}
   @subject:gate-trust-spine
@@ -311,7 +311,7 @@ Feature: gate check
   @flow:canon-0-61-4-migrate-truth.F4
   @gate.check.40
   Scenario: A review that predates 0.23 pinning does not count and every surface names what clears it
-    Given require_review and a review written before 0.23 pinning
+    Given review-missing at error and a review written before 0.23 pinning
     When `canon subjects move`, `canon gate check` and `canon status` read it
     Then each says the review does not count and that `canon migrate` rewrites it only if it can show the review is still current, else `canon reviews scenario`
     And the move to verifying is refused, and for a subject already verifying the gate exits 1 with unreviewed-promotion on that scenario
@@ -343,7 +343,7 @@ Feature: gate check
   @case:happy
   @gate.check.90
   Scenario: canon migrate pins a review written before 0.15 that is still current, and it counts afterwards
-    Given require_review and reviews written before 0.15 whose pin is the commit they reviewed, and the scenarios unchanged since
+    Given review-missing at error and reviews written before 0.15 whose pin is the commit they reviewed, and the scenarios unchanged since
     When `canon gate check` runs, then `canon migrate` previews its plan and is run again with `--commit` and the previewed plan digest, then `canon gate check` again
     Then the first gate exits 1 and names `canon migrate`
     And migrate rewrites each review with the verdict and checks of its scenario's latest evidence, keeping its reviewer
@@ -354,7 +354,7 @@ Feature: gate check
   @case:failure
   @gate.check.91
   Scenario: canon migrate leaves a review stale when its scenario changed after the commit it pinned
-    Given require_review and reviews written before 0.15 of two scenarios, pinned to the commit they reviewed
+    Given review-missing at error and reviews written before 0.15 of two scenarios, pinned to the commit they reviewed
     When one scenario's steps change in a later commit and `canon migrate` is previewed and committed
     Then the unchanged scenario's review is pinned and counts, and the changed one's review is left as it was
     And `canon gate check` exits 1 with unreviewed-promotion on the changed scenario only
@@ -364,7 +364,7 @@ Feature: gate check
   @case:failure
   @gate.check.92
   Scenario: canon migrate leaves a review stale when its scenario has evidence newer than the review
-    Given require_review and a review written before 0.15 of a scenario unchanged since its pinned commit
+    Given review-missing at error and a review written before 0.15 of a scenario unchanged since its pinned commit
     When evidence for that scenario is recorded after the review and `canon migrate` is previewed and committed
     Then the review is left as it was and `canon gate check` exits 1 with unreviewed-promotion on that scenario
 
@@ -374,7 +374,7 @@ Feature: gate check
   @flow:canon-0-61-4-migrate-truth.F2
   @gate.check.93
   Scenario: canon migrate leaves a review it cannot check and lists it
-    Given require_review and reviews written before 0.15, pinned to a commit the repository does not have, to a commit that predates the scenario, and to no commit id
+    Given review-missing at error and reviews written before 0.15, pinned to a commit the repository does not have, to a commit that predates the scenario, and to no commit id
     When `canon migrate` is previewed and committed and then `canon gate check` runs
     Then each is listed as cannot check with what was missing and left as it is
     And the gate exits 1 with unreviewed-promotion on their scenarios
@@ -384,7 +384,7 @@ Feature: gate check
   @case:edge
   @gate.check.94
   Scenario: canon migrate finds a review's scenario in the file it lived in at the pinned commit
-    Given require_review and reviews written before 0.15 pinned to a commit where their scenarios lived in another feature file
+    Given review-missing at error and reviews written before 0.15 pinned to a commit where their scenarios lived in another feature file
     When the scenarios have since moved, unchanged, to a new file and `canon migrate` is previewed and committed
     Then the scenarios are found in the old file at the pinned commit
     And both reviews are pinned and the gate exits 0
@@ -557,7 +557,7 @@ Feature: gate check
   @flow:canon-0-61-4-migrate-truth.F4
   @gate.check.110
   Scenario: A current old review is led to canon migrate, which pins it
-    Given require_review and reviews written before 0.15 of scenarios unchanged since
+    Given review-missing at error and reviews written before 0.15 of scenarios unchanged since
     When `canon gate check` runs, then `canon migrate` is committed
     Then the gate first exits 1, saying `canon migrate` rewrites a review only if it can show it is still current
     And migrate pins each review, keeping its reviewer, the gate exits 0, and a second migrate changes nothing

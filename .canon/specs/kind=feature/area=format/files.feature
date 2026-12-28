@@ -107,7 +107,7 @@ Feature: The schemas of the files canon users write
   @flow:canon-0-57-artifact-schemas.F5
   @format.files.10
   Scenario: policy approve accepts the starter policies and refuses one that breaks its schema with POLICY_INVALID
-    Given each starter policy canon init writes, this repository's policy, and a policy whose staleness max_commits_behind is a word
+    Given each starter policy canon init writes, this repository's policy, and a policy whose trust_required is a list
     When canon policy approve runs on each
     Then the starter policies and this repository's are approved
     And the broken one is refused with POLICY_INVALID and policy.approval.json is not written
@@ -118,7 +118,7 @@ Feature: The schemas of the files canon users write
   @flow:canon-0-57-artifact-schemas.F5
   @format.files.11
   Scenario: briefs approve refuses an unapproved policy that breaks its schema and does not check an approved one
-    Given a change with a clean brief and a policy whose staleness value breaks policy-yaml.schema.json
+    Given a change with a clean brief and a policy whose trust_required breaks policy-yaml.schema.json
     When canon briefs approve runs by a human and relayed with a ref, and again once those policy bytes are approved
     Then both first approvals are refused with POLICY_INVALID and brief.md, policy.approval.json and approval-relay.json stay as they were
     And with the policy bytes approved already the policy is not checked and the brief is approved

@@ -109,7 +109,7 @@ Feature: subject lifecycle
   @subject.lifecycle.11
   Scenario: Shipping is refused until each owned surface specifies a required case
     Given a verifying subject whose only scenario is attested but specifies no failure path
-    And a spec_coverage policy that requires the failure case
+    And a policy whose rule case-missing requires the failure case
     When it is moved to shipped
     Then the command exits 1 reporting the surface and the missing case, and the subject stays verifying
     And once an attested failure scenario is added on that surface the move succeeds
@@ -118,9 +118,9 @@ Feature: subject lifecycle
   @subject:subject-lifecycle
   @case:failure
   @subject.lifecycle.12
-  Scenario: With require_review, entering its scope is refused while an owned scenario has no review
+  Scenario: With review-missing at error, entering its scope is refused while an owned scenario has no review
     Given a building subject whose only scenario is attested by its implementer and never reviewed
-    And a spec_coverage policy whose require_review section takes its defaults
+    And a policy that sets review-missing, open-blocker and blocker-unverified to error with their defaults
     When it is moved to verifying
     Then the command exits 1 reporting unreviewed-promotion for that scenario and naming --override-reason
     And it prints which review checks it ran, and the subject stays building
@@ -160,7 +160,7 @@ Feature: subject lifecycle
   @case:edge
   @subject.lifecycle.16
   Scenario: An override reason moves the subject, records the waiver and keeps the gap visible
-    Given a building subject with an unreviewed scenario under require_review
+    Given a building subject with an unreviewed scenario under review-missing at error
     When it is moved to verifying with an override reason and an actor
     Then the move succeeds and the subject records the reason, the waived classes and the actor
     And the gate stays green but lists the gap as an advisory naming the waiver
@@ -180,8 +180,8 @@ Feature: subject lifecycle
   @subject:subject-lifecycle
   @case:edge
   @subject.lifecycle.18
-  Scenario: Without require_review the guard is silent and review records change nothing
-    Given a spec_coverage policy with no require_review section
+  Scenario: Without review-missing the guard is silent and review records change nothing
+    Given a policy without review-missing and open-blocker
     When a subject with unreviewed scenarios and an open blocker finding is moved to verifying
     Then the move succeeds with exactly the pre-0.12 output and no status_override
     And the gate output is byte-identical to the same repository without any review records
@@ -191,7 +191,7 @@ Feature: subject lifecycle
   @case:edge
   @subject.lifecycle.19
   Scenario: The review guard says which checks it skipped outside its scope
-    Given a spec_coverage policy whose require_review section takes its defaults
+    Given a policy that sets review-missing, open-blocker and blocker-unverified to error with their defaults
     When a proposed subject is moved to specced
     Then the move succeeds
     And the guard reports both review checks as skipped because specced is not in its scope

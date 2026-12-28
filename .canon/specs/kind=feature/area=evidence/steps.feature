@@ -52,8 +52,8 @@ Feature: evidence knows the steps it was recorded for
   @case:failure
   @flow:canon-0-68-seen-before-shipping.F2
   @evidence.steps.05
-  Scenario: staleness.mode off does not switch off evidence of other steps
-    Given staleness.mode off and a scenario with evidence
+  Scenario: evidence-stale off does not switch off evidence of other steps
+    Given evidence-stale at off and a scenario with evidence
     When a step of it changes
     Then canon gate check reports stale-evidence
 
@@ -97,9 +97,9 @@ Feature: evidence knows the steps it was recorded for
   @case:failure
   @flow:canon-0-68-seen-before-shipping.F2
   @evidence.steps.09
-  Scenario: Only a scenario spec_coverage requires evidence of turns canon gate check red
+  Scenario: Only a scenario evidence-steps judges turns canon gate check red
     Given evidence of a scenario whose step changed since
-    When spec_coverage.scope leaves out the status of its subject, or exclude_lanes names its lane
+    When the scope of evidence-steps leaves out the status of its subject, or exclude_lanes names its lane
     Then canon gate check reports no stale-evidence and the ship guard still refuses
 
   # canon: {"schema":1,"at":"2026-12-27T02:10:10Z","actor":{"agent_id":"canon-findings-068","role":"implementer"}}

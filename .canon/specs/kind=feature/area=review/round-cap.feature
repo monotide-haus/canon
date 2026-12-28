@@ -6,8 +6,8 @@ Feature: review round-cap
   @case:happy
   @flow:canon-0-61-review-round-cap.F1
   @review.round-cap.01
-  Scenario: A reviews.max_rounds cap in policy is read and enforced; without the key rounds are unlimited
-    Given a repository whose .canon/policy.yaml sets reviews.max_rounds to 3, and a second one without a reviews section
+  Scenario: A cap on review rounds in the policy is read and enforced; without the rule rounds are unlimited
+    Given a repository whose .canon/policy.yaml sets review-rounds to error with max_rounds 3, and a second one without the rule
     When canon gate check runs and canon reviews brief records round 3 and round 4 in each
     Then the capped repository reports no policy-keys violation, writes round 3 and refuses round 4, and the uncapped one writes round 7 as before
 
@@ -16,10 +16,10 @@ Feature: review round-cap
   @case:failure
   @flow:canon-0-61-review-round-cap.F1
   @review.round-cap.02
-  Scenario: A malformed reviews section or an unparsable policy refuses both write commands and raises one violation
-    Given policies holding reviews null, an empty reviews map, max_rounds 0, -1, 2.5 or "3", an unknown key under reviews, and a policy file that does not parse
+  Scenario: A malformed review-rounds entry or an unparsable policy refuses both write commands and raises one violation
+    Given policies whose review-rounds is null, an empty map, without max_rounds, with max_rounds 0, -1, 2.5 or "3", or with an unknown option, and a policy file that does not parse
     When canon gate check, canon reviews brief and canon findings create run
-    Then each malformed section gives one review-round-cap violation, and both write commands refuse with CONFIG_INVALID reason POLICY and no error.field, without writing
+    Then each malformed entry gives one violation that names it, and both write commands refuse with CONFIG_INVALID reason POLICY and no error.field, without writing
 
   # canon: {"schema":1,"at":"2026-12-20T12:37:27Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:review-attestation
@@ -87,20 +87,20 @@ Feature: review round-cap
   @case:happy
   @flow:canon-0-61-review-round-cap.F5
   @review.round-cap.09
-  Scenario: canon init writes reviews.max_rounds 3 into a new repository's policy
+  Scenario: canon init writes review-rounds with max_rounds 3 into a new repository's policy
     Given an empty directory
     When canon init runs
-    Then the written .canon/policy.yaml holds reviews.max_rounds 3
+    Then the written .canon/policy.yaml sets review-rounds to error with max_rounds 3
 
   # canon: {"schema":1,"at":"2026-12-20T12:41:59Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:review-attestation
   @case:failure
   @flow:canon-0-61-review-round-cap.F5
   @review.round-cap.10
-  Scenario: canon migrate leaves an existing policy without reviews unchanged
-    Given an existing repository whose policy has no reviews section
+  Scenario: canon migrate leaves an existing policy without a round cap unchanged
+    Given an existing repository whose policy has no old key and no round cap
     When canon migrate runs
-    Then the policy gains no reviews section and its digest is unchanged
+    Then the policy gains no round cap and its digest is unchanged
 
   # canon: {"schema":1,"at":"2026-12-23T00:09:28Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:review-attestation
@@ -109,21 +109,20 @@ Feature: review round-cap
   @review.round-cap.11
   Scenario: Rounds recorded before the start time never break the cap
     Given plan review rounds 4 to 7 recorded with no cap, and a policy that then caps rounds at 3
-    When `reviews.since` is set to now and `canon gate check` runs
+    When the approval of the cap says it holds from now and `canon gate check` runs
     Then the four rounds reported without the start time are no longer reported
     And a later round past the limit is reported until the start time is moved past it
-    And the policy `canon init` writes has no start time
 
   # canon: {"schema":1,"at":"2026-12-23T00:09:29Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:review-attestation
   @case:failure
   @flow:canon-0-61-4-review-cap-since.F1
   @review.round-cap.12
-  Scenario: An unusable start time is one violation and refuses both writes
-    Given a start time that is not a time, does not exist, has no offset, is empty or lies in the future
+  Scenario: An unusable start time fails the gate and refuses both writes
+    Given an approval whose start time is not a time, does not exist, has no offset or is empty
     When `canon gate check`, `canon reviews brief` and `canon findings create` run
-    Then the gate reports one review-round-cap violation and both writes are refused with nothing written
-    And editing the start time of an approved policy fails the gate until a human approves the policy again
+    Then the gate fails and both writes past the cap are refused with nothing written
+    And editing the cap of an approved policy fails the gate until a human approves the policy again
 
   # canon: {"schema":1,"at":"2026-12-23T00:09:29Z","actor":{"agent_id":"canon-owner","role":"planner"}}
   @subject:review-attestation

@@ -128,7 +128,7 @@ Feature: gate staleness-scope
   @flow:canon-0-70-stale-paths.F1
   @gate.staleness-scope.24
   Scenario: Commits past the ceiling are listed with both counts and the code paths committed since
-    Given `staleness.max_commits_behind: 1` and a subject's scenario whose evidence declares no surface
+    Given `max_commits_behind: 1` of `evidence-stale` and a subject's scenario whose evidence declares no surface
     When two commits change code, one of which also changes a record of canon and a file of `code.exclude`, and `canon status` and `canon gate check` run
     Then both list one `commits_behind` group with `commitsBehind` 2, `maxCommitsBehind` 1 and the code paths alone
     And each text says `2 commits behind (max 1)`
@@ -151,11 +151,11 @@ Feature: gate staleness-scope
   @case:edge
   @flow:canon-0-70-stale-paths.F1
   @gate.staleness-scope.16
-  Scenario: Under staleness.mode warn a group says warnOnly, and under off there is none
+  Scenario: Under evidence-stale at warn a group says warnOnly, and under off there is none
     Given a scenario whose evidence is stale by its declared surface and by commits
-    When `canon status` and `canon gate check` run under `staleness.mode: warn`
-    Then each group says `warnOnly` and its text line ends with `(staleness.mode: warn)`, and the exit status is 0
-    And under `staleness.mode: off` neither answer lists anything
+    When `canon status` and `canon gate check` run under `evidence-stale: warn`
+    Then each group says `warnOnly` and its text line ends with `(evidence-stale: warn)`, and the exit status is 0
+    And under `evidence-stale: off` neither answer lists anything
 
   # canon: {"schema":1,"at":"2026-12-28T04:29:24Z","actor":{"agent_id":"canon-scaffold"}}
   @subject:gate-trust-spine
