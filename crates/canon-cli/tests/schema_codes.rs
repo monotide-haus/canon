@@ -762,7 +762,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         ],
     ),
     // `run_revert` builds the revert's refusals with its own `refused` closure.
-    ("migrate_names.rs", &["migrate"]),
+    ("migrate_names/reverting.rs", &["migrate"]),
     ("policy_approval.rs", &["briefs approve", "policy approve"]),
     (
         "paging.rs",
