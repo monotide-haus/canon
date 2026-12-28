@@ -1344,11 +1344,12 @@ fn atip_constraints_18_a_declared_domain_or_rule_answers_before_any_state_is_rea
 fn atip_constraints_20_a_requires_clap_skips_because_of_a_conflict_is_enforced() {
     let digest =
         "--commit --plan-digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-    for given in ["--actor a", "--approver b", "--note c"] {
+    // `--approver` stands alone since 0.72: a person approves the move of the policy with it, and `--note` is what they said.
+    for (given, missing) in [("--actor a", "/relayedVia"), ("--note c", "/approver")] {
         assert_refused(
             &empty(&format!("canon migrate {digest} {given}"), None),
             "INPUT_INVALID",
-            "/relayedVia",
+            missing,
         );
     }
     // The rest of the relation is intact: a revert answers at the repository, and a relayed commit names its role.

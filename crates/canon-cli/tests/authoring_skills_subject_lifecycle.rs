@@ -364,6 +364,8 @@ fn skills_install_21_only_the_seven_human_acts_name_no_agent_role() {
 fn skills_install_22_the_write_commands_do_their_own_bookkeeping() {
     let dir = repo();
     let repo = dir.path();
+    // A rule asks nothing of a scenario written before a person approved it.
+    ok(repo, &["policy", "approve", "--approver", "owner"]);
     ok(
         repo,
         &[
