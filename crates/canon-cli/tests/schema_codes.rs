@@ -252,7 +252,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     // `check` is shared by `brief check` and `brief approve`.
     (
-        "brief_check.rs",
+        "brief_check/load.rs",
+        &["briefs check", "briefs approve", "briefs get"],
+    ),
+    (
+        "brief_check/commands.rs",
         &["briefs check", "briefs approve", "briefs get"],
     ),
     // `RequireRefs::load`: the refusal of a `briefs.require_refs` that does not read, emitted by `check`'s callers.
@@ -1306,6 +1310,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "roadmap",
         "directives",
         "gate",
+        "brief_check",
     ]
     .iter()
     .flat_map(|dir| {
