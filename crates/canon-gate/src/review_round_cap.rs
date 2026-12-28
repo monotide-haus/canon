@@ -84,10 +84,10 @@ pub fn cap(policy: &PolicyResolution) -> Result<Option<ReviewCap>, CapUnreadable
     let since = match lint.since_when(|then| {
         rounds_of(then.rule(RuleId::REVIEW_ROUNDS)).is_some_and(|n| n <= max_rounds)
     }) {
-        Since::Beginning => None,
+        // Without an approval the cap holds what is written now, with no round more; the gate judges a recorded round by
+        // its own time, and passes over it.
+        Since::Beginning | Since::Unapproved => None,
         Since::Approval(at) => Some(at),
-        // No approval covers the cap: every round there is was recorded before it.
-        Since::Unapproved => Some(Utc::now()),
     };
     Ok(Some(ReviewCap { max_rounds, since }))
 }
@@ -647,7 +647,8 @@ mod tests {
         );
     }
 
-    /// The cap is one at every level but `off`, whatever its approval; without one it began now, after every round there is.
+    /// The cap is one at every level but `off`, approved or not; without an approval it has no start time, so a stage gets no
+    /// round past it.
     #[test]
     fn the_rule_caps_rounds_at_every_level_but_off() {
         for level in ["hint", "info", "warn", "error", "off"] {
@@ -658,7 +659,7 @@ mod tests {
                 PolicyResolution::resolve(&gate_ctx.repo, &canon_policy::SchemaRegistry::load());
             let cap = cap(&policy).unwrap();
             assert_eq!(cap.map(|cap| cap.max_rounds), (level != "off").then_some(3));
-            assert!(cap.is_none_or(|cap| cap.since.is_some()), "{level}");
+            assert!(cap.is_none_or(|cap| cap.since.is_none()), "{level}");
         }
         let (_dir, gate_ctx) = fixture("lint: { rules: { review-rounds: error } }\n");
         let policy =
