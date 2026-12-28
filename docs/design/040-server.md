@@ -102,10 +102,10 @@ Secrets are files. Git gets them from a credential helper. They are never in an 
 
 ## Texts and files {#server-texts}
 
-`texts.put` saves a brief, a feature file, a workflow definition or a settings file (`canon.yaml`, the policy, the scale, `canon.project.yaml`) whole, with the `sha256` of the text that was read, or `none` for a new one.
+`texts.put` saves a brief, a feature file, a workflow definition, an evidence schema that a definition names below `.canon/`, or a settings file (`canon.yaml`, the policy, the scale, `canon.project.yaml`) whole, with the `sha256` of the text that was read, or `none` for a new one. A schema outside `.canon/` is a file of the code, and nothing canon keeps itself under `.canon/` becomes a text by being named.
 
 - If the text has moved, the answer is 409 with the current hash, writer and time, and nothing is saved. An `If-Match` header was rejected: atip does not carry it, and its weak entity tags do not qualify for it.
-- A text that does not pass canon's own check is taken back. A published workflow version cannot change. A brief with blockers is saved and says so: it is a draft, and its approval refuses them.
+- A text that does not pass canon's own check is taken back. A published workflow version and the schemas it names cannot change. A definition is saved while a schema it names is not there yet. A brief with blockers is saved and says so: it is a draft, and its approval refuses them.
 - Saving a brief records its author.
 
 A change also holds files: receipts, images, and what a workflow step names. They lie beside its brief, and `files.list`, `files.get` and `files.put` are the one way to them. Bytes are sent first with `PUT /repos/{owner}/{name}/uploads/{sha256}`, at most `uploads.maxMib` of the server's settings, by default 25 MiB; `OPTIONS` on the same path says how much, so that a client refuses a larger file before it sends it. An upload that nothing uses is deleted after a day. A file sent for a call about works may be of a private one, so it is deleted when that call ends, whatever its outcome; a repeat sends it again.

@@ -105,12 +105,23 @@ JSON, relative to the repository root.
 - `format` is an annotation, not a rule: state what must hold with `pattern`, `enum` or `const`. canon does not
   compare versions; write "1.4.0 or later" as a `pattern`.
 - canon before 0.62 refuses a definition with `schema`, so every reader upgrades before a repository publishes one.
+- `canon texts get`, `list` and `put` take a schema that a definition names when it lies below `.canon/`, such as
+  `.canon/schemas/review-receipt-1.schema.json`, outside what canon keeps there itself (`ledger`, `archive`, `changes`,
+  `index`, `specs`, `artifacts`, the vocabulary folder, the files directly in `.canon/` and the like). Save the
+  definition first: a path no definition names is `TEXT_NOT_FOUND`. The definition is saved with
+  `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing, and until it is there `canon workflows lock` and
+  `canon workflows check` fail, `canon gate check` reports the problem and nothing can be recorded against that
+  version. Saving the schema, or saving the definition again without the name, ends it. `put` does not change the
+  bytes of a schema that a locked version names (`TEXT_INVALID`).
+- A schema outside `.canon/` is a file of the code, which `texts put` does not save: commit it with the code.
 
 ## Commands
 
 - `canon workflows check`: every problem with its file and JSON Pointer (`WORKFLOW_CHECK_FAILED`, exit 1), then each
   version's lock state. A warning (`data.warnings`, `meta.warnings`) refuses nothing and leaves the exit status as it
-  is. Reads only.
+  is. It warns (`WORKFLOW_SKIP_UNCHECKED`) of a step with an independent `verify` that is `skippable: true`, because
+  `workflows skip` settles it with any rationale and nobody verifies it: write `skippable: false`, or `notNeededWhen`
+  with the step that replaces it. Reads only.
 - `canon workflows lock`: lock the versions not yet locked, each with the schemas it names.
 - `canon workflows get <id>@<version> [--effective]`: one version as written, or its steps after `extends` with every
   rule of `roles` and `separate` and the version it comes from.

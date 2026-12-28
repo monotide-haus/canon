@@ -287,7 +287,7 @@ pub enum Command {
         #[command(subcommand)]
         action: BriefCommand,
     },
-    /// Read and save the repository's texts: briefs, feature files, workflow definitions and settings files
+    /// Read and save the repository's texts: briefs, feature files, workflows, evidence schemas and settings
     #[command(name = "texts")]
     Text {
         #[command(subcommand)]

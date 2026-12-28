@@ -1497,3 +1497,100 @@ fn server_workload_01_a_pod_claims_saves_and_hands_a_work_with_its_token_file_al
         "{history}"
     );
 }
+
+/// The fixture whose settings name a workflow folder; its code holds a schema, `schemas/receipt.json`.
+fn with_workflows() -> Fixture {
+    Fixture::with(|work, reviewed| {
+        fixture::records(work, reviewed);
+        let settings = work.join("canon.yaml");
+        let configured = fs::read_to_string(&settings).unwrap();
+        fs::write(
+            &settings,
+            format!("{configured}\nworkflows:\n  root: workflows\n"),
+        )
+        .unwrap();
+        for (path, body) in [
+            ("workflows/.gitkeep", ""),
+            ("schemas/receipt.json", "{\"type\": \"object\"}\n"),
+        ] {
+            let file = work.join(path);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, body).unwrap();
+        }
+    })
+}
+
+/// A definition of `delivery@1.0.0` with one step whose evidence is an artifact of `schema`.
+fn delivery(schema: &str) -> String {
+    format!(
+        "schema: workflow/1\nid: delivery\nversion: 1.0.0\ntitle: Delivery\nsteps:\n  - id: review\n    title: Review\n    evidence: {{ required: true, kind: artifact, schema: {schema} }}\n    next: []\n"
+    )
+}
+
+/// `canon <args> --json` as [`LEAD`] in the empty folder `dir`: whether it succeeded, and the answer.
+fn called(server: &Server, dir: &Path, args: &[&str]) -> (bool, Value) {
+    let out = server.canon(dir, LEAD, &[args, &["--json"]].concat());
+    let body = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("{args:?}: not JSON ({e}): {}", said(&out)));
+    (out.status.success(), body)
+}
+
+fn new_text<'a>(id: &'a str, body: &'a str) -> [&'a str; 7] {
+    ["texts", "put", id, "--content", body, "--expected", "none"]
+}
+
+const DELIVERY_ID: &str = "workflows~delivery~1.0.0.yaml";
+
+#[test]
+fn server_ops_17_a_server_takes_a_new_workflow_and_its_schema_and_locks_it() {
+    let server = serve(with_workflows());
+    let dir = server.folder("workflows");
+    server.login(&dir);
+    let schema = "{\"type\": \"object\"}\n";
+    let (ran, early) = called(
+        &server,
+        &dir,
+        &new_text(".canon~schemas~receipt.json", schema),
+    );
+    assert_eq!(early["error"]["code"], "TEXT_NOT_FOUND", "{ran}: {early}");
+
+    let definition = delivery(".canon/schemas/receipt.json");
+    let (ran, saved) = called(&server, &dir, &new_text(DELIVERY_ID, &definition));
+    assert!(ran, "{saved}");
+    assert_eq!(
+        saved["meta"]["warnings"][0]["code"], "WORKFLOW_SCHEMA_REQUIRED",
+        "{saved}"
+    );
+    let (ran, locked) = called(&server, &dir, &["workflows", "lock"]);
+    assert!(!ran, "{locked}");
+
+    let (ran, saved) = called(
+        &server,
+        &dir,
+        &new_text(".canon~schemas~receipt.json", schema),
+    );
+    assert!(ran, "{saved}");
+    assert_eq!(saved["data"]["kind"], "schema", "{saved}");
+    let (ran, locked) = called(&server, &dir, &["workflows", "lock"]);
+    assert!(ran, "{locked}");
+}
+
+#[test]
+fn server_ops_18_a_server_saves_no_schema_that_is_a_file_of_the_code() {
+    let server = serve(with_workflows());
+    let dir = server.folder("code-schema");
+    server.login(&dir);
+    let definition = delivery("schemas/receipt.json");
+    let (ran, saved) = called(&server, &dir, &new_text(DELIVERY_ID, &definition));
+    assert!(ran, "{saved}");
+    let other = "{\"type\": \"string\"}\n";
+    let (ran, refused) = called(&server, &dir, &new_text("schemas~receipt.json", other));
+    assert!(!ran, "{refused}");
+    assert_eq!(refused["error"]["code"], "TEXT_NOT_FOUND", "{refused}");
+    assert!(
+        refused["error"]["hint"].to_string().contains("commit"),
+        "{refused}"
+    );
+    let (ran, locked) = called(&server, &dir, &["workflows", "lock"]);
+    assert!(ran, "{locked}");
+}

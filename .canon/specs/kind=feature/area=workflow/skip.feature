@@ -64,6 +64,6 @@ Feature: workflow skip
   @flow:canon-0-72-workflow-files.F2
   @workflow.skip.06
   Scenario: A step that cannot be skipped by hand, or has no independent verification, is not warned of
-    Given steps that are not skippable, have no verify, or whose verify is not independent
+    Given steps that are not skippable, have no verify, or whose verify is not independent, beside one that is skippable and independently verified
     When canon workflows check runs
-    Then it warns of none of them with WORKFLOW_SKIP_UNCHECKED
+    Then it warns WORKFLOW_SKIP_UNCHECKED of that one alone

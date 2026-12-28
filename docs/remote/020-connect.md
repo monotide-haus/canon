@@ -111,6 +111,18 @@ Nothing else goes into the `remote:` block. The settings now live on the server:
 
 Remove canon's own steps from the product's CI, except those that send test reports. A job that cannot reach the server cannot ask it for the gate; an agent does.
 
+### A new workflow that names a schema
+
+Save the definition first, then each schema it names, then lock:
+
+```sh
+canon texts put 'workflows~delivery~1.1.0.yaml' --expected none --content "$(cat delivery-1.1.0.yaml)" --actor <your id> --session <any id>
+canon texts put '.canon~schemas~receipt.json' --expected none --content "$(cat receipt.json)" --actor <your id> --session <any id>
+canon workflows lock
+```
+
+A schema is a text only below `.canon/`, where canon keeps nothing of its own, and only once a definition names it: before that it is `TEXT_NOT_FOUND`. The definition is saved with the warning `WORKFLOW_SCHEMA_REQUIRED` while a schema is missing. A schema elsewhere is a file of the product's code: commit and push it, and `texts put` does not save it. The same holds in a folder ([workflows](../../canon/skills/reference/canon-workflows.md#an-artifact-step-can-name-a-json-schema)).
+
 ### A repository imported without its vocabulary
 
 A canon server before 0.68 imported `.canon/vocab/` and left `canon.project.yaml` behind, so it takes any domain. Save the file from a checkout, taking it from the commit that was imported:

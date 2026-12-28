@@ -6046,3 +6046,108 @@ fn workflow_trigger_12_the_verdict_does_not_read_the_reason() {
         "{said}"
     );
 }
+
+/// A workflow of `build` and `review`; `review` is what else the entry of the second says.
+fn screen(review: &str) -> String {
+    format!(
+        "schema: workflow/1
+id: screen
+version: 1.0.0
+title: Screen
+steps:
+  - id: build
+    title: Build
+    evidence: {{required: false, kind: path}}
+    next: [review]
+  - id: review
+    title: Review
+    evidence: {{required: false, kind: path}}
+{review}    next: []
+"
+    )
+}
+
+/// workflow.skip.05 (F2, failure path): a step that somebody else verifies and anyone may skip is warned of once, also
+/// where another workflow inherits it, and neither the exit status nor a lock state changes.
+#[test]
+fn workflow_skip_05_a_skippable_step_with_an_independent_verify_is_warned_of() {
+    let skippable = screen("    skippable: true\n    verify: {role: reviewer}\n");
+    let dir = repo_files("", &[("workflows/screen/1.0.0.yaml", &skippable)]);
+    let r = dir.path();
+    let body = ok(r, &["workflows", "check"]);
+    assert_eq!(warned(&body), ["WORKFLOW_SKIP_UNCHECKED"]);
+    let warning = &body["data"]["warnings"][0];
+    assert_eq!(warning["file"], "workflows/screen/1.0.0.yaml");
+    assert_eq!(warning["pointer"], "/steps/1");
+    let said = warning["message"].as_str().unwrap();
+    for named in ["`review`", "skippable: false", "notNeededWhen"] {
+        assert!(said.contains(named), "{said}");
+    }
+
+    let child = "schema: workflow/1
+id: screen
+version: 1.1.0
+title: Screen
+extends: screen@1.0.0
+steps:
+  - id: build
+    override: true
+    title: Build again
+";
+    write(r, "workflows/screen/1.1.0.yaml", child);
+    let out = run(r, &["workflows", "check"]);
+    let (exit, _, reason) = refusal(&out);
+    assert_eq!((exit, reason.as_str()), (Some(2), "WORKFLOW_UNLOCKED"));
+    assert_eq!(warned(&json(&out)), ["WORKFLOW_SKIP_UNCHECKED"]);
+    ok(r, &["workflows", "lock"]);
+    let body = ok(r, &["workflows", "check"]);
+    assert_eq!(warned(&body), ["WORKFLOW_SKIP_UNCHECKED"]);
+    let states: Vec<&Value> = body["data"]["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|version| &version["lock"])
+        .collect();
+    assert_eq!(states, ["locked"; 3]);
+}
+
+/// workflow.skip.06 (F2): a step that cannot be skipped by hand, has no `verify` or one that need not be independent is
+/// not warned of, beside one that is.
+#[test]
+fn workflow_skip_06_a_step_that_loses_no_independent_verify_is_not_warned_of() {
+    // the entry of `review` ends the file, so further steps follow it
+    let steps = "    skippable: true
+    verify: {role: reviewer}
+    next: [required]
+  - id: required
+    title: Required
+    evidence: {required: false, kind: path}
+    skippable: false
+    verify: {role: reviewer}
+    next: [unverified]
+  - id: unverified
+    title: Unverified
+    evidence: {required: false, kind: path}
+    skippable: true
+    next: [own]
+  - id: own
+    title: Own
+    evidence: {required: false, kind: path}
+    skippable: true
+    verify: {role: reviewer, independent: false}
+    next: [by-default]
+  - id: by-default
+    title: By default
+    evidence: {required: false, kind: path}
+    verify: {role: reviewer}
+";
+    let dir = repo_files("", &[("workflows/screen/1.0.0.yaml", &screen(steps))]);
+    let body = ok(dir.path(), &["workflows", "check"]);
+    let warned_of: Vec<&Value> = body["data"]["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|warning| &warning["pointer"])
+        .collect();
+    assert_eq!(warned_of, ["/steps/1"], "{body}");
+}

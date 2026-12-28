@@ -74,6 +74,7 @@ pub fn check_report(defs: &Definitions) -> WorkflowCheckReport {
             .warnings
             .iter()
             .chain(&defs.condition_warnings)
+            .chain(&defs.skip_warnings)
             .cloned()
             .collect(),
     }
@@ -105,6 +106,7 @@ pub fn run_check(repo: &Path, json: bool) -> u8 {
     for (code, warnings) in [
         ("WORKFLOW_BRANCHES_REQUIRED", &defs.warnings),
         ("WORKFLOW_CONDITION_UNCHECKED", &defs.condition_warnings),
+        ("WORKFLOW_SKIP_UNCHECKED", &defs.skip_warnings),
     ] {
         for warning in warnings {
             crate::json_out::warn(

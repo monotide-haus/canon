@@ -320,7 +320,7 @@ usage: canon status
 canon status --json
 ```
 ```text
-# Read one text (a brief, a feature file, a workflow definition or a settings file) with its sha256
+# Read one text (a brief, a feature file, a workflow definition, an evidence schema it names or a settings file) with its sha256
 usage: canon texts get <ID> [<ID>]* [--each] [--limit <LIMIT>] [--cursor <CURSOR>]
 ```
 ```bash
