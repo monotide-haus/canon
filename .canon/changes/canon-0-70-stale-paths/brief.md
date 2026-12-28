@@ -127,3 +127,5 @@ stale evidence: code moved under 3 scenario(s)
 - 낡음과 chore 요구의 판정 규칙.
 - 단계 글이 바뀌었거나, 묶인 파일의 내용이 없어졌거나, 시험 대상이 사라져 낡은 경우. 지금 문장이 원인을 말한다.
 - 대시보드와 서버의 웹 화면.
+
+Approved: journey 2026-12-28T02:11:03Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MAX6H98CD34HZBQ07PTQ7KMD)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAX6H98CD34HZBQ07PTQ7KMD) (code tree 46bd22e5d59fbf21ca15a3b89159740c656316ba) (brief sha256:88dffd74758599c52b547f5fe618e24a9aaa4e2af975d499f4d6f286033356fc)
