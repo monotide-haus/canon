@@ -318,7 +318,13 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("dispatch.rs", &["runs create", "runs end"]),
     ("divergence.rs", &["divergences"]),
     ("evidence.rs", &["evidence add", "evidence audit"]),
-    ("finding.rs", &["findings create", "findings close"]),
+    ("finding/add.rs", &["findings create", "findings close"]),
+    (
+        "finding/citations.rs",
+        &["findings create", "findings close"],
+    ),
+    ("finding/close.rs", &["findings create", "findings close"]),
+    ("finding/list.rs", &["findings create", "findings close"]),
     ("files.rs", &["files put"]),
     ("finding_settle.rs", &["findings settle"]),
     // A record that does not read: the writers of links, and `changes list` through the pull request it asks about.
@@ -1306,6 +1312,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "remote",
         "workflow",
         "works",
+        "finding",
         "items",
         "roadmap",
         "directives",
