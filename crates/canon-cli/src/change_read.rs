@@ -611,8 +611,8 @@ impl Freshly {
             .as_deref()
     }
 
-    fn save(&mut self) {
-        if let Some(kept) = &mut self.kept {
+    fn save(self) {
+        if let Some(kept) = self.kept {
             kept.save();
         }
     }
