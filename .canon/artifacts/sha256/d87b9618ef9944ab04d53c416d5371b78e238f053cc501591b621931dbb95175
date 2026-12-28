@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::scenario_ids" tests="1" failures="0" errors="0"><testcase name="scenario_retire_06_elements_that_spell_one_repository_two_ways_are_judged_together" classname="canon-cli::scenario_ids" /></testsuite></testsuites>

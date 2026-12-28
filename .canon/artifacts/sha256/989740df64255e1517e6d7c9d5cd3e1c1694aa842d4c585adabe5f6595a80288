@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::record_format_058b" tests="1" failures="0" errors="0"><testcase name="authoring_migrate_33_an_approval_recorded_without_a_line_stands_through_a_later_migration" classname="canon-cli::record_format_058b" /></testsuite></testsuites>

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_reads" tests="1" failures="0" errors="0"><testcase name="gate_pull_request_11_an_archived_record_of_another_change_is_left_to_the_plain_check" classname="canon-cli::pull_request_reads" /></testsuite></testsuites>

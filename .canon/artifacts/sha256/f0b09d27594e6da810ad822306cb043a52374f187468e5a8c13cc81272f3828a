@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::scenario_ids" tests="1" failures="0" errors="0"><testcase name="scenario_retire_03_a_batch_that_closes_a_whole_surface_is_written_in_any_order" classname="canon-cli::scenario_ids" /></testsuite></testsuites>

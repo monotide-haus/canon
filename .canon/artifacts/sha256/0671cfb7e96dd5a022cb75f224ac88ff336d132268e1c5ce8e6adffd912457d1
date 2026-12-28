@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="scripts/test-server-release.py" tests="1" failures="0" errors="0"><testcase name="test_server_workload_10_the_chart_mounts_the_platforms_files_only_when_the_settings_name_them" classname="scripts/test-server-release.py" /></testsuite></testsuites>
