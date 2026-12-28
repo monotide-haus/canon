@@ -15,10 +15,27 @@ pub struct RuleLine {
     pub rule: &'static str,
     pub level: Level,
     /// Every option the rule takes, by name, with the value it has.
+    #[schemars(with = "BTreeMap<String, OptionValue>")]
     pub options: BTreeMap<String, serde_json::Value>,
     /// The level of the rule in a policy that does not write it.
     pub default: Level,
     pub since: RuleSince,
+}
+
+/// The shapes the value of an option has in an answer, for the schema: `Options::to_json` writes them.
+#[derive(Debug, JsonSchema)]
+#[serde(untagged)]
+pub enum OptionValue {
+    Flag(bool),
+    Number(f64),
+    /// `all`, or a word such as the strength of a binding.
+    Word(String),
+    /// Statuses, cases or lanes.
+    Names(Vec<String>),
+    /// A value decided for each scenario by a CEL expression.
+    Predicate {
+        cel: String,
+    },
 }
 
 /// Since when a rule has the level and the options it has now.
