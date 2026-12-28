@@ -620,6 +620,10 @@ impl crate::run::Code for Code {
         Ok(found)
     }
 
+    fn refresh(&self, repository: &Repository) -> Result<(), StoreError> {
+        Code::refresh(self, repository)
+    }
+
     fn tip(&self, repository: &Repository) -> Result<Option<String>, StoreError> {
         tip(&self.store.folder(repository)?)
     }

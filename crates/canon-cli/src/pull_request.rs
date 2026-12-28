@@ -229,7 +229,7 @@ pub struct Scope {
     /// The archive's files the judged range changed, by their path below it: one of them that does not read is told to the pull
     /// request that brings it in, whoever's it is.
     brought: BTreeSet<String>,
-    /// The changes of the judged range its triggers are asked of, every linked change being closed: their workflows are
+    /// The open changes of the judged range its triggers are asked of, every linked change being closed: their workflows are
     /// judged, and nothing else of them.
     ranged: Vec<ChangeId>,
 }
@@ -317,12 +317,10 @@ impl Scope {
             || self.holds(&violation.subject)
     }
 
-    /// Whether `subject` is a workflow, `workflow <change>:…`, of a change the range is asked of.
+    /// Whether `subject` is a workflow of a change the range is asked of, or one of its events.
     fn asks(&self, subject: &str) -> bool {
-        subject
-            .strip_prefix("workflow ")
-            .and_then(|named| named.split_once(':'))
-            .is_some_and(|(head, _)| self.ranged.iter().any(|change| change.as_str() == head))
+        workflow_of(subject)
+            .is_some_and(|named| self.ranged.iter().any(|change| change.as_str() == named))
     }
 
     /// Whether `subject` is a file of the archive the judged range changed.
@@ -352,14 +350,8 @@ impl Scope {
 
     /// Whether what a violation or an advisory names as its subject belongs here.
     pub fn holds(&self, subject: &str) -> bool {
-        // `workflow <change>:…` and `workflow_event <change>#<seq>`; `workflow <name>@<version>` and `workflow <file>`
-        // are definitions, which are rules.
-        let of_workflow = ["workflow ", "workflow_event "]
-            .iter()
-            .find_map(|prefix| subject.strip_prefix(prefix));
-        if let Some(named) = of_workflow {
-            let head = named.split([':', '#']).next().unwrap_or(named);
-            return !self.of_another_change(head);
+        if let Some(named) = workflow_of(subject) {
+            return !self.of_another_change(named);
         }
         if is_record(subject) {
             return !self.record_of_another(subject);
@@ -399,6 +391,16 @@ impl Scope {
             |part: &str| self.known_changes.contains(part) || self.known_subjects.contains(part);
         names_another(path, &ours, &known)
     }
+}
+
+/// What a violation about workflows names: the change in `workflow <change>`, `workflow <change>:…` and
+/// `workflow_event <change>#<seq>`; in `workflow <name>@<version>` and `workflow <file>` a definition, which is a rule.
+fn workflow_of(subject: &str) -> Option<&str> {
+    ["workflow ", "workflow_event "]
+        .iter()
+        .find_map(|prefix| subject.strip_prefix(prefix))?
+        .split([':', '#'])
+        .next()
 }
 
 /// Whether the name of a record's file says it is of another change, subject or scenario than `ours`, `known` being the changes

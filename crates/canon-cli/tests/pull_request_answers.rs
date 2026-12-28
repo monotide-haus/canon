@@ -18,7 +18,7 @@ use canon_cli::gate::{check, Answer, CheckAsked, Reads};
 use canon_cli::links::PullRequestRef;
 use canon_gate::{PolicyResolution, SpecCoverage};
 use canon_model::RecordKind;
-use chrono::Utc;
+use chrono::{Duration, Utc};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -1020,6 +1020,90 @@ fn gate_unlinked_12_04_a_closed_change_answers_no_trigger_and_an_open_one_in_the
     );
     assert_eq!(answer["report"]["verdict"], "fail", "{answer:#}");
     assert!(answer.to_string().contains("workflow new:"), "{answer:#}");
+}
+
+/// What is asked of a change as a whole, here a scale judgement, is asked of the open one in the range too, and nothing of a
+/// closed one there.
+#[test]
+fn gate_unlinked_04_the_open_change_is_asked_for_more_than_its_steps() {
+    let (dir, _) = unlinked(TRIGGERS);
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "dev", "--title", "shop",
+        ],
+    );
+    // `workflows.required` asks each brief for its step
+    let brief = two_sides::BRIEF.replacen(
+        "kind: feature\n",
+        "kind: feature\nworkflow: delivery@1.0.0\nstep: build\n",
+        1,
+    );
+    for change in ["old", "new", "gone"] {
+        propose(r, change);
+        std::fs::write(r.join(format!(".canon/changes/{change}/brief.md")), &brief).unwrap();
+    }
+    let url = "https://github.com/acme/shop/pull/5";
+    canon(r, &["changes", "link", "old", "--url", url]);
+    for (step, role) in [("build", "implementer"), ("accept", "owner")] {
+        let done = ["workflows", "done", "new", "--workflow", "delivery@1.0.0"];
+        let by = ["--workflow-role", role, "--actor", role, "--session", role];
+        canon(r, &[&done[..], &["--step", step], &by].concat());
+    }
+    std::fs::write(
+        r.join("scale.yaml"),
+        "schema: scale/1
+version: 1.0.0
+levels:
+  - id: full
+    title: Full
+    criteria:
+      - {id: touches-users, text: Does the change touch what users see?, yes: true}
+    steps: all
+",
+    )
+    .unwrap();
+    let root = "  root: workflows\n";
+    edit(
+        r,
+        "canon.yaml",
+        root,
+        &format!("{root}  required: true\n  scale: scale.yaml\n"),
+    );
+    canon(r, &["workflows", "lock"]);
+    // the check of a pull request reads the brief of a linked change, closed or not, and that asks for its judgement
+    canon(
+        r,
+        &[
+            "workflows",
+            "judge",
+            "old",
+            "--level",
+            "full",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    for closed in ["old", "gone"] {
+        decide(r, closed, "dropped", "no");
+    }
+    let start = commit(r);
+    change_file(r, &start, "apps/cart.ts");
+    // a done step that waives a trigger is held against a change that is judged
+    step(r, "gone", 1, |body| {
+        body["waived_trigger"] = "screens".into();
+    });
+    append(r, ".canon/changes/new/brief.md", "More words.\n");
+    let answer = asked(r, Some(&format!("{start}..{}", commit(r))));
+    assert_eq!(answer["report"]["verdict"], "fail", "{answer:#}");
+    let held: Vec<&Value> = answer["report"]["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|violation| &violation["subject"])
+        .collect();
+    assert_eq!(held, ["workflow new"], "{answer:#}");
 }
 
 #[test]

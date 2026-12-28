@@ -295,7 +295,10 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             &asked.changes,
             elsewhere.as_ref(),
             brought,
-            ranged,
+            ranged
+                .into_iter()
+                .filter(|change| !gate_context.set_aside.is_closed(change))
+                .collect(),
         )
     });
     // A closed change owes no workflow step.

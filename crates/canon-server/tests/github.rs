@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use base64::Engine as _;
 use canon_server::checks::{Checks, Gate};
 use canon_server::config::Config;
-use canon_server::github::App;
+use canon_server::github::{App, Clock};
 use canon_server::run::{Code, Folder, Found, Placed, Records, Repository, StoreError, Writer};
 use canon_server::works::Works;
 use fixture::{canon, canon_binary, files, finding, git, Fixture, CHANGE, REPOSITORY};
@@ -357,7 +357,7 @@ fn ask_a_workflow(fixture: &Fixture) {
     let settings = work.join("canon.yaml");
     let text = fs::read_to_string(&settings).unwrap();
     assert!(!text.contains("\nworkflows:"), "{text}");
-    let section = "workflows:\n  root: .canon/workflows\n  triggers:\n    - {id: product-code, paths: [\"src/**\"], require_workflows: [\"delivery@1.0.0\"]}\n";
+    let section = "workflows:\n  root: .canon/workflows\n  triggers:\n    - {id: product-code, paths: [\"src/**\"], require_workflows: [\"delivery@1.0.0\"], waive_roles: [lead]}\n";
     fs::write(&settings, format!("{}\n{section}", text.trim_end())).unwrap();
     let folder = work.join(".canon/workflows/delivery");
     fs::create_dir_all(&folder).unwrap();
@@ -890,17 +890,26 @@ fn server_github_05_a_pull_request_no_webhook_spoke_of_is_found_by_the_next_requ
     );
 }
 
-/// A commit with only a note on top of `parent`, merged with `main` when `merges`, on the code host as pull request
-/// `number`: its id.
-fn push_note(fixture: &Fixture, number: u64, parent: &str, merges: bool) -> String {
+/// A commit with only a note on top of `parent`, on the code host as pull request `number`: its id.
+fn push_note(fixture: &Fixture, number: u64, parent: &str) -> String {
+    push_head(fixture, number, parent, |work| {
+        fs::write(work.join("notes.txt"), "words\n").unwrap();
+        git(work, &["add", "-A"]);
+        git(work, &["commit", "-q", "-m", "a note"]);
+    })
+}
+
+/// `main` merged into `parent`, on the code host as pull request `number`: its id.
+fn push_merge(fixture: &Fixture, number: u64, parent: &str) -> String {
+    push_head(fixture, number, parent, |work| {
+        git(work, &["merge", "-q", "--no-edit", "main"]);
+    })
+}
+
+fn push_head(fixture: &Fixture, number: u64, parent: &str, make: impl FnOnce(&Path)) -> String {
     let work = fixture.work();
     git(&work, &["switch", "-q", "--detach", parent]);
-    fs::write(work.join("notes.txt"), "words\n").unwrap();
-    git(&work, &["add", "-A"]);
-    git(&work, &["commit", "-q", "-m", "a note"]);
-    if merges {
-        git(&work, &["merge", "-q", "--no-edit", "main"]);
-    }
+    make(&work);
     let made = git(&work, &["rev-parse", "HEAD"]);
     git(&work, &["switch", "-q", "main"]);
     let host = fixture.host().display().to_string();
@@ -956,7 +965,8 @@ fn gate_unlinked_08_a_merge_of_the_default_branch_raises_nothing() {
         &server.fixture.work(),
         &["rev-list", "--max-parents=0", "main"],
     );
-    let head = push_note(&server.fixture, 2, &first, true);
+    let note = push_note(&server.fixture, 2, &first);
+    let head = push_merge(&server.fixture, 2, &note);
     let mut held = server.github.held();
     held.pulls = vec![(2, head.clone())];
     held.bases.insert(2, first);
@@ -982,7 +992,8 @@ fn gate_unlinked_09_without_triggers_the_check_is_the_one_of_before() {
     server.wait_for(&head, "success", "Pass: 1 change");
 }
 
-/// The pull request lies on another one, which changed `src/lib.rs`: it raises a trigger as long as it goes into `main`.
+/// The pull request lies on another one, which changed `src/lib.rs`. The pause after four failures is 40 seconds, so only the
+/// webhook brings the next look within 30.
 #[test]
 fn gate_unlinked_11_a_pull_request_with_another_base_is_judged_again() {
     let mut server = Server::prepare_with(ask_a_workflow);
@@ -990,19 +1001,101 @@ fn gate_unlinked_11_a_pull_request_with_another_base_is_judged_again() {
     let below = server
         .fixture
         .push_code(&main, "pub fn sign_out() {}\n", "refs/heads/below");
-    let head = push_note(&server.fixture, 4, &below, false);
-    let mut held = server.github.held();
-    held.pulls = vec![(4, head.clone())];
-    held.bases.insert(4, main.clone());
-    drop(held);
+    let head = push_note(&server.fixture, 4, &below);
+    server.github.held().pulls = vec![(4, head.clone())];
     server.start();
-    server.wait_for(&head, "failure", UNLINKED);
+    server.wait_for(&head, "action_required", "Unverifiable");
+    server.wait("the fourth failure", Duration::from_mins(3), || {
+        server.log().contains("\"failures\":4")
+    });
 
     server.github.held().bases.insert(4, below);
     let edited = json!({"action": "edited", "repository": {"full_name": REPOSITORY}, "pull_request": {"number": 4},
         "changes": {"base": {"ref": {"from": "main"}, "sha": {"from": main}}}});
     assert_eq!(server.deliver("base", "pull_request", &edited), 202);
-    server.wait_for(&head, "success", "Nothing judged");
+    server.wait("a look at the new base", Duration::from_secs(30), || {
+        server
+            .github
+            .check(&head)
+            .is_some_and(|(conclusion, _)| conclusion == "success")
+    });
+}
+
+/// `main` changed `src/lib.rs` and was merged at once: the server's own reading of the branches comes once a minute.
+#[test]
+fn gate_unlinked_13_a_merge_of_what_came_to_the_default_branch_a_moment_ago_raises_nothing() {
+    let mut server = Server::prepare_with(ask_a_workflow);
+    let main = server.fixture.main.clone();
+    let note = push_note(&server.fixture, 2, &main);
+    let mut held = server.github.held();
+    held.pulls = vec![(2, note.clone())];
+    held.bases.insert(2, main);
+    drop(held);
+    server.start();
+    server.wait_for(&note, "success", "Nothing judged");
+
+    let work = server.fixture.work();
+    fs::write(work.join("src/lib.rs"), "pub fn sign_out() {}\n").unwrap();
+    git(
+        &work,
+        &["commit", "-q", "-a", "-m", "code of another pull request"],
+    );
+    let host = server.fixture.host().display().to_string();
+    git(&work, &["push", "-q", &host, "main"]);
+    let head = push_merge(&server.fixture, 2, &note);
+    server.github.held().pulls = vec![(2, head.clone())];
+    assert_eq!(
+        server.deliver("merged", "pull_request", &pull_request(2)),
+        202
+    );
+    server.wait("a check of the merge", Duration::from_mins(1), || {
+        server.github.check(&head).is_some()
+    });
+    let (conclusion, title) = server.github.check(&head).unwrap();
+    assert_eq!(conclusion, "success", "{title}");
+}
+
+#[test]
+fn gate_unlinked_15_a_waiver_for_one_pull_request_answers_nothing_on_a_server() {
+    let mut server = Server::prepare_with(ask_a_workflow);
+    let head = server.fixture.reviewed.clone();
+    let main = server.fixture.main.clone();
+    server.github.held().bases.insert(1, main.clone());
+    server.start();
+    server.link("changes.link", 1);
+    let mut waiver = json!({"change": CHANGE, "trigger": "product-code", "workflowRole": "lead", "rationale": "moves no screen", "onePr": true});
+    server.act(
+        REPOSITORY,
+        "workflows.waive",
+        "orchestrator",
+        "lead",
+        waiver.clone(),
+    );
+    server.wait_for(&head, "failure", "Fail: 1 problem in 1 change");
+    let asked =
+        json!({"pullRequest": 1, "rev": head, "diff": format!("{main}...{head}")}).to_string();
+    let host = server.url.strip_prefix("http://").unwrap();
+    let mut stream = TcpStream::connect(host).unwrap();
+    write!(
+        stream,
+        "QUERY /repos/{REPOSITORY}/v2/gate/check HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{asked}",
+        server.token,
+        asked.len()
+    )
+    .unwrap();
+    let mut said = String::new();
+    stream.read_to_string(&mut said).unwrap();
+    assert!(said.contains("record one without `--one-pr`"), "{said}");
+
+    waiver["onePr"] = json!(false);
+    server.act(
+        REPOSITORY,
+        "workflows.waive",
+        "orchestrator",
+        "lead",
+        waiver,
+    );
+    server.wait_for(&head, "success", "Pass: 1 change");
 }
 
 /// How far [`later`] is ahead of the system's clock.
@@ -1048,6 +1141,10 @@ impl Code for Around {
         Ok(Found::Found)
     }
 
+    fn refresh(&self, _: &Repository) -> Result<(), StoreError> {
+        Ok(())
+    }
+
     fn tip(&self, _: &Repository) -> Result<Option<String>, StoreError> {
         Ok(None)
     }
@@ -1061,27 +1158,70 @@ impl Gate for Around {
     }
 }
 
+/// Checks of what `github` lists, by `clock` and with `gate`, on a thread of their own; the folder has their settings.
+fn checks_around(
+    github: &Github,
+    clock: Clock,
+    gate: impl Gate + 'static,
+) -> (tempfile::TempDir, Arc<App>) {
+    let dir = tempfile::tempdir().unwrap();
+    let nowhere = "http://127.0.0.1:1";
+    let file = settings(dir.path(), nowhere, &github.url, nowhere);
+    let config = Config::load(&file).unwrap();
+    let app = Arc::new(App::new(&config, clock).unwrap());
+    let checks = Checks::new(
+        Arc::clone(&app),
+        Arc::new(Around),
+        Arc::new(Around),
+        &config.url,
+    );
+    std::thread::spawn(move || checks.run(&gate));
+    (dir, app)
+}
+
+/// Lets a pull request pass whose range begins at this commit.
+struct Passing(String);
+
+impl Gate for Passing {
+    fn judge(&self, _: &Repository, input: Map<String, Value>) -> Result<Value, String> {
+        let passes = input["diff"].as_str().unwrap().starts_with(&self.0);
+        let verdict = if passes { "none" } else { "fail" };
+        Ok(json!({"data": {"verdict": verdict, "commit": input["rev"]}}))
+    }
+}
+
+/// How far [`half_an_hour_on`] is ahead of the system's clock.
+static AHEAD_OF_THE_BASE: AtomicI64 = AtomicI64::new(0);
+
+fn half_an_hour_on() -> i64 {
+    now() + AHEAD_OF_THE_BASE.load(Ordering::SeqCst)
+}
+
+#[test]
+fn gate_unlinked_14_another_base_no_webhook_spoke_of_is_seen_when_the_repository_is_read() {
+    let head = "1".repeat(40);
+    let (below, main) = ("2".repeat(40), "3".repeat(40));
+    let github = Github::start(vec![(1, head.clone())]);
+    github.held().bases.insert(1, below.clone());
+    let _checks = checks_around(&github, half_an_hour_on, Passing(below));
+    let wait_for = |wanted: &str| {
+        let started = Instant::now();
+        while github.check(&head).is_none_or(|(held, _)| held != wanted) {
+            assert!(started.elapsed() < Duration::from_mins(1), "no {wanted}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    wait_for("success");
+    github.held().bases.insert(1, main);
+    AHEAD_OF_THE_BASE.store(31 * 60, Ordering::SeqCst);
+    wait_for("failure");
+}
+
 #[test]
 fn server_github_09_after_an_hour_the_token_is_new_and_a_silent_repository_is_read_again() {
     let (first, second) = ("1".repeat(40), "2".repeat(40));
     let github = Github::start(vec![(1, first.clone())]);
-    let dir = tempfile::tempdir().unwrap();
-    let file = settings(
-        dir.path(),
-        "http://127.0.0.1:1",
-        &github.url,
-        "http://127.0.0.1:1",
-    );
-    let config = Config::load(&file).unwrap();
-    let app = Arc::new(App::new(&config, later).unwrap());
-    let around = Arc::new(Around);
-    let checks = Checks::new(
-        Arc::clone(&app),
-        Arc::<Around>::clone(&around),
-        Arc::<Around>::clone(&around),
-        &config.url,
-    );
-    std::thread::spawn(move || checks.run(&*around));
+    let (_settings, app) = checks_around(&github, later, Around);
     let posted = |sha: &str| {
         let started = Instant::now();
         while github.check(sha).is_none() {

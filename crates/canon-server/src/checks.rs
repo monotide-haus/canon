@@ -11,8 +11,9 @@
 //! - **Conclusions.** `unverifiable` is `action_required`, not `neutral`: a required check that is `neutral` lets a commit
 //!   be merged, and nobody has judged this one
 //!   (<https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging>).
-//! - **Files.** Where the settings have workflow triggers, the gate is also given the range of the pull request. Its base is
-//!   fetched here: without it nobody knows which triggers are raised, so the pull request is `unverifiable`.
+//! - **Files.** Where the settings have workflow triggers, the gate is also given the range of the pull request. Its base and
+//!   the branches are fetched here for each judgement, because the gate leaves out what came with a merge of the default
+//!   branch as the clone knows it. Without them nobody knows which triggers are raised: the pull request is `unverifiable`.
 //! - **What GitHub is told.** The verdict, the names of changes, scenarios and workflow triggers, counts and addresses of the
 //!   server's pages. The text of a record, a violation's message included, stays here.
 
@@ -107,6 +108,8 @@ struct Waiting {
     failures: u32,
     /// Post even when GitHub has this verdict already: someone asked for the check again.
     again: bool,
+    /// GitHub spoke of it since it was last done: a failure before that says nothing of what is there now.
+    heard: bool,
 }
 
 #[derive(Debug, Default)]
@@ -117,7 +120,8 @@ struct Queue {
 }
 
 impl Queue {
-    fn add(&mut self, task: Task, due: Instant, again: bool) {
+    /// `heard`: the news is GitHub's.
+    fn add(&mut self, task: Task, due: Instant, again: bool, heard: bool) {
         let task = if task.is_counted()
             && self.tasks.len() >= WAITING
             && !self.tasks.contains_key(&task)
@@ -130,8 +134,9 @@ impl Queue {
             .entry(task)
             .and_modify(|held| {
                 held.again |= again;
-                // news does not shorten the pause after a failure
-                if held.failures == 0 {
+                held.heard |= heard;
+                // no other news shortens the pause after a failure
+                if heard || held.failures == 0 {
                     held.due = held.due.min(due);
                 }
             })
@@ -139,6 +144,7 @@ impl Queue {
                 due,
                 failures: 0,
                 again,
+                heard,
             });
     }
 
@@ -148,7 +154,9 @@ impl Queue {
         self.tasks
             .entry(task)
             .and_modify(|held| {
-                held.due = waiting.due;
+                if !held.heard {
+                    held.due = waiting.due;
+                }
                 held.failures = waiting.failures;
                 held.again |= again;
             })
@@ -218,7 +226,7 @@ impl Checks {
     pub fn heard(&self, repository: &Repository, tasks: Vec<Task>, again: bool) {
         let now = self.app.now();
         self.queue().heard.insert(repository.clone(), now);
-        self.add(tasks, Duration::ZERO, again);
+        self.put(tasks, Duration::ZERO, again, true);
     }
 
     fn queue(&self) -> MutexGuard<'_, Queue> {
@@ -226,10 +234,14 @@ impl Checks {
     }
 
     fn add(&self, tasks: impl IntoIterator<Item = Task>, wait: Duration, again: bool) {
+        self.put(tasks, wait, again, false);
+    }
+
+    fn put(&self, tasks: impl IntoIterator<Item = Task>, wait: Duration, again: bool, heard: bool) {
         let due = Instant::now() + wait;
         let mut queue = self.queue();
         for task in tasks {
-            queue.add(task, due, again);
+            queue.add(task, due, again, heard);
         }
         drop(queue);
         self.news.notify_one();
@@ -307,6 +319,7 @@ impl Checks {
                 due: Instant::now() + pause,
                 failures,
                 again: waiting.again,
+                heard: false,
             },
         );
     }
@@ -340,7 +353,9 @@ fn pull_of(url: &str) -> Option<(Repository, u64)> {
 #[derive(Debug)]
 struct Pull {
     head: String,
-    /// The gate's answer for that head; `None` until it was asked.
+    /// The commit GitHub names for the branch it goes into: the files it is judged by turn on it.
+    base: String,
+    /// The gate's answer for these two; `None` until it was asked.
     judged: Option<Judged>,
 }
 
@@ -438,7 +453,7 @@ impl Worker<'_> {
                 to,
             } => {
                 let moved = self.pulls(repository, |pull| pull.head == *from || pull.head == *to);
-                self.checks.add(moved, Duration::ZERO, *again);
+                self.checks.put(moved, Duration::ZERO, *again, true);
                 // the commit is here before someone names it; if not, the request that names it fetches it
                 if let Some(why) = self.missing(repository, to) {
                     log(repository, &json!({"commit": to, "error": why}));
@@ -467,8 +482,10 @@ impl Worker<'_> {
         let all = known.afresh.is_none_or(|afresh| now - afresh >= AFRESH);
         let mut before = std::mem::take(&mut known.pulls);
         let mut news = Vec::new();
-        for Head { number, sha, .. } in open {
-            let held = before.remove(&number).filter(|pull| pull.head == sha);
+        for Head { number, sha, base } in open {
+            let held = before
+                .remove(&number)
+                .filter(|pull| pull.head == sha && pull.base == base);
             let is_news = held.as_ref().is_none_or(|pull| pull.judged.is_none());
             // a commit whose check run could not be posted is news too
             if all || is_news || !known.posted.contains_key(&sha) {
@@ -478,6 +495,7 @@ impl Worker<'_> {
                 number,
                 held.unwrap_or(Pull {
                     head: sha,
+                    base,
                     judged: None,
                 }),
             );
@@ -517,8 +535,11 @@ impl Worker<'_> {
     /// The range the gate asks the workflow triggers of: from the last commit the two sides share, so that what the base
     /// branch got since is not taken for the pull request's. `None` where no trigger is set: nothing turns on the base then.
     ///
+    /// What a merge of the default branch brought in is left out by the tip `refs/remotes/origin/HEAD` has, so the branches
+    /// are fetched first: the pull request may have merged what was pushed a moment ago.
+    ///
     /// # Errors
-    /// Why the base cannot be had.
+    /// Why the base or the branches cannot be had.
     fn range(
         &self,
         repository: &Repository,
@@ -528,6 +549,10 @@ impl Worker<'_> {
         if !self.has_triggers(repository, head) {
             return Ok(None);
         }
+        self.checks
+            .code
+            .refresh(repository)
+            .map_err(|failure| format!("the branches cannot be fetched: {failure}"))?;
         match self.missing(repository, base) {
             None => Ok(Some(format!("{base}...{head}"))),
             Some(why) => Err(format!("its base {base} cannot be read: {why}")),
@@ -577,6 +602,7 @@ impl Worker<'_> {
             number,
             Pull {
                 head: head.clone(),
+                base: base.clone(),
                 judged: None,
             },
         );
@@ -1031,10 +1057,36 @@ mod tests {
         let mut queue = Queue::default();
         let now = Instant::now();
         for number in 0..=WAITING as u64 {
-            queue.add(Task::Pull(repository(), number), now, false);
+            queue.add(Task::Pull(repository(), number), now, false, false);
         }
         assert_eq!(queue.tasks.len(), WAITING + 1);
         assert!(queue.tasks.contains_key(&Task::Repository(repository())));
+    }
+
+    #[test]
+    fn news_of_github_ends_the_pause_after_a_failure_and_no_other_news_does() {
+        let now = Instant::now();
+        let paused = Waiting {
+            due: now + PAUSES.1,
+            failures: 7,
+            again: false,
+            heard: false,
+        };
+        let pull = Task::Pull(repository(), 7);
+        let due = |queue: &Queue| queue.tasks[&pull].due;
+        let mut queue = Queue::default();
+        queue.retry(pull.clone(), paused);
+        queue.add(pull.clone(), now, false, false);
+        assert_eq!(due(&queue), paused.due);
+        queue.add(pull.clone(), now, false, true);
+        assert_eq!(due(&queue), now);
+
+        // it came while the task was being done, which then failed
+        let mut queue = Queue::default();
+        queue.add(pull.clone(), now, false, true);
+        queue.retry(pull.clone(), paused);
+        assert_eq!(due(&queue), now);
+        assert_eq!(queue.tasks[&pull].failures, 7);
     }
 
     #[test]
