@@ -20,6 +20,8 @@ use crate::partition::{
 use crate::storage::Placement;
 use crate::tier::{StoreError, StoredRecord, Tier, TierQuery, TierReadResult, WriteReceipt};
 
+mod preservation;
+
 /// [`GitTier::scan_kind_where`]/[`GitTier::scan_namespaced_kind`]'s
 /// return shape: kept `(path, record)` pairs plus every violation
 /// encountered along the scan.
@@ -401,6 +403,8 @@ static READS: std::sync::LazyLock<std::sync::Mutex<std::collections::BTreeMap<Pa
 pub struct Reads {
     pub files: usize,
     pub bytes: u64,
+    /// Files whose whole body was built to judge them.
+    pub bodies: usize,
 }
 
 /// What this process has read of the record files under `root`. The cost of a command on a large repository is the files it
@@ -414,6 +418,7 @@ pub fn reads_under(root: &Path) -> Reads {
         .fold(Reads::default(), |sum, (_, reads)| Reads {
             files: sum.files + reads.files,
             bytes: sum.bytes + reads.bytes,
+            bodies: sum.bodies + reads.bodies,
         })
 }
 
@@ -447,6 +452,7 @@ fn count_read(absolute: &Path, bytes: &[u8]) {
                 Reads {
                     files: 1,
                     bytes: read,
+                    bodies: 0,
                 },
             );
         }
@@ -459,6 +465,11 @@ fn read_validated(
     candidate: &Candidate,
 ) -> Result<Result<RawRecord, EvidenceViolation>, StoreError> {
     let bytes = read_counted(&candidate.absolute)?;
+    if let Some(dir) = candidate.absolute.parent() {
+        if let Some(count) = READS.lock().expect("read count lock poisoned").get_mut(dir) {
+            count.bodies += 1;
+        }
+    }
     Ok(validate_file(
         kind,
         &candidate.relative,

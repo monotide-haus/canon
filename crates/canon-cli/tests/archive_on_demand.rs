@@ -1420,3 +1420,17 @@ fn a_finding_with_no_stage_that_names_another_changes_archived_plan_review_count
 
     setup(r, &raise("2", "y"));
 }
+
+/// The gate check asks a migration record for its operation id, and builds no body of a sound one.
+#[test]
+fn the_gate_builds_no_body_of_a_sound_migration_record() {
+    let dir = repo();
+    let r = dir.path();
+    write_brief(r);
+    approve_policy(r, &[]);
+    let records = r.join(MIGRATIONS);
+    let before = reads_under(&records).bodies;
+    let (_, reads) = reads_of(r, MIGRATIONS, &["gate", "check"]);
+    assert_eq!(reads, migrations(r).len());
+    assert_eq!(reads_under(&records).bodies - before, 0);
+}

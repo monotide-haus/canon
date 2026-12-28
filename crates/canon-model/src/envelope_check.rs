@@ -138,7 +138,8 @@ pub fn validate_line(
 
 /// The digest over `line` without its member `"digest":"<found>"`. Equal to `found` it proves that the rest of the line is the
 /// canonical form `found` was made of.
-fn line_digest(line: &[u8], found: &str) -> Option<String> {
+#[must_use]
+pub fn line_digest(line: &[u8], found: &str) -> Option<String> {
     use sha2::{Digest as _, Sha256};
     let member = format!("\"digest\":\"{found}\",");
     let at = line

@@ -27,9 +27,8 @@ use canon_model::{
 use canon_policy::SchemaRegistry;
 use canon_store::snapshot::Snapshot;
 use canon_store::storage::LEDGER_ROOT;
-use canon_store::tier::{StoreError, TierQuery};
+use canon_store::tier::StoreError;
 use chrono::{DateTime, Utc};
-use serde::Deserialize as _;
 
 use crate::derived::Derived;
 use crate::policy::PolicyResolution;
@@ -426,7 +425,7 @@ fn not_deserialized(kind: RecordKind, error: &serde_json::Error) -> EvidenceViol
 }
 
 /// [`GateContext::promoted_operations`], its read problems recorded as [`read_corpus_kind`] records them. Each record is
-/// read, judged and dropped: they can be the largest a repository holds.
+/// judged and dropped, and a sound one without its body being built: they can be the largest a repository holds.
 fn read_promoted_operations(
     records: &Snapshot,
     corpus_violations: &mut Vec<(RecordKind, EvidenceViolation)>,
@@ -434,14 +433,14 @@ fn read_promoted_operations(
     let kind = RecordKind::PreservationEvent;
     let mut operations = BTreeSet::new();
     let mut undeserialized = Vec::new();
-    let unreadable = records.ledger_tier().visit(&TierQuery::kind(kind), |raw| {
-        match canon_model::PreservationEvent::deserialize(&raw.0) {
+    let unreadable = records
+        .ledger_tier()
+        .preservation_events(|event| match event {
             Ok(event) => {
                 operations.insert(event.operation_id);
             }
             Err(e) => undeserialized.push(not_deserialized(kind, &e)),
-        }
-    })?;
+        })?;
     corpus_violations.extend(
         unreadable
             .into_iter()
