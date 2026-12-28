@@ -200,6 +200,13 @@
         }
       ]
     },
+    "waive_reason": {
+      "description": "`skip` written by `canon workflows waive` on a trigger that declares `waive_reasons`: the reason the waiver stands\non (0.70).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "waived_once": {
       "description": "`skip` written by `canon workflows waive --one-pr`: the trigger waived for the pull request that adds this event\n(0.63.1). A check of another pull request does not count it for the files that one changes. Such an event sets no\n`waived_trigger`, so an older canon counts no waiver.",
       "type": [
@@ -213,6 +220,13 @@
         "string",
         "null"
       ]
+    },
+    "withdraws": {
+      "description": "`skip` written by `canon workflows unwaive`: the waiver events of the change it withdraws, which no check counts\n(0.70). Such an event names no step and no trigger, so an older canon reads it and goes on counting them.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/WorkflowEventId"
+      }
     },
     "workflow": {
       "description": "`<id>@<version>`; absent on a `judge`.",

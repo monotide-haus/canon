@@ -2,13 +2,14 @@
 
 use crate::cli::workflow::{
     WorkflowCheckArgs, WorkflowCommand, WorkflowDoneArgs, WorkflowGetArgs, WorkflowJudgeArgs,
-    WorkflowLockArgs, WorkflowRetireArgs, WorkflowSkipArgs, WorkflowStatusArgs, WorkflowVerifyArgs,
-    WorkflowWaiveArgs,
+    WorkflowLockArgs, WorkflowRetireArgs, WorkflowSkipArgs, WorkflowStatusArgs,
+    WorkflowUnwaiveArgs, WorkflowVerifyArgs, WorkflowWaiveArgs,
 };
 use crate::workflow::commands::{run_check, run_get, run_status};
 use crate::workflow::retire::RetireCall;
 use crate::workflow::write::{
-    run_event, run_lock, DoneCall, EventCall, JudgeCall, SkipCall, VerifyCall, WaiveCall,
+    run_event, run_lock, run_unwaive, DoneCall, EventCall, JudgeCall, SkipCall, UnwaiveCall,
+    VerifyCall, WaiveCall,
 };
 use std::process::ExitCode;
 
@@ -127,6 +128,7 @@ pub fn run(cmd: WorkflowCommand) -> ExitCode {
             workflow_role,
             rationale,
             one_pr,
+            waive_reason,
             writer,
             repo,
             dry_run,
@@ -139,7 +141,28 @@ pub fn run(cmd: WorkflowCommand) -> ExitCode {
                 workflow_role: &workflow_role,
                 rationale: &rationale,
                 one_pr,
+                waive_reason: waive_reason.as_deref(),
             }),
+            writer.actor.as_deref(),
+            writer.session_id.as_ref(),
+            dry_run.dry_run,
+            json,
+        ),
+        WorkflowCommand::Unwaive(WorkflowUnwaiveArgs {
+            change_id,
+            trigger,
+            rationale,
+            writer,
+            repo,
+            dry_run,
+            json,
+        }) => run_unwaive(
+            &repo,
+            &UnwaiveCall {
+                change: &change_id,
+                trigger: &trigger,
+                rationale: &rationale,
+            },
             writer.actor.as_deref(),
             writer.session_id.as_ref(),
             dry_run.dry_run,

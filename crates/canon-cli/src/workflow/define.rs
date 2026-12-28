@@ -95,13 +95,15 @@ pub fn validate_glob_pattern(pattern: &str) -> Result<(), String> {
 pub fn validate_triggers(triggers: &[WorkflowTrigger]) -> Result<(), (String, String)> {
     let id_re = regex::Regex::new(ID_PATTERN).ok();
     let ref_re = regex::Regex::new(REF_PATTERN).ok();
+    let kebab = |name: &str| {
+        !name.is_empty()
+            && name.len() <= ID_MAX_LENGTH
+            && id_re.as_ref().is_none_or(|re| re.is_match(name))
+    };
     let mut seen_ids: BTreeSet<&str> = BTreeSet::new();
     for (i, trigger) in triggers.iter().enumerate() {
         let base = format!("/workflows/triggers/{i}");
-        if trigger.id.is_empty()
-            || trigger.id.len() > ID_MAX_LENGTH
-            || id_re.as_ref().is_some_and(|re| !re.is_match(&trigger.id))
-        {
+        if !kebab(&trigger.id) {
             return Err((
                 format!("{base}/id"),
                 format!(
@@ -163,6 +165,19 @@ pub fn validate_triggers(triggers: &[WorkflowTrigger]) -> Result<(), (String, St
                         .to_string(),
                 ));
             }
+        }
+        for (j, reason) in trigger.waive_reasons.iter().enumerate() {
+            let problem = if !kebab(reason) {
+                "must be kebab-case"
+            } else if trigger.waive_reasons[..j].contains(reason) {
+                "is named twice"
+            } else {
+                continue;
+            };
+            return Err((
+                format!("{base}/waive_reasons/{j}"),
+                format!("waive reason `{reason}` {problem} (1..={ID_MAX_LENGTH} chars, each once)"),
+            ));
         }
     }
     Ok(())

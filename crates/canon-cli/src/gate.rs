@@ -333,8 +333,9 @@ impl GateAsked {
 
 impl crate::reports::Report for GateCheckReport<'_> {
     /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
-    /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes.
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes. 1.3
+    /// (0.70): the optional `waivedRequirements[].reason`.
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// A requirement a waiver is among the answers to: whose waiver, and why.
@@ -347,6 +348,9 @@ pub struct GateWaivedRequirement {
     pub change: String,
     /// The workflow role that waived.
     pub role: String,
+    /// The `waive_reasons` entry the waiver stands on, when it names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     pub rationale: String,
 }
 
@@ -812,26 +816,22 @@ pub fn run_check(
     } else {
         crate::say_raw!(json, "{}", format_gate_report(&report));
     }
+    let waived_lines: String = waived_requirements
+        .iter()
+        .map(crate::workflow::commands::WaivedRequirement::line)
+        .collect();
     let waived_requirements: Vec<GateWaivedRequirement> = waived_requirements
         .into_iter()
         .map(|met| GateWaivedRequirement {
             trigger: met.trigger,
             change: met.change.as_str().to_string(),
             role: met.role,
+            reason: met.reason,
             rationale: met.rationale,
         })
         .collect();
-    if !waived_requirements.is_empty() {
-        let lines: String = waived_requirements
-            .iter()
-            .map(|met| {
-                format!(
-                    "  {}: waived on `{}` by {} — {}\n",
-                    met.trigger, met.change, met.role, met.rationale
-                )
-            })
-            .collect();
-        crate::say_raw!(json, "\nrequirements met by a waiver:\n{lines}");
+    if !waived_lines.is_empty() {
+        crate::say_raw!(json, "\nrequirements met by a waiver:\n{waived_lines}");
     }
     // Of the whole repository, as the sources of items are.
     let (unlisted, unread) = match &scope {

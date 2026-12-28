@@ -816,6 +816,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "workflows judge",
             "workflows verify",
             "workflows waive",
+            "workflows unwaive",
         ],
     ),
     ("roadmap/mod.rs", &["roadmap check"]),

@@ -180,6 +180,7 @@ pub const META: &[CommandMeta] = &[
     row("workflows judge", Write, &[P, O]),
     row("workflows verify", Write, &[R, O]),
     row("workflows waive", Write, &[R, O]),
+    row("workflows unwaive", Write, &[R, O]),
     row("workflows retire", Destructive, EVERYONE).note("without --commit it previews and writes nothing; a refused call writes nothing"),
     row("records missing", Read, EVERYONE),
     row("roadmap check", Read, EVERYONE),

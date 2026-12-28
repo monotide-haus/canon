@@ -140,6 +140,6 @@ packs:
         ingest-records, init, init-check, install-hooks, judge, land, link, lock, login, logout, look, mark, migrate,
         migrate-revert, missing, move, open, promote, prune, publish, purge, put, query, regime-show, release, reopen, replace,
         resolve, retire, retrieve, rollback, save, scenario, search, selftest, settle, skills-check, skills-doctor,
-        skills-install, skip, snapshot, status, store, supersede, sync, take-over, trace, unadopt, unlink, verify, wait, waive,
+        skills-install, skip, snapshot, status, store, supersede, sync, take-over, trace, unadopt, unlink, unwaive, verify, wait, waive,
         withdraw, works-backup, works-import, works-index
       ]

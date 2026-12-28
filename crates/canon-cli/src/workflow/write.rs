@@ -1,11 +1,12 @@
-//! The writing leaves of `canon workflows` (0.58 `canon-0-58-workflow-step`): `lock`, and `done`, `skip`, `judge` and
-//! `verify`.
+//! The writing leaves of `canon workflows` (0.58 `canon-0-58-workflow-step`): `lock`, and `done`, `skip`, `judge`,
+//! `verify`, `waive` and `unwaive`.
 //!
 //! - `lock` appends the digest of every well-formed version not yet locked to `.canon/workflows.lock`, never rewriting
 //!   a line.
 //! - `done`, `skip`, `judge` and `verify` write one `workflow_event` each, after the checks of [`super::record`] and
 //!   their own (evidence kind, skippable, roles, independence, handoffs, scale answers, and last the version's rules on
 //!   who may write its roles, [`super::roles`]). A refusal writes nothing.
+//! - `waive` writes one the same way; `unwaive` writes one that withdraws the standing waivers of a trigger (0.70).
 //!
 //! They live apart from the reading leaves ([`super::commands`]) so that the codes only a write can raise (a lock or
 //! ledger that cannot be written) are the writing leaves' alone.
@@ -13,6 +14,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use canon_model::files::canon_yaml::WorkflowTrigger;
 use canon_model::files::workflow::{AnswerType, EvidenceSpec, ScaleFile, VerifyMode};
 use canon_model::{
     Actor, Change, ChangeId, Envelope, RecordKind, ReviewId, RoleId, ScenarioId, SessionId,
@@ -180,8 +182,9 @@ pub struct WorkflowEventReport {
 }
 
 impl crate::reports::Report for WorkflowEventReport {
-    /// 1.1 (0.62): the optional `reopened` and `conflicts`. 1.2 (0.69): `session_origin` on the event's actor.
-    const SCHEMA_VERSION: &'static str = "1.2";
+    /// 1.1 (0.62): the optional `reopened` and `conflicts`. 1.2 (0.69): `session_origin` on the event's actor. 1.3
+    /// (0.70): the optional `waive_reason` and `withdraws` on the event.
+    const SCHEMA_VERSION: &'static str = "1.3";
 }
 
 /// What `canon workflows done` was called with.
@@ -223,7 +226,29 @@ pub struct WaiveCall<'a> {
     pub workflow_role: &'a str,
     pub rationale: &'a str,
     pub one_pr: bool,
+    pub waive_reason: Option<&'a str>,
 }
+
+/// What `canon workflows unwaive` was called with (0.70).
+#[derive(Debug, Clone, Copy)]
+pub struct UnwaiveCall<'a> {
+    pub change: &'a ChangeId,
+    pub trigger: &'a str,
+    pub rationale: &'a str,
+}
+
+/// `canon workflows unwaive`: what it withdrew.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowUnwaiveReport {
+    /// The event written; absent when no waiver of the trigger stood.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub event: Option<WorkflowEvent>,
+    /// The waiver events withdrawn.
+    pub withdrawn: Vec<WorkflowEventId>,
+}
+
+impl crate::reports::Report for WorkflowUnwaiveReport {}
 
 /// What `canon workflows judge` was called with.
 #[derive(Debug, Clone)]
@@ -296,6 +321,187 @@ pub fn run_event(
         }
         Err(error) => error.emit(command, json),
     }
+}
+
+/// `canon workflows unwaive <CHANGE_ID> --trigger <ID>`: one event that withdraws every standing waiver of the trigger on
+/// the change, their records left as written. Exit 0 also when none stands, with nothing written.
+pub fn run_unwaive(
+    repo: &Path,
+    call: &UnwaiveCall<'_>,
+    actor: Option<&str>,
+    session: Option<&SessionId>,
+    dry_run: bool,
+    json: bool,
+) -> u8 {
+    const CMD: &str = "canon workflows unwaive";
+    let repo = resolve_repo_root(repo);
+    let report = match write_unwaive(&repo, call, actor, session, dry_run) {
+        Ok(report) => report,
+        Err(error) => return error.emit(CMD, json),
+    };
+    if let Some(event) = &report.event {
+        crate::say!(
+            json,
+            "withdrew {} waiver(s) of trigger {} in change {} (event {}, #{})",
+            report.withdrawn.len(),
+            call.trigger,
+            event.change_id.as_str(),
+            event.event_id,
+            event.seq
+        );
+    } else {
+        crate::say!(
+            json,
+            "no waiver of trigger {} stands in change {}: nothing was written",
+            call.trigger,
+            call.change.as_str()
+        );
+        crate::json_out::mark_unchanged();
+    }
+    if json {
+        crate::json_out::data("workflows unwaive", &report);
+    }
+    0
+}
+
+fn write_unwaive(
+    repo: &Path,
+    call: &UnwaiveCall<'_>,
+    actor: Option<&str>,
+    session: Option<&SessionId>,
+    dry_run: bool,
+) -> Result<WorkflowUnwaiveReport, CliError> {
+    let writer = writer(actor, session)?;
+    change_exists(repo, call.change)?;
+    let records = Snapshot::new(&repo.join(canon_store::storage::LEDGER_ROOT));
+    let flows = FlowChangesIndex::lazy();
+    let ctx = Context::load(repo, &records, &flows)?;
+    let events = ctx.change_events(call.change);
+    let triggers = &ctx.defs.config.triggers;
+    // A renamed or removed trigger is withdrawn by the name its records hold.
+    if !triggers.iter().any(|t| t.id == call.trigger)
+        && !events
+            .iter()
+            .any(|e| super::waivers::waived_trigger(e) == Some(call.trigger))
+    {
+        return Err(unknown_trigger(triggers, call.trigger));
+    }
+    let withdrawn = super::waivers::standing_waivers(&events, call.trigger);
+    if withdrawn.is_empty() {
+        return Ok(WorkflowUnwaiveReport {
+            event: None,
+            withdrawn,
+        });
+    }
+    let mut event = new_event(repo, &ctx, call.change, &writer);
+    event.event = WorkflowEventKind::Skip;
+    event.rationale = Some(call.rationale.trim().to_string());
+    event.withdraws.clone_from(&withdrawn);
+    persist(repo, &event, dry_run)?;
+    Ok(WorkflowUnwaiveReport {
+        event: Some(event),
+        withdrawn,
+    })
+}
+
+/// An event of `writer` on `change`, the next in its order; the caller fills the fields of its kind.
+fn new_event(repo: &Path, ctx: &Context<'_>, change: &ChangeId, writer: &Writer) -> WorkflowEvent {
+    let declared = crate::role::Role::current(None);
+    let actor = match declared.and_then(|role| RoleId::parse(role.as_str()).ok()) {
+        Some(role) => Actor::new(&writer.actor, role),
+        None => Actor::new_unattributed(&writer.actor),
+    }
+    .with_session(writer.session.clone())
+    .with_session_origin(writer.origin);
+    WorkflowEvent::new(
+        Envelope::current(RecordKind::WorkflowEvent, Utc::now(), actor)
+            .with_authority(crate::authority::for_policy(repo)),
+        WorkflowEventId::new(),
+        change.clone(),
+        ctx.next_seq(change),
+        WorkflowEventKind::Done,
+    )
+}
+
+/// Write `event`, or under `--dry-run` only ask whether it could be written.
+fn persist(repo: &Path, event: &WorkflowEvent, dry_run: bool) -> Result<(), CliError> {
+    let store = crate::stores::open_store(&repo.join("canon.yaml"))
+        .map_err(|e| crate::read_cause::store_cli_error(&e))?;
+    crate::write_mode::check_kinds_writable(
+        &repo.join("canon.yaml"),
+        &[RecordKind::WorkflowEvent],
+    )?;
+    let persisted = if dry_run {
+        store.check_persist::<WorkflowEvent>()
+    } else {
+        store.persist(event).map(drop)
+    };
+    persisted.map_err(|e| {
+        let message = format!("failed to record the event: {e}; nothing was written");
+        crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message).hint(
+            atip::Hint::text(crate::served::operators(
+                "check that the ledger directory is writable, then run the command again",
+            )),
+        )
+    })
+}
+
+fn unknown_trigger(triggers: &[WorkflowTrigger], named: &str) -> CliError {
+    let trigger_ids: Vec<String> = triggers.iter().map(|t| t.id.clone()).collect();
+    let listed = if trigger_ids.is_empty() {
+        "none is declared in canon.yaml `workflows.triggers`".to_string()
+    } else {
+        format!("declared: {}", trigger_ids.join(", "))
+    };
+    super::define::refusal(
+        "WORKFLOW_NOT_FOUND",
+        "WORKFLOW_TRIGGER_UNKNOWN",
+        format!("trigger `{named}` is not declared; {listed}"),
+    )
+    .field("/trigger")
+    .expected(trigger_ids)
+    .hint(atip::Hint::text(format!(
+        "pass --trigger with a trigger id declared in canon.yaml ({listed})"
+    )))
+}
+
+/// The reason a waiver of `trigger` records: one of its `waive_reasons`, which a trigger that declares them asks for and
+/// no other takes (0.70).
+fn check_reason(
+    trigger: &WorkflowTrigger,
+    given: Option<&str>,
+) -> Result<Option<String>, CliError> {
+    let reasons = &trigger.waive_reasons;
+    let listed = reasons.join(", ");
+    let id = &trigger.id;
+    let (reason, message) = match given {
+        None if reasons.is_empty() => return Ok(None),
+        Some(given) if reasons.iter().any(|reason| reason == given) => {
+            return Ok(Some(given.to_string()))
+        }
+        None => (
+            "MISSING_ARGUMENT",
+            format!("trigger `{id}` names the reasons a waiver stands on: pass --waive-reason with one of {listed}"),
+        ),
+        Some(_) if reasons.is_empty() => (
+            "INVALID_VALUE",
+            format!("trigger `{id}` declares no `waive_reasons`"),
+        ),
+        Some(given) => (
+            "INVALID_VALUE",
+            format!("`--waive-reason {given}` is not a reason of trigger `{id}`: pass one of {listed}"),
+        ),
+    };
+    let hint = if reasons.is_empty() {
+        "drop --waive-reason".to_string()
+    } else {
+        format!("pass --waive-reason with one of: {listed}")
+    };
+    Err(crate::cli_error::refused("INPUT_INVALID", message)
+        .reason(reason)
+        .field("/waiveReason")
+        .expected(reasons.iter().cloned())
+        .hint(atip::Hint::text(hint)))
 }
 
 fn say_event(json: bool, report: &WorkflowEventReport) {
@@ -374,22 +580,7 @@ fn write_event(
     let records = Snapshot::new(&repo.join(canon_store::storage::LEDGER_ROOT));
     let flows = FlowChangesIndex::lazy();
     let ctx = Context::load(repo, &records, &flows)?;
-    let declared = crate::role::Role::current(None);
-    let mut actor = match declared.and_then(|role| RoleId::parse(role.as_str()).ok()) {
-        Some(role) => Actor::new(&writer.actor, role),
-        None => Actor::new_unattributed(&writer.actor),
-    };
-    actor = actor
-        .with_session(writer.session.clone())
-        .with_session_origin(writer.origin);
-    let mut event = WorkflowEvent::new(
-        Envelope::current(RecordKind::WorkflowEvent, Utc::now(), actor)
-            .with_authority(crate::authority::for_policy(repo)),
-        WorkflowEventId::new(),
-        change.clone(),
-        ctx.next_seq(change),
-        WorkflowEventKind::Done,
-    );
+    let mut event = new_event(repo, &ctx, change, &writer);
     let mut effective_of: Option<&Effective> = None;
     let mut tolerance = Tolerance::of(repo);
     match call {
@@ -575,35 +766,9 @@ fn write_event(
             event.answers = answers;
         }
         EventCall::Waive(waive) => {
-            let trigger_ids: Vec<String> = ctx
-                .defs
-                .config
-                .triggers
-                .iter()
-                .map(|t| t.id.clone())
-                .collect();
-            let Some(trigger) = ctx
-                .defs
-                .config
-                .triggers
-                .iter()
-                .find(|t| t.id == waive.trigger)
-            else {
-                let listed = if trigger_ids.is_empty() {
-                    "none is declared in canon.yaml `workflows.triggers`".to_string()
-                } else {
-                    format!("declared: {}", trigger_ids.join(", "))
-                };
-                return Err(super::define::refusal(
-                    "WORKFLOW_NOT_FOUND",
-                    "WORKFLOW_TRIGGER_UNKNOWN",
-                    format!("trigger `{}` is not declared; {listed}", waive.trigger),
-                )
-                .field("/trigger")
-                .expected(trigger_ids)
-                .hint(atip::Hint::text(format!(
-                    "pass --trigger with a trigger id declared in canon.yaml ({listed})"
-                ))));
+            let triggers = &ctx.defs.config.triggers;
+            let Some(trigger) = triggers.iter().find(|t| t.id == waive.trigger) else {
+                return Err(unknown_trigger(triggers, waive.trigger));
             };
             if trigger.waive_roles.is_empty() {
                 return Err(super::define::refusal(
@@ -641,6 +806,7 @@ fn write_event(
                     trigger.waive_roles.join(", ")
                 ))));
             }
+            event.waive_reason = check_reason(trigger, waive.waive_reason)?;
             let rationale = waive.rationale.trim();
             event.event = WorkflowEventKind::Skip;
             if waive.one_pr {
@@ -662,25 +828,7 @@ fn write_event(
     if let (Some(judged), Some(effective)) = (&judged, effective_of) {
         judged.check_write(effective, &event)?;
     }
-    let store = crate::stores::open_store(&repo.join("canon.yaml"))
-        .map_err(|e| crate::read_cause::store_cli_error(&e))?;
-    crate::write_mode::check_kinds_writable(
-        &repo.join("canon.yaml"),
-        &[RecordKind::WorkflowEvent],
-    )?;
-    let persisted = if dry_run {
-        store.check_persist::<WorkflowEvent>()
-    } else {
-        store.persist(&event).map(drop)
-    };
-    persisted.map_err(|e| {
-        let message = format!("failed to record the event: {e}; nothing was written");
-        crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message).hint(
-            atip::Hint::text(crate::served::operators(
-                "check that the ledger directory is writable, then run the command again",
-            )),
-        )
-    })?;
+    persist(repo, &event, dry_run)?;
     tolerance.say(call.command());
     for (code, message) in notices {
         crate::json_out::warn(code, message);
@@ -989,7 +1137,7 @@ fn notices(
         "WORKFLOW_WAIVER_COVERS_PULL_REQUEST",
         format!("note: this waiver answers trigger `{waived}` for the whole pull request that records it, every change in it included, except one whose brief lists a file the trigger covers{only}"),
     ));
-    if waive.one_pr && super::commands::valid_waived_for_good(&ctx.defs, events).contains(waived) {
+    if waive.one_pr && super::waivers::valid_waived_for_good(&ctx.defs, events).contains(waived) {
         warnings.push((
             "WORKFLOW_WAIVER_LASTING_APPLIES",
             format!(

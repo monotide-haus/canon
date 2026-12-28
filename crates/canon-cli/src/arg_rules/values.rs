@@ -145,6 +145,7 @@ pub(crate) static TABLES: Tables = Tables {
                 "workflows judge",
                 "workflows verify",
                 "workflows waive",
+                "workflows unwaive",
                 "workflows retire",
             ],
             "actor",

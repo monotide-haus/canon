@@ -987,6 +987,16 @@
           },
           "minItems": 1
         },
+        "waive_reasons": {
+          "description": "The reasons a waiver of this trigger stands on, each named once: `canon workflows waive` asks for one of them as\n`--waive-reason`; empty asks for none (0.70).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+          }
+        },
         "waive_roles": {
           "description": "Workflow role names allowed to waive this trigger via `canon workflows waive`; empty means unwaivable.",
           "type": "array",

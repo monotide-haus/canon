@@ -340,6 +340,10 @@ fn build_rows() -> Vec<ReportRow> {
             "workflows waive",
             "WorkflowWaiveReport",
         ),
+        entry::<crate::workflow::write::WorkflowUnwaiveReport>(
+            "workflows unwaive",
+            "WorkflowUnwaiveReport",
+        ),
         entry::<crate::workflow::retire::WorkflowRetireReport>(
             "workflows retire",
             "WorkflowRetireReport",
@@ -534,6 +538,10 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<crate::workflow::write::WorkflowEventReport>(
             "workflows waive",
             "BatchWorkflowWaiveReport",
+        ),
+        batch_entry::<crate::workflow::write::WorkflowUnwaiveReport>(
+            "workflows unwaive",
+            "BatchWorkflowUnwaiveReport",
         ),
         batch_entry::<demo::DemoInitReport>("demo-init", "BatchDemoInitReport"),
         batch_entry::<dispatch::DispatchBeginReport<'static>>(

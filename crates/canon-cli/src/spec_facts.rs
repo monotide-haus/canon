@@ -212,6 +212,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("workflows judge").idem(Appends).out(&[report("WorkflowJudgeReport")]),
     leaf("workflows verify").idem(Appends).out(&[report("WorkflowVerifyReport")]),
     leaf("workflows waive").idem(Appends).out(&[report("WorkflowWaiveReport")]),
+    leaf("workflows unwaive").idem(ReplaySafe).out(&[report("WorkflowUnwaiveReport")]),
     leaf("workflows retire").idem(Once).out(&[report("WorkflowRetireReport")]),
     leaf("records missing").out(&[report("RecordsMissingReport")]),
     leaf("roadmap check").out(&[report("RoadmapCheckReport")]),

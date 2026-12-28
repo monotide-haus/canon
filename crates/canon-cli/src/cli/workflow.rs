@@ -25,6 +25,8 @@ pub enum WorkflowCommand {
     Waive(WorkflowWaiveArgs),
     /// Retire a workflow version the changes moved off, for a newer version of the same id: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one retire event per change, all or none. No record is deleted
     Retire(WorkflowRetireArgs),
+    /// Withdraw the standing waivers of a `workflows.triggers` entry on a change (a workflow_event): no check counts a withdrawn waiver and its record is kept; writes nothing when none stands
+    Unwaive(WorkflowUnwaiveArgs),
 }
 
 /// The flags of `workflows retire`.
@@ -229,12 +231,37 @@ pub struct WorkflowWaiveArgs {
     /// The workflow role authorizing the waiver (must appear in the trigger's `waive_roles`)
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub workflow_role: String,
+    /// The reason the waiver stands on, one of the trigger's `waive_reasons`; required when the trigger declares any
+    #[arg(long = "waive-reason", value_name = "ID", value_parser = crate::cli::trimmed)]
+    pub waive_reason: Option<String>,
     /// Why the trigger is waived for this change (one non-empty line)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub rationale: String,
     /// Waive for one pull request: `gate check --diff` counts it only in the pull request that adds it
     #[arg(long = "one-pr")]
     pub one_pr: bool,
+    #[command(flatten)]
+    pub writer: EventWriterArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[command(flatten)]
+    pub dry_run: crate::cli::DryRunArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+/// The flags of `workflows unwaive`.
+#[derive(Debug, Args)]
+pub struct WorkflowUnwaiveArgs {
+    /// The change
+    #[arg(id = "change", value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
+    pub change_id: ChangeId,
+    /// The trigger whose waivers of the change are withdrawn: an id of canon.yaml `workflows.triggers`, or the one a waiver of the change names
+    #[arg(long, value_name = "ID", value_parser = crate::cli::trimmed)]
+    pub trigger: String,
+    /// Why the waivers are withdrawn (one non-empty line)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub rationale: String,
     #[command(flatten)]
     pub writer: EventWriterArgs,
     #[command(flatten)]

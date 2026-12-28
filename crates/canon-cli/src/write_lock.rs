@@ -112,6 +112,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("workflows judge", Holds::Always, RECORD_WRITER),
     ("workflows verify", Holds::Always, RECORD_WRITER),
     ("workflows waive", Holds::Always, RECORD_WRITER),
+    ("workflows unwaive", Holds::Always, RECORD_WRITER),
     ("workflows retire", Holds::OnCommit, "records retirements on a commit; the bare run previews"),
     ("gate install-hooks", Holds::Always, "writes the git hook and .canon/pre-commit.sh, files `migrate` rewrites"),
     ("gate promote", Holds::Always, RECORD_WRITER),

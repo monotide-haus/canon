@@ -205,7 +205,7 @@
         "path": "crates/canon-model/schemas/workflow_event.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:bf698dac0fcb98a368cf717410ce467359e2f57e38ca3e615e92f1580178dc72",
+      "schema_digest": "sha256:8f41e2210a02b0fea87e5efbb6166bd11a3eb53de33d9c5ec06dbae3643fa852",
       "decision": "change:canon-0-67-directives"
     },
     {

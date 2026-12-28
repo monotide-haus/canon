@@ -148,7 +148,7 @@
 {"id": "provider", "valueName": "NAME", "concept": "declared provider"}
 {"id": "prune-backup", "concept": "mode: remove the retained pre-migration backup"}
 {"id": "pull-request", "valueName": "PULL_REQUEST", "concept": "pull request whose linked changes are read or judged"}
-{"id": "rationale", "valueName": "TEXT", "concept": "why a workflow step is skipped or a trigger waived"}
+{"id": "rationale", "valueName": "TEXT", "concept": "why a workflow step is skipped, a trigger waived or a waiver withdrawn"}
 {"id": "reason", "valueName": "TEXT", "concept": "why a record or refusal waiver exists"}
 {"id": "receiver", "valueName": "NAME", "concept": "who goes on with a work"}
 {"id": "ref", "valueName": "TEXT", "concept": "what the evidence refers to"}
@@ -220,6 +220,7 @@
 {"id": "validation", "valueName": "VERDICT", "concept": "judgment of whether the work serves its real user on a real device"}
 {"id": "verdict", "valueName": "VERDICT", "concept": "verdict of a piece of evidence"}
 {"id": "verification", "valueName": "VERDICT", "concept": "verification judgment of a piece of evidence"}
+{"id": "waive-reason", "valueName": "ID", "concept": "declared reason a trigger waiver stands on"}
 {"id": "warning", "valueName": "CODE", "concept": "warning code to explain"}
 {"id": "warnings", "concept": "mode: list every warning code"}
 {"id": "watch", "concept": "mode: keep polling"}
