@@ -66,7 +66,7 @@ fn live_sources(dir: &Path, out: &mut Vec<(String, String)>) {
 }
 
 /// Every string literal a source hands to `canon_cli::cli_error::refused(` / `::failed(` (the constructors of a coded error), to a local `refuse(` helper
-/// (`brief_approve.rs`) and to the `Cause::new("CODE", …)` of a gate's refusal (`gate_refusal.rs`, `run/ingest.rs`).
+/// (`brief_approve/mod.rs`) and to the `Cause::new("CODE", …)` of a gate's refusal (`gate_refusal.rs`, `run/ingest.rs`).
 #[test]
 fn every_code_a_source_builds_is_registered() {
     let registry: BTreeSet<&str> = all_codes().iter().map(|i| i.code).collect();

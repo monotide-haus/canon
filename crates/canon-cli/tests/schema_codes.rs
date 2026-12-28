@@ -224,7 +224,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("authors.rs", &["briefs attribute", "changes create"]),
     // `CHANGED_CODE`, picked by `evidence add`'s brief refusal.
     ("brief.rs", &["evidence add", "evidence audit"]),
-    ("brief_approve.rs", &["briefs approve"]),
+    ("brief_approve/mod.rs", &["briefs approve"]),
+    ("brief_approve/approve.rs", &["briefs approve"]),
+    ("brief_approve/check.rs", &["briefs approve"]),
+    ("brief_approve/command.rs", &["briefs approve"]),
+    ("brief_approve/write.rs", &["briefs approve"]),
     // the policy's `briefs` section, read by what says or judges a brief's asked lines
     (
         "brief_words.rs",
@@ -1332,6 +1336,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "evidence",
         "gate",
         "brief_check",
+        "brief_approve",
     ]
     .iter()
     .flat_map(|dir| {

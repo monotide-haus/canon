@@ -4,11 +4,11 @@ use super::sites::{site, Kind, Site};
 
 pub const SITES: &[Site] = &[
     // brief approve: the human's answer is checked before anything is read
-    site("brief_approve.rs:answer_line:APPROVAL_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["approver", "note"] }),
-    site("brief_approve.rs:hint_for:APPROVAL_INVALID#1", Kind::Other("the next step the hint names for the code; not a check")),
-    site("brief_approve.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
-    site("brief_approve.rs:check_digests_cover:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "changes"] }),
-    site("brief_approve.rs:check_one:INPUT_INVALID#1", Kind::Precondition("reads approval-relay.json and brief.md to detect conflicting provenance on an already-paired approval")),
+    site("brief_approve/command.rs:answer_line:APPROVAL_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["approver", "note"] }),
+    site("brief_approve/mod.rs:hint_for:APPROVAL_INVALID#1", Kind::Other("the next step the hint names for the code; not a check")),
+    site("brief_approve/command.rs:check_approve:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["actor", "relayed-via", "delegated"] }),
+    site("brief_approve/command.rs:check_digests_cover:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["digest", "changes"] }),
+    site("brief_approve/check.rs:check_one:INPUT_INVALID#1", Kind::Precondition("reads approval-relay.json and brief.md to detect conflicting provenance on an already-paired approval")),
     site("delegation.rs:check_arguments:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["delegated", "as"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
     site("delegation.rs:check_arguments:INPUT_INVALID#3", Kind::Validator { command: "briefs approve", arguments: &["delegated", "actor"] }),
@@ -32,7 +32,7 @@ pub const SITES: &[Site] = &[
     site("workflow/write.rs:writer:INPUT_INVALID#1", Kind::Precondition("the actor is --actor or else the CANON_ACTOR environment variable, which no catalog example carries; a verification compares it with the doer's")),
     // `workflows waive` (0.70): which reasons a trigger takes is canon.yaml's.
     site("workflow/write.rs:check_reason:INPUT_INVALID#1", Kind::Precondition("which reasons --waive-reason takes, and whether one is asked, is read from the trigger in canon.yaml")),
-    site("brief_approve.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval of the repo's only live change (no operand names it) needs the digest of that change, given or, for a relayed one, noted: the change is read from the repo first")),
+    site("brief_approve/check.rs:verify_shown:INPUT_INVALID#1", Kind::Precondition("an approval of the repo's only live change (no operand names it) needs the digest of that change, given or, for a relayed one, noted: the change is read from the repo first")),
     // canon works
     site("works/arguments.rs:malformed:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["answer"] }),
     site("works/open.rs:check:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["for-repository"] }),
@@ -87,8 +87,8 @@ pub const SITES: &[Site] = &[
     site("relay.rs:check_relay_ref:INPUT_INVALID#1", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "relay-ref"] }),
     site("relay.rs:check_relay_ref:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["relayed-via", "relay-ref"] }),
     // brief approve --digest
-    site("brief_approve.rs:shown_digests:INPUT_INVALID#1", Kind::Domain { command: "briefs approve", argument: "digest" }),
-    site("brief_approve.rs:shown_digests:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["digest"] }),
+    site("brief_approve/command.rs:shown_digests:INPUT_INVALID#1", Kind::Domain { command: "briefs approve", argument: "digest" }),
+    site("brief_approve/command.rs:shown_digests:INPUT_INVALID#2", Kind::Validator { command: "briefs approve", arguments: &["digest"] }),
     // scenario new, features create
     site("scaffold.rs:one_line:INPUT_INVALID#1", Kind::Validator { command: "scenarios create", arguments: &["title"] }),
     site("scaffold.rs:plan:SCAFFOLD_ARGUMENT_INVALID#1", Kind::Precondition("--flow is resolved against the brief of the change: reads the repo")),
