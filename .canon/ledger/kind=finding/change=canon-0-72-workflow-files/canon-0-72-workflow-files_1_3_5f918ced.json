@@ -1,0 +1,32 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-brief-reviewer-072",
+    "role": "reviewer",
+    "session_id": "brief-reviewer-072-1798480137"
+  },
+  "at": "2026-12-28T17:48:59.480690641Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-workflow-files",
+  "code_tree": "159671035886e152912a5bc1fcaa39eeab168775",
+  "digest": "sha256:c46206560c4790616f11e0cfee4bd3bd205f4cc797aaec833598ed0fefe9107c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 스키마 파일이 아직 없는 정의는 저장되고 `WORKFLOW_SCHEMA_REQUIRED`로 경고한다. 스키마가 오기 전에는 `canon workflows lock`이 거절한다.",
+    "prefix": "T_NOT_FOUND`다. 그래서 정의를 먼저 저장한다.\n",
+    "suffix": "\n- JSON 스키마가 아닌 내용은 `TEXT_INVALI"
+  },
+  "file_ref": ".canon/changes/canon-0-72-workflow-files/brief.md:43",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAYWA3NW28KJTZWVPCHTGPWQ",
+  "reviewed_sha": "926928135ac98103860e7bc992f699fc8a594a54",
+  "reviewer": "canon-brief-reviewer-072",
+  "round": 1,
+  "schema": 3,
+  "seq": 3,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "Until the named schema is saved, an unlocked definition with a missing schema is a definition problem for the whole repository; say which commands refuse meanwhile, and that re-saving the definition undoes it, since texts put deletes nothing.",
+  "worktree_dirty": false
+}
