@@ -112,3 +112,5 @@ User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `optio
 - 브리프의 규칙 32개. 그다음 판에서 옮긴다. 브리프마다 적는 `waive`는 그대로다.
 - 이 둘이 나올 때까지 이슈 #469를 닫지 않는다.
 - 저장소가 규칙을 새로 짓는 일.
+
+Approved: journey 2026-12-28T06:40:58Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAXP11VHY10F1TZSCQD4TKT1)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAXP11VHY10F1TZSCQD4TKT1) (code tree 9f421fa493d6c60c1c4492913ed62a0ce3a293f0) (brief sha256:40fe726de7d803845ffedbebdbd2896eb42915e145bbcc6cfa376d63cfbe69ed)
