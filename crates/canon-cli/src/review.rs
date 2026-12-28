@@ -984,25 +984,6 @@ impl crate::reports::Report for ReviewBriefReport {
     const SCHEMA_VERSION: &'static str = "1.2";
 }
 
-/// The text form of `asked`: what the reviewer signs beside the brief.
-fn say_asked(json: bool, asked: &[crate::brief_words::AskedLine]) {
-    for line in asked {
-        let answer = match &line.reason {
-            Some(reason) => format!("waived: {reason}"),
-            None if line.answered_by == "touches" => "declared in `touches`".to_string(),
-            None => "no answer".to_string(),
-        };
-        crate::say!(
-            json,
-            "  asked {} line {} ({}): {} — {answer}",
-            line.section,
-            line.line,
-            line.kind.as_str(),
-            line.text
-        );
-    }
-}
-
 /// The digest `--digest` names for `change`: `<change>=sha256:<digest>`, the change the operand's. Whether the digest is the brief's now is the next check's
 /// (`RELAY_DIGEST_STALE`), as for a relayed approval.
 pub(crate) fn plan_digest_of(change: &ChangeId, given: &str) -> Result<String, CliError> {
@@ -1304,7 +1285,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             checked.change.as_str(),
             existing.describe()
         );
-        say_asked(args.json, &asked);
+        crate::brief_words::say_asked(args.json, &asked);
         let entry = ReviewEntry {
             location: existing.committed,
             deduped: None,
@@ -1381,7 +1362,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         review_id.as_deref().unwrap_or_default(),
         crate::brief_approve::titled(title.as_deref())
     );
-    say_asked(args.json, &asked);
+    crate::brief_words::say_asked(args.json, &asked);
     let entry = ReviewEntry {
         location: Some(receipt.location),
         deduped: Some(receipt.deduped),
