@@ -248,7 +248,7 @@ impl Files {
             .into_iter()
             .map(|(scenario, subject)| Keys {
                 scenario: Some(scenario),
-                subject: Some(subject),
+                subject,
                 ..Keys::default()
             })
             .collect();
