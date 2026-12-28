@@ -35,10 +35,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
 
-mod index;
-
-use index::{archive_names, listing, File, Index, Swept};
-pub(crate) use index::{hold, wrote};
+use crate::record_index::{archive_names, listing, File, Index, Swept};
+pub(crate) use crate::record_index::{hold, wrote};
 
 /// The kinds a read of the ledger opens. Evidence is apart: its files hold many records.
 const KINDS: [RecordKind; 14] = [
@@ -60,7 +58,7 @@ const KINDS: [RecordKind; 14] = [
 
 /// What one record file says to a question about another change.
 #[derive(Debug, Default, Serialize, Deserialize)]
-struct Keys {
+pub(crate) struct Keys {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     violation: Option<EvidenceViolation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -97,7 +95,7 @@ struct Keys {
 /// One generation of a scenario in the scenario index: what says which is the latest, and whether that one is as the
 /// `.feature` files have the scenario.
 #[derive(Debug, Serialize, Deserialize)]
-struct Indexed {
+pub(crate) struct Indexed {
     at: DateTime<Utc>,
     schema: u32,
     digest: String,
@@ -180,7 +178,7 @@ impl Keys {
     clippy::large_enum_variant,
     reason = "nearly every entry is a record's keys: a box would allocate once per record to shrink the few others"
 )]
-enum Facts {
+pub(crate) enum Facts {
     Record(Keys),
     Evidence(FileFacts),
     /// An evidence file of the archive: whom its lines name.
@@ -192,7 +190,7 @@ enum Facts {
 
 /// What an archived subject or change record says of when a subject first had a change.
 #[derive(Debug, Serialize, Deserialize)]
-struct Adoption {
+pub(crate) struct Adoption {
     /// Whether the record read; one that did not says nothing, and is opened again by the next call.
     read: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -242,7 +240,7 @@ impl Adoption {
 
 /// What one `.feature` file says.
 #[derive(Debug, Serialize, Deserialize)]
-struct FeatureFacts {
+pub(crate) struct FeatureFacts {
     /// The scenarios that point at a flow step.
     tagged: Vec<TaggedScenario>,
     /// [`crate::inventory::file_shapes`].
@@ -251,7 +249,7 @@ struct FeatureFacts {
 
 impl Facts {
     /// Whether what was read is all there: a file that did not read, whole or in part, is not kept.
-    fn sound(&self) -> bool {
+    pub(crate) fn sound(&self) -> bool {
         match self {
             Facts::Record(keys) => keys.violation.is_none(),
             Facts::Evidence(facts) => facts.is_sound(),

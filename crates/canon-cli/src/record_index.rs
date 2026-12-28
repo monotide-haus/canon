@@ -14,7 +14,7 @@ use canon_model::{paths, EvidenceViolation, RecordKind};
 use canon_store::git_tier::{GitTier, Listed, RecordNames};
 use serde::{Deserialize, Serialize};
 
-use super::Facts;
+use crate::record_scope::Facts;
 
 /// What an index has to say of itself to be read: this canon, and this shape of its facts.
 const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), " records 9");
@@ -26,7 +26,7 @@ const SETTLE: std::time::Duration = canon_store::git_tier::FileStamp::SETTLE;
 /// to its entry, and which file it is. Off Unix there is no time of change to the entry and no file identity, so a
 /// rewrite in place that keeps the length and the modification time is not seen there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(super) struct Stamp(u64, i64, i64, u64);
+pub(crate) struct Stamp(u64, i64, i64, u64);
 
 impl Stamp {
     /// The stamp, and whether the file has been left alone long enough for it to be kept.
@@ -63,9 +63,9 @@ impl Stamp {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub(super) struct Entry {
+pub(crate) struct Entry {
     stamp: Stamp,
-    pub(super) facts: Facts,
+    pub(crate) facts: Facts,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -75,23 +75,23 @@ struct Held {
 }
 
 /// One file of a sweep: its name in the index, its path as the tier names it, and what it says.
-pub(super) struct Swept {
-    pub(super) name: String,
-    pub(super) path: PathBuf,
-    pub(super) entry: Arc<Entry>,
-    pub(super) settled: bool,
+pub(crate) struct Swept {
+    pub(crate) name: String,
+    pub(crate) path: PathBuf,
+    pub(crate) entry: Arc<Entry>,
+    pub(crate) settled: bool,
 }
 
 /// A record file as a listing found it.
-pub(super) struct File {
+pub(crate) struct File {
     /// The path below the tier root, or for a `.feature` file below the repository.
-    pub(super) relative: PathBuf,
+    pub(crate) relative: PathBuf,
     stamp: Stamp,
     settled: bool,
 }
 
 impl File {
-    pub(super) fn of(listed: Listed) -> File {
+    pub(crate) fn of(listed: Listed) -> File {
         let (stamp, settled) = Stamp::of(&listed.metadata);
         File {
             relative: listed.relative,
@@ -102,9 +102,9 @@ impl File {
 }
 
 /// The record files of one kind of a tier, and for evidence the refusal of every other file there.
-pub(super) struct Listing {
-    pub(super) files: Vec<File>,
-    pub(super) refused: Vec<EvidenceViolation>,
+pub(crate) struct Listing {
+    pub(crate) files: Vec<File>,
+    pub(crate) refused: Vec<EvidenceViolation>,
 }
 
 /// What a command has asked about once and does not ask again.
@@ -164,7 +164,7 @@ fn count_listing(tier: &GitTier, kind: RecordKind, what: &str) {
 }
 
 /// The record files of `kind` in `tier`, listed once a command; `None` when they cannot be listed.
-pub(super) fn listing(tier: &GitTier, kind: RecordKind) -> Option<Arc<Listing>> {
+pub(crate) fn listing(tier: &GitTier, kind: RecordKind) -> Option<Arc<Listing>> {
     let key = (tier.root().to_path_buf(), kind);
     if let Some(held) = KEPT.with_borrow(|kept| kept.as_ref()?.listings.get(&key).cloned()) {
         return Some(held);
@@ -188,7 +188,7 @@ pub(super) fn listing(tier: &GitTier, kind: RecordKind) -> Option<Arc<Listing>> 
 }
 
 /// The names of the archived records of `kind` beside `tier`, listed once a command; none without an archive.
-pub(super) fn archive_names(tier: &GitTier, kind: RecordKind) -> Option<RecordNames> {
+pub(crate) fn archive_names(tier: &GitTier, kind: RecordKind) -> Option<RecordNames> {
     let Some(archive) = tier.archive_tier() else {
         return tier.archive_names(kind).ok();
     };
@@ -208,13 +208,13 @@ pub(super) fn archive_names(tier: &GitTier, kind: RecordKind) -> Option<RecordNa
 
 /// The index of one call: what was held, what this call has confirmed or read, and whether to write it back.
 #[derive(Default)]
-pub(super) struct Index {
+pub(crate) struct Index {
     held: HashMap<String, Arc<Entry>>,
     dirty: bool,
 }
 
 impl Index {
-    pub(super) fn open(repo: &Path) -> Index {
+    pub(crate) fn open(repo: &Path) -> Index {
         let parsed = KEPT.with_borrow(|kept| {
             let (of, files) = kept.as_ref()?.index.as_ref()?;
             (of == repo).then(|| files.clone())
@@ -253,7 +253,7 @@ impl Index {
 
     /// The facts of `listed`, paths below `root`, in its order: the held ones of each file that has not changed, and `read`
     /// for the others, all asked at once. `None` when `read` has no answer.
-    pub(super) fn sweep(
+    pub(crate) fn sweep(
         &mut self,
         side: &str,
         root: &Path,
@@ -305,7 +305,7 @@ impl Index {
     }
 
     /// Drops what is still held under `prefix` once its files were swept: each stands for a file that is gone.
-    pub(super) fn forget(&mut self, prefix: &str) {
+    pub(crate) fn forget(&mut self, prefix: &str) {
         let held = self.held.len();
         self.held.retain(|name, _| !name.starts_with(prefix));
         self.dirty |= self.held.len() != held;
@@ -313,7 +313,7 @@ impl Index {
 
     /// Writes the index back when a file was read, added or removed: `swept` in place of all it held but the archive's,
     /// which [`Self::save_part`] sweeps.
-    pub(super) fn save(mut self, repo: &Path, swept: &[&[Swept]]) {
+    pub(crate) fn save(mut self, repo: &Path, swept: &[&[Swept]]) {
         let archived: Vec<(String, Arc<Entry>)> = self
             .held
             .extract_if(|name, _| name.starts_with("archive/"))
@@ -327,7 +327,7 @@ impl Index {
     }
 
     /// [`Self::save`] after a sweep of the files under `prefix` alone: what is held of any other file stays.
-    pub(super) fn save_part(mut self, repo: &Path, prefix: &str, swept: &[Swept]) {
+    pub(crate) fn save_part(mut self, repo: &Path, prefix: &str, swept: &[Swept]) {
         let gone = self
             .held
             .extract_if(|name, _| name.starts_with(prefix))
@@ -380,7 +380,7 @@ impl Index {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Keys;
+    use crate::record_scope::Keys;
     use super::*;
 
     #[test]

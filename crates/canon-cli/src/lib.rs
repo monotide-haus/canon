@@ -120,6 +120,7 @@ pub mod progress_store;
 pub mod pull_request;
 pub mod query;
 pub(crate) mod read_cause;
+mod record_index;
 pub(crate) mod record_scope;
 pub mod references;
 pub mod relay;
