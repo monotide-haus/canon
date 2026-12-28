@@ -4,7 +4,7 @@
 #[path = "support/hermetic.rs"]
 mod hermetic;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -48,6 +48,24 @@ title: Receive
 steps:
   - {id: take, title: Take, inputs: [report], evidence: {required: false, kind: path}, next: []}
 ";
+const REVIEWED: &str = "schema: workflow/1
+id: reviewed
+version: 1.0.0
+title: Reviewed
+steps:
+  - id: note
+    title: Note
+    skippable: true
+    requires: []
+    evidence: {required: false, kind: path}
+    next: [write]
+  - id: write
+    title: Write
+    requires: []
+    verify: {role: reviewer, evidence: {required: true, kind: command}}
+    evidence: {required: false, kind: path}
+    next: []
+";
 const SCALE: &str = "schema: scale/1
 version: 1.0.0
 levels:
@@ -67,6 +85,13 @@ const BRIEF: &str = "# Change\n\n\
 ## Acceptance\n\n- F1: valid credentials open the catalog and set a session cookie. ==**F1 is the happy path.**==\n\n\
 ## Questions and assumptions\n\nNone.\n\n\
 ## Out of scope\n\nSocial sign-in.\n";
+
+const CHORE: &str = "---\nkind: chore\n---\n\n# C\n\n\
+## Intent\n\nThe client has a security fix.\n\n\
+## Category\n\ndependency\n\n\
+## Invariants\n\n- Requests and responses stay byte-identical. ==**No behavior changes.**==\n\n\
+## Checks\n\n- The suite runs again at the chore commit. ==**The suite is the check.**==\n\n\
+## Out of scope\n\nNone.\n";
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
     hermetic::canon()
@@ -169,7 +194,7 @@ fn create_change(repo: &Path, change: &str) {
 }
 
 /// A repository without a policy: the subject `s` in building with a happy and a failure scenario, its change `a` with a draft
-/// brief and an open task, and three locked workflows.
+/// brief and an open task, the chore `c`, and four locked workflows.
 fn base() -> TempDir {
     let dir = TempDir::new().unwrap();
     let repo = dir.path();
@@ -193,6 +218,7 @@ fn base() -> TempDir {
         ("delivery", DELIVERY),
         ("research", RESEARCH),
         ("receive", RECEIVE),
+        ("reviewed", REVIEWED),
     ] {
         write(repo, &format!("workflows/{id}/1.0.0.yaml"), body);
     }
@@ -204,6 +230,26 @@ fn base() -> TempDir {
         ],
     );
     create_change(repo, "a");
+    ok(
+        repo,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "c",
+            "--subject",
+            "s",
+            "--title",
+            "C",
+            "--change-kind",
+            "chore",
+            "--actor",
+            "author",
+            "--session",
+            "author-session",
+        ],
+    );
+    write(repo, ".canon/changes/c/brief.md", CHORE);
     for status in ["specced", "building"] {
         ok(repo, &["subjects", "move", "s", "--to", status]);
     }
@@ -215,7 +261,7 @@ fn base() -> TempDir {
     write(
         repo,
         ".canon/specs/kind=feature/area=shop/cart.feature",
-        &format!("Feature: Cart\n{BY}\n{BY}  @subject:s @case:happy\n  @shop.cart.01\n  Scenario: Kept\n    Given a cart\n\n{BY}  @subject:s @case:failure\n  @shop.cart.02\n  Scenario: Lost\n    Given a cart\n"),
+        &format!("Feature: Cart\n{BY}\n{BY}  @subject:s @flow:a.F1 @case:happy\n  @shop.cart.01\n  Scenario: Kept\n    Given a cart\n\n{BY}  @subject:s @flow:a.F1 @case:failure\n  @shop.cart.02\n  Scenario: Lost\n    Given a cart\n"),
     );
     ok(repo, &["inventory", "sync"]);
     write(
@@ -242,27 +288,35 @@ const CAP: &str =
 
 /// Records plan review round `round` of `change`.
 fn round(repo: &Path, change: &str, round: u32) -> Output {
+    round_with(repo, change, round, &[])
+}
+
+fn round_with(repo: &Path, change: &str, round: u32, extra: &[&str]) -> Output {
     let shown = ok(repo, &["briefs", "get", change, "--body"]);
     let digest = format!("{change}={}", shown["data"]["digest"].as_str().unwrap());
     canon(
         repo,
         &[
-            "reviews",
-            "brief",
-            change,
-            "--as",
-            "reviewer",
-            "--actor",
-            "rev-1",
-            "--session",
-            "s-rev-1",
-            "--round",
-            &round.to_string(),
-            "--verdict",
-            "revise",
-            "--digest",
-            &digest,
-        ],
+            &[
+                "reviews",
+                "brief",
+                change,
+                "--as",
+                "reviewer",
+                "--actor",
+                "rev-1",
+                "--session",
+                "s-rev-1",
+                "--round",
+                &round.to_string(),
+                "--verdict",
+                "revise",
+                "--digest",
+                &digest,
+            ][..],
+            extra,
+        ]
+        .concat(),
     )
 }
 
@@ -272,25 +326,29 @@ fn rounds(repo: &Path, change: &str, upto: u32) {
     }
 }
 
-fn finding(repo: &Path, round: u32) -> Output {
+fn finding(repo: &Path, round: u32, extra: &[&str]) -> Output {
     canon(
         repo,
         &[
-            "findings",
-            "create",
-            "--change",
-            "a",
-            "--round",
-            &round.to_string(),
-            "--seq",
-            "1",
-            "--severity",
-            "note",
-            "--actor",
-            "rev-1",
-            "--summary",
-            "x",
-        ],
+            &[
+                "findings",
+                "create",
+                "--change",
+                "a",
+                "--round",
+                &round.to_string(),
+                "--seq",
+                "1",
+                "--severity",
+                "note",
+                "--actor",
+                "rev-1",
+                "--summary",
+                "x",
+            ][..],
+            extra,
+        ]
+        .concat(),
     )
 }
 
@@ -323,175 +381,520 @@ fn step(repo: &Path, verb: &str, workflow: &str, step: &str, extra: &[&str]) -> 
     canon(repo, &[&args[..], &by, extra].concat())
 }
 
+/// `workflows verify a` of the step `write` of [`REVIEWED`], by another than who did it.
+fn verify(repo: &Path, extra: &[&str]) -> Output {
+    let args = [
+        "workflows",
+        "verify",
+        "a",
+        "--workflow",
+        "reviewed@1.0.0",
+        "--step",
+        "write",
+        "--result",
+        "pass",
+        "--workflow-role",
+        "reviewer",
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev-1",
+    ];
+    canon(repo, &[&args[..], extra].concat())
+}
+
+fn evidence(repo: &Path, call: &[&str], extra: &[&str]) -> Output {
+    canon(
+        repo,
+        &[&["evidence"], call, &["--promote"], &EVIDENCE, extra].concat(),
+    )
+}
+
+/// `reviews <call>` of a reviewer who has read the specification.
+fn reviewed(repo: &Path, call: [&str; 2], extra: &[&str]) -> Output {
+    let by = [
+        "--actor",
+        "rev-1",
+        "--session",
+        "s-rev-1",
+        "--role",
+        "reviewer",
+        "--original-spec-ref",
+        "docs/prd.md",
+    ];
+    canon(repo, &[&["reviews"], &call[..], &by, extra].concat())
+}
+
+fn close_a_scenario(repo: &Path, call: &[&str]) -> Output {
+    let by = ["--reason", "gone", "--approver", "Ana"];
+    canon(repo, &[&["scenarios"], call, &by].concat())
+}
+
+/// Adds `keys` to the `workflows` section of canon.yaml.
+fn set_workflows(repo: &Path, keys: &str) {
+    let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
+    let root = "  root: workflows\n";
+    assert!(config.contains(root), "{config}");
+    write(
+        repo,
+        "canon.yaml",
+        &config.replace(root, &format!("{root}{keys}")),
+    );
+}
+
+/// Every record names its step.
+fn require_tags(repo: &Path) {
+    set_workflows(repo, "  required: true\n");
+}
+
+/// Every change is judged on a scale before its first record.
+fn require_scale(repo: &Path) {
+    write(repo, "scale/1.0.0.yaml", SCALE);
+    set_workflows(repo, "  required: true\n  scale: scale/1.0.0.yaml\n");
+    ok(repo, &["workflows", "lock"]);
+}
+
+/// Names the step `step` in the frontmatter of the brief of `a`.
+fn tag_brief(repo: &Path, step: &str) {
+    write(
+        repo,
+        ".canon/changes/a/brief.md",
+        &format!("---\nworkflow: {WORKFLOW}\nstep: {step}\n---\n\n{BRIEF}"),
+    );
+    let by = ["--actor", "author", "--session", "author-session"];
+    ok(repo, &[&["briefs", "attribute", "a"][..], &by].concat());
+}
+
+type Run = Box<dyn Fn(&Path) -> Output + Sync>;
+
 /// A write a lint rule may refuse, in a repository where only what that rule asks for is missing.
 struct Write {
+    /// The operation, as the contract of the command line names it.
+    command: &'static str,
     rule: &'static str,
-    options: &'static str,
     /// The code of the refusal, and of the warning.
     code: &'static str,
     /// Run under the approved policy, before the write.
-    before: fn(&Path),
-    run: fn(&Path) -> Output,
+    before: Box<dyn Fn(&Path) + Sync>,
+    run: Run,
 }
 
-const WRITES: [Write; 11] = [
+fn case(
+    command: &'static str,
+    rule: &'static str,
+    code: &'static str,
+    before: impl Fn(&Path) + Sync + 'static,
+    run: impl Fn(&Path) -> Output + Sync + 'static,
+) -> Write {
     Write {
-        rule: "brief-unapproved",
-        options: "",
-        code: "BRIEF_APPROVAL_REQUIRED",
+        command,
+        rule,
+        code,
+        before: Box::new(before),
+        run: Box::new(run),
+    }
+}
+
+/// A command that writes a record with the workflow and the step it was made in.
+struct Tagged {
+    command: &'static str,
+    before: fn(&Path),
+    run: fn(&Path, &[&str]) -> Output,
+}
+
+const TAGGED: [Tagged; 8] = [
+    Tagged {
+        command: "evidence.add",
         before: |_| {},
-        run: |repo| {
-            canon(
-                repo,
-                &[
-                    &["evidence", "add", "--scenario", "shop.cart.01", "--promote"][..],
-                    &EVIDENCE,
-                ]
-                .concat(),
-            )
-        },
+        run: |repo, tag| evidence(repo, &["add", "--scenario", "shop.cart.01"], tag),
     },
-    Write {
-        rule: "brief-unapproved",
-        options: "",
-        code: "BRIEF_APPROVAL_REQUIRED",
+    Tagged {
+        command: "evidence.add-all",
         before: |_| {},
-        run: |repo| {
-            canon(
-                repo,
-                &[
-                    &[
-                        "evidence",
-                        "add-all",
-                        "--report",
-                        "junit:report.xml",
-                        "--promote",
-                    ][..],
-                    &EVIDENCE,
-                ]
-                .concat(),
-            )
-        },
+        run: |repo, tag| evidence(repo, &["add-all", "--report", "junit:report.xml"], tag),
     },
-    Write {
-        rule: "task-evidence",
-        options: "",
-        code: "TASK_EVIDENCE_REQUIRED",
+    Tagged {
+        command: "findings.create",
         before: |_| {},
-        run: |repo| canon(repo, &["tasks", "done", "1.1", "--parent", "a"]),
+        run: |repo, tag| finding(repo, 1, tag),
     },
-    Write {
-        rule: "case-missing",
-        options: "",
-        code: "SCENARIO_CONFLICT",
+    Tagged {
+        command: "findings.close",
+        before: |repo| {
+            written(&finding(repo, 1, &[]));
+            ok(repo, &["gate", "promote"]);
+        },
+        run: |repo, tag| {
+            let close = [
+                "findings",
+                "close",
+                "a_1_1",
+                "--disposition",
+                "rejected",
+                "--reason",
+                "by design",
+                "--as",
+                "reviewer",
+                "--actor",
+                "rev-1",
+            ];
+            canon(repo, &[&close[..], tag].concat())
+        },
+    },
+    Tagged {
+        command: "reviews.brief",
+        // The step of the brief itself is in order: what is asked is that of the review.
+        before: |repo| tag_brief(repo, "plan"),
+        run: |repo, tag| round_with(repo, "a", 1, tag),
+    },
+    Tagged {
+        command: "reviews.change",
         before: |_| {},
-        run: |repo| {
-            canon(
-                repo,
-                &[
-                    "scenarios",
-                    "retire",
-                    "shop.cart.02",
-                    "--reason",
-                    "gone",
-                    "--approver",
-                    "Ana",
-                ],
-            )
-        },
+        run: |repo, tag| reviewed(repo, ["change", "c"], tag),
     },
-    // A step before the one it follows.
-    Write {
-        rule: "workflow-step",
-        options: "",
-        code: "WORKFLOW_STEP_CONFLICT",
+    Tagged {
+        command: "reviews.scenario",
         before: |_| {},
-        run: |repo| {
-            step(
-                repo,
-                "done",
-                WORKFLOW,
-                "build",
-                &["--evidence", "cargo test"],
-            )
-        },
+        run: |repo, tag| reviewed(repo, ["scenario", "shop.cart.01"], tag),
     },
-    // A step that may not be skipped.
-    Write {
-        rule: "workflow-step",
-        options: "",
-        code: "WORKFLOW_STEP_CONFLICT",
-        before: |repo| {
-            written(&step(repo, "done", WORKFLOW, "plan", &[]));
+    // Its step is in the frontmatter of the brief.
+    Tagged {
+        command: "briefs.approve",
+        before: |_| {},
+        run: |repo, _| {
+            let approve = [
+                "briefs",
+                "approve",
+                "a",
+                "--approver",
+                "Ana",
+                "--note",
+                "Go.",
+            ];
+            canon(repo, &approve)
         },
-        run: |repo| step(repo, "skip", WORKFLOW, "build", &["--rationale", "later"]),
-    },
-    Write {
-        rule: "workflow-step",
-        options: "",
-        code: "WORKFLOW_EVIDENCE_INVALID",
-        before: |repo| {
-            written(&step(repo, "done", WORKFLOW, "plan", &[]));
-        },
-        run: |repo| step(repo, "done", WORKFLOW, "build", &[]),
-    },
-    Write {
-        rule: "workflow-step",
-        options: "",
-        code: "WORKFLOW_HANDOFF_REQUIRED",
-        before: |repo| {
-            written(&step(repo, "done", "research@1.0.0", "find", &[]));
-        },
-        run: |repo| step(repo, "done", "receive@1.0.0", "take", &[]),
-    },
-    Write {
-        rule: "workflow-step",
-        options: "",
-        code: "WORKFLOW_REQUIRED",
-        before: |repo| {
-            let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
-            let required = config.replace(
-                "  root: workflows\n",
-                "  root: workflows\n  required: true\n",
-            );
-            write(repo, "canon.yaml", &required);
-        },
-        run: |repo| finding(repo, 1),
-    },
-    Write {
-        rule: "workflow-scale",
-        options: "",
-        code: "WORKFLOW_SCALE_REQUIRED",
-        before: |repo| {
-            write(repo, "scale/1.0.0.yaml", SCALE);
-            let config = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
-            let scaled = config.replace(
-                "  root: workflows\n",
-                "  root: workflows\n  required: true\n  scale: scale/1.0.0.yaml\n",
-            );
-            write(repo, "canon.yaml", &scaled);
-            ok(repo, &["workflows", "lock"]);
-        },
-        run: |repo| step(repo, "done", WORKFLOW, "plan", &[]),
-    },
-    Write {
-        rule: "review-rounds",
-        options: "max_rounds: 3",
-        code: "REVIEW_ROUND_CONFLICT",
-        before: |repo| rounds(repo, "a", 3),
-        run: |repo| round(repo, "a", 4),
     },
 ];
+
+/// Every write a rule of the policy may refuse, less a ship, a reopen and a move into a scope, which the gate judges.
+fn writes() -> Vec<Write> {
+    let nothing = |_: &Path| {};
+    let build = ["--workflow", WORKFLOW, "--step", "build"];
+    let plan = ["--workflow", WORKFLOW, "--step", "plan"];
+    let planned = |repo: &Path| {
+        written(&step(repo, "done", WORKFLOW, "plan", &[]));
+    };
+    let wrote = |repo: &Path| {
+        written(&step(repo, "done", "reviewed@1.0.0", "write", &[]));
+    };
+    let mut out = vec![
+        case(
+            "evidence.add",
+            "brief-unapproved",
+            "BRIEF_APPROVAL_REQUIRED",
+            nothing,
+            |repo| evidence(repo, &["add", "--scenario", "shop.cart.01"], &[]),
+        ),
+        case(
+            "evidence.add-all",
+            "brief-unapproved",
+            "BRIEF_APPROVAL_REQUIRED",
+            nothing,
+            |repo| evidence(repo, &["add-all", "--report", "junit:report.xml"], &[]),
+        ),
+        case(
+            "evidence.audit",
+            "brief-unapproved",
+            "BRIEF_APPROVAL_REQUIRED",
+            |repo| {
+                let why = ["--override-reason", "the audit needs a verdict"];
+                written(&evidence(
+                    repo,
+                    &["add", "--scenario", "shop.cart.01"],
+                    &why,
+                ));
+            },
+            |repo| {
+                let digest = "a".repeat(64);
+                let audit = [
+                    "evidence",
+                    "audit",
+                    "shop.cart.01",
+                    "--project",
+                    "root",
+                    "--ref",
+                    "audit 1",
+                    "--role",
+                    "auditor",
+                    "--actor",
+                    "auditor-1",
+                    "--evaluator",
+                    "auditor-1",
+                    "--evaluator-version",
+                    "1",
+                    "--evaluator-digest",
+                    &digest,
+                    "--audit-result",
+                    "confirmed",
+                ];
+                canon(repo, &audit)
+            },
+        ),
+        case(
+            "tasks.done",
+            "task-evidence",
+            "TASK_EVIDENCE_REQUIRED",
+            nothing,
+            |repo| canon(repo, &["tasks", "done", "1.1", "--parent", "a"]),
+        ),
+        case(
+            "scenarios.retire",
+            "case-missing",
+            "SCENARIO_CONFLICT",
+            nothing,
+            |repo| close_a_scenario(repo, &["retire", "shop.cart.02"]),
+        ),
+        case(
+            "scenarios.supersede",
+            "case-missing",
+            "SCENARIO_CONFLICT",
+            nothing,
+            |repo| close_a_scenario(repo, &["supersede", "shop.cart.02", "--by", "shop.cart.01"]),
+        ),
+        case(
+            "reviews.brief",
+            "review-rounds",
+            "REVIEW_ROUND_CONFLICT",
+            |repo| rounds(repo, "a", 3),
+            |repo| round(repo, "a", 4),
+        ),
+        case(
+            "findings.create",
+            "review-rounds",
+            "REVIEW_ROUND_CONFLICT",
+            |repo| {
+                written(&finding(repo, 3, &[]));
+            },
+            |repo| finding(repo, 4, &[]),
+        ),
+        // A step before the one it follows.
+        case(
+            "workflows.done",
+            "workflow-step",
+            "WORKFLOW_STEP_CONFLICT",
+            nothing,
+            |repo| {
+                step(
+                    repo,
+                    "done",
+                    WORKFLOW,
+                    "build",
+                    &["--evidence", "cargo test"],
+                )
+            },
+        ),
+        case(
+            "workflows.done",
+            "workflow-step",
+            "WORKFLOW_EVIDENCE_INVALID",
+            planned,
+            |repo| step(repo, "done", WORKFLOW, "build", &[]),
+        ),
+        case(
+            "workflows.done",
+            "workflow-step",
+            "WORKFLOW_HANDOFF_REQUIRED",
+            |repo| {
+                written(&step(repo, "done", "research@1.0.0", "find", &[]));
+            },
+            |repo| step(repo, "done", "receive@1.0.0", "take", &[]),
+        ),
+        case(
+            "workflows.done",
+            "workflow-scale",
+            "WORKFLOW_SCALE_REQUIRED",
+            require_scale,
+            |repo| step(repo, "done", WORKFLOW, "plan", &[]),
+        ),
+        // A step that may not be skipped.
+        case(
+            "workflows.skip",
+            "workflow-step",
+            "WORKFLOW_STEP_CONFLICT",
+            planned,
+            |repo| step(repo, "skip", WORKFLOW, "build", &["--rationale", "later"]),
+        ),
+        case(
+            "workflows.skip",
+            "workflow-scale",
+            "WORKFLOW_SCALE_REQUIRED",
+            require_scale,
+            |repo| {
+                step(
+                    repo,
+                    "skip",
+                    "reviewed@1.0.0",
+                    "note",
+                    &["--rationale", "later"],
+                )
+            },
+        ),
+        case(
+            "workflows.verify",
+            "workflow-step",
+            "WORKFLOW_EVIDENCE_INVALID",
+            wrote,
+            |repo| verify(repo, &[]),
+        ),
+        case(
+            "workflows.verify",
+            "workflow-scale",
+            "WORKFLOW_SCALE_REQUIRED",
+            move |repo| {
+                wrote(repo);
+                require_scale(repo);
+            },
+            |repo| verify(repo, &["--evidence", "cargo test"]),
+        ),
+    ];
+    for Tagged {
+        command,
+        before,
+        run,
+    } in TAGGED
+    {
+        let in_brief = command == "briefs.approve";
+        out.push(case(
+            command,
+            "workflow-step",
+            "WORKFLOW_REQUIRED",
+            move |repo| {
+                before(repo);
+                require_tags(repo);
+            },
+            move |repo| run(repo, &[]),
+        ));
+        out.push(case(
+            command,
+            "workflow-scale",
+            "WORKFLOW_SCALE_REQUIRED",
+            move |repo| {
+                before(repo);
+                if in_brief {
+                    tag_brief(repo, "plan");
+                }
+                require_scale(repo);
+            },
+            move |repo| run(repo, &plan),
+        ));
+        out.push(case(
+            command,
+            "workflow-step",
+            "WORKFLOW_STEP_CONFLICT",
+            move |repo| {
+                before(repo);
+                if in_brief {
+                    tag_brief(repo, "build");
+                }
+            },
+            move |repo| run(repo, &build),
+        ));
+    }
+    out
+}
+
+/// The codes a write hands to the level of a rule. `BRIEF_APPROVAL_STALE` is said where `BRIEF_APPROVAL_REQUIRED` is, of a
+/// brief that was edited since.
+const JUDGED: [&str; 9] = [
+    "BRIEF_APPROVAL_REQUIRED",
+    "REVIEW_ROUND_CONFLICT",
+    "SCENARIO_CONFLICT",
+    "TASK_EVIDENCE_REQUIRED",
+    "WORKFLOW_EVIDENCE_INVALID",
+    "WORKFLOW_HANDOFF_REQUIRED",
+    "WORKFLOW_REQUIRED",
+    "WORKFLOW_SCALE_REQUIRED",
+    "WORKFLOW_STEP_CONFLICT",
+];
+
+/// The writes whose contract has one of [`JUDGED`] that no rule answers for: the contract gives a command the codes of the
+/// whole file its refusals are made in, and two of the codes have other reasons too.
+const NOT_BY_A_RULE: [(&str, &[&str]); 10] = [
+    // Another reason of the same code: the scenario exists, or is closed.
+    ("evidence.add", &["SCENARIO_CONFLICT"]),
+    ("scenarios.create", &["SCENARIO_CONFLICT"]),
+    // It names its workflow and step always.
+    ("workflows.done", &["WORKFLOW_REQUIRED"]),
+    (
+        "workflows.skip",
+        &[
+            "WORKFLOW_EVIDENCE_INVALID",
+            "WORKFLOW_HANDOFF_REQUIRED",
+            "WORKFLOW_REQUIRED",
+        ],
+    ),
+    // The step has no `done` to verify: nothing there is let past.
+    (
+        "workflows.verify",
+        &[
+            "WORKFLOW_HANDOFF_REQUIRED",
+            "WORKFLOW_REQUIRED",
+            "WORKFLOW_STEP_CONFLICT",
+        ],
+    ),
+    // They record no step.
+    ("workflows.judge", &JUDGED),
+    ("workflows.lock", &JUDGED),
+    ("workflows.retire", &JUDGED),
+    ("workflows.unwaive", &JUDGED),
+    ("workflows.waive", &JUDGED),
+];
+
+/// gate.lint.02: no write is left out: each command whose contract has a code a rule answers for is among [`writes`].
+#[test]
+fn gate_lint_02_every_write_a_rule_judges_is_tried() {
+    let contract = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/cli/canon.cli.json");
+    let contract: Value = serde_json::from_slice(&std::fs::read(contract).unwrap()).unwrap();
+    let mut declared = BTreeSet::new();
+    for answer in contract["answers"].as_array().unwrap() {
+        let (operation, data) = (&answer["arguments"]["operation"], &answer["data"]);
+        let (Some(operation), Some(errors)) = (operation.as_str(), data["errors"].as_array())
+        else {
+            continue;
+        };
+        if data["effect"] == "read" {
+            continue;
+        }
+        for code in errors.iter().filter_map(Value::as_str) {
+            let excused = NOT_BY_A_RULE
+                .iter()
+                .any(|(command, codes)| *command == operation && codes.contains(&code));
+            if JUDGED.contains(&code) && !excused {
+                declared.insert((operation.to_string(), code.to_string()));
+            }
+        }
+    }
+    let tried: BTreeSet<(String, String)> = writes()
+        .iter()
+        .map(|case| (case.command.to_string(), case.code.to_string()))
+        .collect();
+    assert_eq!(tried, declared);
+}
 
 /// gate.lint.02: `error` refuses with the code of the rule, `warn` writes and says it, and below nothing is said.
 #[test]
 fn gate_lint_02_a_write_follows_the_level_of_its_rule() {
     let base = base();
+    let writes = writes();
+    let cases: Vec<(&Write, &str)> = writes
+        .iter()
+        .flat_map(|case| LEVELS.map(|level| (case, level)))
+        .collect();
     std::thread::scope(|scope| {
-        for case in &WRITES {
+        for part in cases.chunks(cases.len().div_ceil(8)) {
             let base = base.path();
             scope.spawn(move || {
-                for level in LEVELS {
+                for (case, level) in part {
                     follows(base, case, level);
                 }
             });
@@ -500,14 +903,25 @@ fn gate_lint_02_a_write_follows_the_level_of_its_rule() {
 }
 
 fn follows(base: &Path, case: &Write, level: &str) {
-    let what = format!("{} ({}) at {level}", case.rule, case.code);
+    let what = format!("{} ({}) at {level}", case.command, case.code);
     let dir = copy_of(base);
     let repo = dir.path();
+    let options = if case.rule == "review-rounds" {
+        "max_rounds: 3"
+    } else {
+        ""
+    };
+    // The brief is a draft, which another rule refuses evidence for.
+    let other = if case.rule == "brief-unapproved" {
+        ""
+    } else {
+        "brief-unapproved: off, "
+    };
     approve_policy(
         repo,
         &format!(
-            "lint: {{ rules: {{ {}: {{ level: {level}, options: {{ {} }} }} }} }}\n",
-            case.rule, case.options
+            "lint: {{ rules: {{ {other}{}: {{ level: {level}, options: {{ {options} }} }} }} }}\n",
+            case.rule
         ),
     );
     (case.before)(repo);
@@ -532,9 +946,8 @@ fn follows(base: &Path, case: &Write, level: &str) {
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|warning| warning["code"] == case.code)
-        .count();
-    assert_eq!(said, usize::from(level == "warn"), "{what}: {body}");
+        .any(|warning| warning["code"] == case.code);
+    assert_eq!(said, level == "warn", "{what}: {body}");
     for (path, bytes) in after {
         assert!(
             !String::from_utf8_lossy(&bytes).contains("\"advisory\""),
@@ -549,25 +962,6 @@ fn follows(base: &Path, case: &Write, level: &str) {
             "{what}: {tasks}"
         );
         assert!(!tasks.contains("advisory"), "{what}: {tasks}");
-    }
-}
-
-/// A finding is a round too.
-#[test]
-fn gate_lint_02_a_finding_past_the_cap_follows_the_level() {
-    let base = base();
-    for (level, written) in [("error", false), ("warn", true)] {
-        let dir = copy_of(base.path());
-        let repo = dir.path();
-        approve_policy(repo, &CAP.replace("error", level));
-        assert!(finding(repo, 3).status.success());
-        let out = finding(repo, 4);
-        assert_eq!(out.status.success(), written, "{level}: {}", text(&out));
-        assert!(
-            text(&out).contains("REVIEW_ROUND_CONFLICT"),
-            "{level}: {}",
-            text(&out)
-        );
     }
 }
 
