@@ -406,7 +406,12 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         match GateContext::load_over(ctx, records, &SchemaRegistry::load(), Utc::now()) {
             Ok(mut ctx) => {
                 // The index a refresh would write, in memory: a refusal below must leave the files as they were (spec 8.2).
-                crate::inventory::overlay_stale_index(&mut ctx);
+                // Records are picked only over a current index, so there is then nothing to lay over it.
+                if scope.is_some() {
+                    crate::set_aside::attach(&mut ctx);
+                } else {
+                    crate::inventory::overlay_stale_index(&mut ctx);
+                }
                 ctx
             }
             Err(e) => {
