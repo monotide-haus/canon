@@ -443,7 +443,7 @@ Feature: report dashboard
 
   # canon: {"schema":1,"at":"2026-12-28T02:15:12Z","actor":{"agent_id":"implementer-short-ids"}}
   @subject:report-generation
-  @case:edge
+  @case:failure
   @flow:canon-0-70-short-ids.F1
   @report.dashboard.41
   Scenario: Two plan reviews on the briefs page whose numbers begin alike are both shown longer
