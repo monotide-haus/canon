@@ -5764,17 +5764,15 @@ fn workflow_trigger_08_a_withdrawn_waiver_is_counted_by_no_check() {
     waive_ui(r, "a");
     ship(r);
     assert_eq!(run(r, &["gate", "check"]).status.code(), Some(0));
-    assert!(!status_text(r).contains("workflow step `shoot`"));
+    let asked = "workflow a:ui@1.0.0:shoot";
+    let said = status_text(r);
+    assert!(!said.contains(asked), "{said}");
     assert_ok(&unwaive(r, "a", "ui", &[]));
     let out = run(r, &["gate", "check"]);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
-    assert!(
-        subjects(&demands(&out)).contains(&"workflow a:ui@1.0.0:shoot"),
-        "{}",
-        text(&out)
-    );
+    assert!(subjects(&demands(&out)).contains(&asked), "{}", text(&out));
     let said = status_text(r);
-    assert!(said.contains("ui@1.0.0"), "{said}");
+    assert!(said.contains(asked), "{said}");
 
     // A past change with no record, under a shipped subject, before a scale judgement came to be required: a waiver
     // recorded by mistake and withdrawn leaves it as it was.
@@ -5989,5 +5987,11 @@ fn workflow_trigger_12_the_verdict_does_not_read_the_reason() {
     assert_eq!(
         json(&out)["data"]["waivedRequirements"][0]["reason"],
         "revert"
+    );
+    let (exit, said) = read_text(r, &["gate", "check", "--diff", &format!("{base}..HEAD")]);
+    assert_eq!(exit, Some(0), "{said}");
+    assert!(
+        said.contains("ui: waived on `b` by lead, reason revert — copy only"),
+        "{said}"
     );
 }

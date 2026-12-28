@@ -63,7 +63,7 @@ Feature: directives state
 
   # canon: {"schema":1,"at":"2026-12-26T11:02:15Z","actor":{"agent_id":"canon-directives-067"}}
   @subject:directives
-  @case:edge
+  @case:failure
   @flow:canon-0-67-directives.F1
   @directives.state.07
   Scenario: A whole says what of its parts was not read

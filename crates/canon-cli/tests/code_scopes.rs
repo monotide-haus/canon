@@ -1209,6 +1209,7 @@ fn gate_staleness_scope_20_a_scoped_scenario_is_listed_with_its_scope_also_once_
         status["data"]["subjects"][0]["status"], "shipped",
         "{status}"
     );
+    assert_eq!(gate_json(r).0, Some(1), "the gate of it is red");
     assert_eq!(lists(r), [expected.clone(), expected]);
 }
 

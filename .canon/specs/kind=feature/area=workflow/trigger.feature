@@ -86,7 +86,7 @@ Feature: workflow trigger
     And the waiver record files hold the same bytes
     And canon gate check, canon gate check --diff and canon status ask for the workflow again, a second change that leaned on the waiver included
     And a waiver recorded afterwards makes the check pass again
-    And where a scale judgement is required, a past change whose only waiver was recorded by mistake and withdrawn is judged, and named among the unjudged, as before the waiver
+    And where a scale judgement is required, past changes whose only waiver was recorded by mistake and withdrawn leave the verdict and the advisory of unjudged changes as they were before the waiver
 
   # canon: {"schema":1,"at":"2026-12-28T02:15:30Z","actor":{"agent_id":"canon-scaffold"}}
   @subject:workflows
