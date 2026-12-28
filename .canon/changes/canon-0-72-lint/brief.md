@@ -31,8 +31,8 @@ canon의 과정 검사는 켜고 끄는 길이 저마다 다르다. 어떤 것�
 ==**저장소는 정책의 `lint` 절 하나에서 규칙마다 `off`, `hint`, `info`, `warn`, `error`를 정한다. 켜거나 조인 규칙은 그 뒤에 적은 기록에만 걸린다.**==
 
 - 아무것도 정하지 않은 저장소의 판정은 지금과 같다.
-- 올린 뒤 `reviews`, `staleness`, `test_targets`, `spec_coverage.require_proof`, `experimental.evidence_binding`을 쓰는 저장소는 `canon migrate`를 한 번 돌리고 사람의 승인을 받아야 한다. 그 전에는 `gate check`가 막고 그 명령을 말한다.
-- 기록은 바뀌지 않는다. 기존 시나리오 가운데 위 다섯 키를 적는 것은 새 자리로 고친다.
+- 올린 뒤 `reviews`, `staleness`, `test_targets`, `spec_coverage`, `experimental.evidence_binding`을 쓰는 저장소는 `canon migrate`를 한 번 돌리고 사람의 승인을 받아야 한다. 그 전에는 `gate check`가 막고 그 명령을 말한다.
+- 기록은 바뀌지 않는다. 기존 시나리오 가운데 위 키를 적는 것은 새 자리로 고친다.
 
 ## User flow
 
@@ -42,23 +42,31 @@ canon의 과정 검사는 켜고 끄는 길이 저마다 다르다. 어떤 것�
 
 ## Step detail
 
-User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `options`, `off`, `hint`, `info`, `warn`, `error`, `review-rounds`, `evidence-stale`, `test-missing`, `proof-level`, `evidence-binding`, `max_rounds`, `max_commits_behind`, `max_age_days`, `canon policy get`, `canon policy approve`, `canon gate check`, `canon status`, `canon migrate`, `canon init`, `canon reviews brief`, `canon findings create`, `reviews`, `reviews.since`, `staleness`, `test_targets`, `spec_coverage.require_proof`, `experimental.evidence_binding`, `advisory`, `CONFIG_INVALID`, `data.warnings`, `data.violations`, `rule`
+User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `options`, `off`, `hint`, `info`, `warn`, `error`, `lint.exclude_lanes`, `review-rounds`, `review-missing`, `open-blocker`, `blocker-unverified`, `evidence-missing`, `evidence-divergent`, `evidence-steps`, `evidence-reverify`, `evidence-role`, `evidence-stale`, `test-missing`, `proof-level`, `evidence-binding`, `ci-run`, `audit-missing`, `case-missing`, `scenario-unowned`, `reference-dangling`, `workflow-scale`, `workflow-step`, `workflow-trigger`, `task-evidence`, `brief-unapproved`, `brief.*`, `prose.*`, `canon briefs check`, `waive`, `canon policy get`, `canon policy approve`, `canon gate check`, `canon status`, `canon migrate`, `canon init`, `canon reviews brief`, `canon findings create`, `reviews`, `reviews.since`, `staleness`, `test_targets`, `spec_coverage`, `experimental.evidence_binding`, `advisory`, `CONFIG_INVALID`, `data.warnings`, `data.violations`, `rule`
 
 ### F1 규칙과 수준
 
 무엇이 린트인지는 순서대로 묻는다. 기록이나 설정이 거짓이거나 읽히지 않으면 무결성이다. 쓸 권한이 없으면 권한이다. 둘은 언제나 막는다. ==**사실인 기록의 과정이나 모양이 모자란 것만 린트다.**==
 
-| 규칙 | 보는 것 | 옵션 | 적지 않았을 때 |
-|---|---|---|---|
-| `review-rounds` | 한 단계의 심사 라운드 수 | `max_rounds` | `off` |
-| `evidence-stale` | 코드가 움직여 낡은 증거 | `max_commits_behind`, `max_age_days` | `error`, 50커밋 |
-| `test-missing` | 증거가 가리키는 시험이 사라짐 | 없음 | `warn` |
-| `proof-level` | 시나리오의 증거가 실제로 돌려 본 것인지 | 지금 키의 것 | `off` |
-| `evidence-binding` | 증거와 코드의 묶음 | 지금 키의 것 | `off` |
+| 묶음 | 규칙 | 적지 않았을 때 |
+|---|---|---|
+| 심사 | `review-rounds`, `review-missing`, `open-blocker`, `blocker-unverified` | `off` |
+| 증거 | `evidence-missing`, `evidence-divergent`, `evidence-steps`, `evidence-reverify`, `evidence-role`, `evidence-stale` | `error` |
+| 증거 | `test-missing` | `warn` |
+| 증거 | `proof-level`, `evidence-binding`, `ci-run`, `audit-missing` | `off` |
+| 명세 | `case-missing` | `error` |
+| 명세 | `scenario-unowned`, `reference-dangling` | `off` |
+| 흐름 | `workflow-scale`, `workflow-step`, `workflow-trigger`, `task-evidence`, `brief-unapproved` | `error` |
+| 브리프 | `brief.*` 16개와 `prose.*` 16개 | 지금 막는 것은 `error`, 알리는 것은 `warn` |
 
+- 옛 설정의 옵션은 그 규칙의 옵션이 된다. 여러 규칙이 함께 쓰는 레인 제외는 `lint.exclude_lanes` 한 곳에 둔다.
+- 브리프의 규칙 45개 가운데 13개는 무결성이나 권한이라 수준을 적을 수 없다. `briefs check`가 그렇다고 보인다.
 - 규칙 하나는 수준만 적거나 `{ level, options }`로 적는다. 적지 않은 것은 기본값이다.
 - 모르는 규칙, 모르는 옵션, 틀린 값, 무결성이나 권한에 수준을 적은 것은 정책이 틀린 것이다. `gate check`가 막고 승인은 `CONFIG_INVALID`다.
-- 나머지 과정 검사(증거 없음, 심사 없음, 실패 경로 없음, 흐름의 단계)와 브리프의 규칙은 다음 판에서 들어온다. 이 판에서 `lint`에 적으면 지금의 자리를 말하며 거절한다.
+- 수준의 뜻은 규칙마다 다르지 않다. `warn`은 출하와 승인을 포함해 어디에서도 막지 않는다. 기본값보다 낮춘 규칙은 `gate check`가 한 줄로 늘 말한다.
+- 규칙이 켜져 있는데 읽히지 않아 판정할 수 없으면 수준과 관계없이 막는다.
+- 없는 subject를 가리키는 시나리오는 읽히는 기록이다. 그 범위를 물은 규칙의 위반으로 세고 그 규칙의 수준을 따른다. `advisory`에서는 지금처럼 경고다.
+- 브리프마다 적는 `waive`를 먼저 적용하고, 남은 것에 수준을 매긴다.
 
 | 수준 | `gate check` | `status` | 쓰기 |
 |---|---|---|---|
@@ -84,18 +92,18 @@ User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `optio
 
 ### F3 옮기기
 
-- `canon migrate`는 다섯 키를 `lint`로 옮긴 글과 앞뒤의 규칙표를 보인다. 뜻은 같아야 한다. `reviews.since`의 날짜는 `review-rounds`가 켜진 때로 옮겨지고 키는 없어진다.
+- `canon migrate`는 옛 키를 `lint`로 옮긴 글과 앞뒤의 규칙표를 보인다. 뜻은 같아야 한다. `reviews.since`의 날짜는 `review-rounds`가 켜진 때로 옮겨지고 키는 없어진다.
 - 옮긴 정책은 사람이 한 번 승인한다. 승인 전에는 옛 정책이 그대로다. 옮긴 규칙은 새로 켠 것으로 치지 않으므로, 전에 걸리던 기록은 그대로 걸린다.
 - 옛 키가 남아 있으면 `gate check`가 막고 `canon migrate`를 말한다. 옛 키와 새 절을 함께 읽지 않는다.
 - 새 절을 읽지 못하는 canon은 `gate check`에서 막힌다. 그러나 쓰기에서는 라운드 상한을 모른다. 그래서 모든 기기와 CI를 먼저 올린다. 변경 기록이 그 순서를 말한다.
 
 ## Acceptance
 
-- F1: 규칙 다섯을 다섯 수준으로 바꾸어 가며 부르면, 종료 값과 나오는 자리가 수준표와 같다.
+- F1: 규칙마다 다섯 수준으로 바꾸어 가며 부르면, 종료 값과 나오는 자리가 수준표와 같다. 규칙을 `warn`으로 낮추면 그 규칙 때문에 막히던 출하와 승인이 된다.
 - F1 실패 경로: 무결성 위반에 수준을 적은 정책은 막히고, ==**깨진 기록은 모든 규칙이 `off`여도 막는다.**==
 - F2: 심사가 5라운드인 변경이 있는 저장소에서 `review-rounds`를 켜고 승인하면 위반이 0건이고 넘어간 수가 보인다. 그 뒤 새 변경의 4라운드는 거절된다.
 - F2 실패 경로: 낡은 증거가 300커밋으로 걸려 있는 저장소에서 200커밋으로 조여 승인해도 그 위반은 그대로다. 250커밋 뒤처진 앞선 증거는 걸리지 않는다. 다른 규칙만 바꾸어 다시 승인해도 같다.
-- F3: 다섯 키를 모두 쓰는 정책을 옮기고 승인한 앞뒤의 `gate check`가 같은 위반과 같은 종료 값을 낸다.
+- F3: 옛 키를 모두 쓰는 정책을 옮기고 승인한 앞뒤의 `gate check`가 같은 위반과 같은 종료 값을 낸다.
 - F3 실패 경로: 옮기지 않은 정책에서는 `gate check`가 막히고 `canon migrate`를 말한다. 승인하지 않은 옮김은 파일을 바꾸지 않는다.
 
 ## Questions and assumptions
@@ -108,9 +116,8 @@ User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `optio
 
 ## Out of scope
 
-- `spec_coverage`의 나머지와 흐름의 규칙 18개. 바로 다음 판에서 `lint`로 옮긴다. 지금은 막기만 하는 것들이라 수준마다 무엇이 달라지는지를 규칙마다 새로 정해야 한다.
-- 브리프의 규칙 32개. 그다음 판에서 옮긴다. 브리프마다 적는 `waive`는 그대로다.
-- 이 둘이 나올 때까지 이슈 #469를 닫지 않는다.
+- 브리프 규칙의 길이 한도 같은 수를 저장소가 정하는 일.
+- `canon.yaml`에 적는 흐름의 트리거가 이전 변경을 부르는 일. 사람이 승인하는 파일이 아니라 언제 바뀌었는지 남지 않는다. 지금과 같다.
 - 저장소가 규칙을 새로 짓는 일.
 
 Approved: journey 2026-12-28T06:40:58Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MAXP11VHY10F1TZSCQD4TKT1)" (delegated to orchestrator secretariat under policy sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2 after review 01MAXP11VHY10F1TZSCQD4TKT1) (code tree 9f421fa493d6c60c1c4492913ed62a0ce3a293f0) (brief sha256:40fe726de7d803845ffedbebdbd2896eb42915e145bbcc6cfa376d63cfbe69ed)
