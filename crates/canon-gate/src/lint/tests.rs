@@ -445,42 +445,37 @@ fn an_old_key_that_does_not_read_is_named_and_never_guessed() {
     }
 }
 
+/// migrate.lint.02: nothing is taken from an old key or from the section beside it, and no approval takes the policy.
 #[test]
-fn a_policy_of_old_keys_holds_for_every_record_with_and_without_an_approval() {
-    let mut repo = Repo::new();
-    repo.write(OLD);
-    for approved in [false, true] {
-        if approved {
-            assert_eq!(repo.approve(OLD, "2027-01-01T00:00:00Z"), None);
-        }
+fn migrate_lint_02_a_policy_with_an_old_key_says_no_rule_and_is_not_approved() {
+    let beside = format!("{OLD}lint: {{ rules: {{ ci-run: warn, no-such-rule: warn }} }}\n");
+    for policy in [OLD, &beside] {
+        let mut repo = Repo::new();
+        repo.keep(OLD, "2027-01-01T00:00:00Z", None);
+        repo.write(policy);
         let lint = repo.lint();
-        assert!(lint.problems().is_empty());
-        let old = record("2020-01-01");
-        assert_eq!(
-            lint.judge(RuleId::REVIEW_MISSING, old, |_| true),
-            Outcome::Broken(Level::Error)
-        );
-        assert_eq!(lint.settings_at(old).exclude_lanes(), ["process"]);
-        assert_eq!(lint.since(RuleId::REVIEW_MISSING), Since::Beginning);
-        assert_eq!(
-            lint.judge(RuleId::REVIEW_ROUNDS, record("2026-12-22"), |_| true),
-            Outcome::Spared
-        );
-        assert_eq!(
-            lint.judge(RuleId::REVIEW_ROUNDS, record("2026-12-23"), |_| true),
-            Outcome::Broken(Level::Error)
-        );
-        assert_eq!(
-            lint.since(RuleId::REVIEW_ROUNDS),
-            Since::Approval(time("2026-12-23"))
-        );
+        let [problem] = lint.problems() else {
+            panic!("{:?}", lint.problems());
+        };
+        assert!(problem.is_old_key());
+        assert_eq!(problem.entry, OLD_KEYS.join(", "));
+        assert!(problem.detail.contains("`canon migrate`"), "{problem}");
+        assert!(!lint.is_section());
+        for spec in &RULES {
+            assert!(!lint.is_written(spec.id));
+            assert_eq!(*lint.now(spec.id), Setting::default_of(spec.id));
+        }
+        let refused = next_history(policy, Before::Text(OLD), time("2027-02-01")).unwrap_err();
+        assert_eq!(refused, std::slice::from_ref(problem));
+        assert_eq!(problems_in(policy), refused);
     }
 }
 
 #[test]
 fn a_policy_moved_by_hand_still_catches_what_its_old_keys_caught() {
     let mut repo = Repo::new();
-    repo.approve(OLD, "2027-01-01T00:00:00Z");
+    // An approval of a canon that still read the old keys.
+    repo.keep(OLD, "2027-01-01T00:00:00Z", None);
     let new = format!(
         "lint:\n{}",
         NEW.lines()
@@ -630,7 +625,7 @@ fn gate_lint_06_each_wrong_entry_is_named_with_what_is_allowed() {
         assert!(
             resolution.diagnostics.iter().any(|diagnostic| matches!(
                 diagnostic,
-                PolicyDiagnostic::InvalidLint { entry: named, .. } if named == entry
+                PolicyDiagnostic::InvalidLint(named) if named == problem
             )),
             "{lint}"
         );
@@ -671,8 +666,11 @@ fn a_written_rule_blocks_on_the_broken_records_it_reads_even_at_off() {
     }
     let unwritten = of("lint: {}\n");
     assert!(!unwritten.blocks_unread(RecordKind::Finding) && !unwritten.judges_corpus());
-    assert!(!of("spec_coverage: { scope: [verifying] }\n").judges_corpus());
-    assert!(of("spec_coverage: { require_evidence: true }\n").judges_corpus());
+    assert!(!of(
+        "lint: { rules: { evidence-steps: { level: error, options: { scope: [verifying] } } } }\n"
+    )
+    .judges_corpus());
+    assert!(of("lint: { rules: { evidence-missing: off } }\n").judges_corpus());
 }
 
 #[test]

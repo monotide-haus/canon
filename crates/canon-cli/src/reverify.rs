@@ -4,9 +4,9 @@
 //! scenarios has no evidence recorded after a trigger:
 //!
 //! - a blocker finding closed `fixed` (trigger: when it was closed `fixed`); that
-//!   half lives in the gate's `require_review` rule
+//!   half lives in the gate's `review-missing` rule
 //!   ([`canon_gate::review_gate::FixedBlocker::waits`]) and keeps blocking
-//!   under `block_on_findings`. One that a brief review raised can wait for a
+//!   under `open-blocker`. One that a brief review raised can wait for a
 //!   brief review instead ([`brief_waits`], [`crate::brief_findings`]), and one
 //!   closed since 0.68 also waits for a look at its fix ([`look_waits`]);
 //! - an approved chore change on the subject (trigger: its approval time,

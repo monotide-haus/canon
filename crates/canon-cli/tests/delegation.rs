@@ -4436,7 +4436,7 @@ fn gate_persons_approval_04_a_reopened_change_takes_a_delegated_approval() {
 fn a_later_revise_of_a_lower_round_is_the_last_review() {
     let dir = repo_with(None);
     let r = dir.path();
-    std::fs::write(r.join(".canon/policy.yaml"), "spec_coverage: {}\n").unwrap();
+    std::fs::write(r.join(".canon/policy.yaml"), "lint: {}\n").unwrap();
     set_policy(r, &scoped(LATER));
     put(r, "a", &untouching(&[]));
     review_id(&plan_review(r, "a", "rev-1", "1", "revise"));

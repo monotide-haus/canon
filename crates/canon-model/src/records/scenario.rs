@@ -84,7 +84,7 @@ pub struct Scenario {
     /// `failure`, `edge` in the base vocabulary, from its `@case:<slug>`
     /// tag. Shape-validated here; membership is checked by `canon
     /// inventory sync` against the repository's activated `case` enum.
-    /// `spec_coverage.require_cases` reads it to refuse a feature
+    /// `case-missing` reads it to refuse a feature
     /// surface whose spec covers only its golden path. Additive and
     /// skipped when absent, so an untagged `Scenario` is byte-identical
     /// on the wire (its `at` is derivation time, so no schema bump).

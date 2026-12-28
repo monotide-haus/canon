@@ -11,6 +11,8 @@ use std::time::Duration;
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 mod support;
 
 use canon_model::{
@@ -23,7 +25,7 @@ use chrono::{Duration as Span, Utc};
 use serde_json::Value;
 use tempfile::TempDir;
 
-const REQUIRE_REVIEW: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const REQUIRE_REVIEW: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 const SCOPES: &str = "code_scopes:\n  core: [\"core/**\"]\n  app: [\"app/**\", \"core/**\"]\n";
 const SCOPES_WITH_SURFACE: &str = "code_scopes:\n  core: [\"core/**\"]\n  app: [\"app/**\", \"core/**\"]\n  app.bulkread: [\"app/bulk/**\"]\n";
 const REPORT_A: &str =
@@ -139,11 +141,7 @@ fn repo_custom(policy: &str, approved: bool, late: impl FnOnce(&Path)) -> TempDi
         "canon.yaml",
         &format!("{config}\ncode:\n  exclude: [\"docs/**\", \"*.md\"]\n"),
     );
-    write(
-        r,
-        ".canon/policy.yaml",
-        &format!("{REQUIRE_REVIEW}{policy}"),
-    );
+    policy::put(r, format!("{REQUIRE_REVIEW}{policy}"));
     for id in SCENARIOS {
         let (path, body) = feature_file(id);
         write(r, &path, &body);

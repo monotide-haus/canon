@@ -117,7 +117,9 @@ pub fn bare() -> TempDir {
             .join("../../conformance/cases/subject-ship-allowed/repo"),
         dir.path(),
     );
-    std::fs::remove_file(dir.path().join(POLICY_FILE)).unwrap();
+    for file in [POLICY_FILE, POLICY_APPROVAL_FILE] {
+        std::fs::remove_file(dir.path().join(file)).unwrap();
+    }
     dir
 }
 

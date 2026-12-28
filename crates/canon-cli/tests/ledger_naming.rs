@@ -1927,8 +1927,8 @@ fn ledger_naming_21_promotion_breaks_ties_by_components_then_digest() {
 // ── ledger.naming.23 ─────────────────────────────────────────────────────
 
 /// ledger.naming.23: a divergence file whose name says another round than its body is a layout violation:
-/// the reads skip it, and with `spec_coverage` on `canon gate check` names the file and exits 1. With no
-/// `spec_coverage` section the gate stays green and `canon status` points at `canon query`.
+/// the reads skip it, and under a rule that judges the corpus `canon gate check` names the file and exits 1. With no
+/// such rule the gate stays green and `canon status` points at `canon query`.
 #[test]
 fn ledger_naming_23_a_misnamed_divergence_is_a_layout_violation_that_gate_check_names() {
     let dir = repo30(1);
@@ -1984,7 +1984,7 @@ fn ledger_naming_23_a_misnamed_divergence_is_a_layout_violation_that_gate_check_
     );
     assert_eq!(query["data"]["violations"], 1, "{query}");
 
-    // No `spec_coverage` section: the corpus is not being judged, the gate stays green, and status says what reports the file.
+    // No rule asks about scenarios: the corpus is not being judged, the gate stays green, and status says what reports the file.
     std::fs::remove_file(repo.join(".canon/policy.yaml")).unwrap();
     let gate = canon_in(repo, &["gate", "check", "--json"], &[]);
     assert_eq!(gate.status.code(), Some(0), "{}", text(&gate));

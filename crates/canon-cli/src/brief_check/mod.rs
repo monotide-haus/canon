@@ -149,8 +149,8 @@ pub use flow::{
 };
 pub(crate) use flow::{flow_indexes_over, TaggedScenario};
 pub use load::{
-    check, check_for, check_text, check_to_read, guard_blockers, parse_sections, ship_violations,
-    status_report, BriefSection, Checked, FlowStep, Phase,
+    check, check_for, check_text, check_to_read, parse_sections, ship_violations, status_report,
+    BriefSection, Checked, FlowStep, Phase,
 };
 pub(crate) use load::{check_change_for, resolve_change};
 pub use prose::prose_tally;

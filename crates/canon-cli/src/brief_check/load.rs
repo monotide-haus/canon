@@ -525,22 +525,6 @@ pub fn parse_sections(text: &str) -> Vec<BriefSection> {
         .collect()
 }
 
-/// The blocker findings the ship guard refuses on, for `change`'s brief:
-/// empty when it has no canon brief, or a legacy one, or when the
-/// scenarios the flow rules read cannot be (the guard's own
-/// spec-root check names that).
-/// `ctx` is the command's ledger and `flows` its flow scenarios.
-pub fn guard_blockers(
-    repo: &Path,
-    ctx: &GateContext,
-    flows: &FlowScenarios<'_>,
-    change: &ChangeId,
-) -> Vec<Finding> {
-    let mut findings = guard_findings(repo, ctx, flows, change);
-    findings.retain(|f| f.level.blocks());
-    findings
-}
-
 /// What the ship guard says of the briefs of `judged`, the changes `subject` answers for: per brief one violation for each
 /// rule it breaks, with the rule and its level ([`Violation::rule`], [`Violation::level`]), whatever the level. An approved
 /// brief is judged by what was approved when it was approved. A rule that takes no level gives a violation without one

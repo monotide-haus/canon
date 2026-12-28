@@ -1,4 +1,4 @@
-description: "`canon context --json` exits 0 and reports the resolved policy summary — each section as a typed object keyed like policy.yaml, an unusable section as `{\"invalid\": ...}` with a diagnostic and `clean: false` — alongside the capability surface it is read from"
+description: "`canon context --json` exits 0 and reports the resolved policy summary — each section as a typed object keyed like policy.yaml, a wrong lint rule as a diagnostic with `clean: false` — alongside the capability surface it is read from"
 steps:
   - args: [context, --json]
     exit: 0

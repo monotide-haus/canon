@@ -22,14 +22,14 @@ enums:
     - test
   # The s49 scenario classification axis: behavior/design requirements
   # are covered by implementation gates; architecture/process lanes may
-  # be excluded by a repository's spec_coverage policy.
+  # be excluded by `lint.exclude_lanes` of a repository's policy.
   lane:
     - behavior
     - design
     - architecture
     - process
   # Which path of a behavior a scenario specifies, from its `@case:` tag.
-  # `spec_coverage.require_cases` refuses a feature surface whose in-scope
+  # `case-missing` refuses a feature surface whose in-scope
   # scenarios carry none of a required value (typically `failure`), so a
   # spec that only describes its golden path is visible as incomplete. A
   # repo replaces this set with its own `case` enum.

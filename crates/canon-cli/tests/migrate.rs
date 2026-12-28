@@ -5,6 +5,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/step.rs"]
 mod step;
 use std::path::Path;
@@ -477,11 +479,7 @@ fn authoring_migrate_07_legacy_reviews_pinned_before_the_move_are_pinned_current
         let repo = dir.path();
         git(repo, &["init", "-q"]);
         write(repo, "canon.yaml", &storage_applied(OLD_YAML));
-        write(
-            repo,
-            ".canon/policy.yaml",
-            "spec_coverage:\n  require_review:\n    scope: []\n",
-        );
+        policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
         write(repo, "specs/kind=feature/area=cart/add.feature", CART);
         let pin = commit_all(repo, "cart add");
         ok(

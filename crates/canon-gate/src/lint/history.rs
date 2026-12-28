@@ -14,6 +14,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde_yaml::Value;
 
 use super::options::{field, slugs, Predicates, ROUTED};
+use super::problems_in;
 use super::resolve::{rules, Document, Kind, LintProblem, Setting, Settings, Stated};
 use super::rules::{RuleId, RULES};
 
@@ -294,16 +295,17 @@ pub struct NextHistory {
     pub lost: bool,
 }
 
-/// The history that approving the policy `text` at `at` writes over `before`; `Err` with what is wrong with its `lint`
-/// section.
-///
-/// While canon still reads the old keys as rules, a policy that has them and no `lint` section adds nothing: it is judged by
-/// them for every record.
+/// The history that approving the policy `text` at `at` writes over `before`; `Err` with what is wrong with its lint
+/// rules ([`problems_in`]).
 pub fn next_history(
     text: &str,
     before: Before<'_>,
     at: DateTime<Utc>,
 ) -> Result<NextHistory, Vec<LintProblem>> {
+    let problems = problems_in(text);
+    if !problems.is_empty() {
+        return Err(problems);
+    }
     let predicates = Predicates::on_demand();
     let carried = NextHistory {
         steps: match before {
@@ -316,11 +318,7 @@ pub fn next_history(
     let Some(now) = Document::read(text, &predicates)? else {
         return Ok(carried);
     };
-    let has_section = match now.kind {
-        Kind::OldKeys { .. } => return Ok(carried),
-        Kind::Section => true,
-        Kind::Neither => false,
-    };
+    let has_section = now.kind == Kind::Section;
     let known = match before {
         Before::Never if !has_section => return Ok(carried),
         Before::Never => Some(History::none()),

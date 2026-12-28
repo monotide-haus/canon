@@ -244,7 +244,7 @@ mod tests {
 
     use super::*;
     use crate::context::GateCtx;
-    use crate::policy::{PolicyField, PolicyResolution, StalenessPolicy};
+    use crate::policy::{PolicyField, PolicyResolution};
     use crate::{set_aside::SetAside, Derived};
     use std::collections::BTreeSet;
 
@@ -270,21 +270,9 @@ mod tests {
             .map(|r| (r.to_string(), PolicyField::Flat(true)))
             .collect();
         PolicyResolution {
-            trust_required: BTreeMap::new(),
-            trust_sample: BTreeMap::new(),
-            staleness: StalenessPolicy {
-                mode: crate::policy::StalenessMode::Require,
-                max_commits_behind: PolicyField::Flat(50),
-                surface_scoped: PolicyField::Flat(true),
-            },
             lint: crate::lint::LintPolicy::always("{}").with_risk_routing(&risk_routing),
             risk_routing,
-            risk_tiers: BTreeMap::new(),
-            spec_coverage: None,
-            evidence_binding: None,
-            reviews: None,
-            test_targets: crate::policy::TestTargetsMode::default(),
-            diagnostics: Vec::new(),
+            ..PolicyResolution::default()
         }
     }
 

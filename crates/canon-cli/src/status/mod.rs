@@ -5,7 +5,7 @@
 //! been: the policy's level (0.16 D3, [`crate::policy_level`]), each
 //! subject's scenario, evidence and review counts, its open
 //! blockers and missing required cases, the scenarios no subject owns,
-//! the audit obligations `spec_coverage.require_audit` sampled and every refuted
+//! the audit obligations `audit-missing` sampled and every refuted
 //! audit (0.15 D3), and a short `next:` list of concrete commands.
 //!
 //! # One set of joins
@@ -13,8 +13,8 @@
 //! [`GateContext`] loaded exactly as `canon gate check` loads it:
 //! [`subject_scenarios`] for ownership, [`latest_verdicts`] for evidence
 //! (the `verifying → shipped` gate's verdict fold), [`case_gaps`] for
-//! required cases, [`review_gap`] for review (the `require_review` rule)
-//! and [`open_blockers`] for findings. `spec_coverage.exclude_lanes`
+//! required cases, [`review_gap`] for review (the `review-missing` rule)
+//! and [`open_blockers`] for findings. `lint.exclude_lanes`
 //! removes scenarios from the counts as it does from the gate. Nothing is
 //! re-derived here, so status and the gate cannot disagree about a gap.
 //!
@@ -77,7 +77,7 @@
 //! `shipped` subject that the `verifying → shipped` guard would now
 //! refuse ([`crate::subject::shipped_gate_gaps`], the guard's own checks:
 //! ownership, verdicts, required cases, audits, and the review guard,
-//! open blockers only under `block_on_findings`, where `require_review`
+//! open blockers only under `open-blocker`, where its scope
 //! covers `shipped`) is flagged red ([`SubjectSummary::red`]), and its
 //! only step is the reopen, `canon subjects move <id> --to verifying
 //! --reason …`: the follow-up goes into its approved change as tasks,
@@ -103,15 +103,16 @@
 //! the only step, since every count would describe the old specs. A corpus kind
 //! routed away from the rung status reads (`scenario`, `subject`,
 //! `review`, `finding`) would read as empty, so status then lists only
-//! the routing repair, like the ship gate and `spec_coverage` refuse
-//! rather than judge an empty corpus. An unusable `spec_coverage`
-//! section is a blocking gap: the policy repair comes first and no
+//! the routing repair, like the ship gate and the gate's corpus checks refuse
+//! rather than judge an empty corpus. A wrong `lint` section, or a key it
+//! replaced, is a blocking gap: the policy repair comes first and no
 //! subject is suggested to move on until `canon gate check` can run.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_gate::{PolicyDiagnostic, PolicyResolution, SpecCoverage};
+use canon_gate::lint::LintProblem;
+use canon_gate::{PolicyDiagnostic, PolicyResolution};
 use canon_model::SubjectStatus;
 
 use crate::cli_error::CliErrorExt as _;
@@ -155,8 +156,9 @@ pub(crate) use steps::reopen_command;
 /// and `reason`; `pendingDrafts` holds only drafts, and `flow` the steps of
 /// every tagged change. `5` (0.58a): subjects gain `validated` (verification +
 /// faithful validation with no divergent validation), and `divergent`/`accepted`
-/// follow the 0.58a F3 verification+validation decision table.
-const STATUS_VERSION: u32 = 5;
+/// follow the 0.58a F3 verification+validation decision table. `6` (0.72): `policy.lint` takes the place of the coverage
+/// section in `policy`.
+const STATUS_VERSION: u32 = 6;
 
 /// The most `next:` entries status prints.
 pub const NEXT_LIMIT: usize = 5;
@@ -181,9 +183,9 @@ const NEXT_ORDER: [SubjectStatus; 5] = [
 ];
 
 /// The policy warning `canon status` and `canon context`'s header print:
-/// `Some` when neither a `lint` nor a `spec_coverage` section is in force — the policy file
-/// is absent or unreadable or has neither (the gate requires
-/// nothing), or the section is invalid (the gate refuses) — saying which.
+/// `Some` when no `lint` section is in force — the policy file
+/// is absent or unreadable or has none (the gate requires
+/// nothing), or its rules cannot be told (the gate refuses) — saying which.
 /// `None` when a well-formed section is in force.
 pub fn policy_warning(policy: &PolicyResolution) -> Option<String> {
     policy_diagnosis(policy).map(|warning| warning.message)
@@ -215,12 +217,39 @@ fn policy_diagnosis(policy: &PolicyResolution) -> Option<Warning> {
             _ => {}
         }
     }
-    match &policy.spec_coverage {
-        // A `lint` section says what the gate asks, whether or not it asks about scenarios.
-        None if policy.lint.is_section() => None,
-        None => Some(Warning::new("POLICY_SPEC_COVERAGE_ABSENT", format!("policy has no `lint` section, so {NOTHING}"))),
-        Some(SpecCoverage::Invalid { detail }) => Some(Warning::new("POLICY_SPEC_COVERAGE_INVALID", format!("policy's `spec_coverage` section is unusable ({detail}); `canon gate check` refuses until it is fixed"))),
-        Some(SpecCoverage::Active { .. }) => None,
+    let lint = &policy.lint;
+    if !lint.problems().is_empty() {
+        let detail = crate::policy_approval::problems_text(lint.problems());
+        return Some(Warning::new("POLICY_SPEC_COVERAGE_INVALID", format!("what the policy asks of the lint rules cannot be told ({detail}); `canon gate check` refuses until it can")));
+    }
+    // A `lint` section says what the gate asks, whether or not it asks about scenarios.
+    (!lint.is_section()).then(|| {
+        Warning::new(
+            "POLICY_SPEC_COVERAGE_ABSENT",
+            format!("policy has no `lint` section, so {NOTHING}"),
+        )
+    })
+}
+
+/// The step that repairs a policy whose lint rules cannot be told.
+fn policy_step(policy: &PolicyResolution) -> NextStep {
+    let problems = policy.lint.problems();
+    let detail = crate::policy_approval::problems_text(problems);
+    if problems.iter().any(LintProblem::is_old_key) && !crate::served::served() {
+        return NextStep {
+            actor: StepActor::Human,
+            role: None,
+            command: "canon migrate".into(),
+            why: format!(
+                "{detail}; until then the gate refuses, so no subject is suggested to move on"
+            ),
+        };
+    }
+    NextStep {
+        actor: StepActor::Agent,
+        role: Some(Role::Orchestrator),
+        command: "canon gate check".into(),
+        why: format!("fix `lint` in {} ({detail}); the gate refuses until it reads, so no subject is suggested to move on", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
     }
 }
 

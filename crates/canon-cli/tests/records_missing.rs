@@ -10,6 +10,8 @@ use std::process::{Command, Output};
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 mod support;
 
 use canon_model::{
@@ -399,11 +401,7 @@ fn server_missing_04_the_gate_stops_the_touched_change_and_judges_another_as_usu
 fn server_missing_05_a_missing_change_of_the_policy_stops_every_change() {
     let (dir, before) = world(true);
     let r = dir.path();
-    std::fs::write(
-        r.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n",
-    )
-    .unwrap();
+    policy::put(r, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     save(r, "texts.put");
     put_back(r, &before);
 

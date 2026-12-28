@@ -75,7 +75,7 @@ impl Gap {
 }
 
 /// What starts the detail of every violation of this rule.
-const PREFIX: &str = "spec_coverage.require_ci_run: ";
+const PREFIX: &str = "ci-run: ";
 
 /// The reason name (`no_ci_run`, `other_code_tree`, …) a violation `detail` of [`scenario_violation`] starts with,
 /// `None` for any other violation.
@@ -159,27 +159,27 @@ pub fn scenario_violation(
         scenario.project_id.as_str()
     );
     let detail = match &gap {
-        Gap::NoCiRun => format!("spec_coverage.require_ci_run: no_ci_run — the newest evidence ({record}) was not recorded from CI; {record_command}"),
+        Gap::NoCiRun => format!("ci-run: no_ci_run — the newest evidence ({record}) was not recorded from CI; {record_command}"),
         Gap::CodeTreeUnknown => format!(
-            "spec_coverage.require_ci_run: code_tree_unknown — git did not give the code tree now, so the newest evidence ({record}) cannot be told current; run canon inside the git work tree and check `git status` works there"
+            "ci-run: code_tree_unknown — git did not give the code tree now, so the newest evidence ({record}) cannot be told current; run canon inside the git work tree and check `git status` works there"
         ),
         Gap::OtherCodeTree { recorded, now } => {
             let url = latest.ci.as_ref().map_or("", |ci| ci.url.as_str());
             format!(
-                "spec_coverage.require_ci_run: other_code_tree — the newest CI record ({record}, run {url}) is of code tree {}, and the code now is code tree {now}; {record_command}",
+                "ci-run: other_code_tree — the newest CI record ({record}, run {url}) is of code tree {}, and the code now is code tree {now}; {record_command}",
                 recorded.as_deref().unwrap_or("(none recorded)")
             )
         }
         Gap::DirtyWorktree => {
             let url = latest.ci.as_ref().map_or("", |ci| ci.url.as_str());
             format!(
-                "spec_coverage.require_ci_run: dirty_worktree — the newest CI record ({record}, run {url}) says its work tree differed from HEAD, so its code tree is not a commit's; {record_command} from a clean checkout"
+                "ci-run: dirty_worktree — the newest CI record ({record}, run {url}) says its work tree differed from HEAD, so its code tree is not a commit's; {record_command} from a clean checkout"
             )
         }
         Gap::ShortRun { ran, min } => {
             let url = latest.ci.as_ref().map_or("", |ci| ci.url.as_str());
             format!(
-                "spec_coverage.require_ci_run: short_run — the newest CI record ({record}, run {url}) ran {ran} case(s) and min_cases is {min}, so it is a partial run; {record_command} over every report of the suite"
+                "ci-run: short_run — the newest CI record ({record}, run {url}) ran {ran} case(s) and min_cases is {min}, so it is a partial run; {record_command} over every report of the suite"
             )
         }
     };
@@ -402,7 +402,7 @@ mod tests {
     #[test]
     fn the_reason_of_a_detail_is_the_name_scenario_violation_leads_with() {
         assert_eq!(
-            reason_of("spec_coverage.require_ci_run: short_run — the newest CI record"),
+            reason_of("ci-run: short_run — the newest CI record"),
             Some("short_run")
         );
         assert_eq!(reason_of("verifying → shipped: something else"), None);

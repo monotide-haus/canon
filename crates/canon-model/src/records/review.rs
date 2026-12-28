@@ -190,7 +190,7 @@ pub struct PlanReview {
     #[serde(deserialize_with = "deserialize_prefixed_sha256")]
     pub digest: String,
     /// The escalation an over-cap round rests on (0.61, `--escalation`): set only on a review whose round is past the
-    /// policy's `reviews.max_rounds`, and absent on every other review, so those reserialize byte-identically.
+    /// policy's `max_rounds`, and absent on every other review, so those reserialize byte-identically.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub escalation: Option<Escalation>,
 }

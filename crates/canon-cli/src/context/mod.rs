@@ -59,16 +59,11 @@ pub use config::{
     resolve_repo_root, validate_config, CONFIG_EXEMPT,
 };
 pub use outline::{render_json, render_outline, selftest};
-pub use resolve::{
-    require_audit_line, require_ci_run_line, require_proof_line, resolve_surface,
-    spec_coverage_surface,
-};
+pub use resolve::resolve_surface;
 pub use surface::{
-    CelSurface, CommandSurface, ContextReport, EvidenceBindingSurface, FamilySurface, KindSurface,
-    LintSurface, PartitionLayout, PolicyFieldSurface, PolicyFlatValue, PolicySurface,
-    RequireAuditSurface, RequireCiRunSurface, RequireProofSurface, RequireReviewSurface,
-    ReviewRequirementSurface, ReviewSurface, ReviewsSurface, RiskTierSurface, SpecCoverageSurface,
-    StalenessSurface, VocabularySurface,
+    CelSurface, CommandSurface, ContextReport, FamilySurface, KindSurface, LintSurface,
+    PartitionLayout, PolicyFieldSurface, PolicyFlatValue, PolicySurface, ReviewRequirementSurface,
+    ReviewSurface, RiskTierSurface, VocabularySurface,
 };
 
 /// The authoring-surface CAPABILITY version — `canon context`'s own
@@ -83,14 +78,16 @@ pub use surface::{
 /// render" split — the registry call site stays singular either way).
 /// Bumped to `3` for the effect-aware `risk_tiers` policy projection,
 /// to `4` for the `review` section (issue #2), and to `5` when
-/// `policy.spec_coverage`, `policy.evidence_binding`, and
-/// `review.requireReview` became typed JSON objects instead of one-line
-/// summaries.
+/// `review.requireReview` and the policy's sections became typed JSON
+/// objects instead of one-line summaries.
 ///
 /// Bumped to `6` (0.28): `commands` (the command index, from the generated
 /// spec) and `families` joined the surface, the evidence kind is named
 /// `evidence` (what `--kind` takes), and each kind carries its schema link.
-const CURRENT_CAPABILITY_VERSION: u32 = 6;
+///
+/// Bumped to `7` (0.72): `policy.lint` took the place of the sections it replaced (`staleness`, `reviews`, the evidence
+/// binding and the coverage of the spec corpus).
+const CURRENT_CAPABILITY_VERSION: u32 = 7;
 
 /// Resolution-time options beyond the repo root itself. Empty today —
 /// `canon context` takes only `--repo`/`--json`, and `--json` selects a

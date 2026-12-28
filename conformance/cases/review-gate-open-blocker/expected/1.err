@@ -1,4 +1,4 @@
-canon subjects move: review guard for building → verifying (spec_coverage.require_review, scope: verifying, shipped)
+canon subjects move: review guard for building → verifying
 canon subjects move:   ran unreviewed-promotion — every owned scenario needs a signed review, current with the spec and evidence it pinned, by an actor, and from a session, other than its evidence's
 canon subjects move:   ran open-blocker — 1 adopted change(s) checked for open blocker findings
 canon: SUBJECT_INVALID: open-blocker c-cart#1.1 — building → verifying: open blocker finding by `reviewer-2` on change `c-cart` (subject `cart`): adding an item twice duplicates the line; fix it and `canon findings close <change>_<n>_<n> --disposition fixed`, or have a reviewer close it as rejected or deferred

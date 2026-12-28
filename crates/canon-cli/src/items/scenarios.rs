@@ -132,7 +132,7 @@ fn judge(repo: &Path, ctx: &GateContext, pass: &Pass<'_>, gate: &mut Gate) {
     let mut refused: HashSet<String> = violations
         .into_iter()
         .filter(|violation| violation.class == FailureClass::StaleEvidence)
-        .filter(|violation| violation.blocks() && !(warns && violation.is_process()))
+        .filter(|violation| violation.blocks() && !(warns && violation.is_lint()))
         .map(|violation| violation.subject)
         .collect();
     for check in check_bound_files(ctx) {

@@ -10,7 +10,7 @@ use super::status::{is_valid_transition, parse_status, status_str};
 use super::{find_subject, Actor};
 use crate::cli_error::CliErrorExt as _;
 use crate::context::{resolve_canon_yaml, resolve_repo_root};
-use canon_gate::lint::Level;
+use canon_gate::lint::{At, Level};
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{GateContext, GateCtx, PolicyResolution, Violation};
 use canon_model::{
@@ -300,7 +300,7 @@ pub fn run_move(
     let only_process = blocking
         .iter()
         .chain(waivable.iter().filter(|_| !overridden))
-        .all(Violation::is_process);
+        .all(Violation::is_lint);
     let anything = !blocking.is_empty() || (!overridden && !waivable.is_empty());
     if anything && only_process && tolerance.on().is_some() {
         let mut passed = std::mem::take(&mut blocking);
@@ -310,7 +310,10 @@ pub fn run_move(
         for violation in passed {
             let cause = crate::gate_refusal::Cause::of_class(violation.class, violation.line());
             let refusal = crate::gate_refusal::refusal(vec![cause], ADVISORY_HINT);
-            if let Err(error) = tolerance.allow(refusal, &violation.subject) {
+            let judged = violation.rule().map_or(Ok(()), |rule| {
+                tolerance.judge(rule, At::Now, refusal, &violation.subject)
+            });
+            if let Err(error) = judged {
                 return error.emit("canon subjects move", json);
             }
         }

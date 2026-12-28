@@ -5,7 +5,7 @@
 //!   [`FailureClass::MalformedEvidence`] whenever `.canon/ledger/kind=scenario_state/` holds two
 //!   or more distinct records for one `(project_id, scenario_id)` (a fork across branches) or any
 //!   supersession cycle across `superseded_by` edges.
-//! - [`TestTargetCheck`] runs unconditionally (independent of `staleness.mode` and `code_tree`,
+//! - [`TestTargetCheck`] runs unconditionally (independent of the level of `evidence-stale` and `code_tree`,
 //!   mirroring [`crate::artifact_store::ArtifactStoreCheck`]). It walks the latest winning
 //!   `Faithful` evidence record per `(subject, role)` cell, skipping undeclared/tombstoned,
 //!   `set_aside`, and `scenario_state`-closed scenarios. For every attachment carrying
@@ -37,7 +37,6 @@ use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
 use crate::failure_class::{FailureClass, Violation};
 use crate::lint::{At, Level, RuleId};
-use crate::policy::PolicyDiagnostic;
 use crate::spec_coverage::latest_scenario;
 use crate::test_tree::{Look, TestTree};
 
@@ -211,32 +210,14 @@ impl GateCheck for TestTargetCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        let mut violations: Vec<Violation> = ctx
-            .policy
-            .diagnostics
-            .iter()
-            .filter_map(|diagnostic| match diagnostic {
-                PolicyDiagnostic::InvalidSection {
-                    section: "test_targets",
-                    detail,
-                } => Some(Violation::new(
-                    FailureClass::UncoveredCell,
-                    "test_targets",
-                    format!(
-                        "`test_targets` is present but invalid ({detail}); fix it or remove it"
-                    ),
-                )),
-                _ => None,
-            })
-            .collect();
-        violations.extend(missing_tests(ctx).into_iter().map(|(subject, test, level)| {
+        let mut violations: Vec<Violation> = missing_tests(ctx).into_iter().map(|(subject, test, level)| {
             Violation::new(
                 FailureClass::StaleEvidence,
                 subject,
                 format!("{test} — the backing test was deleted or renamed; re-run and re-attest with `canon evidence add`, or retire/supersede the scenario"),
             )
             .lint(RuleId::TEST_MISSING, level)
-        }));
+        }).collect();
         let repo = &ctx.ctx.repo;
         let canonical_repo = repo.canonicalize().ok();
         let mut content_cache: HashMap<PathBuf, Option<String>> = HashMap::new();

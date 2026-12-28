@@ -1,4 +1,4 @@
-canon subjects move: review guard for building → verifying (spec_coverage.require_review, scope: every status)
+canon subjects move: review guard for building → verifying
 canon subjects move:   ran unreviewed-promotion — every owned scenario needs a signed review, current with the spec and evidence it pinned, by an actor, and from a session, other than its evidence's
 canon subjects move:   ran open-blocker — 1 adopted change(s) checked for open blocker findings
 canon: SUBJECT_APPROVAL_REQUIRED: unreviewed-promotion cart.add.01 — building → verifying: no signed review: the latest review recorded no sign-off (`reviewer-2` indeterminate); an indeterminate or unavailable review is a gap, never an approval — run the review again and record `--review-outcome signed`

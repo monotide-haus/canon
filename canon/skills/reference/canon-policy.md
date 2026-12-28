@@ -24,7 +24,8 @@ The known keys still resolve normally, and `canon context` lists the
 diagnostic and reports `clean: false`.
 
 `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` set the lint rules before 0.72.
-`canon migrate` moves them into `lint` (below).
+canon no longer reads them. A policy that still has one is one violation of `canon gate check` that names the keys, whatever
+`lint` says beside them, and no write that a rule judges passes. `canon migrate` moves them into `lint` (below).
 
 ### `advisory:` (0.62)
 

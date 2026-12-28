@@ -104,13 +104,6 @@ pub enum PolicyFlatValue {
 }
 
 #[derive(Debug, Clone, Serialize, JsonSchema)]
-pub struct StalenessSurface {
-    /// `off`, `warn` or `require` (`staleness.mode`; `require` when absent).
-    pub mode: String,
-    pub max_commits_behind: PolicyFieldSurface,
-    pub surface_scoped: PolicyFieldSurface,
-}
-#[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct RiskTierSurface {
     pub rank: u32,
     pub paths: Vec<String>,
@@ -118,117 +111,13 @@ pub struct RiskTierSurface {
     pub min_human_approvals: u32,
 }
 
-/// `spec_coverage.require_review` in the `policy` section, keyed like
-/// `policy.yaml`. `scope` is the resolved status list (the default
-/// `[verifying, shipped]` when the key is omitted); empty means every
-/// scenario.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct RequireReviewSurface {
-    pub scope: Vec<String>,
-    pub distinct_actor: bool,
-    pub block_on_findings: bool,
-}
-
-/// `spec_coverage.require_audit` in the `policy` section, keyed like
-/// `policy.yaml` (0.15 D3). `scope` is the resolved status list (the
-/// default `[verifying, shipped]` when the key is omitted); empty means
-/// every scenario.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct RequireAuditSurface {
-    pub rate: serde_json::Number,
-    pub seed: String,
-    pub scope: Vec<String>,
-}
-
-/// `spec_coverage.require_ci_run` in the `policy` section, keyed like
-/// `policy.yaml` (0.40). `scope` is the resolved status list (the default
-/// `[shipped]` when the key is omitted); empty means every scenario.
-/// `min_cases` is omitted when the policy sets none.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct RequireCiRunSurface {
-    pub scope: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub min_cases: Option<u64>,
-}
-
-/// `spec_coverage.require_proof` in the `policy` section, keyed like `policy.yaml` (0.56). `scope` is
-/// the resolved status list (the default `[verifying, shipped]` when the key is omitted); empty means
-/// every scenario. `mode` is `require` or `warn`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct RequireProofSurface {
-    pub scope: Vec<String>,
-    pub mode: &'static str,
-}
-
-/// The same requirement in the camelCase `review` section.
+/// What `review-missing` asks for, in the `review` section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewRequirementSurface {
     pub scope: Vec<String>,
     pub distinct_actor: bool,
     pub block_on_findings: bool,
-}
-
-/// `spec_coverage`, keyed like `policy.yaml`. Serialized untagged: an
-/// active section is its fields; a present-but-unusable one is
-/// `{"invalid": "<detail>"}`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(untagged)]
-pub enum SpecCoverageSurface {
-    Active {
-        require_evidence: bool,
-        /// Empty means every scenario.
-        scope: Vec<String>,
-        exclude_lanes: Vec<String>,
-        require_cases: Vec<String>,
-        /// `null` when the sub-section is absent.
-        require_review: Option<RequireReviewSurface>,
-        /// Omitted when the sub-section is absent.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        require_audit: Option<RequireAuditSurface>,
-        /// Omitted when the sub-section is absent.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        require_ci_run: Option<RequireCiRunSurface>,
-        /// Omitted when the sub-section is absent.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        require_proof: Option<Box<RequireProofSurface>>,
-    },
-    Invalid {
-        invalid: String,
-    },
-}
-
-/// `experimental.evidence_binding`, keyed like `policy.yaml` (`case`,
-/// `lane`, `scope`; each empty means unfiltered). Untagged like
-/// [`SpecCoverageSurface`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(untagged)]
-pub enum EvidenceBindingSurface {
-    Active {
-        mode: &'static str,
-        strength: &'static str,
-        case: Vec<String>,
-        lane: Vec<String>,
-        scope: Vec<String>,
-    },
-    Invalid {
-        invalid: String,
-    },
-}
-
-/// `reviews:` (0.61), keyed like `policy.yaml` (`max_rounds`, `since`). Untagged like [`SpecCoverageSurface`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(untagged)]
-pub enum ReviewsSurface {
-    Active {
-        max_rounds: u32,
-        /// The cap's start time (0.61.5), in UTC. Skipped when the policy sets none.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        since: Option<String>,
-    },
-    Invalid {
-        invalid: String,
-    },
 }
 
 /// `lint:` (0.72): the lanes left out, and every rule with its level, its options and since when it is so, those the policy
@@ -250,21 +139,8 @@ pub struct LintSurface {
 pub struct PolicySurface {
     pub trust_required: BTreeMap<String, PolicyFieldSurface>,
     pub trust_sample: BTreeMap<String, PolicyFieldSurface>,
-    pub staleness: StalenessSurface,
     pub risk_routing: BTreeMap<String, PolicyFieldSurface>,
     pub risk_tiers: BTreeMap<String, RiskTierSurface>,
-    /// s44's opt-in spec-corpus requirement. `None` (JSON `null`) = the
-    /// section is absent, which is a DIFFERENT fact from
-    /// `require_evidence: false` and stays distinguishable here: an
-    /// author needs to see whether the repo opted in at all.
-    pub spec_coverage: Option<SpecCoverageSurface>,
-    /// `experimental.evidence_binding`. Skipped when absent (off by
-    /// default).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub evidence_binding: Option<EvidenceBindingSurface>,
-    /// `reviews:` (0.61), the review round cap. Skipped when absent (no round is capped).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reviews: Option<ReviewsSurface>,
     /// The lint rules (0.72), as `canon policy get` shows them.
     pub lint: LintSurface,
     /// `PolicyResolution::is_clean()` — whether `policy.yaml` loaded with
@@ -385,8 +261,8 @@ pub struct ContextReport {
     pub cel: BTreeMap<String, CelSurface>,
     /// The outline header's policy warning ([`crate::status::policy_warning`]),
     /// resolved from the same [`PolicyResolution`] as `policy`. Outline
-    /// only: the JSON surface is unchanged, and `policy.spec_coverage` /
-    /// `policy.diagnostics` already carry the same fact there.
+    /// only: `policy.lint` and `policy.diagnostics` already carry the same
+    /// fact in the JSON surface.
     #[serde(skip)]
     pub policy_warning: Option<String>,
 }

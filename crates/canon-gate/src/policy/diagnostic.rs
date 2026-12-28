@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use super::{POLICY_BINDING_KIND, POLICY_YAML_RELATIVE_PATH};
 use canon_model::files::policy_yaml::KNOWN_TOP_LEVEL_KEYS;
 use canon_model::RecordKind;
+
+use crate::lint::LintProblem;
 #[cfg(doc)]
 use canon_policy::SchemaRegistry;
 
@@ -24,10 +26,8 @@ pub enum PolicyDiagnostic {
     Malformed { path: PathBuf, detail: String },
     /// One field's `{cel: ...}` predicate failed write-time
     /// compilation (`canon_policy::compile`) — that ONE field is
-    /// dropped from the resolved policy (a map entry is omitted; a
-    /// singular field like `staleness.max_commits_behind` falls back
-    /// to its documented default), every OTHER field still resolves
-    /// normally.
+    /// dropped from the resolved policy (its map entry is omitted),
+    /// every OTHER field still resolves normally.
     InvalidPredicate {
         field: String,
         source: String,
@@ -64,14 +64,10 @@ pub enum PolicyDiagnostic {
     /// still resolves normally; [`crate::PolicyKeysCheck`] turns this
     /// into a gate violation.
     UnknownKey { key: String },
-    /// One entry of `lint:` is wrong: a rule, an option or a level canon does not know, or a level on what always blocks.
+    /// One entry of `lint:` is wrong: a rule, an option or a level canon does not know, or a level on what always blocks. Or
+    /// the policy still has keys the section replaced.
     /// Its rule resolves to the default; [`crate::PolicyKeysCheck`] turns this into a gate violation.
-    InvalidLint {
-        /// The entry as a path (`lint.rules.ci-run.options.scope`).
-        entry: String,
-        /// What is wrong with it and what is allowed there.
-        detail: String,
-    },
+    InvalidLint(LintProblem),
 }
 
 impl std::fmt::Display for PolicyDiagnostic {
@@ -100,7 +96,7 @@ impl std::fmt::Display for PolicyDiagnostic {
             PolicyDiagnostic::InvalidSection { section, detail } => {
                 write!(f, "{section}: section is present but unusable ({detail}) — the owning check refuses rather than treating it as absent")
             }
-            PolicyDiagnostic::InvalidLint { entry, detail } => {
+            PolicyDiagnostic::InvalidLint(LintProblem { entry, detail }) => {
                 write!(f, "{entry}: {detail} — the gate refuses rather than guessing what the policy asks")
             }
             PolicyDiagnostic::UnknownKey { key } => {

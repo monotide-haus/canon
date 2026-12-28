@@ -91,15 +91,6 @@ pub(crate) fn format_lowered(lowered: &[GateLowered]) -> String {
     format!("\nlowered: {}\n", rules.join(", "))
 }
 
-/// The setting that lets `rule` pass at `warn`, as the policy writes it: in its `lint` section, or by the `old` key.
-pub(crate) fn warned_by(lint: &LintPolicy, rule: RuleId, old: &str) -> String {
-    if lint.is_section() {
-        format!("{rule}: warn")
-    } else {
-        format!("{old}: warn")
-    }
-}
-
 /// The advisories of the tests behind passing evidence (0.68): `missing_tests`, the named tests that are gone while
 /// `test-missing` is at `warn` (at `error` they are violations), and `untold_tests`, the records canon cannot
 /// look up a test of, which never fail and are never counted as found.
@@ -125,7 +116,7 @@ pub(crate) fn test_target_advisories(
         let message = format!(
             "{} scenario(s) or task(s) rest on a test that is nowhere in the tree ({}) — not failing the gate",
             missing.len(),
-            warned_by(lint, RuleId::TEST_MISSING, "test_targets.mode")
+            format_args!("{}: warn", RuleId::TEST_MISSING)
         );
         let mut lines: String = missing
             .iter()
@@ -189,12 +180,12 @@ pub(crate) fn format_advisory_mode(
 }
 
 /// The one-line advisory (0.14 D3) printed when the spec corpus has
-/// scenarios but `policy.yaml` has no `spec_coverage` section, so none
-/// of them is checked for evidence. Stdout, after the gate result, like
+/// scenarios but `policy.yaml` writes no rule about their evidence, so
+/// none of them is checked for it. Stdout, after the gate result, like
 /// every other gate advisory; it never changes the exit code.
 pub(crate) fn format_coverage_off_advisory(count: usize) -> String {
     format!(
-        "\nadvisory: spec_coverage is off — {count} scenario(s) are not checked for evidence; see {}\n",
+        "\nadvisory: no lint rule asks for evidence — {count} scenario(s) are not checked for it; see {}\n",
         crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
     )
 }
@@ -234,7 +225,7 @@ pub(crate) fn format_brief_overrides(lines: &[String]) -> String {
     }
     out
 }
-/// `spec_coverage.require_review`'s waived gaps (issue #2): a subject
+/// The waived gaps of the review rules (issue #2): a subject
 /// moved under `canon subjects move --override-reason` keeps its gaps
 /// visible here, named with the waiver, without failing the gate.
 /// Prints nothing when there are none, so a repo without waivers sees

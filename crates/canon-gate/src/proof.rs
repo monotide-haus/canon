@@ -17,9 +17,9 @@
 //! needed). It is no lint: at every level but `off` it blocks.
 //!
 //! `live` evidence also satisfies `stack`. A `package` scenario is never judged here. A scenario
-//! with no declared evidence at all is not judged either: `require_evidence` says it. A newer
+//! with no declared evidence at all is not judged either: `evidence-missing` says it. A newer
 //! `package` record after a `live` one reopens the scenario, as a newer person's record reopens
-//! `require_ci_run`.
+//! `ci-run`.
 //!
 //! # One function, three readers
 //! [`scenario_violation`] is the only place a scenario is judged. `canon gate check`
@@ -113,22 +113,19 @@ pub fn scenario_violation(
         )
     };
     if let Some(raw) = &scenario.proof_invalid {
-        let level = judged(&|| scenario_at(ctx, scenario))?;
-        let unreadable = Violation::new(
+        judged(&|| scenario_at(ctx, scenario))?;
+        // What the tag asks cannot be told, which no level makes less.
+        return Some(
+            Violation::new(
                 FailureClass::UncoveredCell,
                 scenario.scenario_id.as_str(),
                 format!(
-                    "spec_coverage.require_proof: proof_tag_invalid — the scenario carries `@proof:{raw}`, which is not one of {}; fix the tag (a typo must not read as `package`)",
+                    "proof-level: proof_tag_invalid — the scenario carries `@proof:{raw}`, which is not one of {}; fix the tag (a typo must not read as `package`)",
                     ProofLevel::allowed()
                 ),
             )
-            .with_reason("proof_tag_invalid");
-        // What the tag asks cannot be told, which no level makes less. The old `require_proof` told it at its `mode`.
-        return Some(if ctx.policy.lint.is_section() {
-            unreadable
-        } else {
-            unreadable.lint(rule, level)
-        });
+            .with_reason("proof_tag_invalid"),
+        );
     }
     let wanted = wanted_level(scenario);
     if wanted == ProofLevel::Package {
@@ -167,7 +164,7 @@ pub fn scenario_violation(
         Gap::StackProofMissing => "",
     };
     let detail = format!(
-        "spec_coverage.require_proof: {} — the scenario is tagged `@proof:{proof}` and its newest evidence ({record}) is {proved}; {how}, then record it: `canon evidence add --project {} --scenario {} --proof {proof}{environment} --class test-run --ref \"<the command>\" --role implementer`",
+        "proof-level: {} — the scenario is tagged `@proof:{proof}` and its newest evidence ({record}) is {proved}; {how}, then record it: `canon evidence add --project {} --scenario {} --proof {proof}{environment} --class test-run --ref \"<the command>\" --role implementer`",
         gap.reason(),
         scenario.project_id.as_str(),
         scenario.scenario_id.as_str(),

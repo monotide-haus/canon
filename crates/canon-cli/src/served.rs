@@ -220,6 +220,10 @@ const GATE_SAID: &[(&str, &str)] = &[
         "and `canon migrate` moves `features/kind=feature/` there",
         "and whoever runs the server moves `features/kind=feature/` there",
     ),
+    (
+        "run `canon migrate`, which moves the old keys once a person approves the plan",
+        "whoever runs the server moves the old keys once a person approves the plan",
+    ),
 ];
 
 /// A sentence of canon's gate and formatter in a server's words: where one sends its reader to git, a checkout,

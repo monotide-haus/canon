@@ -4,7 +4,6 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::*;
-use canon_model::SubjectStatus;
 use canon_policy::PolicyValue;
 use chrono::NaiveDate;
 use std::path::PathBuf;
@@ -46,13 +45,6 @@ fn missing_policy_yaml_resolves_to_documented_defaults_with_a_diagnostic() {
         PolicyDiagnostic::Missing { .. }
     ));
     assert!(resolution.trust_required.is_empty());
-
-    let record = fixture_record("faithful", Utc::now());
-    assert_eq!(
-        resolution.max_commits_behind(&record, Utc::now()).unwrap(),
-        DEFAULT_MAX_COMMITS_BEHIND
-    );
-    assert!(resolution.surface_scoped(&record, Utc::now()).unwrap());
 }
 
 #[test]
@@ -214,94 +206,6 @@ trust_required:
         let from_cel = resolution.trust_required_for("p3", &record, now).unwrap();
         assert_eq!(from_cel, Some(static_rule(verdict)), "verdict={verdict}");
     }
-}
-
-#[test]
-fn cel_staleness_fields_resolve_against_a_record() {
-    let dir = TempDir::new().unwrap();
-    write_policy(
-        &dir,
-        r#"
-staleness:
-  max_commits_behind: 10
-  surface_scoped:
-    cel: "record.verdict != 'divergent'"
-"#,
-    );
-    let registry = SchemaRegistry::load();
-    let resolution = PolicyResolution::resolve(dir.path(), &registry);
-    assert!(
-        resolution.is_clean(),
-        "diagnostics: {:?}",
-        resolution.diagnostics
-    );
-
-    let now = Utc::now();
-    assert_eq!(
-        resolution
-            .max_commits_behind(&fixture_record("faithful", now), now)
-            .unwrap(),
-        10
-    );
-    assert!(resolution
-        .surface_scoped(&fixture_record("faithful", now), now)
-        .unwrap());
-    assert!(!resolution
-        .surface_scoped(&fixture_record("divergent", now), now)
-        .unwrap());
-}
-
-#[test]
-fn staleness_mode_defaults_to_require_and_a_wrong_mode_or_key_is_diagnosed_without_losing_the_rest()
-{
-    let registry = SchemaRegistry::load();
-    let resolve = |yaml: &str| {
-        let dir = TempDir::new().unwrap();
-        write_policy(&dir, yaml);
-        PolicyResolution::resolve(dir.path(), &registry)
-    };
-    let absent = resolve("staleness:\n  max_commits_behind: 7\n");
-    assert_eq!(absent.staleness.mode, StalenessMode::Require);
-    assert!(absent.is_clean(), "{:?}", absent.diagnostics);
-    for (name, mode) in [
-        ("off", StalenessMode::Off),
-        ("warn", StalenessMode::Warn),
-        ("require", StalenessMode::Require),
-    ] {
-        let resolved = resolve(&format!(
-            "staleness:\n  mode: {name}\n  max_commits_behind:\n    cel: \"true ? 3 : 4\"\n"
-        ));
-        assert_eq!(resolved.staleness.mode, mode);
-        assert!(resolved.is_clean(), "{:?}", resolved.diagnostics);
-    }
-
-    let wrong = resolve("staleness:\n  mode: sometimes\n  max_commits_behind: 7\n");
-    assert_eq!(
-        wrong.staleness.mode,
-        StalenessMode::Require,
-        "a typo keeps the check on"
-    );
-    assert!(wrong.diagnostics.iter().any(|d| matches!(
-        d,
-        PolicyDiagnostic::InvalidSection { section: "staleness", detail }
-            if detail.contains("`sometimes`") && detail.contains("off, warn, require")
-    )));
-    let now = Utc::now();
-    assert_eq!(
-        wrong
-            .max_commits_behind(&fixture_record("faithful", now), now)
-            .unwrap(),
-        7,
-        "the other keys still resolve"
-    );
-
-    let unknown = resolve("staleness:\n  enabled: false\n  mode: off\n");
-    assert_eq!(unknown.staleness.mode, StalenessMode::Off);
-    assert!(unknown.diagnostics.iter().any(|d| matches!(
-            d,
-            PolicyDiagnostic::InvalidSection { section: "staleness", detail }
-                if detail.contains("`enabled`") && detail.contains("max_commits_behind, mode, surface_scoped")
-        )));
 }
 
 #[test]
@@ -474,471 +378,13 @@ trust_required:
         resolution.trust_required_for("p2", &record, now).unwrap(),
         None
     );
-    // Every OTHER field still resolves to its documented default.
-    assert_eq!(
-        resolution.max_commits_behind(&record, now).unwrap(),
-        DEFAULT_MAX_COMMITS_BEHIND
-    );
-    assert!(resolution.surface_scoped(&record, now).unwrap());
 }
-
-// ── s44: the `spec_coverage:` section ──
 
 fn resolve_with(contents: &str) -> (PolicyResolution, TempDir) {
     let dir = TempDir::new().unwrap();
     write_policy(&dir, contents);
     let resolution = PolicyResolution::resolve(dir.path(), &SchemaRegistry::load());
     (resolution, dir)
-}
-
-/// Opt-in by omission: this is the default every existing consumer
-/// upgrades into, and it must derive nothing.
-#[test]
-fn an_absent_spec_coverage_section_resolves_to_none() {
-    let (resolution, _dir) = resolve_with("trust_required:\n  test-run: agent\n");
-    assert_eq!(resolution.spec_coverage, None);
-    assert!(
-        !resolution
-            .diagnostics
-            .iter()
-            .any(|d| matches!(d, PolicyDiagnostic::InvalidSection { .. })),
-        "an absent section is not a problem: {:?}",
-        resolution.diagnostics
-    );
-}
-
-#[test]
-fn a_well_formed_section_resolves_its_scope_to_typed_statuses() {
-    let (resolution, _dir) =
-        resolve_with("spec_coverage:\n  require_evidence: true\n  scope: [building, verifying]\n");
-    assert_eq!(
-        resolution.spec_coverage,
-        Some(SpecCoverage::Active {
-            require_evidence: true,
-            scope: vec![SubjectStatus::Building, SubjectStatus::Verifying],
-            exclude_lanes: Vec::new(),
-            require_cases: Vec::new(),
-            require_review: None,
-            require_audit: None,
-            require_ci_run: None,
-            require_proof: None,
-            disallow_unowned: false,
-            disallow_dangling_references: false,
-        })
-    );
-}
-
-/// An omitted `scope` means corpus-wide, not "nothing in scope" —
-/// the opposite reading would make the section silently inert.
-#[test]
-fn an_omitted_scope_means_every_scenario() {
-    let (resolution, _dir) = resolve_with("spec_coverage:\n  require_evidence: true\n");
-    assert_eq!(
-        resolution.spec_coverage,
-        Some(SpecCoverage::Active {
-            require_evidence: true,
-            scope: Vec::new(),
-            exclude_lanes: Vec::new(),
-            require_cases: Vec::new(),
-            require_review: None,
-            require_audit: None,
-            require_ci_run: None,
-            require_proof: None,
-            disallow_unowned: false,
-            disallow_dangling_references: false,
-        })
-    );
-}
-
-/// The frozen-infallible resolver cannot refuse, so a broken
-/// section must POISON rather than vanish. If it resolved to `None`
-/// a typo would be silently identical to never opting in.
-#[test]
-fn an_unknown_scope_status_poisons_the_section_and_names_the_legal_set() {
-    let (resolution, _dir) =
-        resolve_with("spec_coverage:\n  require_evidence: true\n  scope: [buidling]\n");
-    let Some(SpecCoverage::Invalid { detail }) = &resolution.spec_coverage else {
-        panic!(
-            "expected a poisoned section, got {:?}",
-            resolution.spec_coverage
-        );
-    };
-    assert!(
-        detail.contains("buidling"),
-        "must name the offender: {detail}"
-    );
-    assert!(resolution.diagnostics.iter().any(|d| matches!(
-        d,
-        PolicyDiagnostic::InvalidSection {
-            section: "spec_coverage",
-            ..
-        }
-    )));
-}
-
-#[test]
-fn an_invalid_exclude_lane_poisons_the_section() {
-    let (resolution, _dir) =
-        resolve_with("spec_coverage:\n  require_evidence: true\n  exclude_lanes: [Not-a-lane]\n");
-    let Some(SpecCoverage::Invalid { detail }) = &resolution.spec_coverage else {
-        panic!(
-            "expected a poisoned section, got {:?}",
-            resolution.spec_coverage
-        );
-    };
-    assert!(
-        detail.contains("Not-a-lane"),
-        "must name the offender: {detail}"
-    );
-    assert!(
-        detail.contains("exclude_lanes"),
-        "must name the field: {detail}"
-    );
-}
-
-#[test]
-fn require_cases_resolves_and_a_malformed_case_poisons_the_section() {
-    let (resolution, _dir) = resolve_with(
-        "spec_coverage:\n  require_evidence: true\n  require_cases: [failure, edge]\n",
-    );
-    assert_eq!(
-        resolution.spec_coverage,
-        Some(SpecCoverage::Active {
-            require_evidence: true,
-            scope: Vec::new(),
-            exclude_lanes: Vec::new(),
-            require_cases: vec!["failure".to_string(), "edge".to_string()],
-            require_review: None,
-            require_audit: None,
-            require_ci_run: None,
-            require_proof: None,
-            disallow_unowned: false,
-            disallow_dangling_references: false,
-        })
-    );
-
-    let (resolution, _dir) =
-        resolve_with("spec_coverage:\n  require_evidence: true\n  require_cases: [Failure]\n");
-    let Some(SpecCoverage::Invalid { detail }) = &resolution.spec_coverage else {
-        panic!(
-            "expected a poisoned section, got {:?}",
-            resolution.spec_coverage
-        );
-    };
-    assert!(
-        detail.contains("Failure") && detail.contains("require_cases"),
-        "must name the offender and field: {detail}"
-    );
-}
-
-fn require_ci_run_of(contents: &str) -> Option<SpecCoverage> {
-    resolve_with(&format!(
-        "spec_coverage:\n  require_evidence: true\n{contents}"
-    ))
-    .0
-    .spec_coverage
-}
-
-/// 0.40: an absent `require_ci_run` is `None`; `{}` is every default (`scope: [shipped]`, no minimum).
-#[test]
-fn require_ci_run_defaults_and_resolves() {
-    let Some(SpecCoverage::Active { require_ci_run, .. }) = require_ci_run_of("") else {
-        panic!("expected an active section")
-    };
-    assert_eq!(require_ci_run, None);
-    let Some(SpecCoverage::Active { require_ci_run, .. }) =
-        require_ci_run_of("  require_ci_run: {}\n")
-    else {
-        panic!("expected an active section")
-    };
-    assert_eq!(
-        require_ci_run,
-        Some(RequireCiRun {
-            scope: vec![SubjectStatus::Shipped],
-            min_cases: None
-        })
-    );
-    let Some(SpecCoverage::Active { require_ci_run, .. }) =
-        require_ci_run_of("  require_ci_run:\n    scope: []\n    min_cases: 120\n")
-    else {
-        panic!("expected an active section")
-    };
-    assert_eq!(
-        require_ci_run,
-        Some(RequireCiRun {
-            scope: Vec::new(),
-            min_cases: Some(120)
-        })
-    );
-    let rule = RequireCiRun {
-        scope: vec![SubjectStatus::Shipped],
-        min_cases: None,
-    };
-    assert!(rule.covers(SubjectStatus::Shipped) && !rule.covers(SubjectStatus::Verifying));
-    assert!(
-        RequireCiRun {
-            scope: Vec::new(),
-            min_cases: None
-        }
-        .covers(SubjectStatus::Building),
-        "an empty scope is every status"
-    );
-}
-
-/// 0.40: a malformed `require_ci_run` poisons the whole section, naming the key; it never switches itself off.
-#[test]
-fn a_malformed_require_ci_run_poisons_spec_coverage() {
-    for (yaml, detail) in [
-        ("  require_ci_run:\n", "`require_ci_run` must be a mapping"),
-        (
-            "  require_ci_run: yes\n",
-            "`require_ci_run` must be a mapping",
-        ),
-        (
-            "  require_ci_run:\n    min_cases: 0\n",
-            "`require_ci_run.min_cases` must be an integer of 1 or more, got 0",
-        ),
-        (
-            "  require_ci_run:\n    min_cases: -1\n",
-            "`require_ci_run.min_cases` must be an integer of 1 or more, got -1",
-        ),
-        (
-            "  require_ci_run:\n    min_cases: 2.5\n",
-            "`require_ci_run.min_cases` must be an integer of 1 or more, got 2.5",
-        ),
-        (
-            "  require_ci_run:\n    min_cases: \"10\"\n",
-            "`require_ci_run.min_cases` must be an integer of 1 or more",
-        ),
-        (
-            "  require_ci_run:\n    min_cases:\n",
-            "`require_ci_run.min_cases` must be an integer of 1 or more",
-        ),
-        (
-            "  require_ci_run:\n    scope: [done]\n",
-            "`done` is not a valid value for `require_ci_run.scope`",
-        ),
-        ("  require_ci_run:\n    other: 1\n", "unknown field `other`"),
-    ] {
-        let resolved = require_ci_run_of(yaml);
-        let Some(SpecCoverage::Invalid { detail: got }) = &resolved else {
-            panic!("{yaml}: expected a poisoned section, got {resolved:?}")
-        };
-        assert!(got.contains(detail), "{yaml}: {got}");
-    }
-}
-
-fn require_review_of(contents: &str) -> Option<SpecCoverage> {
-    resolve_with(&format!(
-        "spec_coverage:\n  require_evidence: true\n{contents}"
-    ))
-    .0
-    .spec_coverage
-}
-
-/// Issue #2, R1: an absent `require_review` resolves to `None`, so a
-/// repo that never wrote it gets exactly the pre-0.12 section.
-#[test]
-fn an_absent_require_review_resolves_to_none() {
-    let Some(SpecCoverage::Active { require_review, .. }) = require_review_of("") else {
-        panic!("expected an active section")
-    };
-    assert_eq!(require_review, None);
-}
-
-/// An empty mapping means every default: `[verifying, shipped]`,
-/// distinct actors, blocking on open blocker findings.
-#[test]
-fn an_empty_require_review_takes_every_default() {
-    let Some(SpecCoverage::Active { require_review, .. }) =
-        require_review_of("  require_review: {}\n")
-    else {
-        panic!("expected an active section")
-    };
-    assert_eq!(
-        require_review,
-        Some(RequireReview {
-            scope: vec![SubjectStatus::Verifying, SubjectStatus::Shipped],
-            distinct_actor: true,
-            block_on_findings: true
-        })
-    );
-}
-
-#[test]
-fn each_require_review_field_resolves_independently() {
-    let cases = [
-        (
-            "  require_review:\n    scope: [shipped]\n",
-            RequireReview {
-                scope: vec![SubjectStatus::Shipped],
-                distinct_actor: true,
-                block_on_findings: true,
-            },
-        ),
-        (
-            "  require_review:\n    scope: []\n",
-            RequireReview {
-                scope: Vec::new(),
-                distinct_actor: true,
-                block_on_findings: true,
-            },
-        ),
-        (
-            "  require_review:\n    distinct_actor: false\n",
-            RequireReview {
-                scope: RequireReview::DEFAULT_SCOPE.to_vec(),
-                distinct_actor: false,
-                block_on_findings: true,
-            },
-        ),
-        (
-            "  require_review:\n    block_on_findings: false\n",
-            RequireReview {
-                scope: RequireReview::DEFAULT_SCOPE.to_vec(),
-                distinct_actor: true,
-                block_on_findings: false,
-            },
-        ),
-    ];
-    for (yaml, expected) in cases {
-        let Some(SpecCoverage::Active { require_review, .. }) = require_review_of(yaml) else {
-            panic!("{yaml}: expected an active section")
-        };
-        assert_eq!(require_review, Some(expected), "{yaml}");
-    }
-}
-
-/// A malformed `require_review` poisons the whole `spec_coverage`
-/// section, exactly as a malformed `require_cases` does: reported
-/// invalid, never silently read as "no review required".
-#[test]
-fn a_malformed_require_review_poisons_the_section() {
-    for (yaml, needle) in [
-        (
-            "  require_review:\n    scope: [done]\n",
-            "require_review.scope",
-        ),
-        (
-            "  require_review:\n    distinct_actors: true\n",
-            "distinct_actors",
-        ),
-        (
-            "  require_review:\n    block_on_findings: maybe\n",
-            "require_review",
-        ),
-        ("  require_review:\n", "must be a mapping"),
-        ("  require_review: true\n", "must be a mapping"),
-    ] {
-        let (resolution, _dir) =
-            resolve_with(&format!("spec_coverage:\n  require_evidence: true\n{yaml}"));
-        let Some(SpecCoverage::Invalid { detail }) = &resolution.spec_coverage else {
-            panic!(
-                "{yaml}: expected a poisoned section, got {:?}",
-                resolution.spec_coverage
-            );
-        };
-        assert!(
-            detail.contains(needle),
-            "{yaml}: must name the problem ({needle}): {detail}"
-        );
-        assert!(resolution.diagnostics.iter().any(|d| matches!(
-            d,
-            PolicyDiagnostic::InvalidSection {
-                section: "spec_coverage",
-                ..
-            }
-        )));
-    }
-}
-
-/// Absent and an empty `experimental:` both mean off; `mode` defaults
-/// to off and `strength` to artifact; a typo or bad value poisons the
-/// section rather than silently reading as off — and never touches
-/// any other section.
-#[test]
-fn evidence_binding_defaults_off_and_a_broken_section_is_invalid_not_off() {
-    let (resolution, _dir) = resolve_with("spec_coverage:\n  require_evidence: true\n");
-    assert_eq!(resolution.evidence_binding, None);
-    let (resolution, _dir) = resolve_with("experimental: {}\n");
-    assert_eq!(resolution.evidence_binding, None);
-
-    let (resolution, _dir) = resolve_with("experimental:\n  evidence_binding: {}\n");
-    assert_eq!(
-        resolution.evidence_binding,
-        Some(EvidenceBinding::Active {
-            mode: BindingMode::Off,
-            strength: BindingStrength::Artifact,
-            cases: vec![],
-            lanes: vec![],
-            scope: vec![]
-        })
-    );
-
-    let (resolution, _dir) =
-            resolve_with("experimental:\n  evidence_binding:\n    mode: require\n    strength: report\n    case: [failure]\n    scope: [verifying]\n");
-    assert_eq!(
-        resolution.evidence_binding,
-        Some(EvidenceBinding::Active {
-            mode: BindingMode::Require,
-            strength: BindingStrength::Report,
-            cases: vec!["failure".into()],
-            lanes: vec![],
-            scope: vec![SubjectStatus::Verifying]
-        })
-    );
-
-    for broken in [
-        "experimental:\n  evidence_binding:\n    mode: enforce\n",
-        "experimental:\n  evidence_binding:\n    strength: proven\n",
-        "experimental:\n  evidence_binding:\n    mod: warn\n",
-        "experimental:\n  evidence_bindings:\n    mode: warn\n",
-    ] {
-        let (resolution, _dir) = resolve_with(&format!(
-            "spec_coverage:\n  require_evidence: true\n{broken}"
-        ));
-        assert!(
-            matches!(
-                resolution.evidence_binding,
-                Some(EvidenceBinding::Invalid { .. })
-            ),
-            "{broken}: {:?}",
-            resolution.evidence_binding
-        );
-        assert!(
-            matches!(resolution.spec_coverage, Some(SpecCoverage::Active { .. })),
-            "a broken experimental section must not discard spec_coverage"
-        );
-    }
-}
-
-#[test]
-fn a_misspelled_key_poisons_the_section_rather_than_being_ignored() {
-    let (resolution, _dir) = resolve_with("spec_coverage:\n  require_evidenc: true\n");
-    assert!(
-        matches!(resolution.spec_coverage, Some(SpecCoverage::Invalid { .. })),
-        "got {:?}",
-        resolution.spec_coverage
-    );
-}
-
-/// The reason `RawPolicy::spec_coverage` is an untyped
-/// `serde_yaml::Value`: a typed field would fail the whole-file
-/// deserialize, and `load_raw_policy` degrades that to
-/// `RawPolicy::default()` — silently discarding every OTHER section.
-#[test]
-fn a_broken_spec_coverage_section_does_not_discard_the_rest_of_the_file() {
-    let (resolution, _dir) =
-        resolve_with("trust_required:\n  test-run: agent\nspec_coverage:\n  scope: [nonsense]\n");
-    assert!(matches!(
-        resolution.spec_coverage,
-        Some(SpecCoverage::Invalid { .. })
-    ));
-    assert!(
-        resolution.trust_required.contains_key("test-run"),
-        "the sibling section must survive: {:?}",
-        resolution.trust_required.keys()
-    );
 }
 
 fn unknown_keys(resolution: &PolicyResolution) -> Vec<&str> {
@@ -956,16 +402,12 @@ fn unknown_keys(resolution: &PolicyResolution) -> Vec<&str> {
 /// known keys; every known key still resolves.
 #[test]
 fn an_unknown_top_level_key_is_diagnosed_and_known_keys_still_resolve() {
-    let (resolution, _dir) = resolve_with(
-        "trust_required:\n  test-run: agent\nspec_coverag:\n  require_evidence: true\n42: x\n",
-    );
-    assert_eq!(unknown_keys(&resolution), vec!["spec_coverag", "42"]);
+    let (resolution, _dir) =
+        resolve_with("trust_required:\n  test-run: agent\nrisk_tier:\n  high: {}\n42: x\n");
+    assert_eq!(unknown_keys(&resolution), vec!["risk_tier", "42"]);
     assert!(!resolution.is_clean());
     assert!(resolution.trust_required.contains_key("test-run"));
-    assert_eq!(
-        resolution.spec_coverage, None,
-        "the misspelled section is not read as spec_coverage"
-    );
+    assert!(resolution.risk_tiers.is_empty());
     let rendered = resolution
         .diagnostics
         .iter()
@@ -974,8 +416,8 @@ fn an_unknown_top_level_key_is_diagnosed_and_known_keys_still_resolve() {
         .to_string();
     assert_eq!(
             rendered,
-            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, lint, query, reviews, risk_approvals, \
-             risk_routing, risk_tiers, schema, spec_coverage, staleness, test_targets, trust_required, trust_sample) — the gate refuses rather than ignoring it"
+            "risk_tier: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, lint, query, risk_approvals, \
+             risk_routing, risk_tiers, schema, trust_required, trust_sample) — the gate refuses rather than ignoring it"
         );
 }
 
@@ -1027,7 +469,7 @@ fn gate_advisory_04_a_malformed_section_is_diagnosed_and_never_read_as_absent() 
             resolution.diagnostics
         );
     }
-    assert_eq!(advisory_in("spec_coverage: {}\n"), None);
+    assert_eq!(advisory_in("lint: {}\n"), None);
     let read = advisory_in("advisory: { until: 2027-01-15, reason: \" record only \" }\n");
     assert_eq!(
         read,

@@ -9,6 +9,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 
@@ -294,7 +296,7 @@ fn the_gate_reads_each_archived_record_once() {
     archive_a_review(dir.path());
     let policy = std::fs::read_to_string(dir.path().join(".canon/policy.yaml")).unwrap();
     assert!(
-        policy.contains("\nreviews:"),
+        policy.contains("review-rounds: { level: error"),
         "the review round cap reads the archived reviews: {policy}"
     );
     settle(dir.path());
@@ -520,11 +522,7 @@ fn ledger_unread_03_recovery_and_a_repeated_key_still_find_their_migration_recor
     assert_eq!(migrations(r).len(), 1);
 
     // An approval cut off after its record was written, before its journal was deleted.
-    std::fs::write(
-        r.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: false\n",
-    )
-    .unwrap();
+    policy::put(r, "lint: {}\n");
     let cut = hermetic::canon()
         .args(["policy", "approve", "--approver", "alice", "--note", "two"])
         .env("CANON_TEST_FAIL_OP_AT", "after-promote")

@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -86,11 +88,7 @@ fn reviewed_repo_of(feature: &str, subject: Option<&str>) -> tempfile::TempDir {
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     commit_all(repo);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_review:\n    scope: []\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
     if let Some(id) = subject {
         ok(
             repo,
@@ -388,11 +386,7 @@ fn reviewed_against_a_report() -> tempfile::TempDir {
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     commit_all(repo);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_review:\n    scope: []\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
     write_feature(repo, BASE);
     record_suite(repo, REPORT);
     for id in ["cart.add.01", "cart.add.02"] {

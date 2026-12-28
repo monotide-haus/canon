@@ -3,6 +3,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -45,7 +47,7 @@ const TEXT: &str = r#"Feature: cart add
       | count |
       | 1     |
 "#;
-const POLICY: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const POLICY: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 /// One change of each thing that is a step: a sentence, the Background, a table cell, a doc string and an example.
 const STEP_EDITS: [(&str, &str); 5] = [
     ("Then the cart holds <count>", "Then the cart shows <count>"),
@@ -129,7 +131,7 @@ fn project() -> TempDir {
         canon_model::paths::FORMAT_FILE,
         &format!("{}\n", canon_model::paths::FORMAT_VERSION),
     );
-    write(repo, ".canon/policy.yaml", POLICY);
+    policy::put(repo, POLICY);
     write(repo, FEATURE, TEXT);
     let subject = Subject::new(
         Envelope::current(
@@ -325,11 +327,7 @@ fn evidence_steps_04_steps_set_back_make_the_evidence_hold_again() {
 fn evidence_steps_05_staleness_off_does_not_switch_it_off() {
     let dir = project();
     let repo = dir.path();
-    write(
-        repo,
-        ".canon/policy.yaml",
-        &format!("{POLICY}staleness:\n  mode: off\n"),
-    );
+    policy::put(repo, format!("{POLICY}    evidence-stale: off\n"));
     add_evidence(repo, &[]);
     edit(repo, STEP_EDITS[0].0, STEP_EDITS[0].1);
     assert_eq!(stale(repo).len(), 1);
@@ -406,13 +404,20 @@ fn evidence_steps_09_only_a_scenario_evidence_is_required_of_turns_the_gate_red(
     add_evidence(repo, &[]);
     edit(repo, STEP_EDITS[0].0, STEP_EDITS[0].1);
     edit(repo, "@case:happy", "@case:happy @lane:visual");
+    let scope = |status: &str| {
+        let scope = format!("scope: [{status}]");
+        let steps = format!("    evidence-steps: {{ level: error, options: {{ {scope} }} }}\n");
+        POLICY.replace("scope: all", &scope) + &steps
+    };
+    let without =
+        |lane: &str| POLICY.replace("lint:\n", &format!("lint:\n  exclude_lanes: [{lane}]\n"));
     for (more, red) in [
-        ("  scope: [verifying]\n", 1),
-        ("  scope: [building]\n", 0),
-        ("  exclude_lanes: [process]\n", 1),
-        ("  exclude_lanes: [visual]\n", 0),
+        (scope("verifying"), 1),
+        (scope("building"), 0),
+        (without("process"), 1),
+        (without("visual"), 0),
     ] {
-        write(repo, ".canon/policy.yaml", &format!("{POLICY}{more}"));
+        policy::put(repo, &more);
         assert_eq!(stale(repo).len(), red, "{more}");
         let refused = body(&ship(repo, &[])).to_string();
         assert!(refused.contains("is of other steps"), "{more}: {refused}");

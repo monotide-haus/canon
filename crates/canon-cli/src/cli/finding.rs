@@ -82,7 +82,7 @@ pub struct FindingAddArgs {
     /// The review this finding came out of: the review id `canon reviews scenario` or `canon reviews change` printed, or 8 or more digits of its short number. Refused when no review in the ledger or the archive carries it; a close copies it
     #[arg(long = "review", value_name = "REVIEW_ID", value_parser = crate::finding::parse_review_id)]
     pub review_id: Option<ReviewId>,
-    /// The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it
+    /// The human's decision that lets a round past the policy's review round cap (`review-rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it
     #[arg(long, value_name = "REF", value_parser = crate::round_cap::parse_escalation)]
     pub escalation: Option<String>,
     /// Where in the tree: plain `path/to/file.rs` or ranged `path/to/file.rs:120` / `path/to/file.rs:120-134` (ranged citations are quoted against --rev; line breaks refused)

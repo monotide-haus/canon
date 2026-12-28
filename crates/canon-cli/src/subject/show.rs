@@ -8,7 +8,7 @@ use crate::context::{resolve_canon_yaml, resolve_repo_root};
 use canon_gate::asked::covers;
 use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::review_gate::wants_distinct_actor;
-use canon_gate::{GateContext, GateCtx, PolicyResolution, SpecCoverage};
+use canon_gate::{GateContext, GateCtx, PolicyResolution};
 use canon_model::{SubjectId, SubjectStatus};
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
@@ -100,8 +100,8 @@ pub(crate) fn report_review_guard(
     to: SubjectStatus,
     changes: usize,
 ) {
-    if let Some(SpecCoverage::Invalid { .. }) = &policy.spec_coverage {
-        crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — policy.yaml's `spec_coverage` section{} is invalid, so whether review is required cannot be read; `canon gate check` reports why", crate::served::within(canon_model::paths::POLICY_FILE));
+    if !policy.lint.problems().is_empty() {
+        crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — what the policy{} asks of the lint rules cannot be told; `canon gate check` reports why", crate::served::within(canon_model::paths::POLICY_FILE));
         return;
     }
     let now = policy.lint.settings_at(At::Now);

@@ -972,7 +972,7 @@ fn a_policy_that_is_no_document_is_approved_with_a_warning() {
     let dir = repo(false);
     let r = dir.path();
     assert!(!warned(&ok(r, &approve)));
-    std::fs::write(r.join(".canon/policy.yaml"), "spec_coverage: [\n").unwrap();
+    std::fs::write(r.join(".canon/policy.yaml"), "lint: [\n").unwrap();
     assert!(warned(&ok(r, &approve)));
     assert_eq!(approval(r)["policy_digest"], policy_digest(r).as_str());
 

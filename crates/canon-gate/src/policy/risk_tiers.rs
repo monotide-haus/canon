@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use canon_model::files::policy_yaml::RiskTierSection as RawRiskTierRule;
 
 use super::diagnostic::PolicyDiagnostic;
-use super::spec_coverage::is_kebab_slug;
+use super::names::is_kebab_slug;
 
 /// One effect-aware approval tier in `policy.yaml`. The simple wildcard
 /// matcher used by the gate treats `*` as spanning any characters,

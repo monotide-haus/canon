@@ -36,7 +36,7 @@ pub use rules::{RuleId, RuleSpec, FIXED_BRIEF_RULES, RULES};
 
 use crate::policy::PolicyField;
 use options::Predicates;
-use resolve::{Document, Kind};
+use resolve::{stated, Document};
 
 /// When what a rule judges was written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,7 +66,7 @@ pub struct LintPolicy {
     /// The rules no approval ever changed ([`History::unchanged`]).
     unchanged: BTreeSet<RuleId>,
     written: BTreeSet<RuleId>,
-    /// Whether the document has the section, and not the keys it replaces.
+    /// Whether the document has the section, and none of the keys it replaces.
     is_section: bool,
     problems: Vec<LintProblem>,
 }
@@ -94,36 +94,31 @@ impl LintPolicy {
         risk_routing: BTreeMap<String, PolicyField<bool>>,
         predicates: &Predicates<'_>,
     ) -> Self {
-        let mut problems = Vec::new();
-        let routing = risk_routing.clone();
-        let Some(Document { stated, kind }) =
-            Document::of(value, risk_routing, predicates, &mut problems)
-        else {
-            // The check of the old key that does not read fails the gate; nothing is guessed here.
+        if let Some(left) = old_keys::left(value) {
             let now = Settings {
-                risk_routing: routing,
+                risk_routing,
                 ..Settings::default()
             };
             return Self {
                 history: History::from_the_beginning(now.clone()),
                 now,
+                problems: vec![left],
                 ..Self::default()
             };
-        };
-        let history = match kind {
-            // Until the closing step of the migration an old key is read as the rule it became, always in force.
-            Kind::OldKeys { rounds_since } => {
-                History::of_old_keys(stated.settings.clone(), rounds_since)
-            }
-            Kind::Section => History::in_force(repo, &stated, true, predicates),
-            Kind::Neither => History::in_force(repo, &stated, false, predicates),
-        };
+        }
+        let mut problems = Vec::new();
+        let is_section = value.get("lint").is_some();
+        let section = value.get("lint").map_or_else(LintSection::default, |lint| {
+            resolve::section(lint, &mut problems)
+        });
+        let stated = stated(&section, risk_routing, predicates, &mut problems);
+        let history = History::in_force(repo, &stated, is_section, predicates);
         Self {
             unchanged: history.unchanged(&stated.settings),
             now: stated.settings,
             history,
             written: stated.written,
-            is_section: kind == Kind::Section,
+            is_section,
             problems,
         }
     }
@@ -190,7 +185,8 @@ impl LintPolicy {
             .any(|rule| rule.spec().reads.contains(&kind))
     }
 
-    /// The entries of the section that are wrong. With one there, the level of a rule cannot be told.
+    /// The entries of the section that are wrong, or the old keys that are left. With one there, the level of a rule cannot
+    /// be told.
     pub fn problems(&self) -> &[LintProblem] {
         &self.problems
     }
@@ -223,10 +219,21 @@ impl LintPolicy {
     }
 }
 
-/// What is wrong with the `lint` section of the policy `text`; empty without one, and for a text that is no YAML.
+/// What is wrong with the lint rules of the policy `text`: an entry of `lint`, or an old key that is left. Empty for a text
+/// that is no YAML.
 pub fn problems_in(text: &str) -> Vec<LintProblem> {
-    if !text.contains("lint") {
+    if !["lint"]
+        .iter()
+        .chain(&OLD_KEYS)
+        .any(|key| text.contains(key))
+    {
         return Vec::new();
+    }
+    if let Some(left) = serde_yaml::from_str(text)
+        .ok()
+        .and_then(|policy| old_keys::left(&policy))
+    {
+        return vec![left];
     }
     Document::read(text, &Predicates::on_demand())
         .err()

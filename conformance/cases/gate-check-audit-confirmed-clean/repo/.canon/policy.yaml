@@ -1,6 +1,5 @@
-spec_coverage:
-  require_evidence: true
-  require_audit:
-    rate: 1
-    seed: conformance
-    scope: []
+lint:
+  rules:
+    evidence-missing: { level: error, options: { scope: all } }
+    evidence-divergent: { level: error, options: { scope: all } }
+    audit-missing: { level: error, options: { rate: 1.0, seed: conformance, scope: all } }

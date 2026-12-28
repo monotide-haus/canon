@@ -1,8 +1,8 @@
-//! `spec_coverage.require_review` (issue #2): "done" needs an independent
+//! The lint rules `review-missing`, `open-blocker` and `blocker-unverified` (issue #2): "done" needs an independent
 //! review, and no open blocker finding.
 //!
 //! Without this, a subject could reach `verifying`/`shipped` on evidence
-//! its own implementer attested to: `require_evidence` counts any
+//! its own implementer attested to: `evidence-missing` counts any
 //! evidence record, and `trust_required` keys on an evidence record's
 //! class, so neither notices that nobody else ever looked. This module
 //! is the one place the review rule lives. [`crate::spec_coverage`]'s
@@ -137,7 +137,7 @@ use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
 use crate::freshness::{current_checks, drift, scenario_evidence, Drift};
 use crate::lint::{At, Level, Options, RuleId, Settings};
-use crate::policy::{subject_status_name, RequireReview, SpecCoverage};
+use crate::policy::subject_status_name;
 use crate::spec_coverage::{
     latest_by_key, latest_scenarios, latest_subjects, names_unread_findings, subject_change_ids,
     subject_scenarios,
@@ -182,19 +182,6 @@ impl ReviewAdvisory {
 pub(crate) struct Evaluation {
     pub violations: Vec<Violation>,
     pub advisories: Vec<ReviewAdvisory>,
-}
-
-/// The active `require_review` settings and the `exclude_lanes` they are
-/// applied with, or `None` when the policy does not ask for review.
-pub fn active_require_review(ctx: &GateContext) -> Option<(&RequireReview, &[String])> {
-    match &ctx.policy.spec_coverage {
-        Some(SpecCoverage::Active {
-            require_review: Some(require_review),
-            exclude_lanes,
-            ..
-        }) => Some((require_review, exclude_lanes.as_slice())),
-        _ => None,
-    }
 }
 
 /// Whether the policy asks for a review or about blockers at all.

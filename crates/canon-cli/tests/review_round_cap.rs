@@ -1,6 +1,6 @@
 //! The review round cap (0.61 `canon-0-61-review-round-cap`, scenarios `review.round-cap.01-10`) and its start time
 //! (0.61.5 `canon-0-61-4-review-cap-since`, scenarios `review.round-cap.11-17`) against the built `canon` binary:
-//! `reviews.max_rounds` in `.canon/policy.yaml`, the round checks of `canon reviews brief` and `canon findings create`, the stored
+//! `review-rounds` in `.canon/policy.yaml`, the round checks of `canon reviews brief` and `canon findings create`, the stored
 //! finding `stage` and `--escalation`, the `review-round-cap` gate check and ship guard, and the starter policy. The tests read machine
 //! fields (codes, reasons, fields, exit values, stored records, violation subjects), never the wording of a message.
 //!
@@ -10,6 +10,8 @@
 mod advisory;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 
@@ -17,6 +19,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use canon_gate::lint::{next_history, Before};
 use canon_model::{
     Actor, ChangeId, Envelope, PlanReview, PlanVerdict, ProjectId, ProvenanceRef, RecordActivity,
     RecordKind, Review, ReviewId, RoleId,
@@ -29,9 +32,9 @@ use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 const CHANGE: &str = "add-login";
-const CAP: &str = "reviews:\n  max_rounds: 3\n";
-/// The starter policy before 0.72, without its cap.
-const BEFORE_LINT: &str = "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n  require_review: {}\n\n";
+const CAP: &str = "    review-rounds: { level: error, options: { max_rounds: 3 } }\n";
+/// The strict starter policy without its cap, which goes at its end.
+const BEFORE_LINT: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n";
 const DELEGATION: &str = "\ndelegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n";
 
 fn git(repo: &Path, args: &[&str]) {
@@ -173,19 +176,24 @@ fn policy(repo: &Path) -> String {
 }
 
 fn set_policy(repo: &Path, text: &str) {
-    std::fs::write(repo.join(".canon/policy.yaml"), text).unwrap();
+    policy::put(repo, text);
 }
 
-/// Take the `reviews:` section out of the policy.
+/// Take the cap out of the policy.
 fn uncap(repo: &Path) {
     let text = policy(repo);
     assert!(text.contains(CAP), "{text}");
     set_policy(repo, &text.replace(CAP, ""));
 }
 
-/// Put `reviews: { max_rounds: 3 }` back.
+/// Put the cap back, for every record.
 fn recap(repo: &Path) {
-    set_policy(repo, &format!("{}\n{CAP}", policy(repo)));
+    set_policy(repo, &with_cap(&policy(repo)));
+}
+
+/// `text` with [`CAP`] among its rules.
+fn with_cap(text: &str) -> String {
+    text.replace("\n  rules:\n", &format!("\n  rules:\n{CAP}"))
 }
 
 fn digest(repo: &Path, change: &str) -> String {
@@ -198,6 +206,17 @@ fn digest(repo: &Path, change: &str) -> String {
 /// `canon reviews brief <change>` by `actor` in session `s-<actor>`, verdict revise, bound to the brief's digest now, with `extra`.
 fn review(repo: &Path, change: &str, actor: &str, round: u32, extra: &[&str]) -> Output {
     review_of(repo, change, &digest(repo, change), actor, round, extra)
+}
+
+/// `review-rounds` as `canon context --json` shows it.
+fn rule_in(context: &Value) -> Value {
+    context["data"]["policy"]["lint"]["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|line| line["rule"] == "review-rounds")
+        .unwrap_or_else(|| panic!("{context}"))
+        .clone()
 }
 
 /// [`review`] bound to `digest` as given.
@@ -388,7 +407,7 @@ fn plant_subject(repo: &Path, id: &str, status: &str, at: DateTime<Utc>, changes
 
 // ── F1 ──
 
-/// review.round-cap.01: with `reviews: { max_rounds: 3 }` the gate reports no `policy-keys` violation, round 3 is written and round 4
+/// review.round-cap.01: with `review-rounds` at 3 the gate reports no `policy-keys` violation, round 3 is written and round 4
 /// refused; without the section round 7 is written as before.
 #[test]
 fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_rounds_are_unlimited() {
@@ -396,13 +415,15 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
     let r = dir.path();
     let all = violations(r);
     assert!(
-        !all.iter().any(|v| v["subject"] == "reviews"),
-        "`reviews` is a known key: {all:?}"
+        !all.iter()
+            .any(|v| v["subject"].as_str().unwrap().contains("review-rounds")),
+        "`review-rounds` is a known rule: {all:?}"
     );
     assert!(cap_subjects(r).is_empty(), "{all:?}");
     let context = json_of(&ok(r, &["context", "--json"]));
     assert_eq!(
-        context["data"]["policy"]["reviews"]["max_rounds"], 3,
+        rule_in(&context)["options"]["max_rounds"],
+        3,
         "`canon context` shows the cap the gate resolved: {context}"
     );
     let policy_text = text(&ok(r, &["context", "--fields", "policy"]));
@@ -438,7 +459,7 @@ fn review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_round
     assert!(stored["plan"].get("escalation").is_none(), "{stored}");
 }
 
-/// review.round-cap.02: each malformed `reviews:` section is one `review-round-cap` violation, and it and an unparsable policy make
+/// review.round-cap.02: each malformed setting of `review-rounds` is one violation that names its entry, and it and an unparsable policy make
 /// both write commands refuse with `CONFIG_INVALID` reason `POLICY`, writing nothing. An unparsable policy is one `review-round-cap`
 /// violation too (the gate never reads it as no cap), so the ship guard refuses an over-cap round under it.
 #[test]
@@ -449,17 +470,43 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
     let base = policy(r).replace(CAP, "");
     let bound = digest(r, CHANGE);
     let before = store(r);
-    for section in [
-        "reviews: null\n",
-        "reviews: {}\n",
-        "reviews:\n  max_rounds: 0\n",
-        "reviews:\n  max_rounds: -1\n",
-        "reviews:\n  max_rounds: 2.5\n",
-        "reviews:\n  max_rounds: \"3\"\n",
-        "reviews:\n  max_rounds: 3\n  per_stage: true\n",
+    for (setting, entry) in [
+        ("null", ""),
+        ("{}", ".level"),
+        ("error", ".options.max_rounds"),
+        (
+            "{ level: error, options: { max_rounds: 0 } }",
+            ".options.max_rounds",
+        ),
+        (
+            "{ level: error, options: { max_rounds: -1 } }",
+            ".options.max_rounds",
+        ),
+        (
+            "{ level: error, options: { max_rounds: 2.5 } }",
+            ".options.max_rounds",
+        ),
+        (
+            "{ level: error, options: { max_rounds: \"3\" } }",
+            ".options.max_rounds",
+        ),
+        (
+            "{ level: error, options: { max_rounds: 3, per_stage: true } }",
+            ".options.per_stage",
+        ),
     ] {
-        set_policy(r, &format!("{base}\n{section}"));
-        assert_eq!(cap_subjects(r), ["reviews"], "{section}");
+        let section = with_cap(&base).replace(CAP, &format!("    review-rounds: {setting}\n"));
+        set_policy(r, &section);
+        let named = format!("lint.rules.review-rounds{entry}");
+        assert_eq!(
+            violations(r)
+                .iter()
+                .filter(|v| v["subject"] == named.as_str())
+                .count(),
+            1,
+            "{section}"
+        );
+        assert!(cap_subjects(r).is_empty(), "{section}: said once");
         for out in [
             review_of(r, CHANGE, &bound, "r1", 1, &[]),
             finding(r, CHANGE, 1, 1, &[]),
@@ -478,7 +525,7 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
             assert_no_field(&out);
         }
     }
-    set_policy(r, &format!("{base}\nreviews: [unclosed\n"));
+    set_policy(r, &format!("{base}\nquery: [unclosed\n"));
     for out in [
         review_of(r, CHANGE, &bound, "r1", 1, &[]),
         finding(r, CHANGE, 1, 1, &[]),
@@ -498,7 +545,7 @@ fn review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_
     set_policy(r, &base);
     let over = finding(r, CHANGE, 4, 1, &[]);
     assert!(over.status.success(), "{}", text(&over));
-    set_policy(r, &format!("{base}\nreviews: [unclosed\n"));
+    set_policy(r, &format!("{base}\nquery: [unclosed\n"));
     plant_subject(r, "demo", "verifying", Utc::now(), &[CHANGE]);
     let ship = run(
         r,
@@ -590,7 +637,7 @@ fn review_round_cap_03_the_delegation_hint_takes_the_round_the_check_allows_and_
         r,
         &format!(
             "{}{DELEGATION}",
-            policy(r).replace(CAP, "reviews:\n  max_rounds: 2\n")
+            policy(r).replace("max_rounds: 3", "max_rounds: 2")
         ),
     );
     ok(
@@ -616,10 +663,10 @@ fn review_round_cap_03_the_delegation_hint_takes_the_round_the_check_allows_and_
     );
 }
 
-/// review.round-cap.01 (PR 323 AR-7): without `reviews:` the delegation hint is as before 0.61: the next plan review is one after
+/// review.round-cap.01 (PR 323 AR-7): without a cap the delegation hint is as before 0.61: the next plan review is one after
 /// the highest plan review round, whatever round a plan-stage finding holds, and the owner is told after round 3.
 #[test]
-fn review_round_cap_01_without_reviews_the_delegation_hint_counts_plan_reviews_only() {
+fn review_round_cap_01_without_a_cap_the_delegation_hint_counts_plan_reviews_only() {
     let dir = repo();
     let r = dir.path();
     set_policy(r, &format!("{}{DELEGATION}", policy(r).replace(CAP, "")));
@@ -1105,7 +1152,7 @@ fn review_round_cap_10_canon_migrate_leaves_an_existing_policy_without_a_cap_unc
         );
     }
     let after = std::fs::read(r.join(".canon/policy.yaml")).unwrap();
-    assert!(!String::from_utf8_lossy(&after).contains("reviews:"));
+    assert!(!String::from_utf8_lossy(&after).contains("review-rounds"));
     assert_eq!(
         Sha256::digest(&after),
         Sha256::digest(&before),
@@ -1246,20 +1293,31 @@ fn an_unreadable_staged_finding_refuses_a_write_no_promote_follows() {
     assert!(file.exists(), "the damaged record stays staged");
 }
 
-// ── the start time (`reviews.since`) ──
+// ── the start time: the approval that turned the cap on ──
 
-/// The time now, as a policy writes it. Every record written before the call is earlier.
+/// The time now, as the history of an approval may write it. Every record written before the call is earlier.
 fn now() -> String {
     Utc::now().to_rfc3339_opts(SecondsFormat::Micros, true)
 }
 
-/// Cap rounds at 3 from `since` on, whatever the policy says about reviews now.
+/// Cap rounds at 3 from `since` on: the approval says that the policy had no cap before that time.
 fn cap_since(repo: &Path, since: &str) {
-    let text = policy(repo);
-    let base = text
-        .find("reviews:\n")
-        .map_or(text.as_str(), |at| &text[..at]);
-    set_policy(repo, &format!("{base}\n{CAP}  since: {since}\n"));
+    let base = policy(repo).replace(CAP, "");
+    let text = with_cap(&base);
+    let steps = |text: &str, before| {
+        next_history(text, before, DateTime::UNIX_EPOCH)
+            .unwrap()
+            .steps
+            .unwrap()
+    };
+    let before = steps(&base, Before::Never);
+    let mut history = steps(&text, Before::History(&before));
+    history.last_mut().unwrap().at = since.to_string();
+    set_policy(repo, &text);
+    let file = repo.join(".canon/policy.approval.json");
+    let mut approval: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    approval["history"] = serde_json::to_value(history).unwrap();
+    std::fs::write(file, approval.to_string()).unwrap();
 }
 
 /// Rounds recorded while the policy had no cap, one code-stage finding each.
@@ -1271,12 +1329,11 @@ fn recorded(repo: &Path, change: &str, rounds: &[u32]) {
 }
 
 /// review.round-cap.11: plan rounds 4 to 7 recorded before the start time fail the capped gate without it and pass with it, a later
-/// start clears a reported round, and `canon init` writes none.
+/// start clears a reported round.
 #[test]
 fn review_round_cap_11_rounds_recorded_before_the_start_time_never_break_the_cap() {
     let dir = repo();
     let r = dir.path();
-    assert!(!policy(r).contains("since:"), "{}", policy(r));
     uncap(r);
     for round in 4..=7 {
         reviewed(&review(r, CHANGE, "r1", round, &[]));
@@ -1294,51 +1351,36 @@ fn review_round_cap_11_rounds_recorded_before_the_start_time_never_break_the_cap
     assert!(cap_subjects(r).is_empty());
 
     // Rounds 8 and 9 are recorded after the start with no cap in force: 8 is the limit, 9 is past it until the start moves.
-    let capped = policy(r);
-    set_policy(
-        r,
-        &capped
-            .replace(CAP, "")
-            .replace(&format!("  since: {start}\n"), ""),
-    );
+    uncap(r);
     for round in [8, 9] {
         reviewed(&review(r, CHANGE, "r1", round, &[]));
     }
-    set_policy(r, &capped);
+    cap_since(r, &start);
     assert_eq!(cap_subjects(r), ["add-login#plan.9"]);
     cap_since(r, &now());
     assert!(cap_subjects(r).is_empty());
 }
 
-/// review.round-cap.12: a start time that is no time, does not exist, has no offset or lies ahead makes the section unusable: one
-/// violation and two refused writes. An edit of it on an approved policy fails the gate until a human approves the policy again.
+/// review.round-cap.12: a start time that is no time, does not exist or has no offset makes the approval unreadable: the gate
+/// fails, and a round past the cap is refused for the approval and not judged. A changed cap fails the gate until a human
+/// approves the policy again.
 #[test]
-fn review_round_cap_12_an_unusable_start_time_is_one_violation_and_refuses_both_writes() {
+fn review_round_cap_12_an_unusable_start_time_fails_the_gate_and_refuses_both_writes() {
     let dir = repo();
     let r = dir.path();
     let bound = digest(r, CHANGE);
     let before = store(r);
-    let tomorrow = (Utc::now() + chrono::Duration::days(1))
-        .format("%Y-%m-%d")
-        .to_string();
-    for since in [
-        "soon",
-        "2026-02-30",
-        "2026-01-01T10:00:00",
-        &tomorrow,
-        "null",
-        "2026",
-    ] {
+    for since in ["soon", "2026-02-30", "2026-01-01T10:00:00", "", "2026"] {
         cap_since(r, since);
-        assert_eq!(cap_subjects(r), ["reviews"], "{since}");
+        assert!(!run(r, &["gate", "check"]).status.success(), "{since}");
         for out in [
-            review_of(r, CHANGE, &bound, "r1", 1, &[]),
-            finding(r, CHANGE, 1, 1, &[]),
+            review_of(r, CHANGE, &bound, "r1", 4, &[]),
+            finding(r, CHANGE, 4, 1, &[]),
         ] {
-            let (exit, code, reason, _) = refusal(&out);
+            let (exit, code, _, _) = refusal(&out);
             assert_eq!(
-                (exit, code.as_str(), reason.as_str()),
-                (Some(2), "CONFIG_INVALID", "POLICY"),
+                (exit, code.as_str()),
+                (Some(2), "POLICY_APPROVAL_CORRUPT"),
                 "{since}: {}",
                 text(&out)
             );
@@ -1346,25 +1388,25 @@ fn review_round_cap_12_an_unusable_start_time_is_one_violation_and_refuses_both_
     }
     assert_eq!(store(r), before, "nothing was written");
 
-    let approve = || {
-        ok(
-            r,
-            &[
-                "policy",
-                "approve",
-                "--approver",
-                "Ana",
-                "--note",
-                "read it",
-            ],
-        );
-    };
-    cap_since(r, "2026-01-01");
-    approve();
+    cap_since(r, "2026-01-01T00:00:00Z");
     let approved = violations(r);
-    cap_since(r, "2026-01-02");
+    std::fs::write(
+        r.join(".canon/policy.yaml"),
+        policy(r).replace("max_rounds: 3", "max_rounds: 2"),
+    )
+    .unwrap();
     assert_ne!(violations(r), approved, "an edited policy fails the gate");
-    approve();
+    ok(
+        r,
+        &[
+            "policy",
+            "approve",
+            "--approver",
+            "Ana",
+            "--note",
+            "read it",
+        ],
+    );
     assert_eq!(violations(r), approved);
 }
 
@@ -1462,11 +1504,8 @@ fn review_round_cap_15_the_delegation_hint_and_the_context_follow_the_start_time
     uncap(r);
     reviewed(&review(r, CHANGE, "r1", 5, &[]));
     let since = now();
-    let policy_text = policy(r);
-    set_policy(
-        r,
-        &format!("{policy_text}{DELEGATION}\n{CAP}  since: {since}\n"),
-    );
+    set_policy(r, &format!("{}{DELEGATION}", policy(r)));
+    cap_since(r, &since);
     ok(
         r,
         &[
@@ -1505,10 +1544,12 @@ fn review_round_cap_15_the_delegation_hint_and_the_context_follow_the_start_time
     assert!(seven.contains("--round 7 --escalation"), "{seven}");
 
     let context = json_of(&ok(r, &["context", "--json"]));
+    let rule = rule_in(&context);
+    assert_eq!(rule["options"], json!({ "max_rounds": 3 }), "{context}");
+    let at = rule["since"]["at"].as_str().unwrap();
     assert_eq!(
-        context["data"]["policy"]["reviews"],
-        json!({"max_rounds": 3, "since": since}),
-        "{context}"
+        DateTime::parse_from_rfc3339(at).unwrap(),
+        DateTime::parse_from_rfc3339(&since).unwrap()
     );
 }
 

@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 use harness::step;
@@ -1411,11 +1413,7 @@ fn context_capability_60_a_rewritten_scenario_without_a_new_review_is_reported_b
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", "x"]);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_review:\n    scope: []\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
     write_feature(repo, BASE);
     let evidence = [
         "evidence",

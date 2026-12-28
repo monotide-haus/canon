@@ -1394,7 +1394,7 @@ ORDER BY day;
 -- sync` from each scenario's `@subject:<id>` Gherkin tag. That is the
 -- one subject <-> scenario join; `canon-gate::spec_coverage::
 -- subject_scenarios` (the `verifying -> shipped` gate and
--- `spec_coverage.scope`) reads the same rows with the same fold. The
+-- the scope of a lint rule) reads the same rows with the same fold. The
 -- panel used to count a `subject.scenario_ids` list instead — a list no
 -- command ever wrote, so every subject read 0 while its scenarios sat
 -- tagged in the corpus. Folding the scenario first matters: a scenario

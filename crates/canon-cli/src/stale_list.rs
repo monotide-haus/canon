@@ -285,10 +285,7 @@ impl<'a> Listing<'a> {
         let let_past = |cause: StaleCause, level: Level| {
             (!level.blocks()).then(|| match cause {
                 StaleCause::Chore => format!("{}: {level}", RuleId::EVIDENCE_REVERIFY),
-                _ if self.ctx.policy.lint.is_section() => {
-                    format!("{}: {level}", RuleId::EVIDENCE_STALE)
-                }
-                _ => format!("staleness.mode: {level}"),
+                _ => format!("{}: {level}", RuleId::EVIDENCE_STALE),
             })
         };
         let mut listed: Vec<StaleEvidence> = groups

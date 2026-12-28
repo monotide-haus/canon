@@ -9,6 +9,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -784,18 +786,14 @@ fn shipped_is_allowed_with_a_faithful_verdict_for_every_linked_scenario() {
     assert_eq!(payload["records"][0]["status"], "shipped");
 }
 
-/// With `spec_coverage.require_cases`, attested golden-path scenarios
+/// With `case-missing`, attested golden-path scenarios
 /// are not enough to ship: the surface must also specify a failure
 /// path. Adding one (attested) on the same surface clears the refusal.
 #[test]
 fn shipped_is_blocked_until_each_owned_surface_specifies_a_required_case() {
     let dir = repo();
     std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
-    std::fs::write(
-        dir.path().join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n",
-    )
-    .unwrap();
+    policy::put(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
     seed_subject_with_changes(
         dir.path(),
         "demo-subject",
@@ -1055,13 +1053,13 @@ fn a_malformed_domain_is_refused_on_shape_before_membership() {
     assert_eq!(out.status.code(), Some(2), "stdout: {}", stdout(&out));
 }
 
-// ── spec_coverage.require_review (issue #2) ──
+// ── review-missing (issue #2) ──
 
-const REQUIRE_REVIEW: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const REQUIRE_REVIEW: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 
 fn write_policy(repo: &Path, yaml: &str) {
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(repo.join(".canon/policy.yaml"), yaml).unwrap();
+    policy::put(repo, yaml);
 }
 
 /// A `building` subject owning `world.demo.01`, adopted change `c-demo`,
@@ -1797,7 +1795,7 @@ fn an_override_never_waives_the_ship_gate_and_a_blank_reason_is_refused() {
 fn an_absent_require_review_is_byte_identical() {
     let outputs = |with_review_records: bool| {
         let dir = repo();
-        write_policy(dir.path(), "spec_coverage:\n  require_evidence: true\n");
+        write_policy(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
         assert!(
             run(dir.path(), &["policy", "approve", "--approver", "alice"])
                 .status
@@ -1895,7 +1893,7 @@ fn an_unsigned_review_is_a_gap_at_the_gate_and_the_status_guard() {
         let dir = repo();
         write_policy(
             dir.path(),
-            "spec_coverage:\n  require_evidence: true\n  require_review:\n    scope: []\n",
+            "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
         );
         seed_attested_subject(dir.path());
         let out = run(

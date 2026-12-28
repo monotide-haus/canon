@@ -73,11 +73,25 @@ write:
 
 POLICY_YAML = """\
 # Scaffolded like `canon init`'s policy: evidence, a failure case per feature, reviews.
-spec_coverage:
-  require_evidence: true
-  require_cases: [failure]
-  require_review: {}
+lint:
+  rules:
+    review-missing: error
+    open-blocker: error
+    blocker-unverified: error
+    evidence-missing: { level: error, options: { scope: all } }
+    evidence-divergent: { level: error, options: { scope: all } }
+    case-missing: { level: error, options: { scope: all, cases: [failure] } }
 """
+
+# What POLICY_YAML asks, as an approval keeps it: approved before every record, so the rules judge all of them.
+POLICY_RULES = {
+    "blocker-unverified": {"level": "error", "options": {"distinct_actor": True, "scope": ["verifying", "shipped"]}},
+    "case-missing": {"level": "error", "options": {"cases": ["failure"], "scope": "all"}},
+    "evidence-divergent": {"level": "error", "options": {"scope": "all"}},
+    "evidence-missing": {"level": "error", "options": {"scope": "all"}},
+    "open-blocker": {"level": "error", "options": {"scope": ["verifying", "shipped"]}},
+    "review-missing": {"level": "error", "options": {"distinct_actor": True, "scope": ["verifying", "shipped"]}},
+}
 
 # What `canon init` ignores; the ledger kinds this corpus writes stay tracked.
 GITIGNORE = """\
@@ -329,6 +343,16 @@ def generate(out, subjects, per_subject, evidence_n, reviews_n, batches, uncover
     (out / ".canon" / "format").write_text("0.63.1\n")
     (out / ".canon" / ".gitattributes").write_text("*.jsonl -text\n")
     (out / ".canon" / "policy.yaml").write_text(POLICY_YAML)
+    approval = {
+        "format": 2,
+        "policy_digest": f"sha256:{sha256(POLICY_YAML.encode())}",
+        "approved_by": "bench",
+        "approved_at": "2026-10-01T00:00:00Z",
+        "meaning": "approval",
+        "note": "the policy of the corpus",
+        "history": [{"at": "1970-01-01T00:00:00Z", "rules": POLICY_RULES}],
+    }
+    (out / ".canon" / "policy.approval.json").write_text(json.dumps(approval, indent=2) + "\n")
     (out / "src").mkdir()
     (out / SURFACE_FILE).write_text("core v1\n")
     (out / "src" / "other.txt").write_text("other\n")

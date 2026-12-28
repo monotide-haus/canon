@@ -14,8 +14,8 @@
 //! ([`POLICY_YAML_RELATIVE_PATH`] —
 //! `docs/superpowers/specs/2026-07-10-canon-design.md`'s infra layout
 //! table). Every field — `trust_required`/`trust_sample`'s
-//! per-key entries, `staleness.max_commits_behind`,
-//! `staleness.surface_scoped`, and every `risk_routing` entry — is
+//! per-key entries, every `risk_routing` entry, and the options of
+//! `evidence-stale` under `lint` — is
 //! independently EITHER a flat value OR a single-key `{cel: "<expression>"}`
 //! mapping (design decision 10 / D7: "Whether a given ... field is a flat
 //! value or a CEL predicate over scenario facts ... D7 discipline kept:
@@ -50,28 +50,19 @@
 //! never a panic or an `Err` that would block `canon context`/`canon
 //! gate` from resolving SOME policy (possibly the all-defaults one).
 
-pub use canon_model::files::policy_yaml::TestTargetsMode;
-
-mod binding;
+mod advisory;
 mod diagnostic;
-mod reviews;
+mod names;
 mod risk_tiers;
 mod signers;
-mod spec_coverage;
-mod staleness;
 mod value;
 
-pub use binding::{BindingMode, BindingStrength, EvidenceBinding};
+pub use advisory::{advisory_in, Advisory};
 pub use diagnostic::PolicyDiagnostic;
-pub use reviews::{advisory_in, Advisory, ReviewCap, ReviewsPolicy};
+pub use names::subject_status_name;
+pub(crate) use names::{is_kebab_slug, subject_status_from_str, SUBJECT_STATUS_NAMES};
 pub use risk_tiers::RiskTierRule;
 pub use signers::{allowed_signers_path, AllowedSignersError};
-pub(crate) use spec_coverage::{is_kebab_slug, subject_status_from_str, SUBJECT_STATUS_NAMES};
-pub use spec_coverage::{
-    subject_status_name, AuditRate, ProofMode, RequireAudit, RequireCiRun, RequireProof,
-    RequireReview, SpecCoverage,
-};
-pub use staleness::{StalenessMode, StalenessPolicy};
 pub use value::{FromPolicyValue, PolicyField, PolicyResolveError};
 
 use std::collections::BTreeMap;
@@ -87,12 +78,8 @@ use canon_policy::{bindings_for, compile, BindingSet, SchemaRegistry};
 use chrono::{DateTime, Utc};
 
 use crate::lint::options::Predicates;
-use crate::lint::{LintPolicy, LintProblem};
-use binding::{resolve_evidence_binding, resolve_test_targets};
-use reviews::resolve_reviews;
+use crate::lint::{LintPolicy, OLD_KEYS};
 use risk_tiers::resolve_risk_tiers;
-use spec_coverage::resolve_spec_coverage;
-use staleness::resolve_staleness_mode;
 
 /// `policy.yaml`'s fixed on-disk location relative to a repo root
 /// (infra layout doc: `<repo>/.canon/policy.yaml # required-cell
@@ -101,8 +88,8 @@ pub const POLICY_YAML_RELATIVE_PATH: &str = canon_model::paths::POLICY_FILE;
 
 // Every top-level `policy.yaml` key some canon reader consumes is
 // [`KNOWN_TOP_LEVEL_KEYS`] (canon-model, beside the type the schema is generated from); anything else is a
-// [`PolicyDiagnostic::UnknownKey`]. The readers: `RawPolicy` (`schema`, `trust_required`, `trust_sample`, `staleness`,
-// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`, `reviews`, `advisory`, `test_targets`, `lint`), [`allowed_signers_path`] (`approval`, plus its
+// [`PolicyDiagnostic::UnknownKey`]. The readers: `RawPolicy` (`schema`, `trust_required`, `trust_sample`,
+// `risk_routing`, `risk_tiers`, `advisory`, `lint`), [`allowed_signers_path`] (`approval`, plus its
 // compatibility aliases `risk_approvals` and `allowed_signers`), `canon-cli`'s retention (`query.allow_sensitive`),
 // adapter authorization (`adapter_capabilities`), chore scopes (`code_scopes`) and approval delegation (`delegation`).
 // A new reader adds its key to the canon-model type.
@@ -112,23 +99,12 @@ pub const POLICY_YAML_RELATIVE_PATH: &str = canon_model::paths::POLICY_FILE;
 /// makes.
 pub const POLICY_BINDING_KIND: RecordKind = RecordKind::Evidence;
 
-/// `staleness.max_commits_behind`'s default when `policy.yaml`
-/// declares no value — parity.py's own audited default
-/// (the donor parity-harness audit's staleness notes §3.1:
-/// "`max_commits_behind` (default `50`, `policy.yaml:34`)").
-pub const DEFAULT_MAX_COMMITS_BEHIND: u32 = 50;
-
-/// `staleness.surface_scoped`'s default when `policy.yaml` declares no
-/// value — parity.py's own audited default (staleness.md §6 citations:
-/// `spec/policy.yaml:30-36 — surface_scoped: true`).
-pub const DEFAULT_SURFACE_SCOPED: bool = true;
-
 /// The resolved `policy.yaml`, S12 design D2's single shared object:
 /// `canon context`, `canon format`, and `canon gate` all call
 /// [`PolicyResolution::resolve`] and nothing else to obtain policy
 /// data (design decision 3/7's D7 discipline: facts on artifacts,
 /// routing in `policy.yaml`).
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct PolicyResolution {
     /// Per-severity (or whatever key vocabulary a repo's `policy.yaml`
     /// declares — canon does not hardcode a severity enum) required
@@ -140,7 +116,6 @@ pub struct PolicyResolution {
     /// Per-key spot-check sampling fraction (report-only, D21 pattern
     /// 3.4 — never a gate input; S9's dashboard consumes it).
     pub trust_sample: BTreeMap<String, PolicyField<f64>>,
-    pub staleness: StalenessPolicy,
     /// Open, repo-declared routing keys (D7's "risk→platform fan-out"
     /// generalized past the donor consumer repo's specific platform vocabulary,
     /// static-gate.md recommendation 7's explicit SKIP on porting
@@ -154,19 +129,8 @@ pub struct PolicyResolution {
     /// diagnostic; the owning gate fails closed for a present malformed
     /// section. These rules are intentionally separate from risk routing.
     pub risk_tiers: BTreeMap<String, RiskTierRule>,
-    /// s44's opt-in spec-corpus coverage requirement. `None` = the
-    /// section is absent and `crate::spec_coverage` is silent; see
-    /// [`SpecCoverage`] for why a BROKEN section resolves to
-    /// `Some(Invalid)` rather than `None`.
-    pub spec_coverage: Option<SpecCoverage>,
-    /// `experimental.evidence_binding` (OFF by default). `None` = absent.
-    pub evidence_binding: Option<EvidenceBinding>,
-    /// `reviews:` (0.61), the review round cap. `None` = absent: no round is capped.
-    pub reviews: Option<ReviewsPolicy>,
-    /// `test_targets.mode` (0.68): whether a test that evidence names by name only, and that is gone, fails the gate.
-    pub test_targets: TestTargetsMode,
-    /// `lint:` (0.72): the level and the options of every lint rule, now and as each approval left them. A policy without the
-    /// section and with the keys it replaces is read as the section that asks the same.
+    /// `lint:` (0.72): the level and the options of every lint rule, now and as each approval left them. A policy that
+    /// still has a key the section replaced ([`crate::lint::OLD_KEYS`]) says nothing here until it is moved.
     pub lint: LintPolicy,
     /// Every load/compile problem `resolve()` encountered — see
     /// [`PolicyDiagnostic`].
@@ -215,37 +179,9 @@ impl PolicyResolution {
         );
         let trust_sample =
             compile_map(raw.trust_sample, "trust_sample", bindings, &mut diagnostics);
-        let staleness = StalenessPolicy {
-            mode: resolve_staleness_mode(
-                raw.staleness.mode,
-                &raw.staleness.unknown,
-                &mut diagnostics,
-            ),
-            max_commits_behind: compile_single(
-                raw.staleness.max_commits_behind,
-                "staleness.max_commits_behind",
-                DEFAULT_MAX_COMMITS_BEHIND,
-                bindings,
-                &mut diagnostics,
-            ),
-            surface_scoped: compile_single(
-                raw.staleness.surface_scoped,
-                "staleness.surface_scoped",
-                DEFAULT_SURFACE_SCOPED,
-                bindings,
-                &mut diagnostics,
-            ),
-        };
         let risk_routing =
             compile_map(raw.risk_routing, "risk_routing", bindings, &mut diagnostics);
         let risk_tiers = resolve_risk_tiers(raw.risk_tiers, &mut diagnostics);
-        // Parsed, never CEL-compiled: `spec_coverage` carries no
-        // per-record predicate, so it needs no bindings and is
-        // unaffected by `SchemaUnavailable`.
-        let spec_coverage = resolve_spec_coverage(raw.spec_coverage, &mut diagnostics);
-        let evidence_binding = resolve_evidence_binding(raw.experimental, &mut diagnostics);
-        let reviews = resolve_reviews(raw.reviews, &mut diagnostics);
-        let test_targets = resolve_test_targets(raw.test_targets, &mut diagnostics);
         // Judged from the text, as the switch reads it ([`advisory_in`]), so that both call the same section malformed.
         let advisory = raw.advisory.is_some().then(|| {
             canon_store::eio::read_to_string(&policy_path)
@@ -269,21 +205,14 @@ impl PolicyResolution {
             lint.problems()
                 .iter()
                 .cloned()
-                .map(
-                    |LintProblem { entry, detail }| PolicyDiagnostic::InvalidLint { entry, detail },
-                ),
+                .map(PolicyDiagnostic::InvalidLint),
         );
 
         Self {
             trust_required,
             trust_sample,
-            staleness,
             risk_routing,
             risk_tiers,
-            spec_coverage,
-            evidence_binding,
-            reviews,
-            test_targets,
             lint,
             diagnostics,
         }
@@ -317,22 +246,6 @@ impl PolicyResolution {
             .get(key)
             .map(|field| field.resolve(record, now))
             .transpose()
-    }
-
-    pub fn max_commits_behind(
-        &self,
-        record: &serde_json::Value,
-        now: DateTime<Utc>,
-    ) -> Result<u32, PolicyResolveError> {
-        self.staleness.max_commits_behind.resolve(record, now)
-    }
-
-    pub fn surface_scoped(
-        &self,
-        record: &serde_json::Value,
-        now: DateTime<Utc>,
-    ) -> Result<bool, PolicyResolveError> {
-        self.staleness.surface_scoped.resolve(record, now)
     }
 
     /// Whether routing rule `key` applies to `record`. `None` when
@@ -397,7 +310,7 @@ fn load_raw_policy(
 }
 
 /// One [`PolicyDiagnostic::UnknownKey`] per top-level key outside
-/// [`KNOWN_TOP_LEVEL_KEYS`], in file order. Only called once the file
+/// [`KNOWN_TOP_LEVEL_KEYS`], in file order; the keys that moved are a problem of `lint` ([`crate::lint::LintProblem`]). Only called once the file
 /// already parsed as a `RawPolicy`, so a non-mapping document never
 /// reaches here with keys to report.
 fn diagnose_unknown_keys(document: &serde_yaml::Value, diagnostics: &mut Vec<PolicyDiagnostic>) {
@@ -410,7 +323,7 @@ fn diagnose_unknown_keys(document: &serde_yaml::Value, diagnostics: &mut Vec<Pol
             other => serde_yaml::to_string(other)
                 .map_or_default(|rendered| rendered.trim_end().to_string()),
         };
-        if !KNOWN_TOP_LEVEL_KEYS.contains(&key.as_str()) {
+        if !KNOWN_TOP_LEVEL_KEYS.contains(&key.as_str()) && !OLD_KEYS.contains(&key.as_str()) {
             diagnostics.push(PolicyDiagnostic::UnknownKey { key });
         }
     }
@@ -426,8 +339,7 @@ fn diagnose_unknown_keys(document: &serde_yaml::Value, diagnostics: &mut Vec<Pol
 /// degraded). A `Flat` value never touches `bindings` at all — it
 /// resolves regardless. `None` return means "no resolved value for
 /// this entry" — the caller decides the fallback (map entries are
-/// simply omitted; [`compile_single`] substitutes a documented
-/// default).
+/// simply omitted).
 fn compile_field<T>(
     raw: RawField<T>,
     field: String,
@@ -477,20 +389,6 @@ fn compile_map<T>(
             .map(|field| (key, field))
         })
         .collect()
-}
-
-fn compile_single<T>(
-    raw: Option<RawField<T>>,
-    field: &str,
-    default: T,
-    bindings: Option<&BindingSet>,
-    diagnostics: &mut Vec<PolicyDiagnostic>,
-) -> PolicyField<T> {
-    match raw {
-        None => PolicyField::Flat(default),
-        Some(raw_field) => compile_field(raw_field, field.to_string(), bindings, diagnostics)
-            .unwrap_or(PolicyField::Flat(default)),
-    }
 }
 
 #[cfg(test)]

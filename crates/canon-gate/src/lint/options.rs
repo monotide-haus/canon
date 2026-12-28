@@ -14,10 +14,54 @@ use serde_yaml::Value;
 use super::resolve::LintProblem;
 use super::rules::RuleId;
 use crate::policy::{
-    is_kebab_slug, subject_status_from_str, subject_status_name, AuditRate, BindingStrength,
-    PolicyField, DEFAULT_MAX_COMMITS_BEHIND, DEFAULT_SURFACE_SCOPED, POLICY_BINDING_KIND,
+    is_kebab_slug, subject_status_from_str, subject_status_name, PolicyField, POLICY_BINDING_KIND,
     SUBJECT_STATUS_NAMES,
 };
+
+/// How many commits passing evidence may be behind, where `evidence-stale` says nothing of it.
+pub const DEFAULT_MAX_COMMITS_BEHIND: u32 = 50;
+
+/// Whether passing evidence goes stale when its files change, where `evidence-stale` says nothing of it.
+pub const DEFAULT_SURFACE_SCOPED: bool = true;
+
+/// How strongly an `EvidenceRecord` is bound to something canon can check, weakest first. Canon never runs a test: it reads
+/// files the team's own runner (or agent) already produced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BindingStrength {
+    /// No attachment: a claim naming a test (`--ref`) only.
+    Attested,
+    /// At least one file bound by sha256 (any format: a report, a trace, screenshots, an agent QA log).
+    Artifact,
+    /// A parsed test report whose matched case passed.
+    Report,
+}
+
+impl BindingStrength {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Attested => "attested",
+            Self::Artifact => "artifact",
+            Self::Report => "report",
+        }
+    }
+}
+
+/// A sampling rate in `[0, 1]`, finite by construction (so `Eq` holds).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AuditRate(f64);
+
+impl Eq for AuditRate {}
+
+impl AuditRate {
+    /// `None` unless `rate` is finite and within `[0, 1]`.
+    pub fn new(rate: f64) -> Option<Self> {
+        (rate.is_finite() && (0.0..=1.0).contains(&rate)).then_some(Self(rate))
+    }
+
+    pub fn get(self) -> f64 {
+        self.0
+    }
+}
 
 /// Whose scenarios `canon gate check` asks a rule about, by the status of their subject.
 #[derive(Debug, Clone, PartialEq, Eq)]

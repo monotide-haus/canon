@@ -37,11 +37,11 @@ man-pages/
 #
 # Subject records join them on the identical argument: `canon subject
 # new`/`status` author them and no source regenerates them. Left local,
-# `spec_coverage.scope` reads every subject-tagged scenario as naming a
+# a lint rule with a scope reads every subject-tagged scenario as naming a
 # missing subject on any fresh checkout (CI included), so the gate's
 # answer depended on whose laptop ran it.
 #
-# Review records join them in 0.13 (`spec_coverage.require_review`): a
+# Review records join them in 0.13 (`review-missing`): a
 # Review is a reviewer's attestation that no source regenerates, and with
 # the policy on, a fresh checkout without them reads every scenario as
 # unreviewed — CI included.

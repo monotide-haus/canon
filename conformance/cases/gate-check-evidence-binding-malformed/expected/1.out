@@ -1,7 +1,7 @@
 canon gate check: 1 violation(s)
 
 uncovered-cell (1):
-  uncovered-cell experimental.evidence_binding — `experimental.evidence_binding` is present but invalid (`strict` is not a valid value for `mode` (expected one of: off, warn, require)); fix it or remove it — a broken section never reads as off
+  uncovered-cell lint.rules.evidence-binding — `strict` is not a level (off, hint, info, warn, error) or `{ level, options }`; fix it or remove it — with a wrong entry nobody can tell what the policy asks
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 

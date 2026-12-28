@@ -115,7 +115,7 @@ fn dangling_reference_violations(
         .into_iter()
         .map(|(key, (count, level))| {
             let detail = format!(
-                "{count} unresolved committed ledger reference(s) for `{key}`; `spec_coverage.disallow_dangling_references` forbids dangling references"
+                "{count} unresolved committed ledger reference(s) for `{key}`; `reference-dangling` forbids dangling references"
             );
             canon_gate::Violation::new(canon_gate::FailureClass::MalformedEvidence, key, detail)
                 .lint(rule, level)

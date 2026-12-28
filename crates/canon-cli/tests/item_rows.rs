@@ -3,6 +3,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/works_shop.rs"]
 mod works_shop;
 
@@ -674,11 +676,7 @@ fn works_items_12_stale_evidence_is_no_ground_and_a_test_the_gate_only_misses_co
     );
 
     // and refuses it once the policy requires the test
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "test_targets:\n  mode: require\n",
-    );
+    policy::put(repo, "lint:\n  rules:\n    test-missing: error\n");
     let one = item(&shop, "research#1");
     assert_eq!(
         (&one["state"], &one["rowEvidence"]["staleEvidence"]),
@@ -689,11 +687,7 @@ fn works_items_12_stale_evidence_is_no_ground_and_a_test_the_gate_only_misses_co
     assert_eq!(state(&shop, &scenario(1)), "built");
 
     // evidence of code that has moved on is stale too
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "staleness:\n  max_commits_behind: 0\n",
-    );
+    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 0 } }\n");
     assert_eq!(state(&shop, "research#1"), "built");
     write(repo, "src/session.rs", "fn session() { }\n");
     git(repo, &["commit", "-qam", "moved on"]);

@@ -80,7 +80,7 @@ pub struct Subject {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub change_ids: Vec<ChangeId>,
     /// The accountable waiver this record's status transition was let
-    /// through under, when `spec_coverage.require_review` refused it and
+    /// through under, when `review-missing` refused it and
     /// the operator passed `canon subjects move --override-reason`.
     /// Skipped when absent, so every subject written without one stays
     /// byte-identical on the wire. Each `canon subjects move` write
@@ -144,7 +144,7 @@ pub struct Reopen {
     pub actor: Actor,
 }
 
-/// A recorded waiver of the `spec_coverage.require_review` status guard
+/// A recorded waiver of the `review-missing` status guard
 /// (see [`Subject::status_override`]). `canon gate check` reports a gap
 /// as an advisory naming this waiver only when it matches one of
 /// `waived` exactly, and only while the subject stays at `to`. A gap that

@@ -39,9 +39,17 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
 use crate::lint::{At, Level, LintProblem, Options, RuleId, Setting, Since};
-use crate::policy::{PolicyDiagnostic, PolicyResolution, ReviewCap, ReviewsPolicy};
+use crate::policy::{PolicyDiagnostic, PolicyResolution};
 
-/// The subject of the violation a malformed `reviews:` section gives.
+/// The review round cap of a policy: at most `max_rounds` rounds in each stage of a change without an escalation, and, with
+/// `since`, only rounds recorded at or after that time judged ([`Limit`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReviewCap {
+    pub max_rounds: u32,
+    pub since: Option<DateTime<Utc>>,
+}
+
+/// The subject of the violation a cap that cannot be read gives.
 pub const SECTION_SUBJECT: &str = "reviews";
 
 /// Why the review round cap cannot be read from a policy.
@@ -49,7 +57,7 @@ pub const SECTION_SUBJECT: &str = "reviews";
 pub enum CapUnreadable {
     /// `policy.yaml` does not parse (or cannot be read): whether it sets a cap cannot be told.
     Policy(String),
-    /// What sets the cap is wrong: the `reviews:` section ([`ReviewsPolicy::Invalid`]) or an entry of `lint:`.
+    /// What sets the cap is wrong: an entry of `lint`, or an old key that is left beside it.
     Section(String),
 }
 
@@ -69,9 +77,6 @@ pub fn cap(policy: &PolicyResolution) -> Result<Option<ReviewCap>, CapUnreadable
         })
     {
         return Err(CapUnreadable::Policy(detail));
-    }
-    if let Some(ReviewsPolicy::Invalid { detail }) = &policy.reviews {
-        return Err(CapUnreadable::Section(detail.clone()));
     }
     if let Some(problem) = wrong_entry(policy) {
         return Err(CapUnreadable::Section(problem.to_string()));
@@ -100,11 +105,12 @@ fn rounds_of(setting: &Setting) -> Option<u32> {
     }
 }
 
-/// The entry of `lint:` that leaves it unknown whether there is a cap: the rule's own, or one that holds the rules.
+/// The problem that leaves it unknown whether there is a cap: the rule's own entry, one that holds the rules, or an old key.
 fn wrong_entry(policy: &PolicyResolution) -> Option<&LintProblem> {
     const RULE: &str = "lint.rules.review-rounds";
     policy.lint.problems().iter().find(|problem| {
-        ["lint", "lint.rules", RULE].contains(&problem.entry.as_str())
+        problem.is_old_key()
+            || ["lint", "lint.rules", RULE].contains(&problem.entry.as_str())
             || problem
                 .entry
                 .strip_prefix(RULE)
@@ -517,12 +523,10 @@ mod tests {
     fn a_stage_less_finding_naming_a_plan_review_only_the_archive_holds_is_judged_in_the_plan_stage(
     ) {
         let dir = tempfile::TempDir::new().unwrap();
-        std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
-        std::fs::write(
-            dir.path().join(".canon/policy.yaml"),
-            "reviews:\n  max_rounds: 3\n",
-        )
-        .unwrap();
+        crate::selftest::write_policy_always_in_force(
+            dir.path(),
+            "lint: { rules: { review-rounds: { level: error, options: { max_rounds: 3 } } } }\n",
+        );
         let gate_ctx = GateCtx::from_fixture(dir.path());
         let tier = GitTier::new(&gate_ctx.ledger_root);
         let at = chrono::Utc::now();
@@ -627,7 +631,12 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_archive_of_reviews_that_cannot_be_read_never_passes_the_check() {
-        let (dir, gate_ctx) = fixture("reviews:\n  max_rounds: 3\n");
+        let dir = tempfile::TempDir::new().unwrap();
+        crate::selftest::write_policy_always_in_force(
+            dir.path(),
+            "lint: { rules: { review-rounds: { level: error, options: { max_rounds: 3 } } } }\n",
+        );
+        let gate_ctx = GateCtx::from_fixture(dir.path());
         let tier = GitTier::new(&gate_ctx.ledger_root);
         tier.write(&plan_review_at(4, 0)).unwrap();
         tier.write(&plan_review_at(1, 1)).unwrap();
@@ -671,7 +680,7 @@ mod tests {
     /// (the judgement [`cap`] the write commands share), even with an over-cap round in the ledger.
     #[test]
     fn a_policy_that_does_not_parse_is_one_violation_and_never_no_cap() {
-        let (_dir, gate_ctx) = fixture("reviews: [unclosed\n");
+        let (_dir, gate_ctx) = fixture("lint: [unclosed\n");
         GitTier::new(&gate_ctx.ledger_root)
             .write(&finding(4, 1))
             .unwrap();

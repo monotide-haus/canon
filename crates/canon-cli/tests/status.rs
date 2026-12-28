@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 use std::path::Path;
@@ -28,7 +30,7 @@ const CANON_YAML: &str = "storage:\n  mode: local\n  attachments: git\n";
 
 /// Evidence, failure cases and an independent review, all required.
 const FULL_POLICY: &str =
-    "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n  require_review: {}\n";
+    "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n";
 
 /// Makes `repo` a git work tree with one commit, which every revision-bound
 /// write needs.
@@ -67,7 +69,7 @@ fn repo() -> TempDir {
 
 fn write_policy(repo: &Path, yaml: &str) {
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(repo.join(".canon/policy.yaml"), yaml).unwrap();
+    policy::put(repo, yaml);
 }
 
 fn run(repo: &Path, args: &[&str]) -> Output {
@@ -602,12 +604,25 @@ fn status_counts_each_subject_through_the_gates_joins() {
     seed_blocker(dir.path(), "c-demo");
 
     let report = status_json(dir.path());
-    assert_eq!(report["statusVersion"], 5);
+    assert_eq!(report["statusVersion"], 6);
     assert_eq!(report["canonVersion"], env!("CARGO_PKG_VERSION"));
     assert_eq!(report["policy"]["present"], true);
+    let rules: Vec<&str> = report["policy"]["lint"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|line| line["rule"].as_str().unwrap())
+        .collect();
     assert_eq!(
-        report["policy"]["spec_coverage"]["require_cases"],
-        serde_json::json!(["failure"])
+        rules,
+        [
+            "review-missing",
+            "open-blocker",
+            "blocker-unverified",
+            "evidence-missing",
+            "evidence-divergent",
+            "case-missing"
+        ]
     );
     let s = subject(&report, "demo-subject");
     assert_eq!(s["status"], "building");
@@ -625,15 +640,18 @@ fn status_counts_each_subject_through_the_gates_joins() {
     );
 
     let text = stdout(&run(dir.path(), &["status"]));
-    // The header: the version, then the effective coverage, case and review
-    // settings.
+    // The header: the version, then the rules the policy writes and its level.
     let header = format!(
-        "canon {}\npolicy: .canon/policy.yaml\n  spec_coverage: require_evidence=true scope=<every scenario>\n  require_cases: failure\n  require_review: scope=verifying, shipped distinct_actor=true block_on_findings=true\n  level: strict\n",
+        "canon {}\npolicy: .canon/policy.yaml\n  review-missing: error (distinct_actor: true, scope: [\"verifying\",\"shipped\"]), default off, from the beginning\n",
         env!("CARGO_PKG_VERSION")
     );
     assert!(
         text.starts_with(&header),
         "expected the header\n{header}\ngot\n{text}"
+    );
+    assert!(
+        text.contains("  case-missing: error (cases: [\"failure\"], scope: all), from the beginning\n  level: strict\n"),
+        "{text}"
     );
 }
 
@@ -707,21 +725,20 @@ fn status_counts_stale_and_unsigned_reviews() {
     );
     assert_eq!(
         report["warnings"].as_array().unwrap().len(),
-        1,
+        0,
         "pinned reviews draw no legacy warning: {report}"
     );
 }
 
 /// A policy whose settings differ from the defaults prints them as
-/// resolved: a `spec_coverage.scope`, `exclude_lanes`, no required case,
-/// and no review rule.
+/// resolved, and no rule it does not write.
 #[test]
 fn status_header_prints_the_effective_settings() {
     let dir = repo();
-    write_policy(dir.path(), "spec_coverage:\n  require_evidence: false\n  scope: [building]\n  exclude_lanes: [process]\n");
+    write_policy(dir.path(), "lint:\n  exclude_lanes: [process]\n  rules:\n    evidence-steps: { level: error, options: { scope: [building] } }\n");
     let text = stdout(&run(dir.path(), &["status"]));
     let header = format!(
-        "canon {}\npolicy: .canon/policy.yaml\n  spec_coverage: require_evidence=false scope=building exclude_lanes=process\n  require_cases: <none>\n  require_review: <absent>\n  level: custom\n",
+        "canon {}\npolicy: .canon/policy.yaml\n  evidence-steps: error (scope: [\"building\"]), from the beginning\n  level: custom\n",
         env!("CARGO_PKG_VERSION")
     );
     assert!(
@@ -792,7 +809,7 @@ fn status_next_names_the_command_for_each_gap() {
     }
 }
 
-/// Finding 2: an unusable `spec_coverage` makes the gate refuse, so status
+/// Finding 2: a wrong lint rule makes the gate refuse, so status
 /// lists the policy repair first and suggests no status move, even for a
 /// subject whose scenarios are all evidenced.
 #[test]
@@ -800,7 +817,7 @@ fn status_treats_an_invalid_coverage_policy_as_a_blocking_gap() {
     let dir = repo();
     write_policy(
         dir.path(),
-        "spec_coverage:\n  require_cases: [Not-A-Slug]\n",
+        "lint: { rules: { case-missing: { level: error, options: { cases: [Not-A-Slug] } } } }\n",
     );
     seed_subject(dir.path(), "demo-subject", SubjectStatus::Verifying, &[]);
     seed_scenario(
@@ -813,10 +830,6 @@ fn status_treats_an_invalid_coverage_policy_as_a_blocking_gap() {
 
     let report = status_json(dir.path());
     assert_eq!(commands(&report), ["canon gate check"], "{report}");
-    assert!(
-        report["policy"]["spec_coverage"]["invalid"].is_string(),
-        "{report}"
-    );
     assert!(
         !report["warnings"].as_array().unwrap().is_empty(),
         "{report}"
@@ -1025,7 +1038,9 @@ fn review_round_cap_08_status_withholds_the_ship_step_while_a_round_is_past_the_
     assert!(added.status.success(), "{}", stderr(&added));
     write_policy(
         dir.path(),
-        &format!("{FULL_POLICY}reviews:\n  max_rounds: 3\n"),
+        &format!(
+            "{FULL_POLICY}    review-rounds: {{ level: error, options: {{ max_rounds: 3 }} }}\n"
+        ),
     );
 
     let report = status_json(dir.path());
@@ -1055,7 +1070,7 @@ fn review_round_cap_08_a_tampered_or_misnamed_committed_finding_refuses_the_ship
         ship_ready(dir.path());
         write_policy(
             dir.path(),
-            "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n  require_review:\n    block_on_findings: false\nreviews:\n  max_rounds: 3\n",
+            "lint:\n  rules:\n    review-rounds: { level: error, options: { max_rounds: 3 } }\n    review-missing: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n",
         );
         write_brief(dir.path(), "c-demo-subject", &format!("{APPROVED}\n"));
         let added = run(
@@ -1198,7 +1213,7 @@ fn context_status_70_a_shipped_subject_whose_gate_is_red_is_flagged_and_its_step
 fn context_status_70_the_red_flag_follows_the_ship_guard_audits_in_blockers_only_when_they_block() {
     let dir = repo();
     ship_ready(dir.path());
-    write_policy(dir.path(), "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n  require_review:\n    block_on_findings: false\n");
+    write_policy(dir.path(), "lint:\n  rules:\n    review-missing: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
     write_brief(dir.path(), "c-demo-subject", &format!("{APPROVED}\n"));
     let out = run(
         dir.path(),
@@ -1690,7 +1705,7 @@ fn status_warns_when_no_policy_enforces_coverage() {
 
     let report = status_json(dir.path());
     assert_eq!(report["policy"]["present"], false);
-    assert!(report["policy"]["spec_coverage"].is_null());
+    assert!(report["policy"]["lint"].is_null());
     let warnings = report["warnings"].as_array().unwrap();
     assert!(!warnings.is_empty(), "{report}");
 
@@ -2052,12 +2067,12 @@ fn context_status_69_the_evidence_step_names_gate_promote_only_when_writes_stay_
 }
 
 /// context.status.80: the policy level is the level line's level when it
-/// names a known one, else the level `spec_coverage` matches exactly,
+/// names a known one, else the level its lint rules match exactly,
 /// else `custom`; `null` without a policy.
 #[test]
 fn context_status_80_status_names_the_policy_level_from_its_line_else_its_sections_else_custom() {
-    let light = "spec_coverage:\n  require_evidence: true\n";
-    let standard = "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n";
+    let light = "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
+    let standard = "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n";
     for (policy, level) in [
         (
             format!("# canon policy level: light\n{FULL_POLICY}"),
@@ -2074,18 +2089,18 @@ fn context_status_80_status_names_the_policy_level_from_its_line_else_its_sectio
         (FULL_POLICY.to_string(), "strict"),
         (standard.to_string(), "standard"),
         (light.to_string(), "light"),
-        (format!("{light}  scope: [building]\n"), "custom"),
+        (light.replace("scope: all", "scope: [building]"), "custom"),
         (
-            format!("{FULL_POLICY}  require_audit: {{rate: 0.5}}\n"),
+            format!("{FULL_POLICY}    audit-missing: {{ level: error, options: {{ rate: 0.5 }} }}\n"),
             "custom",
         ),
-        (format!("{FULL_POLICY}  require_ci_run: {{}}\n"), "custom"),
+        (format!("{FULL_POLICY}    ci-run: error\n"), "custom"),
         (
-            format!("{standard}  require_review: {{distinct_actor: false}}\n"),
+            format!("{standard}    review-missing: {{ level: error, options: {{ distinct_actor: false }} }}\n"),
             "custom",
         ),
         (
-            "spec_coverage:\n  require_evidence: false\n".to_string(),
+            "lint: {}\n".to_string(),
             "custom",
         ),
         (format!("{light}# canon policy level: strict\n"), "light"),

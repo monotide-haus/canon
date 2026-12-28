@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -582,9 +584,9 @@ fn dangling_violations(r: &Path) -> usize {
         .unwrap_or_else(|| panic!("no violations array: {}", text(&out)))
         .iter()
         .filter(|v| {
-            v["message"].as_str().is_some_and(|m| {
-                m.contains("disallow_dangling_references") && m.contains("`finding.")
-            })
+            v["message"]
+                .as_str()
+                .is_some_and(|m| m.contains("`reference-dangling`") && m.contains("`finding."))
         })
         .count()
 }
@@ -594,11 +596,7 @@ fn dangling_violations(r: &Path) -> usize {
 fn finding_settle_06_the_gate_no_longer_counts_settled_references() {
     let (dir, _) = lost();
     let r = dir.path();
-    std::fs::write(
-        r.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: false\n  scope: [building, verifying]\n  disallow_dangling_references: true\n",
-    )
-    .unwrap();
+    policy::put(r, "lint:\n  rules:\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    reference-dangling: error\n");
     assert_eq!(dangling_violations(r), 2);
     settle(r);
     assert_eq!(dangling_violations(r), 0);
@@ -630,11 +628,7 @@ fn finding_settle_07_an_open_blocker_still_blocks_after_it_is_settled() {
     GitTier::new(r.join(".canon/ledger"))
         .write(&subject)
         .expect("write the subject");
-    std::fs::write(
-        r.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_review: {}\n",
-    )
-    .unwrap();
+    policy::put(r, "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n");
     commit(r);
     let blockers = |r: &Path| {
         json(&run(r, &["gate", "check"]))["data"]["violations"]

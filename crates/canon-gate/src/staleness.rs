@@ -82,7 +82,7 @@
 //! host said it does not have: canon-server writes a record only once its commit is fetched and pinned, and an import
 //! that gets no answer fails. Evidence git gives no answer for is `stale-evidence` with the reason [`GIT_UNAVAILABLE`],
 //! which `canon gate check` reports as unverifiable, so that a failure never reads as green. That is not a missing process
-//! step, so advisory mode does not let it pass, and it is no stale cell that `staleness.mode: warn` would only list. Evidence recorded on the code tree of the commit stays current whatever
+//! step, so advisory mode does not let it pass, and it is no stale cell that `evidence-stale: warn` would only list. Evidence recorded on the code tree of the commit stays current whatever
 //! became of its base, and a base that was squashed away but is there is judged as above.
 //!
 //! # A scenario no feature file declares (0.39)
@@ -112,8 +112,8 @@ use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
 use crate::derived::Stamp;
 use crate::failure_class::{FailureClass, Violation};
+use crate::lint::options::{DEFAULT_MAX_COMMITS_BEHIND, DEFAULT_SURFACE_SCOPED};
 use crate::lint::{At, Level, Options, RuleId, Settings};
-use crate::policy::{PolicyDiagnostic, DEFAULT_MAX_COMMITS_BEHIND, DEFAULT_SURFACE_SCOPED};
 use crate::spec_coverage::latest_scenario;
 
 /// One (subject, role) cell's LATEST record's native staleness
@@ -373,7 +373,7 @@ pub struct Unresolvable {
 }
 
 impl Unresolvable {
-    /// Nothing unread: what `staleness.mode: off` reports, having read nothing.
+    /// Nothing unread: what `evidence-stale: off` reports, having read nothing.
     pub const fn none() -> Self {
         Self {
             base_missing: 0,
@@ -956,23 +956,7 @@ impl GateCheck for StalenessCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        let mut violations: Vec<Violation> = ctx
-            .policy
-            .diagnostics
-            .iter()
-            .filter_map(|diagnostic| match diagnostic {
-                PolicyDiagnostic::InvalidSection {
-                    section: "staleness",
-                    detail,
-                } => Some(Violation::new(
-                    FailureClass::UncoveredCell,
-                    "staleness",
-                    format!("`staleness` is present but invalid ({detail}); fix it or remove it — a broken section never reads as off"),
-                )),
-                _ => None,
-            })
-            .collect();
-        violations.extend_from_slice(ctx.staleness_violations());
+        let mut violations = ctx.staleness_violations().to_vec();
         violations.extend_from_slice(ctx.staleness_advisories());
         // Whatever `evidence-stale` says, evidence of other steps than the scenario has now is stale (0.68).
         let statuses = crate::asked::statuses(ctx);
@@ -1317,7 +1301,7 @@ fn evaluate(
             violations.push(match level {
                 Some(level) => violation.lint(RuleId::EVIDENCE_STALE, level),
                 // passed over, or not asked: only the risk check reads it
-                None => violation.process(),
+                None => violation,
             });
         }
     }
@@ -1355,7 +1339,7 @@ mod tests {
 
     use super::*;
     use crate::context::GateCtx;
-    use crate::policy::{PolicyField, PolicyResolution, StalenessPolicy};
+    use crate::policy::PolicyResolution;
     use canon_policy::SchemaRegistry;
 
     thread_local! {
@@ -1466,23 +1450,10 @@ mod tests {
 
     fn policy_with(max_commits_behind: u32, surface_scoped: bool) -> PolicyResolution {
         PolicyResolution {
-            trust_required: std::collections::BTreeMap::default(),
-            trust_sample: std::collections::BTreeMap::default(),
-            staleness: StalenessPolicy {
-                mode: crate::policy::StalenessMode::Require,
-                max_commits_behind: PolicyField::Flat(max_commits_behind),
-                surface_scoped: PolicyField::Flat(surface_scoped),
-            },
-            risk_routing: std::collections::BTreeMap::default(),
-            risk_tiers: std::collections::BTreeMap::default(),
-            spec_coverage: None,
-            evidence_binding: None,
-            reviews: None,
-            test_targets: crate::policy::TestTargetsMode::default(),
             lint: crate::lint::LintPolicy::always(&format!(
                 "{{ rules: {{ evidence-stale: {{ level: error, options: {{ max_commits_behind: {max_commits_behind}, surface_scoped: {surface_scoped} }} }} }} }}"
             )),
-            diagnostics: Vec::new(),
+            ..PolicyResolution::default()
         }
     }
 
@@ -1937,7 +1908,7 @@ mod tests {
     /// `evidence_sha` = the repo's initial commit, declaring the
     /// surface file as its own) followed by a SECOND commit that
     /// changes that exact surface file — plus a `.canon/policy.yaml`
-    /// whose `staleness.surface_scoped` is a CEL predicate over
+    /// whose `surface_scoped` is a CEL predicate over
     /// `age_days(record.at)`. `surface_scoped` resolving `false`
     /// (age below threshold) means the surface-changed reason never
     /// even gets checked; resolving `true` (age above threshold)
@@ -1967,12 +1938,10 @@ mod tests {
             "surface changed",
         );
 
-        std::fs::create_dir_all(repo.join(".canon")).unwrap();
-        std::fs::write(
-            repo.join(".canon").join("policy.yaml"),
-            "staleness:\n  surface_scoped:\n    cel: \"age_days(record.at) > 5\"\n",
-        )
-        .unwrap();
+        crate::selftest::write_policy_always_in_force(
+            &repo,
+            "lint: { rules: { evidence-stale: { level: error, options: { surface_scoped: { cel: \"age_days(record.at) > 5\" } } } } }\n",
+        );
 
         (dir, repo)
     }

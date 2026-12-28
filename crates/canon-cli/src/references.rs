@@ -28,7 +28,7 @@
 //!
 //! The reviews a 0.23 `canon migrate` re-pinned, and the pins of a review
 //! written before 0.23, are not references and are never looked at. `canon
-//! gate check` reads it only under `spec_coverage.disallow_dangling_references`.
+//! gate check` reads it only under `reference-dangling`.
 //!
 //! # Settled
 //! A committed `finding_settlement` (0.62, `canon findings settle`) covers the references it names of one finding (its

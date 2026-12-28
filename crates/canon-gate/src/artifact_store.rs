@@ -72,10 +72,10 @@
 //! review's scenario, and the detail names the reviewer, the review's
 //! actor and its time.
 //!
-//! The check is NOT narrowed to `spec_coverage.scope`. A binding is a
+//! The check is NOT narrowed to the scope of a rule. A binding is a
 //! claim the record makes about bytes, whatever its subject's lifecycle
-//! status; scope belongs to the coverage policy, and a repo with no
-//! `spec_coverage` section would otherwise never have its bindings
+//! status; scope belongs to the rules about scenarios, and a repo that
+//! sets none would otherwise never have its bindings
 //! checked at all — exactly the repo F9 came from. Records with no
 //! attachment cost nothing here.
 //!
@@ -969,7 +969,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::policy::{PolicyField, PolicyResolution, StalenessPolicy};
+    use crate::policy::PolicyResolution;
 
     /// One store transaction under the repo's lock.
     fn store(
@@ -1017,21 +1017,7 @@ mod tests {
                 ledger_root: repo.join(".canon/ledger"),
             },
             policy: PolicyResolution {
-                trust_required: BTreeMap::new(),
-                trust_sample: BTreeMap::new(),
-                staleness: StalenessPolicy {
-                    mode: crate::policy::StalenessMode::Require,
-                    max_commits_behind: PolicyField::Flat(50),
-                    surface_scoped: PolicyField::Flat(true),
-                },
-                risk_routing: BTreeMap::new(),
-                risk_tiers: BTreeMap::new(),
-                spec_coverage: None,
-                evidence_binding: None,
-                reviews: None,
-                test_targets: crate::policy::TestTargetsMode::default(),
-                lint: crate::lint::LintPolicy::default(),
-                diagnostics: Vec::new(),
+                ..PolicyResolution::default()
             },
             evidence,
             audits: Vec::new(),

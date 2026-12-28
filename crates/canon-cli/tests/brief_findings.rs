@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Output};
@@ -18,7 +20,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
-const POLICY: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const POLICY: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 const SCENARIOS: [&str; 2] = ["shop.cart.01", "shop.cart.02"];
 /// The blocker most tests close: change `b`, round 1, seq 1, as the gate names it.
 const FINDING: &str = "b#1.1";
@@ -275,7 +277,7 @@ fn shipped_with_draft() -> Fixture {
 }
 
 fn set_policy(repo: &Path, policy: &str) {
-    std::fs::write(repo.join(".canon/policy.yaml"), policy).unwrap();
+    policy::put(repo, policy);
 }
 
 /// `canon reviews brief b` of the brief as it is now, by `actor` in session `s-<actor>`; the review's id.
@@ -687,7 +689,10 @@ fn gate_brief_findings_02_an_unattributed_brief_is_attributed_first() {
 fn gate_brief_findings_03_past_the_round_cap_the_message_names_the_escalation() {
     let (fixture, _) = fixed_brief_blocker();
     let repo = fixture.repo();
-    set_policy(repo, &format!("{POLICY}reviews:\n  max_rounds: 1\n"));
+    set_policy(
+        repo,
+        &format!("{POLICY}    review-rounds: {{ level: error, options: {{ max_rounds: 1 }} }}\n"),
+    );
 
     let message = waits_for_review(repo, 2);
     assert!(message.contains("--round 2 --escalation "), "{message}");
@@ -1115,7 +1120,11 @@ fn gate_review_holds_12_the_gate_asks_again_without_the_setting_and_for_a_new_ri
 
     edit_untouching(repo, "Social sign-in, passkeys and one-time codes.");
     assert_settled(repo, "the edit without the risk");
-    set_policy(repo, &format!("{later}# edited\n"));
+    std::fs::write(
+        repo.join(".canon/policy.yaml"),
+        format!("{later}# edited\n"),
+    )
+    .unwrap();
     waits_for_review(repo, 3);
 }
 

@@ -17,16 +17,13 @@ pub fn set_mode(repo: &Path, until: i64, approved: i64) {
         .collect();
     let until = (Utc::now() + Duration::days(until)).date_naive();
     let policy = format!("{base}advisory: {{ until: {until}, reason: record only }}\n");
-    std::fs::write(&path, &policy).unwrap();
-    let approval = serde_json::json!({
-        "policy_digest": canon_cli::policy_approval::policy_digest(policy.as_bytes()),
-        "approved_by": "Ana",
-        "approved_at": (Utc::now() + Duration::days(approved)).to_rfc3339(),
-        "note": "ok"
-    });
-    std::fs::write(
-        repo.join(".canon/policy.approval.json"),
-        format!("{approval}\n"),
-    )
-    .unwrap();
+    // Its lint rules held before every record.
+    canon_gate::selftest::write_policy_always_in_force(repo, &policy);
+    let file = repo.join(".canon/policy.approval.json");
+    let mut approval: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    approval["approved_by"] = "Ana".into();
+    approval["approved_at"] = (Utc::now() + Duration::days(approved)).to_rfc3339().into();
+    approval["note"] = "ok".into();
+    std::fs::write(file, format!("{approval}\n")).unwrap();
 }

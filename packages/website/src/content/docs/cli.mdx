@@ -194,7 +194,7 @@ Record one code-review finding as a durable record.
 | `canon findings settle` | none | none | destructive (preview, then `--commit --plan-digest`): Settle committed findings whose change or review is gone | `canon findings settle --json` |
 {/* canon:generated cli-findings end */}
 
-`canon findings settle` records that the change or review a finding names is gone. The bare call lists each such finding with its missing sources and a digest; `--commit --plan-digest <digest> --reason "<why>" --approver <name>` records one settlement per finding. No finding and no disposition changes, so an open blocker still blocks. `canon status` counts settled references apart from dangling ones, `canon findings list` and `canon query` show the reason and the approver, and `spec_coverage.disallow_dangling_references` no longer counts them. A settlement covers only the references it names and has no effect once the source returns. A person decides, unless a `delegation:` entry with `acts: [finding-settle]` and `requires: approver-reading` gives the act to a role (`--delegated`).
+`canon findings settle` records that the change or review a finding names is gone. The bare call lists each such finding with its missing sources and a digest; `--commit --plan-digest <digest> --reason "<why>" --approver <name>` records one settlement per finding. No finding and no disposition changes, so an open blocker still blocks. `canon status` counts settled references apart from dangling ones, `canon findings list` and `canon query` show the reason and the approver, and `reference-dangling` no longer counts them. A settlement covers only the references it names and has no effect once the source returns. A person decides, unless a `delegation:` entry with `acts: [finding-settle]` and `requires: approver-reading` gives the act to a role (`--delegated`).
 
 ### `canon gate`
 
@@ -259,7 +259,7 @@ Record who approved the gate's policy (.canon/policy.yaml) and which bytes.
 | Command | Operands | Required options | Effect | Example |
 |---|---|---|---|---|
 | `canon policy approve` | none | `--approver <NAME>` | write: Approve the current .canon/policy.yaml (written directly; nothing to promote) | `canon policy approve --approver alice --note "reviewed the starter policy" --json` |
-| `canon policy get` | none | none | read: Show the policy's digest and its approval (who, when, which bytes) | `canon policy get --json` |
+| `canon policy get` | none | none | read: Show the policy's digest, its approval (who, when, which bytes) and every lint rule | `canon policy get --json` |
 {/* canon:generated cli-policy end */}
 
 ### `canon prompts`
@@ -342,7 +342,7 @@ Create and manage subjects (durable product units).
 | `canon subjects adopt` | `<id>` | `--change <CHANGE_ID>` | write: Link an imported plan change to a subject (adopting it under another subject adds that subject; a change may belong to several) | `canon subjects adopt demo --change add-login --json` |
 | `canon subjects create` | none | `--id <ID>`, `--domain <NAME>`, `--title <TEXT>` | write: Author a new subject at status `proposed` | `canon subjects create --id payments --domain dev --title Payments --json` |
 | `canon subjects get` | `<id>` | none | read: Show a subject (read-only) | `canon subjects get demo --json` |
-| `canon subjects move` | `<id>` | `--to <STATE>` | write: Move a subject to another lifecycle state (shipping is evidence-gated; with spec_coverage.require_review, entering its scope is review-gated; shipped → verifying reopens with --reason) | `canon subjects move demo --to specced --json` |
+| `canon subjects move` | `<id>` | `--to <STATE>` | write: Move a subject to another lifecycle state (shipping is evidence-gated; with the lint rule review-missing, entering its scope is review-gated; shipped → verifying reopens with --reason) | `canon subjects move demo --to specced --json` |
 | `canon subjects unadopt` | `<id>` | `--change <CHANGE_ID>` | write: Take a change back out of a subject (the mirror of adopt; refused for a change whose brief is approved) | `canon subjects unadopt demo --change add-login --json` |
 {/* canon:generated cli-subjects end */}
 

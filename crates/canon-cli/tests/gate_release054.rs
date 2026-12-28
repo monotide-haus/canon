@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -71,11 +73,7 @@ fn repo() -> tempfile::TempDir {
     )
     .unwrap();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", "init"]);
     for (id, case) in [("demo.one.01", "happy"), ("demo.one.02", "failure")] {

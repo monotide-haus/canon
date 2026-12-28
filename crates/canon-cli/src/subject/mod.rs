@@ -26,15 +26,15 @@
 //! # `verifying → shipped` is evidence-gated, fail-closed
 //! That ONE transition additionally requires the subject to own at least
 //! one scenario, and every scenario it owns to carry a latest
-//! NON-`Divergent` verdict in the ledger; with `spec_coverage.
-//! require_cases`, each owned feature surface must also specify a
+//! NON-`Divergent` verdict in the ledger; with
+//! `case-missing`, each owned feature surface must also specify a
 //! scenario of every required case; and no owned scenario may have a
 //! `refuted` latest audit (`false-success`) or, under
-//! `spec_coverage.require_audit`, an audit still owed. A subject owns the scenarios
+//! `audit-missing`, an audit still owed. A subject owns the scenarios
 //! whose `@subject:<id>` Gherkin tag `canon inventory sync` indexed onto
 //! `Scenario.subject_id` — read through
 //! [`canon_gate::spec_coverage::subject_scenarios`], the same join the
-//! gate's `spec_coverage.scope` and `canon report`'s Subjects panel use.
+//! gate's rules and `canon report`'s Subjects panel use.
 //! Verdicts resolve by REUSING [`canon_gate::latest_verdicts`] over a
 //! [`canon_gate::GateContext`] loaded exactly as `canon gate check`
 //! loads it (never a second verdict fold). A violation prints by failure

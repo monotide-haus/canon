@@ -259,7 +259,7 @@ pub fn run_task(repo: &Path, task_id_str: &str, json: bool) -> u8 {
     let mut refusal = None;
     let decision = match decision {
         TaskFlipDecision::Blocked { violations }
-            if violations.iter().all(canon_gate::Violation::is_process)
+            if violations.iter().all(canon_gate::Violation::is_lint)
                 && notes
                     .iter()
                     .all(|note| canon_gate::scan_fake_markers(note).is_empty()) =>

@@ -9,6 +9,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -239,11 +241,10 @@ fn gate_check_fails_on_an_unknown_top_level_policy_key() {
     let dir = tempfile::tempdir().unwrap();
     write_canon_yaml(dir.path());
     std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
-    std::fs::write(
-        dir.path().join(".canon/policy.yaml"),
+    policy::put(
+        dir.path(),
         "trust_required:\n  test-run: agent\nspec_coverag:\n  require_evidence: true\n",
-    )
-    .unwrap();
+    );
 
     let output = run_canon(&["gate", "check", "--repo", "."], dir.path());
     assert_eq!(
@@ -1996,10 +1997,10 @@ fn gate_selftest_exits_zero_against_the_shipped_fixture_corpus() {
     assert_eq!(one["data"]["suites"].as_array().unwrap().len(), 1, "{one}");
 }
 
-// ── s44 spec-derived worklist: `spec_coverage` ──
+// ── s44 spec-derived worklist ──
 
 /// A repo with a two-scenario spec corpus indexed into the ledger, and
-/// no `spec_coverage` section. `canon inventory sync` is invoked
+/// no policy. `canon inventory sync` is invoked
 /// through the real binary so the Scenario rows are exactly what a
 /// consumer's would be, provenance comments and all.
 fn repo_with_spec_corpus() -> tempfile::TempDir {
@@ -2029,20 +2030,20 @@ fn repo_with_spec_corpus() -> tempfile::TempDir {
     dir
 }
 
-fn enable_spec_coverage(repo: &Path, body: &str) {
+fn put_policy(repo: &Path, body: &str) {
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(repo.join(".canon/policy.yaml"), body).unwrap();
+    policy::put(repo, body);
 }
 
 /// The regression that guards every existing consumer's upgrade: at ONE
-/// commit, `canon gate check` over a corpus with no `spec_coverage`
+/// commit, `canon gate check` over a corpus with no `lint`
 /// section must produce byte-identical output to the same corpus after
 /// the section is added and removed again. The three unconditional
 /// corpus reads `GateContext::load` gained must be invisible without
 /// the policy section — including the malformed-row path, which would
 /// otherwise reach `LedgerCheck` as `malformed-evidence`.
 #[test]
-fn gate_check_output_is_byte_identical_without_a_spec_coverage_section() {
+fn gate_check_output_is_byte_identical_without_a_lint_section() {
     let dir = repo_with_spec_corpus();
     // A malformed row in each new corpus kind. If any of them reached
     // `ctx.violations` instead of `ctx.corpus_violations`, this repo
@@ -2064,7 +2065,7 @@ fn gate_check_output_is_byte_identical_without_a_spec_coverage_section() {
         stdout(&before)
     );
 
-    enable_spec_coverage(dir.path(), "spec_coverage:\n  require_evidence: true\n");
+    put_policy(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     let enabled = run_canon(&["gate", "check", "--repo", "."], dir.path());
     assert!(
         !enabled.status.success(),
@@ -2084,9 +2085,9 @@ fn gate_check_output_is_byte_identical_without_a_spec_coverage_section() {
 /// The whole point: a `.feature` scenario nobody attested to is work,
 /// and before this change no check could see it.
 #[test]
-fn spec_coverage_reports_every_unevidenced_scenario_in_the_corpus() {
+fn the_gate_reports_every_unevidenced_scenario_in_the_corpus() {
     let dir = repo_with_spec_corpus();
-    enable_spec_coverage(dir.path(), "spec_coverage:\n  require_evidence: true\n");
+    put_policy(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
 
     let out = run_canon(&["gate", "check", "--repo", "."], dir.path());
     assert_eq!(
@@ -2114,7 +2115,7 @@ fn coverage_off_advised(dir: &Path) -> bool {
         })
 }
 
-/// 0.14 D3: with scenarios in the corpus and no `spec_coverage` section,
+/// 0.14 D3: with scenarios in the corpus and no rule that asks for evidence,
 /// the gate says it is not enforcing — one advisory — and still exits 0.
 #[test]
 fn gate_check_advises_when_spec_coverage_is_off_without_changing_the_exit_code() {
@@ -2130,12 +2131,14 @@ fn gate_check_advises_when_spec_coverage_is_off_without_changing_the_exit_code()
     assert!(coverage_off_advised(dir.path()));
 }
 
-/// The advisory is silent once the section exists (even with
-/// `require_evidence: false`) and on an empty corpus.
+/// The advisory is silent once the policy writes a rule about evidence
+/// (even at `off`) and on an empty corpus.
 #[test]
 fn gate_check_is_silent_about_coverage_with_the_section_or_without_scenarios() {
     let dir = repo_with_spec_corpus();
-    enable_spec_coverage(dir.path(), "spec_coverage:\n  require_evidence: false\n");
+    put_policy(dir.path(), "lint: {}\n");
+    assert!(coverage_off_advised(dir.path()));
+    put_policy(dir.path(), "lint: { rules: { evidence-missing: off } }\n");
     assert!(!coverage_off_advised(dir.path()));
 
     let empty = tempfile::tempdir().unwrap();
@@ -2149,7 +2152,7 @@ fn gate_check_is_silent_about_coverage_with_the_section_or_without_scenarios() {
 #[test]
 fn a_scenario_keyed_attestation_clears_exactly_that_scenario() {
     let dir = repo_with_spec_corpus();
-    enable_spec_coverage(dir.path(), "spec_coverage:\n  require_evidence: true\n");
+    put_policy(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
 
     let add = run_canon(
         &[
@@ -2480,93 +2483,73 @@ fn evidence_add_still_accepts_a_task_keyed_record() {
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 }
 
-/// s44 task 4.2 asserted canon's OWN `.canon/policy.yaml` resolved
-/// `spec_coverage` to `None`, and said enabling it would be "a separate,
-/// deliberate act". s47 is that act, so this test now guards the
-/// enabled shape instead — the deliberate-act guard did its job by
-/// failing loud when the section appeared, and the reason it appeared
-/// is recorded here.
+/// canon's own `.canon/policy.yaml` asks for evidence and for an independent review of its own corpus.
 ///
-/// # Why it was off, and what changed
-/// It was never that canon failed its specs. canon had none: its only
-/// configured `specs.roots[]` entry was `examples/platformer/specs`, a
-/// demo browser game, so the check could only ever have measured a
-/// platformer. s47 adds a second root (`canon`) carrying canon's own
-/// `.feature` corpus, which is the first thing the check can honestly
-/// point at.
-///
-/// # Why `scope` is asserted, and not just `require_evidence`
-/// `scope` is what makes an incomplete corpus honest rather than
-/// silently green: an area with no Subject at `building`/`verifying`
-/// blocks nothing and is VISIBLY absent. Drop the scope and every
-/// platformer scenario becomes blocking, which would push an author
-/// toward attesting a demo game to get back to green — the exact
-/// fabricated-evidence shape the gate exists to refuse. So the scope is
-/// part of the contract, not a tuning knob, and its removal must fail
-/// here.
+/// The scope is asserted and not only the level. It is what makes an incomplete corpus honest rather than silently green: an
+/// area with no subject at `building` or `verifying` blocks nothing and is VISIBLY absent. Without it every scenario of the
+/// platformer demo blocks, which would push an author toward attesting a demo game to get back to green, the exact fabricated
+/// evidence the gate exists to refuse. So the scope is part of the contract, not a tuning knob, and its removal must fail here.
 #[test]
-fn canons_own_policy_enables_spec_coverage_against_its_own_corpus() {
+fn canons_own_policy_asks_for_evidence_of_its_own_corpus() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
         .parent()
         .unwrap();
 
-    let resolution =
-        canon_gate::PolicyResolution::resolve(repo, &canon_policy::SchemaRegistry::load());
-    let Some(canon_gate::SpecCoverage::Active {
-        require_evidence,
-        scope,
-        require_review,
-        ..
-    }) = resolution.spec_coverage.clone()
-    else {
-        panic!(
-            "canon's own policy must resolve spec_coverage to Active, got {:?}",
-            resolution.spec_coverage
-        );
+    let held = std::fs::read_to_string(repo.join(".canon/policy.yaml")).unwrap();
+    let held: serde_yaml::Value = serde_yaml::from_str(&held).unwrap();
+    // What the policy asks once `canon migrate` moved it: a person approves the moved text.
+    let section = match canon_gate::lint::moved(&held).unwrap() {
+        Some(moved) => serde_yaml::to_value(moved.lint).unwrap(),
+        None => held["lint"].clone(),
     };
-    assert!(require_evidence, "the section exists to require evidence; a false here would be a section that enforces nothing");
-    // 0.12 plan R6 kept review off until a separate, deliberate
-    // dogfooding change; 0.13 RV3 is that change: canon's own 257
-    // scenarios were independently reviewed, then `require_review: {}`
-    // was switched on with its defaults.
-    assert_eq!(
-        require_review,
-        Some(canon_gate::RequireReview {
-            scope: vec![
-                canon_model::SubjectStatus::Verifying,
-                canon_model::SubjectStatus::Shipped
-            ],
-            distinct_actor: true,
-            block_on_findings: true,
-        }),
-        "canon's own policy enables spec_coverage.require_review with its defaults since 0.13 RV3"
-    );
-    assert_eq!(
-        scope,
-        vec![canon_model::SubjectStatus::Building, canon_model::SubjectStatus::Verifying],
-        "the scope is part of the contract: widening it makes a demo corpus blocking, and narrowing it makes canon's own underway work invisible"
-    );
+    let asked = tempfile::TempDir::new().unwrap();
+    std::fs::create_dir(asked.path().join(".canon")).unwrap();
+    let section = serde_yaml::to_string(&serde_json::json!({ "lint": section })).unwrap();
+    policy::put(asked.path(), section);
+    let lint =
+        canon_gate::PolicyResolution::resolve(asked.path(), &canon_policy::SchemaRegistry::load())
+            .lint;
+    let options = |rule| {
+        let setting = lint.now(rule);
+        assert_eq!(setting.level, canon_gate::lint::Level::Error, "{rule}");
+        setting.options.to_json()
+    };
+    for rule in [
+        canon_gate::lint::RuleId::EVIDENCE_MISSING,
+        canon_gate::lint::RuleId::EVIDENCE_DIVERGENT,
+    ] {
+        assert_eq!(
+            options(rule)["scope"],
+            serde_json::json!(["building", "verifying"]),
+            "widening the scope makes a demo corpus blocking, and narrowing it makes canon's own underway work invisible"
+        );
+    }
+    let review = options(canon_gate::lint::RuleId::REVIEW_MISSING);
+    assert_eq!(review["scope"], serde_json::json!(["verifying", "shipped"]));
+    assert_eq!(review["distinct_actor"], true);
+    options(canon_gate::lint::RuleId::OPEN_BLOCKER);
 
     let canon_yaml =
         std::fs::read_to_string(repo.join("canon.yaml")).expect("canon's own canon.yaml");
     assert!(
         canon_yaml.contains("id: canon"),
-        "spec_coverage is only meaningful against a corpus that describes canon; without the `canon` spec root it would measure the platformer demo"
+        "the evidence rules are only meaningful against a corpus that describes canon; without the `canon` spec root it would measure the platformer demo"
     );
 }
 
-/// A repository where two distinct signers approved the `auth_sha` change, under `staleness.mode` `mode`; the gate is clean. Then a commit changes
+/// A repository where two distinct signers approved the `auth_sha` change, with `evidence-stale` at `level`; the gate is clean. Then a commit changes
 /// the paths the approval covers, and the gate's output is returned.
-fn risk_gate_after_a_commit_changed_the_approved_paths(mode: &str) -> String {
+fn risk_gate_after_a_commit_changed_the_approved_paths(level: &str) -> String {
     let repo = RiskRepo::new();
-    let policy = repo.root.path().join(".canon/policy.yaml");
-    let mut text = std::fs::read_to_string(&policy).unwrap();
-    text.push_str(&format!("staleness:\n  mode: {mode}\n"));
-    std::fs::write(&policy, text).unwrap();
-    git(repo.root.path(), &["add", ".canon/policy.yaml"]);
-    git(repo.root.path(), &["commit", "-q", "-m", "staleness mode"]);
+    let mut text = std::fs::read_to_string(repo.root.path().join(".canon/policy.yaml")).unwrap();
+    text.push_str(&format!(
+        "lint: {{ rules: {{ evidence-stale: {level} }} }}\n"
+    ));
+    policy::put(repo.root.path(), text);
+    git(repo.root.path(), &["add", ".canon"]);
+    git(repo.root.path(), &["commit", "-q", "-m", "staleness level"]);
 
     let task = "risk-auth#1";
     let run = RunId::parse("01ARZ3NDEKTSV4RRFFQ69G5FAV").unwrap();
@@ -2605,7 +2588,7 @@ fn risk_gate_after_a_commit_changed_the_approved_paths(mode: &str) -> String {
     stdout(&after)
 }
 
-/// gate.staleness-off.05 (F1, failure path): with `risk_tiers` declared and `mode: off`, an approval made before a commit that changed its paths does not count: the
+/// gate.staleness-off.05 (F1, failure path): with `risk_tiers` declared and `evidence-stale: off`, an approval made before a commit that changed its paths does not count: the
 /// gate fails through the risk check, and the staleness check reports nothing.
 #[test]
 fn gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_off(
@@ -2618,7 +2601,7 @@ fn gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_
     assert!(!out.contains("stale-evidence"), "{out}");
 }
 
-/// gate.staleness-off.06 (F2, failure path): the same repository under `mode: warn` fails the gate through the risk check, as under `require`.
+/// gate.staleness-off.06 (F2, failure path): the same repository with `evidence-stale: warn` fails the gate through the risk check, as at `error`.
 #[test]
 fn gate_staleness_off_06_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_warn(
 ) {
@@ -2628,7 +2611,7 @@ fn gate_staleness_off_06_an_approval_older_than_a_commit_that_changed_its_paths_
         "{out}"
     );
     assert!(!out.contains("stale-evidence"), "{out}");
-    let required = risk_gate_after_a_commit_changed_the_approved_paths("require");
+    let required = risk_gate_after_a_commit_changed_the_approved_paths("error");
     assert!(
         required.contains("risk tier `high` requires at least 2")
             && required.contains("stale-evidence"),

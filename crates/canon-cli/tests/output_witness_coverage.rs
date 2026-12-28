@@ -118,7 +118,7 @@ fn a_debug_build_records_each_document_it_prints() {
         lines.contains(&(
             "status".to_string(),
             true,
-            "canon_cli::status::StatusReport".to_string()
+            "canon_cli::status::report::StatusReport".to_string()
         )),
         "{lines:?}"
     );

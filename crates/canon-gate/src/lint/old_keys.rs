@@ -1,17 +1,17 @@
 //! The keys that set these rules before the `lint` section: `reviews`, `staleness`, `test_targets`, `spec_coverage` and
 //! `experimental.evidence_binding`, and the section that asks the same.
+//!
+//! No policy in force is read here. `canon migrate` moves the keys, and the first approval of a policy with a `lint` section
+//! reads them in the text approved before it, so that what they caught stays caught.
 
 use canon_model::files::lint::LintSection;
-use canon_model::files::policy_yaml::{
-    EvidenceBindingSection, ExperimentalSection, RequireAuditSection, RequireCiRunSection,
-    RequireProofSection, RequireReviewSection, ReviewsSection, SpecCoverageSection,
-};
 use chrono::{DateTime, Utc};
 use serde::de::DeserializeOwned;
+use serde::Deserialize;
 use serde_yaml::{Mapping, Value};
 
 use super::options::{shown, Predicates};
-use super::resolve::rules;
+use super::resolve::{rules, LintProblem};
 use super::rules::RuleId;
 
 /// The top-level keys that moved into `lint`.
@@ -22,6 +22,23 @@ pub const OLD_KEYS: [&str; 5] = [
     "spec_coverage",
     "experimental",
 ];
+
+/// The old keys the policy document `policy` still has, as one problem: canon reads neither them nor a `lint` section beside
+/// them, and which of the two holds is a person's to say.
+pub(crate) fn left(policy: &Value) -> Option<LintProblem> {
+    let keys: Vec<&str> = OLD_KEYS
+        .into_iter()
+        .filter(|key| policy.get(key).is_some())
+        .collect();
+    (!keys.is_empty()).then(|| LintProblem {
+        entry: keys.join(", "),
+        detail: format!("the lint rules are set in `lint` since 0.72, and while an old key is left nothing of it or of `lint` is read; {MIGRATE}"),
+    })
+}
+
+/// The way out of a policy with old keys.
+const MIGRATE: &str =
+    "run `canon migrate`, which moves the old keys once a person approves the plan";
 
 /// The old keys of a policy as a `lint` section.
 #[derive(Debug, Clone, PartialEq)]
@@ -371,4 +388,138 @@ fn kebab(name: &str, names: Vec<String>) -> Result<Vec<String>, String> {
     super::options::slugs(&list(&names))
         .map(|_| names)
         .map_err(|detail| format!("`{name}`: {detail}"))
+}
+
+/// A key that is there and says `null` is no key left out.
+fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(deserializer).map(Some)
+}
+
+/// `spec_coverage:`. Strict: a misspelled key in an opt-in, security-adjacent section is loud, never ignored.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct SpecCoverageSection {
+    #[serde(default)]
+    require_evidence: bool,
+    /// Subject statuses whose scenarios are in scope; empty is every scenario.
+    #[serde(default)]
+    scope: Vec<String>,
+    /// Scenario lanes excluded, as kebab slugs.
+    #[serde(default)]
+    exclude_lanes: Vec<String>,
+    /// `@case:` values every feature surface must carry, as kebab slugs.
+    #[serde(default)]
+    require_cases: Vec<String>,
+    /// Kept as YAML until resolved, so `require_review: {}` (every default) and an explicit `null` can be told apart
+    /// from a malformed body.
+    #[serde(default, deserialize_with = "present")]
+    require_review: Option<Value>,
+    /// As `require_review`.
+    #[serde(default, deserialize_with = "present")]
+    require_audit: Option<Value>,
+    /// As `require_review`.
+    #[serde(default, deserialize_with = "present")]
+    require_ci_run: Option<Value>,
+    /// As `require_review`.
+    #[serde(default, deserialize_with = "present")]
+    require_proof: Option<Value>,
+    /// `true`: fail closed on any non-excluded scenario with no owning `subject_id` (0.60).
+    #[serde(default)]
+    disallow_unowned: bool,
+    /// `true`: fail closed on any non-retired unresolved committed ledger reference (0.60).
+    #[serde(default)]
+    disallow_dangling_references: bool,
+}
+
+/// `spec_coverage.require_review`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct RequireReviewSection {
+    #[serde(default)]
+    scope: Option<Vec<String>>,
+    #[serde(default = "default_true")]
+    distinct_actor: bool,
+    #[serde(default = "default_true")]
+    block_on_findings: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// `spec_coverage.require_audit`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct RequireAuditSection {
+    /// The share of in-scope scenarios sampled, 0 to 1.
+    rate: f64,
+    #[serde(default)]
+    seed: String,
+    #[serde(default)]
+    scope: Option<Vec<String>>,
+}
+
+/// `spec_coverage.require_ci_run`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct RequireCiRunSection {
+    #[serde(default)]
+    scope: Option<Vec<String>>,
+    /// The fewest cases a run may have run, 1 or more. Untyped so a `null`, a `0`, a negative number and a
+    /// non-integer are each refused by name.
+    #[serde(default, deserialize_with = "present")]
+    min_cases: Option<Value>,
+}
+
+/// `spec_coverage.require_proof`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct RequireProofSection {
+    #[serde(default)]
+    scope: Option<Vec<String>>,
+    /// `require` (the default) or `warn`. Untyped so a `null`, a number and an unknown word are each refused by name.
+    #[serde(default, deserialize_with = "present")]
+    mode: Option<Value>,
+}
+
+/// `reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1, and
+/// a `since` that names no time or a time later than now are each a malformed section.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct ReviewsSection {
+    /// The highest review round a change may record in one stage (plan, code) without an escalation, 1 or more.
+    /// Untyped so a `0`, a negative number, a fraction and a string are each refused by name.
+    max_rounds: Value,
+    /// The cap's start time (0.61.5): a date `YYYY-MM-DD` (00:00 UTC of that day) or an RFC 3339 date-time with `Z` or an
+    /// offset, not later than now. Only a round recorded at or after it can break the cap, and a stage's limit is the
+    /// larger of `max_rounds` and one past the highest round recorded before it. Untyped so a number, a `null` and an
+    /// unknown word are each refused by name.
+    #[serde(default, deserialize_with = "present")]
+    since: Option<Value>,
+}
+
+/// `experimental:`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct ExperimentalSection {
+    #[serde(default)]
+    evidence_binding: Option<Value>,
+}
+
+/// `experimental.evidence_binding`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+struct EvidenceBindingSection {
+    /// `off` (the default), `warn` or `require`.
+    #[serde(default)]
+    mode: Option<String>,
+    /// `artifact` (the default) or `report`.
+    #[serde(default)]
+    strength: Option<String>,
+    #[serde(default)]
+    case: Vec<String>,
+    #[serde(default)]
+    lane: Vec<String>,
+    #[serde(default)]
+    scope: Vec<String>,
 }

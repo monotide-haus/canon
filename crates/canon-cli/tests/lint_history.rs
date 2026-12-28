@@ -358,11 +358,14 @@ fn policy_lint_10_a_history_that_does_not_read_fails_the_gate_and_the_write() {
 fn an_approval_says_when_the_text_approved_before_is_gone() {
     let dir = repo_with("");
     let repo = dir.path();
-    let old = approve(repo, "spec_coverage: { require_review: {} }\n");
-    assert!(
-        old.get("history").is_none(),
-        "a policy of the old keys keeps its approval as it was: {old}"
-    );
+    // As a canon before the `lint` section approved it.
+    let old = json!({
+        "policy_digest": format!("sha256:{}", "a".repeat(64)),
+        "approved_by": "owner",
+        "approved_at": "2026-10-09T00:00:00Z",
+        "note": null,
+    });
+    std::fs::write(repo.join(POLICY_APPROVAL_FILE), old.to_string()).unwrap();
     // Never committed, so the text the approval covers is nowhere.
     std::fs::write(
         repo.join(POLICY_FILE),

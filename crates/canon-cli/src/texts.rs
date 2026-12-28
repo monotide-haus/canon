@@ -477,7 +477,7 @@ fn problems(
                             D::Malformed { .. }
                                 | D::InvalidPredicate { .. }
                                 | D::InvalidSection { .. }
-                                | D::InvalidLint { .. }
+                                | D::InvalidLint(_)
                         )
                     })
                     .map(|diagnostic| format!("{diagnostic:?}")),

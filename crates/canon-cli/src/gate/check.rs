@@ -18,7 +18,7 @@ use crate::gate::text::{
     format_accepted_divergences, format_advisory_mode, format_binding_summary,
     format_brief_overrides, format_coverage_off_advisory, format_gate_report, format_lint_told,
     format_lowered, format_passed_over, format_review_advisories, format_unstored_attachments,
-    lowered, test_target_advisories, warned_by, warned_gaps,
+    lowered, test_target_advisories, warned_gaps,
 };
 use crate::gate::{
     checked_ctx, collect_violations, Asked, GateAdvisory, GateAdvisoryMode, GateAlcoaComplete,
@@ -268,7 +268,7 @@ pub fn run_check(
     let is_softened = matches!(mode, crate::advisory::Mode::On(_));
     let (failing, told): (Vec<_>, Vec<_>) = found
         .into_iter()
-        .partition(|violation| violation.blocks() && !(is_softened && violation.is_process()));
+        .partition(|violation| violation.blocks() && !(is_softened && violation.is_lint()));
     let (warned, told): (Vec<_>, Vec<_>) =
         told.into_iter().partition(canon_gate::Violation::blocks);
     let warned: Vec<canon_gate::Violation> = warned
@@ -501,7 +501,7 @@ pub fn run_check(
             .take(LISTED)
             .map(|v| format!("{} — {}", v.subject, v.detail))
             .collect();
-        let by = warned_by(lint, RuleId::EVIDENCE_STALE, "staleness.mode");
+        let by = format!("{}: warn", RuleId::EVIDENCE_STALE);
         let message = if total > LISTED {
             format!("{total} cell(s) are stale by commits ({by}), the first {LISTED} are listed — not failing the gate")
         } else {
@@ -523,9 +523,9 @@ pub fn run_check(
     for cell in warned_of(RuleId::PROOF_LEVEL) {
         let reason = cell.reason.as_deref().unwrap_or("proof_missing");
         let message = format!(
-            "{} — {reason} ({}) — not failing the gate",
+            "{} — {reason} ({}: warn) — not failing the gate",
             cell.subject,
-            warned_by(lint, RuleId::PROOF_LEVEL, "require_proof.mode")
+            RuleId::PROOF_LEVEL
         );
         crate::say_raw!(json, "\nadvisory: {message}:\n  {}\n", cell.detail);
         advisories.push(advisory(

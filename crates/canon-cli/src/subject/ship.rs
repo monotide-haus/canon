@@ -213,8 +213,7 @@ pub(crate) fn ship_refusals(
         return held;
     }
     // Advisory mode lets process reasons past, when nothing else stands against the move.
-    if held.iter().all(Violation::is_process) && crate::advisory::Tolerance::of(repo).on().is_some()
-    {
+    if held.iter().all(Violation::is_lint) && crate::advisory::Tolerance::of(repo).on().is_some() {
         return Vec::new();
     }
     for violation in &mut held {

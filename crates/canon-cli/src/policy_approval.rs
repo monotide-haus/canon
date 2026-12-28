@@ -75,7 +75,7 @@ pub fn policy_digest(bytes: &[u8]) -> String {
 /// `Err(CONFIG_INVALID)`, reason `POLICY`, when a `delegation:` entry for `finding-settle` or `workflow-retire` asks for
 /// keys or a condition its act does not take (0.62, [`crate::delegation::refused_in`]), when `advisory:` is malformed or
 /// asks for a date the mode could not last to ([`crate::advisory::unapprovable`]), and when an entry of `lint:` is wrong
-/// (0.72). `lint:` is asked before the schema, which knows neither the rules nor their options.
+/// or a key it replaced is left (0.72). `lint:` is asked before the schema, which knows neither the rules nor their options.
 pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliError> {
     let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
         return Ok(());
@@ -153,15 +153,16 @@ pub(crate) fn require_valid_text(text: &str) -> Result<(), crate::cli_error::Cli
 
 /// What is wrong with the `lint` section, one entry after another.
 pub(crate) fn problems_text(problems: &[LintProblem]) -> String {
-    problems
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join("; ")
+    let said: Vec<String> = problems.iter().map(problem_text).collect();
+    said.join("; ")
 }
 
-/// Refuses a policy with a wrong entry under `lint`. A repeated approval asks this too: an approval written by hand, or by a
-/// canon that did not know the section, does not make the entry right.
+fn problem_text(problem: &LintProblem) -> String {
+    crate::served::gate_said(problem.to_string())
+}
+
+/// Refuses a policy with a wrong entry under `lint`, or with a key it replaced. A repeated approval asks this too: an
+/// approval written by hand, or by a canon that did not know the section, does not make the entry right.
 fn require_sound_lint(policy: &str) -> Result<(), crate::cli_error::CliError> {
     let problems = canon_gate::lint::problems_in(policy);
     if problems.is_empty() {
@@ -170,16 +171,20 @@ fn require_sound_lint(policy: &str) -> Result<(), crate::cli_error::CliError> {
     Err(crate::cli_error::refused(
         "CONFIG_INVALID",
         format!(
-            "`lint` in {} cannot be approved: {}",
+            "the lint rules of {} cannot be approved: {}",
             paths::POLICY_FILE,
             problems_text(&problems)
         ),
     )
     .reason("POLICY")
-    .hint(atip::Hint::text(format!(
-        "fix or remove each entry the message names{}, then approve the policy again",
-        crate::served::within(paths::POLICY_FILE)
-    ))))
+    .hint(if problems.iter().any(LintProblem::is_old_key) {
+        crate::advisory::migrate_hint("which approves the moved policy with it")
+    } else {
+        atip::Hint::text(format!(
+            "fix or remove each entry the message names{}, then approve the policy again",
+            crate::served::within(paths::POLICY_FILE)
+        ))
+    }))
 }
 
 /// Read the policy and its approval under an already-resolved repo root.
@@ -467,7 +472,7 @@ pub fn run_show(repo: &Path, json: bool) -> u8 {
     let lint =
         canon_gate::PolicyResolution::resolve(&repo, &canon_policy::SchemaRegistry::load()).lint;
     let rules = crate::lint_view::rules(&lint);
-    let lint_problems: Vec<String> = lint.problems().iter().map(ToString::to_string).collect();
+    let lint_problems: Vec<String> = lint.problems().iter().map(problem_text).collect();
     if json {
         let data = PolicyShowReport {
             policy: paths::POLICY_FILE,
@@ -566,8 +571,8 @@ pub enum PolicyApprovalError {
         #[source]
         source: std::io::Error,
     },
-    /// The `lint` section has a wrong entry.
-    #[error("`lint` in {} cannot be approved: {}", paths::POLICY_FILE, problems_text(.0))]
+    /// The `lint` section has a wrong entry, or a key it replaced is left.
+    #[error("the lint rules of {} cannot be approved: {}", paths::POLICY_FILE, problems_text(.0))]
     Lint(Vec<LintProblem>),
     /// The approval record cannot be written.
     #[error("cannot write {}: {source}", path.display())]
@@ -1079,7 +1084,7 @@ mod tests {
 
     #[test]
     fn approval_tracks_the_policy_bytes() {
-        let dir = repo_with_policy("spec_coverage: {}\n");
+        let dir = repo_with_policy("lint: {}\n");
         assert_eq!(approval_state(dir.path()), ApprovalState::Unapproved);
         assert_eq!(
             run_approve(dir.path(), "alice", Some("first look"), None, false),
@@ -1092,7 +1097,7 @@ mod tests {
 
         fs::write(
             dir.path().join(paths::POLICY_FILE),
-            "spec_coverage: { require_evidence: true }\n",
+            "lint: { rules: { review-missing: error } }\n",
         )
         .unwrap();
         assert!(matches!(
@@ -1159,7 +1164,12 @@ mod tests {
         assert_eq!(steps(migration), [(beginning.clone(), both.clone())]);
         assert_eq!(steps(Start::LastApproval), [(at.to_string(), both.clone())]);
         // Approved as it is, and approved in a text nobody can find any more.
-        record(dir.path(), "owner", None, None).unwrap();
+        let old = serde_json::json!({"policy_digest": policy_digest(from.as_bytes()), "approved_by": "owner", "approved_at": "2026-10-09T00:00:00Z", "note": null});
+        fs::write(
+            dir.path().join(paths::POLICY_APPROVAL_FILE),
+            old.to_string(),
+        )
+        .unwrap();
         assert_eq!(steps(migration), [(beginning.clone(), both.clone())]);
         fs::write(
             dir.path().join(paths::POLICY_FILE),
@@ -1173,8 +1183,8 @@ mod tests {
     /// never as "changed".
     #[test]
     fn format_files_06_an_approval_breaking_its_schema_is_unreadable_not_changed() {
-        let dir = repo_with_policy("spec_coverage: {}\n");
-        let digest = policy_digest(b"spec_coverage: {}\n");
+        let dir = repo_with_policy("lint: {}\n");
+        let digest = policy_digest(b"lint: {}\n");
         let approval = |digest: &str, at: &str| {
             serde_json::json!({"policy_digest": digest, "approved_by": "alice", "approved_at": at, "note": null})
                 .to_string()
@@ -1209,6 +1219,7 @@ mod tests {
             "/../../.canon/policy.yaml"
         ))
         .unwrap();
+        let own = crate::migrate_lint::tests::moved_text(&own).unwrap();
         let levels = [
             PolicyLevel::Light,
             PolicyLevel::Standard,
@@ -1219,7 +1230,7 @@ mod tests {
             assert_eq!(run_approve(dir.path(), "alice", None, None, false), 0);
             assert!(dir.path().join(paths::POLICY_APPROVAL_FILE).is_file());
         }
-        let dir = repo_with_policy("staleness:\n  max_commits_behind: lots\n");
+        let dir = repo_with_policy("trust_required: [human]\n");
         let refusal = require_valid_policy(dir.path()).unwrap_err();
         assert_eq!(refusal.code(), "POLICY_INVALID");
         assert_eq!(run_approve(dir.path(), "alice", None, None, false), 2);

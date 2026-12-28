@@ -12,10 +12,11 @@ use canon_model::paths::{POLICY_APPROVAL_FILE, POLICY_FILE};
 use canon_model::{EvidenceVerdict, FindingSeverity, SpecDigest};
 use canon_store::tier::Tier;
 use lint_repo::{
-    commit, copy_dir, drop_evidence, evidence, hermetic, ledger, plant_evidence, plant_finding,
-    replace, write, BY, CHANGE, FEATURE, PAID,
+    commit, copy_dir, drop_evidence, evidence, ledger, plant_evidence, plant_finding, replace,
+    write, BY, CHANGE, FEATURE, PAID,
 };
 use serde_json::{json, Value};
+use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 
 /// Every old key, each asking for something else than its default.
@@ -56,7 +57,7 @@ const OLD_KEYS: [&str; 5] = [
 ];
 
 fn run(repo: &Path, args: &[&str], environment: &[(&str, &str)]) -> Output {
-    let mut command = hermetic::canon();
+    let mut command = lint_repo::hermetic::canon();
     command
         .args(args)
         .current_dir(repo)
@@ -187,12 +188,32 @@ fn migrate(repo: &Path) -> Value {
     preview
 }
 
-/// The gate before and after the policy is moved.
-fn before_and_after(repo: &Path) -> (Verdict, Verdict) {
-    preview_of_the_policy(repo);
-    let before = gate(repo);
+/// What the last canon that read the old keys says of the repository of `case`, recorded with that canon: canon itself no
+/// longer reads them.
+fn before(case: &str) -> Verdict {
+    let held: BTreeMap<String, Verdict> =
+        serde_json::from_str(include_str!("fixtures/lint_before.json")).unwrap();
+    held.get(case).unwrap_or_else(|| panic!("{case}")).clone()
+}
+
+/// The policy as a canon before the `lint` section approved it.
+fn approve_old(repo: &Path) {
+    let digest = Sha256::digest(policy(repo));
+    let approval = json!({
+        "format": 2,
+        "policy_digest": format!("sha256:{digest:x}"),
+        "approved_by": "owner",
+        "approved_at": LATER_STILL,
+        "meaning": "approval",
+        "note": null,
+    });
+    std::fs::write(repo.join(POLICY_APPROVAL_FILE), approval.to_string()).unwrap();
+}
+
+/// The gate once the policy is moved.
+fn after(repo: &Path) -> Verdict {
     migrate(repo);
-    (before, gate(repo))
+    gate(repo)
 }
 
 /// After every record of the repository.
@@ -360,25 +381,26 @@ fn ask_for_live_proof(repo: &Path) {
 /// migrate.lint.01
 #[test]
 fn migrate_lint_01_a_policy_of_every_old_key_gives_the_same_verdicts_after_the_move() {
-    let judge = |policy: &str, breaks: fn(&Path), rule: &str| {
+    let judge = |old: &str, policy: &str, breaks: fn(&Path), rule: &str| {
         let dir = lint_repo::repo();
         let repo = dir.path();
         breaks(repo);
         write_policy(repo, policy);
         commit(repo);
-        approve(repo);
-        let (before, after) = before_and_after(repo);
-        assert_eq!(before, after, "{rule}: {policy}");
-        assert_eq!(after.0, Some(1), "{rule}: {policy}");
+        approve_old(repo);
+        let after = after(repo);
+        let case = format!("{rule}, {old}");
+        assert_eq!(before(&case), after, "{case}");
+        assert_eq!(after.0, Some(1), "{case}");
         assert!(
             after.1.iter().any(|(_, broken, _)| broken == rule),
-            "{rule}: {policy}: {after:?}"
+            "{case}: {after:?}"
         );
     };
     std::thread::scope(|scope| {
         for (old, breaks, rule) in BROKEN {
-            scope.spawn(move || judge(old, breaks, rule));
-            scope.spawn(move || judge(EVERY_KEY, breaks, rule));
+            scope.spawn(move || judge("its key alone", old, breaks, rule));
+            scope.spawn(move || judge("every key", EVERY_KEY, breaks, rule));
         }
     });
     // Records that break none.
@@ -387,10 +409,83 @@ fn migrate_lint_01_a_policy_of_every_old_key_gives_the_same_verdicts_after_the_m
         dir.path(),
         "reviews: { max_rounds: 3 }\nstaleness: { mode: warn }\nspec_coverage: { require_evidence: true, scope: [verifying], require_cases: [failure] }\n",
     );
-    approve(dir.path());
-    let (before, after) = before_and_after(dir.path());
-    assert_eq!(before, (Some(0), BTreeSet::new()));
-    assert_eq!(after, before);
+    approve_old(dir.path());
+    assert_eq!(before("nothing broken"), (Some(0), BTreeSet::new()));
+    assert_eq!(after(dir.path()), before("nothing broken"));
+}
+
+/// migrate.lint.02: an old key left in the policy is one violation that names it and the way out; neither it nor a `lint`
+/// section beside it answers anything, and an approval and a write are refused with the same way out.
+#[test]
+fn migrate_lint_02_an_old_key_left_in_the_policy_fails_the_gate_and_the_writes() {
+    for (keys, old) in [
+        ("reviews", "reviews: { max_rounds: 1 }\n"),
+        ("staleness", "staleness: { mode: warn }\n"),
+        ("test_targets", "test_targets: { mode: require }\n"),
+        (
+            "spec_coverage",
+            "spec_coverage: { require_evidence: true }\n",
+        ),
+        (
+            "experimental",
+            "experimental: { evidence_binding: { mode: require } }\n",
+        ),
+        (
+            "reviews",
+            "reviews: { max_rounds: 1 }\nlint: { rules: { review-missing: error } }\n",
+        ),
+        (
+            "reviews, staleness",
+            "staleness: { mode: warn }\nreviews: { max_rounds: 1 }\n",
+        ),
+    ] {
+        let dir = lint_repo::repo();
+        let repo = dir.path();
+        write_policy(repo, old);
+        commit(repo);
+        approve_old(repo);
+        let out = run(repo, &["gate", "check", "--json"], &[]);
+        assert_eq!(out.status.code(), Some(1), "{old}: {}", text(&out));
+        let body = json_of(&out);
+        let [violation] = body["data"]["violations"].as_array().unwrap().as_slice() else {
+            panic!("{old}: {body:#}");
+        };
+        assert_eq!(violation["subject"], keys, "{old}: {violation}");
+        let said = violation["message"].as_str().unwrap();
+        assert!(said.contains("`canon migrate`"), "{old}: {said}");
+
+        let held = files(repo);
+        let round = [
+            "findings",
+            "create",
+            "--change",
+            CHANGE,
+            "--round",
+            "2",
+            "--seq",
+            "1",
+            "--severity",
+            "note",
+            "--summary",
+            "a",
+            "--actor",
+            "rev",
+            "--session",
+            "s-rev",
+            "--as",
+            "reviewer",
+        ];
+        for call in [&["policy", "approve", "--approver", "owner"][..], &round] {
+            let refused = answer(repo, call);
+            let error = &refused["error"];
+            assert_eq!(refused["ok"], false, "{old}: {refused:#}");
+            assert!(
+                error["hint"].to_string().contains("canon migrate"),
+                "{old}: {error}"
+            );
+            assert!(held == files(repo), "{old}: nothing is written");
+        }
+    }
 }
 
 /// A policy nobody approved is approved by its move, and what it asked for stays asked from the beginning.
@@ -400,8 +495,8 @@ fn a_policy_nobody_approved_keeps_its_verdicts() {
     let repo = dir.path();
     drop_evidence(repo);
     write_policy(repo, "spec_coverage: { require_evidence: true }\n");
-    let (before, after) = before_and_after(repo);
-    assert_eq!(before, after);
+    let after = after(repo);
+    assert_eq!(before("never approved"), after);
     assert!(!after.1.is_empty());
 }
 
@@ -410,7 +505,7 @@ fn a_policy_nobody_approved_keeps_its_verdicts() {
 fn migrate_lint_03_only_a_person_or_the_answer_of_one_moves_the_policy() {
     let dir = repo_with(EVERY_KEY);
     let repo = dir.path();
-    approve(repo);
+    approve_old(repo);
     let preview = preview_of_the_policy(repo);
     let digest = preview["data"]["planDigest"].as_str().unwrap();
     let before = files(repo);
@@ -498,7 +593,7 @@ fn migrate_lint_04_the_preview_shows_both_sides_and_the_move_keeps_comments_and_
 ) {
     let dir = repo_with(EVERY_KEY);
     let repo = dir.path();
-    approve(repo);
+    approve_old(repo);
     let preview = preview_of_the_policy(repo);
     let shown = &preview["data"]["policy"];
     assert_eq!(shown["oldKeys"], json!(OLD_KEYS), "{shown:#}");
@@ -564,7 +659,7 @@ fn a_policy_edited_since_its_approval_keeps_the_start_of_what_was_approved() {
             .unwrap();
         assert!(out.status.success(), "{}", text(&out));
     };
-    approve(repo);
+    approve_old(repo);
     git(&["init", "-q"]);
     git(&["add", "-A"]);
     git(&["commit", "-q", "-m", "approved"]);
@@ -703,9 +798,9 @@ fn migrate_lint_06_a_scenario_of_a_missing_subject_is_caught_only_where_it_was_b
             &[],
         );
         assert!(made.status.success(), "{}", text(&made));
-        approve(repo);
-        let (before, after) = before_and_after(repo);
-        assert_eq!(before, after, "{section}");
+        approve_old(repo);
+        let after = after(repo);
+        assert_eq!(before(&format!("missing subject, {section}")), after);
         let named = after
             .1
             .iter()

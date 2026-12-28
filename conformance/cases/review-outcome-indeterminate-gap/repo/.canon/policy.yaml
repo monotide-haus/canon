@@ -1,4 +1,7 @@
-spec_coverage:
-  require_evidence: true
-  require_review:
-    scope: []
+lint:
+  rules:
+    review-missing: { level: error, options: { scope: all } }
+    open-blocker: { level: error, options: { scope: all } }
+    blocker-unverified: { level: error, options: { scope: all } }
+    evidence-missing: { level: error, options: { scope: all } }
+    evidence-divergent: { level: error, options: { scope: all } }

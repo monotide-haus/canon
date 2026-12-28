@@ -5,7 +5,7 @@ use std::path::Path;
 
 use canon_gate::review_gate::open_blockers;
 use canon_gate::spec_coverage::{latest_scenarios, latest_subjects, subject_change_ids};
-use canon_gate::{latest_verdicts, GateContext, GateCtx, PolicyResolution, SpecCoverage};
+use canon_gate::{latest_verdicts, GateContext, GateCtx, PolicyResolution};
 use canon_model::{ChangeId, ProjectId, Scenario, ScenarioId, Subject};
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
@@ -22,7 +22,7 @@ use crate::status::report::{NextStep, StatusReport, StepActor, SubjectSummary};
 use crate::status::steps::{awaits_brief, project_flag, subject_steps, StepInputs};
 use crate::status::subjects::{rank, summarize, Derived, Joins};
 use crate::status::totals::junit_index;
-use crate::status::{policy_diagnosis, DISPLAY_ORDER, NEXT_ORDER};
+use crate::status::{policy_diagnosis, policy_step, DISPLAY_ORDER, NEXT_ORDER};
 
 /// Build the report for an already-resolved repo root. The caller has
 /// refreshed a stale scenario index (a writer that reports does, first);
@@ -366,20 +366,12 @@ fn resolve_with(
     }
 
     // ── next: global rules ──
-    // An unusable `spec_coverage` makes `canon gate check` refuse, so it
-    // blocks every subject: repair it first, and suggest no status move.
-    let policy_blocks = match &ctx.policy.spec_coverage {
-        Some(SpecCoverage::Invalid { detail }) => {
-            next.push(NextStep {
-                actor: StepActor::Agent,
-                role: Some(Role::Orchestrator),
-                command: "canon gate check".into(),
-                why: format!("fix `spec_coverage` in {} ({detail}); the gate refuses until it parses, so no subject is suggested to move on", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
-            });
-            true
-        }
-        _ => false,
-    };
+    // Where nobody can tell what the rules ask, `canon gate check` refuses, so it blocks every subject: repair it first, and
+    // suggest no status move.
+    let policy_blocks = !ctx.policy.lint.problems().is_empty();
+    if policy_blocks {
+        next.push(policy_step(&ctx.policy));
+    }
     for (id, tagged) in &dangling {
         warnings.push(Warning::new("SCENARIO_SUBJECT_UNKNOWN", format!("{} scenario(s) are tagged `@subject:{id}` but no subject `{id}` exists (first: {})", tagged.len(), tagged[0])));
         next.push(NextStep {

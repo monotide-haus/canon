@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 use std::path::{Path, PathBuf};
@@ -1018,11 +1020,7 @@ fn evidence_add_98_a_single_scenario_binds_its_cases_attachments() {
 fn evidence_add_99_new_screenshot_bytes_keep_a_review_current() {
     let dir = playwright_repo();
     let repo = dir.path();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_review:\n    scope: []\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
     assert!(attest_all(repo, "junit:reports/junit.xml", &[])
         .status
         .success());
@@ -1264,11 +1262,7 @@ fn shell_words(line: &str) -> Vec<String> {
 fn evidence_add_86_a_write_that_stales_a_pinned_review_names_the_re_pin() {
     let dir = shop_repo("");
     let repo = dir.path();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_review:\n    scope: []\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
     let attest = |id: &str| {
         canon(
             repo,

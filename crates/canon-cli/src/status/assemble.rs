@@ -9,7 +9,6 @@ use canon_gate::staleness::StaleCell;
 use canon_gate::{audit, GateContext, PolicyDiagnostic, PolicyResolution, Violation};
 use canon_model::{AuditResult, ChangeId, RecordKind, Subject};
 
-use crate::context::spec_coverage_surface;
 use crate::json_out::Warning;
 use crate::status::report::{
     AuditEntry, AuditSummary, LintLine, LintStanding, NextStep, PolicyStatus, ReplacedChange,
@@ -127,7 +126,7 @@ pub(crate) fn advisory_state(
             ctx.now,
             found
                 .iter()
-                .filter(|violation| violation.is_process() && violation.blocks())
+                .filter(|violation| violation.is_lint() && violation.blocks())
                 .map(Violation::line),
         );
     }
@@ -178,7 +177,7 @@ fn unread_records(ctx: &GateContext, whole: bool) -> impl Iterator<Item = Warnin
         .filter(|v| v.class == canon_model::FailureClass::OldLayout)
         .count();
     // The always-on ledger check names what is in `violations`; a corpus-kind file is named by the gate only
-    // as a layout violation under a `spec_coverage` section that judges the corpus. `canon query` reports all.
+    // as a layout violation under a lint rule that judges the corpus. `canon query` reports all.
     let named = ctx
         .violations
         .iter()
@@ -267,7 +266,6 @@ pub(crate) fn finish(
                 .diagnostics
                 .iter()
                 .any(|d| matches!(d, PolicyDiagnostic::Missing { .. })),
-            spec_coverage: spec_coverage_surface(policy),
             lint: policy.lint.is_section().then(|| {
                 let mut rules = crate::lint_view::rules(&policy.lint);
                 rules.retain(|line| {

@@ -882,9 +882,9 @@ Status fails closed rather than suggest progress the gate would refuse:
 
 ```json
 {
-  "statusVersion": 5,
+  "statusVersion": 6,
   "canonVersion": "0.29.0",
-  "policy": { "present": true, "level": "strict" },
+  "policy": { "present": true, "lint": [{ "rule": "review-missing", "level": "error", "options": { "distinct_actor": true, "scope": ["verifying", "shipped"] }, "default": "off", "since": { "kind": "beginning" } }], "level": "strict" },
   "warnings": [],
   "subjects": [
     { "id": "cart", "title": "Cart", "status": "building", "scenarios": 2, "excluded": 0, "evidenced": 2, "divergent": 0,
@@ -963,7 +963,7 @@ in 0.16, when `next[].command` stopped always being a command line
 0.17, when `brief.proposal` was removed: the canon `brief.md` is
 `brief.brief`, with `briefExists` and `source`. It is `4` since 0.31, when the
 `brief` object became the `briefs` list.
-The two set-aside fields are additions; `statusVersion` became `5` in 0.58a when verification and validation split (`validated` added alongside `evidenced`, `divergent`, `accepted`).
+The two set-aside fields are additions; `statusVersion` became `5` in 0.58a when verification and validation split (`validated` added alongside `evidenced`, `divergent`, `accepted`), and `6` in 0.72, when `policy.lint` replaced `policy.spec_coverage`: the rules the policy writes, each as `canon policy get --json` shows it.
 
 `subjects create`, `adopt`, `unadopt` and `move` write their records directly; the
 human-readable success line ends `— written directly; nothing to

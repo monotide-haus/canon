@@ -1,9 +1,11 @@
-//! `canon-staleness-off` through the real binary: `staleness.mode` turns the commit-based staleness check off, to a
+//! `canon-staleness-off` through the real binary: the level of `evidence-stale` turns the commit-based staleness check off, to a
 //! report (`warn`), or back to the default (`require`), and a wrong value or key is refused (F1-F3 of the brief).
 //! The risk-tier scenarios (`gate.staleness-off.05` and `.06`) are in `gate.rs`, where the signed-approval fixture is.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -105,7 +107,7 @@ fn project(policy: &str) -> TempDir {
     ok(repo, &["inventory", "sync"]);
     write(repo, "src/main.rs", "1");
     if !policy.is_empty() {
-        write(repo, ".canon/policy.yaml", policy);
+        policy::put(repo, policy);
     }
     commit_all(repo, "project");
     dir
@@ -132,9 +134,11 @@ fn add_evidence(repo: &Path, extra: &[&str]) {
 }
 
 /// A project with its evidence recorded (surface `src/`), then the code changed, over three commits: the evidence is
-/// two commits behind HEAD with a changed path in its surface, and `max_commits_behind` is 1.
-fn stale_project(mode_line: &str) -> TempDir {
-    let dir = project(&format!("staleness:\n{mode_line}  max_commits_behind: 1\n"));
+/// two commits behind HEAD with a changed path in its surface, and `evidence-stale` is at `level` with `max_commits_behind` 1.
+fn stale_project(level: &str) -> TempDir {
+    let dir = project(&format!(
+        "lint: {{ rules: {{ evidence-stale: {{ level: {level}, options: {{ max_commits_behind: 1 }} }} }} }}\n"
+    ));
     let repo = dir.path();
     add_evidence(repo, &["--surface-ref", "src/"]);
     commit_all(repo, "evidence");
@@ -206,10 +210,10 @@ fn clone_of(origin: &Path, shallow: bool) -> TempDir {
 // ── F1: off ──
 
 /// gate.staleness-off.01 (F1): green evidence two commits behind HEAD with `max_commits_behind: 1` and a matching surface change is not `stale-evidence`
-/// under `mode: off`, and the gate passes with no `git` on the `PATH` (no other history reader is configured).
+/// under `evidence-stale: off`, and the gate passes with no `git` on the `PATH` (no other history reader is configured).
 #[test]
 fn gate_staleness_off_01_mode_off_reports_no_stale_evidence_and_needs_no_git() {
-    let dir = stale_project("  mode: off\n");
+    let dir = stale_project("off");
     let repo = dir.path();
     let (status, violations, advisories) = gate(repo, None);
     assert_eq!(
@@ -232,16 +236,19 @@ fn gate_staleness_off_01_mode_off_reports_no_stale_evidence_and_needs_no_git() {
     );
 }
 
-/// gate.staleness-off.02 (F1, failure path): the same repository with `mode` absent, and with `mode: require`, reports `stale-evidence` and exits 1.
+/// gate.staleness-off.02 (F1, failure path): the same repository with `evidence-stale` at `error`, and with no `lint` section at all when a declared surface changed, reports `stale-evidence` and exits 1.
 #[test]
 fn gate_staleness_off_02_the_same_repository_with_mode_absent_or_require_reports_stale_evidence() {
-    for mode_line in ["", "  mode: require\n"] {
-        let dir = stale_project(mode_line);
+    let dir = stale_project("error");
+    for policy in [None, Some("trust_required: { p1: human }\n")] {
+        if let Some(policy) = policy {
+            policy::put(dir.path(), policy);
+        }
         let (status, violations, _) = gate(dir.path(), None);
         assert_eq!(
             (status, stale_subjects(&violations)),
             (Some(1), vec![SCENARIO]),
-            "mode line {mode_line:?}: {violations:?}"
+            "{policy:?}: {violations:?}"
         );
     }
 }
@@ -277,35 +284,31 @@ fn assert_lost_file_is_stale(repo: &Path, what: &str) {
     assert_eq!(stale.len(), 1, "{what}: {violations:?}");
 }
 
-/// gate.staleness-off.03 (F1, failure path): under `mode: off` a bound file whose bytes are gone is still `stale-evidence`.
+/// gate.staleness-off.03 (F1, failure path): under `evidence-stale: off` a bound file whose bytes are gone is still `stale-evidence`.
 #[test]
 fn gate_staleness_off_03_a_bound_file_whose_bytes_are_gone_is_still_stale_evidence_under_off() {
-    let dir = project_with_a_lost_bound_file("staleness:\n  mode: off\n");
+    let dir = project_with_a_lost_bound_file("lint:\n  rules:\n    evidence-stale: off\n");
     assert_lost_file_is_stale(dir.path(), "mode off");
 }
 
-/// gate.staleness-off.08 (F2, failure path): under `mode: warn` a bound file whose bytes are gone still fails the gate.
+/// gate.staleness-off.08 (F2, failure path): under `evidence-stale: warn` a bound file whose bytes are gone still fails the gate.
 #[test]
 fn gate_staleness_off_08_a_bound_file_whose_bytes_are_gone_still_fails_the_gate_under_warn() {
-    let dir = project_with_a_lost_bound_file("staleness:\n  mode: warn\n");
+    let dir = project_with_a_lost_bound_file("lint:\n  rules:\n    evidence-stale: warn\n");
     assert_lost_file_is_stale(dir.path(), "mode warn");
 }
 
-/// gate.staleness-off.04 (F1): in a depth-1 clone under `mode: off`, `status` prints no `STALENESS_UNRESOLVABLE`; with the mode removed the same clone prints it.
+/// gate.staleness-off.04 (F1): in a depth-1 clone under `evidence-stale: off`, `status` prints no `STALENESS_UNRESOLVABLE`; with `error` the same clone prints it.
 #[test]
 fn gate_staleness_off_04_status_in_a_shallow_clone_prints_no_unresolvable_warning_under_off() {
-    let origin = stale_project("  mode: off\n");
+    let origin = stale_project("off");
     let shallow = clone_of(origin.path(), true);
     assert!(
         !status_warnings(shallow.path()).contains(&"STALENESS_UNRESOLVABLE".to_string()),
         "mode off asks git nothing"
     );
 
-    write(
-        shallow.path(),
-        ".canon/policy.yaml",
-        "staleness:\n  max_commits_behind: 1\n",
-    );
+    policy::put(shallow.path(), "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n");
     assert!(
         status_warnings(shallow.path()).contains(&"STALENESS_UNRESOLVABLE".to_string()),
         "the same clone without the mode says the base commit is missing"
@@ -314,10 +317,10 @@ fn gate_staleness_off_04_status_in_a_shallow_clone_prints_no_unresolvable_warnin
 
 // ── F2: warn ──
 
-/// gate.staleness-off.07 (F2): under `mode: warn` the gate exits 0 and `advisories[]` holds one `stale_evidence` item for the cell, with the detail a violation has under `require`.
+/// gate.staleness-off.07 (F2): under `evidence-stale: warn` the gate exits 0 and `advisories[]` holds one `stale_evidence` item for the cell, with the detail a violation has at `error`.
 #[test]
 fn gate_staleness_off_07_mode_warn_lists_the_stale_cell_in_one_advisory_and_exits_zero() {
-    let dir = stale_project("  mode: warn\n");
+    let dir = stale_project("warn");
     let repo = dir.path();
     let (status, violations, advisories) = gate(repo, None);
     assert_eq!(
@@ -332,11 +335,7 @@ fn gate_staleness_off_07_mode_warn_lists_the_stale_cell_in_one_advisory_and_exit
     let item = items[0].as_str().unwrap();
     assert!(item.starts_with(SCENARIO), "{item}");
 
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "staleness:\n  mode: require\n  max_commits_behind: 1\n",
-    );
+    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n");
     let (_, violations, _) = gate(repo, None);
     let detail = &violations
         .iter()
@@ -351,67 +350,72 @@ fn gate_staleness_off_07_mode_warn_lists_the_stale_cell_in_one_advisory_and_exit
 
 // ── F3: require and wrong values ──
 
-/// gate.staleness-off.09 (F3, failure path): `mode: sometimes` and `enabled: false` each fail the gate with an `uncovered-cell` violation naming the allowed values or keys; the check stays on.
+/// gate.staleness-off.09 (F3, failure path): a level that is none and an option that is none each fail the gate with an `uncovered-cell` violation naming the allowed levels or options; the check stays on.
 #[test]
 fn gate_staleness_off_09_a_wrong_mode_and_an_unknown_key_fail_the_gate_as_uncovered_cell() {
-    for (policy, named) in [
+    for (rule, entry, named) in [
         (
-            "staleness:\n  mode: sometimes\n  max_commits_behind: 1\n",
-            vec!["sometimes", "off, warn, require"],
+            "sometimes",
+            "",
+            vec!["sometimes", "off, hint, info, warn, error"],
         ),
         (
-            "staleness:\n  enabled: false\n  max_commits_behind: 1\n",
-            vec!["enabled", "max_commits_behind, mode, surface_scoped"],
+            "{ level: off, options: { enabled: false } }",
+            ".options.enabled",
+            vec!["max_commits_behind, surface_scoped"],
         ),
     ] {
-        let dir = project(policy);
+        let dir = project(&format!("lint:\n  rules:\n    evidence-stale: {rule}\n"));
         let repo = dir.path();
         add_evidence(repo, &["--surface-ref", "src/"]);
         commit_all(repo, "evidence");
         write(repo, "src/main.rs", "2");
         commit_all(repo, "code moved");
         let (status, violations, _) = gate(repo, None);
-        assert_eq!(status, Some(1), "{policy}: {violations:?}");
+        assert_eq!(status, Some(1), "{rule}: {violations:?}");
+        let subject_of_rule = format!("lint.rules.evidence-stale{entry}");
         let refused: Vec<_> = violations
             .iter()
-            .filter(|(class, subject, _)| class == "uncovered-cell" && subject == "staleness")
+            .filter(|(class, subject, _)| class == "uncovered-cell" && *subject == subject_of_rule)
             .collect();
-        assert_eq!(refused.len(), 1, "{policy}: {violations:?}");
+        assert_eq!(refused.len(), 1, "{rule}: {violations:?}");
         for name in &named {
-            assert!(refused[0].2.contains(name), "{policy}: {}", refused[0].2);
+            assert!(refused[0].2.contains(name), "{rule}: {}", refused[0].2);
         }
         assert_eq!(
             stale_subjects(&violations),
             vec![SCENARIO],
-            "{policy}: the check stays on, so a typo never reads as off"
+            "{rule}: the check stays on, so a typo never reads as off"
         );
     }
 }
 
-/// gate.staleness-off.10 (F3): `canon context` says the mode of `staleness`: in text as the level of `evidence-stale` with its options, in JSON as `mode`. Absent, it is `require` in JSON, and the text says that the rule is at its default.
+/// gate.staleness-off.10 (F3): `canon context` says the mode of `staleness`: the level of `evidence-stale` with its options. Absent, it is `error` in JSON, and the text says that the rule is at its default.
 #[test]
 fn gate_staleness_off_10_canon_context_prints_the_staleness_mode() {
     for (policy, mode, line) in [
         (
-            "staleness:\n  mode: warn\n",
+            "lint:\n  rules:\n    evidence-stale: warn\n",
             "warn",
             "    evidence-stale: warn (max_commits_behind: ",
         ),
         (
-            "staleness:\n  mode: off\n",
+            "lint:\n  rules:\n    evidence-stale: off\n",
             "off",
             "    evidence-stale: off",
         ),
         (
             "",
-            "require",
+            "error",
             "  lint (0 rules set, the others at their default;",
         ),
     ] {
         let dir = project(policy);
         let repo = dir.path();
         let json = ok(repo, &["context"]);
-        assert_eq!(json["data"]["policy"]["staleness"]["mode"], mode, "{json}");
+        let rules = json["data"]["policy"]["lint"]["rules"].as_array().unwrap();
+        let rule = rules.iter().find(|line| line["rule"] == "evidence-stale");
+        assert_eq!(rule.unwrap()["level"], mode, "{json}");
         let out = hermetic::canon()
             .args(["context"])
             .current_dir(repo)

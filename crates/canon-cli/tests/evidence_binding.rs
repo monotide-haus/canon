@@ -1,10 +1,12 @@
-//! Experimental evidence binding end to end through the real binary:
+//! Evidence binding end to end through the real binary:
 //! `canon evidence add --report` reads a JUnit file the "team's runner"
-//! wrote (canon runs nothing), and `experimental.evidence_binding`
+//! wrote (canon runs nothing), and the lint rule `evidence-binding`
 //! decides whether `canon gate check` holds the scenario to it.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -25,12 +27,11 @@ fn text(output: &Output) -> String {
     )
 }
 
-fn policy(repo: &Path, mode: &str) {
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        format!("experimental:\n  evidence_binding:\n    mode: {mode}\n    strength: report\n"),
-    )
-    .unwrap();
+fn policy(repo: &Path, level: &str) {
+    policy::put(
+        repo,
+        format!("lint: {{ rules: {{ evidence-binding: {{ level: {level}, options: {{ strength: report }} }} }} }}\n"),
+    );
 }
 
 fn attest(repo: &Path, extra: &[&str]) -> Output {
@@ -95,7 +96,7 @@ fn require_mode_holds_a_scenario_to_a_passing_report_and_warn_never_fails() {
     assert!(off.status.success(), "{}", text(&off));
 
     // require + strength report: an attested-only record is red.
-    policy(repo, "require");
+    policy(repo, "error");
     let red = canon(repo, &["gate", "check"]);
     assert_eq!(red.status.code(), Some(1), "{}", text(&red));
     assert!(text(&red).contains("cart.add.01"), "{}", text(&red));

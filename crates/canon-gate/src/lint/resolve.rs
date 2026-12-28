@@ -15,10 +15,17 @@ use crate::policy::PolicyField;
 /// takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LintProblem {
-    /// The entry as a path: `lint.rules.evidence-stale.options.max_commits_behind`.
+    /// The entry as a path: `lint.rules.evidence-stale.options.max_commits_behind`. The old keys that are left are one entry.
     pub entry: String,
     /// What is wrong with it and what is allowed there.
     pub detail: String,
+}
+
+impl LintProblem {
+    /// Whether old keys are left, which `canon migrate` moves, and not an entry somebody has to correct.
+    pub fn is_old_key(&self) -> bool {
+        !self.entry.starts_with("lint")
+    }
 }
 
 impl std::fmt::Display for LintProblem {
@@ -286,10 +293,9 @@ pub(crate) struct Document {
 }
 
 impl Document {
-    /// The document `value`, whose `risk_routing` is `risk_routing`. The section and the old keys are never read together:
-    /// where there is a section, it alone says the rules. `None` when an old key does not read, which the check of that key
-    /// reports.
-    pub(crate) fn of(
+    /// The document `value`, whose `risk_routing` is `risk_routing`. It may be one approved before 0.72, so its old keys are
+    /// read where it has no section. `None` when one of them does not read.
+    fn of(
         value: &Value,
         risk_routing: BTreeMap<String, PolicyField<bool>>,
         predicates: &Predicates<'_>,

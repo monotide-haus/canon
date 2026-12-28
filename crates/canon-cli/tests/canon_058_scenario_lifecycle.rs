@@ -5,6 +5,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 
@@ -86,7 +88,7 @@ fn init_repo(policy_yaml: &str) -> TempDir {
     )
     .unwrap();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(repo.join(".canon/policy.yaml"), policy_yaml).unwrap();
+    policy::put(repo, policy_yaml);
     std::fs::write(
         repo.join(".gitignore"),
         ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/index/\n.canon/*.lock\n",
@@ -167,7 +169,7 @@ fn write_sealed_scenario_state(
 /// is deleted), and returns `unchanged: true` on identical repeat.
 #[test]
 fn scenario_retire_01_commits_state_excludes_from_gate_and_moves_out_of_dangling() {
-    let dir = init_repo("spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n");
+    let dir = init_repo("lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
     let repo = dir.path();
 
     create_scenario(repo, "demo.one.01", "happy");
@@ -325,7 +327,7 @@ fn scenario_retire_01_commits_state_excludes_from_gate_and_moves_out_of_dangling
 /// excludes retired scenarios even while `.feature` lines remain.
 #[test]
 fn scenario_retire_02_refuses_last_failure_unknown_unrelayed_reuse_and_flow_bypass() {
-    let dir = init_repo("spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n");
+    let dir = init_repo("lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
     let repo = dir.path();
 
     create_scenario(repo, "demo.one.01", "happy");
@@ -576,7 +578,7 @@ fn scenario_retire_02_refuses_last_failure_unknown_unrelayed_reuse_and_flow_bypa
 /// `canon query --kind scenario_state --status superseded`, and links old and new in `canon trace`.
 #[test]
 fn scenario_supersede_01_validates_replacements_and_exposes_query_and_trace() {
-    let dir = init_repo("spec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n");
+    let dir = init_repo("lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
     let repo = dir.path();
 
     create_scenario(repo, "demo.old.01", "happy");
@@ -714,7 +716,7 @@ fn scenario_supersede_01_validates_replacements_and_exposes_query_and_trace() {
 /// already-closed replacement, forked `scenario_state`, and supersession cycles.
 #[test]
 fn scenario_supersede_02_refuses_self_undeclared_closed_forked_and_cycles() {
-    let dir = init_repo("spec_coverage:\n  require_evidence: false\n");
+    let dir = init_repo("lint: {}\n");
     let repo = dir.path();
 
     create_scenario(repo, "demo.one.01", "happy");
@@ -884,7 +886,7 @@ fn scenario_supersede_02_refuses_self_undeclared_closed_forked_and_cycles() {
 /// clean while intact or after closing the scenario and deleting its test.
 #[test]
 fn evidence_test_target_01_binds_report_and_explicit_test_file_with_specific_symbol() {
-    let dir = init_repo("staleness:\n  mode: off\nspec_coverage:\n  require_evidence: true\n  require_cases: [failure]\n");
+    let dir = init_repo("lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    evidence-stale: off\n    case-missing: { level: error, options: { cases: [failure] } }\n");
     let repo = dir.path();
 
     create_scenario(repo, "demo.one.01", "happy");
@@ -1121,10 +1123,10 @@ fn evidence_test_target_01_binds_report_and_explicit_test_file_with_specific_sym
 
 /// evidence.test-target.02 (F3 failure path): deleting or renaming the bound test file or bound
 /// test symbol inside a surviving file fails `canon gate check` with `stale-evidence` (even with
-/// `staleness.mode: off`), and invalid `--test-file` arguments fail with the expected ATIP codes.
+/// `evidence-stale: off`), and invalid `--test-file` arguments fail with the expected ATIP codes.
 #[test]
 fn evidence_test_target_02_fails_gate_on_deleted_file_or_symbol_and_refuses_bad_flag() {
-    let dir = init_repo("staleness:\n  mode: off\nspec_coverage:\n  require_evidence: false\n");
+    let dir = init_repo("lint:\n  rules:\n    evidence-stale: off\n");
     let repo = dir.path();
 
     create_scenario(repo, "demo.one.01", "happy");

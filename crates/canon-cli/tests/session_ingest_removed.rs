@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Output;
@@ -501,11 +503,7 @@ fn ingest_removal_16_the_old_evidence_of_a_tombstoned_scenario_is_not_stale_evid
             .status
             .success()
     );
-    fs::write(
-        repo.join(".canon/policy.yaml"),
-        "staleness:\n  max_commits_behind: 2\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 2 } }\n");
     for id in ["gone.leaf.01", "kept.leaf.01"] {
         assert_eq!(
             canon_in(
@@ -607,11 +605,7 @@ fn one_scenario_past_the_ceiling(repo: &Path) {
             .status
             .success()
     );
-    fs::write(
-        repo.join(".canon/policy.yaml"),
-        "staleness:\n  max_commits_behind: 2\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 2 } }\n");
     assert_eq!(
         canon_in(
             repo,

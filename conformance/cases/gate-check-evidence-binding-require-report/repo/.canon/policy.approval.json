@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "policy_digest": "sha256:56a2eb0e458904f2ed661e675cc2e966c5e5f9f5aa0e0910bd255e250f853623",
+  "approved_by": "Ana",
+  "approved_at": "2026-10-09T00:00:00Z",
+  "meaning": "approval",
+  "note": "the policy of the fixture",
+  "history": [
+    {
+      "at": "1970-01-01T00:00:00Z",
+      "rules": {
+        "evidence-binding": {
+          "level": "error",
+          "options": {
+            "cases": [],
+            "lanes": [],
+            "scope": "all",
+            "strength": "report"
+          }
+        }
+      }
+    }
+  ]
+}

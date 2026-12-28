@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 mod support;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -837,11 +839,7 @@ fn subject_lifecycle_33_a_change_adopted_by_a_second_subject_belongs_to_both_and
     );
 
     // An open blocker on the shared change.
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n  require_review: {}\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     let envelope = Envelope::new(
         1,
         RecordKind::Finding,

@@ -9,6 +9,8 @@
 mod advisory;
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 mod support;
@@ -29,7 +31,7 @@ use chrono::{Duration, Utc};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
-const POLICY: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const POLICY: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 const SCENARIO: &str = "world.demo.01";
 
 fn git(repo: &Path, args: &[&str]) {
@@ -60,7 +62,7 @@ fn repo() -> TempDir {
         format!("{}\n", canon_model::paths::FORMAT_VERSION),
     )
     .unwrap();
-    std::fs::write(r.join(".canon/policy.yaml"), POLICY).unwrap();
+    policy::put(r, POLICY);
     dir
 }
 
@@ -271,7 +273,7 @@ fn move_to(repo: &Path, status: &str, extra: &[&str]) -> Output {
 }
 
 fn write_policy(repo: &Path, extra: &str) {
-    std::fs::write(repo.join(".canon/policy.yaml"), format!("{POLICY}{extra}")).unwrap();
+    policy::put(repo, format!("{POLICY}{extra}"));
 }
 
 fn in_days(days: i64) -> String {
@@ -326,15 +328,14 @@ fn gate_advisory_02_without_a_standing_approval_everything_blocks() {
     }
     assert!(!advisory_kinds(&without).contains(&"advisory_off"));
 
-    // Never approved: the very refusal, and the same violations.
-    write_policy(
+    // Never approved: the very refusal. The rules nobody approved judge no earlier record, so the gate has nothing to warn of.
+    write_unapproved(
         r,
         &format!("advisory: {{ until: {}, reason: why }}\n", in_days(5)),
     );
     assert_eq!(json_of(&move_to(r, "shipped", &[]))["error"], error);
-    let (exit, body) = gate(r);
-    assert_eq!(exit, Some(1), "{body}");
-    assert_eq!(body["data"]["violations"], without["data"]["violations"]);
+    let (_, body) = gate(r);
+    assert!(body["data"].get("warnings").is_none(), "{body}");
     assert!(advisory_kinds(&body).contains(&"advisory_off"), "{body}");
 
     let stands_off = |what: &str| {
@@ -424,7 +425,7 @@ fn gate_advisory_04_a_malformed_section_fails_the_check_and_is_not_approved() {
             "CONFIG_INVALID",
         ),
     ] {
-        write_policy(r, &section);
+        write_unapproved(r, &section);
         let (exit, body) = gate(r);
         assert_eq!(exit, Some(1), "{section}: {body}");
         assert!(
@@ -942,13 +943,19 @@ fn gate_advisory_24_the_last_days_list_what_blocks_after_the_end() {
     assert_eq!(mode(r)["ending"]["count"], 0);
 }
 
+/// The policy with `extra`, which nobody approved.
+fn write_unapproved(repo: &Path, extra: &str) {
+    write_policy(repo, extra);
+    std::fs::remove_file(repo.join(".canon/policy.approval.json")).unwrap();
+}
+
 /// A server words a finding only after `canon gate check` has compared the ship guard's with its own: a subject shipped under
 /// the mode has the same violations listed there as in its folder, none of them twice.
 #[test]
 fn a_server_lists_a_shipped_subject_s_violation_once() {
     let dir = unreviewed();
     let r = dir.path();
-    write_policy(r, "  require_proof: {}\n");
+    write_policy(r, "    proof-level: error\n");
     set_mode(r, 10, 0);
     let out = move_to(r, "shipped", &[]);
     assert!(out.status.success(), "{}", text(&out));

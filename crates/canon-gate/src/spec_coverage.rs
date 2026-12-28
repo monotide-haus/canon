@@ -37,7 +37,7 @@
 //! - **Mismatched** — its folded divergence state is `Open`,
 //!   `StillDivergent`, or `ResolvedInvalid`, or its latest ledger
 //!   verdict is `Divergent`.
-//! - **Golden-path only** — with `require_cases`, a feature surface
+//! - **Golden-path only** — under `case-missing`, a feature surface
 //!   (`<area>.<surface>`) none of whose in-scope scenarios carries a
 //!   required `@case:` (typically `failure`). Evidence presence cannot
 //!   see this gap: three attested happy-path scenarios read as fully
@@ -52,7 +52,7 @@
 //! details, because the class vocabulary describes gate OUTCOMES, not
 //! causes.
 //!
-//! With `require_review` (issue #2), this check also runs
+//! Under `review-missing`, `open-blocker` and `blocker-unverified` (issue #2), this check also runs
 //! [`crate::review_gate`]'s rule: an in-scope scenario without a
 //! qualifying review is `unreviewed-promotion`, and an open blocker
 //! finding on an in-scope subject's change is `open-blocker`. See that
@@ -83,7 +83,6 @@ use crate::context::{GateCheck, GateContext};
 use crate::derived::{latest_of, stamps_of};
 use crate::failure_class::{FailureClass, Violation};
 use crate::lint::{At, Options, RuleId, Settings};
-use crate::policy::SpecCoverage;
 use crate::review_gate;
 
 /// Whether `canon gate check` judges the spec corpus under this context's policy: it writes a lint rule about the corpus,
@@ -124,15 +123,6 @@ impl GateCheck for SpecCoverageCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        // Present but broken. `PolicyResolution::resolve` is frozen infallible so it could not refuse at load; refusing
-        // HERE is what stops a typo from being silently identical to never opting in.
-        if let Some(SpecCoverage::Invalid { detail }) = &ctx.policy.spec_coverage {
-            return vec![Violation::new(
-                FailureClass::UncoveredCell,
-                "spec_coverage",
-                format!("policy.yaml's `spec_coverage` section is unusable ({detail}); refusing rather than treating it as absent"),
-            )];
-        }
         // No rule about the corpus is written, and the defaults ask nothing here.
         if !judges_corpus(ctx) {
             return Vec::new();
@@ -430,7 +420,7 @@ impl CaseGap {
 /// `required` case, grouped by `(project_id, <area>.<surface>)`.
 ///
 /// The ONE case-coverage rule: `canon gate check` applies it to the
-/// scenarios `spec_coverage` puts in scope, and the `verifying →
+/// scenarios `evidence-steps` puts in scope, and the `verifying →
 /// shipped` subject gate applies it to the scenarios a subject owns. An
 /// untagged scenario counts toward a surface but satisfies no case — an
 /// unclassified corpus therefore reports every surface, rather than
@@ -510,19 +500,18 @@ pub fn latest_by_scenario(
 }
 
 /// Whether the policy says which scenarios need evidence, in either direction: it writes a rule about the corpus or the scope
-/// of `evidence-steps`, or holds a broken `spec_coverage`.
+/// of `evidence-steps`, or cannot be told what it asks.
 pub(crate) fn asks_for_evidence(ctx: &GateContext) -> bool {
     judges_corpus(ctx)
         || ctx.policy.lint.is_written(RuleId::EVIDENCE_STEPS)
-        || ctx.policy.spec_coverage.is_some()
+        || !ctx.policy.lint.problems().is_empty()
 }
 
-/// The scenario count behind `canon gate check`'s "spec_coverage is off"
+/// The scenario count behind `canon gate check`'s "no lint rule asks for evidence"
 /// advisory (0.14 D3): `Some(n)` when `policy.yaml` has NO
 /// rule about the corpus (0.72: nor `evidence-steps`) and the corpus holds `n > 0` scenarios
 /// (latest generation per `(project_id, scenario_id)`), else `None`. A
-/// present section, including an invalid one (already a violation), is
-/// never "off". Advisory only: it never adds a violation, so the exit
+/// policy that is wrong (already a violation) is never "off". Advisory only: it never adds a violation, so the exit
 /// code is unchanged.
 pub fn coverage_off_scenarios(ctx: &GateContext, judged: impl Fn(&str) -> bool) -> Option<usize> {
     if asks_for_evidence(ctx) {
@@ -704,7 +693,7 @@ fn mismatch_detail(state: &FoldedState) -> Option<String> {
 mod tests {
     use super::*;
     use crate::lint::LintPolicy;
-    use crate::policy::{PolicyField, StalenessPolicy};
+    use crate::policy::PolicyResolution;
     use canon_model::DivergenceFields;
     use canon_model::{
         Actor, Divergence, DivergenceStatus, Envelope, RecordKind, RoleId, SpecDigest,
@@ -793,20 +782,34 @@ mod tests {
         )
     }
 
-    /// The `lint` section that asks what `section` asks.
-    fn lint_of(section: &SpecCoverage) -> LintPolicy {
-        let SpecCoverage::Active {
-            require_evidence,
+    /// What a test wants of the corpus, for [`lint_of`].
+    #[derive(Default)]
+    struct Wanted {
+        evidence: bool,
+        /// Empty is every scenario.
+        scope: Vec<SubjectStatus>,
+        exclude_lanes: Vec<String>,
+        cases: Vec<String>,
+        review: Option<WantedReview>,
+    }
+
+    /// `review-missing`, and with `blockers` the two rules about blocker findings.
+    struct WantedReview {
+        scope: Vec<SubjectStatus>,
+        distinct_actor: bool,
+        blockers: bool,
+    }
+
+    const CLAIMED_DONE: [SubjectStatus; 2] = [SubjectStatus::Verifying, SubjectStatus::Shipped];
+
+    fn lint_of(wanted: &Wanted) -> LintPolicy {
+        let Wanted {
+            evidence,
             scope,
             exclude_lanes,
-            require_cases,
-            require_review,
-            disallow_unowned,
-            ..
-        } = section
-        else {
-            return LintPolicy::default();
-        };
+            cases,
+            review,
+        } = wanted;
         let statuses = |scope: &[SubjectStatus]| {
             if scope.is_empty() {
                 return "all".to_string();
@@ -821,26 +824,26 @@ mod tests {
         let mut rules = vec![format!(
             "evidence-steps: {{ level: error, options: {{ scope: {scoped} }} }}"
         )];
-        if *require_evidence {
+        if *evidence {
             rules.extend(
                 ["evidence-missing", "evidence-divergent"].map(|rule| {
                     format!("{rule}: {{ level: error, options: {{ scope: {scoped} }} }}")
                 }),
             );
         }
-        if !require_cases.is_empty() {
+        if !cases.is_empty() {
             rules.push(format!(
                 "case-missing: {{ level: error, options: {{ scope: {scoped}, cases: [{}] }} }}",
-                require_cases.join(", ")
+                cases.join(", ")
             ));
         }
-        if let Some(review) = require_review {
+        if let Some(review) = review {
             let scope = statuses(&review.scope);
             let distinct = review.distinct_actor;
             rules.push(format!(
                 "review-missing: {{ level: error, options: {{ scope: {scope}, distinct_actor: {distinct} }} }}"
             ));
-            if review.block_on_findings {
+            if review.blockers {
                 rules.push(format!(
                     "open-blocker: {{ level: error, options: {{ scope: {scope} }} }}"
                 ));
@@ -849,9 +852,6 @@ mod tests {
                 ));
             }
         }
-        if *disallow_unowned {
-            rules.push("scenario-unowned: error".to_string());
-        }
         LintPolicy::always(&format!(
             "{{ exclude_lanes: [{}], rules: {{ {} }} }}",
             exclude_lanes.join(", "),
@@ -859,25 +859,10 @@ mod tests {
         ))
     }
 
-    fn policy(spec_coverage: Option<SpecCoverage>) -> crate::policy::PolicyResolution {
-        crate::policy::PolicyResolution {
-            trust_required: BTreeMap::new(),
-            trust_sample: BTreeMap::new(),
-            staleness: StalenessPolicy {
-                mode: crate::policy::StalenessMode::Require,
-                max_commits_behind: PolicyField::Flat(50),
-                surface_scoped: PolicyField::Flat(true),
-            },
-            risk_routing: BTreeMap::new(),
-            risk_tiers: BTreeMap::new(),
-            lint: spec_coverage
-                .as_ref()
-                .map_or_else(LintPolicy::default, lint_of),
-            spec_coverage,
-            evidence_binding: None,
-            reviews: None,
-            test_targets: crate::policy::TestTargetsMode::default(),
-            diagnostics: Vec::new(),
+    fn policy(wanted: Option<Wanted>) -> PolicyResolution {
+        PolicyResolution {
+            lint: wanted.as_ref().map_or_else(LintPolicy::default, lint_of),
+            ..PolicyResolution::default()
         }
     }
 
@@ -907,13 +892,13 @@ mod tests {
         }
     }
 
-    fn context(corpus: Corpus, spec_coverage: Option<SpecCoverage>) -> GateContext {
+    fn context(corpus: Corpus, wanted: Option<Wanted>) -> GateContext {
         GateContext {
             ctx: crate::context::GateCtx {
                 repo: "/tmp/repo".into(),
                 ledger_root: "/tmp/repo/.canon/ledger".into(),
             },
-            policy: policy(spec_coverage),
+            policy: policy(wanted),
             evidence: corpus.evidence,
             audits: corpus.audits,
             scenarios: corpus.scenarios,
@@ -940,40 +925,26 @@ mod tests {
         }
     }
 
-    fn run(corpus: Corpus, spec_coverage: Option<SpecCoverage>) -> Vec<Violation> {
-        SpecCoverageCheck.run(&context(corpus, spec_coverage))
+    fn run(corpus: Corpus, wanted: Option<Wanted>) -> Vec<Violation> {
+        SpecCoverageCheck.run(&context(corpus, wanted))
     }
 
-    fn active(scope: Vec<SubjectStatus>) -> Option<SpecCoverage> {
-        Some(SpecCoverage::Active {
-            require_evidence: true,
+    fn active(scope: Vec<SubjectStatus>) -> Option<Wanted> {
+        Some(Wanted {
+            evidence: true,
             scope,
-            exclude_lanes: Vec::new(),
-            require_cases: Vec::new(),
-            require_review: None,
-            require_audit: None,
-            require_ci_run: None,
-            require_proof: None,
-            disallow_unowned: false,
-            disallow_dangling_references: false,
+            ..Wanted::default()
         })
     }
 
-    fn requiring(cases: &[&str], exclude_lanes: &[&str]) -> Option<SpecCoverage> {
-        Some(SpecCoverage::Active {
-            require_evidence: false,
-            scope: Vec::new(),
+    fn requiring(cases: &[&str], exclude_lanes: &[&str]) -> Option<Wanted> {
+        Some(Wanted {
             exclude_lanes: exclude_lanes
                 .iter()
                 .map(std::string::ToString::to_string)
                 .collect(),
-            require_cases: cases.iter().map(std::string::ToString::to_string).collect(),
-            require_review: None,
-            require_audit: None,
-            require_ci_run: None,
-            require_proof: None,
-            disallow_unowned: false,
-            disallow_dangling_references: false,
+            cases: cases.iter().map(std::string::ToString::to_string).collect(),
+            ..Wanted::default()
         })
     }
 
@@ -1056,22 +1027,13 @@ mod tests {
     }
 
     #[test]
-    fn require_evidence_false_is_also_silent() {
+    fn a_section_without_an_evidence_rule_is_also_silent() {
         let mut corpus = Corpus::new();
         corpus.scenarios = vec![scenario("p.a.01", None)];
         assert!(run(
             corpus,
-            Some(SpecCoverage::Active {
-                require_evidence: false,
-                scope: Vec::new(),
-                exclude_lanes: Vec::new(),
-                require_cases: Vec::new(),
-                require_review: None,
-                require_audit: None,
-                require_ci_run: None,
-                require_proof: None,
-                disallow_unowned: false,
-                disallow_dangling_references: false,
+            Some(Wanted {
+                ..Wanted::default()
             })
         )
         .is_empty());
@@ -1096,17 +1058,10 @@ mod tests {
         let mut excluded = scenario("p.a.01", None);
         excluded.lane = Some("process".to_string());
         corpus.scenarios = vec![excluded];
-        let policy = Some(SpecCoverage::Active {
-            require_evidence: true,
-            scope: Vec::new(),
+        let policy = Some(Wanted {
+            evidence: true,
             exclude_lanes: vec!["process".to_string()],
-            require_cases: Vec::new(),
-            require_review: None,
-            require_audit: None,
-            require_ci_run: None,
-            require_proof: None,
-            disallow_unowned: false,
-            disallow_dangling_references: false,
+            ..Wanted::default()
         });
         assert!(run(corpus, policy).is_empty());
     }
@@ -1117,17 +1072,10 @@ mod tests {
         let mut scenario = scenario("p.a.01", None);
         scenario.lane = Some("behavior".to_string());
         corpus.scenarios = vec![scenario];
-        let policy = Some(SpecCoverage::Active {
-            require_evidence: true,
-            scope: Vec::new(),
+        let policy = Some(Wanted {
+            evidence: true,
             exclude_lanes: vec!["process".to_string()],
-            require_cases: Vec::new(),
-            require_review: None,
-            require_audit: None,
-            require_ci_run: None,
-            require_proof: None,
-            disallow_unowned: false,
-            disallow_dangling_references: false,
+            ..Wanted::default()
         });
         assert_eq!(run(corpus, policy).len(), 1);
     }
@@ -1319,50 +1267,26 @@ mod tests {
         assert_eq!(out.len(), 1);
     }
 
-    // ── refusals ──
+    // ── reviews and blockers (issue #2) ──
 
-    /// A poisoned section must not behave like an absent one, or a typo
-    /// silently equals never opting in.
-    #[test]
-    fn a_poisoned_policy_section_refuses_instead_of_passing() {
-        let out = run(
-            Corpus::new(),
-            Some(SpecCoverage::Invalid {
-                detail: "bad scope".to_string(),
-            }),
-        );
-        assert_eq!(out.len(), 1);
-        assert!(out[0].detail.contains("unusable"), "{}", out[0].detail);
-    }
-
-    // ── require_review (issue #2) ──
-
-    use crate::policy::RequireReview;
     use canon_model::{
         Finding, FindingDisposition, FindingSeverity, ProvenanceRef, Review, StatusOverride,
         WaivedViolation,
     };
 
-    fn reviewing(scope: Vec<SubjectStatus>, distinct_actor: bool) -> Option<SpecCoverage> {
-        reviewing_with(RequireReview {
+    fn reviewing(scope: Vec<SubjectStatus>, distinct_actor: bool) -> Option<Wanted> {
+        reviewing_with(WantedReview {
             scope,
             distinct_actor,
-            block_on_findings: true,
+            blockers: true,
         })
     }
 
-    fn reviewing_with(review: RequireReview) -> Option<SpecCoverage> {
-        Some(SpecCoverage::Active {
-            require_evidence: false,
-            scope: Vec::new(),
+    fn reviewing_with(review: WantedReview) -> Option<Wanted> {
+        Some(Wanted {
             exclude_lanes: vec!["process".to_string()],
-            require_cases: Vec::new(),
-            require_review: Some(review),
-            require_audit: None,
-            require_ci_run: None,
-            require_proof: None,
-            disallow_unowned: false,
-            disallow_dangling_references: false,
+            review: Some(review),
+            ..Wanted::default()
         })
     }
 
@@ -1454,10 +1378,7 @@ mod tests {
         ];
         corpus.evidence = vec![evidence("p.a.01", EvidenceVerdict::Faithful)];
 
-        let out = run(
-            corpus,
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        );
+        let out = run(corpus, reviewing(CLAIMED_DONE.to_vec(), true));
         assert_eq!(out.len(), 1, "{out:?}");
         assert_eq!(out[0].class, FailureClass::UnreviewedPromotion);
         assert_eq!(
@@ -1481,10 +1402,7 @@ mod tests {
             ];
             c
         };
-        let out = run(
-            corpus(),
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        );
+        let out = run(corpus(), reviewing(CLAIMED_DONE.to_vec(), true));
         assert_eq!(out.len(), 1, "{out:?}");
         assert!(
             out[0].detail.contains("`agent-a`") && out[0].detail.contains("distinct_actor"),
@@ -1492,11 +1410,7 @@ mod tests {
             out[0].detail
         );
 
-        assert!(run(
-            corpus(),
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), false)
-        )
-        .is_empty());
+        assert!(run(corpus(), reviewing(CLAIMED_DONE.to_vec(), false)).is_empty());
     }
 
     #[test]
@@ -1514,7 +1428,7 @@ mod tests {
             c.reviews = vec![r];
             c
         };
-        let distinct = || reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true);
+        let distinct = || reviewing(CLAIMED_DONE.to_vec(), true);
 
         // Another actor id, but the same session: the implementer
         // re-labelled itself. The detail names the session rule.
@@ -1530,7 +1444,7 @@ mod tests {
         // Without distinct_actor no identity rule applies.
         assert!(run(
             corpus(Some("s-impl"), Some("s-impl")),
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), false)
+            reviewing(CLAIMED_DONE.to_vec(), false)
         )
         .is_empty());
     }
@@ -1544,15 +1458,11 @@ mod tests {
         corpus.subjects = vec![subject("live", SubjectStatus::Shipped)];
         corpus.evidence = vec![evidence("p.a.01", EvidenceVerdict::Faithful)];
         corpus.reviews = vec![review("p.a.01", "reviewer-2", "reviewer-2")];
-        assert!(run(
-            corpus,
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true)
-        )
-        .is_empty());
+        assert!(run(corpus, reviewing(CLAIMED_DONE.to_vec(), true)).is_empty());
     }
 
     /// One verifying subject owning `p.a.01`, with implementer evidence,
-    /// under `require_review` with `distinct_actor`. Its records carry a
+    /// under `review-missing` with `distinct_actor`. Its records carry a
     /// fixed `at`, so every call builds byte-identical records (and the
     /// same pins).
     fn pinned_corpus() -> GateContext {
@@ -1565,10 +1475,7 @@ mod tests {
         corpus.scenarios = vec![s];
         corpus.subjects = vec![subject("live", SubjectStatus::Verifying)];
         corpus.evidence = vec![e];
-        context(
-            corpus,
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        )
+        context(corpus, reviewing(CLAIMED_DONE.to_vec(), true))
     }
 
     /// A review by `reviewer`, `offset` seconds after now, pinned to what
@@ -1793,7 +1700,7 @@ mod tests {
         );
         // Not even without distinct_actor: an unsigned review is never an approval.
         let mut lax = with(vec![pinned_review(&base, "reviewer-2", Indeterminate, 1)]);
-        lax.policy = policy(reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), false));
+        lax.policy = policy(reviewing(CLAIMED_DONE.to_vec(), false));
         assert_eq!(SpecCoverageCheck.run(&lax).len(), 1);
 
         // Signed, then indeterminate, by the same reviewer: the later one wins.
@@ -1907,10 +1814,7 @@ mod tests {
                 0,
             ),
         ];
-        let out = run(
-            corpus,
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        );
+        let out = run(corpus, reviewing(CLAIMED_DONE.to_vec(), true));
         assert_eq!(
             out.iter()
                 .map(|v| (v.class, v.subject.as_str()))
@@ -1958,10 +1862,7 @@ mod tests {
             FindingDisposition::Open,
             0,
         )];
-        let ctx = context(
-            corpus,
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        );
+        let ctx = context(corpus, reviewing(CLAIMED_DONE.to_vec(), true));
 
         let out = SpecCoverageCheck.run(&ctx);
         assert_eq!(
@@ -2154,10 +2055,7 @@ mod tests {
             FindingDisposition::Open,
             0,
         )];
-        let ctx = context(
-            corpus,
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        );
+        let ctx = context(corpus, reviewing(CLAIMED_DONE.to_vec(), true));
 
         assert!(SpecCoverageCheck.run(&ctx).is_empty());
         let advisories = crate::review_gate::review_advisories(&ctx).unwrap();
@@ -2180,10 +2078,7 @@ mod tests {
             FindingDisposition::Open,
             0,
         )];
-        let ctx = context(
-            corpus,
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        );
+        let ctx = context(corpus, reviewing(CLAIMED_DONE.to_vec(), true));
 
         let out = SpecCoverageCheck.run(&ctx);
         assert_eq!(
@@ -2214,10 +2109,7 @@ mod tests {
             scenario("p.a.02", Some("live")),
         ];
         corpus.subjects = vec![waived];
-        let ctx = context(
-            corpus,
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        );
+        let ctx = context(corpus, reviewing(CLAIMED_DONE.to_vec(), true));
 
         let out = SpecCoverageCheck.run(&ctx);
         assert_eq!(
@@ -2235,7 +2127,7 @@ mod tests {
     /// A Finding row the ledger read refused blocks as `malformed-evidence`
     /// named by its file, even with no subject in scope: it might be an
     /// open blocker. Other kinds' read problems are not this rule's, and
-    /// `block_on_findings: false` turns it off.
+    /// `blockers: false` turns it off.
     #[test]
     fn an_unreadable_finding_blocks_as_malformed_evidence_naming_its_file() {
         use canon_model::EvidenceViolation;
@@ -2258,10 +2150,7 @@ mod tests {
                 ),
             ),
         ];
-        let mut ctx = context(
-            Corpus::new(),
-            reviewing(RequireReview::DEFAULT_SCOPE.to_vec(), true),
-        );
+        let mut ctx = context(Corpus::new(), reviewing(CLAIMED_DONE.to_vec(), true));
         ctx.corpus_violations = corpus_violations.clone();
 
         let out = SpecCoverageCheck.run(&ctx);
@@ -2274,10 +2163,10 @@ mod tests {
 
         let mut ctx = context(
             Corpus::new(),
-            reviewing_with(RequireReview {
-                scope: RequireReview::DEFAULT_SCOPE.to_vec(),
+            reviewing_with(WantedReview {
+                scope: CLAIMED_DONE.to_vec(),
                 distinct_actor: true,
-                block_on_findings: false,
+                blockers: false,
             }),
         );
         ctx.corpus_violations = corpus_violations;
@@ -2288,7 +2177,7 @@ mod tests {
     }
 
     #[test]
-    fn absent_require_review_reads_neither_reviews_nor_findings() {
+    fn without_a_review_rule_it_reads_neither_reviews_nor_findings() {
         let mut corpus = Corpus::new();
         corpus.scenarios = vec![scenario("p.a.01", Some("live"))];
         corpus.subjects = vec![verifying_subject("live", &["c-live"])];

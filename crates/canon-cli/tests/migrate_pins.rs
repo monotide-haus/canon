@@ -9,6 +9,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -18,7 +20,7 @@ use serde_json::Value;
 
 const FEATURE: &str = ".canon/specs/kind=feature/area=cart/add.feature";
 const MOVED: &str = ".canon/specs/kind=feature/area=cart/basket.feature";
-const REVIEW_POLICY: &str = "spec_coverage:\n  require_review:\n    scope: []\n";
+const REVIEW_POLICY: &str = "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n";
 
 const BASE: &str = r#"Feature: cart add
   # canon: {"schema":1,"at":"2026-10-09T00:00:00Z","actor":{"agent_id":"canon"}}
@@ -201,7 +203,7 @@ fn legacy_repo() -> (tempfile::TempDir, String) {
     git(repo, &["init", "-q"]);
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(repo.join(".canon/policy.yaml"), REVIEW_POLICY).unwrap();
+    policy::put(repo, REVIEW_POLICY);
     let pin = commit_file(repo, FEATURE, BASE, "cart add");
     ok(repo, &["inventory", "sync"]);
     for id in ["cart.add.01", "cart.add.02"] {
@@ -481,7 +483,7 @@ fn gate_check_93_a_review_that_cannot_be_checked_is_left_and_listed() {
     git(repo, &["init", "-q"]);
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(repo.join(".canon/policy.yaml"), REVIEW_POLICY).unwrap();
+    policy::put(repo, REVIEW_POLICY);
     let before = commit_file(
         repo,
         ".canon/specs/README.md",
@@ -647,7 +649,7 @@ fn gate_check_96_a_moved_root_is_searched_at_its_former_path_and_only_for_its_ow
     git(repo, &["init", "-q"]);
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(repo.join(".canon/policy.yaml"), REVIEW_POLICY).unwrap();
+    policy::put(repo, REVIEW_POLICY);
     let yaml = std::fs::read_to_string(repo.join("canon.yaml")).unwrap();
     let roots = "    - id: root\n      root: .canon/specs\n";
     assert!(yaml.contains(roots), "{yaml}");
@@ -824,7 +826,7 @@ fn source_repo() -> tempfile::TempDir {
     git(repo, &["init", "-q", "-b", "main"]);
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(repo.join(".canon/policy.yaml"), REVIEW_POLICY).unwrap();
+    policy::put(repo, REVIEW_POLICY);
     let scenarios = format!("{BASE}{THIRD}");
     commit_file(repo, FEATURE, &scenarios, "cart add");
     git(repo, &["checkout", "-q", "-b", "reviewed"]);

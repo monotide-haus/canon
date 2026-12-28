@@ -866,13 +866,16 @@ fn commit(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn moved_text(text: &str) -> Result<String, CliError> {
+    /// The policy `text` as `canon migrate` leaves it.
+    pub(crate) fn moved_text(text: &str) -> Result<String, CliError> {
         let policy = serde_yaml::from_str(text).unwrap();
-        let moved = moved(&policy).unwrap().unwrap();
-        rewrite(text, &policy, &moved).map(|(out, _)| out)
+        match moved(&policy).unwrap() {
+            Some(moved) => rewrite(text, &policy, &moved).map(|(out, _)| out),
+            None => Ok(text.to_string()),
+        }
     }
 
     #[test]

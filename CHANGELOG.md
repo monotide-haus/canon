@@ -25,6 +25,13 @@ Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one se
 - `canon init` writes the levels `light`, `standard` and `strict` as `lint` rules. Until a person approves that policy, its rules judge no record.
 - The text of `canon context` names the lint rules the policy sets instead of `staleness`, `spec_coverage`, `experimental.evidence_binding` and `reviews`.
 - `canon migrate` takes `--approver` and `--note` without `--relayed-via`.
+- The violations of `ci-run` and `proof-level` begin with the name of the rule instead of `spec_coverage.require_ci_run` and `spec_coverage.require_proof`.
+- `canon status --json` is `statusVersion` 6: `policy.lint` lists the rules the policy writes, in place of `policy.spec_coverage`. The text shows a line for each rule.
+- `canon context --json` is `capabilityVersion` 7: `policy.lint` replaces `policy.staleness`, `policy.spec_coverage`, `policy.evidence_binding` and `policy.reviews`.
+
+### Removed
+
+- The policy keys `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental`. canon reads neither them nor a `lint` section beside them: `canon gate check` fails with one violation that names the keys and `canon migrate`, and a write that a rule judges is refused with `CONFIG_INVALID`.
 
 ## 0.70.0 (2026-12-28)
 

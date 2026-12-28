@@ -475,7 +475,7 @@ fn gate_red(
     }
 }
 
-/// [`gate_red`]'s violations grouped by failure class (and, for `require_ci_run`, its reason), one phrase each, in the order
+/// [`gate_red`]'s violations grouped by failure class (and, for `ci-run`, its reason), one phrase each, in the order
 /// the guard reports them.
 fn red_phrases(violations: Vec<canon_gate::Violation>) -> Vec<String> {
     let mut classes: Vec<(&'static str, Option<String>, usize, String)> = Vec::new();

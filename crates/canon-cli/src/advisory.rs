@@ -12,12 +12,11 @@
 //! `until`. Everything else is off, an approval that does not read included, and off answers as if the key were not there.
 //!
 //! # What it softens
-//! Only a process problem: a true record with a step missing. A record that is false or unreadable, and a writer without
-//! the right, are refused as ever. Both kinds of hold are closed by default:
+//! Only what a lint rule says at `error`: a true record whose process or shape falls short. A record that is false or
+//! unreadable, and a writer without the right, are refused as ever. Both kinds of hold are closed by default:
 //!
-//! - `canon gate check` moves the violations marked with [`canon_gate::Violation::process`] to its warnings;
-//! - a write passes a refusal to [`Tolerance::allow`] at the sites that are process, and only a code of [`SOFTENED`] is
-//!   let through.
+//! - `canon gate check` moves the violations of a rule ([`canon_gate::Violation::is_lint`]) to its warnings;
+//! - a write passes a refusal of a rule to [`Tolerance::judge`], and only a code of [`OF_RULES`] is let through.
 //!
 //! What a write was let past is said as a warning with the refusal's own code and stands on the record
 //! ([`canon_model::AdvisoryMark`]).
@@ -32,9 +31,8 @@
 
 use std::cell::OnceCell;
 use std::path::Path;
-use std::sync::LazyLock;
 
-use canon_gate::lint::{At, Level, LintPolicy, Outcome, RuleId};
+use canon_gate::lint::{At, Level, LintPolicy, LintProblem, Outcome, RuleId, OLD_KEYS};
 use canon_gate::{Advisory, PolicyDiagnostic, PolicyResolution};
 use canon_model::{paths, AdvisoryMark, PassedRefusal};
 use chrono::{DateTime, Duration, NaiveDate, Utc};
@@ -55,9 +53,10 @@ pub const MAX_DAYS: i64 = 30;
 /// How many days before `until` the mode starts to say what blocks after it.
 pub const NOTICE_DAYS: i64 = 7;
 
-/// The refusals the mode may let a write past, each also a registered warning. A code outside this list is refused even
-/// where a site asks for it; a code that also covers integrity or authority is softened only at the sites that ask.
-const SOFTENED: [&str; 13] = [
+/// The codes a lint rule refuses a write with, each also a registered warning: a level or the mode may let the write past one.
+/// A code outside this list is refused even where a site asks for it; a code that also covers integrity or authority is let
+/// through only at the sites that ask.
+const OF_RULES: [&str; 13] = [
     warning("BRIEF_APPROVAL_REQUIRED"),
     warning("BRIEF_APPROVAL_STALE"),
     warning("EVIDENCE_STALE"),
@@ -322,10 +321,9 @@ impl AdvisoryState {
 /// it, so it answers as without the mode.
 #[derive(Debug)]
 pub struct Tolerance<'a> {
-    /// `None` for a caller the mode does not reach.
-    repo: Option<&'a Path>,
-    /// Where the policy that gives the levels is; `None` for [`Self::none`].
-    levels: Option<&'a Path>,
+    repo: &'a Path,
+    /// Whether the mode reaches the caller.
+    in_mode: bool,
     /// Read when the first refusal asks.
     on: OnceCell<Option<On>>,
     /// As `on`; `Err` when no level can be told.
@@ -347,8 +345,8 @@ impl<'a> Tolerance<'a> {
     /// The tolerance of a write in the repository at `repo`.
     pub fn of(repo: &'a Path) -> Self {
         Self {
-            repo: Some(repo),
-            levels: Some(repo),
+            repo,
+            in_mode: true,
             on: OnceCell::new(),
             lint: OnceCell::new(),
             passed: Vec::new(),
@@ -359,43 +357,24 @@ impl<'a> Tolerance<'a> {
     /// the mode, which only lets a write land.
     pub fn levels_only(repo: &'a Path) -> Self {
         Self {
-            repo: None,
+            in_mode: false,
             ..Self::of(repo)
-        }
-    }
-
-    /// Lets nothing through: for a check that is not a write (`canon briefs check`).
-    pub fn none() -> Self {
-        Self {
-            repo: None,
-            levels: None,
-            on: OnceCell::new(),
-            lint: OnceCell::new(),
-            passed: Vec::new(),
         }
     }
 
     /// The mode, when it is on.
     pub fn on(&self) -> Option<&On> {
         self.on
-            .get_or_init(|| match mode(self.repo?, Utc::now()) {
-                Mode::On(on) => Some(on),
-                Mode::Absent | Mode::Off { .. } => None,
+            .get_or_init(|| {
+                if !self.in_mode {
+                    return None;
+                }
+                match mode(self.repo, Utc::now()) {
+                    Mode::On(on) => Some(on),
+                    Mode::Absent | Mode::Off { .. } => None,
+                }
             })
             .as_ref()
-    }
-
-    /// Lets a process refusal about `subject` through under advisory mode; hands it back otherwise. Called only where the
-    /// refusal is a missing process step.
-    pub fn allow(&mut self, refusal: CliError, subject: &str) -> Result<(), CliError> {
-        let Some(code) = SOFTENED.into_iter().find(|code| *code == refusal.code()) else {
-            return Err(refusal);
-        };
-        if self.on().is_none() {
-            return Err(refusal);
-        }
-        self.pass(code, &refusal, subject, true);
-        Ok(())
     }
 
     /// Answers a refusal of the lint rule `rule` about `subject` by the level of the rule: at `error` it is handed back,
@@ -411,14 +390,10 @@ impl<'a> Tolerance<'a> {
         refusal: CliError,
         subject: &str,
     ) -> Result<(), CliError> {
-        let level = match self.lint() {
-            None => Level::Error,
-            Some(Err(unreadable)) => return Err(unreadable.clone()),
-            // The caller found it broken; what is asked is at which level.
-            Some(Ok(lint)) => match lint.judge(rule, at, |_| true) {
-                Outcome::Broken(level) => level,
-                Outcome::Clear | Outcome::Spared => Level::Off,
-            },
+        // The caller found it broken; what is asked is at which level.
+        let level = match self.levels()?.judge(rule, at, |_| true) {
+            Outcome::Broken(level) => level,
+            Outcome::Clear | Outcome::Spared => Level::Off,
         };
         if level < Level::Warn {
             return Ok(());
@@ -427,34 +402,25 @@ impl<'a> Tolerance<'a> {
         if by_mode && self.on().is_none() {
             return Err(refusal);
         }
-        // A code nobody could look up as a warning is not said as one.
-        let Some(warning) = crate::cli_error::warning_info(refusal.code()) else {
+        let Some(code) = OF_RULES.into_iter().find(|code| *code == refusal.code()) else {
             return Err(refusal);
         };
-        self.pass(warning.code, &refusal, subject, by_mode);
+        self.pass(code, &refusal, subject, by_mode);
         Ok(())
     }
 
     /// The rules that give the levels; without a policy to read, their defaults. `Err` when no level can be told.
     pub fn levels(&self) -> Result<&LintPolicy, CliError> {
-        static DEFAULTS: LazyLock<LintPolicy> = LazyLock::new(LintPolicy::default);
-        match self.lint() {
-            None => Ok(&DEFAULTS),
-            Some(Ok(lint)) => Ok(lint),
-            Some(Err(unreadable)) => Err(unreadable.clone()),
-        }
+        self.lint
+            .get_or_init(|| levels(self.repo))
+            .as_ref()
+            .map_err(Clone::clone)
     }
 
     /// Whether [`Self::judge`] would hand back a refusal of `rule` by what is written now: for a write that sorts what it is
     /// refused before it words it.
     pub fn refuses(&self, rule: RuleId) -> Result<bool, CliError> {
         Ok(self.levels()?.now(rule).level.blocks() && self.on().is_none())
-    }
-
-    /// The rules of the policy; `None` for a caller without one, `Err` when their levels cannot be told.
-    fn lint(&self) -> Option<&Result<LintPolicy, CliError>> {
-        let repo = self.levels?;
-        Some(self.lint.get_or_init(|| levels(repo)))
     }
 
     /// Notes that `refusal` was let through.
@@ -559,24 +525,56 @@ fn levels(repo: &Path) -> Result<LintPolicy, CliError> {
             _ => None,
         })
         .filter(|_| may_set_levels(repo));
-    let wrong = malformed.or_else(|| {
-        let problems = policy.lint.problems();
-        (!problems.is_empty()).then(|| problems_text(problems))
-    });
-    match wrong {
-        None => Ok(policy.lint),
-        Some(detail) => Err(unsound(&detail)),
+    if let Some(detail) = malformed {
+        return Err(unsound(&detail));
     }
+    sound(&policy.lint)?;
+    Ok(policy.lint)
 }
 
-/// Whether the policy under `repo`, which does not read as one, has a `lint` section, or may have one.
+/// Refuses a policy whose lint rules cannot be told: a wrong entry of `lint`, or an old key that is left.
+pub(crate) fn sound(lint: &LintPolicy) -> Result<(), CliError> {
+    let problems = lint.problems();
+    if problems.is_empty() {
+        return Ok(());
+    }
+    let refusal = unsound(&problems_text(problems));
+    Err(if problems.iter().any(LintProblem::is_old_key) {
+        refusal.hint(migrate_hint("then run the command again"))
+    } else {
+        refusal
+    })
+}
+
+/// The way out of a policy with old keys, `next` being what to do after it.
+pub(crate) fn migrate_hint(next: &str) -> atip::Hint {
+    atip::Hint::text(format!(
+        "{}, {next}",
+        crate::served::or(
+            "run `canon migrate`, show a person the rules before and after, and commit the plan with their approval",
+            "whoever runs the server moves the old keys with the approval of a person"
+        )
+    ))
+}
+
+/// Whether the policy under `repo`, which does not read as one, says levels, in `lint` or in the keys before it, or may say them.
 fn may_set_levels(repo: &Path) -> bool {
     let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
         return true;
     };
     serde_yaml::from_str::<serde_yaml::Value>(&text).map_or_else(
-        |_| text.contains("lint"),
-        |policy| policy.get("lint").is_some(),
+        |_| {
+            ["lint"]
+                .iter()
+                .chain(&OLD_KEYS)
+                .any(|key| text.contains(key))
+        },
+        |policy| {
+            ["lint"]
+                .iter()
+                .chain(&OLD_KEYS)
+                .any(|key| policy.get(key).is_some())
+        },
     )
 }
 
@@ -627,7 +625,7 @@ mod tests {
     fn gate_advisory_04_an_approval_takes_no_malformed_section_and_no_date_past_the_limit() {
         let today = day("2027-01-01");
         let policy = |until: &str| format!("advisory: {{ until: {until}, reason: why }}\n");
-        assert_eq!(unapprovable("spec_coverage: {}\n", today), None);
+        assert_eq!(unapprovable("lint: {}\n", today), None);
         assert_eq!(unapprovable(&policy("2027-01-31"), today), None);
         assert_eq!(unapprovable(&policy("2026-12-31"), today), None);
         assert!(unapprovable(&policy("2027-02-01"), today).is_some());
@@ -743,8 +741,24 @@ mod tests {
             assert_eq!(judged(&dir), "CONFIG_INVALID", "{wrong}");
         }
 
+        // migrate.lint.02: an old key is not read, and the way out is said.
+        for old in [
+            "test_targets: { mode: warn }\n",
+            "lint: {}\nreviews: { max_rounds: 3 }\n",
+        ] {
+            let dir = repo("lint: {}\n");
+            std::fs::write(dir.path().join(paths::POLICY_FILE), old).unwrap();
+            let refused = Tolerance::of(dir.path())
+                .judge(RuleId::EVIDENCE_STEPS, At::Now, refusal(), "world.demo.01")
+                .unwrap_err();
+            assert_eq!(refused.code(), "CONFIG_INVALID", "{old}");
+            assert!(refused.message().contains("`canon migrate`"), "{old}");
+            let hint = crate::cli_error::hint_text(&refused).unwrap();
+            assert!(hint.contains("`canon migrate`"), "{hint}");
+        }
+
         // Wrong elsewhere: only a policy with the section may have said another level than the default.
-        let elsewhere = "staleness: { max_commits_behind: lots }\n";
+        let elsewhere = "trust_required: [human]\n";
         for (policy, code) in [
             (elsewhere.to_string(), refusal().code()),
             (format!("{elsewhere}lint: {{}}\n"), "CONFIG_INVALID"),
@@ -756,7 +770,7 @@ mod tests {
     }
 
     /// The files that hand a refusal to [`Tolerance::judge`], how often, and the codes they hand it.
-    const JUDGED: [(&str, usize, &[&str]); 6] = [
+    const JUDGED: [(&str, usize, &[&str]); 7] = [
         (
             "evidence/briefs.rs",
             1,
@@ -765,6 +779,16 @@ mod tests {
         ("gate/task.rs", 1, &["TASK_EVIDENCE_REQUIRED"]),
         ("round_cap.rs", 1, &["REVIEW_ROUND_CONFLICT"]),
         ("scenario_state.rs", 1, &["SCENARIO_CONFLICT"]),
+        // The codes of the failure classes a lint rule has (`gate_refusal`).
+        (
+            "subject/transition.rs",
+            1,
+            &[
+                "EVIDENCE_STALE",
+                "SUBJECT_APPROVAL_REQUIRED",
+                "SUBJECT_INVALID",
+            ],
+        ),
         (
             "workflow/record.rs",
             3,

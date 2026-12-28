@@ -142,7 +142,7 @@ pub struct GateContext {
     /// `canon divergences list` cannot disagree about which scenarios
     /// are open.
     pub divergences: Vec<Divergence>,
-    /// Subjects, for the `spec_coverage.scope` status filter. Loaded
+    /// Subjects, for the scope of the rules about scenarios. Loaded
     /// HERE rather than read by the check, because this struct is the
     /// documented "loaded once per gate run" seam and a check that
     /// opened its own tier would fork that contract.
@@ -154,7 +154,7 @@ pub struct GateContext {
     /// problems land in `corpus_violations`.
     pub changes: Vec<Change>,
     /// Review attestations and code-review findings, read for
-    /// `spec_coverage.require_review` (issue #2) the same way and for the
+    /// `review-missing` (issue #2) the same way and for the
     /// same reason as the three corpus kinds above: loaded once here,
     /// unfolded, with read problems in `corpus_violations`.
     pub reviews: Vec<Review>,
@@ -173,12 +173,12 @@ pub struct GateContext {
     /// [`crate::FailureClass::MalformedEvidence`] and is
     /// unconditionally in `crate::dispatch::check_set`, so folding
     /// these in would turn a green repo red on upgrade with no policy
-    /// change — the opposite of `spec_coverage` being opt-in. Only an
+    /// change — the opposite of the rules about scenarios being opt-in. Only an
     /// opted-in rule reads this: [`crate::review_gate`] blocks on the
-    /// `Finding` entries when `require_review.block_on_findings` is on,
+    /// `Finding` entries when `open-blocker` is set,
     /// because a finding it cannot read might be an open blocker, and
     /// [`crate::spec_coverage::SpecCoverageCheck`] names the layout violations
-    /// (a file not named by what its body computes) once the section judges the corpus.
+    /// (a file not named by what its body computes) once a rule judges the corpus.
     pub corpus_violations: Vec<(RecordKind, EvidenceViolation)>,
     /// The blocking read problems (`old-layout`, `record-digest-mismatch`, `record-malformed`) of the committed `Review`
     /// and `Finding` records, each tagged with its kind (0.61). Every one is also in `violations`, which the full gate
@@ -217,7 +217,7 @@ impl GateContext {
     /// and threads the result in here.
     ///
     /// The three corpus reads are UNCONDITIONAL — not gated on
-    /// `spec_coverage` being configured. That is deliberate and is the
+    /// a rule about scenarios being set. That is deliberate and is the
     /// same property `risk_routing` already documents
     /// (`crate::coverage`: "A policy diff alone ... tightens coverage
     /// for every existing artifact with zero corpus edits"): adding the

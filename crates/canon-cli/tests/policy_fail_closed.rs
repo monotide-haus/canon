@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::Path;
 use std::process::Output;
 
@@ -11,8 +13,8 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 const POLICY_WITH_REVIEW: &str =
-    "spec_coverage:\n  require_cases: [failure]\n  require_review: {}\n";
-const POLICY_WEAKENED: &str = "spec_coverage:\n  require_cases: []\n";
+    "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    case-missing: { level: error, options: { cases: [failure] } }\n";
+const POLICY_WEAKENED: &str = "lint: {}\n";
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
     hermetic::canon()
@@ -45,7 +47,7 @@ fn approved_repo(policy: &str) -> TempDir {
             .join("../../conformance/cases/subject-ship-allowed/repo"),
         dir.path(),
     );
-    std::fs::write(dir.path().join(".canon/policy.yaml"), policy).unwrap();
+    policy::put(dir.path(), policy);
     let out = canon(
         dir.path(),
         &[

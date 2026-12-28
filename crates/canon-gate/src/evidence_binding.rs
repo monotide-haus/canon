@@ -20,14 +20,13 @@
 //! # Levels
 //! `off` (also what holds without the rule) checks nothing. Otherwise each gap is
 //! an `uncovered-cell` at the level of the rule, and [`binding_summary`] says what
-//! was counted. A present-but-broken section is a violation at every
-//! level — a typo must never read as "binding was never enabled".
+//! was counted.
 //!
 //! # What it reads
 //! Each scenario's LATEST evidence record (by `at`, the same last-wins
 //! rule the ledger verdict fold uses), among scenarios that HAVE evidence
-//! — an unevidenced scenario is `spec_coverage`'s finding, not this
-//! one's. `case`/`lane`/`scope` filters narrow which scenarios are held
+//! — an unevidenced scenario is `evidence-missing`'s finding, not this
+//! one's. `cases`/`lanes`/`scope` options narrow which scenarios are held
 //! to `strength`, so a team can require binding only where it matters
 //! (e.g. failure cases of subjects about to ship).
 
@@ -38,8 +37,8 @@ use canon_model::{EvidenceRecord, ProjectId, ReportOutcome, Scenario, ScenarioId
 use crate::asked::{status_of, statuses};
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
+use crate::lint::options::BindingStrength;
 use crate::lint::{At, Level, Options, RuleId, Scope, Settings};
-use crate::policy::{BindingStrength, EvidenceBinding};
 use crate::spec_coverage::latest_scenarios;
 
 /// The strength an evidence record reaches (module doc).
@@ -213,13 +212,6 @@ impl GateCheck for EvidenceBindingCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        if let Some(EvidenceBinding::Invalid { detail }) = &ctx.policy.evidence_binding {
-            return vec![Violation::new(
-                FailureClass::UncoveredCell,
-                "experimental.evidence_binding",
-                format!("`experimental.evidence_binding` is present but invalid ({detail}); fix it or remove it — a broken section never reads as off"),
-            )];
-        }
         let Some(summary) = binding_summary(ctx) else {
             return Vec::new();
         };
@@ -242,7 +234,7 @@ impl GateCheck for EvidenceBindingCheck {
 mod tests {
     use super::*;
     use crate::lint::LintPolicy;
-    use crate::policy::{BindingMode, PolicyField, PolicyResolution, StalenessPolicy};
+    use crate::policy::PolicyResolution;
     use crate::{set_aside::SetAside, Derived};
     use canon_model::{
         Actor, Envelope, EvidenceAttachment, EvidenceVerdict, RecordKind, ReportFormat, RoleId,
@@ -317,53 +309,20 @@ mod tests {
     }
 
     fn binding(
-        mode: BindingMode,
+        level: &str,
         strength: BindingStrength,
         cases: &[&str],
-    ) -> Option<EvidenceBinding> {
-        Some(EvidenceBinding::Active {
-            mode,
-            strength,
-            cases: cases.iter().map(std::string::ToString::to_string).collect(),
-            lanes: Vec::new(),
-            scope: Vec::new(),
-        })
-    }
-
-    fn lint_of(binding: &EvidenceBinding) -> LintPolicy {
-        let EvidenceBinding::Active {
-            mode,
-            strength,
-            cases,
-            scope,
-            ..
-        } = binding
-        else {
-            return LintPolicy::default();
-        };
-        let level = match mode {
-            BindingMode::Off => "off",
-            BindingMode::Warn => "warn",
-            BindingMode::Require => "error",
-        };
-        let scope = if scope.is_empty() {
-            "all".to_string()
-        } else {
-            let names: Vec<&str> = scope
-                .iter()
-                .map(|s| crate::policy::subject_status_name(*s))
-                .collect();
-            format!("[{}]", names.join(", "))
-        };
-        LintPolicy::always(&format!(
+        scope: &str,
+    ) -> Option<LintPolicy> {
+        Some(LintPolicy::always(&format!(
             "{{ rules: {{ evidence-binding: {{ level: {level}, options: {{ strength: {}, cases: [{}], scope: {scope} }} }} }} }}",
             strength.as_str(),
             cases.join(", ")
-        ))
+        )))
     }
 
     fn ctx(
-        binding: Option<EvidenceBinding>,
+        lint: Option<LintPolicy>,
         scenarios: Vec<Scenario>,
         evidence: Vec<EvidenceRecord>,
         subjects: Vec<Subject>,
@@ -374,21 +333,8 @@ mod tests {
                 ledger_root: "/tmp/repo/.canon/ledger".into(),
             },
             policy: PolicyResolution {
-                trust_required: BTreeMap::new(),
-                trust_sample: BTreeMap::new(),
-                staleness: StalenessPolicy {
-                    mode: crate::policy::StalenessMode::Require,
-                    max_commits_behind: PolicyField::Flat(50),
-                    surface_scoped: PolicyField::Flat(true),
-                },
-                risk_routing: BTreeMap::new(),
-                risk_tiers: BTreeMap::new(),
-                spec_coverage: None,
-                lint: binding.as_ref().map_or_else(LintPolicy::default, lint_of),
-                evidence_binding: binding,
-                reviews: None,
-                test_targets: crate::policy::TestTargetsMode::default(),
-                diagnostics: Vec::new(),
+                lint: lint.unwrap_or_default(),
+                ..PolicyResolution::default()
             },
             evidence,
             audits: Vec::new(),
@@ -449,10 +395,7 @@ mod tests {
         let scenarios = vec![scenario("a.b.01", Some("failure"))];
         let evidence = vec![evidence("a.b.01", None, 0)];
 
-        for absent_or_off in [
-            None,
-            binding(BindingMode::Off, BindingStrength::Artifact, &[]),
-        ] {
+        for absent_or_off in [None, binding("off", BindingStrength::Artifact, &[], "all")] {
             let c = ctx(
                 absent_or_off,
                 scenarios.clone(),
@@ -464,7 +407,7 @@ mod tests {
         }
 
         let warn = ctx(
-            binding(BindingMode::Warn, BindingStrength::Artifact, &[]),
+            binding("warn", BindingStrength::Artifact, &[], "all"),
             scenarios.clone(),
             evidence.clone(),
             Vec::new(),
@@ -479,7 +422,7 @@ mod tests {
         assert_eq!(binding_summary(&warn).unwrap().gaps.len(), 1);
 
         let require = ctx(
-            binding(BindingMode::Require, BindingStrength::Artifact, &[]),
+            binding("error", BindingStrength::Artifact, &[], "all"),
             scenarios,
             evidence,
             Vec::new(),
@@ -509,7 +452,7 @@ mod tests {
             evidence("a.b.01", None, 5),
         ];
         let c = ctx(
-            binding(BindingMode::Require, BindingStrength::Artifact, &[]),
+            binding("error", BindingStrength::Artifact, &[], "all"),
             scenarios.clone(),
             newer_unbound,
             Vec::new(),
@@ -521,7 +464,7 @@ mod tests {
             evidence("a.b.01", Some(artifact()), 5),
         ];
         let c = ctx(
-            binding(BindingMode::Require, BindingStrength::Artifact, &[]),
+            binding("error", BindingStrength::Artifact, &[], "all"),
             scenarios,
             newer_bound,
             Vec::new(),
@@ -532,7 +475,7 @@ mod tests {
     /// Filters narrow who is held: only `@case:failure` here, so an
     /// unbound happy scenario passes; `strength: report` refuses an
     /// artifact-only failure scenario; unevidenced scenarios are left to
-    /// `spec_coverage`.
+    /// `evidence-missing`.
     #[test]
     fn filters_and_strength_select_which_scenarios_must_bind() {
         let scenarios = vec![
@@ -545,7 +488,7 @@ mod tests {
             evidence("a.b.02", Some(artifact()), 0),
         ];
         let c = ctx(
-            binding(BindingMode::Require, BindingStrength::Report, &["failure"]),
+            binding("error", BindingStrength::Report, &["failure"], "all"),
             scenarios,
             evidence,
             Vec::new(),
@@ -597,13 +540,7 @@ mod tests {
                 RoleId::parse("implementer").unwrap(),
             )
         };
-        let policy = Some(EvidenceBinding::Active {
-            mode: BindingMode::Require,
-            strength: BindingStrength::Artifact,
-            cases: Vec::new(),
-            lanes: Vec::new(),
-            scope: vec![SubjectStatus::Verifying],
-        });
+        let policy = binding("error", BindingStrength::Artifact, &[], "[verifying]");
         let c = ctx(
             policy,
             vec![shipping, building],
@@ -621,19 +558,5 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["a.b.01"]
         );
-    }
-
-    #[test]
-    fn an_invalid_section_is_a_violation_even_though_the_feature_is_experimental() {
-        let c = ctx(
-            Some(EvidenceBinding::Invalid {
-                detail: "bad mode".into(),
-            }),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        );
-        let violations = EvidenceBindingCheck.run(&c);
-        assert_eq!(violations.len(), 1);
     }
 }

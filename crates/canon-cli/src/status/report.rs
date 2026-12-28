@@ -8,7 +8,6 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::brief::BriefStatus;
-use crate::context::SpecCoverageSurface;
 use crate::json_out::{Report, Warning};
 use crate::role::Role;
 use crate::stale_list::StaleEvidence;
@@ -37,7 +36,7 @@ pub struct StatusReport {
     /// Scenario ids (latest generation) whose `@subject:` tag is absent.
     pub unowned: Vec<String>,
     /// Audit obligations and refutations (0.15 D3). Omitted when
-    /// `require_audit` is off and no latest audit is refuted.
+    /// `audit-missing` is off and no latest audit is refuted.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub audits: Option<AuditSummary>,
     /// What the lint rules of the policy say of the repository (0.72): `canon status` itself fills it, for a policy with a
@@ -181,9 +180,6 @@ pub struct AuditEntry {
 pub struct PolicyStatus {
     /// Whether `.canon/policy.yaml` exists.
     pub present: bool,
-    /// The effective `spec_coverage` section, keyed like `policy.yaml`
-    /// (the same shape `canon context --json` prints); `null` when absent.
-    pub spec_coverage: Option<SpecCoverageSurface>,
     /// The rules the policy's `lint` section writes (0.72); absent without the section.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lint: Option<Vec<crate::lint_view::RuleLine>>,
@@ -216,7 +212,7 @@ pub struct SubjectSummary {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub accepted_divergences: Vec<String>,
     /// Counted scenarios with a qualifying review under the
-    /// `require_review` rule (any current signed review when it is off).
+    /// rule `review-missing` (any current signed review when it is off).
     pub reviewed: usize,
     /// Counted scenarios whose only signed reviews are stale: pinned to a
     /// spec or evidence that has since changed (0.15 D1).
@@ -224,7 +220,7 @@ pub struct SubjectSummary {
     /// Counted scenarios whose latest reviews are all `indeterminate` or
     /// `unavailable` (0.15 D4).
     pub unsigned_reviews: usize,
-    /// Whether `require_review` covers this subject's status or the next
+    /// Whether `review-missing` covers this subject's status or the next
     /// one on the chain, i.e. whether its reviews are due now.
     pub review_due: bool,
     /// Open blocker findings on the subject's adopted changes.
@@ -255,7 +251,7 @@ pub struct SubjectSummary {
     /// what the `verifying → shipped` guard would refuse it on
     /// ([`crate::subject::shipped_gate_gaps`], the same checks), one
     /// phrase per failure class: `<n> <class> (first: <subject>)`; a
-    /// `spec_coverage.require_ci_run` violation adds its reason:
+    /// violation of the rule `ci-run` adds its reason:
     /// `<n> <class>: <reason> (first: <subject>)` (0.40), and for any
     /// other subject whose status that policy's scope covers, it is the
     /// only source. Status then names the reopen command (shipped; the

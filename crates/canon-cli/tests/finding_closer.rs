@@ -16,6 +16,8 @@ use tempfile::TempDir;
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 
@@ -324,11 +326,7 @@ fn finding_closer_04_after_the_refusal_the_finding_is_open_and_its_blocker_still
     let dir = repo();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n  require_review: {}\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     let envelope = Envelope::current(
         RecordKind::Subject,
         Utc::now(),

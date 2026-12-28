@@ -1,4 +1,4 @@
-description: "0.15 D3: a scenario `spec_coverage.require_audit` samples (rate 1, scope every scenario) with a faithful declared verdict but no audit record is `uncovered-cell` with an audit detail (exit 1)"
+description: "0.15 D3: a scenario `audit-missing` samples (rate 1, scope every scenario) with a faithful declared verdict but no audit record is `uncovered-cell` with an audit detail (exit 1)"
 steps:
   - args: [inventory, sync]
     exit: 0

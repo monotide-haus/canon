@@ -22,7 +22,7 @@
 //!
 //! # `audit-missing`: a deterministic sample
 //! Under the lint rule `audit-missing` (`rate`, `seed`, `scope`), every
-//! in-scope scenario [`crate::policy::RequireAudit::samples`] selects needs
+//! in-scope scenario [`AuditSample::draws`] selects needs
 //! a latest audit that is not `indeterminate`; a missing or indeterminate
 //! one is `uncovered-cell` with an audit detail ([`obligation_violation`]).
 //! The scope is a list of subject statuses (default `[verifying, shipped]`)
@@ -37,8 +37,8 @@ use canon_model::{
 use crate::asked::{asks, at_target, missing_since, status_of, statuses};
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
+use crate::lint::options::AuditRate;
 use crate::lint::{At, Level, Options, RuleId, Settings};
-use crate::policy::RequireAudit;
 use crate::spec_coverage::{latest_by_scenario, latest_scenarios, subject_scenarios};
 
 /// The latest audit record per `(project_id, scenario_id)`. An audit
@@ -149,7 +149,9 @@ pub struct AuditObligation<'a> {
 /// What `audit-missing` asks under one policy.
 #[derive(Debug, Clone)]
 pub struct AuditSample {
-    require: RequireAudit,
+    rate: AuditRate,
+    /// Mixed into the sampling hash, so a repository can draw its sample again on purpose.
+    seed: String,
 }
 
 impl AuditSample {
@@ -162,28 +164,51 @@ impl AuditSample {
                 seed,
                 ..
             } if setting.level != Level::Off => Some(Self {
-                require: RequireAudit {
-                    rate: *rate,
-                    seed: seed.clone(),
-                    scope: Vec::new(),
-                },
+                rate: *rate,
+                seed: seed.clone(),
             }),
             _ => None,
         }
     }
 
     pub fn rate(&self) -> f64 {
-        self.require.rate.get()
+        self.rate.get()
     }
 
     pub fn seed(&self) -> &str {
-        &self.require.seed
+        &self.seed
     }
 
-    /// Whether `scenario` is drawn, whatever its subject and lane ([`RequireAudit::samples`]).
+    /// Whether `scenario` is drawn, whatever its subject and lane.
     pub fn draws(&self, scenario: &Scenario) -> bool {
-        self.require
-            .samples(scenario.project_id.as_str(), scenario.scenario_id.as_str())
+        self.samples(scenario.project_id.as_str(), scenario.scenario_id.as_str())
+    }
+
+    /// The scenario is drawn iff the first 8 bytes of
+    /// `sha256(seed || 0x00 || project_id || 0x00 || scenario_id)`,
+    /// read as a big-endian u64, are less than `rate * 2^64` (computed
+    /// exactly: `rate * 2^64` is exact in binary floating point, and an
+    /// integer `v` is below it iff `v < ceil(rate * 2^64)`). A rate of 0
+    /// draws nothing; a rate of 1 draws everything.
+    fn samples(&self, project_id: &str, scenario_id: &str) -> bool {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(self.seed.as_bytes());
+        hasher.update([0u8]);
+        hasher.update(project_id.as_bytes());
+        hasher.update([0u8]);
+        hasher.update(scenario_id.as_bytes());
+        let digest = hasher.finalize();
+        let mut head = [0u8; 8];
+        head.copy_from_slice(&digest[..8]);
+        let value = u128::from(u64::from_be_bytes(head));
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "rate is in (0, 1], so the scaled, ceiled value is in (0, 2^64] and fits u128"
+        )]
+        let threshold = (self.rate.get() * 18_446_744_073_709_551_616.0).ceil() as u128;
+        value < threshold
     }
 }
 
@@ -320,15 +345,14 @@ mod tests {
     use crate::context::GateCtx;
     use crate::ledger::latest_verdicts;
     use crate::lint::LintPolicy;
-    use crate::policy::{AuditRate, PolicyField, PolicyResolution, StalenessPolicy};
+    use crate::policy::PolicyResolution;
     use crate::{set_aside::SetAside, Derived};
     use std::collections::BTreeSet;
 
-    fn require_audit(rate: f64, seed: &str) -> RequireAudit {
-        RequireAudit {
+    fn sample(rate: f64, seed: &str) -> AuditSample {
+        AuditSample {
             rate: AuditRate::new(rate).unwrap(),
             seed: seed.to_string(),
-            scope: Vec::new(),
         }
     }
 
@@ -363,7 +387,7 @@ mod tests {
         }
     }
 
-    fn ctx(records: Vec<EvidenceRecord>, require: Option<RequireAudit>) -> GateContext {
+    fn ctx(records: Vec<EvidenceRecord>, sample: Option<AuditSample>) -> GateContext {
         let (audits, evidence) = records.into_iter().partition(EvidenceRecord::is_audit);
         let envelope = Envelope::new(
             1,
@@ -385,27 +409,14 @@ mod tests {
                 ledger_root: "/tmp/repo/.canon/ledger".into(),
             },
             policy: PolicyResolution {
-                trust_required: BTreeMap::new(),
-                trust_sample: BTreeMap::new(),
-                staleness: StalenessPolicy {
-                    mode: crate::policy::StalenessMode::Require,
-                    max_commits_behind: PolicyField::Flat(50),
-                    surface_scoped: PolicyField::Flat(true),
-                },
-                risk_routing: BTreeMap::new(),
-                risk_tiers: BTreeMap::new(),
-                spec_coverage: None,
-                evidence_binding: None,
-                reviews: None,
-                test_targets: crate::policy::TestTargetsMode::default(),
-                lint: require.map_or_else(LintPolicy::default, |ra| {
+                lint: sample.map_or_else(LintPolicy::default, |sample| {
                     LintPolicy::always(&format!(
                         "{{ rules: {{ audit-missing: {{ level: error, options: {{ rate: {}, seed: \"{}\", scope: all }} }} }} }}",
-                        ra.rate.get(),
-                        ra.seed
+                        sample.rate(),
+                        sample.seed()
                     ))
                 }),
-                diagnostics: Vec::new(),
+                ..PolicyResolution::default()
             },
             evidence,
             audits,
@@ -438,7 +449,7 @@ mod tests {
     /// below rate * 2^64.
     #[test]
     fn sampling_is_the_documented_hash_threshold() {
-        let ra = require_audit(0.5, "canon-0.15");
+        let ra = sample(0.5, "canon-0.15");
         let sampled: Vec<&str> = [
             "shop.cart.01",
             "shop.cart.02",
@@ -452,19 +463,19 @@ mod tests {
         .collect();
         assert_eq!(sampled, ["shop.cart.02", "shop.cart.05", "shop.cart.06"]);
         assert!(
-            !require_audit(0.5, "s1").samples("root", "shop.cart.02"),
+            !sample(0.5, "s1").samples("root", "shop.cart.02"),
             "the seed re-draws the sample"
         );
         assert!(
-            !require_audit(0.5, "canon-0.15").samples("other", "shop.cart.02"),
+            !sample(0.5, "canon-0.15").samples("other", "shop.cart.02"),
             "the project is part of the key"
         );
         assert!(
-            (0..50).all(|n| !require_audit(0.0, "x").samples("root", &format!("a.b.{n:02}"))),
+            (0..50).all(|n| !sample(0.0, "x").samples("root", &format!("a.b.{n:02}"))),
             "rate 0 samples nothing"
         );
         assert!(
-            (0..50).all(|n| require_audit(1.0, "x").samples("root", &format!("a.b.{n:02}"))),
+            (0..50).all(|n| sample(1.0, "x").samples("root", &format!("a.b.{n:02}"))),
             "rate 1 samples everything"
         );
         assert!(
@@ -540,7 +551,7 @@ mod tests {
         );
         assert!(AuditCheck.run(&refuted_then_confirmed).is_empty());
 
-        let ra = require_audit(1.0, "");
+        let ra = sample(1.0, "");
         let indeterminate = ctx(
             vec![record(
                 "shop.cart.02",
