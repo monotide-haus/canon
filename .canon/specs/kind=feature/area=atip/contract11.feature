@@ -70,7 +70,7 @@ Feature: ATIP 1.1 contract
   Scenario: A value the caller sent, empty or not, is never repeated
     Given a repo
     When canon findings create runs with --change given as an empty string, as --change= and as --change with no value, and again with no --change
-    Then each is INPUT_INVALID at /change, and none carries a received member
+    Then the empty string, --change= and the missing --change are INPUT_INVALID at /change, --change with no value is INPUT_INVALID with reason SYNTAX at "", and none carries a received member
 
   # canon: {"schema":1,"at":"2026-11-01T07:34:15Z","actor":{"agent_id":"impl-atip-1-1","role":"implementer","session_id":"s-0-34-atip-1-1"}}
   @subject:atip-contract
@@ -97,10 +97,10 @@ Feature: ATIP 1.1 contract
   @case:happy
   @flow:canon-0-34-atip-1-1.F5
   @atip.contract11.11
-  Scenario: A tool-wide option after a group word is OPERATION_REQUIRED, and an unknown option there is still INPUT_INVALID
+  Scenario: An option after a group word and no command is OPERATION_REQUIRED, a tool-wide option and an unknown one alike
     Given a repo
     When canon findings --repo . --json, canon findings --as planner --json and canon findings --bogus --json run, and canon findings --repo . list runs
-    Then the first two exit 2 with OPERATION_REQUIRED and expected the commands of finding, the third is INPUT_INVALID, and the fourth runs list with --repo .
+    Then the first two exit 2 with OPERATION_REQUIRED and expected the commands of findings, the third is OPERATION_REQUIRED too, and the fourth runs list with --repo .
 
   # canon: {"schema":1,"at":"2026-11-01T07:34:24Z","actor":{"agent_id":"impl-atip-1-1","role":"implementer","session_id":"s-0-34-atip-1-1"}}
   @subject:atip-contract
@@ -137,11 +137,10 @@ Feature: ATIP 1.1 contract
   @case:failure
   @flow:canon-0-34-atip-1-1.F5
   @atip.contract11.16
-  Scenario: An unknown group option or a tool-wide option with no value is INPUT_INVALID
+  Scenario: A group given an option and no command is asked for the command, and --as with no value is refused for the value
     Given a repo
     When canon findings --bogus --json, canon findings --repo --json, canon findings --as --json and canon skills --repo . get canon --json run
-    Then each exits 2 with INPUT_INVALID at /bogus, /repo, the document root and /repo, respectively
-    And an unknown argument names the word received, but a missing --as value has no received member
+    Then the first two exit 2 with OPERATION_REQUIRED and no field, the third exits 2 with INPUT_INVALID, reason INVALID_VALUE, at "" with no received member, and the fourth is INPUT_INVALID at /repo
 
   # canon: {"schema":1,"at":"2026-11-05T09:00:00Z","actor":{"agent_id":"impl-flowfix-036","role":"implementer","session_id":"s-0-36-flowfix-2"}}
   @subject:atip-contract

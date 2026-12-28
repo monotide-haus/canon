@@ -77,7 +77,7 @@ Feature: atip input 1.3: step 3, batch order, integers, next page, empty arrays 
   @flow:canon-0-36-input-1-3.F3
   @atip.input13.08
   Scenario: Argv refuses the same integers beyond the range with the usual INPUT_INVALID at the option, and the largest safe integer gets an INPUT_INVALID at the option too
-    Given finding add calls with --round 9007199254740991, 9007199254740992, 9007199254740993 and -9007199254740993
+    Given finding add calls with --round 9007199254740991, 9007199254740992 and 9007199254740993, and with --round=-9007199254740993
     When each runs
     Then the others are the usual INPUT_INVALID at /round naming the range, the largest is an INPUT_INVALID at /round too, and nothing is written
 

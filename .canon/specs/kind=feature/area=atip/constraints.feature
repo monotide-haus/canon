@@ -206,10 +206,10 @@ Feature: atip constraints: the relations, domains and validators of the command 
   @case:failure
   @flow:canon-0-34-atip-constraints.F5
   @atip.constraints.21
-  Scenario: A negative integer after an integer option names the option in field, and -0 is the integer 0
+  Scenario: A negative integer joined to an integer option names the option in field, and -0 is the integer 0
     Given an empty directory
-    When query --limit, artifacts store --max-artifact-mib, ingest-records --interval-secs, retrieve --top and findings create --round run with a negative number after a space, and with -0 and +0
-    Then the negative number is INPUT_INVALID with field the option, never the number; -0 and +0 are the integer 0 where 0 is in the domain and refused for the minimum where it is not; 9007199254740991 is accepted and 9007199254740992 refused
+    When query --limit, artifacts store --max-artifact-mib, ingest-records --interval-secs, retrieve --top and findings create --round run with a negative number and with -0 joined by =, and with +0, and query --limit runs with a negative number after a space
+    Then the negative number joined by = is INPUT_INVALID with field the option, never the number, and the one after a space is INPUT_INVALID at ""; -0 and +0 are the integer 0 where 0 is in the domain and refused for the minimum where it is not; 9007199254740991 is accepted and 9007199254740992 refused
 
   # canon: {"schema":1,"at":"2026-11-01T16:13:45Z","actor":{"agent_id":"impl-constraints","role":"implementer","session_id":"s-0-34-constraints-r3"}}
   @subject:atip-schema
@@ -248,8 +248,8 @@ Feature: atip constraints: the relations, domains and validators of the command 
   @atip.constraints.25
   Scenario: An integer refusal names the declared upper bound and clap's range sentence never contradicts a declared minimum
     Given an empty directory
-    When findings create runs with --round 0, --round -1 and --seq 4294967296, and query --limit 0
-    Then each is refused with INPUT_INVALID, reason INVALID_VALUE, at /round, /seq or /limit, and writes nothing; the --round -1 and --seq refusals carry the declared upper bound 4294967295, the --limit refusal 9007199254740991, and clap's `0..=` never appears in the --round -1 refusal
+    When findings create runs with --round 0, --round=-1 and --seq 4294967296, and query --limit 0
+    Then each is refused with INPUT_INVALID, reason INVALID_VALUE, at /round, /seq or /limit, and writes nothing; the --round=-1 and --seq refusals carry the declared upper bound 4294967295, the --limit refusal 9007199254740991, and clap's `0..=` never appears in the --round=-1 refusal
 
   # canon: {"schema":1,"at":"2026-11-01T19:04:04Z","actor":{"agent_id":"impl-constraints","role":"implementer","session_id":"s-0-34-constraints-r5"}}
   @subject:atip-schema
