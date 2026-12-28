@@ -75,9 +75,9 @@ pub const SITES: &[Site] = &[
     site("review.rs:check_escalation:REVIEW_ARGUMENT_INVALID#1", Kind::Validator { command: "reviews brief", arguments: &["escalation"] }),
     site("review.rs:run_brief:REVIEW_ARGUMENT_INVALID#2", Kind::Precondition("reads canon.yaml: `--project` defaults to the only spec root and is required when there are several")),
     site("review.rs:run_brief:REVIEW_ARGUMENT_INVALID#3", Kind::Precondition("reads the rounds in the ledger: under `reviews.since`, `--escalation` lifts only a round past the change's own limit (ESCALATION_UNNEEDED)")),
-    // ----------------------------------------------------------------------------------------- dispatch.rs
-    site("dispatch.rs:to_cli_error:DISPATCH_ROLE_CONFLICT#1", Kind::Validator { command: "runs create", arguments: &["role", "regime"] }),
-    site("dispatch.rs:to_cli_error:DISPATCH_ARGUMENT_INVALID#1", Kind::Rule { command: "runs create", rule: "requires", arguments: &["skill-digest", "skill"] }),
+    // ----------------------------------------------------------------------------------------- dispatch/error.rs
+    site("dispatch/error.rs:to_cli_error:DISPATCH_ROLE_CONFLICT#1", Kind::Validator { command: "runs create", arguments: &["role", "regime"] }),
+    site("dispatch/error.rs:to_cli_error:DISPATCH_ARGUMENT_INVALID#1", Kind::Rule { command: "runs create", rule: "requires", arguments: &["skill-digest", "skill"] }),
     // --------------------------------------------------------------------------------------------- run/
     site("run/evidence.rs:project_for:EVIDENCE_ARGUMENT_REQUIRED#1", Kind::Precondition("reads canon.yaml: `--project` defaults to the only spec root and is required when there are several")),
     site("evidence/argument_checks.rs:check_add:EVIDENCE_ARGUMENT_INVALID#1", Kind::Validator { command: "evidence add", arguments: &["class"] }),

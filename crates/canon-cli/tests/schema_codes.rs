@@ -343,7 +343,8 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "directives/read.rs",
         &["directives list", "directives get", "directives mark"],
     ),
-    ("dispatch.rs", &["runs create", "runs end"]),
+    ("dispatch/error.rs", &["runs create", "runs end"]),
+    ("dispatch/sources.rs", &["runs create", "runs end"]),
     ("divergence.rs", &["divergences"]),
     ("evidence/mod.rs", &["evidence add", "evidence audit"]),
     ("evidence/add_all.rs", &["evidence add", "evidence audit"]),
@@ -1412,6 +1413,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "workflow",
         "workflow/commands",
         "workflow/define",
+        "dispatch",
         "works",
         "finding",
         "subject",
@@ -1434,6 +1436,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "migrate_058b",
         "migrate_058b/build",
         "migrate",
+        "migrate_names",
     ]
     .iter()
     .flat_map(|dir| {
