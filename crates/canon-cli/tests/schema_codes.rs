@@ -265,7 +265,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     // `RequireRefs::load`: the refusal of a `briefs.require_refs` that does not read, emitted by `check`'s callers.
     (
-        "brief_refs.rs",
+        "brief_refs/setting.rs",
         &["briefs check", "briefs approve", "briefs get"],
     ),
     ("change.rs", &["changes create"]),
@@ -1386,6 +1386,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "brief_check",
         "brief_approve",
         "brief",
+        "brief_refs",
     ]
     .iter()
     .flat_map(|dir| {
