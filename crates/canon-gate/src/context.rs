@@ -198,7 +198,7 @@ impl GateContext {
     /// per-record malformed content is never an `Err` here, it lands
     /// in `violations` (module doc). `now` is REQUIRED, never
     /// defaulted to the live clock (s21 `deterministic-gate-clock`):
-    /// the CLI dispatch boundary (`canon-cli/src/gate.rs`) is the ONE
+    /// the CLI dispatch boundary (`canon-cli/src/gate/check.rs`) is the ONE
     /// place `Utc::now()` is ever called for a gate run, exactly once,
     /// and threads the result in here.
     ///

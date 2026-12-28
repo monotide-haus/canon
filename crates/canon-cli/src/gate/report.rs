@@ -1,0 +1,213 @@
+//! What `canon gate check` answers with: the report types of the check and the row of one violation.
+
+use canon_model::ChangeId;
+use canon_store::code_commit;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use crate::pull_request::{PullRequest, Verdict};
+
+/// One violation of `canon gate check`.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateViolation<'a> {
+    pub class: &'a str,
+    pub subject: &'a str,
+    pub message: &'a str,
+    /// The grep-stable wire line: `<class> <subject> — <message>`.
+    pub line: String,
+    /// The name of the violation's reason, for a class that has several: a reader counts on it and never reads it back
+    /// out of `message`. `ship_unproven` is an `open-blocker` an older brief approval would settle, had the history
+    /// proven the ship.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'a str>,
+}
+
+/// A condition `canon gate check` reports without failing on it.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAdvisory {
+    /// `spec_coverage_off`, `policy_approval`, `chore_code_scopes`, `code_scopes`, `staleness_unresolvable`, `stale_evidence`, `missing_tests`, `untold_tests`, `evidence_binding`, `review_waivers`, `accepted_divergence`, `unmigrated_review`, `unjudged_workflows`, `approval_carried`, `brief_overrides`, `unstored_attachments`, `advisory_off`, `advisory_records`, `record-unreadable`, `concurrent_events`, `items_compared`, `items_not_compared`, `milestone_items`, `item_text_lost`, `unknown_scenarios` or `roadmap_missing`.
+    pub kind: String,
+    pub message: String,
+    pub items: Vec<String>,
+}
+
+/// ALCOA+ `Original` evidence provenance grouping (0.58a F3).
+#[derive(Debug, Default, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAlcoaOriginal {
+    pub report_bound: usize,
+    pub artifact_only: usize,
+    pub no_bound_source: usize,
+    pub no_digest: usize,
+}
+
+/// ALCOA+ `Complete` scenario verification completeness summary (0.58a F3).
+#[derive(Debug, Default, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAlcoaComplete {
+    pub total_scenarios: usize,
+    pub unverified_scenarios: usize,
+    pub spec_coverage_configured: bool,
+}
+
+/// ALCOA+ summary reported by `canon gate check` (0.58a F3).
+#[derive(Debug, Default, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAlcoaSummary {
+    pub original: GateAlcoaOriginal,
+    pub complete: GateAlcoaComplete,
+    pub inconsistent: usize,
+}
+
+/// `canon gate check`: violations and advisories. On exit 1 the report stays in `data`.
+#[derive(Debug, Default, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateCheckReport<'a> {
+    /// Whether nothing fails the check; `true` too when no change is linked to the pull request.
+    pub clean: bool,
+    /// Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks
+    /// about could not be read (`reasons`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unverifiable: Option<bool>,
+    /// What a check of a pull request or of a named commit came to (0.63); absent from any other check.
+    #[serde(flatten)]
+    pub asked: Option<GateAsked>,
+    /// What fails the check.
+    pub violations: Vec<GateViolation<'a>>,
+    /// The process problems advisory mode lets pass (0.62), shaped like violations; absent while the mode is off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warnings: Option<Vec<GateViolation<'a>>>,
+    /// Advisory mode, while it is on (0.62).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advisory_mode: Option<GateAdvisoryMode>,
+    /// The waivers among the answers to the requirements a `--diff` check met (0.62.3): a waiver speaks for the other
+    /// changes of the pull request.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub waived_requirements: Vec<GateWaivedRequirement>,
+    pub advisories: Vec<GateAdvisory>,
+    /// ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3).
+    pub alcoa: GateAlcoaSummary,
+    /// The writes answered as done that are missing since the git host of a server's records was put back (0.63);
+    /// absent when none is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub records_missing: Option<crate::missing::RecordsMissing>,
+    /// Of each scenario whose evidence the code moved under, the changed paths (0.70); absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stale_evidence: Vec<crate::stale_list::StaleEvidence>,
+}
+
+/// The part of the report of a check of a pull request or of a named commit (0.63).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAsked {
+    pub verdict: Verdict,
+    /// The commit that was judged, by its full id; absent when the working tree was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+    /// Why the verdict is `unverifiable`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reasons: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pull_request: Option<GatePullRequest>,
+}
+
+/// The pull request a check judged.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GatePullRequest {
+    pub number: u64,
+    /// `<owner>/<name>`; absent when the check was asked about a bare number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// The changes linked to it, which are the ones judged.
+    pub changes: Vec<String>,
+    /// The changes that were linked to it and are not any more.
+    pub unlinked: Vec<String>,
+    /// The links with this number in another repository; their changes are not judged.
+    pub not_counted: Vec<crate::links::NotCounted>,
+    /// The settings, texts and links written after the approval of these changes, and of the unlinked ones their
+    /// unlinking.
+    pub moved_since_approval: Vec<crate::pull_request::Moved>,
+}
+
+impl GateAsked {
+    /// `None` when the check names neither a pull request nor a commit: the answer is then the one of 0.62.
+    pub(crate) fn of(
+        pull_request: Option<&PullRequest>,
+        verdict: Verdict,
+        reasons: Vec<String>,
+    ) -> Option<Self> {
+        let commit = code_commit::named().map(str::to_string);
+        (pull_request.is_some() || commit.is_some()).then(|| Self {
+            verdict,
+            commit,
+            reasons,
+            pull_request: pull_request.map(|asked| {
+                let names = |changes: &[ChangeId]| {
+                    changes
+                        .iter()
+                        .map(|change| change.as_str().to_string())
+                        .collect()
+                };
+                GatePullRequest {
+                    number: asked.asked.number,
+                    repository: asked.asked.repository.clone(),
+                    changes: names(&asked.changes),
+                    unlinked: names(&asked.unlinked),
+                    not_counted: asked.not_counted.clone(),
+                    moved_since_approval: asked.moved.clone(),
+                }
+            }),
+        })
+    }
+}
+
+impl crate::reports::Report for GateCheckReport<'_> {
+    /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
+    /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes. 1.3
+    /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`.
+    const SCHEMA_VERSION: &'static str = "1.3";
+}
+
+/// A requirement a waiver is among the answers to: whose waiver, and why.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateWaivedRequirement {
+    /// The trigger id.
+    pub trigger: String,
+    /// The change the waiver is recorded on.
+    pub change: String,
+    /// The workflow role that waived.
+    pub role: String,
+    /// The `waive_reasons` entry the waiver stands on, when it names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    pub rationale: String,
+}
+
+/// Advisory mode as `canon gate check` ran under it (0.62).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAdvisoryMode {
+    /// The last day of the mode (`YYYY-MM-DD`, UTC).
+    pub until: String,
+    /// The policy's reason.
+    pub reason: String,
+    /// How many entries `warnings` has.
+    pub warned: usize,
+    /// In the last days of the mode: what blocks from the day after it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ending: Option<crate::advisory::Ending>,
+}
+
+pub(crate) fn violation_row(violation: &canon_gate::Violation) -> GateViolation<'_> {
+    GateViolation {
+        class: violation.class.as_str(),
+        subject: &violation.subject,
+        message: &violation.detail,
+        line: violation.line(),
+        reason: violation.reason.as_deref(),
+    }
+}

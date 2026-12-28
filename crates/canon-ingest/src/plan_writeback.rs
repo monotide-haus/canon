@@ -4,7 +4,7 @@
 //!
 //! # Why a seam, not a hardcoded path
 //! Before s35, `canon tasks done <n> --parent <change>` (`crates/canon-cli/src/
-//! gate.rs`) hardcoded `<repo>/<plans dir>/<change_id>/tasks.md`
+//! gate/task.rs`) hardcoded `<repo>/<plans dir>/<change_id>/tasks.md`
 //! (and its `tasks.vocab.yaml` sibling): the trust spine itself was
 //! coupled to ONE plan dialect's directory layout, so a consumer whose
 //! plans are a different dialect could not use the evidence-gated flip

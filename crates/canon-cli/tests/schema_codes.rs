@@ -487,8 +487,9 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("gate_diff.rs", &["gate check"]),
     // The typed-atom errors `canon evidence add` reports with `task done`'s grading;
     // `promote_after_stage`'s command comes from its caller.
+    ("gate/mod.rs", &[]),
     (
-        "gate.rs",
+        "gate/check.rs",
         &[
             "tasks done",
             "evidence add",
@@ -496,6 +497,25 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "gate promote",
         ],
     ),
+    (
+        "gate/task.rs",
+        &[
+            "tasks done",
+            "evidence add",
+            "evidence audit",
+            "gate promote",
+        ],
+    ),
+    (
+        "gate/promote.rs",
+        &[
+            "tasks done",
+            "evidence add",
+            "evidence audit",
+            "gate promote",
+        ],
+    ),
+    ("gate/hooks.rs", &[]),
     // The codes a gate's refusals take (`subject_code`, `refused_promotion`): `subject move` and the promotions.
     (
         "gate_refusal.rs",
@@ -1285,6 +1305,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "items",
         "roadmap",
         "directives",
+        "gate",
     ]
     .iter()
     .flat_map(|dir| {

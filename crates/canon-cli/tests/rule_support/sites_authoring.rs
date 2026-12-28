@@ -67,7 +67,7 @@ pub const SITES: &[Site] = &[
     // context packs
     site("context_pack.rs:pack_id_usage_error:INPUT_INVALID#1", Kind::Domain { command: "context-packs get", argument: "id" }),
     // task done
-    site("gate.rs:run_task:INPUT_INVALID#1", Kind::Validator { command: "tasks done", arguments: &["id"] }),
+    site("gate/task.rs:run_task:INPUT_INVALID#1", Kind::Validator { command: "tasks done", arguments: &["id"] }),
     // strategies
     site("learn.rs:run_promote_with_options:STRATEGY_ARGUMENT_INVALID#1", Kind::Unreachable("clap's `requires` between --evaluation and --approval (declared as rules of `strategy promote`) answers first")),
     site("learn.rs:run_approval_payload_with_options:STRATEGY_ARGUMENT_INVALID#1", Kind::Precondition("requires non-blank --reason when --rollback is passed")),

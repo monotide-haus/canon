@@ -23,7 +23,7 @@
 //! separate `risk_tiers` policy semantics. This is the
 //! `s5-trust-spine-gate` change's tasks. `canon-cli`'s `canon
 //! gate check`/`task`/`promote`/`install-hooks`/`selftest` subcommands
-//! (`crates/canon-cli/src/gate.rs`) are the CLI wiring over this crate's
+//! (`crates/canon-cli/src/gate/mod.rs`) are the CLI wiring over this crate's
 //! library surface — this crate ships the gate logic, never a CLI
 //! parser of its own.
 //!

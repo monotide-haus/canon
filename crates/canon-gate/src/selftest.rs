@@ -989,7 +989,7 @@ impl SelftestReport {
 /// Run every fixture (module doc) — the ONE entry point both `cargo test
 /// -p canon-gate` (below) and `canon selftest --suite trust-spine-gate` (canon-cli) call.
 /// `Utc::now()` is called exactly ONCE here (s21 `deterministic-gate-clock`
-/// D6, mirroring `canon-cli/src/gate.rs`'s dispatch-boundary idiom) and
+/// D6, mirroring `canon-cli/src/gate/check.rs`'s dispatch-boundary idiom) and
 /// threaded into every fixture's `GateContext::load` — no fixture, and
 /// no `GateCheck` it exercises, ever reads the wall clock itself.
 pub fn run() -> SelftestReport {
