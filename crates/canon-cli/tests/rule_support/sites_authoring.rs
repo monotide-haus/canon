@@ -94,8 +94,8 @@ pub const SITES: &[Site] = &[
     site("scaffold.rs:plan:SCAFFOLD_ARGUMENT_INVALID#1", Kind::Precondition("--flow is resolved against the brief of the change: reads the repo")),
     site("scaffold.rs:plan:SCAFFOLD_ARGUMENT_INVALID#2", Kind::Precondition("--lane and --case are members of the vocabulary the repo activates: reads the repo's vocabulary")),
     // subject
-    site("subject.rs:run_move:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects move", argument: "reason" }),
-    site("subject.rs:run_move:SUBJECT_REASON_REQUIRED#1", Kind::Precondition("reopening is a move out of the subject's stored status `shipped`; whether --reason is needed depends on that state")),
-    site("subject.rs:run_new:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects create", argument: "domain" }),
-    site("subject.rs:run_new:SUBJECT_ARGUMENT_INVALID#2", Kind::Precondition("the domain is a member of the repo's activated `domain` vocabulary: reads the repo")),
+    site("subject/transition.rs:run_move:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects move", argument: "reason" }),
+    site("subject/transition.rs:run_move:SUBJECT_REASON_REQUIRED#1", Kind::Precondition("reopening is a move out of the subject's stored status `shipped`; whether --reason is needed depends on that state")),
+    site("subject/create.rs:run_new:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects create", argument: "domain" }),
+    site("subject/create.rs:run_new:SUBJECT_ARGUMENT_INVALID#2", Kind::Precondition("the domain is a member of the repo's activated `domain` vocabulary: reads the repo")),
 ];

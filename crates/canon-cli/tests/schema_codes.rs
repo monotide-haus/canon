@@ -781,7 +781,11 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     // The schema operation is owned by atip.
     ("schema.rs", &[]),
     ("status/mod.rs", &["status"]),
-    ("subject.rs", &["subjects"]),
+    ("subject/adoption.rs", &["subjects"]),
+    ("subject/create.rs", &["subjects"]),
+    ("subject/ship.rs", &["subjects"]),
+    ("subject/show.rs", &["subjects"]),
+    ("subject/transition.rs", &["subjects"]),
     // `unavailable`: the up-front refusal of a target that cannot be written, made by every command that checks it before its first write.
     (
         "write_mode.rs",
@@ -1330,6 +1334,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "workflow",
         "works",
         "finding",
+        "subject",
         "items",
         "roadmap",
         "directives",
