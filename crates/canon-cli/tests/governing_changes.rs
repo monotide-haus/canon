@@ -588,13 +588,17 @@ fn brief_contract_50_a_corrected_step_stops_nothing_and_is_said_and_recorded() {
             && w["message"].as_str().unwrap().contains("Step detail")),
         "{gate}"
     );
-    let next = status(repo)["next"].clone();
+    let shown = ok(repo, &["status"]);
     assert!(
-        next.as_array()
-            .into_iter()
-            .flatten()
-            .all(|step| step["actor"] != "human"),
-        "{next}"
+        stdout(&shown).contains("next") && !stdout(&shown).contains("  human: "),
+        "{}",
+        stdout(&shown)
+    );
+    assert!(
+        stdout(&shown).contains(said) || stderr(&shown).contains(said),
+        "{}{}",
+        stdout(&shown),
+        stderr(&shown)
     );
 
     let note = serde_json::json!([{

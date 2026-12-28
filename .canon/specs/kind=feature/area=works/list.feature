@@ -28,7 +28,7 @@ Feature: works list
   @works.list.03
   Scenario: A leftover work says that it is done already
     Given a work that was handed over and that nobody holds, or one whose item is built by scenarios
-    When another work delivers the same item with the answer separately and is closed, or the change of the scenarios ships after the work was opened
+    When another work delivers what the work owes on that item with the answer separately and is closed, or the change of the scenarios ships after the work was opened
     Then `works list` and `works get` say that it is done already and by what, the work stays open, and it is not said while somebody is at it
 
   # canon: {"schema":1,"at":"2026-12-27T17:26:00Z","actor":{"agent_id":"works-planner"}}
@@ -57,6 +57,6 @@ Feature: works list
   @flow:canon-0-69-leftover-works.F2
   @works.list.06
   Scenario: The filter is empty while nothing has been delivered
-    Given open works for whose items no other work has delivered since they were opened
+    Given open works for whose items no other work has delivered what they owe since they were opened: nothing, a text where code is owed, or a row of a list at another version
     When the list is asked with `--already-done`
     Then it is empty

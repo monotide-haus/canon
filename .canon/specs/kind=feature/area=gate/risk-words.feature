@@ -147,6 +147,6 @@ Feature: gate risk-words
   @flow:canon-0-69-brief-reading.F3
   @gate.risk-words.15
   Scenario: The common forms of deleting and contacting are asked about
-    Given an entry whose untouched holds deletion and contact, and lines that remove, withdraw, sign out or notify in Korean and English
+    Given an entry whose untouched holds deletion and contact, and lines that remove or withdraw in Korean, and sign out or notify in Korean and English
     When canon briefs check runs
     Then each line is quoted under the rule of its kind

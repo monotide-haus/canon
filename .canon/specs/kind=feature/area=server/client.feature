@@ -246,6 +246,6 @@ Feature: server client
   @flow:canon-0-69-session-origin.F3
   @server.client.20
   Scenario: A call that does not say how it knew the session records no origin
-    Given a call that says its session and not how it knew it, or says something else
+    Given a call that says its session in the session header and not how it knew it, or says something else
     When the served canon records a review
     Then the review is written and carries no origin

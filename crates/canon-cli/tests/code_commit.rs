@@ -986,7 +986,13 @@ fn change_replaced_04_a_server_records_it_and_judges_the_replaced_change_as_befo
     assert_eq!(other["replaces"][0]["change"], "add-engine", "{other}");
 
     let after = served(&check);
-    for member in ["verdict", "changes", "violations"] {
+    assert_eq!(
+        before["pullRequest"]["changes"],
+        serde_json::json!(["add-engine"]),
+        "{before}"
+    );
+    assert!(before["verdict"].is_string(), "{before}");
+    for member in ["verdict", "violations", "pullRequest"] {
         assert_eq!(after[member], before[member], "{member}: {after}");
     }
 }

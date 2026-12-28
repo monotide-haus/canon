@@ -2581,6 +2581,10 @@ fn works_list_03_and_05_a_work_done_by_another_since_it_was_opened_is_named_and_
         ],
     );
 
+    // beside one that somebody holds, and one that nobody has done
+    shop.opened("ada", &["design#payment"]);
+    shop.opened("ada", &["design#shop", "--no-claim"]);
+
     let done = json!({"answer": "yes", "by": [other]});
     assert_eq!(leftovers(&shop), [(waiting.clone(), done.clone())]);
     let shown = shop.ok("bo", &["works", "get", &waiting]);

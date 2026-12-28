@@ -4660,6 +4660,7 @@ fn gate_risk_words_15_the_common_forms_of_deleting_and_contacting_are_asked_abou
     let contacting = [
         "가입자에게 결과를 통지한다.",
         "재고가 떨어지면 담당자에게 SMS를 보낸다.",
+        "The server notifies the owner.",
     ];
     let lines: Vec<&str> = deleting.iter().chain(&contacting).copied().collect();
     let [deletion, contact] = quoted_under(&lines);
