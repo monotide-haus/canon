@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-070",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T02:09:12.691947676Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-70-short-ids",
+  "code_tree": "46bd22e5d59fbf21ca15a3b89159740c656316ba",
+  "digest": "sha256:5ed06c20a8911c62c4b2f6acc1eb31a24763c2146cba903e0d32d73eae9797e4",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| \"Text shows the first eight digits, longer only where two shown values are alike. `--json`, records and comparisons keep the full value, and so does a value a reader has to paste back into a command that does not take the short form.\" (이슈 #427, Expected) | F1~F5 | 보고서 파일은 글이면서 `report check`가 견주는 대상이라, 그 비교는 여덟 자리로 한다. 세 값의 12자리는 스냅샷 기록이 지금처럼 갖는다. 이슈의 여섯 곳에 없는 두 곳도 같은 규칙으로 맞춘다 |",
+    "prefix": " | F1~F3, F5 | 그때 미룬 것을 지금 한다 |\n",
+    "suffix": "\n| \"Then the banner states the s"
+  },
+  "file_ref": ".canon/changes/canon-0-70-short-ids/brief.md:22",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAX6HAJXXAG3MY5RR63Q12K9",
+  "reviewed_sha": "5ab5525dc27a7192aed9f4175d06539205a2715b",
+  "reviewer": "brief-reviewer-070",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "The claim that the snapshot record keeps the three input digests at 12 characters is wrong: the snapshot manifest holds only the single combined source_digest, so after this change the three 12-character values are shown nowhere. Drop or correct that sentence.",
+  "worktree_dirty": false
+}

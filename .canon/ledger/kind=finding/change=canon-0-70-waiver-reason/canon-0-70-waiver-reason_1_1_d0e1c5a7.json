@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-070",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T02:09:12.365719951Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-70-waiver-reason",
+  "code_tree": "46bd22e5d59fbf21ca15a3b89159740c656316ba",
+  "digest": "sha256:727f55008628d60c74d7d3cef50834988cd41ea6be84c4f267acc7c82246814b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 가정: `gate check`는 사유 없는 면제를 거절하지 않는다. 이슈는 거절할 수 있기를 바라지만, 새 canon은 사유 없는 새 면제를 적지 않으므로 남는 것은 선언 전에 적은 면제다. 거절을 원하면 따로 정한다.",
+    "prefix": "\n\n## Questions and assumptions\n\n",
+    "suffix": "\n- 가정: 거두는 데 `waive_roles`를 묻지 않"
+  },
+  "file_ref": ".canon/changes/canon-0-70-waiver-reason/brief.md:133",
+  "kind": "finding",
+  "review_id": "01MAX6HA0W6ATE8AHZCSGHAN9Y",
+  "reviewed_sha": "5ab5525dc27a7192aed9f4175d06539205a2715b",
+  "reviewer": "brief-reviewer-070",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "The issue expects gate check to be able to refuse a waiver that names no reason; the brief refuses only at write time, so a record with no reason or an unlisted one still counts (unlike an unlisted role). Disclosed as an assumption.",
+  "worktree_dirty": false
+}
