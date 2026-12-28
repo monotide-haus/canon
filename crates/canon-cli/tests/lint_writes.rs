@@ -331,7 +331,7 @@ struct Write {
     code: &'static str,
     /// Run under the approved policy, before the write.
     before: fn(&Path),
-    write: fn(&Path) -> Output,
+    run: fn(&Path) -> Output,
 }
 
 const WRITES: [Write; 11] = [
@@ -340,7 +340,7 @@ const WRITES: [Write; 11] = [
         options: "",
         code: "BRIEF_APPROVAL_REQUIRED",
         before: |_| {},
-        write: |repo| {
+        run: |repo| {
             canon(
                 repo,
                 &[
@@ -356,7 +356,7 @@ const WRITES: [Write; 11] = [
         options: "",
         code: "BRIEF_APPROVAL_REQUIRED",
         before: |_| {},
-        write: |repo| {
+        run: |repo| {
             canon(
                 repo,
                 &[
@@ -378,14 +378,14 @@ const WRITES: [Write; 11] = [
         options: "",
         code: "TASK_EVIDENCE_REQUIRED",
         before: |_| {},
-        write: |repo| canon(repo, &["tasks", "done", "1.1", "--parent", "a"]),
+        run: |repo| canon(repo, &["tasks", "done", "1.1", "--parent", "a"]),
     },
     Write {
         rule: "case-missing",
         options: "",
         code: "SCENARIO_CONFLICT",
         before: |_| {},
-        write: |repo| {
+        run: |repo| {
             canon(
                 repo,
                 &[
@@ -406,7 +406,7 @@ const WRITES: [Write; 11] = [
         options: "",
         code: "WORKFLOW_STEP_CONFLICT",
         before: |_| {},
-        write: |repo| {
+        run: |repo| {
             step(
                 repo,
                 "done",
@@ -424,7 +424,7 @@ const WRITES: [Write; 11] = [
         before: |repo| {
             written(&step(repo, "done", WORKFLOW, "plan", &[]));
         },
-        write: |repo| step(repo, "skip", WORKFLOW, "build", &["--rationale", "later"]),
+        run: |repo| step(repo, "skip", WORKFLOW, "build", &["--rationale", "later"]),
     },
     Write {
         rule: "workflow-step",
@@ -433,7 +433,7 @@ const WRITES: [Write; 11] = [
         before: |repo| {
             written(&step(repo, "done", WORKFLOW, "plan", &[]));
         },
-        write: |repo| step(repo, "done", WORKFLOW, "build", &[]),
+        run: |repo| step(repo, "done", WORKFLOW, "build", &[]),
     },
     Write {
         rule: "workflow-step",
@@ -442,7 +442,7 @@ const WRITES: [Write; 11] = [
         before: |repo| {
             written(&step(repo, "done", "research@1.0.0", "find", &[]));
         },
-        write: |repo| step(repo, "done", "receive@1.0.0", "take", &[]),
+        run: |repo| step(repo, "done", "receive@1.0.0", "take", &[]),
     },
     Write {
         rule: "workflow-step",
@@ -456,7 +456,7 @@ const WRITES: [Write; 11] = [
             );
             write(repo, "canon.yaml", &required);
         },
-        write: |repo| finding(repo, 1),
+        run: |repo| finding(repo, 1),
     },
     Write {
         rule: "workflow-scale",
@@ -472,14 +472,14 @@ const WRITES: [Write; 11] = [
             write(repo, "canon.yaml", &scaled);
             ok(repo, &["workflows", "lock"]);
         },
-        write: |repo| step(repo, "done", WORKFLOW, "plan", &[]),
+        run: |repo| step(repo, "done", WORKFLOW, "plan", &[]),
     },
     Write {
         rule: "review-rounds",
         options: "max_rounds: 3",
         code: "REVIEW_ROUND_CONFLICT",
         before: |repo| rounds(repo, "a", 3),
-        write: |repo| round(repo, "a", 4),
+        run: |repo| round(repo, "a", 4),
     },
 ];
 
@@ -512,7 +512,7 @@ fn follows(base: &Path, case: &Write, level: &str) {
     );
     (case.before)(repo);
     let before = store(repo);
-    let out = (case.write)(repo);
+    let out = (case.run)(repo);
     let after = store(repo);
     if level == "error" {
         let (exit, code, _) = refusal(&out);
