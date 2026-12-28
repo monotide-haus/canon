@@ -1078,6 +1078,27 @@ class NextTagStepTests(unittest.TestCase):
         self.assertTrue(self.check(mutate(workflow("publish.yml"), 'if [ "$DRY_RUN" = "true" ]; then FLAG="--dry-run"; fi', "")))
 
 
+class NpmWaitStepTests(unittest.TestCase):
+    STEP = "      - name: Wait until npm shows the platform packages\n"
+
+    def check(self, text: str) -> list[str]:
+        return CHECKER.npm_wait_errors(text, "publish.yml")
+
+    def test_atip_release050_23_the_launcher_goes_out_only_after_the_wait(self) -> None:
+        shipped = workflow("publish.yml")
+        self.assertEqual(self.check(shipped), [])
+        self.assertTrue(self.check(mutate(shipped, self.STEP, "      - name: Something else\n")))
+        head, rest = shipped.split(self.STEP)
+        launcher = "      - name: Publish @monotide/canon launcher (idempotent)\n"
+        after = "      - name: Move a stale next dist-tag past the stable release\n"
+        wait, tail = rest.split(launcher)
+        self.assertTrue(self.check(head + launcher + tail.replace(after, self.STEP + wait + after)), "after the launcher")
+        last = "      - name: Publish @monotide/canon-core-win32-x64 (idempotent)\n"
+        self.assertTrue(self.check(mutate(head, last, self.STEP + wait + last) + launcher + tail), "before a platform package")
+        self.assertTrue(self.check(mutate(shipped, " @monotide/canon-core-win32-x64\n", "\n")), "a package is not waited for")
+        self.assertTrue(self.check(mutate(shipped, "python3 scripts/wait-npm.py --version", "echo --version")))
+
+
 class PreflightTests(unittest.TestCase):
     def check(self, text: str | None = None) -> list[str]:
         return CHECKER.preflight_errors(text if text is not None else workflow("publish.yml"), "publish.yml")

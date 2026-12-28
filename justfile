@@ -78,6 +78,7 @@ release-check:
     python3 scripts/test-retry-transient.py
     python3 scripts/test-release-build.py
     python3 scripts/test-next-dist-tag.py
+    python3 scripts/test-wait-npm.py
     python3 scripts/test-pr-aggregate.py
 
 # The npm launcher's tests (test.yml `launcher`).

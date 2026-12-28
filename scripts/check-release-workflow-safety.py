@@ -1323,6 +1323,37 @@ def next_tag_errors(text: str, workflow: str) -> list[str]:
     return errors
 
 
+WAIT_STEP = "Wait until npm shows the platform packages"
+
+
+def npm_wait_errors(text: str, workflow: str) -> list[str]:
+    """The launcher is published only once npm shows every platform package of its version (#464): one step of the
+    `publish` job between the last platform package and the launcher, that names each of them to scripts/wait-npm.py."""
+    steps = _steps(_job_block(text, "publish"))
+    index = next((i for i, step in enumerate(steps) if step.lstrip().startswith(f"- name: {WAIT_STEP}")), None)
+    if index is None:
+        return [f"{workflow}: the publish job has no `{WAIT_STEP}` step"]
+    step = steps[index]
+    errors: list[str] = []
+    published = {}
+    for i, other in enumerate(steps):
+        package = re.search(r'^\s+PACKAGE: "(@[\w./-]+)"$', other, re.MULTILINE)
+        if package and _publishes(other):
+            published[package.group(1)] = i
+    launcher = published.pop("@monotide/canon", -1)
+    if index > launcher or index < max(published.values(), default=-1):
+        errors.append(f"{workflow}: `{WAIT_STEP}` must come after the platform packages and before the launcher")
+    script = _run_script(step)
+    if "scripts/wait-npm.py" not in script:
+        errors.append(f"{workflow}: `{WAIT_STEP}` must run scripts/wait-npm.py")
+    named = set(re.findall(r"@monotide/[\w-]+", script))
+    if named != set(published):
+        errors.append(f"{workflow}: `{WAIT_STEP}` waits for {sorted(named)}, the job publishes {sorted(published)} before the launcher")
+    if not re.search(r"^\s+DRY_RUN: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.dry_run \}\}$", step, re.MULTILINE) or "--dry-run" not in script:
+        errors.append(f"{workflow}: `{WAIT_STEP}` must read dry_run from its env and pass --dry-run to the script")
+    return errors
+
+
 def timeout_errors(text: str, workflow: str) -> list[str]:
     """Every job has `timeout-minutes`, a positive multiple of 5 (three times the longest measured run, rounded up to 5). A job that calls a reusable
     workflow (`uses:`) takes none (GitHub rejects the key there): the called workflow's own job limits it, and `ci_call_errors` holds the call itself."""
@@ -2646,6 +2677,7 @@ def main(argv: list[str] | None = None) -> int:
     ERRORS.extend(dry_run_errors(publish_text, "publish.yml"))
     ERRORS.extend(preflight_errors(publish_text, "publish.yml"))
     ERRORS.extend(next_tag_errors(publish_text, "publish.yml"))
+    ERRORS.extend(npm_wait_errors(publish_text, "publish.yml"))
     ERRORS.extend(scope_errors(build_text, "build-native.yml"))
     ERRORS.extend(tarball_errors(publish_text, "publish.yml"))
     for name, text in workflow_texts.items():

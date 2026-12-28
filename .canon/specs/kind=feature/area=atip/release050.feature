@@ -200,3 +200,53 @@ Feature: atip release050
     Given a pull request with a failed or cancelled run, and one whose Test run never appears
     When the aggregate check runs
     Then the first fails at once, the second waits and then fails at the limit
+
+  # canon: {"schema":1,"at":"2026-12-28T03:31:17Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:atip-contract
+  @case:happy
+  @flow:canon-0-70-release-order.F1
+  @atip.release050.21
+  Scenario: The wait ends only when an installer can get the last platform package
+    Given a registry that lists the version of one package at once and that of another later, and gives its tarball later still
+    When scripts/wait-npm.py waits for both
+    Then it exits 0 right after the tarball of the last one is there, and asks no more for the package that was there before
+
+  # canon: {"schema":1,"at":"2026-12-28T03:31:17Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:atip-contract
+  @case:failure
+  @flow:canon-0-70-release-order.F1
+  @atip.release050.22
+  Scenario: A platform package that npm never shows fails the wait, is named, and the launcher stays unpublished
+    Given a registry that does not know one of the packages, or never lists its version, or lists it and has no tarball
+    When scripts/wait-npm.py waits until its time is up
+    Then it exits 1, names that package and no other, and says how to go on with the release
+
+  # canon: {"schema":1,"at":"2026-12-28T03:31:17Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:atip-contract
+  @case:failure
+  @flow:canon-0-70-release-order.F1
+  @atip.release050.23
+  Scenario: A publish workflow that lets the launcher out without the wait fails the release safety check
+    Given the publish workflow with the wait missing, after the launcher, before a platform package, or leaving one of them out
+    When scripts/check-release-workflow-safety.py reads it
+    Then it reports an error, and it reports none for the workflow as shipped
+
+  # canon: {"schema":1,"at":"2026-12-28T03:31:17Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:atip-contract
+  @case:happy
+  @flow:canon-0-70-release-order.F2
+  @atip.release050.24
+  Scenario: A launcher that bunx or npx installed without its package names the folder to remove
+    Given the launcher without a platform package in a folder that bunx or npx makes
+    When canon runs
+    Then it exits 1 and says to remove that folder and run the command again
+
+  # canon: {"schema":1,"at":"2026-12-28T03:31:18Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:atip-contract
+  @case:failure
+  @flow:canon-0-70-release-order.F2
+  @atip.release050.25
+  Scenario: In any other install the launcher names no folder to remove
+    Given the launcher without a platform package in the node_modules of an app
+    When canon runs
+    Then it exits 1, says to install again with optional dependencies on, and says nothing of removing

@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -19,12 +28,22 @@ function runAs(
   arch: string,
   stubs: string[],
   env: Record<string, string> = {},
+  place = "packages/cli",
 ): Run {
-  const root = mkdtempSync(join(tmpdir(), "canon-platform-"));
+  // node says the real path, and the temporary folder of macOS is a link
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "canon-platform-")));
   try {
-    const cliDir = join(root, "packages", "cli");
-    mkdirSync(join(cliDir, "src"), { recursive: true });
-    copyFileSync(launcherSource, join(cliDir, "src", "index.ts"));
+    const cliDir = join(root, place);
+    // An install holds the built file; node reads no TypeScript below a `node_modules`.
+    const installed = place.includes("node_modules");
+    const launcher = join(cliDir, installed ? "dist/index.js" : "src/index.ts");
+    mkdirSync(dirname(launcher), { recursive: true });
+    if (installed) {
+      const source = readFileSync(launcherSource, "utf8");
+      writeFileSync(launcher, new Bun.Transpiler({ loader: "ts" }).transformSync(source));
+    } else {
+      copyFileSync(launcherSource, launcher);
+    }
     writeFileSync(join(cliDir, "package.json"), '{"type":"module"}\n');
     // Each stub is a path under the tree; it prints its own path under `root`.
     const binaryName = platform === "win32" ? "canon.exe" : "canon";
@@ -40,7 +59,7 @@ function runAs(
       `Object.defineProperty(process, "platform", { value: ${JSON.stringify(platform)} });\n` +
         `Object.defineProperty(process, "arch", { value: ${JSON.stringify(arch)} });\n`,
     );
-    const result = Bun.spawnSync(["node", "--require", preload, join(cliDir, "src", "index.ts")], {
+    const result = Bun.spawnSync(["node", "--require", preload, launcher], {
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
@@ -49,7 +68,7 @@ function runAs(
     return {
       exitCode: result.exitCode,
       stdout: result.stdout.toString(),
-      stderr: result.stderr.toString(),
+      stderr: result.stderr.toString().replaceAll(root, "<root>"),
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -67,6 +86,31 @@ describe.skipIf(process.platform === "win32")("launcher platform packages", () =
     expect(run.exitCode).toBe(1);
     expect(run.stderr).toContain(`canon: no binary found for ${platform}/${arch}`);
     expect(run.stderr).toContain(`expected optional package: ${pkg}`);
+  });
+
+  // atip.release050.24: bunx and npx use the install again, so the folder has to go before the call can work.
+  test.each([
+    ".bunx-1000/@monotide/canon@latest",
+    "bunx-501-@monotide/canon@0.69.0",
+    "_npx/0a1b2c3d4e5f6071",
+  ])("atip.release050.24 a launcher left without its package in %s names that folder", (folder) => {
+    const run = runAs("linux", "x64", [], {}, `${folder}/node_modules/@monotide/canon`);
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toBe(
+      "canon: no binary found for linux/x64\n" +
+        "  expected optional package: @monotide/canon-core-linux-x64\n" +
+        `  it was left out when canon was installed: remove <root>/${folder} and run the command again\n` +
+        "  build from source: cargo build --release -p canon-cli\n",
+    );
+  });
+
+  test("atip.release050.25 in any other install it names no folder to remove", () => {
+    const run = runAs("linux", "x64", [], {}, "app/node_modules/@monotide/canon");
+    expect(run.exitCode).toBe(1);
+    expect(run.stderr).toContain(
+      "\n  it was left out when canon was installed: install @monotide/canon again, with optional dependencies on\n",
+    );
+    expect(run.stderr).not.toContain("remove");
   });
 
   test.each([
