@@ -20,7 +20,7 @@ Feature: gate pull-request
   @flow:canon-0-71-pull-request-reads.F1
   @gate.pull-request.02
   Scenario: Ten times the records of other changes leave the number of record files the check opens as it was
-    Given two such repositories, one of which holds ten times the findings, evidence and state records of the other change
+    Given two such repositories, one of which holds ten times the findings of the other change and ten more records each of its evidence and its states
     When the check of the first change's pull request is run in both
     Then it opens the same number of record files of the ledger and of the archive in both
 
@@ -68,7 +68,7 @@ Feature: gate pull-request
   Scenario: The counts of the check are of the linked changes and those of gate check of every change
     Given two changes of two subjects, each linked to a pull request of its own
     When the check of each pull request and a plain `canon gate check` are run
-    Then the scenarios, subjects and evidence of `meta.coverage` and the counts of `alcoa` of the two checks add up to those of the plain one
+    Then the scenarios, subjects and evidence of `meta.coverage` and `totalScenarios` and `noBoundSource` of `alcoa` of the two checks add up to those of the plain one
 
   # canon: {"schema":1,"at":"2026-12-28T06:48:18Z","actor":{"agent_id":"pr-reads"}}
   @subject:gate-trust-spine
