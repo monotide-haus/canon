@@ -1,0 +1,35 @@
+{
+  "actor": {
+    "agent_id": "canon-planner-066",
+    "role": "planner",
+    "session_id": "01a2b874-ee21-77af-86d2-c382544f32dc"
+  },
+  "approver": "journey",
+  "at": "2026-12-28T01:51:49.399918994Z",
+  "authority": "decision:guillotine:1437",
+  "digest": "sha256:74b3f2443fc4416385a77a840532f4116038e5f18a12d5155d8de9b666fbf0cf",
+  "kind": "scenario_state",
+  "on_behalf_of": "journey",
+  "project_id": "canon",
+  "quoted_from": {
+    "exact": "63건을 은퇴로 표시합니다",
+    "source": "guillotine:1437",
+    "via": "chat"
+  },
+  "reason": "63건을 은퇴로 표시합니다",
+  "refs": [
+    ".canon/changes/canon-0-63-server/brief.md",
+    "dfab6e31cb",
+    "https://github.com/monotide-haus/canon/issues/412"
+  ],
+  "relay": {
+    "actor": "canon-planner-066",
+    "answer": "63건을 은퇴로 표시합니다",
+    "approver": "journey",
+    "role": "planner",
+    "tool": "chat"
+  },
+  "scenario_id": "remote.ci-jwt.06",
+  "schema": 1,
+  "state": "retired"
+}
