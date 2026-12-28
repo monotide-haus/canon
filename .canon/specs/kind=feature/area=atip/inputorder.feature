@@ -78,7 +78,7 @@ Feature: atip input order: the --input document is processed in the order of spe
   @flow:canon-0-35-input-order.F5
   @atip.inputorder.08
   Scenario: One integer written 1 on argv and 1 or 1.0 in a document is the same value and never a conflict, and +1 or 01 on argv is no integer
-    Given argv --round 1 with the documents {"round":1} and {"round":1.0}, argv --round -0 with the documents {"round":0} and {"round":-0}, and argv --round +1 and --round 01
+    Given argv --round 1 with the documents {"round":1} and {"round":1.0}, argv --interval-secs=0 and =-0 with the documents {"intervalSecs":0} and {"intervalSecs":-0}, and argv --round +1 and --round 01
     When each runs
     Then no pair is INPUT_CONFLICT, and +1 and 01 are INPUT_INVALID with reason INVALID_VALUE at /round: an argv integer is `-?(0|[1-9][0-9]*)` (ATIP-0033 2.3)
 

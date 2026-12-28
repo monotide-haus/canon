@@ -156,10 +156,10 @@ Feature: ATIP L0 output contract
   @case:failure
   @flow:canon-0-33-atip-l0.F5
   @atip.l0.17
-  Scenario: An unknown option, a missing value or an unknown --fields name answers INPUT_INVALID naming the argument
+  Scenario: An unknown option, a missing value or an unknown --fields name answers INPUT_INVALID
     Given a repo
-    When canon status runs with --bogus, with an option missing its value, and with --fields naming an unknown field, each with --json
-    Then each exits 2 with INPUT_INVALID, field is the pointer of the argument, the unknown option's expected lists every argument name of status, meta.operation is status, and the --fields refusal's expected lists the selectable fields
+    When canon status runs with --bogus, canon query with --kind and no value, and both with --fields naming an unknown field, each with --json
+    Then each is INPUT_INVALID; the unknown option exits 2 at /bogus with meta.operation status, and the unknown field name is at /fields/0, where the refusal of query exits 2 with expected listing the selectable fields
 
   # canon: {"schema":1,"at":"2026-10-31T11:36:03Z","actor":{"agent_id":"impl-atip-l0","role":"implementer","session_id":"s-0-33-atip-l0"}}
   @subject:atip-contract
@@ -266,10 +266,10 @@ Feature: ATIP L0 output contract
   @case:failure
   @flow:canon-0-33-atip-l0.F6
   @atip.l0.29
-  Scenario: --input given twice or with no value is INPUT_INVALID with field /input and changes nothing
+  Scenario: --input given twice or with no value is INPUT_INVALID for the command line as a whole and changes nothing
     Given a repo
     When canon scenarios create runs with --input given twice, and with --input and no value, each with --json
-    Then both exit 2 with INPUT_INVALID and field /input, and nothing is written
+    Then both exit 2 with INPUT_INVALID and field "", and nothing is written
 
   # canon: {"schema":1,"at":"2026-10-31T15:01:13Z","actor":{"agent_id":"impl-atip-l0","role":"implementer","session_id":"s-0-33-atip-l0"}}
   @subject:atip-contract

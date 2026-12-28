@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::atip_input_document" tests="1" failures="0" errors="0"><testcase name="atip_input13_08_argv_refuses_the_same_integers_as_the_same_spelling_in_a_document" classname="canon-cli::atip_input_document" /></testsuite></testsuites>

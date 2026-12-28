@@ -1,0 +1,210 @@
+[
+ {
+  "name": "canon-only conditions, partition 1/2 (no network, fresh HOME, callers, start cost)",
+  "conclusion": "success",
+  "started_at": "2026-12-28T02:21:16Z",
+  "completed_at": "2026-12-28T02:44:25Z",
+  "steps": [
+   {
+    "name": "Set up job",
+    "conclusion": "success"
+   },
+   {
+    "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "conclusion": "success"
+   },
+   {
+    "name": "Install Rust",
+    "conclusion": "success"
+   },
+   {
+    "name": "Install cargo-nextest",
+    "conclusion": "success"
+   },
+   {
+    "name": "Key the dependencies' build",
+    "conclusion": "success"
+   },
+   {
+    "name": "Restore cargo cache",
+    "conclusion": "success"
+   },
+   {
+    "name": "What the cache restored",
+    "conclusion": "success"
+   },
+   {
+    "name": "Install the pinned DuckDB CLI",
+    "conclusion": "success"
+   },
+   {
+    "name": "cargo fetch --locked",
+    "conclusion": "success"
+   },
+   {
+    "name": "cargo test --workspace --no-run (build the tests)",
+    "conclusion": "success"
+   },
+   {
+    "name": "Install valgrind",
+    "conclusion": "success"
+   },
+   {
+    "name": "the start cost holds (callgrind, dev build)",
+    "conclusion": "success"
+   },
+   {
+    "name": "Watch the files the suite key leaves out",
+    "conclusion": "success"
+   },
+   {
+    "name": "cargo nextest run --workspace (no network)",
+    "conclusion": "success"
+   },
+   {
+    "name": "Hand over the test report (JUnit)",
+    "conclusion": "success"
+   },
+   {
+    "name": "the tests that run DuckDB with a fresh HOME",
+    "conclusion": "skipped"
+   },
+   {
+    "name": "Hand over the test report of the tests with a fresh HOME (JUnit)",
+    "conclusion": "skipped"
+   },
+   {
+    "name": "unit tests under three callers",
+    "conclusion": "skipped"
+   },
+   {
+    "name": "Fetch the released canon 0.50.0",
+    "conclusion": "skipped"
+   },
+   {
+    "name": "Check nothing left out of the key was read",
+    "conclusion": "success"
+   },
+   {
+    "name": "Gather what this leg recorded",
+    "conclusion": "success"
+   },
+   {
+    "name": "Hand over the record of this leg (witness)",
+    "conclusion": "success"
+   },
+   {
+    "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "conclusion": "success"
+   },
+   {
+    "name": "Complete job",
+    "conclusion": "success"
+   }
+  ]
+ },
+ {
+  "name": "canon-only conditions, partition 2/2 (no network, fresh HOME, callers, start cost)",
+  "conclusion": "success",
+  "started_at": "2026-12-28T02:21:12Z",
+  "completed_at": "2026-12-28T02:51:27Z",
+  "steps": [
+   {
+    "name": "Set up job",
+    "conclusion": "success"
+   },
+   {
+    "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "conclusion": "success"
+   },
+   {
+    "name": "Install Rust",
+    "conclusion": "success"
+   },
+   {
+    "name": "Install cargo-nextest",
+    "conclusion": "success"
+   },
+   {
+    "name": "Key the dependencies' build",
+    "conclusion": "success"
+   },
+   {
+    "name": "Restore cargo cache",
+    "conclusion": "success"
+   },
+   {
+    "name": "What the cache restored",
+    "conclusion": "success"
+   },
+   {
+    "name": "Install the pinned DuckDB CLI",
+    "conclusion": "success"
+   },
+   {
+    "name": "cargo fetch --locked",
+    "conclusion": "success"
+   },
+   {
+    "name": "cargo test --workspace --no-run (build the tests)",
+    "conclusion": "success"
+   },
+   {
+    "name": "Install valgrind",
+    "conclusion": "skipped"
+   },
+   {
+    "name": "the start cost holds (callgrind, dev build)",
+    "conclusion": "skipped"
+   },
+   {
+    "name": "Watch the files the suite key leaves out",
+    "conclusion": "success"
+   },
+   {
+    "name": "cargo nextest run --workspace (no network)",
+    "conclusion": "success"
+   },
+   {
+    "name": "Hand over the test report (JUnit)",
+    "conclusion": "success"
+   },
+   {
+    "name": "the tests that run DuckDB with a fresh HOME",
+    "conclusion": "success"
+   },
+   {
+    "name": "Hand over the test report of the tests with a fresh HOME (JUnit)",
+    "conclusion": "success"
+   },
+   {
+    "name": "unit tests under three callers",
+    "conclusion": "success"
+   },
+   {
+    "name": "Fetch the released canon 0.50.0",
+    "conclusion": "success"
+   },
+   {
+    "name": "Check nothing left out of the key was read",
+    "conclusion": "success"
+   },
+   {
+    "name": "Gather what this leg recorded",
+    "conclusion": "success"
+   },
+   {
+    "name": "Hand over the record of this leg (witness)",
+    "conclusion": "success"
+   },
+   {
+    "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "conclusion": "success"
+   },
+   {
+    "name": "Complete job",
+    "conclusion": "success"
+   }
+  ]
+ }
+]

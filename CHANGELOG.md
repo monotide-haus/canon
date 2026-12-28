@@ -2,7 +2,7 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
-## 0.69.0 (unreleased)
+## 0.69.0 (2026-12-28)
 
 An open work that is already done says so, and what was looked for before a work can be recorded after it was opened (`canon-0-69-leftover-works`, #452, #458).
 

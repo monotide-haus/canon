@@ -543,3 +543,22 @@ pub fn with_answers(text: &str, brief: &Brief, words: &Words) -> Vec<AskedLine> 
         })
         .collect()
 }
+
+/// The text form of `asked`: what the reviewer signs beside the brief.
+pub(crate) fn say_asked(json: bool, asked: &[AskedLine]) {
+    for line in asked {
+        let answer = match &line.reason {
+            Some(reason) => format!("waived: {reason}"),
+            None if line.answered_by == "touches" => "declared in `touches`".to_string(),
+            None => "no answer".to_string(),
+        };
+        crate::say!(
+            json,
+            "  asked {} line {} ({}): {} — {answer}",
+            line.section,
+            line.line,
+            line.kind.as_str(),
+            line.text
+        );
+    }
+}

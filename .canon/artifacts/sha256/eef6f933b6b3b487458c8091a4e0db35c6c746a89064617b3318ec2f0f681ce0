@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::atip_l0" tests="1" failures="0" errors="0"><testcase name="atip_l0_29_input_twice_or_without_a_value_is_usage_on_input" classname="canon-cli::atip_l0" /></testsuite></testsuites>
