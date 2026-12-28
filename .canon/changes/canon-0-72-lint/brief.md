@@ -42,7 +42,7 @@ canon의 과정 검사는 켜고 끄는 길이 저마다 다르다. 어떤 것�
 
 ## Step detail
 
-User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `options`, `off`, `hint`, `info`, `warn`, `error`, `lint.exclude_lanes`, `review-rounds`, `review-missing`, `open-blocker`, `blocker-unverified`, `evidence-missing`, `evidence-divergent`, `evidence-steps`, `evidence-reverify`, `evidence-role`, `evidence-stale`, `test-missing`, `proof-level`, `evidence-binding`, `ci-run`, `audit-missing`, `case-missing`, `scenario-unowned`, `reference-dangling`, `workflow-scale`, `workflow-step`, `workflow-trigger`, `task-evidence`, `brief-unapproved`, `brief.*`, `prose.*`, `canon briefs check`, `waive`, `canon policy get`, `canon policy approve`, `canon gate check`, `canon status`, `canon migrate`, `canon init`, `canon reviews brief`, `canon findings create`, `reviews`, `reviews.since`, `staleness`, `test_targets`, `spec_coverage`, `experimental.evidence_binding`, `advisory`, `CONFIG_INVALID`, `data.warnings`, `data.violations`, `rule`
+User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `options`, `off`, `hint`, `info`, `warn`, `error`, `lint.exclude_lanes`, `scope`, `risk_routing`, `review-rounds`, `review-missing`, `open-blocker`, `blocker-unverified`, `evidence-missing`, `evidence-divergent`, `evidence-steps`, `evidence-reverify`, `evidence-role`, `evidence-stale`, `test-missing`, `proof-level`, `evidence-binding`, `ci-run`, `audit-missing`, `case-missing`, `scenario-unowned`, `reference-dangling`, `workflow-scale`, `workflow-step`, `workflow-trigger`, `task-evidence`, `brief-unapproved`, `brief.*`, `prose.*`, `canon briefs check`, `waive`, `canon policy get`, `canon policy approve`, `canon gate check`, `canon status`, `canon migrate`, `canon init`, `canon reviews brief`, `canon findings create`, `reviews`, `reviews.since`, `staleness`, `test_targets`, `spec_coverage`, `experimental.evidence_binding`, `advisory`, `CONFIG_INVALID`, `data.warnings`, `data.violations`, `rule`
 
 ### F1 규칙과 수준
 
@@ -59,11 +59,13 @@ User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `optio
 | 흐름 | `workflow-scale`, `workflow-step`, `workflow-trigger`, `task-evidence`, `brief-unapproved` | `error` |
 | 브리프 | `brief.*` 16개와 `prose.*` 16개 | 지금 막는 것은 `error`, 알리는 것은 `warn` |
 
+- `evidence-missing`과 `evidence-divergent`는 적지 않으면 출하에서만 묻는다. `gate check`에서도 물으려면 옵션 `scope`를 적는다. 지금과 같다.
+- `brief-unapproved`를 낮추는 것은 브리프의 승인을 기다리지 않겠다고 사람이 정책에서 정하는 일이다. 승인됐다고 적히지는 않는다.
 - 옛 설정의 옵션은 그 규칙의 옵션이 된다. 여러 규칙이 함께 쓰는 레인 제외는 `lint.exclude_lanes` 한 곳에 둔다.
 - 브리프의 규칙 45개 가운데 13개는 무결성이나 권한이라 수준을 적을 수 없다. `briefs check`가 그렇다고 보인다.
 - 규칙 하나는 수준만 적거나 `{ level, options }`로 적는다. 적지 않은 것은 기본값이다.
 - 모르는 규칙, 모르는 옵션, 틀린 값, 무결성이나 권한에 수준을 적은 것은 정책이 틀린 것이다. `gate check`가 막고 승인은 `CONFIG_INVALID`다.
-- 수준의 뜻은 규칙마다 다르지 않다. `warn`은 출하와 승인을 포함해 어디에서도 막지 않는다. 기본값보다 낮춘 규칙은 `gate check`가 한 줄로 늘 말한다.
+- 수준의 뜻은 규칙마다 다르지 않다. `warn`은 출하와 브리프의 승인을 포함해 어디에서도 막지 않는다. 위임 승인이 요구하는 심사와 열린 blocker의 조건은 린트가 아니라서 그대로다. 기본값보다 낮춘 규칙은 `gate check`가 한 줄로 늘 말한다.
 - 규칙이 켜져 있는데 읽히지 않아 판정할 수 없으면 수준과 관계없이 막는다.
 - 없는 subject를 가리키는 시나리오는 읽히는 기록이다. 그 범위를 물은 규칙의 위반으로 세고 그 규칙의 수준을 따른다. `advisory`에서는 지금처럼 경고다.
 - 브리프마다 적는 `waive`를 먼저 적용하고, 남은 것에 수준을 매긴다.
@@ -80,7 +82,7 @@ User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `optio
 
 ### F2 이전 기록
 
-- `canon policy approve`가 앞 승인과 견주어, 바뀐 규칙의 새 값과 그 승인 시각을 승인 기록에 덧붙인다. 사람은 날짜를 적지 않는다.
+- `canon policy approve`가 앞 승인과 견주어, 바뀐 규칙의 새 값과 그 승인 시각을 승인 기록에 덧붙인다. `lint.exclude_lanes`와 `risk_routing`이 바뀐 것도 같이 덧붙인다. 사람은 날짜를 적지 않는다.
 - 기록은 적을 때 승인돼 있던 값으로 판정하고, 지금 값보다 엄하게 보지 않는다. 처음 켠 규칙은 앞선 기록을 잡지 않는다. 조인 규칙은 앞선 기록을 전의 값으로 계속 본다. 푼 규칙은 바로 풀린다.
 - 다시 승인해도 바뀌지 않은 규칙에는 아무것도 더하지 않는다.
 - `gate check`는 앞선 기록이라 덜 엄하게 본 수를 규칙마다 한 줄로 말한다.
@@ -100,10 +102,10 @@ User names: `.canon/policy.yaml`, `lint`, `lint.rules`, `rules`, `level`, `optio
 ## Acceptance
 
 - F1: 규칙마다 다섯 수준으로 바꾸어 가며 부르면, 종료 값과 나오는 자리가 수준표와 같다. 규칙을 `warn`으로 낮추면 그 규칙 때문에 막히던 출하와 승인이 된다.
-- F1 실패 경로: 무결성 위반에 수준을 적은 정책은 막히고, ==**깨진 기록은 모든 규칙이 `off`여도 막는다.**==
+- F1 실패 경로: 무결성 위반에 수준을 적은 정책은 막히고, ==**깨진 기록은 그것을 읽는 규칙이 정책에 적혀 있으면 `off`여도 막는다.**== 그 규칙을 적지 않은 저장소의 판정은 지금과 같다.
 - F2: 심사가 5라운드인 변경이 있는 저장소에서 `review-rounds`를 켜고 승인하면 위반이 0건이고 넘어간 수가 보인다. 그 뒤 새 변경의 4라운드는 거절된다.
 - F2 실패 경로: 낡은 증거가 300커밋으로 걸려 있는 저장소에서 200커밋으로 조여 승인해도 그 위반은 그대로다. 250커밋 뒤처진 앞선 증거는 걸리지 않는다. 다른 규칙만 바꾸어 다시 승인해도 같다.
-- F3: 옛 키를 모두 쓰는 정책을 옮기고 승인한 앞뒤의 `gate check`가 같은 위반과 같은 종료 값을 낸다.
+- F3: 옛 키를 모두 쓰는 정책을 옮기고 승인한 앞뒤의 `gate check`가 같은 위반과 같은 종료 값을 낸다. `spec_coverage`에 `scope`만 적은 정책에서 없는 subject를 가리키는 시나리오도 그대로 잡힌다.
 - F3 실패 경로: 옮기지 않은 정책에서는 `gate check`가 막히고 `canon migrate`를 말한다. 승인하지 않은 옮김은 파일을 바꾸지 않는다.
 
 ## Questions and assumptions
