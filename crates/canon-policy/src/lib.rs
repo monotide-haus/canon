@@ -77,7 +77,7 @@
 //!   every other consumer uses.
 //! - **Evidence records (S1) never carry an expression field** —
 //!   `canon-model::EvidenceRecord`'s schema (`crates/canon-model/src/
-//!   records.rs`) has no string/CEL-typed field; this crate never adds
+//!   records/`) has no string/CEL-typed field; this crate never adds
 //!   one (out of `canon-policy`'s own territory in any case).
 //!
 //! # Intended consumers (named, not wired — proposal.md's own scope line)

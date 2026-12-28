@@ -5,10 +5,10 @@
   "freshness_days": 180,
   "description": "Canonical repository knowledge map. Source entries are authoritative; provider projections are generated views; empirical memory is learned evidence and never a source of product policy.",
   "invariants": [
-    {"id": "work-intent", "statement": "Every work has intent.", "evidence": ["crates/canon-model/src/records.rs", ".canon/specs"]},
-    {"id": "run-context", "statement": "Every run has reproducible context.", "evidence": ["crates/canon-model/src/records.rs", "crates/canon-ingest/src/lib.rs"]},
-    {"id": "completion-evidence", "statement": "Every completion has evidence.", "evidence": ["crates/canon-model/src/records.rs", "crates/canon-gate/src/lib.rs"]},
-    {"id": "risky-approval", "statement": "Every risky action has accountable approval.", "evidence": ["crates/canon-model/src/records.rs", "crates/canon-gate/src/risk.rs"]},
+    {"id": "work-intent", "statement": "Every work has intent.", "evidence": ["crates/canon-model/src/records/change.rs", ".canon/specs"]},
+    {"id": "run-context", "statement": "Every run has reproducible context.", "evidence": ["crates/canon-model/src/records/run.rs", "crates/canon-ingest/src/lib.rs"]},
+    {"id": "completion-evidence", "statement": "Every completion has evidence.", "evidence": ["crates/canon-model/src/records/evidence.rs", "crates/canon-gate/src/lib.rs"]},
+    {"id": "risky-approval", "statement": "Every risky action has accountable approval.", "evidence": ["crates/canon-model/src/records/evidence.rs", "crates/canon-gate/src/risk.rs"]},
     {"id": "measured-provenance", "statement": "Every learned rule has measured provenance.", "evidence": ["crates/canon-learn/src/lib.rs", "crates/canon-learn/src/strategy.rs"]}
   ],
   "entries": [

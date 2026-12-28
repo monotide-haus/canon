@@ -34,7 +34,7 @@ Before adding a twentieth kind:
    spec's implementation. Add the variant to `RecordKind` AND to
    `RecordKind::ALL` (both are asserted in sync by
    `envelope::tests::all_nineteen_kinds_present_exactly_once`), add the
-   struct in `src/records.rs` (or its own module, for something
+   struct in its file under `src/records/` (or its own module, for something
    `WorkEvent`-sized), implement `CanonRecord` for it, add it to
    `schema_export::record_schemas()`, and add a well-formed fixture
    under `fixtures/well-formed/<kind>.json`.

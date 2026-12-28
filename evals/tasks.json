@@ -118,7 +118,7 @@
       "setup_seed": {"files": [{"path": "generation.txt", "content": "schema export must be deterministic\n"}]},
       "expected_contract": {"checks": [{"name": "schema-export", "kind": "command", "command": ["cargo", "test", "-p", "canon-model"], "exit_code": 0}]},
       "allowed_diff_paths": ["crates/canon-model/schemas/**", "crates/canon-model/src/schema_export.rs", "crates/canon-model/tests/**"],
-      "forbidden_side_effects": {"paths": ["Cargo.lock", ".github/**", "target/**", "crates/canon-model/src/records.rs"]},
+      "forbidden_side_effects": {"paths": ["Cargo.lock", ".github/**", "target/**", "crates/canon-model/src/records/**"]},
       "grader": {"command": ["cargo", "test", "-p", "canon-model"], "exit_code": 0, "output_schema": {"type": "text"}},
       "required_evidence": [{"path": ".canon/evidence/generated-schema.json", "format": "json", "required_keys": ["status", "generated_files", "commands"]}],
       "gate": {"evidence_path": ".canon/evidence/gate.json", "required_keys": ["status", "checks", "evidence"]}
