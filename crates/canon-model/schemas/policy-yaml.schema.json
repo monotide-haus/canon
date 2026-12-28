@@ -99,6 +99,18 @@
       ],
       "default": null
     },
+    "lint": {
+      "description": "The level and the options of each lint rule (0.72); parsed into [`LintSection`]. Kept as YAML, `null` included, so\n`lint: null` is a malformed section and never reads as absent.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LintSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "query": {
       "description": "What `canon query` and `canon export` may show.",
       "anyOf": [
@@ -493,6 +505,75 @@
         "chore"
       ]
     },
+    "Level": {
+      "description": "What a rule that is broken does, from the least to the most.",
+      "oneOf": [
+        {
+          "description": "Not asked.",
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "description": "In `--json` only.",
+          "type": "string",
+          "const": "hint"
+        },
+        {
+          "description": "Counted in the text, whole in `--json`.",
+          "type": "string",
+          "const": "info"
+        },
+        {
+          "description": "Said, and never holds anything.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Fails the gate and refuses the write.",
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    },
+    "LevelAndOptions": {
+      "description": "A level with the options of its rule.",
+      "type": "object",
+      "properties": {
+        "level": {
+          "$ref": "#/$defs/Level"
+        },
+        "options": {
+          "description": "What the rule asks, by the name of the option.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "level"
+      ]
+    },
+    "LintSection": {
+      "description": "`lint:`.",
+      "type": "object",
+      "properties": {
+        "exclude_lanes": {
+          "description": "The scenario lanes that the rules about scenarios leave out, as kebab slugs.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rules": {
+          "description": "The rules the policy sets, by name: a level, or a level with options. A rule that is not here has its default.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/RuleEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "NetworkCapability": {
       "description": "How far an adapter may reach the network.",
       "type": "string",
@@ -718,6 +799,17 @@
         }
       },
       "additionalProperties": false
+    },
+    "RuleEntry": {
+      "description": "One entry of `lint.rules`, as the schema describes it. canon-gate reads the YAML itself, to name what is wrong.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Level"
+        },
+        {
+          "$ref": "#/$defs/LevelAndOptions"
+        }
+      ]
     },
     "SecretsCapability": {
       "description": "How an adapter may hold secrets.",

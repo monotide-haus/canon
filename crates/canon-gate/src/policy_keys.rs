@@ -1,4 +1,5 @@
-//! `policy-keys`: an unknown top-level `policy.yaml` key fails the gate, and so does a malformed `advisory:` section (0.62).
+//! `policy-keys`: an unknown top-level `policy.yaml` key fails the gate, and so do a malformed `advisory:` section (0.62) and each
+//! wrong entry of `lint:` (0.72).
 //!
 //! `PolicyResolution::resolve` records each key outside
 //! [`KNOWN_TOP_LEVEL_KEYS`] as a [`PolicyDiagnostic::UnknownKey`] and
@@ -44,6 +45,12 @@ impl GateCheck for PolicyKeysCheck {
                     FailureClass::UncoveredCell,
                     "advisory",
                     format!("`advisory` is present but invalid ({detail}); fix it or remove it — a broken section never switches advisory mode on"),
+                )),
+                // Neither is a wrong level softened by a level.
+                PolicyDiagnostic::InvalidLint { entry, detail } => Some(Violation::new(
+                    FailureClass::UncoveredCell,
+                    entry.clone(),
+                    format!("{detail}; fix it or remove it — with a wrong entry nobody can tell what the policy asks"),
                 )),
                 _ => None,
             })
@@ -104,6 +111,21 @@ mod tests {
             "advisory: { until: 2026-01-15, reason: why }",
         );
         assert_eq!(run_with(&policy), Vec::new());
+    }
+
+    #[test]
+    fn a_wrong_lint_entry_is_one_violation_that_no_level_reaches() {
+        let violations = run_with(
+            "lint: { rules: { ci-run: loud, audit-missing: error, task-evidence: warn } }\n",
+        );
+        let subjects: Vec<&str> = violations.iter().map(|v| v.subject.as_str()).collect();
+        assert_eq!(
+            subjects,
+            ["lint.rules.audit-missing.options.rate", "lint.rules.ci-run"]
+        );
+        assert!(violations
+            .iter()
+            .all(|v| v.rule().is_none() && !v.is_process()));
     }
 
     #[test]

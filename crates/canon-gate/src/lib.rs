@@ -60,6 +60,7 @@ pub mod freshness;
 pub mod history;
 pub mod hooks;
 pub mod ledger;
+pub mod lint;
 pub mod markers;
 pub mod policy;
 pub mod policy_keys;
@@ -102,6 +103,7 @@ pub use evidence_binding::{
 pub use failure_class::{FailureClass, Violation, FAILURE_CLASSES};
 pub use hooks::{install_hooks, HookEntry, InstallOutcome, PRE_COMMIT_SCRIPT};
 pub use ledger::{latest_verdicts, verdicts_of, CellKey, LedgerCheck, LedgerEntry};
+pub use lint::{LintPolicy, RuleId};
 pub use markers::{
     evidence_note_of, scan_fake_markers, scan_note_text, EvidenceNote, FABRICATION_BLOCKLIST,
 };

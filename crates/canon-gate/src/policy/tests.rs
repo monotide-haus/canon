@@ -974,7 +974,7 @@ fn an_unknown_top_level_key_is_diagnosed_and_known_keys_still_resolve() {
         .to_string();
     assert_eq!(
             rendered,
-            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, query, reviews, risk_approvals, \
+            "spec_coverag: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, experimental, lint, query, reviews, risk_approvals, \
              risk_routing, risk_tiers, schema, spec_coverage, staleness, test_targets, trust_required, trust_sample) — the gate refuses rather than ignoring it"
         );
 }

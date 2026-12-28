@@ -216,6 +216,28 @@ const AWAITING_WIRING: &[&str] = &[];
 /// or a group (`brief` is `brief approve` and `brief check`).
 const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("remote/away.rs", &["works save"]),
+    // `levels`: the refusal of a policy in which the level of a lint rule cannot be told, made through `Tolerance::judge`.
+    (
+        "advisory.rs",
+        &[
+            "briefs check",
+            "evidence add",
+            "evidence add-all",
+            "evidence audit",
+            "findings close",
+            "findings create",
+            "reviews brief",
+            "reviews change",
+            "reviews scenario",
+            "scenarios retire",
+            "scenarios supersede",
+            "subjects move",
+            "tasks done",
+            "workflows done",
+            "workflows skip",
+            "workflows verify",
+        ],
+    ),
     // `store_error`: the refusal of a store that cannot be opened or attached, emitted by both commands.
     ("artifacts.rs", &["artifacts verify"]),
     // `emit(CMD, …)` takes the command from a constant the scan cannot read: every code of the file is the command's.

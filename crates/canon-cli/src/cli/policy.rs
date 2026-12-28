@@ -6,7 +6,7 @@ use clap::{Args, Subcommand};
 pub enum PolicyCommand {
     /// Approve the current .canon/policy.yaml (written directly; nothing to promote)
     Approve(PolicyApproveArgs),
-    /// Show the policy's digest and its approval (who, when, which bytes)
+    /// Show the policy's digest, its approval (who, when, which bytes) and every lint rule: its level, its options, since when
     #[command(name = "get")]
     Show(PolicyShowArgs),
 }

@@ -167,19 +167,21 @@ pub(crate) fn write_one(
     }
     let mut pres_event: Option<canon_model::PreservationEvent> = None;
     if co_approve_policy {
-        let (_pol, pol_target, event) = crate::policy_approval::plan_policy_approval_target(
+        let planned = crate::policy_approval::plan_policy_approval_target(
             repo,
-            &checked.by,
-            Some(&checked.note),
-            effective_when,
-            relay,
-            checked.quoted_from.as_ref(),
-            &op_id,
-            idempotency_key,
+            &crate::policy_approval::ApprovalCall {
+                by: &checked.by,
+                note: Some(&checked.note),
+                approved_at: effective_when,
+                relay,
+                quoted_from: checked.quoted_from.as_ref(),
+                operation_id: &op_id,
+                idempotency_key,
+            },
         )
         .map_err(|e| refuse("POLICY_APPROVAL_FAILED", &e.to_string()))?;
-        targets.push(pol_target);
-        pres_event = Some(event);
+        targets.push(planned.target);
+        pres_event = Some(planned.event);
     }
     if let Some(approved) = &line {
         let brief_rel = checked

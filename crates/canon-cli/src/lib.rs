@@ -92,6 +92,7 @@ pub mod learn;
 pub mod ledger;
 pub mod legacy;
 pub mod links;
+pub mod lint_view;
 pub mod migrate;
 pub mod migrate_058b;
 pub mod migrate_briefs;

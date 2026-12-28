@@ -23,8 +23,11 @@
 //! and `malformed-evidence` (here) are deliberately distinct strings
 //! for exactly that reason.).
 
+use canon_model::files::lint::Level;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::lint::RuleId;
 
 /// The trust-spine gate's ten closed failure classes (design
 /// decision 9). Renaming a variant's [`FailureClass::as_str`] value is
@@ -229,6 +232,9 @@ pub struct Violation {
     /// blocks until someone decides otherwise.
     #[serde(skip)]
     process: bool,
+    /// The lint rule the violation is of and the level it was found at. A violation without one is fixed: no level reaches it.
+    #[serde(skip)]
+    lint: Option<(RuleId, Level)>,
     /// The step the violation asks for, where the check can name it (0.68).
     #[serde(skip)]
     step: Option<Box<Step>>,
@@ -249,6 +255,7 @@ impl Violation {
             detail: detail.into(),
             reason: None,
             process: false,
+            lint: None,
             step: None,
         }
     }
@@ -293,7 +300,23 @@ impl Violation {
 
     /// Whether advisory mode may turn the violation into a warning.
     pub fn is_process(&self) -> bool {
-        self.process
+        self.process || self.lint.is_some()
+    }
+
+    /// The violation as one of the lint rule `rule`, broken at `level`: a true record whose process or shape falls short.
+    pub fn lint(mut self, rule: RuleId, level: Level) -> Self {
+        self.lint = Some((rule, level));
+        self
+    }
+
+    /// The lint rule; `None` for a violation no level reaches.
+    pub fn rule(&self) -> Option<RuleId> {
+        self.lint.map(|(rule, _)| rule)
+    }
+
+    /// The level the rule was broken at.
+    pub fn level(&self) -> Option<Level> {
+        self.lint.map(|(_, level)| level)
     }
 
     /// The grep-stable wire line: `"{class} {subject} — {detail}"`

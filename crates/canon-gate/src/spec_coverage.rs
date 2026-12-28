@@ -787,6 +787,7 @@ mod tests {
             evidence_binding: None,
             reviews: None,
             test_targets: crate::policy::TestTargetsMode::default(),
+            lint: crate::lint::LintPolicy::default(),
             diagnostics: Vec::new(),
         }
     }

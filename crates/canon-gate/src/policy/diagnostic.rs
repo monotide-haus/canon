@@ -64,6 +64,14 @@ pub enum PolicyDiagnostic {
     /// still resolves normally; [`crate::PolicyKeysCheck`] turns this
     /// into a gate violation.
     UnknownKey { key: String },
+    /// One entry of `lint:` is wrong: a rule, an option or a level canon does not know, or a level on what always blocks.
+    /// Its rule resolves to the default; [`crate::PolicyKeysCheck`] turns this into a gate violation.
+    InvalidLint {
+        /// The entry as a path (`lint.rules.ci-run.options.scope`).
+        entry: String,
+        /// What is wrong with it and what is allowed there.
+        detail: String,
+    },
 }
 
 impl std::fmt::Display for PolicyDiagnostic {
@@ -91,6 +99,9 @@ impl std::fmt::Display for PolicyDiagnostic {
             }
             PolicyDiagnostic::InvalidSection { section, detail } => {
                 write!(f, "{section}: section is present but unusable ({detail}) — the owning check refuses rather than treating it as absent")
+            }
+            PolicyDiagnostic::InvalidLint { entry, detail } => {
+                write!(f, "{entry}: {detail} — the gate refuses rather than guessing what the policy asks")
             }
             PolicyDiagnostic::UnknownKey { key } => {
                 write!(f, "{key}: unknown top-level key (known keys: {}) — the gate refuses rather than ignoring it", KNOWN_TOP_LEVEL_KEYS.join(", "))

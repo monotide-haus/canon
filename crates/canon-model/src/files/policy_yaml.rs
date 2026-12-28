@@ -2,7 +2,7 @@
 //!
 //! The gate parses the file with [`PolicyYaml`]. It is lenient on purpose: an unknown top-level key is the gate's own
 //! `policy-keys` violation, and a section that would discard its neighbours if it failed (`spec_coverage`,
-//! `risk_tiers`, `experimental`, `reviews`) is kept as YAML and parsed by its own resolver into the section type below, so a typo
+//! `risk_tiers`, `experimental`, `reviews`, `lint`) is kept as YAML and parsed by its own resolver into the section type below, so a typo
 //! in one section never empties another. The generated `schemas/policy-yaml.schema.json` closes every object and
 //! describes those sections with their types (`#[schemars(with = …)]`). The sections other readers parse by hand
 //! (`delegation`, `code_scopes`, `approval`, `query`) have a type that describes their shape.
@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::files::lint::LintSection;
 use crate::files::present_yaml;
 
 /// The top-level keys of `policy.yaml`: [`PolicyYaml`]'s fields, which the schema's properties are. A key outside them
@@ -25,6 +26,7 @@ pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
     "code_scopes",
     "delegation",
     "experimental",
+    "lint",
     "query",
     "reviews",
     "risk_approvals",
@@ -118,6 +120,11 @@ pub struct PolicyYaml {
     #[serde(default, deserialize_with = "present_yaml")]
     #[schemars(with = "Option<TestTargetsSection>")]
     pub test_targets: Option<serde_yaml::Value>,
+    /// The level and the options of each lint rule (0.72); parsed into [`LintSection`]. Kept as YAML, `null` included, so
+    /// `lint: null` is a malformed section and never reads as absent.
+    #[serde(default, deserialize_with = "present_yaml")]
+    #[schemars(with = "Option<LintSection>")]
+    pub lint: Option<serde_yaml::Value>,
 }
 
 /// `test_targets:` (0.68).

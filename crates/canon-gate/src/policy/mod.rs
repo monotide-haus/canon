@@ -66,6 +66,7 @@ pub use diagnostic::PolicyDiagnostic;
 pub use reviews::{advisory_in, Advisory, ReviewCap, ReviewsPolicy};
 pub use risk_tiers::RiskTierRule;
 pub use signers::{allowed_signers_path, AllowedSignersError};
+pub(crate) use spec_coverage::{is_kebab_slug, subject_status_from_str, SUBJECT_STATUS_NAMES};
 pub use spec_coverage::{
     subject_status_name, AuditRate, ProofMode, RequireAudit, RequireCiRun, RequireProof,
     RequireReview, SpecCoverage,
@@ -85,6 +86,8 @@ use canon_model::RecordKind;
 use canon_policy::{bindings_for, compile, BindingSet, SchemaRegistry};
 use chrono::{DateTime, Utc};
 
+use crate::lint::options::Predicates;
+use crate::lint::{LintPolicy, LintProblem};
 use binding::{resolve_evidence_binding, resolve_test_targets};
 use reviews::resolve_reviews;
 use risk_tiers::resolve_risk_tiers;
@@ -99,7 +102,7 @@ pub const POLICY_YAML_RELATIVE_PATH: &str = canon_model::paths::POLICY_FILE;
 // Every top-level `policy.yaml` key some canon reader consumes is
 // [`KNOWN_TOP_LEVEL_KEYS`] (canon-model, beside the type the schema is generated from); anything else is a
 // [`PolicyDiagnostic::UnknownKey`]. The readers: `RawPolicy` (`schema`, `trust_required`, `trust_sample`, `staleness`,
-// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`, `reviews`, `advisory`, `test_targets`), [`allowed_signers_path`] (`approval`, plus its
+// `risk_routing`, `risk_tiers`, `spec_coverage`, `experimental`, `reviews`, `advisory`, `test_targets`, `lint`), [`allowed_signers_path`] (`approval`, plus its
 // compatibility aliases `risk_approvals` and `allowed_signers`), `canon-cli`'s retention (`query.allow_sensitive`),
 // adapter authorization (`adapter_capabilities`), chore scopes (`code_scopes`) and approval delegation (`delegation`).
 // A new reader adds its key to the canon-model type.
@@ -162,6 +165,9 @@ pub struct PolicyResolution {
     pub reviews: Option<ReviewsPolicy>,
     /// `test_targets.mode` (0.68): whether a test that evidence names by name only, and that is gone, fails the gate.
     pub test_targets: TestTargetsMode,
+    /// `lint:` (0.72): the level and the options of every lint rule, now and as each approval left them. A policy without the
+    /// section and with the keys it replaces is read as the section that asks the same.
+    pub lint: LintPolicy,
     /// Every load/compile problem `resolve()` encountered — see
     /// [`PolicyDiagnostic`].
     pub diagnostics: Vec<PolicyDiagnostic>,
@@ -179,7 +185,7 @@ impl PolicyResolution {
     pub fn resolve(repo: &Path, registry: &SchemaRegistry) -> Self {
         let mut diagnostics = Vec::new();
         let policy_path = repo.join(POLICY_YAML_RELATIVE_PATH);
-        let raw = load_raw_policy(&policy_path, &mut diagnostics);
+        let (raw, document) = load_raw_policy(&policy_path, &mut diagnostics);
 
         // `canon_policy::bindings_for` PANICS when `registry` has no
         // schema for `POLICY_BINDING_KIND` (its own doc: "every
@@ -253,6 +259,21 @@ impl PolicyResolution {
             });
         }
 
+        let lint = LintPolicy::of(
+            repo,
+            &document,
+            risk_routing.clone(),
+            &Predicates::Given(bindings),
+        );
+        diagnostics.extend(
+            lint.problems()
+                .iter()
+                .cloned()
+                .map(
+                    |LintProblem { entry, detail }| PolicyDiagnostic::InvalidLint { entry, detail },
+                ),
+        );
+
         Self {
             trust_required,
             trust_sample,
@@ -263,6 +284,7 @@ impl PolicyResolution {
             evidence_binding,
             reviews,
             test_targets,
+            lint,
             diagnostics,
         }
     }
@@ -337,12 +359,17 @@ impl PolicyResolution {
     }
 }
 
-fn load_raw_policy(path: &Path, diagnostics: &mut Vec<PolicyDiagnostic>) -> RawPolicy {
-    match canon_store::eio::read_to_string(path) {
+/// The policy at `path` and the same as a plain document, which is `null` where there is none to read.
+fn load_raw_policy(
+    path: &Path,
+    diagnostics: &mut Vec<PolicyDiagnostic>,
+) -> (RawPolicy, serde_yaml::Value) {
+    let raw = match canon_store::eio::read_to_string(path) {
         Ok(content) => match serde_yaml::from_str(&content) {
             Ok(raw) => {
-                diagnose_unknown_keys(&content, diagnostics);
-                raw
+                let document = serde_yaml::from_str(&content).unwrap_or_default();
+                diagnose_unknown_keys(&document, diagnostics);
+                return (raw, document);
             }
             Err(e) => {
                 diagnostics.push(PolicyDiagnostic::Malformed {
@@ -365,17 +392,16 @@ fn load_raw_policy(path: &Path, diagnostics: &mut Vec<PolicyDiagnostic>) -> RawP
             });
             RawPolicy::default()
         }
-    }
+    };
+    (raw, serde_yaml::Value::Null)
 }
 
 /// One [`PolicyDiagnostic::UnknownKey`] per top-level key outside
 /// [`KNOWN_TOP_LEVEL_KEYS`], in file order. Only called once the file
 /// already parsed as a `RawPolicy`, so a non-mapping document never
 /// reaches here with keys to report.
-fn diagnose_unknown_keys(content: &str, diagnostics: &mut Vec<PolicyDiagnostic>) {
-    let Ok(serde_yaml::Value::Mapping(entries)) =
-        serde_yaml::from_str::<serde_yaml::Value>(content)
-    else {
+fn diagnose_unknown_keys(document: &serde_yaml::Value, diagnostics: &mut Vec<PolicyDiagnostic>) {
+    let serde_yaml::Value::Mapping(entries) = document else {
         return;
     };
     for key in entries.keys() {
