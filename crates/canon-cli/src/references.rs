@@ -42,7 +42,7 @@ use std::path::{Path, PathBuf};
 use canon_model::{Finding, FindingSettlement, RawRecord, RecordKind, SettledTarget};
 use canon_store::code_commit;
 use canon_store::git::GitCall;
-use canon_store::git_tier::{read_counted, GitTier};
+use canon_store::git_tier::{count_read, GitTier};
 use schemars::JsonSchema;
 use serde::{Deserialize as _, Serialize};
 use serde_json::Value;
@@ -391,9 +391,10 @@ impl CommittedLedger {
                     visit(&record.0);
                     continue;
                 }
-                let Ok(bytes) = read_counted(&file) else {
+                let Ok(bytes) = std::fs::read(&file) else {
                     continue;
                 };
+                count_read(&file, &bytes);
                 let Ok(body) = serde_json::from_slice::<Value>(&bytes) else {
                     continue;
                 };

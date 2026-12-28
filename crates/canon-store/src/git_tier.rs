@@ -437,7 +437,9 @@ pub(crate) fn read_counted_into(absolute: &Path, bytes: &mut Vec<u8>) -> std::io
     Ok(())
 }
 
-fn count_read(absolute: &Path, bytes: &[u8]) {
+/// Counts the read of a file whose bytes the caller read itself, as one that is none of the inputs a run reports
+/// ([`crate::eio::tap`]).
+pub fn count_read(absolute: &Path, bytes: &[u8]) {
     if let Some(dir) = absolute.parent() {
         let read = bytes.len() as u64;
         let mut reads = READS.lock().expect("read count lock poisoned");
