@@ -2,13 +2,13 @@
   "hand-tables": {
     "docs/design/plan-graph.md": {
       "count": 12,
-      "expires": "2027-12-31",
-      "issue": "#216"
+      "expires": "2027-01-31",
+      "issue": "#445"
     },
     "docs/design/server.md": {
       "count": 5,
-      "expires": "2027-12-31",
-      "issue": "#216"
+      "expires": "2027-01-31",
+      "issue": "#445"
     }
   }
 }

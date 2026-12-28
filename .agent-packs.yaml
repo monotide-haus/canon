@@ -12,7 +12,6 @@ packs:
   writing:
     version: 2.4.6
     config:
-      baseline: .writing-baseline.json
       exclude:
         - "**/.git/**"
         - "**/node_modules/**"
