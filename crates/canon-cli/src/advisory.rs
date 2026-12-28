@@ -540,7 +540,8 @@ impl<'a> Tolerance<'a> {
     }
 }
 
-/// The rules of the policy under `repo`, or the refusal of a write that needs a level nobody can tell.
+/// The rules of the policy under `repo`, or the refusal of a write that needs a level nobody can tell. A policy that is wrong
+/// elsewhere and has no `lint` section sets no level, so its rules have their defaults.
 fn levels(repo: &Path) -> Result<LintPolicy, CliError> {
     if let ApprovalState::Unreadable { detail } = approval_state(repo) {
         let command = crate::call::get().map_or_else(
@@ -556,7 +557,8 @@ fn levels(repo: &Path) -> Result<LintPolicy, CliError> {
         .find_map(|diagnostic| match diagnostic {
             PolicyDiagnostic::Malformed { detail, .. } => Some(detail.clone()),
             _ => None,
-        });
+        })
+        .filter(|_| may_set_levels(repo));
     let wrong = malformed.or_else(|| {
         let problems = policy.lint.problems();
         (!problems.is_empty()).then(|| problems_text(problems))
@@ -565,6 +567,17 @@ fn levels(repo: &Path) -> Result<LintPolicy, CliError> {
         None => Ok(policy.lint),
         Some(detail) => Err(unsound(&detail)),
     }
+}
+
+/// Whether the policy under `repo`, which does not read as one, has a `lint` section, or may have one.
+fn may_set_levels(repo: &Path) -> bool {
+    let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
+        return true;
+    };
+    serde_yaml::from_str::<serde_yaml::Value>(&text).map_or_else(
+        |_| text.contains("lint"),
+        |policy| policy.get("lint").is_some(),
+    )
 }
 
 /// The refusal over a policy that is wrong in `detail`, where a level or an option of a lint rule is needed.
@@ -728,6 +741,17 @@ mod tests {
             let dir = repo("lint: {}\n");
             std::fs::write(dir.path().join(paths::POLICY_FILE), wrong).unwrap();
             assert_eq!(judged(&dir), "CONFIG_INVALID", "{wrong}");
+        }
+
+        // Wrong elsewhere: only a policy with the section may have said another level than the default.
+        let elsewhere = "staleness: { max_commits_behind: lots }\n";
+        for (policy, code) in [
+            (elsewhere.to_string(), refusal().code()),
+            (format!("{elsewhere}lint: {{}}\n"), "CONFIG_INVALID"),
+        ] {
+            let dir = repo("lint: {}\n");
+            std::fs::write(dir.path().join(paths::POLICY_FILE), &policy).unwrap();
+            assert_eq!(judged(&dir), code, "{policy}");
         }
     }
 
