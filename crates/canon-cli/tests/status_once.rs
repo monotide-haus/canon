@@ -511,6 +511,29 @@ fn status_opens_each_review_record_once() {
     let reviews = r.join(".canon/ledger/kind=review");
     let files = records::files_below(&reviews);
     assert!(!files.is_empty());
+    // a reference to a review is what makes the check ask for their ids
+    let review: Value = serde_json::from_slice(&std::fs::read(&files[0]).unwrap()).unwrap();
+    canon(
+        r,
+        &[
+            "findings",
+            "create",
+            "--change",
+            "cart-save",
+            "--review",
+            review["review_id"].as_str().unwrap(),
+            "--severity",
+            "note",
+            "--round",
+            "1",
+            "--seq",
+            "1",
+            "--summary",
+            "s",
+            "--actor",
+            "rev-1",
+        ],
+    );
     // a file written in the last seconds is read again each time, whoever asks
     let written = std::time::SystemTime::now() - 30 * FileStamp::SETTLE;
     for file in &files {
