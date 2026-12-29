@@ -693,3 +693,32 @@ fn brief_set_aside_04_the_label_is_read_in_its_language_and_over_a_list() {
     assert_eq!(exit, Some(0), "{report}");
     assert_eq!(levels(&report), BTreeMap::new(), "{report}");
 }
+
+/// brief.set-aside.04: code and `Decisions this replaces` are not read, a line right below an item goes on with it, `/`
+/// and `·` part words, and a label over nothing is quoted as it stands.
+#[test]
+fn brief_set_aside_04_reads_neither_code_nor_replaced_decisions_and_joins_what_goes_on() {
+    let base = base();
+    let quoted = |lines: &str| -> Vec<String> {
+        set_aside(base.path(), PATTERNS, lines)
+            .into_iter()
+            .map(|(line, _)| line)
+            .collect()
+    };
+    let none: [&str; 0] = [];
+    for lines in [
+        "None.\n\n    Rejected: a line of code\n",
+        "- A list item.\n\n      Rejected: a line of code in it\n",
+        "None.\n\n## Decisions this replaces\n\n- Rejected: the old rule\n",
+        "Rejected:\n- a cookie for each tab\nbecause tabs do not share one (DEC-4).\n",
+        "- Rejected: a cookie for each tab (DEC-4/DEC-5).\n- Rejected: a cookie for each window (DEC-4·DEC-5).\n",
+    ] {
+        assert_eq!(quoted(lines), none, "{lines}");
+    }
+    // a nested item is no code, however deep it stands
+    assert_eq!(
+        quoted("- Options:\n\n    - Rejected: a second cookie.\n"),
+        ["a second cookie."]
+    );
+    assert_eq!(quoted("Rejected:\n"), ["Rejected:"]);
+}

@@ -44,15 +44,24 @@ impl References {
 
     /// Whether `said` names a decision, and whether it says anything beside that and addresses.
     fn read_line(&self, said: &str) -> (bool, bool) {
+        fn bare(word: &str) -> &str {
+            word.trim_matches(['.', ':', '：', '!', '?', '-', '—', '–'])
+        }
         let apart =
             |c: char| c.is_whitespace() || "()[]<>{},;\"'`*「」『』（）【】、。，".contains(c);
         let (mut named, mut told) = (false, false);
-        for word in said.split(apart) {
-            let word = word.trim_matches(['.', ':', '：', '!', '?', '-', '—', '–']);
+        for word in said.split(apart).map(bare) {
             if self.names(word) {
                 named = true;
-            } else if !word.contains("://") && word.chars().any(char::is_alphanumeric) {
-                told = true;
+            } else if !word.contains("://") {
+                // `/` and `·` part words as well, outside an address and a reference written with one
+                for part in word.split(['/', '·']).map(bare) {
+                    if self.names(part) {
+                        named = true;
+                    } else if part.chars().any(char::is_alphanumeric) {
+                        told = true;
+                    }
+                }
             }
         }
         (named, told)
@@ -86,7 +95,13 @@ pub(super) fn set_aside_rules(
             .iter()
             .find(|section| section.lines.iter().any(|line| line.no == entry.line))
             .map(|section| section.key.as_str());
-        out.push(RULE, section, entry.line, excerpt(&entry.said), hint);
+        // a label over nothing is quoted as the line it is
+        let said = if entry.said.is_empty() {
+            text.lines().nth(entry.line - 1).unwrap_or_default().trim()
+        } else {
+            &entry.said
+        };
+        out.push(RULE, section, entry.line, excerpt(said), hint);
     }
 }
 

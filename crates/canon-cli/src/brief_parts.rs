@@ -258,10 +258,56 @@ fn goes_on(line: &str, language: &Language) -> bool {
         && after_label(text, language).is_none()
 }
 
+/// The column `indent`, spaces and tabs, reaches.
+fn column(indent: &str) -> usize {
+    indent.chars().fold(0, |column, c| {
+        if c == '\t' {
+            column / 4 * 4 + 4
+        } else {
+            column + 1
+        }
+    })
+}
+
+/// Blanks the lines no option is read from: those of `Decisions this replaces`, which a rule of its own reads, and those
+/// of indented code.
+fn blank_unread(lines: &mut [Line], language: &Language) {
+    let replaced: Vec<Range<usize>> = sections(lines, &REPLACED, language).collect();
+    for at in replaced.into_iter().flatten() {
+        lines[at].text.clear();
+    }
+    // The column the open list item holds its blocks at, and whether a code block may begin here.
+    let (mut held, mut may_begin) = (0, true);
+    for line in lines {
+        let text = line.text.trim_start();
+        if text.is_empty() {
+            may_begin = true;
+            continue;
+        }
+        if heading(&line.text).is_some() {
+            (held, may_begin) = (0, true);
+            continue;
+        }
+        let indent = column(&line.text[..line.text.len() - text.len()]);
+        if may_begin && indent >= held + 4 {
+            line.text.clear();
+            continue;
+        }
+        if let Some(item) = listed(text) {
+            held = indent + text.len() - item.len();
+        } else if may_begin {
+            held = held.min(indent);
+        }
+        may_begin = false;
+    }
+}
+
 /// The options `text` sets aside, by the label of their line: `Rejected:` in every language, and the one of `language`
-/// beside it. A label with nothing after it over a list sets aside each item of the list. Fenced code is not read.
+/// beside it. A label with nothing after it over a list sets aside each item of the list. Code and `Decisions this
+/// replaces` are not read.
 pub(crate) fn set_aside(text: &str, language: &Language) -> Vec<SetAside> {
-    let lines = parse(text).lines;
+    let mut lines = parse(text).lines;
+    blank_unread(&mut lines, language);
     let depth = |line: &str| line.len() - line.trim_start().len();
     let mut found = Vec::new();
     let mut at = 0;
@@ -287,9 +333,11 @@ pub(crate) fn set_aside(text: &str, language: &Language) -> Vec<SetAside> {
         // The items of a list below the label: deeper than a label that is an item itself, at its depth or deeper else.
         let least = depth(&line.text) + usize::from(listed(marked).is_some());
         let mut items: Vec<SetAside> = Vec::new();
+        let mut after_blank = false;
         while let Some(next) = lines.get(at) {
             let text = next.text.trim();
             if text.is_empty() {
+                after_blank = true;
                 at += 1;
                 continue;
             }
@@ -302,13 +350,17 @@ pub(crate) fn set_aside(text: &str, language: &Language) -> Vec<SetAside> {
                         said: item.trim().to_string(),
                     });
                 }
-                None if depth(&next.text) > least && goes_on(&next.text, language) => {
+                // right below an item a line goes on with it, indented or not
+                None if (!after_blank || depth(&next.text) > least)
+                    && goes_on(&next.text, language) =>
+                {
                     let Some(last) = items.last_mut() else { break };
                     last.said.push(' ');
                     last.said.push_str(text);
                 }
                 _ => break,
             }
+            after_blank = false;
             at += 1;
         }
         if items.is_empty() {
