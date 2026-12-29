@@ -166,7 +166,7 @@ fn count_files(dir: &Path) -> usize {
 }
 
 #[test]
-fn ci_runs_f1_combines_four_junit_shards_and_rotates_older_runs_to_archive() {
+fn gate_ci_run_stale_01_combines_four_junit_shards_and_rotates_older_runs_to_archive() {
     let (_dir, repo) = init_repo();
     let sha = git(&repo, &["rev-parse", "HEAD"]);
 
@@ -242,7 +242,7 @@ fn ci_runs_f1_combines_four_junit_shards_and_rotates_older_runs_to_archive() {
 }
 
 #[test]
-fn ci_runs_f1_failure_refuses_pr_event_missing_commit_malformed_junit_and_empty_reports() {
+fn gate_ci_run_stale_02_refuses_pr_event_missing_commit_malformed_junit_and_empty_reports() {
     let (_dir, repo) = init_repo();
     let sha = git(&repo, &["rev-parse", "HEAD"]);
     write_file(
@@ -310,16 +310,14 @@ fn ci_runs_f1_failure_refuses_pr_event_missing_commit_malformed_junit_and_empty_
 }
 
 #[test]
-fn ci_runs_f2_and_f3_staleness_gate_status_warn_and_error() {
+fn gate_ci_run_stale_03_passing_ci_run_keeps_evidence_fresh_past_max_commits_behind() {
     let (_dir, repo) = init_repo();
 
-    // Configure evidence-stale max_commits_behind: 2 and ci-run-stale: warn.
     policy::put(
         &repo,
-        "lint:\n  rules:\n    evidence-stale:\n      level: error\n      options:\n        max_commits_behind: 2\n    ci-run-stale:\n      level: warn\n      options:\n        max_run_age_days: 7\n",
+        "lint:\n  rules:\n    evidence-stale:\n      level: error\n      options:\n        max_commits_behind: 2\n    ci-run-stale:\n      level: error\n      options:\n        max_run_age_days: 7\n",
     );
 
-    // Record passing evidence at current commit.
     write_file(
         &repo.join("target/ev.xml"),
         &junit_xml(&[("shop-crate::cart_tests", "shop_cart_01_adds_item", "pass")]),
@@ -338,7 +336,6 @@ fn ci_runs_f2_and_f3_staleness_gate_status_warn_and_error() {
         ],
     );
 
-    // Advance 5 code commits past max_commits_behind: 2.
     for n in 2..=6 {
         write_file(
             &repo.join("src/lib.rs"),
@@ -348,13 +345,6 @@ fn ci_runs_f2_and_f3_staleness_gate_status_warn_and_error() {
         git(&repo, &["commit", "-q", "-m", &format!("code commit {n}")]);
     }
 
-    // With ci-run-stale active and NO ci_run yet -> 0 errors, 1 repo-level advisory (ci_run_missing), exit 0.
-    let gate_missing = canon(&repo, &["gate", "check", "--json"]);
-    assert!(gate_missing.status.success(), "{}", text(&gate_missing));
-    let body_missing = json_of(&gate_missing);
-    assert_eq!(body_missing["ok"], true);
-
-    // Record a default-branch ci_run at HEAD where the bound test passes -> 0 violations, 0 stale!
     let head = git(&repo, &["rev-parse", "HEAD"]);
     write_file(
         &repo.join("target/ci.xml"),
@@ -381,7 +371,7 @@ fn ci_runs_f2_and_f3_staleness_gate_status_warn_and_error() {
     assert!(
         body_pass["data"]["violations"]
             .as_array()
-            .is_some_and(|v| v.is_empty()),
+            .is_some_and(Vec::is_empty),
         "expected 0 violations: {body_pass}"
     );
     let status_pass = canon(&repo, &["status", "--json"]);
@@ -389,7 +379,138 @@ fn ci_runs_f2_and_f3_staleness_gate_status_warn_and_error() {
     let status_body = json_of(&status_pass);
     assert_eq!(status_body["data"]["staleCount"].as_u64().unwrap_or(0), 0);
 
-    // Record a newer ci_run where the test FAILED -> under warn, exit 0; under error, exit 1 naming the test!
+    // Renamed test still carrying the scenario id token remains fresh.
+    write_file(
+        &repo.join("target/ci-renamed.xml"),
+        &junit_xml(&[("shop-crate::cart_v2", "renamed_shop_cart_01_check", "pass")]),
+    );
+    let add_renamed = canon_env(
+        &repo,
+        &[
+            "ci-runs",
+            "add",
+            "--report",
+            "junit:target/ci-renamed.xml",
+            "--from-ci",
+            "--json",
+        ],
+        &ci_env("2002", &head, "push"),
+    );
+    assert!(add_renamed.status.success(), "{}", text(&add_renamed));
+    let gate_renamed = canon(&repo, &["gate", "check", "--json"]);
+    assert!(gate_renamed.status.success(), "{}", text(&gate_renamed));
+}
+
+#[test]
+fn gate_ci_run_stale_04_failed_skipped_missing_tests_and_absent_ci_run() {
+    let (_dir, repo) = init_repo();
+
+    policy::put(
+        &repo,
+        "lint:\n  rules:\n    evidence-stale:\n      level: error\n      options:\n        max_commits_behind: 2\n    ci-run-stale:\n      level: error\n      options:\n        max_run_age_days: 7\n",
+    );
+
+    write_file(
+        &repo.join("target/ev.xml"),
+        &junit_xml(&[("shop-crate::cart_tests", "shop_cart_01_adds_item", "pass")]),
+    );
+    ok(
+        &repo,
+        &[
+            "evidence",
+            "add-all",
+            "--report",
+            "junit:target/ev.xml",
+            "--ref",
+            "cargo test",
+            "--role",
+            "implementer",
+        ],
+    );
+
+    // No ci_run yet -> non-blocking ci_run_missing advisory only (exit 0).
+    let gate_missing = canon(&repo, &["gate", "check", "--json"]);
+    assert!(gate_missing.status.success(), "{}", text(&gate_missing));
+    assert!(
+        text(&gate_missing).contains("ci_run_missing"),
+        "expected ci_run_missing advisory: {}",
+        text(&gate_missing)
+    );
+
+    let head = git(&repo, &["rev-parse", "HEAD"]);
+    // Skipped test -> stale naming the test.
+    write_file(
+        &repo.join("target/ci-skip.xml"),
+        &junit_xml(&[("shop-crate::cart_tests", "shop_cart_01_adds_item", "skip")]),
+    );
+    let add_skip = canon_env(
+        &repo,
+        &[
+            "ci-runs",
+            "add",
+            "--report",
+            "junit:target/ci-skip.xml",
+            "--from-ci",
+            "--json",
+        ],
+        &ci_env("3001", &head, "push"),
+    );
+    assert!(add_skip.status.success(), "{}", text(&add_skip));
+    let gate_skip = canon(&repo, &["gate", "check", "--json"]);
+    assert_eq!(gate_skip.status.code(), Some(1), "{}", text(&gate_skip));
+    assert!(text(&gate_skip).contains("shop_cart_01_adds_item"));
+
+    // Missing test -> stale naming the test.
+    write_file(
+        &repo.join("target/ci-other.xml"),
+        &junit_xml(&[("shop-crate::other", "unrelated_case", "pass")]),
+    );
+    let add_other = canon_env(
+        &repo,
+        &[
+            "ci-runs",
+            "add",
+            "--report",
+            "junit:target/ci-other.xml",
+            "--from-ci",
+            "--json",
+        ],
+        &ci_env("3002", &head, "push"),
+    );
+    assert!(add_other.status.success(), "{}", text(&add_other));
+    let gate_absent = canon(&repo, &["gate", "check", "--json"]);
+    assert_eq!(gate_absent.status.code(), Some(1), "{}", text(&gate_absent));
+    assert!(text(&gate_absent).contains("shop_cart_01_adds_item"));
+}
+
+#[test]
+fn gate_ci_run_stale_05_warn_exits_zero_and_error_blocks() {
+    let (_dir, repo) = init_repo();
+
+    policy::put(
+        &repo,
+        "lint:\n  rules:\n    evidence-stale:\n      level: error\n      options:\n        max_commits_behind: 2\n    ci-run-stale:\n      level: warn\n      options:\n        max_run_age_days: 7\n",
+    );
+
+    write_file(
+        &repo.join("target/ev.xml"),
+        &junit_xml(&[("shop-crate::cart_tests", "shop_cart_01_adds_item", "pass")]),
+    );
+    ok(
+        &repo,
+        &[
+            "evidence",
+            "add-all",
+            "--report",
+            "junit:target/ev.xml",
+            "--ref",
+            "cargo test",
+            "--role",
+            "implementer",
+        ],
+    );
+
+    let head = git(&repo, &["rev-parse", "HEAD"]);
     write_file(
         &repo.join("target/ci-fail.xml"),
         &junit_xml(&[("shop-crate::cart_tests", "shop_cart_01_adds_item", "fail")]),
@@ -404,11 +525,10 @@ fn ci_runs_f2_and_f3_staleness_gate_status_warn_and_error() {
             "--from-ci",
             "--json",
         ],
-        &ci_env("2002", &head, "push"),
+        &ci_env("4001", &head, "push"),
     );
     assert!(add_fail.status.success(), "{}", text(&add_fail));
 
-    // Still level: warn -> gate passes (exit 0) with advisory.
     let gate_warn = canon(&repo, &["gate", "check", "--json"]);
     assert!(
         gate_warn.status.success(),
@@ -416,13 +536,10 @@ fn ci_runs_f2_and_f3_staleness_gate_status_warn_and_error() {
         text(&gate_warn)
     );
 
-    // Raise ci-run-stale to error; a ci_run recorded after approval fails the gate (exit 1)
-    // naming shop_cart_01_adds_item!
     policy::put(
         &repo,
         "lint:\n  rules:\n    evidence-stale:\n      level: error\n      options:\n        max_commits_behind: 2\n    ci-run-stale:\n      level: error\n      options:\n        max_run_age_days: 7\n",
     );
-
     let add_fail_after = canon_env(
         &repo,
         &[
@@ -433,15 +550,109 @@ fn ci_runs_f2_and_f3_staleness_gate_status_warn_and_error() {
             "--from-ci",
             "--json",
         ],
-        &ci_env("2003", &head, "push"),
+        &ci_env("4002", &head, "push"),
     );
     assert!(add_fail_after.status.success(), "{}", text(&add_fail_after));
 
     let gate_err = canon(&repo, &["gate", "check", "--json"]);
     assert_eq!(gate_err.status.code(), Some(1), "{}", text(&gate_err));
-    let err_text = text(&gate_err);
     assert!(
-        err_text.contains("shop_cart_01_adds_item"),
-        "expected failing test name in gate output: {err_text}"
+        text(&gate_err).contains("shop_cart_01_adds_item"),
+        "expected failing test name in gate output: {}",
+        text(&gate_err)
+    );
+}
+
+#[test]
+fn gate_ci_run_stale_06_non_test_evidence_warns_without_surface_ref_and_stales_on_path_change() {
+    let (_dir, repo) = init_repo();
+
+    policy::put(
+        &repo,
+        "lint:\n  rules:\n    ci-run-stale:\n      level: error\n      options:\n        max_run_age_days: 7\n",
+    );
+
+    let head = git(&repo, &["rev-parse", "HEAD"]);
+    write_file(
+        &repo.join("target/ci.xml"),
+        &junit_xml(&[("shop-crate::other", "unrelated_case", "pass")]),
+    );
+    let add_ci = canon_env(
+        &repo,
+        &[
+            "ci-runs",
+            "add",
+            "--report",
+            "junit:target/ci.xml",
+            "--from-ci",
+            "--json",
+        ],
+        &ci_env("5001", &head, "push"),
+    );
+    assert!(add_ci.status.success(), "{}", text(&add_ci));
+
+    // 1. Non-test evidence with NO surface_ref -> non-blocking no_test_case advisory (exit 0).
+    ok(
+        &repo,
+        &[
+            "evidence",
+            "add",
+            "--class",
+            "command-output",
+            "--ref",
+            "manual check ok",
+            "--scenario",
+            "shop.cart.01",
+            "--role",
+            "implementer",
+        ],
+    );
+    let gate_no_ref = canon(&repo, &["gate", "check", "--json"]);
+    assert!(
+        gate_no_ref.status.success(),
+        "no_test_case must stay non-blocking: {}",
+        text(&gate_no_ref)
+    );
+    assert!(
+        text(&gate_no_ref).contains("no_test_case"),
+        "expected no_test_case advisory: {}",
+        text(&gate_no_ref)
+    );
+
+    // 2. Non-test evidence WITH surface_ref -> stays clean until that path changes, then blocks.
+    ok(
+        &repo,
+        &[
+            "evidence",
+            "add",
+            "--class",
+            "command-output",
+            "--ref",
+            "manual check with path",
+            "--scenario",
+            "shop.cart.01",
+            "--surface-ref",
+            "src/lib.rs",
+            "--role",
+            "implementer",
+        ],
+    );
+    let gate_clean = canon(&repo, &["gate", "check", "--json"]);
+    assert!(
+        gate_clean.status.success(),
+        "unchanged surface_ref must pass: {}",
+        text(&gate_clean)
+    );
+
+    // Modify src/lib.rs and commit -> now stale (exit 1).
+    write_file(&repo.join("src/lib.rs"), "pub fn v() -> u32 { 99 }\n");
+    git(&repo, &["add", "src/lib.rs"]);
+    git(&repo, &["commit", "-q", "-m", "touch surface_ref path"]);
+    let gate_stale = canon(&repo, &["gate", "check", "--json"]);
+    assert_eq!(
+        gate_stale.status.code(),
+        Some(1),
+        "changed surface_ref must fail under error: {}",
+        text(&gate_stale)
     );
 }
