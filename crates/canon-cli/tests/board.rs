@@ -583,7 +583,7 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
             "close",
             &w_done,
             "--delivered",
-            "code=abc1234",
+            "code=docs/design.md",
             "--passed",
             "tests=ci-100",
         ],
