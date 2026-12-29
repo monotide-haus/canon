@@ -20,7 +20,7 @@ use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::directives::list::DirectiveLine;
 use crate::directives::DirectiveState;
-use crate::items::{Fate, Judged, Lines, States};
+use crate::items::{Fate, Lines, States};
 use crate::reports::Report;
 use crate::roadmap::count::{
     counted_items, judge, ChangeSeen, Counted, Judgement, Known, MilestoneState, Tree, Unread,
@@ -611,21 +611,11 @@ fn read_git_tags(repo: &Path, needs_tags: bool) -> Option<HashSet<String>> {
         .args(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/tags"])
         .run()
         .ok()?;
-    Some(
-        out.stdout_trimmed()
-            .lines()
-            .map(str::to_string)
-            .collect(),
-    )
+    Some(out.stdout_trimmed().lines().map(str::to_string).collect())
 }
 
 /// Whether `target` (an opening target on a work in `place.here`) cannot be verified.
-fn has_unverified_target(
-    place: &Place,
-    items: &Items,
-    lines: &Lines,
-    targets: &[String],
-) -> bool {
+fn has_unverified_target(place: &Place, items: &Items, lines: &Lines, targets: &[String]) -> bool {
     for target in targets {
         if target.starts_with(DIRECTIVE) || target.contains("://") {
             continue;
@@ -711,7 +701,11 @@ fn push_unread(dest: &mut Vec<Unread>, seen: &mut HashSet<(String, String)>, unr
 
 /// Assemble the single-snapshot board report for `args`.
 fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
-    crate::fields::select("board", crate::cli::fields_text(&args.fields).as_deref(), None)?;
+    crate::fields::select(
+        "board",
+        crate::cli::fields_text(&args.fields).as_deref(),
+        None,
+    )?;
     crate::directives::check_numbers("/directives", &args.directives)?;
 
     let repo = resolve_repo_root(&args.repo);
@@ -875,9 +869,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
     {
         let hidden = found.hidden;
         let state = found.state();
-        let opening = (!hidden)
-            .then(|| found.work.opening())
-            .flatten();
+        let opening = (!hidden).then(|| found.work.opening()).flatten();
         let kind = opening.map(|(_, o)| o.work_kind.as_str().to_string());
         let title = if hidden {
             None
@@ -889,7 +881,13 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         } else {
             opening
                 .map(|(ev, _)| ev.envelope.actor.agent_id.clone())
-                .or_else(|| found.work.events.first().map(|e| e.envelope.actor.agent_id.clone()))
+                .or_else(|| {
+                    found
+                        .work
+                        .events
+                        .first()
+                        .map(|e| e.envelope.actor.agent_id.clone())
+                })
         };
         let for_repos = if hidden {
             Vec::new()
@@ -897,8 +895,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             found
                 .work
                 .for_repositories()
-                .map(<[String]>::to_vec)
-                .unwrap_or_default()
+                .map_or_default(<[String]>::to_vec)
         };
         let code = if hidden {
             Vec::new()
@@ -1034,10 +1031,8 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             let missing_forward = declared
                 .iter()
                 .any(|d| !linked.is_some_and(|set| set.contains(*d)));
-            let missing_reverse = linked.is_some_and(|set| {
-                set.iter()
-                    .any(|d| !declared.contains(d.as_str()))
-            });
+            let missing_reverse =
+                linked.is_some_and(|set| set.iter().any(|d| !declared.contains(d.as_str())));
             missing_forward || missing_reverse
         };
 
@@ -1169,23 +1164,16 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         let shipped = crate::change_state::shipped_of_many(&repo, ctx, &named);
         for cid in &named {
             let owning_subjects = change_subjects(ctx, cid);
-            let started = owning_subjects.iter().any(|s| {
-                matches!(
-                    s.status,
-                    SubjectStatus::Building | SubjectStatus::Verifying
-                )
-            });
+            let started = owning_subjects
+                .iter()
+                .any(|s| matches!(s.status, SubjectStatus::Building | SubjectStatus::Verifying));
             let first_subject = owning_subjects
                 .first()
                 .map(|s| s.subject_id.as_str().to_string());
             let mut approved_at = None;
             let mut ticket = None;
             let mut latest_decision = None;
-            for cs in ctx
-                .change_states
-                .iter()
-                .filter(|cs| &cs.change_id == cid)
-            {
+            for cs in ctx.change_states.iter().filter(|cs| &cs.change_id == cid) {
                 latest_decision = Some(cs.state);
                 if cs.state == ChangeDecision::Approved {
                     approved_at = Some(view::time(cs.envelope.at));
@@ -1315,12 +1303,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 .get(&milestone.id)
                 .cloned()
                 .unwrap_or_default();
-            for name in milestone
-                .links
-                .works
-                .iter()
-                .chain(&milestone.links.chains)
-            {
+            for name in milestone.links.works.iter().chain(&milestone.links.chains) {
                 if let Some(seen) = lookup.get(name) {
                     if !work_ids.contains(&seen.id) {
                         work_ids.push(seen.id);
@@ -1333,7 +1316,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             for item_ref in &milestone.links.items {
                 let parsed = ItemRef::parse(item_ref, &place.here);
                 let (st, link_partial) = if parsed.repository == place.here {
-                    let j: Judged = states.judged(&parsed.item);
+                    let j = states.judged(&parsed.item);
                     (
                         j.state.as_str().to_string(),
                         !judgement.not_read.is_empty() || uncounted_private > 0,
@@ -1419,10 +1402,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             for dref in &milestone_directives {
                 let bare = crate::directives::bare(dref);
                 let (st, link_partial) = match directive_state_by_number.get(bare) {
-                    Some(ds) => (
-                        ds.as_str().to_string(),
-                        *ds == DirectiveState::Unknown,
-                    ),
+                    Some(ds) => (ds.as_str().to_string(), *ds == DirectiveState::Unknown),
                     None => ("unknown".to_string(), true),
                 };
                 links.push(BoardMilestoneLink {
@@ -1643,10 +1623,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
 
     let roadmap_degraded = status_report.roadmap.as_ref().is_some_and(|rm| {
         rm.roadmap_health == RoadmapHealth::Invalid
-            || matches!(
-                rm.status_health,
-                StatusHealth::Stale | StatusHealth::Broken
-            )
+            || matches!(rm.status_health, StatusHealth::Stale | StatusHealth::Broken)
     });
     let health = if summary.blockers_total > 0
         || summary.works_blocked > 0
@@ -1707,7 +1684,11 @@ fn print_human(report: &BoardReport) {
     );
     println!(
         "  subjects: {} total ({} blocked)  directives: {} open / {} total  blockers: {}",
-        s.subjects_total, s.subjects_blocked, s.directives_open, s.directives_total, s.blockers_total
+        s.subjects_total,
+        s.subjects_blocked,
+        s.directives_open,
+        s.directives_total,
+        s.blockers_total
     );
     if report.uncounted_private > 0 {
         println!("  private works not counted: {}", report.uncounted_private);

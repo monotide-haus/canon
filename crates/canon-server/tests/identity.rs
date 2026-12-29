@@ -2150,9 +2150,17 @@ fn works_board_03_server_exposes_board_on_v2_and_web_api() {
     let web = send("GET", &web_url, &[("X-Id-Token", ana.as_str())], None);
     assert_eq!(web.0, 200, "web board: {}", web.1);
     assert_eq!(web.1["ok"], true, "web board: {}", web.1);
-    assert_eq!(web.1["data"]["repository"], REPOSITORY, "web board: {}", web.1);
+    assert_eq!(
+        web.1["data"]["repository"], REPOSITORY,
+        "web board: {}",
+        web.1
+    );
     assert!(web.1["data"]["works"].is_array(), "web board: {}", web.1);
-    assert!(web.1["data"]["milestones"].is_array(), "web board: {}", web.1);
+    assert!(
+        web.1["data"]["milestones"].is_array(),
+        "web board: {}",
+        web.1
+    );
     assert!(web.1["data"]["subjects"].is_array(), "web board: {}", web.1);
 }
 

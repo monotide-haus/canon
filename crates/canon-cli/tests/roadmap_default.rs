@@ -147,7 +147,8 @@ fn texts_put(repo: &Path, id: &str, content: &str, expected: &str) -> Output {
 // ── F3: roadmap.default.01..03 ──
 
 #[test]
-fn roadmap_default_01_texts_put_saves_and_validates_default_roadmap_when_canon_yaml_omits_roadmap() {
+fn roadmap_default_01_texts_put_saves_and_validates_default_roadmap_when_canon_yaml_omits_roadmap()
+{
     let dir = init_repo_without_roadmap_section();
     let root = dir.path();
     let content = valid_roadmap_json();
@@ -345,7 +346,11 @@ fn roadmap_default_03_texts_put_rejects_invalid_default_roadmap_without_modifyin
     .expect("serialize cycle");
 
     for (label, payload, expected_needle) in [
-        ("malformed JSON", "{not valid json", "ROADMAP_INVALID_SCHEMA"),
+        (
+            "malformed JSON",
+            "{not valid json",
+            "ROADMAP_INVALID_SCHEMA",
+        ),
         (
             "manual status field",
             manual_status.as_str(),
@@ -356,7 +361,11 @@ fn roadmap_default_03_texts_put_rejects_invalid_default_roadmap_without_modifyin
             bad_version.as_str(),
             "ROADMAP_INVALID_SCHEMA",
         ),
-        ("dependency cycle", cycle.as_str(), "ROADMAP_DEPENDENCY_CYCLE"),
+        (
+            "dependency cycle",
+            cycle.as_str(),
+            "ROADMAP_DEPENDENCY_CYCLE",
+        ),
     ] {
         let out = texts_put(root, DEFAULT_ROADMAP_ID, payload, &original_sha);
         let doc = parse_json(&out);
@@ -388,7 +397,11 @@ fn roadmap_default_04_commands_load_default_roadmap_automatically_when_canon_yam
     let root = dir.path();
     let content = valid_roadmap_json();
     let put = texts_put(root, DEFAULT_ROADMAP_ID, &content, "none");
-    assert!(put.status.success(), "texts put failed: {}", parse_json(&put));
+    assert!(
+        put.status.success(),
+        "texts put failed: {}",
+        parse_json(&put)
+    );
 
     // 1) `canon roadmap check`
     let check_out = run_canon(root, &["roadmap", "check", "--json"]);
@@ -428,10 +441,7 @@ fn roadmap_default_04_commands_load_default_roadmap_automatically_when_canon_yam
     // 3) `canon status`
     let status_out = run_canon(root, &["status", "--json"]);
     let status_doc = parse_json(&status_out);
-    assert!(
-        status_out.status.success(),
-        "status failed: {status_doc:#}"
-    );
+    assert!(status_out.status.success(), "status failed: {status_doc:#}");
     assert_eq!(status_doc["data"]["roadmap"]["roadmapHealth"], "ok");
     assert_eq!(status_doc["data"]["roadmap"]["statusHealth"], "disabled");
     assert_eq!(status_doc["data"]["roadmap"]["milestones"], 2);
@@ -475,10 +485,7 @@ fn roadmap_default_05_repos_without_roadmap_config_or_default_file_emit_no_missi
     // 2) `canon status` omits `roadmap` summary.
     let status_out = run_canon(root, &["status", "--json"]);
     let status_doc = parse_json(&status_out);
-    assert!(
-        status_out.status.success(),
-        "status failed: {status_doc:#}"
-    );
+    assert!(status_out.status.success(), "status failed: {status_doc:#}");
     assert!(
         status_doc["data"].get("roadmap").is_none() || status_doc["data"]["roadmap"].is_null(),
         "roadmap-less repo should omit status.roadmap: {status_doc:#}"
@@ -513,8 +520,8 @@ fn roadmap_default_05_repos_without_roadmap_config_or_default_file_emit_no_missi
 }
 
 #[test]
-fn roadmap_default_06_explicit_roadmap_config_keeps_configured_path_and_fails_when_required_file_missing()
-{
+fn roadmap_default_06_explicit_roadmap_config_keeps_configured_path_and_fails_when_required_file_missing(
+) {
     let dir = init_repo_without_roadmap_section();
     let root = dir.path();
 

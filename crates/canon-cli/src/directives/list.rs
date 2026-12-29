@@ -307,7 +307,11 @@ fn id_in(known: &Known, number: &str) -> Option<String> {
 
 /// The lines of `numbers`, and what could not be read, each thing once. A line that nothing else shows in full is `whole` in any
 /// case.
-pub(crate) fn lines(read: &Read, numbers: &[&str], whole: bool) -> (Vec<DirectiveLine>, Vec<Unread>) {
+pub(crate) fn lines(
+    read: &Read,
+    numbers: &[&str],
+    whole: bool,
+) -> (Vec<DirectiveLine>, Vec<Unread>) {
     let known = &read.known;
     let mut not_read = known.unread.clone();
     let mut seen: HashSet<(&str, &str)> = HashSet::new();

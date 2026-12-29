@@ -11,9 +11,8 @@ use serde_json::{json, Value};
 use works_shop::{git, said, served, shop, write, Shop, SETTINGS};
 
 fn board_roadmap_settings(status_path: Option<&str>) -> String {
-    let mut cfg = format!(
-        "{SETTINGS}roadmap:\n  path: spec/roadmap.json\n  require_present: true\n"
-    );
+    let mut cfg =
+        format!("{SETTINGS}roadmap:\n  path: spec/roadmap.json\n  require_present: true\n");
     if let Some(sp) = status_path {
         cfg.push_str(&format!("  status_path: {sp}\n"));
     }
@@ -33,7 +32,8 @@ fn write_roadmap(shop: &Shop, milestones: Value) {
 }
 
 #[test]
-fn works_board_01_single_snapshot_returns_works_milestones_subjects_directives_blockers_timeline_health_and_flags() {
+fn works_board_01_single_snapshot_returns_works_milestones_subjects_directives_blockers_timeline_health_and_flags(
+) {
     let shop = shop();
     write(shop.repo(), "canon.yaml", &board_roadmap_settings(None));
     write_roadmap(
@@ -225,7 +225,10 @@ fn works_board_01_single_snapshot_returns_works_milestones_subjects_directives_b
     let human = shop.run("cy", &["board"]);
     assert!(human.status.success(), "human board: {}", said(&human));
     let text = String::from_utf8(human.stdout).unwrap();
-    assert!(text.contains("board ") && text.contains("m1-auth"), "{text}");
+    assert!(
+        text.contains("board ") && text.contains("m1-auth"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -284,10 +287,7 @@ fn works_board_04_rejects_invalid_fields_and_missing_repo_root() {
     let shop = shop();
 
     // Unknown --fields entry must fail with exit 2 and INPUT_INVALID.
-    let bad_fields = shop.run(
-        "ada",
-        &["board", "--fields", "nonexistentField", "--json"],
-    );
+    let bad_fields = shop.run("ada", &["board", "--fields", "nonexistentField", "--json"]);
     assert_eq!(
         bad_fields.status.code(),
         Some(2),
@@ -351,8 +351,14 @@ fn works_board_05_succeeds_with_empty_milestones_and_omits_status_fields_when_ab
     assert_eq!(answer["ok"], true, "{answer:#}");
     let data = &answer["data"];
     assert_eq!(data["milestones"], json!([]), "{data:#}");
-    assert!(data.get("layers").is_none(), "layers should be omitted: {data:#}");
-    assert!(data.get("rows").is_none(), "rows should be omitted: {data:#}");
+    assert!(
+        data.get("layers").is_none(),
+        "layers should be omitted: {data:#}"
+    );
+    assert!(
+        data.get("rows").is_none(),
+        "rows should be omitted: {data:#}"
+    );
     assert!(
         data.get("questionsWaiting").is_none(),
         "questionsWaiting should be omitted: {data:#}"
@@ -367,7 +373,8 @@ fn works_board_05_succeeds_with_empty_milestones_and_omits_status_fields_when_ab
 }
 
 #[test]
-fn works_board_06_omits_private_work_details_increments_uncounted_private_and_marks_milestones_partial() {
+fn works_board_06_omits_private_work_details_increments_uncounted_private_and_marks_milestones_partial(
+) {
     let shop = shop();
     write(shop.repo(), "canon.yaml", &board_roadmap_settings(None));
     write_roadmap(
@@ -412,7 +419,10 @@ fn works_board_06_omits_private_work_details_increments_uncounted_private_and_ma
     let works_json = data["works"].to_string().to_lowercase();
     let timeline_json = data["timeline"].to_string().to_lowercase();
     for secret in ["confidential launch", "design#login", "lou"] {
-        assert!(!works_json.contains(secret), "`{secret}` leaked in works: {works_json}");
+        assert!(
+            !works_json.contains(secret),
+            "`{secret}` leaked in works: {works_json}"
+        );
         assert!(
             !timeline_json.contains(secret),
             "`{secret}` leaked in timeline: {timeline_json}"
