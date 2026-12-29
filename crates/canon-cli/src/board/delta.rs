@@ -61,14 +61,14 @@ pub(crate) fn parse_since(text: &str) -> Result<SinceSpec, String> {
                 && digits.bytes().all(|b| b.is_ascii_digit())
             {
                 let qty = digits.parse::<i64>().ok().ok_or_else(|| {
-                    format!("invalid relative duration `{text}`: value out of range")
+                    "invalid relative `--since` duration: value out of range".to_string()
                 })?;
                 let secs = qty
                     .checked_mul(mult)
-                    .ok_or_else(|| format!("relative `--since` duration `{text}` is too large"))?;
+                    .ok_or_else(|| "relative `--since` duration is too large".to_string())?;
                 if secs > MAX_RELATIVE_DAYS * 86_400 {
                     return Err(format!(
-                        "relative `--since` duration `{text}` exceeds {MAX_RELATIVE_DAYS}d"
+                        "relative `--since` duration exceeds {MAX_RELATIVE_DAYS}d"
                     ));
                 }
                 return Ok(SinceSpec::RelativeSeconds(secs));
@@ -78,12 +78,10 @@ pub(crate) fn parse_since(text: &str) -> Result<SinceSpec, String> {
 
     canon_model::timestamp::parse(text)
         .map(SinceSpec::Absolute)
-        .map_err(|err| {
-            format!(
-                "invalid `--since` value `{text}` ({err}): expected an RFC 3339 date \
-                 (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand \
-                 (`7d`, `14d`, `24h`)"
-            )
+        .map_err(|_| {
+            "invalid `--since` value: expected an RFC 3339 date (`2026-12-23`), \
+             date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)"
+                .to_string()
         })
 }
 
@@ -103,12 +101,10 @@ pub fn parse_since_shape_only(text: &str) -> Result<String, String> {
     }
     canon_model::timestamp::shape_only(text)
         .map(|_| text.to_string())
-        .map_err(|err| {
-            format!(
-                "invalid `--since` value `{text}` ({err}): expected an RFC 3339 date \
-                 (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand \
-                 (`7d`, `14d`, `24h`)"
-            )
+        .map_err(|_| {
+            "invalid `--since` value: expected an RFC 3339 date (`2026-12-23`), \
+             date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)"
+                .to_string()
         })
 }
 
@@ -405,8 +401,14 @@ mod tests {
 
     #[test]
     fn parse_since_rejects_invalid_values() {
-        for bad in ["", "0d", "-5d", "abc", "99999d", "2026-13-40"] {
-            assert!(parse_since(bad).is_err(), "expected error for `{bad}`");
+        for bad in ["", "0d", "-5d", "abc", "99999d", "2026-02-30", "2026-13-40"] {
+            let err = parse_since(bad).expect_err(&format!("expected error for `{bad}`"));
+            if !bad.is_empty() {
+                assert!(
+                    !err.contains(bad),
+                    "error message must not echo caller input `{bad}`: {err}"
+                );
+            }
         }
     }
 
