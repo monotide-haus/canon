@@ -32,6 +32,69 @@ export interface BriefList {
   briefs: BriefRow[];
 }
 
+export interface SpecEntry {
+  id?: string;
+  path: string;
+  kind: "feature";
+  state: PartState;
+  bytes?: number;
+  sha256?: string;
+}
+
+export interface SpecList {
+  complete: boolean;
+  specs: SpecEntry[];
+}
+
+export interface SpecDetail {
+  id: string;
+  path: string;
+  kind: "feature";
+  bytes: number;
+  sha256: string;
+  body: string;
+}
+
+export interface SubjectSummary {
+  id: string;
+  title?: string;
+  status: string;
+  scenarios: number;
+  excluded: number;
+  evidenced: number;
+  validated: number;
+  divergent: number;
+  reviewed: number;
+  staleReviews: number;
+  openBlockers: number;
+  red?: boolean;
+}
+
+export interface ScenarioStep {
+  keyword: string;
+  text: string;
+  inherited?: "background" | "rule";
+}
+
+export interface ScenarioItem {
+  project_id: string;
+  scenario_id: string;
+  title: string;
+  description?: string;
+  source_digest?: string;
+  lane?: string;
+  case?: string;
+  subject_id?: string;
+  removed?: boolean;
+  steps?: ScenarioStep[];
+}
+
+export interface ScenarioLedger {
+  subjects: SubjectSummary[];
+  unowned: string[];
+  scenarios: ScenarioItem[];
+}
+
 export type PartState = "present" | "missing" | "unreadable";
 
 export interface Part<T> {
@@ -223,6 +286,15 @@ export const readMe = () => call<Me>("/web/api/me");
 
 export const readBriefs = (repository: string) =>
   call<BriefList>(`${repositoryPath(repository)}/briefs`);
+
+export const readSpecs = (repository: string) =>
+  call<SpecList>(`${repositoryPath(repository)}/specs`);
+
+export const readSpec = (repository: string, id: string) =>
+  call<SpecDetail>(`${repositoryPath(repository)}/specs/${encodeURIComponent(id)}`);
+
+export const readScenarios = (repository: string) =>
+  call<ScenarioLedger>(`${repositoryPath(repository)}/scenarios`);
 
 /** `reloads` as in every read; a re-read after a press does not load the page away from its answer. */
 export const readChange = (repository: string, change: string, reloads = true) =>

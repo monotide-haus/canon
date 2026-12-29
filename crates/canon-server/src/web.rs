@@ -8,6 +8,9 @@
 //! | `GET /web/assets/<name>` | a file of the pages |
 //! | `GET /web/api/me` | who is signed in, who may approve, and the repositories |
 //! | `GET /web/api/repos/{owner}/{name}/briefs` | `briefs list` |
+//! | `GET /web/api/repos/{owner}/{name}/specs` | `texts list`, feature files only (`{complete, specs}`) |
+//! | `GET /web/api/repos/{owner}/{name}/specs/{id}` | `texts get`, feature files only (`404` for other kinds) |
+//! | `GET /web/api/repos/{owner}/{name}/scenarios` | `status` subjects and `query --kind scenario --all` |
 //! | `GET /web/api/repos/{owner}/{name}/changes/{change}` | `changes get`; of an approved brief, `policy` as `policy get` states it |
 //! | `GET /web/api/repos/{owner}/{name}/changes/{change}/files/{id}` | the bytes `files get` answers |
 //! | `GET /web/api/repos/{owner}/{name}/attachments/{sha256}/{name}` | the file a record names by this hash |
@@ -80,6 +83,15 @@ fn signed_out(target: &str) -> String {
     let waiting = match parts.as_slice() {
         ["web", owner, name] if named(owner) && named(name) => {
             format!("Sign in to see the briefs of {owner}/{name}")
+        }
+        ["web", owner, name, "specs"] if named(owner) && named(name) => {
+            format!("Sign in to see the specs of {owner}/{name}")
+        }
+        ["web", owner, name, "specs", _] if named(owner) && named(name) => {
+            format!("Sign in to read this spec in {owner}/{name}")
+        }
+        ["web", owner, name, "scenarios"] if named(owner) && named(name) => {
+            format!("Sign in to see the scenarios of {owner}/{name}")
         }
         ["web", owner, name, "changes", _] if named(owner) && named(name) => {
             format!("Sign in to read this brief in {owner}/{name}")
@@ -457,6 +469,61 @@ impl Pages {
         Err(json_response(status, &document))
     }
 
+    fn specs_of(
+        &self,
+        repository: &Repository,
+        caller: &Caller,
+    ) -> Result<WebResponse, WebResponse> {
+        let document = self.operation(repository, caller, "texts.list", json!({"all": true}))?;
+        let specs: Vec<Value> = document["data"]["texts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|entry| entry["kind"] == "feature")
+            .cloned()
+            .collect();
+        let complete = specs.iter().all(|entry| entry["state"] != "unreadable");
+        Ok(json_response(
+            200,
+            &json!({"ok": true, "data": {"complete": complete, "specs": specs}}),
+        ))
+    }
+
+    fn spec_of(
+        &self,
+        repository: &Repository,
+        caller: &Caller,
+        id: &str,
+    ) -> Result<WebResponse, WebResponse> {
+        let document = self.operation(repository, caller, "texts.get", json!({"id": id}))?;
+        if document["data"]["kind"] != "feature" {
+            return Err(refusal(404, "TEXT_NOT_FOUND", "there is no such spec"));
+        }
+        Ok(json_response(200, &document))
+    }
+
+    fn scenarios_of(
+        &self,
+        repository: &Repository,
+        caller: &Caller,
+    ) -> Result<WebResponse, WebResponse> {
+        let status = self.operation(repository, caller, "status", json!({}))?;
+        let query = self.operation(
+            repository,
+            caller,
+            "query",
+            json!({"kind": "scenario", "all": true}),
+        )?;
+        Ok(json_response(
+            200,
+            &json!({"ok": true, "data": {
+                "subjects": status["data"]["subjects"],
+                "unowned": status["data"]["unowned"],
+                "scenarios": query["data"]["records"],
+            }}),
+        ))
+    }
+
     fn file_of_change(
         &self,
         repository: &Repository,
@@ -612,6 +679,9 @@ impl Pages {
                 200,
                 &self.operation(&repository, caller, "briefs.list", json!({"all": true}))?,
             )),
+            ["specs"] if reads => self.specs_of(&repository, caller),
+            ["specs", id] if reads => self.spec_of(&repository, caller, id),
+            ["scenarios"] if reads => self.scenarios_of(&repository, caller),
             ["changes", change] if reads => {
                 let mut document =
                     self.operation(&repository, caller, "changes.get", json!({"id": change}))?;
@@ -643,8 +713,8 @@ impl Pages {
                     })
                 },
             ),
-            ["briefs"]
-            | ["changes", _]
+            ["briefs" | "specs" | "scenarios"]
+            | ["specs" | "changes", _]
             | ["changes", _, "files", _]
             | ["changes", _, "approve"]
             | ["attachments", _, _] => Err(wrong_method()),
@@ -736,6 +806,18 @@ mod tests {
             (
                 "/web/acme/widget?page=2",
                 "Sign in to see the briefs of acme/widget",
+            ),
+            (
+                "/web/acme/widget/specs",
+                "Sign in to see the specs of acme/widget",
+            ),
+            (
+                "/web/acme/widget/specs/spec-id",
+                "Sign in to read this spec in acme/widget",
+            ),
+            (
+                "/web/acme/widget/scenarios",
+                "Sign in to see the scenarios of acme/widget",
             ),
             ("/web/acme/<b>", "Sign in to go on"),
         ] {

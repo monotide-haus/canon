@@ -231,3 +231,63 @@ Feature: server web
     When an agent writes a record
     Then the record is written, and a page still loads
     And one more video is refused as unavailable until another one is closed
+
+  # canon: {"schema":1,"at":"2026-12-29T13:20:55Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:web-specs-scenarios.F1
+  @server.web.23
+  Scenario: Repository web header navigates between Briefs, Specs and Scenarios
+    Given a signed-in reader on a served repository's web page
+    When the reader switches between Briefs, Specs and Scenarios in the top navigation
+    Then each address loads its view and marks the active section as the current page
+
+  # canon: {"schema":1,"at":"2026-12-29T13:20:58Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:web-specs-scenarios.F2
+  @server.web.24
+  Scenario: Specs web API and page list feature files and render full spec source
+    Given a served repository with feature specification files
+    When a signed-in reader lists specs and opens one by its identifier
+    Then only feature files are listed and the spec reader shows the full source, digest and size
+
+  # canon: {"schema":1,"at":"2026-12-29T13:20:59Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:web-specs-scenarios.F2
+  @server.web.25
+  Scenario: Non-feature spec requests return 404 and markup renders literally as plain text
+    Given a served repository with settings texts and a feature file containing script markup
+    When a reader requests a settings text or an unknown id through the specs endpoint, or opens the feature file at 375 px
+    Then non-feature and unknown requests return 404 and markup renders literally as text with no horizontal overflow
+
+  # canon: {"schema":1,"at":"2026-12-29T13:21:00Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:happy
+  @flow:web-specs-scenarios.F3
+  @server.web.26
+  Scenario: Scenarios web API and page show subject coverage, filter scenarios and expand steps
+    Given a served repository with subjects and scenarios
+    When a signed-in reader opens the Scenarios view, filters by case or subject and expands a scenario
+    Then subject coverage counts appear, matching scenarios stay visible and the scenario steps expand in order
+
+  # canon: {"schema":1,"at":"2026-12-29T13:21:00Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:web-specs-scenarios.F3
+  @server.web.27
+  Scenario: Empty scenario filter shows an empty state with a reset action
+    Given a signed-in reader on the Scenarios page
+    When the reader types a filter that matches no scenario
+    Then an empty message with a reset action appears and resetting restores all active scenarios
+
+  # canon: {"schema":1,"at":"2026-12-29T13:21:01Z","actor":{"agent_id":"canon-owner","role":"planner"}}
+  @subject:remote-mode
+  @case:failure
+  @flow:web-specs-scenarios.F4
+  @server.web.28
+  Scenario: Unauthenticated, out-of-scope and non-read requests to specs and scenarios are refused
+    Given a running server with sign-on
+    When requests reach the specs or scenarios endpoints without a valid token, for another repository or with POST
+    Then the server refuses them with 401, 404 or 405 respectively and writes nothing
