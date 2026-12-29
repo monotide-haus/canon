@@ -518,14 +518,13 @@ fn works_board_01_settled_directive_and_unverified_link_flags() {
     );
     assert_eq!(marked["ok"], true, "{marked:#}");
 
-    // 1) A work declaring `directive:2001` on `design#login` matches the settled directive cleanly.
+    // 1) A work declaring `--directive 2001` on `design#login` matches the settled directive cleanly.
     let linked_id = shop.opened(
         "ada",
         &[
             "design#login",
-            "directive:2001",
-            "--work-kind",
-            "build",
+            "--directive",
+            "2001",
             "--title",
             "Build settled login",
         ],
