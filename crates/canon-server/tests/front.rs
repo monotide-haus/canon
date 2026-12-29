@@ -732,6 +732,13 @@ fn said_by(operation: &str, envelope: &Value) -> Value {
             }
         }
     }
+    if operation == "board" {
+        if let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut) {
+            if data.contains_key("repository") {
+                data.insert("repository".into(), Value::String("<repo>".into()));
+            }
+        }
+    }
     said
 }
 

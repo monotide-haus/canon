@@ -573,6 +573,20 @@
     "roadmap.check": {
       "ok": [{"operation": "roadmap.check", "arguments": {}}]
     },
+    "board": {
+      "ok": [
+        {
+          "operation": "board",
+          "arguments": {}
+        }
+      ],
+      "fields": [
+        [
+          "asOf",
+          "health"
+        ]
+      ]
+    },
     "status": {
       "ok": [
         {

@@ -48,6 +48,7 @@
 {"id": "digest", "valueName": "DIGEST", "concept": "the digest of a brief the human was shown or a reviewer read, as <change>=<sha256:digest>"}
 {"id": "directive", "valueName": "N", "concept": "number of a directive, as its ledger has it"}
 {"id": "directive-state", "valueName": "STATE", "concept": "state of the directives listed"}
+{"id": "directives", "valueName": "DIRECTIVE", "concept": "additional directive numbers to include in the board report"}
 {"id": "disposition", "valueName": "DISPOSITION", "concept": "what became of a finding"}
 {"id": "domain", "valueName": "NAME", "concept": "subject domain"}
 {"id": "dropped", "concept": "mode: the item is not built"}
