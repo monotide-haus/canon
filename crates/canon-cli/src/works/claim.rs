@@ -95,6 +95,7 @@ fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<Taken, CliE
     };
     hold::write(&tx, &here, &found.id, &hold).map_err(sql)?;
     tx.commit().map_err(sql)?;
+    super::note::held_or_drafted(&here, &found.id);
     Ok(Taken {
         number,
         is_new: true,

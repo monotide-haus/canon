@@ -330,6 +330,7 @@ pub(crate) fn of_others(place: &Place, line: &ItemEvent) -> Result<(), CliError>
         return Ok(());
     };
     keep_for_others(place, &lines, &about)?;
+    super::note::anybody();
     Ok(())
 }
 

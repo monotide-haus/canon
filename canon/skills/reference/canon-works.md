@@ -191,9 +191,16 @@ Add `--until 2027-01-15` when the wait has an end: from then on `canon works lis
 when several stand; `canon works get` lists them. `block --on <what>` says what this work keeps from going on.
 
 Each row of `canon works list --json` has `movedAt`, when something was last said of the work, and `waits`, the questions,
-waits and blocks that stand, each with `at`, when it was asked or began. Whoever keeps a board reads again only the works whose
-`movedAt` changed. A saved draft moves nothing. A work brought in from another tool has `at` on a question when its file said
-one, and none on a wait, whose time no file says.
+waits and blocks that stand, each with `at`, when it was asked or began. A saved draft, a claim and a release do not move
+`movedAt`. A work brought in from another tool has `at` on a question when its file said one, and none on a wait, whose time no
+file says.
+
+Each row also has `version`. Whoever keeps a board reads the list, and then with `works get` only the works whose `version` is
+another one than before. It changes with everything `works get` shows you of the work: events, a saved draft, a claim, a
+take-over, a release, and what another work or an item did to it. Compare it for being the same; it has no order. The one thing
+it leaves out is `holder.seen`, the last call of the holder, which the list shows itself; `holder.silent` does change it. The
+`version` of a work that names a branch also changes when the default branch gets a commit, and every one can change with a new
+canon.
 
 A row of an open work that nobody holds says `alreadyDone` when it is done already: since it was opened other works delivered
 each row it owes, where for `text` an item built since is enough, and for `code` and `tests` too when shipped scenarios built it;

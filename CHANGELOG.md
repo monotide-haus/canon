@@ -2,6 +2,27 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.73.0 (unreleased)
+
+A server answers `works get` without a new canon while nothing the answer stands on has moved, `works list` says which works to read again, and an import asks for the commits its records name many at a time (`canon-0-73-server-load`, #476, #488).
+
+### Before you upgrade
+
+- Nothing has to be moved, in either direction. No record, setting or table of the database changes; what the server keeps is in its memory and ends with it. Going back to 0.72 needs the old image alone. A client that compares `version` reads by `movedAt` again there, since 0.72 does not send it.
+
+### Added
+
+- `version` in each row of `canon works list --json`. It is another one once `canon works get` shows you something else of that work, so whoever follows many works reads only those whose value moved. Unlike `movedAt` it moves with a saved draft, a claim, a take-over and a release, and when another work or an item changes the answer. The last call of a holder, `holder.seen`, does not move it (#476).
+
+### Changed
+
+- A canon server keeps the answers of `works get`, at most 64 MiB of them, and gives one again byte for byte until its work, another work on the same items, an item, a roadmap it asked, the settings or the code moved. The last call of the holder is always the present one. What a token may not read, no kept answer tells it (#476).
+- `canon-server import` asks for the commits that records name in fetches of up to 256 instead of one by one. A commit the code host lacks is left out, and the others are still asked for together. `missingCommits` says the same as before (#488).
+
+### Fixed
+
+- `canon-server import` gets a new credential for each call of the code host. An import that took longer than an hour ended when the token of the GitHub App did (#488).
+
 ## 0.71.0 (2026-12-28)
 
 The check of a pull request reads the records of its own changes and little else (`canon-0-71-pull-request-reads`, #374).

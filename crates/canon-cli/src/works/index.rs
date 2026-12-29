@@ -174,6 +174,7 @@ fn index_listed(
         gone.retain(|folder| !there.contains_key(*folder));
     }
     for folder in &gone {
+        super::note::of_folder(&tx, repository, name, folder)?;
         forget(&tx, repository, folder)?;
     }
     let digest = digest_of(items, left_out);
@@ -229,9 +230,15 @@ fn index_listed(
         writes = true;
         let tx = db.write()?;
         for folder in &differ {
+            super::note::of_folder(&tx, repository, name, &folder.name)?;
             forget(&tx, repository, &folder.name)?;
             if !folder.is_gone() {
                 write_folder(&tx, repository, name, folder)?;
+                super::note::of_folder(&tx, repository, name, &folder.name)?;
+            }
+            if !folder.broken.is_empty() {
+                // nothing says which works the file was of
+                super::note::everything();
             }
         }
         tx.commit()?;

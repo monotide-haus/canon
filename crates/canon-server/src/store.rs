@@ -27,13 +27,15 @@ use std::time::{Duration, Instant};
 use canon_model::paths;
 use canon_model::project::named_vocab_dir;
 use parking_lot::{FairMutex, RwLock};
+use ring::digest::{digest, SHA256};
 use serde_json::json;
 
 use crate::git::{Git, GitError, LOCAL};
 use crate::host::{Hosting, Job, ASIDE};
 use crate::lfs;
 use crate::run::{
-    log_problem, Folder, Placed, Records, Repository, StoreError, Writer, ARCHIVE_DIR, RECORDS_REF,
+    log_problem, Differs, Ends, Folder, Placed, Records, Repository, StoreError, Writer,
+    ARCHIVE_DIR, RECORDS_REF,
 };
 
 /// What of a folder is not in the history: local process state and databases canon derives or keeps by itself. A rollback
@@ -81,6 +83,26 @@ const NOT_OF_ITEMS: [&str; 6] = [
     "kind=trajectory",
     "kind=workflow_event",
 ];
+
+/// Notes in `differs` that the record or the setting at `path` is another one. What decides is the same as in
+/// [`Records::works_key`].
+fn note_file(differs: &mut Differs, path: &str) {
+    let below = |folder: &str| path.strip_prefix(folder)?.strip_prefix('/');
+    let kind = below(paths::LEDGER_DIR).and_then(|rest| rest.split_once('/'));
+    match kind {
+        Some(("kind=work_event", event)) => {
+            let folder = event.split_once('/').map_or("", |(folder, _)| folder);
+            differs.works.insert(folder.to_string());
+        }
+        Some((kind, _)) if NOT_OF_ITEMS.contains(&kind) => {}
+        Some((kind, _)) if OF_MILESTONES.contains(&kind) || kind == "kind=directive_event" => {
+            differs.grounds = true;
+        }
+        Some(_) => differs.evidence = true,
+        None if NOT_OF_WORKS.iter().any(|folder| below(folder).is_some()) => {}
+        None => differs.grounds = true,
+    }
+}
 
 /// Whether one of the lines about directives in the folder `lines` of the last commit settles one into an item: what canon then
 /// notes of the item rests on its evidence, reviews and changes. The names say it.
@@ -514,6 +536,58 @@ impl Records for Store {
             key.push_str(&of_items);
         }
         Ok(key)
+    }
+
+    fn ends(&self, repository: &Repository) -> Result<Ends, StoreError> {
+        const CODE: &str = "refs/remotes/origin";
+        let folder = self.folder(repository)?;
+        let args = [
+            "for-each-ref",
+            "--format=%(refname) %(objectname)",
+            RECORDS_REF,
+            CODE,
+        ];
+        let refs = Git::new(&folder, args).text()?;
+        let of = |name: &str| {
+            let mut lines = refs.lines();
+            lines.find_map(|line| line.strip_prefix(name)?.strip_prefix(' '))
+        };
+        let branches = refs.lines().filter(|line| line.starts_with(CODE));
+        let branches = branches.collect::<Vec<_>>().join("\n");
+        Ok(Ends {
+            records: of(RECORDS_REF).unwrap_or_default().to_string(),
+            code: of("refs/remotes/origin/HEAD")
+                .unwrap_or_default()
+                .to_string(),
+            branches: crate::uploads::hex(digest(&SHA256, branches.as_bytes()).as_ref()),
+        })
+    }
+
+    fn differs(
+        &self,
+        repository: &Repository,
+        from: &str,
+        to: &str,
+    ) -> Result<Differs, StoreError> {
+        let folder = self.folder(repository)?;
+        let mut differs = Differs::default();
+        if from == to {
+            return Ok(differs);
+        }
+        let args = [
+            "diff-tree",
+            "-r",
+            "-z",
+            "--name-only",
+            "--no-renames",
+            from,
+            to,
+        ];
+        let names = Git::new(&folder, args).run()?;
+        for path in String::from_utf8_lossy(&names).split_terminator('\0') {
+            note_file(&mut differs, path);
+        }
+        Ok(differs)
     }
 
     fn awaited(&self, repository: &Repository) -> Option<StoreError> {
@@ -1248,6 +1322,39 @@ mod tests {
     use std::sync::atomic::{AtomicBool, AtomicUsize};
 
     use super::*;
+
+    #[test]
+    fn a_file_that_differs_counts_for_what_an_answer_about_works_reads_of_it() {
+        let of = |path: &str| {
+            let mut differs = Differs::default();
+            note_file(&mut differs, path);
+            (
+                differs.works.into_iter().collect::<Vec<_>>().join(","),
+                differs.evidence,
+                differs.grounds,
+            )
+        };
+        let nothing = (String::new(), false, false);
+        assert_eq!(
+            of(".canon/ledger/kind=work_event/work=w1/w1_a.json"),
+            ("work=w1".to_string(), false, false)
+        );
+        assert_eq!(
+            of(".canon/ledger/kind=evidence/month=2026-12/a.jsonl"),
+            (String::new(), true, false)
+        );
+        assert_eq!(of(".canon/ledger/kind=run/a.json"), nothing);
+        assert_eq!(of(".canon/migrate/idempotency/server/a.json"), nothing);
+        assert_eq!(of(".canon/archive/kind=review/a.json"), nothing);
+        for ground in [
+            "canon.yaml",
+            "spec/roadmap.json",
+            ".canon/specs/a.feature",
+            ".canon/ledger/kind=item_event/a.json",
+        ] {
+            assert_eq!(of(ground), (String::new(), false, true), "{ground}");
+        }
+    }
 
     #[test]
     fn a_line_of_evidence_is_counted_as_a_record_whatever_file_it_stands_in() {

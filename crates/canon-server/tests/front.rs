@@ -610,6 +610,7 @@ fn works_of(folder: &Path) -> String {
         }],
         repeat: false,
         seen: Vec::new(),
+        asks: false,
     };
     serde_json::to_string(&place).expect("it serializes")
 }

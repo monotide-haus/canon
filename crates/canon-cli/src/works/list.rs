@@ -12,6 +12,7 @@ use super::leftover::Leftovers;
 use super::place::{db_error, reader, Place};
 use super::report::{AlreadyDone, Wait, WorkListReport, WorkListed};
 use super::target::{may_be_there, NONE};
+use super::version::Versions;
 use super::{
     hold::{self, Caller},
     look, view,
@@ -120,6 +121,7 @@ fn listed(
     let mut works = Vec::new();
     let mut roadmaps = Roadmaps::new(place);
     let leftovers = Leftovers::new(place);
+    let versions = Versions::new(place);
     let asked = args
         .milestone
         .as_deref()
@@ -169,11 +171,13 @@ fn listed(
         }
         let mut waits = view::waits(&found);
         waits.retain(|wait| wait.settled.is_none());
+        let given = view::given(place, &found)?;
         works.push(WorkListed {
+            version: versions.of(&found, &line, &given, &membership, already_done.as_ref())?,
             membership,
             already_done,
             work: line,
-            given: view::given(place, &found)?,
+            given,
             former_ids: view::former_ids(&found),
             opened_at: view::opened_at(&found),
             moved_at: found.work.moved_at().map(view::time),

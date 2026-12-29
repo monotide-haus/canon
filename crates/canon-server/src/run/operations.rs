@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use canon_model::paths;
 use canon_model::server::{keeps_no_record, Run, SESSION_ORIGIN_ENV, UPLOAD_MAX_MIB};
-use canon_model::works_place::{WorksPlace, WORKS_ENV};
+use canon_model::works_place::{AnswerGround, WorksNote, WorksPlace, WORKS_ENV};
 use serde_json::{Map, Value};
 
 use super::answer::{
@@ -21,6 +21,7 @@ use super::answer::{
 };
 use super::child::{canon_command, finish, own_environment};
 use super::idempotency::{receipt_of, Receipt};
+use super::kept::{is_kept, Moves};
 use super::permit::{check_paths, check_unread, is_about_works, is_full_sha, permit};
 use super::refusal::{invalid, no_code, store_refusal, AGAIN};
 use super::{
@@ -64,6 +65,14 @@ impl fmt::Debug for Operations {
 
 /// The result of a run inside the repository's lock.
 type Ran = Result<Run, atip::Error>;
+
+/// What a run printed and what it told the server beside it.
+struct Said {
+    run: Run,
+    /// What an answer of `works get` stands on, and how often something had changed by then; when it may be given again.
+    ground: Option<AnswerGround>,
+    moves: Option<Moves>,
+}
 
 impl Operations {
     /// The operations of a server at `version` that runs the `canon` binary at `canon`.
@@ -458,6 +467,19 @@ impl Operations {
         if PULL_REQUEST_OPERATIONS.contains(&call.operation) {
             name_pull_request(call.repository, &mut call.input)?;
         }
+        let mut place = None;
+        let mut asked = None;
+        if let Some(works) = self.works.as_ref().filter(|_| is_kept(&call)) {
+            let told = self.works_place(&call)?;
+            if let Some(told) = &told {
+                match works.kept.look(&call, told, &*self.records) {
+                    Some(Ok(answer)) => return Ok(self.with_notice(answer, &call)),
+                    Some(Err(question)) => asked = Some(question),
+                    None => {}
+                }
+            }
+            place = told;
+        }
         let commit = self.commit(&call, facts)?;
         if !facts.takes_key {
             call.input.remove("idempotencyKey");
@@ -469,8 +491,12 @@ impl Operations {
         // who holds a work is in the database: such a call is made like a read, by whoever may write
         let writes = facts.writes && !dry && !keeps_no_record(call.operation);
         let originals = self.originals(&call, &commit)?;
-        let place = self.works_place(&call)?;
+        let place = match place {
+            Some(place) => Some(place),
+            None => self.works_place(&call)?,
+        };
         let mut ran: Option<Ran> = None;
+        let mut grounds = None;
         // a read with files takes the writer's lock too: the files are placed for it alone. A call that only the database hears
         // of reads them where they were uploaded, so it holds up nobody
         let in_folder = !call.files.is_empty() && !keeps_no_record(call.operation);
@@ -479,9 +505,14 @@ impl Operations {
         } else {
             self.records.read(call.repository, &commit, &mut |folder| {
                 ran = Some(
-                    check_unread(folder.path, &call.input, &call.files).and_then(|()| {
-                        self.spawn(folder, &call, false, originals.as_ref(), place.as_ref())
-                    }),
+                    check_unread(folder.path, &call.input, &call.files)
+                        .and_then(|()| {
+                            self.spawn(folder, &call, false, originals.as_ref(), place.as_ref())
+                        })
+                        .map(|said| {
+                            grounds = Some((said.ground, said.moves));
+                            said.run
+                        }),
                 );
             })
         };
@@ -489,13 +520,16 @@ impl Operations {
             if matches!(&ran, Some(Ok(run)) if run.exit == 0) {
                 works.noted(&place.seen);
             }
+            if facts.writes {
+                works.kept.wrote(call.acting);
+            }
             // the run read its own repository, perhaps with records that are not kept or at a commit of the call's choice
             if writes || call.commit.is_some() || call.input.contains_key("rev") {
                 works.moved(call.repository);
             }
         }
         let revision = done.map_err(|problem| store_refusal(&problem))?;
-        let mut run = ran.unwrap_or_else(|| Err(error("INTERNAL", "canon did not run")))?;
+        let run = ran.unwrap_or_else(|| Err(error("INTERNAL", "canon did not run")))?;
         if writes && run.exit != 0 {
             if let Some(code) = incomplete_code(&run) {
                 return Err(error(
@@ -508,17 +542,35 @@ impl Operations {
             written.wrote(call.repository, call.operation, &call.input);
         }
         // a write that said nothing of works may still have moved an item a milestone counts, or a line about one
-        if let (true, 0, Some(works), None) = (writes, run.exit, &self.works, &place) {
-            works.wrote(call.repository);
+        if let (true, 0, Some(works)) = (writes, run.exit, &self.works) {
+            works.kept.recorded(call.repository, &*self.records);
+            if place.is_none() {
+                works.wrote(call.repository);
+            }
         }
-        if let Some(notice) = self.records.notice(call.repository) {
-            add_notice(&mut run, &notice, call.output);
-        }
-        Ok(Answer {
+        let answer = Answer {
             run,
             revision,
             commit,
-        })
+        };
+        if let (Some(works), Some(place), Some(asked), Some((ground, Some(moves))), 0) =
+            (&self.works, &place, asked, grounds, answer.run.exit)
+        {
+            let last_call = |session: &_| works.last_call(session);
+            let given = (&answer, ground, moves);
+            works
+                .kept
+                .keep(asked, &call, place, &*self.records, given, last_call);
+        }
+        Ok(self.with_notice(answer, &call))
+    }
+
+    /// `answer` with what everybody who works in the repository has to know of its records now.
+    fn with_notice(&self, mut answer: Answer, call: &Invocation<'_>) -> Answer {
+        if let Some(notice) = self.records.notice(call.repository) {
+            add_notice(&mut answer.run, &notice, call.output);
+        }
+        answer
     }
 
     /// The call in the repository alone. `keep`: whether a successful run is committed.
@@ -595,6 +647,7 @@ impl Operations {
                                 ..place.clone()
                             });
                             self.spawn(folder, call, false, None, place.as_ref())
+                                .map(|said| said.run)
                         });
                         return false;
                     }
@@ -605,7 +658,8 @@ impl Operations {
                 }
             }
             let mut answered = check_unread(folder.path, &call.input, &call.files)
-                .and_then(|()| self.spawn(folder, call, keep, None, place));
+                .and_then(|()| self.spawn(folder, call, keep, None, place))
+                .map(|said| said.run);
             if let Ok(run) = &mut answered {
                 if run.exit == 0 && left_to_the_tip(call) {
                     name_the_tip(run, folder.commit, call.output);
@@ -655,7 +709,7 @@ impl Operations {
         writes: bool,
         originals: Option<&Fetched>,
         works: Option<&WorksPlace>,
-    ) -> Ran {
+    ) -> Result<Said, atip::Error> {
         let broken = |what: &str, problem: &dyn fmt::Display| {
             log_problem(what, problem);
             error("INTERNAL", "canon could not run; nothing was written")
@@ -764,7 +818,18 @@ impl Operations {
                 let _ = pipe.write_all(&document);
             });
         }
-        let (stdout, stderr, status) = finish(&mut child, deadline)
+        let ended = finish(&mut child, deadline);
+        let mut stderr = String::new();
+        if let Ok(Some((_, said, _))) = &ended {
+            stderr = String::from_utf8_lossy(said).into_owned();
+        }
+        // taken in before anything can fail, and before a write is committed: a run that was stopped may have changed anything
+        let note = works.and_then(|_| WorksNote::take(&mut stderr));
+        let moves = match (works, &self.works) {
+            (Some(_), Some(held)) => Some(held.kept.changed(call.repository, note.as_ref())),
+            _ => None,
+        };
+        let (stdout, _, status) = ended
             .map_err(|problem| broken("canon's output cannot be read", &problem))?
             .ok_or_else(|| {
                 error(
@@ -793,17 +858,21 @@ impl Operations {
                 return Err(broken("canon printed no answer", &status));
             }
         }
-        let printed = |bytes: Vec<u8>| {
-            let text = without_folder(String::from_utf8_lossy(&bytes).into_owned(), folder.path);
+        let printed = |text: String| {
+            let text = without_folder(text, folder.path);
             match works {
                 Some(works) => without_places(text, works),
                 None => text,
             }
         };
-        Ok(Run {
-            exit,
-            stdout: printed(stdout),
-            stderr: printed(stderr),
+        Ok(Said {
+            run: Run {
+                exit,
+                stdout: printed(String::from_utf8_lossy(&stdout).into_owned()),
+                stderr: printed(stderr),
+            },
+            ground: note.and_then(|note| note.answer),
+            moves,
         })
     }
 }

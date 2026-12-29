@@ -46,6 +46,7 @@ fn release(args: &WorkReleaseArgs) -> Result<WorkReleaseReport, CliError> {
             )
             .map_err(|error| db_error(&error.into()))?;
         if ended > 0 {
+            super::note::held_or_drafted(&place.here, &work);
             released.push(work);
         }
     }

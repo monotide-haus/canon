@@ -19,10 +19,10 @@ use chrono::Utc;
 
 use super::compare::Covered;
 use super::db::{Db, DbError};
-use super::hold::{self, Caller};
+use super::hold::{self, Called, Caller};
 use super::index::{index_with, IndexError, Indexed};
 use super::items::{Items, LeftOut};
-use super::notices;
+use super::{note, notices};
 use crate::cli::AuthorArgs;
 use crate::cli_error::{refused, CliError};
 use crate::items::Lines;
@@ -172,6 +172,9 @@ impl Place {
     fn open(repo: &Path, as_copy: bool) -> Result<Place, CliError> {
         let silent_after = i64::from(settings(repo)?.silent_after_hours) * 3600;
         let place = if let Some(told) = told()? {
+            if told.asks {
+                note::ask();
+            }
             Place {
                 repo: repo.to_path_buf(),
                 db: Db::open(Path::new(&told.db))?,
@@ -265,7 +268,15 @@ impl Place {
         if self.tells_items {
             notices::of_caller(self, caller, items)?;
         }
-        let called = hold::called(self.db.conn(), caller, Utc::now())?;
+        let called = if self.served {
+            // a server says itself when each session called ([`Place::note_seen`]), and gives that time with an answer it kept
+            Called {
+                noted: false,
+                told: hold::untold(self.db.conn(), caller)?,
+            }
+        } else {
+            hold::called(self.db.conn(), caller, Utc::now())?
+        };
         self.is_due = called.noted || !called.told.is_empty();
         for said in called.told {
             if !self.told.contains(&said) {
@@ -329,6 +340,11 @@ impl Place {
         place.caller = Some(caller.clone());
         place.note_call(items)?;
         Ok(place)
+    }
+
+    /// Whether this run told its caller something that is said once.
+    pub(crate) fn has_told(&self) -> bool {
+        !self.told.is_empty()
     }
 
     fn read_records(&mut self) -> Result<(Indexed, Items), CliError> {

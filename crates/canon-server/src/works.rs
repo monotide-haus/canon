@@ -24,13 +24,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use canon_model::works_place::{CoveredRepository, SeenSession, WorksPlace, WORKS_ENV};
+use canon_model::works_place::{
+    CoveredRepository, NamedSession, SeenSession, WorksNote, WorksPlace, WORKS_ENV,
+};
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_json::{json, Value};
 
 use crate::line::Line;
 use crate::run::{
-    canon_command, finish, log_problem, own_environment, Caller, Code, Folder, Kind, Records,
+    canon_command, finish, log_problem, own_environment, Caller, Code, Folder, Kept, Kind, Records,
     Repository, StoreError,
 };
 use crate::store::{at, records_held, unavailable, Store};
@@ -122,6 +124,8 @@ pub struct Works {
     readings: Mutex<HashMap<Repository, Reading>>,
     read: Condvar,
     seen: Mutex<HashMap<(String, String), Seen>>,
+    /// The answers that are given again.
+    pub(crate) kept: Kept,
 }
 
 impl fmt::Debug for Works {
@@ -162,6 +166,7 @@ impl Works {
             readings: Mutex::default(),
             read: Condvar::new(),
             seen: Mutex::default(),
+            kept: Kept::default(),
         }
     }
 
@@ -218,6 +223,7 @@ impl Works {
             repositories,
             repeat: false,
             seen: self.not_noted(),
+            asks: true,
         }
     }
 
@@ -409,7 +415,7 @@ impl Works {
                     .works_key(repository)
                     .map_err(|problem| problem.to_string())
                     .and_then(|records| {
-                        self.run_index(folder, &place)?;
+                        self.run_index(repository, folder, &place)?;
                         Ok(format!("{commit}\n{records}"))
                     })
                     .map_err(|problem| {
@@ -428,7 +434,12 @@ impl Works {
         outcome
     }
 
-    fn run_index(&self, folder: &Folder<'_>, place: &WorksPlace) -> Result<(), String> {
+    fn run_index(
+        &self,
+        repository: &Repository,
+        folder: &Folder<'_>,
+        place: &WorksPlace,
+    ) -> Result<(), String> {
         let _place = self
             .line
             .enter(records_held(folder.path), Instant::now())
@@ -436,14 +447,16 @@ impl Works {
         let mut environment = self.environment.clone();
         environment.push(("CANON_CODE_COMMIT", folder.commit.into()));
         environment.push(("CANON_RECORDS_REF", folder.history.into()));
-        run_machine(
+        let (outcome, note) = run_machine(
             &self.canon,
             environment,
             folder.path,
             &["works-index"],
             place,
             self.timeout,
-        )
+        );
+        self.kept.changed(repository, note.as_ref());
+        outcome
     }
 
     /// What the database holds of `repository` may differ from its records: a run about works wrote there, or read it at another
@@ -472,15 +485,27 @@ impl Works {
             return;
         };
         let now = Utc::now();
-        let mut seen = self.sessions();
-        let held = seen.entry((actor, session)).or_insert(Seen {
-            at: now,
-            noted: None,
-        });
-        let minute = TimeDelta::from_std(MINUTE).unwrap_or_default();
-        if held.noted.is_none_or(|noted| now - noted >= minute) {
+        {
+            let mut seen = self.sessions();
+            let held = seen
+                .entry((actor.clone(), session.clone()))
+                .or_insert(Seen {
+                    at: now,
+                    noted: None,
+                });
+            let minute = TimeDelta::from_std(MINUTE).unwrap_or_default();
+            if held.noted.is_some_and(|noted| now - noted < minute) {
+                return;
+            }
             held.at = now;
         }
+        self.kept.called(&NamedSession { actor, session }, now);
+    }
+
+    /// The last call of `session` that is remembered here.
+    pub(crate) fn last_call(&self, session: &NamedSession) -> Option<DateTime<Utc>> {
+        let name = (session.actor.clone(), session.session.clone());
+        self.sessions().get(&name).map(|seen| seen.at)
     }
 
     /// The sessions the database has to hear of, as many as one run may be told.
@@ -563,7 +588,8 @@ const NOT_READ: &str = "the server cannot read it now";
 const BEING_READ: &str = "the server is reading it";
 const NOT_YET: &str = "the server has not read it yet";
 
-/// Runs one of canon's commands for the works in `folder`. The problem holds the code of canon's refusal and none of its text.
+/// Runs one of canon's commands for the works in `folder`: what came of it, and what it said it changed. The problem holds the
+/// code of canon's refusal and none of its text.
 fn run_machine(
     canon: &Path,
     environment: Vec<(&'static str, OsString)>,
@@ -571,16 +597,20 @@ fn run_machine(
     words: &[&str],
     place: &WorksPlace,
     limit: Duration,
-) -> Result<(), String> {
-    let (answer, status) = answer_of(canon, environment, folder, words, place, limit)?;
+) -> (Result<(), String>, Option<WorksNote>) {
+    let (answer, note, status) = match answer_of(canon, environment, folder, words, place, limit) {
+        Ok(ended) => ended,
+        Err(problem) => return (Err(problem), None),
+    };
     if status.success() {
-        return Ok(());
+        return (Ok(()), note);
     }
     let code = answer["error"]["code"].as_str().unwrap_or("no code");
-    Err(format!("canon {} ended with {status} ({code})", words[0]))
+    let problem = format!("canon {} ended with {status} ({code})", words[0]);
+    (Err(problem), note)
 }
 
-/// What `canon <words>` answers in `folder`, null when that is no JSON, and how it ended.
+/// What `canon <words>` answers in `folder`, null when that is no JSON, what it said it changed, and how it ended.
 fn answer_of(
     canon: &Path,
     mut environment: Vec<(&'static str, OsString)>,
@@ -588,7 +618,7 @@ fn answer_of(
     words: &[&str],
     place: &WorksPlace,
     limit: Duration,
-) -> Result<(Value, ExitStatus), String> {
+) -> Result<(Value, Option<WorksNote>, ExitStatus), String> {
     let place = serde_json::to_string(place).map_err(|problem| problem.to_string())?;
     environment.push((WORKS_ENV, place.into()));
     environment.push(("CANON_SERVED", "1".into()));
@@ -599,11 +629,12 @@ fn answer_of(
         .stdin(Stdio::null())
         .spawn()
         .map_err(|problem| format!("canon does not start: {problem}"))?;
-    let (stdout, _, status) = finish(&mut child, Instant::now() + limit)
+    let (stdout, stderr, status) = finish(&mut child, Instant::now() + limit)
         .map_err(|problem| format!("canon's output cannot be read: {problem}"))?
         .ok_or_else(|| format!("canon {} did not end in {} s", words[0], limit.as_secs()))?;
     let answer = serde_json::from_slice(&stdout).unwrap_or_default();
-    Ok((answer, status))
+    let note = WorksNote::take(&mut String::from_utf8_lossy(&stderr).into_owned());
+    Ok((answer, note, status))
 }
 
 /// Runs `canon <words>` for the operator in the folder of `repository`, which lies in `store` or is about to: its answer.
@@ -631,12 +662,13 @@ pub(crate) fn run_in(
         }],
         repeat: false,
         seen: Vec::new(),
+        asks: false,
     };
     let mut environment = own_environment();
     environment.push(("CANON_CODE_COMMIT", folder.commit.into()));
     environment.push(("CANON_RECORDS_REF", folder.history.into()));
     environment.push(("CANON_ROLE", "orchestrator".into()));
-    let (answer, status) =
+    let (answer, _, status) =
         answer_of(canon, environment, folder.path, words, &place, limit).map_err(unavailable)?;
     if answer["ok"].as_bool() == Some(status.success()) {
         Ok(answer)
@@ -790,6 +822,7 @@ fn copy_whole(
         repositories: Vec::new(),
         repeat: false,
         seen: Vec::new(),
+        asks: false,
     };
     run_machine(
         canon,
@@ -799,6 +832,7 @@ fn copy_whole(
         &place,
         limit,
     )
+    .0
     .map_err(unavailable)
 }
 

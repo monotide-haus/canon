@@ -3,8 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use canon_model::work_event::{HandOver, RowOutcome, RowState, WorkResult, WorkRow, WorkState};
+use canon_model::works_place::shown_time;
 use canon_model::WorkContent;
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, Utc};
 use rusqlite::{params, OptionalExtension as _};
 
 use super::compare::{ItemRef, Overlap, Shared};
@@ -16,7 +17,7 @@ use super::report::{Brief, Draft, Given, Overlapping, RowCount, Settled, Wait, W
 
 /// A time as an answer shows it: UTC, in whole seconds.
 pub(crate) fn time(at: DateTime<Utc>) -> String {
-    at.to_rfc3339_opts(SecondsFormat::Secs, true)
+    shown_time(at)
 }
 
 /// `item` as it is written in the repository `here`.
@@ -156,6 +157,15 @@ pub(crate) fn given(place: &Place, found: &Found) -> Result<Given, DbError> {
             .map(|ended| ended.released()),
         shifts: Some(shifts),
     })
+}
+
+/// How the last hold ended, when nobody holds the work.
+pub(crate) fn hold_ended(place: &Place, found: &Found) -> Result<Option<String>, DbError> {
+    if found.state() != WorkState::Open || found.hidden {
+        return Ok(None);
+    }
+    let held = hold::read(place.db.conn(), &found.repository, &found.id)?;
+    Ok(held.and_then(|held| Some(format!("hold {} {}", held.number, held.ended?.text()))))
 }
 
 /// The questions, waits and blocks of a work: those that stand first.
