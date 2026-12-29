@@ -78,7 +78,7 @@ pub(crate) fn parse_since(text: &str) -> Result<SinceSpec, String> {
 
     canon_model::timestamp::parse(text)
         .map(SinceSpec::Absolute)
-        .map_err(|_| {
+        .map_err(|_err| {
             "invalid `--since` value: expected an RFC 3339 date (`2026-12-23`), \
              date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)"
                 .to_string()
@@ -101,7 +101,7 @@ pub fn parse_since_shape_only(text: &str) -> Result<String, String> {
     }
     canon_model::timestamp::shape_only(text)
         .map(|_| text.to_string())
-        .map_err(|_| {
+        .map_err(|_err| {
             "invalid `--since` value: expected an RFC 3339 date (`2026-12-23`), \
              date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)"
                 .to_string()
