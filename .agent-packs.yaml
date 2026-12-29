@@ -10,7 +10,7 @@ packs:
         # an ATIP document generated from the clap tree: its shape is ATIP's, and `atip check` judges it
         - "docs/cli/canon.cli.json"
   writing:
-    version: 3.0.2
+    version: 3.1.2
     config:
       exclude:
         - "**/.git/**"
@@ -22,7 +22,7 @@ packs:
         - "**/.canon/**"
         - "**/*.gen.md"
   rust:
-    version: 9.0.2
+    version: 9.2.0
     # the lints canon allows repo-wide, one row each with its reason
     decisions: docs/000-rust-lint-decisions.md
     config:
@@ -64,7 +64,7 @@ packs:
           paths: ["crates/canon-server"]
           mayImport: [model]
   cli-design:
-    version: 4.0.2
+    version: 4.2.0
     config:
       # The binary built from this tree (`cargo build -p canon-cli`), so the check reads the surface under review.
       tool: ["target/debug/canon"]
