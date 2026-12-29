@@ -687,6 +687,7 @@ impl Picks {
             RecordKind::Subject => [&self.subjects, &self.history, &self.owners]
                 .into_iter()
                 .any(|of| among(keys.subject.as_ref(), of)),
+            RecordKind::CiRun => true,
             _ => false,
         }
     }

@@ -139,6 +139,12 @@ fn init_repo() -> (TempDir, PathBuf) {
     git(&repo, &["commit", "-q", "-m", "initial"]);
 
     ok(&repo, &["init", "--policy", "light", "--no-harness"]);
+    ok(
+        &repo,
+        &[
+            "subjects", "create", "--id", "cart", "--domain", "shop", "--title", "Cart",
+        ],
+    );
     write_file(
         &repo.join(".canon/specs/kind=feature/area=shop/cart.feature"),
         "Feature: Cart\n  # canon: {\"schema\":1,\"at\":\"2026-12-29T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\",\"role\":\"planner\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-12-29T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\",\"role\":\"planner\"}}\n  @subject:cart\n  @case:happy\n  @shop.cart.01\n  Scenario: Add item\n    Given an empty cart\n    When I add an item\n    Then it holds 1 item\n",
@@ -234,6 +240,35 @@ fn gate_ci_run_stale_01_combines_four_junit_shards_and_rotates_older_runs_to_arc
 
     assert_eq!(count_files(&repo.join(".canon/ledger/kind=ci_run")), 5);
     assert_eq!(count_files(&repo.join(".canon/archive/kind=ci_run")), 2);
+    // Non-default-branch runs are retained in their own bucket and never evict default-branch runs.
+    for extra in 1..=6 {
+        let out = canon(
+            &repo,
+            &[
+                "ci-runs",
+                "add",
+                "--report",
+                "junit:target/shard-1.xml",
+                "--non-default-branch",
+                "--json",
+            ],
+        );
+        assert!(out.status.success(), "extra {extra} failed: {}", text(&out));
+    }
+    let default_active = std::fs::read_dir(repo.join(".canon/ledger/kind=ci_run"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|e| e.path().extension().and_then(|s| s.to_str()) == Some("json"))
+        .filter(|e| {
+            let v: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(e.path()).unwrap()).unwrap();
+            v["default_branch"] == serde_json::Value::Bool(true)
+        })
+        .count();
+    assert_eq!(
+        default_active, 5,
+        "non-default-branch runs must never evict default-branch runs"
+    );
     // Evidence ledger unchanged.
     assert_eq!(
         count_files(&repo.join(".canon/ledger/kind=evidence")),
@@ -251,7 +286,7 @@ fn gate_ci_run_stale_02_refuses_pr_event_missing_commit_malformed_junit_and_empt
     );
     write_file(&repo.join("target/bad.xml"), "<testsuite><broken");
 
-    // 1. Pull request event refused with CI_RUN_PR_REJECTED.
+    // 1. Pull request event refused with CI_RUN_PR_CONFLICT.
     let pr = canon_env(
         &repo,
         &[
@@ -304,6 +339,27 @@ fn gate_ci_run_stale_02_refuses_pr_event_missing_commit_malformed_junit_and_empt
     let empty = canon(&repo, &["ci-runs", "add", "--json"]);
     assert_eq!(empty.status.code(), Some(2), "{}", text(&empty));
     assert_eq!(json_of(&empty)["error"]["code"], "INPUT_INVALID");
+
+    // 5. --from-ci combined with --rev is refused with EVIDENCE_ARGUMENT_CONFLICT.
+    let from_ci_rev = canon_env(
+        &repo,
+        &[
+            "ci-runs",
+            "add",
+            "--report",
+            "junit:target/ok.xml",
+            "--from-ci",
+            "--rev",
+            &sha,
+            "--json",
+        ],
+        &ci_env("1002", &sha, "push"),
+    );
+    assert_eq!(from_ci_rev.status.code(), Some(2), "{}", text(&from_ci_rev));
+    assert_eq!(
+        json_of(&from_ci_rev)["error"]["code"],
+        "EVIDENCE_ARGUMENT_CONFLICT"
+    );
 
     // Nothing written to ledger on any refusal.
     assert_eq!(count_files(&repo.join(".canon/ledger/kind=ci_run")), 0);
@@ -377,7 +433,15 @@ fn gate_ci_run_stale_03_passing_ci_run_keeps_evidence_fresh_past_max_commits_beh
     let status_pass = canon(&repo, &["status", "--json"]);
     assert!(status_pass.status.success(), "{}", text(&status_pass));
     let status_body = json_of(&status_pass);
-    assert_eq!(status_body["data"]["staleCount"].as_u64().unwrap_or(0), 0);
+    let subjects = status_body["data"]["subjects"]
+        .as_array()
+        .expect("status subjects array");
+    assert!(
+        subjects
+            .iter()
+            .all(|s| s["staleEvidence"].as_array().is_none_or(Vec::is_empty)),
+        "expected empty staleEvidence in status: {status_body}"
+    );
 
     // Renamed test still carrying the scenario id token remains fresh.
     write_file(
@@ -459,6 +523,24 @@ fn gate_ci_run_stale_04_failed_skipped_missing_tests_and_absent_ci_run() {
     let gate_skip = canon(&repo, &["gate", "check", "--json"]);
     assert_eq!(gate_skip.status.code(), Some(1), "{}", text(&gate_skip));
     assert!(text(&gate_skip).contains("shop_cart_01_adds_item"));
+    let skip_body = json_of(&gate_skip);
+    assert!(
+        skip_body["data"]["staleEvidence"]
+            .as_array()
+            .is_some_and(|list| list.iter().any(|g| g["cause"] == "ci_run")),
+        "expected ci_run staleEvidence group in gate check: {skip_body}"
+    );
+    let status_skip = canon(&repo, &["status", "--json"]);
+    assert!(status_skip.status.success(), "{}", text(&status_skip));
+    let status_skip_body = json_of(&status_skip);
+    assert!(
+        status_skip_body["data"]["subjects"]
+            .as_array()
+            .is_some_and(|subs| subs.iter().any(|s| s["staleEvidence"]
+                .as_array()
+                .is_some_and(|list| list.iter().any(|g| g["cause"] == "ci_run")))),
+        "expected ci_run staleEvidence in status: {status_skip_body}"
+    );
 
     // Missing test -> stale naming the test.
     write_file(

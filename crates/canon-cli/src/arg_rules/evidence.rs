@@ -58,6 +58,12 @@ pub(crate) static TABLES: Tables = Tables {
             ],
         ),
         (
+            "ci-runs add",
+            &[Rule::forbids("from-ci", &["rev"])
+                .code("EVIDENCE_ARGUMENT_CONFLICT")
+                .help("--from-ci records the CI commit (GITHUB_SHA) and forbids --rev.")],
+        ),
+        (
             "evidence add-all",
             &[
                 Rule::requires("from-ci", &["ref"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("--from-ci records the whole suite: it needs an explicit --ref, the command line that ran it."),

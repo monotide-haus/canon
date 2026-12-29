@@ -60,7 +60,7 @@ canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --ac
 ```
 ```text
 # Record one complete CI test run (all test reports combined) as a single `ci_run` record
-usage: canon ci-runs add --report <FORMAT:PATH> [--from-ci] [--non-default-branch] [--keep <N>] [--max-artifact-mib <N>] [--actor <ACTOR_ID>] [--rev <REV>]
+usage: canon ci-runs add --report <FORMAT:PATH> [--from-ci | --rev <REV>] [--non-default-branch] [--keep <N>] [--max-artifact-mib <N>] [--actor <ACTOR_ID>]
 ```
 ```bash
 canon ci-runs add --report junit:test-results.xml --json

@@ -386,6 +386,10 @@ impl GitTier {
     /// `latest_rank`), moving any older files to the archive directory beside
     /// the ledger. Returns the number of files moved. When the ledger has no
     /// archive root or `keep == 0`, returns `Ok(0)`.
+    ///
+    /// For [`RecordKind::CiRun`], retention is partitioned by `default_branch`
+    /// so non-default-branch runs never evict default-branch runs from the
+    /// active ledger.
     pub fn retain_latest(&self, kind: RecordKind, keep: usize) -> Result<usize, StoreError> {
         let Some(archive) = self.archive_root() else {
             return Ok(0);
@@ -393,15 +397,31 @@ impl GitTier {
         if keep == 0 {
             return Ok(0);
         }
-        let (mut rows, _violations) = self.scan_all(kind)?;
+        let (rows, _violations) = self.scan_all(kind)?;
         if rows.len() <= keep {
             return Ok(0);
         }
-        rows.sort_by_key(|(_, a)| std::cmp::Reverse(latest_rank(a)));
+        let mut buckets: Vec<Vec<(PathBuf, RawRecord)>> = if kind == RecordKind::CiRun {
+            let (default_runs, other_runs): (Vec<_>, Vec<_>) =
+                rows.into_iter().partition(|(_, r)| {
+                    r.0.get("default_branch")
+                        .and_then(serde_json::Value::as_bool)
+                        != Some(false)
+                });
+            vec![default_runs, other_runs]
+        } else {
+            vec![rows]
+        };
         let mut moved = 0usize;
-        for (relative, _) in rows.into_iter().skip(keep) {
-            if move_between(self.root(), &archive, &relative)? {
-                moved += 1;
+        for bucket in &mut buckets {
+            if bucket.len() <= keep {
+                continue;
+            }
+            bucket.sort_by_key(|(_, a)| std::cmp::Reverse(latest_rank(a)));
+            for (relative, _) in bucket.drain(keep..) {
+                if move_between(self.root(), &archive, &relative)? {
+                    moved += 1;
+                }
             }
         }
         Ok(moved)

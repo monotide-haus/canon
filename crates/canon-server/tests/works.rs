@@ -124,6 +124,7 @@ fn agent() -> Caller {
         repositories: Repositories::All,
         may_approve: false,
         may_write: true,
+        ci: None,
     }
 }
 

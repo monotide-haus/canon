@@ -72,7 +72,17 @@ impl GateCheck for RiskApprovalCheck {
         let stale_subjects: BTreeSet<String> = ctx
             .commit_staleness()
             .iter()
-            .filter(|violation| violation.class == FailureClass::StaleEvidence)
+            .filter(|violation| {
+                violation.class == FailureClass::StaleEvidence
+                    && !matches!(
+                        violation.reason.as_deref(),
+                        Some(
+                            crate::ci_run_staleness::TEST_CHANGED
+                                | crate::ci_run_staleness::NO_TEST_CASE
+                                | crate::ci_run_staleness::CI_RUN_MISSING
+                        )
+                    )
+            })
             .map(|violation| violation.subject.clone())
             .collect();
         let mut groups: BTreeMap<(CellSubject, Option<String>), Vec<&EvidenceRecord>> =

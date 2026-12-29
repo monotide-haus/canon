@@ -217,6 +217,7 @@ impl Operations {
             repositories: Repositories::All,
             may_approve: false,
             may_write: false,
+            ci: None,
         };
         self.call(Invocation {
             repository,
@@ -344,7 +345,11 @@ impl Operations {
 
     /// The commit the call is judged at, with every commit it names in the clone.
     fn commit(&self, call: &Invocation<'_>, facts: &Operation) -> Result<String, atip::Error> {
-        let rev = text(&call.input, "rev");
+        let from_ci = call.input.get("fromCi") == Some(&Value::Bool(true));
+        let ci_sha = from_ci
+            .then(|| call.caller.ci.as_ref().map(|ci| ci.sha.as_str()))
+            .flatten();
+        let rev = text(&call.input, "rev").or(ci_sha);
         let resolution = text(&call.input, "resolutionRev");
         let collection = call.operation.split_once('.').map(|(name, _)| name);
         if facts.writes {
@@ -746,6 +751,21 @@ impl Operations {
             .env("CANON_RECORDS_REF", folder.history)
             .env("CANON_SERVED", "1")
             .stdin(Stdio::piped());
+        if let Some(ci) = &call.caller.ci {
+            command
+                .env("GITHUB_ACTIONS", "true")
+                .env("GITHUB_RUN_ID", &ci.run_id)
+                .env("GITHUB_RUN_ATTEMPT", &ci.run_attempt)
+                .env("GITHUB_SERVER_URL", &ci.server_url)
+                .env("GITHUB_REPOSITORY", &ci.repository)
+                .env("GITHUB_SHA", &ci.sha);
+            if let Some(workflow) = &ci.workflow {
+                command.env("GITHUB_WORKFLOW", workflow);
+            }
+            if let Some(event_name) = &ci.event_name {
+                command.env("GITHUB_EVENT_NAME", event_name);
+            }
+        }
         if let Some(originals) = originals {
             command.env("CANON_MOVED_EVIDENCE", originals.path());
         }

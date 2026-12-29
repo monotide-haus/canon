@@ -11075,6 +11075,19 @@
           "repo",
           "as"
         ],
+        "constraints": [
+          {
+            "code": "EVIDENCE_ARGUMENT_CONFLICT",
+            "forbid": [
+              "rev"
+            ],
+            "help": "--from-ci records the CI commit (GITHUB_SHA) and forbids --rev.",
+            "if": {
+              "name": "fromCi"
+            },
+            "rule": "forbids"
+          }
+        ],
         "effect": "write",
         "effectNote": "writes one `ci_run` record and moves older active `ci_run` records beyond `--keep` to `.canon/archive/kind=ci_run/`; a refused call writes nothing",
         "errors": [
@@ -11089,6 +11102,7 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "EVIDENCE_ARGUMENT_CONFLICT",
           "EVIDENCE_BINDING_DENIED",
           "EVIDENCE_BINDING_INVALID",
           "EVIDENCE_BINDING_NOT_FOUND",
@@ -28755,6 +28769,11 @@
               {
                 "const": "commits_behind",
                 "description": "More commits since the evidence than `max_commits_behind`.",
+                "type": "string"
+              },
+              {
+                "const": "ci_run",
+                "description": "Latest default-branch `ci_run` failed, skipped, or omitted the bound test.",
                 "type": "string"
               },
               {
@@ -51700,6 +51719,11 @@
               {
                 "const": "commits_behind",
                 "description": "More commits since the evidence than `max_commits_behind`.",
+                "type": "string"
+              },
+              {
+                "const": "ci_run",
+                "description": "Latest default-branch `ci_run` failed, skipped, or omitted the bound test.",
                 "type": "string"
               },
               {

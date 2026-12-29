@@ -367,6 +367,7 @@ fn queried(operations: &Operations, input: &Value) -> Result<Value, Value> {
         repositories: Repositories::All,
         may_approve: false,
         may_write: true,
+        ci: None,
     };
     let answer = operations
         .call(Invocation {

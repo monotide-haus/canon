@@ -565,6 +565,8 @@ pub struct StaleCell {
     pub surface: Vec<String>,
     /// Set when the commits since are more than the ceiling.
     pub behind: Option<Behind>,
+    /// Set when a bound test failed, was skipped, or was missing in the latest default-branch `ci_run`.
+    pub ci_run: Option<String>,
     /// The level the cell is told at.
     pub level: Level,
 }
@@ -1106,11 +1108,10 @@ pub fn looked(
 impl GateContext {
     /// Whether CI-run-based staleness (`ci-run-stale`) governs this repository instead of
     /// `max_commits_behind`: active when the rule is not `off` and either at least one
-    /// default-branch `ci_run` exists or the policy explicitly configures `ci-run-stale`.
+    /// Whether `ci-run-stale` is explicitly configured and active (level != `off`) in policy.
     pub fn ci_run_staleness_active(&self) -> bool {
         self.policy.lint.now(RuleId::CI_RUN_STALE).level != Level::Off
-            && (self.ci_runs.iter().any(|run| run.default_branch)
-                || self.policy.lint.is_written(RuleId::CI_RUN_STALE))
+            && self.policy.lint.is_written(RuleId::CI_RUN_STALE)
     }
 
     /// Whether `evidence-stale` or `ci-run-stale` is on. At `off` git is asked nothing.
@@ -1332,6 +1333,7 @@ fn evaluate(
                     commit: sha.clone(),
                     surface,
                     behind,
+                    ci_run: None,
                     level,
                 });
             }

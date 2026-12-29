@@ -70,6 +70,20 @@ pub fn run_add(args: &CiRunsAddArgs) -> u8 {
             ))
             .emit(operation, args.json);
         }
+        if commit.sha.as_str() != env.sha() {
+            return crate::cli_error::refused(
+                "CI_WORKTREE_CONFLICT",
+                format!(
+                    "--from-ci saw GITHUB_SHA `{}` while the checkout commit is `{}`; no record is written",
+                    env.sha(),
+                    commit.sha.as_str()
+                ),
+            )
+            .hint(atip::Hint::text(
+                "check out the commit named by GITHUB_SHA before running `canon ci-runs add --from-ci`",
+            ))
+            .emit(operation, args.json);
+        }
         if commit.worktree_dirty {
             return crate::cli_error::refused(
                 "CI_WORKTREE_CONFLICT",

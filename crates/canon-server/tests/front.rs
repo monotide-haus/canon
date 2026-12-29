@@ -22,7 +22,7 @@ use canon_server::http::Front;
 use canon_server::import::{export, import, Request};
 use canon_server::line::Line;
 use canon_server::run::{
-    Caller, Identify, Kind, Operations, Repositories, Repository, RECORDS_REF,
+    Caller, CiContext, Identify, Kind, Operations, Repositories, Repository, RECORDS_REF,
 };
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
@@ -96,6 +96,30 @@ impl Identify for Tokens {
             .iter()
             .find(|(name, _)| name.eq_ignore_ascii_case("Authorization"))
             .and_then(|(_, value)| value.strip_prefix("Bearer "));
+        if let Some(rest) = token.and_then(|t| t.strip_prefix("ci-oidc:")) {
+            let Some((sha, event)) = rest.split_once(':') else {
+                return Err(atip::Error::core(
+                    "AUTHENTICATION_REQUIRED",
+                    "malformed test ci-oidc token",
+                ));
+            };
+            return Ok(Caller {
+                kind: Kind::Ci,
+                name: REPOSITORY.to_string(),
+                repositories: Repositories::Named(vec![REPOSITORY.to_string()]),
+                may_approve: false,
+                may_write: true,
+                ci: Some(CiContext {
+                    run_id: "7701".to_string(),
+                    run_attempt: "2".to_string(),
+                    server_url: "https://github.com".to_string(),
+                    repository: REPOSITORY.to_string(),
+                    sha: sha.to_string(),
+                    workflow: Some("Test".to_string()),
+                    event_name: Some(event.to_string()),
+                }),
+            });
+        }
         let (kind, name, repositories, may_write) = match token {
             Some("agent-secret") => (Kind::Agent, "agent", Repositories::All, true),
             Some("reader-secret") => (Kind::Agent, "reader", Repositories::All, false),
@@ -126,6 +150,7 @@ impl Identify for Tokens {
             repositories,
             may_approve: kind == Kind::Person,
             may_write,
+            ci: None,
         })
     }
 }
@@ -4090,4 +4115,68 @@ fn remote_any_worktree_30_a_write_killed_before_it_is_kept_leaves_nothing_and_ru
     assert_eq!(replayed.status, 200, "{}", replayed.json());
     assert_eq!(said(&replayed.json()), said(&again.json()));
     assert_eq!(moved.state(), kept, "a repeat recorded something");
+}
+
+#[test]
+fn ci_runs_from_ci_uses_verified_oidc_context_and_refuses_pr_events() {
+    let moved = moved();
+    let server = serving(&moved);
+    let xml = b"<testsuite><testcase classname=\"pkg::m\" name=\"t_ok\"/></testsuite>";
+    let (sha256, uploaded) = server.upload(xml);
+    assert_eq!(uploaded.status, 201, "upload failed: {}", uploaded.status);
+
+    let file_header = format!("{sha256} junit.xml");
+    let body = serde_json::to_vec(&json!({
+        "fromCi": true,
+        "report": ["junit:junit.xml"],
+    }))
+    .expect("serialize");
+    let path = format!("/repos/{REPOSITORY}/v2/ci-runs/add");
+
+    // 1. Push event with verified CI OIDC claims succeeds without passing `rev`.
+    let push_bearer = format!("Bearer ci-oidc:{}:push", moved.main);
+    let push_headers = [
+        ("Authorization", push_bearer.as_str()),
+        ("Canon-Role", "implementer"),
+        ("Canon-File", file_header.as_str()),
+        ("Idempotency-Key", "\"ci-run-push-1\""),
+        ("Content-Type", "application/json"),
+    ];
+    let ok_ans = send(server.address, "POST", &path, &push_headers, &body, None);
+    assert_eq!(ok_ans.status, 200, "{}", ok_ans.json());
+    let answer = ok_ans.json();
+    assert_eq!(answer["data"]["provider"], "github-actions");
+    assert_eq!(answer["data"]["run"], "7701");
+    assert_eq!(answer["data"]["attempt"], 2);
+    assert_eq!(answer["data"]["commit"], moved.main);
+    assert_eq!(answer["data"]["cases"], 1);
+    assert_eq!(answer["data"]["passed"], 1);
+    let ci_run_files = || {
+        moved
+            .state()
+            .0
+            .keys()
+            .filter(|name| name.contains("kind=ci_run/"))
+            .count()
+    };
+    assert_eq!(ci_run_files(), 1);
+
+    // 2. Pull-request event from OIDC claims is refused with CI_RUN_PR_CONFLICT.
+    let pr_bearer = format!("Bearer ci-oidc:{}:pull_request", moved.main);
+    let pr_headers = [
+        ("Authorization", pr_bearer.as_str()),
+        ("Canon-Role", "implementer"),
+        ("Canon-File", file_header.as_str()),
+        ("Idempotency-Key", "\"ci-run-pr-1\""),
+        ("Content-Type", "application/json"),
+    ];
+    let pr_ans = send(server.address, "POST", &path, &pr_headers, &body, None);
+    assert_ne!(
+        pr_ans.status,
+        200,
+        "PR event must be refused: {}",
+        pr_ans.json()
+    );
+    assert_eq!(pr_ans.json()["error"]["code"], "CI_RUN_PR_CONFLICT");
+    assert_eq!(ci_run_files(), 1);
 }

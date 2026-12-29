@@ -600,6 +600,32 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         );
         advisories.push(advisory("stale_evidence", message, items));
     }
+    let ci_run_warned: Vec<&canon_gate::Violation> = warned_of(RuleId::CI_RUN_STALE).collect();
+    if !ci_run_warned.is_empty() {
+        const LISTED: usize = 20;
+        let total = ci_run_warned.len();
+        let items: Vec<String> = ci_run_warned
+            .iter()
+            .take(LISTED)
+            .map(|v| format!("{} — {}", v.subject, v.detail))
+            .collect();
+        let by = format!("{}: warn", RuleId::CI_RUN_STALE);
+        let message = if total > LISTED {
+            format!("{total} ci-run staleness finding(s) ({by}), the first {LISTED} are listed — not failing the gate")
+        } else {
+            format!("{total} ci-run staleness finding(s) ({by}) — not failing the gate")
+        };
+        crate::say_raw!(
+            json,
+            "\nadvisory: {message}:\n{}\n",
+            items
+                .iter()
+                .map(|l| format!("  {l}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        advisories.push(advisory("ci_run_stale", message, items));
+    }
     advisories.extend(test_target_advisories(&gate_context, json, &ours));
     // `proof-level` at `warn`: one advisory per scenario whose newest evidence proves less than its `@proof` tag, never failing the gate.
     for cell in warned_of(RuleId::PROOF_LEVEL) {

@@ -61,6 +61,7 @@ enum CaseVerdict {
 /// Pre-indexed lookup over one [`CiRunRecord`]'s cases.
 struct CiRunIndex<'a> {
     cases: &'a [CiRunCase],
+    has_packages: bool,
     by_pkg_name: HashMap<(&'a str, &'a str), Vec<&'a CiRunCase>>,
     by_pkg_last: HashMap<(&'a str, &'a str), Vec<&'a CiRunCase>>,
     by_name: HashMap<&'a str, Vec<&'a CiRunCase>>,
@@ -71,9 +72,11 @@ impl<'a> CiRunIndex<'a> {
         let mut by_pkg_name: HashMap<(&'a str, &'a str), Vec<&'a CiRunCase>> = HashMap::new();
         let mut by_pkg_last: HashMap<(&'a str, &'a str), Vec<&'a CiRunCase>> = HashMap::new();
         let mut by_name: HashMap<&'a str, Vec<&'a CiRunCase>> = HashMap::new();
+        let mut has_packages = false;
         for case in cases {
             by_name.entry(case.name.as_str()).or_default().push(case);
             if let Some(pkg) = case.package.as_deref() {
+                has_packages = true;
                 by_pkg_name
                     .entry((pkg, case.name.as_str()))
                     .or_default()
@@ -86,6 +89,7 @@ impl<'a> CiRunIndex<'a> {
         }
         Self {
             cases,
+            has_packages,
             by_pkg_name,
             by_pkg_last,
             by_name,
@@ -99,7 +103,8 @@ impl<'a> CiRunIndex<'a> {
         scenario_id: Option<&str>,
     ) -> CaseVerdict {
         let mut matched: Vec<&CiRunCase> = Vec::new();
-        if let Some(pkgs) = packages.filter(|p| !p.is_empty()) {
+        let scoped_pkgs = packages.filter(|p| !p.is_empty());
+        if let Some(pkgs) = scoped_pkgs {
             for pkg in pkgs {
                 if let Some(exact) = self.by_pkg_name.get(&(pkg.as_str(), case_name)) {
                     matched.extend(exact.iter().copied());
@@ -111,26 +116,35 @@ impl<'a> CiRunIndex<'a> {
                 }
             }
         }
-        if matched.is_empty() {
+        // Only fall back to package-agnostic matching when either the evidence or the CI run
+        // lacks package metadata; otherwise a deleted test in one package must never match an
+        // unrelated test with the same name in another package.
+        if matched.is_empty() && (scoped_pkgs.is_none() || !self.has_packages) {
             if let Some(exact) = self.by_name.get(case_name) {
                 matched.extend(exact.iter().copied());
             } else {
                 let suffix = format!("::{case_name}");
-                let last = last_segment(case_name);
                 for case in self.cases {
-                    if case.name.ends_with(&suffix)
-                        || case_name.ends_with(&format!("::{}", case.name))
-                        || (case.package.is_some()
-                            && case_name.contains("::")
-                            && last_segment(&case.name) == last)
-                    {
+                    let case_has_suffix = case.name.ends_with(&suffix);
+                    let qualified_match = case_name
+                        .strip_suffix(&format!("::{}", case.name))
+                        .is_some_and(|prefix| {
+                            case.package.is_none() && case.classname.is_none()
+                                || case.package.as_deref() == Some(prefix)
+                                || case.classname.as_deref().is_some_and(|c| {
+                                    c == prefix
+                                        || c.starts_with(&format!("{prefix}::"))
+                                        || c.ends_with(&format!("::{prefix}"))
+                                })
+                        });
+                    if case_has_suffix || qualified_match {
                         matched.push(case);
                     }
                 }
             }
         }
-        // Renamed-test fallback: if the original case name is gone, accept a passing case in the
-        // run that carries the scenario id token (dotted or underscored).
+        // Renamed-test fallback: if the original case name is gone, accept a case in the run that
+        // carries the scenario id token (dotted or underscored).
         if matched.is_empty() {
             if let Some(sid) = scenario_id {
                 for case in self.cases {
@@ -197,6 +211,13 @@ fn max_run_age_days(ctx: &GateContext) -> u32 {
     }
 }
 
+fn advisory_level(ctx: &GateContext) -> Level {
+    match ctx.policy.lint.now(RuleId::CI_RUN_STALE).level {
+        Level::Error | Level::Warn => Level::Warn,
+        other => other,
+    }
+}
+
 /// Evaluate `cells` using the latest default-branch [`CiRunRecord`] instead of
 /// `max_commits_behind`.
 pub(crate) fn evaluate_ci_run_staleness(
@@ -208,6 +229,7 @@ pub(crate) fn evaluate_ci_run_staleness(
     let repo = &ctx.ctx.repo;
     let mut violations = Vec::new();
     let mut stale = Vec::new();
+    let warn_level = advisory_level(ctx);
 
     let Some(run) = latest_default_branch_run(&ctx.ci_runs) else {
         violations.push(
@@ -217,7 +239,7 @@ pub(crate) fn evaluate_ci_run_staleness(
                 "no default-branch ci_run recorded yet; record one with `canon ci-runs add --from-ci --report junit:<path>`",
             )
             .with_reason(CI_RUN_MISSING)
-            .lint(RuleId::CI_RUN_STALE, Level::Warn),
+            .lint(RuleId::CI_RUN_STALE, warn_level),
         );
         return finalize(violations, stale);
     };
@@ -234,7 +256,11 @@ pub(crate) fn evaluate_ci_run_staleness(
         (Some(run_tree), Some(cur_tree)) => run_tree != cur_tree,
         _ => memo
             .changed_files_since(repo, run.commit.as_str())
-            .is_some_and(|files| !files.is_empty()),
+            .is_some_and(|files| {
+                files
+                    .iter()
+                    .any(|path| !path.starts_with(".canon/") && path != ".canon")
+            }),
     };
     if code_changed && age_days > i64::from(limit_days) {
         let level = ctx.lint(
@@ -323,6 +349,7 @@ pub(crate) fn evaluate_ci_run_staleness(
         }
 
         if !reasons.is_empty() {
+            let detail = reasons.join("; ");
             let level = ctx.lint(
                 RuleId::CI_RUN_STALE,
                 || At::Record(run.envelope.at),
@@ -337,14 +364,12 @@ pub(crate) fn evaluate_ci_run_staleness(
                     commit: sha.clone(),
                     surface: Vec::new(),
                     behind: None,
+                    ci_run: Some(detail.clone()),
                     level,
                 });
             }
-            let violation = Violation::new(
-                FailureClass::StaleEvidence,
-                cell.subject.clone(),
-                reasons.join("; "),
-            );
+            let violation =
+                Violation::new(FailureClass::StaleEvidence, cell.subject.clone(), detail);
             violations.push(match level {
                 Some(level) => violation.lint(RuleId::CI_RUN_STALE, level),
                 None => violation,
@@ -379,7 +404,7 @@ pub(crate) fn evaluate_ci_run_staleness(
                                     ),
                                 )
                                 .with_reason(TEST_CHANGED)
-                                .lint(RuleId::CI_RUN_STALE, Level::Warn),
+                                .lint(RuleId::CI_RUN_STALE, warn_level),
                             );
                         }
                     }
@@ -408,7 +433,7 @@ fn judge_non_test_cell(
                 "passing evidence has no bound test case and no surface_ref; declare --surface-ref or bind a test report",
             )
             .with_reason(NO_TEST_CASE)
-            .lint(RuleId::CI_RUN_STALE, Level::Warn),
+            .lint(RuleId::CI_RUN_STALE, advisory_level(ctx)),
         );
         return;
     }
@@ -436,6 +461,7 @@ fn judge_non_test_cell(
             commit: sha.clone(),
             surface,
             behind: None,
+            ci_run: None,
             level,
         });
     }
@@ -922,5 +948,163 @@ mod tests {
         assert!(res_err.violations[res_err.blocking..]
             .iter()
             .any(|v| v.reason.as_deref() == Some(NO_TEST_CASE)));
+    }
+
+    #[test]
+    fn cross_package_name_collision_does_not_mask_missing_test_and_populates_stale_cell() {
+        let dir = init_repo();
+        let now = Utc::now();
+        let base = commit_file(dir.path(), "src/a.rs", "fn a() {}\n", "c0");
+        let head = commit_file(dir.path(), "src/a.rs", "fn a() { 1 }\n", "c1");
+        write_policy(dir.path(), "lint:\n  rules:\n    ci-run-stale: error\n");
+
+        // Evidence bound to crate-a::works.
+        write_evidence(
+            dir.path(),
+            "gate.stale.20",
+            &base,
+            now - Duration::hours(2),
+            vec![bound_case("crate-a::works", None)],
+            Vec::new(),
+        );
+        // CI run has ONLY crate-b::works passing; crate-a::works was deleted.
+        write_ci_run(
+            dir.path(),
+            "400",
+            &head,
+            now - Duration::hours(1),
+            true,
+            Some("tree-now"),
+            vec![CiRunCase {
+                package: Some("crate-b".to_string()),
+                name: "works".to_string(),
+                classname: Some("crate-b::tests".to_string()),
+                outcome: ReportOutcome::Passed,
+            }],
+        );
+
+        let ctx = load_ctx(dir.path(), now, Some("tree-now"));
+        let res = compute(&ctx);
+        let (_, cells) = looked(&ctx, || Some("tree-now".to_string()), true);
+        assert_eq!(
+            res.blocking, 1,
+            "cross-package collision must not pass: {:?}",
+            res.violations
+        );
+        assert_eq!(res.violations[0].subject, "gate.stale.20");
+        assert!(
+            res.violations[0].detail.contains("was not found"),
+            "unexpected detail: {}",
+            res.violations[0].detail
+        );
+        assert_eq!(cells.len(), 1);
+        assert_eq!(cells[0].scenario, "gate.stale.20");
+        assert!(
+            cells[0]
+                .ci_run
+                .as_deref()
+                .is_some_and(|d| d.contains("was not found")),
+            "expected ci_run detail on StaleCell: {:?}",
+            cells[0]
+        );
+    }
+
+    #[test]
+    fn unwritten_ci_run_stale_keeps_legacy_evidence_stale_error_active() {
+        let dir = init_repo();
+        let now = Utc::now();
+        let base = commit_file(dir.path(), "src/a.rs", "fn a() {}\n", "c0");
+        let mut head = base.clone();
+        for i in 1..=4 {
+            head = commit_file(
+                dir.path(),
+                "src/a.rs",
+                &format!("fn a() {{ /* {i} */ }}\n"),
+                &format!("c{i}"),
+            );
+        }
+        // Policy writes ONLY evidence-stale: error (does NOT opt into ci-run-stale).
+        write_policy(
+            dir.path(),
+            "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 2 } }\n",
+        );
+        write_evidence(
+            dir.path(),
+            "gate.stale.21",
+            &base,
+            now - Duration::hours(2),
+            vec![bound_case("gate_stale_21", None)],
+            Vec::new(),
+        );
+        write_ci_run(
+            dir.path(),
+            "401",
+            &head,
+            now - Duration::hours(1),
+            true,
+            Some("tree-now"),
+            vec![CiRunCase {
+                package: Some("pkg".to_string()),
+                name: "gate_stale_21".to_string(),
+                classname: None,
+                outcome: ReportOutcome::Passed,
+            }],
+        );
+
+        let ctx = load_ctx(dir.path(), now, Some("tree-now"));
+        let res = compute(&ctx);
+        assert_eq!(
+            res.blocking, 1,
+            "legacy evidence-stale: error must still block when ci-run-stale is unwritten: {:?}",
+            res.violations
+        );
+    }
+
+    #[test]
+    fn risk_approval_check_accepts_passing_evidence_with_non_blocking_ci_advisory() {
+        let dir = init_repo();
+        let now = Utc::now();
+        let base = commit_file(dir.path(), "tests/t.rs", "fn t() {}\n", "c0");
+        let head = commit_file(dir.path(), "tests/t.rs", "fn t() { 1 }\n", "c1");
+        write_policy(dir.path(), "lint:\n  rules:\n    ci-run-stale: error\n");
+        write_evidence(
+            dir.path(),
+            "gate.stale.22",
+            &base,
+            now - Duration::hours(2),
+            vec![bound_case("t", Some("tests/t.rs"))],
+            Vec::new(),
+        );
+        write_ci_run(
+            dir.path(),
+            "402",
+            &head,
+            now - Duration::hours(1),
+            true,
+            Some("tree-now"),
+            vec![CiRunCase {
+                package: None,
+                name: "t".to_string(),
+                classname: None,
+                outcome: ReportOutcome::Passed,
+            }],
+        );
+
+        let ctx = load_ctx(dir.path(), now, Some("tree-now"));
+        let res = compute(&ctx);
+        let (_, cells) = looked(&ctx, || Some("tree-now".to_string()), true);
+        assert_eq!(
+            res.blocking, 0,
+            "test_changed must be non-blocking: {:?}",
+            res.violations
+        );
+        assert!(res
+            .violations
+            .iter()
+            .any(|v| v.reason.as_deref() == Some(TEST_CHANGED)));
+        assert!(
+            cells.is_empty(),
+            "non-blocking test_changed must not mark StaleCell: {cells:?}"
+        );
     }
 }

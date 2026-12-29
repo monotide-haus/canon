@@ -118,6 +118,7 @@ fn still_open(
         repositories: Repositories::All,
         may_approve: false,
         may_write: false,
+        ci: None,
     };
     let unsaid = |why: &dyn std::fmt::Display| {
         unavailable(format!(

@@ -912,6 +912,7 @@ pub(crate) fn index_scenarios(
         repositories: Repositories::All,
         may_approve: false,
         may_write: true,
+        ci: None,
     };
     let answer = operations
         .call(Invocation {

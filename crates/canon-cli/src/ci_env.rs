@@ -36,7 +36,6 @@ pub struct CiEnv {
     workflow: Option<String>,
     job: Option<String>,
     event_name: Option<String>,
-    ref_name: Option<String>,
 }
 
 /// Read the CI environment through `get` (the process environment, or a table in a test). Refuses with
@@ -85,7 +84,6 @@ pub fn read(get: impl Fn(&str) -> Option<String>) -> Result<CiEnv, CliError> {
         workflow: value("GITHUB_WORKFLOW"),
         job: value("GITHUB_JOB"),
         event_name: value("GITHUB_EVENT_NAME"),
-        ref_name: value("GITHUB_REF_NAME"),
     })
 }
 

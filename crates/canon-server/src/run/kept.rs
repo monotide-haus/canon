@@ -618,6 +618,7 @@ mod tests {
             repositories: Repositories::All,
             may_approve: false,
             may_write: false,
+            ci: None,
         };
         ask(&Invocation {
             repository: &here(),
@@ -723,6 +724,7 @@ mod tests {
             repositories: Repositories::All,
             may_approve: false,
             may_write: false,
+            ci: None,
         };
         ask(&Invocation {
             repository: &here(),
