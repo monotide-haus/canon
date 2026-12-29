@@ -104,7 +104,8 @@ fn of(kind: RecordKind, whose: Whose) -> Value {
         | RecordKind::PreservationEvent
         | RecordKind::ItemEvent
         | RecordKind::DirectiveEvent
-        | RecordKind::CiRun => Vec::new(),
+        | RecordKind::CiRun
+        | RecordKind::MilestoneEvent => Vec::new(),
     };
     for (field, value) in edits {
         body[field] = value;

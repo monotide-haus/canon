@@ -32,7 +32,7 @@ const OTHER_PROGRAMS: &[(&str, &str)] = &[(
 const OPAQUE: &[(&str, &str)] = &[
     ("LedgerRecord", "a ledger record embedded verbatim keeps its own snake_case schema (crates/canon-model/schemas)"),
     ("QueryRecord", "a ledger record of any kind: each kind keeps its own snake_case schema (crates/canon-model/schemas), and `--fields` selects the members they declare"),
-    ("BoardPassthrough", "verbatim roadmap or status sections (`stages`, `layers`, `rows`, `questionsWaiting`) passed through by `canon board` keep their source document's own schema"),
+    ("BoardPassthrough", "verbatim passthrough sections from roadmap/status JSON (`stages`, `layers`, `rows`, `questionsWaiting`) whose shape is defined by the repository's document"),
 ];
 
 fn sources(dir: &Path, out: &mut Vec<(String, String)>) {

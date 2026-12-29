@@ -45,6 +45,11 @@ pub const SITES: &[Site] = &[
     site("works/list.rs:listed:INPUT_INVALID#1", Kind::Precondition("--mine asks who calls: the environment says it, which no catalog example carries")),
     site("works/target.rs:whose:INPUT_INVALID#1", Kind::Precondition("whether --for-repository is taken depends on the repository: only one without code records works for others, and the server says which that is")),
     site("works/target.rs:malformed:INPUT_INVALID#1", Kind::Precondition("what an item may be depends on whose work it is: the repositories come from --for-repository, from the work that was brought in, or are the one it is recorded in")),
+    site("works/close.rs:close:INPUT_INVALID#1", Kind::Precondition("reads the work's opening record to refuse closing a work whose `for_repositories` holds literal `none`")),
+    // canon milestones reschedule / health
+    site("roadmap/events.rs:parse_target_date:INPUT_INVALID#1", Kind::Domain { command: "milestones reschedule", argument: "target" }),
+    site("roadmap/events.rs:reschedule:INPUT_INVALID#1", Kind::Domain { command: "milestones reschedule", argument: "reason" }),
+    site("roadmap/events.rs:health:INPUT_INVALID#1", Kind::Domain { command: "milestones health", argument: "note" }),
     // canon items: neither a count of values nor a word that is no decision is a rule or a domain of the contract
     site("items/replace.rs:check_split:INPUT_INVALID#1", Kind::Validator { command: "items replace", arguments: &["split"] }),
     site("items/say.rs:check_decision:INPUT_INVALID#1", Kind::Validator { command: "items replace", arguments: &["decision"] }),

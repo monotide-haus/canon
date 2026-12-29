@@ -176,6 +176,8 @@ const CALL_SITES: &[(&str, &[&str], &[&str])] = &[
     // `dispatch::validate_task_binding` admits a `--task` against the plan corpus; `DispatchError::to_cli_error` gives its codes.
     // `check_replacing`: the refusal of a replacement, which `changes link` alone records.
     ("refused(\"CHANGE_CONFLICT\", why)", &["CHANGE_CONFLICT"], &["changes link"]),
+    // `works/stops.rs`: `works block` and `works wait` check dependency cycles; `works ask` does not.
+    ("refused(\"DEPENDENCY_CYCLE_CONFLICT\",", &["DEPENDENCY_CYCLE_CONFLICT"], &["works wait", "works block"]),
     ("dispatch::validate_task_binding(", &["TASK_NOT_FOUND", "PLAN_SOURCES_REQUIRED", "PLAN_CORPUS_DENIED", "PLAN_CORPUS_INVALID", "PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"], &["evidence add", "evidence approval-payload"]),
     // `PlansError::cli_error`: the refusal for a canon.yaml the plan corpus could not read, for the commands that read the corpus and do not go
     // through `validate_task_binding`.
@@ -1030,9 +1032,21 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("roadmap/status_check.rs", &["roadmap check"]),
     (
         "roadmap/milestones.rs",
-        &["milestones list", "milestones get"],
+        &["milestones list", "milestones get", "milestones health"],
     ),
-    ("roadmap/membership.rs", &["works list"]),
+    (
+        "roadmap/membership.rs",
+        &["works list", "works open", "works describe"],
+    ),
+    (
+        "roadmap/events.rs",
+        &["milestones reschedule", "milestones health"],
+    ),
+    ("roadmap/calibration.rs", &["works calibrate"]),
+    ("board/delta.rs", &["board"]),
+    ("board/helpers.rs", &["board"]),
+    ("board/mod.rs", &["board"]),
+    ("graph_audit.rs", &["graph audit"]),
 ];
 
 /// An `emit(&format!("canon <prefix> {verb}"), …)` shared by several commands:
@@ -1052,6 +1066,8 @@ const SPLICED: &[(&str, &str)] = &[
     ("WORK_REPOSITORY_REQUIRED", "works open"),
     ("WORK_SEARCH_REQUIRED", "works open"),
     ("WORK_TRIAL_REQUIRED", "works open"),
+    // `works/stops.rs`: `works block` alone validates `--on` against known works.
+    ("BLOCK_TARGET_NOT_FOUND", "works block"),
     ("INGEST_SOURCE_INVALID", "ingest-plans"),
     ("SCENARIO_NOT_FOUND", "findings create"),
     ("SCENARIO_INDEX_REQUIRED", "evidence approval-payload"),

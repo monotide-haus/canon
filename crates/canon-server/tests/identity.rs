@@ -333,6 +333,46 @@ impl Setup {
         self.import_with(&[signing_out(BRIEF)])
     }
 
+    /// Import a fresh fixture repository under `repo_name` (`owner/name`) into the server's data.
+    fn import_named(&self, repo_name: &str) -> Fixture {
+        let fixture = Fixture::new();
+        let repository = Repository::parse(repo_name).expect("a repository");
+        if repo_name != REPOSITORY {
+            let target_host = fixture.hosts().join(format!("{repo_name}.git"));
+            std::fs::create_dir_all(&target_host).expect("target bare host");
+            git(
+                &target_host,
+                &["init", "-q", "--bare", "--initial-branch=main", "."],
+            );
+            git(
+                &fixture.work(),
+                &[
+                    "push",
+                    "-q",
+                    &target_host.display().to_string(),
+                    "main",
+                    "refs/pull/1/head",
+                ],
+            );
+        }
+        let store = Arc::new(Store::open(&self.data()).expect("the store"));
+        let source = Source {
+            base: format!("file://{}", fixture.hosts().display()),
+            credentials: None,
+            proves_absence: false,
+        };
+        let code = Code::new(
+            Arc::clone(&store),
+            BTreeMap::from([(repository.owner().to_string(), source)]),
+        );
+        let request = Request {
+            canon: &canon_binary(),
+            ..Request::default()
+        };
+        import(&store, &code, &repository, &request).expect("the import");
+        fixture
+    }
+
     /// Move the fixture into the server's data, with one more change for each of `waiting`, whose brief waits.
     fn import_with(&self, waiting: &[Waiting<'_>]) -> Fixture {
         let fixture = Fixture::new();
@@ -2222,4 +2262,128 @@ fn works_board_08_web_board_refuses_non_read_methods_with_405() {
     let missing_url = format!("{}/web/api/repos/acme/other/board", server.base);
     let missing = send("GET", &missing_url, &[("X-Id-Token", ana.as_str())], None);
     assert_eq!(missing.0, 404, "unknown repo web board should be 404");
+}
+
+#[test]
+fn portfolio_board_aggregates_readable_repos_and_filters_without_leaking() {
+    let setup = Setup::new();
+    let _widget = setup.import();
+    let _other = setup.import_named("acme/other");
+    let server = setup.start();
+    let ana = setup.issuer.person("sub-ana");
+
+    // Unfiltered GET /web/api/board aggregates all readable repositories in deterministic order.
+    let url = format!("{}/web/api/board", server.base);
+    let reply = send("GET", &url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(reply.0, 200, "portfolio board: {}", reply.1);
+    assert_eq!(reply.1["ok"], true, "portfolio board: {}", reply.1);
+    let data = &reply.1["data"];
+    assert!(data["asOf"].is_string(), "portfolio asOf: {data}");
+    assert!(data["since"].is_null(), "portfolio since absent: {data}");
+    assert_eq!(data["omittedRepos"], 0, "omittedRepos: {data}");
+    assert_eq!(
+        data["errors"].as_array().map(Vec::len),
+        Some(0),
+        "errors: {data}"
+    );
+    let repos = data["repos"].as_array().expect("repos array");
+    let repo_names: Vec<&str> = repos
+        .iter()
+        .filter_map(|entry| entry["repo"].as_str())
+        .collect();
+    assert_eq!(repo_names, vec!["acme/other", REPOSITORY]);
+    for entry in repos {
+        assert!(entry["health"].is_string(), "repo health: {entry}");
+        assert!(entry["summary"].is_object(), "repo summary: {entry}");
+        assert!(entry["milestones"].is_array(), "repo milestones: {entry}");
+        assert!(entry["blockers"].is_array(), "repo blockers: {entry}");
+    }
+    assert_eq!(data["summary"]["reposTotal"], 2, "reposTotal: {data}");
+    assert!(
+        data["waitingOnOperator"].is_array(),
+        "waitingOnOperator: {data}"
+    );
+    assert!(data["hotSheet"]["completed"].is_array(), "completed: {data}");
+    assert!(
+        data["hotSheet"]["atRiskOrBlocked"].is_array(),
+        "atRiskOrBlocked: {data}"
+    );
+    assert!(
+        data["hotSheet"]["needsDecision"].is_array(),
+        "needsDecision: {data}"
+    );
+
+    // Filtered GET /web/api/board?repos=acme/widget returns only the requested repository.
+    let filtered_url = format!("{}/web/api/board?repos={REPOSITORY}", server.base);
+    let filtered = send("GET", &filtered_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(filtered.0, 200, "filtered portfolio: {}", filtered.1);
+    assert_eq!(filtered.1["data"]["omittedRepos"], 0);
+    assert_eq!(filtered.1["data"]["summary"]["reposTotal"], 1);
+    assert_eq!(filtered.1["data"]["repos"][0]["repo"], REPOSITORY);
+
+    // Requesting unreadable or nonexistent repositories increments omittedRepos and never leaks names.
+    let mixed_url = format!(
+        "{}/web/api/board?repos={REPOSITORY},acme/missing,other/secret",
+        server.base
+    );
+    let mixed = send("GET", &mixed_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(mixed.0, 200, "mixed portfolio: {}", mixed.1);
+    assert_eq!(mixed.1["data"]["omittedRepos"], 2, "omittedRepos: {}", mixed.1);
+    assert_eq!(mixed.1["data"]["summary"]["reposTotal"], 1);
+    assert_eq!(
+        mixed.1["data"]["errors"].as_array().map(Vec::len),
+        Some(0),
+        "no leaked error rows: {}",
+        mixed.1
+    );
+    let serialized = mixed.1.to_string();
+    assert!(
+        !serialized.contains("acme/missing") && !serialized.contains("other/secret"),
+        "portfolio leaked omitted repo name: {serialized}"
+    );
+
+    // Query parameter `since` is preserved on the portfolio snapshot.
+    let since_url = format!("{}/web/api/board?repos={REPOSITORY}&since=7d", server.base);
+    let since_reply = send("GET", &since_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(since_reply.0, 200, "since portfolio: {}", since_reply.1);
+    assert_eq!(since_reply.1["data"]["since"], "7d");
+    assert_eq!(since_reply.1["data"]["summary"]["reposTotal"], 1);
+
+    // Invalid percent-encoding in query parameters is refused with 422.
+    let bad_query_url = format!("{}/web/api/board?repos=%ZZ", server.base);
+    let bad_query = send("GET", &bad_query_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(bad_query.0, 422, "bad query: {}", bad_query.1);
+    assert_eq!(bad_query.1["error"]["code"], "INPUT_INVALID");
+}
+
+#[test]
+fn portfolio_board_refuses_non_read_methods_and_unauthenticated_requests() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let ana = setup.issuer.person("sub-ana");
+    let url = format!("{}/web/api/board", server.base);
+
+    // HEAD is an allowed read method.
+    let head = send("HEAD", &url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(head.0, 200, "HEAD portfolio board should be 200");
+
+    // Non-read methods are refused with 405.
+    for method in ["POST", "PUT", "DELETE", "PATCH"] {
+        let reply = send(
+            method,
+            &url,
+            &[("X-Id-Token", ana.as_str())],
+            Some(&json!({})),
+        );
+        assert_eq!(
+            reply.0, 405,
+            "{method} portfolio board should be 405: {}",
+            reply.1
+        );
+    }
+
+    // Unauthenticated requests are refused with 401.
+    let unauth = send("GET", &url, &[], None);
+    assert_eq!(unauth.0, 401, "unauthenticated portfolio board should be 401");
 }
