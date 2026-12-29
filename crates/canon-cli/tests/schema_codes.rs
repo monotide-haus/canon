@@ -302,8 +302,9 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "scenario_state.rs",
         &["scenarios retire", "scenarios supersede"],
     ),
-    // `missing`: `CI_ENV_REQUIRED`, built here and emitted by `evidence add-all --from-ci`.
-    ("ci_env.rs", &["evidence add-all"]),
+    // `missing`: `CI_ENV_REQUIRED`, built here and emitted by `evidence add-all --from-ci` and `ci-runs add --from-ci`.
+    ("ci_env.rs", &["evidence add-all", "ci-runs add"]),
+    ("ci_runs/mod.rs", &["ci-runs add"]),
     // `unverifiable_error`: the failure of a check that examined nothing, emitted by each check.
     ("coverage.rs", &["gate check", "format", "status"]),
     ("context_pack.rs", &["context-packs", "prompts"]),
@@ -1500,6 +1501,7 @@ fn scan() -> (Table, BTreeSet<&'static str>) {
         "roadmap",
         "directives",
         "evidence",
+        "ci_runs",
         "evidence_attach",
         "artifact_ingest",
         "learn",

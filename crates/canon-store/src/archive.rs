@@ -382,6 +382,31 @@ impl GitTier {
             .collect()
     }
 
+    /// Keep only the newest `keep` records of `kind` in the ledger (ranked by
+    /// `latest_rank`), moving any older files to the archive directory beside
+    /// the ledger. Returns the number of files moved. When the ledger has no
+    /// archive root or `keep == 0`, returns `Ok(0)`.
+    pub fn retain_latest(&self, kind: RecordKind, keep: usize) -> Result<usize, StoreError> {
+        let Some(archive) = self.archive_root() else {
+            return Ok(0);
+        };
+        if keep == 0 {
+            return Ok(0);
+        }
+        let (mut rows, _violations) = self.scan_all(kind)?;
+        if rows.len() <= keep {
+            return Ok(0);
+        }
+        rows.sort_by_key(|(_, a)| std::cmp::Reverse(latest_rank(a)));
+        let mut moved = 0usize;
+        for (relative, _) in rows.into_iter().skip(keep) {
+            if move_between(self.root(), &archive, &relative)? {
+                moved += 1;
+            }
+        }
+        Ok(moved)
+    }
+
     /// After a write of `written` (a record of `kind`): move the versions
     /// it supersedes. Scans only the files that can share a group with it
     /// (the same key's files; the whole kind for evidence, whose groups

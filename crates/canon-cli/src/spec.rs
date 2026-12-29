@@ -225,6 +225,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("artifacts", false, None),
     ("briefs", false, None),
     ("changes", false, None),
+    ("ci-runs", false, None),
     ("tasks", false, Some("changes")),
     ("context-packs", false, None),
     ("divergences", false, None),
@@ -329,6 +330,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         &["scenario", "actor", "reason", "expiry"],
     ),
     ("divergences resolve", &["scenario", "actor"]),
+    ("ci-runs add", &["report"]),
     ("evidence add-all", &["report"]),
     ("evidence approval-payload", &["approver", "approvalAt"]),
     (

@@ -59,6 +59,7 @@ pub fn run(cli: Cli) -> ExitCode {
     let _one_reading = matches!(
         cli.command,
         Command::Brief { .. }
+            | Command::CiRuns { .. }
             | Command::Evidence { .. }
             | Command::Review { .. }
             | Command::Finding { .. }
@@ -115,6 +116,9 @@ pub fn run(cli: Cli) -> ExitCode {
         Command::Inventory { action } => inventory::run(action),
         Command::Gate { action } => gate::run(action),
         Command::Evidence { action } => evidence::run(*action),
+        Command::CiRuns { action } => match action {
+            crate::cli::CiRunsCommand::Add(args) => ExitCode::from(crate::ci_runs::run_add(&args)),
+        },
         Command::Artifacts { action } => artifacts::run(action),
         Command::Finding { action } => finding::run(action),
         Command::Workflow { action } => workflow::run(action),

@@ -23,8 +23,8 @@
         "path": "crates/canon-model/schemas/change.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:87fa791cca71b97ec970348fd23b483e897b30a856d1095b6511f4b2131ff2ca",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:1e1704b730fb32ef149ade9cb3af9da73efdacbe4b98f15c55431257f6d5c800",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "task",
@@ -37,8 +37,8 @@
         "path": "crates/canon-model/schemas/task.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:c6b4b787739b0817a56d1a1c937f667bf386969a5db3aa623afc5bb980d5f2ec",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:45ac7db9cea578aec9c5ce8efaeeec0bef3fede5fa460dbb309109a7522b5ad7",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "scenario",
@@ -51,8 +51,8 @@
         "path": "crates/canon-model/schemas/scenario.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:77c2ed8f009ddbd7744961cedc5041eb0b0935a677934d63ed9c237b593263d3",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:38fe88aa20caf80095d81e00a9cf44a210a1f96d9f565254ea0b0a5151d1718c",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "run",
@@ -65,8 +65,8 @@
         "path": "crates/canon-model/schemas/run.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:8a0e6be53f2d4f3c2c28c496fe566a86b379b59501ec090b584d4f02b37dd9cd",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:61617e9a236edb999a35216752dcc4d7ab55dd5997d06f8587fe9b6ac77f6095",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "work_event",
@@ -79,8 +79,8 @@
         "path": "crates/canon-model/schemas/work_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:a4e1ff48fd97773ec2dbb22689246d3ad04849909568818602d658538eb737f5",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:a6f1c27537dd311966363b84ffb19e7d28b777394b42204e9fed3831336830c3",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "review",
@@ -93,8 +93,8 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:0a3b14cd2246672c3267a8925d83a982fe2daea4b2fdbe5fbf1370727907bbfc",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:07cd331653dbffb4a4cfc1dfc736e654b282cde1baabc6661ca1cac8a0e00819",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "divergence",
@@ -107,8 +107,8 @@
         "path": "crates/canon-model/schemas/divergence.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:19dd18eca97839bd436a0697b03421d1fab5431d5ee948e27f3b48f84e3bae88",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:4b9fd31aac19cbd8e892c061151515950b86a98ca79705d7fb3afadb0ead5d82",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "trajectory",
@@ -121,8 +121,8 @@
         "path": "crates/canon-model/schemas/trajectory.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:9e8a78e805c4817b78f1ba0d5c5c1ff5707c699a5b13d096f61e658befaab74f",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:4b6480ff220aa44e9f58ba327637f01cd7f7172cbda74873a6fa5ce1116ff0e3",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "strategy_item",
@@ -135,8 +135,8 @@
         "path": "crates/canon-model/schemas/strategy_item.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:65b305b1986ff10974af3c42306d406e179240923a4193727c315557d283fc35",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:ed11c036e3062557cc717d0f5cf5e393933d1b80831d9ba0aabe2a0e51d4aacb",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "evidence",
@@ -149,8 +149,8 @@
         "path": "crates/canon-model/schemas/evidence.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:ffe9d56cc63bbbce43baecca7374b717cd00ac81b4fe4730d855e51c264e5b34",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:55de09775fd6c295352ae00071e794902729edd25bf85ce325090706ae8e1f06",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "subject",
@@ -163,8 +163,8 @@
         "path": "crates/canon-model/schemas/subject.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:319409422570e1fa70424733b484eca39cf5a8668994afabaa8e76ded91c4e86",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:f55a95210bdeaf2a86fdcc1819b641e04cf45ea775775f55ca07b3ca45e2efaf",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "finding",
@@ -177,8 +177,8 @@
         "path": "crates/canon-model/schemas/finding.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:c08adf44d37f0e68b3a10ca50b334d000f75de1d163792986863220129bb79a1",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:a5b763c2903d661ee6e6c807a9c0021bd5634f7cbff94b1ddb32652f223dbe3d",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "change_state",
@@ -191,8 +191,8 @@
         "path": "crates/canon-model/schemas/change_state.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:62abd80425e1e605b6ae645b30f84fff11b2b474f0695d3f16ab27e87c9ffb0b",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:fe4af8dcb003473b02acb20d0fb3d8f7158729c21bb21e4ac68f453fcd0f9f1e",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "workflow_event",
@@ -205,8 +205,8 @@
         "path": "crates/canon-model/schemas/workflow_event.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:8f41e2210a02b0fea87e5efbb6166bd11a3eb53de33d9c5ec06dbae3643fa852",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:4cdab42c01fed76fb4019cf0dc53477162b75e8ae6b0fd858643cbdfa083cc3d",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "preservation_event",
@@ -219,8 +219,8 @@
         "path": "crates/canon-model/schemas/preservation_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:97bd10b130f47f467a7f7c1c707708b98f35fa604d05c90a0720e8e1c1c0c86d",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:4edf05b386432cbaed009f1fe33173ee65fba19a178f1bafdbd8d8eb6449a659",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "scenario_state",
@@ -233,8 +233,8 @@
         "path": "crates/canon-model/schemas/scenario_state.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:2a29d16152d3678d875dad81e4bf93500dbaddd6faff83b33b8155795289c8d7",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:c87c000c92f364e3b37dba493e273052f27e61bc84b8504d4e8e3612b2e4456c",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "finding_settlement",
@@ -247,8 +247,8 @@
         "path": "crates/canon-model/schemas/finding_settlement.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:c34ebc8e7d3edb5f9dc3824ddbb4249b72fdc39146d94d2f69f67fb553b6be1b",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:a991bdd59ff9a9f606ec58ff8d523e6b6703fc1b632f0c1669f435711f68e14d",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "item_event",
@@ -261,8 +261,8 @@
         "path": "crates/canon-model/schemas/item_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:e290fca30133e65b12314779f06fa650c25843609253ef43d9f34dbe713238a0",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:0f8b4e1a51aeb2059d19c234fb1df730434b6409a0a23247d6054a1d5cad712c",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "directive_event",
@@ -275,8 +275,22 @@
         "path": "crates/canon-model/schemas/directive_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:31f1ffdc86c79fafd06b33460d43c1bb7c218b957c73f701beb336acf2c058cf",
-      "decision": "change:canon-0-67-directives"
+      "schema_digest": "sha256:dd17b5bc7e58c0b3a9183d85aa7b345487386848efc43ba98ed9f751690725be",
+      "decision": "change:canon-0-74-ci-run-staleness"
+    },
+    {
+      "id": "ci_run",
+      "name": "CiRun",
+      "state": "candidate",
+      "tier": "canonical",
+      "owner": "canon",
+      "schema": {
+        "repo": "monotide-haus/canon",
+        "path": "crates/canon-model/schemas/ci_run.schema.json"
+      },
+      "generation": 1,
+      "schema_digest": "sha256:adce1311402a2d9db83c4df56575c34f8c81d51f8944dae83c93819daaa0ec80",
+      "decision": "change:canon-0-74-ci-run-staleness"
     },
     {
       "id": "session",

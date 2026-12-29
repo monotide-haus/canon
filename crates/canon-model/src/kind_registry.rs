@@ -73,9 +73,9 @@ pub struct KindRegistry {
     pub kinds: Vec<KindRegistryEntry>,
 }
 
-/// Decision reference behind the last incompatible change of every closed kind: 0.68 added the kind `directive_event`, and with it
+/// Decision reference behind the last incompatible change of every closed kind: 0.74 added the kind `ci_run`, and with it
 /// changed the closed `kind` enum in every record schema. The next incompatible change needs a new one.
-pub const LAST_KIND_DECISION: &str = "change:canon-0-67-directives";
+pub const LAST_KIND_DECISION: &str = "change:canon-0-74-ci-run-staleness";
 
 const REPO_NAME: &str = "monotide-haus/canon";
 
@@ -100,6 +100,7 @@ fn display_name(kind: RecordKind) -> &'static str {
         RecordKind::FindingSettlement => "FindingSettlement",
         RecordKind::ItemEvent => "ItemEvent",
         RecordKind::DirectiveEvent => "DirectiveEvent",
+        RecordKind::CiRun => "CiRun",
     }
 }
 
@@ -111,7 +112,8 @@ pub const fn kind_state(kind: RecordKind) -> KindStabilityState {
         | RecordKind::FindingSettlement
         | RecordKind::WorkEvent
         | RecordKind::ItemEvent
-        | RecordKind::DirectiveEvent => KindStabilityState::Candidate,
+        | RecordKind::DirectiveEvent
+        | RecordKind::CiRun => KindStabilityState::Candidate,
         _ => KindStabilityState::Stable,
     }
 }

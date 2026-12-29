@@ -103,7 +103,8 @@ fn of(kind: RecordKind, whose: Whose) -> Value {
         RecordKind::WorkEvent
         | RecordKind::PreservationEvent
         | RecordKind::ItemEvent
-        | RecordKind::DirectiveEvent => Vec::new(),
+        | RecordKind::DirectiveEvent
+        | RecordKind::CiRun => Vec::new(),
     };
     for (field, value) in edits {
         body[field] = value;

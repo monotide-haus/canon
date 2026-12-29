@@ -125,27 +125,29 @@ use crate::spec_coverage::latest_scenario;
 /// constructed for a cell whose LATEST record's verdict is `Faithful`
 /// — [`fold_latest_green_cells`] filters AFTER, never BEFORE, its
 /// last-wins fold.
-struct GreenCell {
-    subject: String,
+pub(crate) struct GreenCell {
+    pub(crate) subject: String,
     /// The cell is a scenario's (not a task's).
-    scenario: bool,
-    project: Option<ProjectId>,
-    evidence_sha: Option<Sha>,
+    pub(crate) scenario: bool,
+    pub(crate) scenario_id: Option<String>,
+    pub(crate) project: Option<ProjectId>,
+    pub(crate) evidence_sha: Option<Sha>,
     /// The code tree the record was written against (0.28 D7b).
-    code_tree: Option<String>,
-    surface_ref: Vec<String>,
-    raw: serde_json::Value,
+    pub(crate) code_tree: Option<String>,
+    pub(crate) surface_ref: Vec<String>,
+    pub(crate) attachments: Vec<canon_model::EvidenceAttachment>,
+    pub(crate) raw: serde_json::Value,
     /// The record's digest, the one its file name ends in.
-    record: String,
+    pub(crate) record: String,
     /// When the record was written: the policy of then judges it too.
-    at: DateTime<Utc>,
+    pub(crate) at: DateTime<Utc>,
 }
 
 impl GreenCell {
     /// The base commit git is asked about: none where the record names none, or where the code is what it was when the
     /// evidence was recorded (D7b): commits since then (docs, specs, briefs) did not move it, so no surface changed and
     /// the ceiling is not about code.
-    fn asks_about(&self, code_tree: Option<&str>) -> Option<&Sha> {
+    pub(crate) fn asks_about(&self, code_tree: Option<&str>) -> Option<&Sha> {
         if self.code_tree.is_some() && self.code_tree.as_deref() == code_tree {
             return None;
         }
@@ -298,10 +300,16 @@ fn green_cells_of<'a>(
     .map(|c| GreenCell {
         subject: c.subject,
         scenario: c.scenario,
+        scenario_id: c
+            .record
+            .scenario_id
+            .as_ref()
+            .map(|id| id.as_str().to_string()),
         project: c.record.project_id.clone(),
         evidence_sha: c.record.evidence_sha.clone(),
         code_tree: c.record.code_tree.clone(),
         surface_ref: c.record.surface_ref.clone(),
+        attachments: c.record.attachments.clone(),
         raw: serde_json::to_value(c.record).unwrap_or(serde_json::Value::Null),
         record: c.digest,
         at: c.at,
@@ -525,6 +533,27 @@ pub struct Staleness {
     changed: HashMap<String, Option<Vec<String>>>,
 }
 
+impl Staleness {
+    pub(crate) fn from_parts(
+        violations: Vec<Violation>,
+        unanswered: usize,
+        blocking: usize,
+        told: usize,
+        unresolvable: Unresolvable,
+        stale: Vec<StaleCell>,
+    ) -> Self {
+        Self {
+            violations,
+            unanswered,
+            blocking,
+            told,
+            unresolvable,
+            stale,
+            changed: HashMap::new(),
+        }
+    }
+}
+
 /// A scenario's cell the commits moved under (0.70): what its violation says, in parts.
 #[derive(Debug, Clone)]
 pub struct StaleCell {
@@ -663,7 +692,7 @@ impl GitMemo {
     }
 
     /// The paths that changed since `sha`, sorted.
-    fn changed_files_since(&mut self, repo: &Path, sha: &str) -> Option<&[String]> {
+    pub(crate) fn changed_files_since(&mut self, repo: &Path, sha: &str) -> Option<&[String]> {
         if !self.changed.contains_key(sha) {
             let answer = self.git_diff_names(repo, sha);
             self.changed.insert(sha.to_string(), answer);
@@ -892,14 +921,14 @@ fn standing<'a>(graph: &str, head: &str, there: &[(&'a str, &str)]) -> Vec<(&'a 
 }
 
 /// What the declarations of a cell matched among the changed paths.
-struct Matched<'a> {
-    declared: Vec<&'a str>,
-    paths: Vec<&'a str>,
+pub(crate) struct Matched<'a> {
+    pub(crate) declared: Vec<&'a str>,
+    pub(crate) paths: Vec<&'a str>,
 }
 
 /// The declarations among `declared` (never an `effect:`) that match a changed path, and the changed paths they
 /// match: a declaration is a pattern from the root ([`Anchor::Root`]), and a value identical to a path matches it.
-fn match_surface<'a>(declared: &'a [String], changed: &'a [String]) -> Matched<'a> {
+pub(crate) fn match_surface<'a>(declared: &'a [String], changed: &'a [String]) -> Matched<'a> {
     let mut hit = vec![false; changed.len()];
     let mut matched = Matched {
         declared: Vec::new(),
@@ -931,7 +960,7 @@ fn match_surface<'a>(declared: &'a [String], changed: &'a [String]) -> Matched<'
 }
 
 /// `items`, the first [`SHOWN`] of them in backticks and how many more.
-fn first_of(items: &[&str]) -> String {
+pub(crate) fn first_of(items: &[&str]) -> String {
     let shown = items
         .iter()
         .take(SHOWN)
@@ -1075,9 +1104,19 @@ pub fn looked(
 }
 
 impl GateContext {
-    /// Whether `evidence-stale` is on. At `off` git is asked nothing.
+    /// Whether CI-run-based staleness (`ci-run-stale`) governs this repository instead of
+    /// `max_commits_behind`: active when the rule is not `off` and either at least one
+    /// default-branch `ci_run` exists or the policy explicitly configures `ci-run-stale`.
+    pub fn ci_run_staleness_active(&self) -> bool {
+        self.policy.lint.now(RuleId::CI_RUN_STALE).level != Level::Off
+            && (self.ci_runs.iter().any(|run| run.default_branch)
+                || self.policy.lint.is_written(RuleId::CI_RUN_STALE))
+    }
+
+    /// Whether `evidence-stale` or `ci-run-stale` is on. At `off` git is asked nothing.
     pub fn asks_about_commits(&self) -> bool {
         self.policy.lint.now(RuleId::EVIDENCE_STALE).level != Level::Off
+            || self.ci_run_staleness_active()
     }
 
     /// The scenarios' cells the commits moved under (0.70), for the list of `canon gate check`, at whatever level. None at
@@ -1181,6 +1220,9 @@ fn evaluate(
     code_tree: Option<&str>,
     memo: &mut GitMemo,
 ) -> Staleness {
+    if ctx.ci_run_staleness_active() {
+        return crate::ci_run_staleness::evaluate_ci_run_staleness(ctx, cells, code_tree, memo);
+    }
     let repo = &ctx.ctx.repo;
     let lint = &ctx.policy.lint;
     let mut violations = Vec::new();
@@ -1510,6 +1552,7 @@ mod tests {
             scenario_written: None,
             softened: std::sync::Mutex::default(),
             strategy_items: Vec::new(),
+            ci_runs: Vec::new(),
             promoted_operations: std::collections::BTreeSet::new(),
             code_tree: None,
             derived: crate::derived::Derived::default(),

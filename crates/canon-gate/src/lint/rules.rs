@@ -19,6 +19,7 @@ impl RuleId {
     pub const EVIDENCE_REVERIFY: Self = Self("evidence-reverify");
     pub const EVIDENCE_ROLE: Self = Self("evidence-role");
     pub const EVIDENCE_STALE: Self = Self("evidence-stale");
+    pub const CI_RUN_STALE: Self = Self("ci-run-stale");
     pub const TEST_MISSING: Self = Self("test-missing");
     pub const PROOF_LEVEL: Self = Self("proof-level");
     pub const EVIDENCE_BINDING: Self = Self("evidence-binding");
@@ -110,7 +111,7 @@ const fn brief_rule(name: &'static str, default: Level) -> RuleSpec {
 
 /// Every rule that takes a level: the process rules first, then those of a brief. Where two rules are equally strict on one
 /// record, the earlier one names it.
-pub const RULES: [RuleSpec; 56] = [
+pub const RULES: [RuleSpec; 57] = [
     RuleSpec {
         reads: &[RecordKind::Finding, RecordKind::Review],
         ..rule(RuleId::REVIEW_ROUNDS, Level::Off)
@@ -131,6 +132,11 @@ pub const RULES: [RuleSpec; 56] = [
     rule(RuleId::EVIDENCE_REVERIFY, Level::Error),
     rule(RuleId::EVIDENCE_ROLE, Level::Error),
     rule(RuleId::EVIDENCE_STALE, Level::Error),
+    RuleSpec {
+        reads: &[RecordKind::CiRun],
+        since: Some("2026-12-29"),
+        ..rule(RuleId::CI_RUN_STALE, Level::Warn)
+    },
     rule(RuleId::TEST_MISSING, Level::Warn),
     corpus_rule(RuleId::PROOF_LEVEL, Level::Off, &[]),
     rule(RuleId::EVIDENCE_BINDING, Level::Off),

@@ -3068,6 +3068,7 @@ const WRITES: &[&str] = &[
     "evidence.add",
     "evidence.add-all",
     "evidence.audit",
+    "ci-runs.add",
     "divergences.add",
     "divergences.defer",
     "divergences.resolve",
@@ -3220,7 +3221,7 @@ impl Example {
             input.insert("relayedVia".into(), "chat".into());
             input.insert("relayRef".into(), "chat:1".into());
         }
-        let about_code = ["evidence.", "findings.", "reviews."]
+        let about_code = ["ci-runs.", "evidence.", "findings.", "reviews."]
             .iter()
             .any(|collection| operation.starts_with(collection));
         if writes && about_code && takes(document, "rev") {
@@ -3235,7 +3236,7 @@ impl Example {
             _ => "orchestrator",
         };
         let files: &[(&str, &str)] = match operation {
-            "evidence.add-all" => &[(
+            "evidence.add-all" | "ci-runs.add" => &[(
                 "test-results.xml",
                 "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
             )],
@@ -3481,7 +3482,8 @@ fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does
 
 /// The writes that are about one commit and are refused without its name: nobody but the caller knows which it was. A
 /// brief review and a finding of one take the default branch's tip.
-const NAMES_ITS_COMMIT: [&str; 6] = [
+const NAMES_ITS_COMMIT: [&str; 7] = [
+    "ci-runs.add",
     "evidence.add",
     "evidence.add-all",
     "evidence.audit",

@@ -228,9 +228,10 @@
             "domain": {
               "pattern": "^(junit|cucumber|swift-testing):[^\u0000]+$"
             },
-            "help": "EXPERIMENTAL: bind and parse a test report, `junit:<path>`, `cucumber:<path>` or `swift-testing:<path>`; repeatable",
+            "help": "Test report to include in this CI run, `junit:<path>`, `cucumber:<path>` or `swift-testing:<path>`; repeatable",
             "name": "report",
             "repeatable": true,
+            "required": true,
             "x-canon": {
               "option": "--report"
             }
@@ -422,6 +423,10 @@
           {
             "collection": "changes",
             "summary": "Write a plan change (.canon/changes/<slug>/brief.md) and adopt it into a subject; a human can defer, drop or reopen it"
+          },
+          {
+            "collection": "ci-runs",
+            "summary": "Record complete CI test runs (`ci_run`) for CI-run-based evidence staleness"
           },
           {
             "collection": "tasks",
@@ -646,6 +651,12 @@
             "on": "item",
             "operation": "changes.unlink",
             "summary": "Take a link off a change"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "ci-runs.add",
+            "summary": "Record one complete CI test run (all test reports combined) as a single `ci_run` record"
           },
           {
             "effect": "read",
@@ -10988,6 +10999,553 @@
     },
     {
       "arguments": {
+        "operation": "ci-runs.add"
+      },
+      "data": {
+        "arguments": [
+          "report",
+          {
+            "help": "Read CI run identity from the GitHub Actions environment (`GITHUB_ACTIONS`, `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`, `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, `GITHUB_SHA`); refuses pull-request events and dirty work trees",
+            "name": "fromCi",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--from-ci"
+            }
+          },
+          {
+            "help": "Mark this run as coming from a non-default branch (ignored by `ci-run-stale` judgment)",
+            "name": "nonDefaultBranch",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--non-default-branch"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "default": 5,
+            "domain": {
+              "minimum": 1
+            },
+            "help": "Maximum number of active `ci_run` records to keep in the ledger; older records move to `.canon/archive/kind=ci_run/`",
+            "name": "keep",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--keep"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "default": 25,
+            "domain": {
+              "minimum": 1
+            },
+            "help": "Per-file size limit for parsed reports, in MiB",
+            "name": "maxArtifactMib",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--max-artifact-mib"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "ACTOR_ID"
+            },
+            "default": "ci",
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The actor id recorded on the envelope",
+            "name": "actor",
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "default": "HEAD",
+            "help": "The commit this record is about: any git revision (`HEAD~1`, a branch, a tag, a short sha); the full sha is recorded with the code tree it saw. The default HEAD records the working tree as it stands (uncommitted code included), and a commit made from it has the same code tree. Outside git, or with no commit, the command refuses (COMMIT_REQUIRED)",
+            "name": "rev",
+            "x-canon": {
+              "option": "--rev"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "write",
+        "effectNote": "writes one `ci_run` record and moves older active `ci_run` records beyond `--keep` to `.canon/archive/kind=ci_run/`; a refused call writes nothing",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "CI_ENV_REQUIRED",
+          "CI_RUN_PR_CONFLICT",
+          "CI_WORKTREE_CONFLICT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "EVIDENCE_BINDING_DENIED",
+          "EVIDENCE_BINDING_INVALID",
+          "EVIDENCE_BINDING_NOT_FOUND",
+          "EVIDENCE_BINDING_UNAVAILABLE",
+          "EVIDENCE_REPORT_CONFLICT",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "SERIALIZE_FAILED",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "report": [
+              "junit:test-results.xml"
+            ]
+          }
+        ],
+        "idempotency": "replay-safe",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "ci-runs.add",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/CiRunsAddReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchCiRunsAddReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Record one complete CI test run (all test reports combined) as a single `ci_run` record",
+        "x-canon": {
+          "roles": [
+            "implementer",
+            "orchestrator"
+          ]
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "ci-runs.add",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "ci-runs.add",
+        "schemas": {
+          "BatchCiRunsAddReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "BatchCiRunsAddReportCiRunsAddReport": {
+            "description": "JSON output of `canon ci-runs add`.",
+            "properties": {
+              "archived": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "attempt": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "cases": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "codeTree": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "commit": {
+                "type": "string"
+              },
+              "defaultBranch": {
+                "type": "boolean"
+              },
+              "failed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "location": {
+                "type": "string"
+              },
+              "passed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "reports": {
+                "items": {
+                  "$ref": "#/schemas/CiReport"
+                },
+                "type": "array"
+              },
+              "run": {
+                "type": "string"
+              },
+              "skipped": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "provider",
+              "run",
+              "attempt",
+              "commit",
+              "defaultBranch",
+              "reports",
+              "cases",
+              "passed",
+              "failed",
+              "skipped",
+              "archived",
+              "location"
+            ],
+            "type": "object"
+          },
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BatchCiRunsAddReportCiRunsAddReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "CiReport": {
+            "description": "One report file of a [`CiRun`] and the cases it held.",
+            "properties": {
+              "failed": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "format": {
+                "$ref": "#/schemas/ReportFormat"
+              },
+              "passed": {
+                "description": "Cases of the report that passed (every case counts, with or without a scenario id).",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "Repository-relative path, `/`-separated.",
+                "type": "string"
+              },
+              "sha256": {
+                "description": "64 lowercase hex characters: sha256 over the report's bytes.",
+                "type": "string"
+              },
+              "skipped": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "path",
+              "sha256",
+              "format",
+              "passed",
+              "failed",
+              "skipped"
+            ],
+            "type": "object"
+          },
+          "CiRunsAddReport": {
+            "description": "JSON output of `canon ci-runs add`.",
+            "properties": {
+              "archived": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "attempt": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "cases": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "codeTree": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "commit": {
+                "type": "string"
+              },
+              "defaultBranch": {
+                "type": "boolean"
+              },
+              "failed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "location": {
+                "type": "string"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "passed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "reports": {
+                "items": {
+                  "$ref": "#/schemas/CiReport"
+                },
+                "type": "array"
+              },
+              "run": {
+                "type": "string"
+              },
+              "skipped": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "provider",
+              "run",
+              "attempt",
+              "commit",
+              "defaultBranch",
+              "reports",
+              "cases",
+              "passed",
+              "failed",
+              "skipped",
+              "archived",
+              "location"
+            ],
+            "title": "CiRunsAddReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "default": "ci",
+                "description": "The actor id recorded on the envelope",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "fromCi": {
+                "description": "Read CI run identity from the GitHub Actions environment (`GITHUB_ACTIONS`, `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT`, `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, `GITHUB_SHA`); refuses pull-request events and dirty work trees",
+                "type": "boolean"
+              },
+              "keep": {
+                "default": 5,
+                "description": "Maximum number of active `ci_run` records to keep in the ledger; older records move to `.canon/archive/kind=ci_run/`",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxArtifactMib": {
+                "default": 25,
+                "description": "Per-file size limit for parsed reports, in MiB",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "nonDefaultBranch": {
+                "description": "Mark this run as coming from a non-default branch (ignored by `ci-run-stale` judgment)",
+                "type": "boolean"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "report": {
+                "description": "Test report to include in this CI run, `junit:<path>`, `cucumber:<path>` or `swift-testing:<path>`; repeatable",
+                "items": {
+                  "pattern": "^(junit|cucumber|swift-testing):[^\u0000]+$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "rev": {
+                "default": "HEAD",
+                "description": "The commit this record is about: any git revision (`HEAD~1`, a branch, a tag, a short sha); the full sha is recorded with the code tree it saw. The default HEAD records the working tree as it stands (uncommitted code included), and a commit made from it has the same code tree. Outside git, or with no commit, the command refuses (COMMIT_REQUIRED)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "report"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "ReportFormat": {
+            "description": "The machine-readable test-report formats `canon evidence add\n--report` parses (experimental evidence binding). Canon never runs a\ntest; it reads the report the team's own runner already wrote.",
+            "oneOf": [
+              {
+                "const": "junit",
+                "description": "JUnit XML — emitted or convertible from nearly every ecosystem.",
+                "type": "string"
+              },
+              {
+                "const": "cucumber",
+                "description": "Cucumber JSON — Gherkin runners; scenario tags travel in it.",
+                "type": "string"
+              },
+              {
+                "const": "swift-testing",
+                "description": "Swift Testing's JSON-lines event stream (`swift test\n--experimental-event-stream-output <path>`): the scenario id is\nread from a test's display name, else its function name.",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "completion"
       },
       "data": {
@@ -18356,7 +18914,20 @@
             }
           },
           "artifact",
-          "report",
+          {
+            "cli": {
+              "valueName": "FORMAT:PATH"
+            },
+            "domain": {
+              "pattern": "^(junit|cucumber|swift-testing):[^\u0000]+$"
+            },
+            "help": "EXPERIMENTAL: bind and parse a test report, `junit:<path>`, `cucumber:<path>` or `swift-testing:<path>`; repeatable",
+            "name": "report",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--report"
+            }
+          },
           {
             "cli": {
               "valueName": "NAME"
@@ -21417,7 +21988,20 @@
               "option": "--artifact"
             }
           },
-          "report",
+          {
+            "cli": {
+              "valueName": "FORMAT:PATH"
+            },
+            "domain": {
+              "pattern": "^(junit|cucumber|swift-testing):[^\u0000]+$"
+            },
+            "help": "EXPERIMENTAL: bind and parse a test report, `junit:<path>`, `cucumber:<path>` or `swift-testing:<path>`; repeatable",
+            "name": "report",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--report"
+            }
+          },
           {
             "cli": {
               "valueName": "NAME"
@@ -22447,7 +23031,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "required": true,
             "valueType": "enum",
@@ -23184,7 +23769,8 @@
                   "scenario_state",
                   "finding_settlement",
                   "item_event",
-                  "directive_event"
+                  "directive_event",
+                  "ci_run"
                 ],
                 "type": "string"
               },
@@ -27080,7 +27666,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -29793,7 +30380,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -39949,7 +40537,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "required": true,
             "valueType": "enum",
@@ -40224,13 +40813,16 @@
                 "brief_override",
                 "brief_read",
                 "case",
+                "cases",
                 "change_id",
                 "change_ids",
                 "ci",
                 "code_commit",
                 "code_tree",
+                "commit",
                 "commit_defaulted",
                 "content",
+                "default_branch",
                 "delegation",
                 "depends_on",
                 "description",
@@ -40533,7 +41125,8 @@
                   "scenario_state",
                   "finding_settlement",
                   "item_event",
-                  "directive_event"
+                  "directive_event",
+                  "ci_run"
                 ],
                 "type": "string"
               },
@@ -40631,13 +41224,13 @@
             "description": "A ledger record of the kind `--kind` names, verbatim: it keeps its own snake_case members (`crates/canon-model/schemas/<kind>.schema.json`), minus anything redacted. `properties` lists the members of every kind; a record has the ones its kind declares",
             "properties": {
               "activity": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
               },
               "actor": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
               },
               "advisory": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
               },
               "answers": {
                 "description": "a member of the records of: workflow_event"
@@ -40655,7 +41248,7 @@
                 "description": "a member of the records of: review"
               },
               "at": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
               },
               "attachments": {
                 "description": "a member of the records of: evidence"
@@ -40664,7 +41257,7 @@
                 "description": "a member of the records of: evidence"
               },
               "authority": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
               },
               "brief_digest": {
                 "description": "a member of the records of: change_state"
@@ -40678,6 +41271,9 @@
               "case": {
                 "description": "a member of the records of: scenario"
               },
+              "cases": {
+                "description": "a member of the records of: ci_run"
+              },
               "change_id": {
                 "description": "a member of the records of: change, review, finding, change_state, workflow_event, finding_settlement"
               },
@@ -40685,19 +41281,25 @@
                 "description": "a member of the records of: subject"
               },
               "ci": {
-                "description": "a member of the records of: evidence"
+                "description": "a member of the records of: evidence, ci_run"
               },
               "code_commit": {
                 "description": "a member of the records of: item_event, directive_event"
               },
               "code_tree": {
-                "description": "a member of the records of: review, divergence, evidence, finding, change_state"
+                "description": "a member of the records of: review, divergence, evidence, finding, change_state, ci_run"
+              },
+              "commit": {
+                "description": "a member of the records of: ci_run"
               },
               "commit_defaulted": {
                 "description": "a member of the records of: review, finding"
               },
               "content": {
                 "description": "a member of the records of: strategy_item"
+              },
+              "default_branch": {
+                "description": "a member of the records of: ci_run"
               },
               "delegation": {
                 "description": "a member of the records of: workflow_event, finding_settlement"
@@ -40712,7 +41314,7 @@
                 "description": "a member of the records of: divergence, preservation_event"
               },
               "digest": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
               },
               "directive": {
                 "description": "a member of the records of: directive_event"
@@ -40796,7 +41398,7 @@
                 "description": "a member of the records of: finding"
               },
               "kind": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
               },
               "lane": {
                 "description": "a member of the records of: scenario"
@@ -40967,7 +41569,7 @@
                 "description": "a member of the records of: task"
               },
               "schema": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
               },
               "seq": {
                 "description": "a member of the records of: work_event, finding, workflow_event, finding_settlement, item_event"
@@ -48088,6 +48690,7 @@
               "finding_settlement",
               "item_event",
               "directive_event",
+              "ci_run",
               "brief"
             ],
             "repeatable": true,
@@ -48277,6 +48880,7 @@
                     "finding_settlement",
                     "item_event",
                     "directive_event",
+                    "ci_run",
                     "brief"
                   ],
                   "type": "string"
@@ -53463,7 +54067,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -54513,7 +55118,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -55361,7 +55967,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -56423,7 +57030,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -57098,7 +57706,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -60085,7 +60694,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -61881,7 +62491,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -63420,7 +64031,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -64390,7 +65002,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -65348,7 +65961,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -66595,7 +67209,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -67547,7 +68162,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -68677,7 +69293,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -74338,7 +74955,8 @@
               "scenario_state",
               "finding_settlement",
               "item_event",
-              "directive_event"
+              "directive_event",
+              "ci_run"
             ],
             "type": "string"
           },
@@ -82791,6 +83409,24 @@
     },
     {
       "arguments": {
+        "collection": "ci-runs"
+      },
+      "data": {
+        "collection": "ci-runs",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "ci-runs.add",
+            "summary": "Record one complete CI test run (all test reports combined) as a single `ci_run` record"
+          }
+        ],
+        "summary": "Record complete CI test runs (`ci_run`) for CI-run-based evidence staleness"
+      }
+    },
+    {
+      "arguments": {
         "collection": "context-packs"
       },
       "data": {
@@ -84069,14 +84705,21 @@
           {
             "code": "CI_ENV_REQUIRED",
             "fix": "Run the command in a GitHub Actions job that sets the variables the message names; outside CI, drop `--from-ci` (the record then names no CI run).",
-            "meaning": "`evidence add-all --from-ci` found no GitHub Actions environment: `GITHUB_ACTIONS` is not `true`, or `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT` (a whole number), `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` or `GITHUB_SHA` is empty; the message names every missing or invalid variable",
+            "meaning": "`evidence add-all --from-ci` or `ci-runs add --from-ci` found no GitHub Actions environment: `GITHUB_ACTIONS` is not `true`, or `GITHUB_RUN_ID`, `GITHUB_RUN_ATTEMPT` (a whole number), `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` or `GITHUB_SHA` is empty; the message names every missing or invalid variable",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "CI_RUN_PR_CONFLICT",
+            "fix": "Run `canon ci-runs add --from-ci` from the default-branch push or scheduled full-suite workflow, not from a pull-request workflow.",
+            "meaning": "`ci-runs add --from-ci` was invoked on a pull-request event (`GITHUB_EVENT_NAME` is `pull_request` or `pull_request_target`); partial pull-request runs are not recorded as full default-branch CI runs",
             "refused": true,
             "retryable": false
           },
           {
             "code": "CI_WORKTREE_CONFLICT",
             "fix": "Write the report to a gitignored directory or under `.canon/`, or list it in `code.exclude`, and run the command again on a clean checkout.",
-            "meaning": "`evidence add-all --from-ci` found that the work tree's code differs from `HEAD`'s, so the record's code tree would be no commit's (the usual cause is a report file `.gitignore` does not hide)",
+            "meaning": "`evidence add-all --from-ci` or `ci-runs add --from-ci` found that the work tree's code differs from `HEAD`'s, so the record's code tree would be no commit's (the usual cause is a report file `.gitignore` does not hide)",
             "refused": true,
             "retryable": false
           },
@@ -87734,6 +88377,12 @@
         "kind": "directive_event",
         "partition": "kind=directive_event/{directive}_{event}_{event_id}_{digest8}.json",
         "schema": "crates/canon-model/schemas/directive_event.schema.json",
+        "schemaVersion": 1
+      },
+      {
+        "kind": "ci_run",
+        "partition": "kind=ci_run/{provider}_{run}_{attempt}_{digest8}.json",
+        "schema": "crates/canon-model/schemas/ci_run.schema.json",
         "schemaVersion": 1
       }
     ]

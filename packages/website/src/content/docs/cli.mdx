@@ -108,6 +108,16 @@ Write a plan change (.canon/changes/&lt;slug&gt;/brief.md) and adopt it into a s
 | `canon changes unlink` | `<id>` | `--actor <ACTOR_ID>`, one of `--url` or `--replaced-by` | write: Take a link off a change | `canon changes unlink add-login --url https://github.com/acme/widget/pull/57 --actor impl-1 --session 0f3a9c --json` |
 {/* canon:generated cli-changes end */}
 
+### `canon ci-runs`
+
+{/* canon:generated cli-ci-runs begin */}
+Record complete CI test runs (`ci_run`) for CI-run-based evidence staleness.
+
+| Command | Operands | Required options | Effect | Example |
+|---|---|---|---|---|
+| `canon ci-runs add` | none | `--report <FORMAT:PATH>` | write: Record one complete CI test run (all test reports combined) as a single `ci_run` record | `canon ci-runs add --report junit:test-results.xml --json` |
+{/* canon:generated cli-ci-runs end */}
+
 ### `canon context-packs`
 
 {/* canon:generated cli-context-packs begin */}

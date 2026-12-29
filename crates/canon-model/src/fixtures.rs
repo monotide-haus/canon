@@ -55,6 +55,7 @@ fn round_trip_well_formed(kind: RecordKind, json: &serde_json::Value) {
         RecordKind::FindingSettlement => check!(FindingSettlement),
         RecordKind::ItemEvent => check!(ItemEvent),
         RecordKind::DirectiveEvent => check!(DirectiveEvent),
+        RecordKind::CiRun => check!(CiRunRecord),
     }
 }
 

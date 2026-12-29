@@ -124,7 +124,12 @@ pub(crate) static TABLES: Tables = Tables {
             "actor",
         ),
         name(
-            &["evidence add", "evidence add-all", "evidence audit"],
+            &[
+                "ci-runs add",
+                "evidence add",
+                "evidence add-all",
+                "evidence audit",
+            ],
             "actor",
         ),
         name(&["features create", "scenarios create"], "actor"),

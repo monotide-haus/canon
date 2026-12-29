@@ -545,6 +545,18 @@ fn read_report(bytes: &[u8]) -> Option<CargoReport> {
     }
 }
 
+/// The package names a stored JUnit report associates with `case_name` (the `classname` prefix
+/// before `::`), when the report blob is readable.
+pub(crate) fn junit_case_packages(
+    repo: &Path,
+    attachment: &EvidenceAttachment,
+    case_name: &str,
+) -> Option<BTreeSet<String>> {
+    let bytes = report_bytes(repo, attachment)?;
+    let report = read_report(&bytes)?;
+    report.cases.get(case_name).cloned()
+}
+
 /// The bytes of the report behind `attachment`: the stored blob, else, for a record from before the store, the file it
 /// named while that still has the recorded digest.
 fn report_bytes(repo: &Path, attachment: &EvidenceAttachment) -> Option<Vec<u8>> {

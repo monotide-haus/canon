@@ -300,7 +300,7 @@ pub(crate) static TABLES: Tables = Tables {
             .inside(&["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"])
             .outside(&["", "0123456789abcdef", "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0"]),
         DomainRow::new(Scope::Arguments(&["evidence add", "evidence add-all", "evidence approval-payload"], "surface-ref"), Domain::matching(SURFACE_REF)).inside(&["src/lib.rs", "effect:payments", "a b"]).outside(&["", " a", "a ", "a\nb", "a\rb"]),
-        DomainRow::new(Scope::Arguments(&["evidence add", "evidence add-all", "evidence audit"], "report"), Domain::matching(REPORT)).inside(&["junit:r.xml", "cucumber:r.json", "swift-testing:e.jsonl", "junit:a:b"]).outside(&["r.xml", "junit:", "mocha:r.xml", ":r.xml", "JUnit:r.xml"]),
+        DomainRow::new(Scope::Arguments(&["ci-runs add", "evidence add", "evidence add-all", "evidence audit"], "report"), Domain::matching(REPORT)).inside(&["junit:r.xml", "cucumber:r.json", "swift-testing:e.jsonl", "junit:a:b"]).outside(&["r.xml", "junit:", "mocha:r.xml", ":r.xml", "JUnit:r.xml"]),
         // review: the runtime labels clap's value parser reads.
         DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief"], "reviewer-provider"), Domain::matching(RUNTIME_LABEL)).inside(&["anthropic", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),
         DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief"], "reviewer-model"), Domain::matching(RUNTIME_LABEL)).inside(&["claude-sonnet-5", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),

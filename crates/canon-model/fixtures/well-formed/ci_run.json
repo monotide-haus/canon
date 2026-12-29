@@ -1,0 +1,43 @@
+{
+  "actor": {
+    "agent_id": "ci-bot",
+    "role": "ci",
+    "session_id": "ci-run-1"
+  },
+  "at": "2026-12-29T10:00:00Z",
+  "authority": "unapproved-policy",
+  "cases": [
+    {
+      "classname": "canon-cli::works_commands",
+      "name": "works_list_09",
+      "outcome": "passed",
+      "package": "canon-cli"
+    }
+  ],
+  "ci": {
+    "attempt": 1,
+    "job": "ci-run-record",
+    "provider": "github-actions",
+    "reports": [
+      {
+        "failed": 0,
+        "format": "junit",
+        "passed": 1,
+        "path": "junit/shard-1.xml",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "skipped": 0
+      }
+    ],
+    "repository": "monotide-haus/canon",
+    "run": "52478083146",
+    "sha": "3f2a91bc3f2a91bc3f2a91bc3f2a91bc3f2a91bc",
+    "url": "https://github.com/monotide-haus/canon/actions/runs/52478083146/attempts/1",
+    "workflow": "Test"
+  },
+  "code_tree": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d",
+  "commit": "3f2a91bc3f2a91bc3f2a91bc3f2a91bc3f2a91bc",
+  "default_branch": true,
+  "digest": "sha256:eb8ef9a96f16845bc26599aa77a3ca8dca339d5ada9338b0b09684db97770ecb",
+  "kind": "ci_run",
+  "schema": 1
+}

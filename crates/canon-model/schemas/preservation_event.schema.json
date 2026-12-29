@@ -370,7 +370,8 @@
         "scenario_state",
         "finding_settlement",
         "item_event",
-        "directive_event"
+        "directive_event",
+        "ci_run"
       ]
     },
     "RoleId": {

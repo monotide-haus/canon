@@ -168,6 +168,7 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("changes create").idem(Once).out(&[report("ChangeNewReport")]),
     leaf("changes defer").idem(ReplaySafe).out(&[report("ChangeDeferReport")]),
     leaf("changes drop").idem(ReplaySafe).out(&[report("ChangeDropReport")]),
+    leaf("ci-runs add").idem(ReplaySafe).out(&[report("CiRunsAddReport")]),
     leaf("changes reopen").idem(Once).out(&[report("ChangeReopenReport")]),
     leaf("completion").out(&[artifact("text/x-shellscript", "CompletionReport")]),
     leaf("context").out(&[report("ContextReport")]),

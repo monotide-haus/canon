@@ -110,7 +110,8 @@ pub const fn is_pre_058a_generation(kind: RecordKind, schema: u32) -> bool {
         | RecordKind::FindingSettlement
         | RecordKind::WorkEvent
         | RecordKind::ItemEvent
-        | RecordKind::DirectiveEvent => false,
+        | RecordKind::DirectiveEvent
+        | RecordKind::CiRun => false,
     }
 }
 

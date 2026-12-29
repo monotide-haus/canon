@@ -43,7 +43,7 @@ pub(crate) use judged::{Elsewhere, Judged};
 pub(crate) mod of_scenario;
 
 /// The kinds a read of the ledger opens. Evidence is apart: its files hold many records.
-const KINDS: [RecordKind; 14] = [
+const KINDS: [RecordKind; 15] = [
     RecordKind::Change,
     RecordKind::ChangeState,
     RecordKind::ScenarioState,
@@ -53,6 +53,7 @@ const KINDS: [RecordKind; 14] = [
     RecordKind::Scenario,
     RecordKind::Divergence,
     RecordKind::StrategyItem,
+    RecordKind::CiRun,
     RecordKind::Task,
     RecordKind::Run,
     RecordKind::Trajectory,

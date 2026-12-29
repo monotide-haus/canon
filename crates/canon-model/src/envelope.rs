@@ -72,6 +72,9 @@ pub enum RecordKind {
     // One line about a directive from outside (0.68): settled into items, answered, nothing to do, open again:
     // `crate::directive_event`. Plain line comment, NOT a doc comment — see `Subject`.
     DirectiveEvent,
+    // One complete CI test run recorded against a commit (0.74): `crate::records::CiRunRecord`.
+    // Plain line comment, NOT a doc comment — see `Subject`.
+    CiRun,
 }
 
 impl RecordKind {
@@ -80,7 +83,7 @@ impl RecordKind {
     /// the fixture round-trip test (task 6.2) both walk, so "twelve
     /// kinds" is asserted structurally (`RecordKind::ALL.len() == 12`)
     /// rather than by a comment that can drift from the enum.
-    pub const ALL: [RecordKind; 19] = [
+    pub const ALL: [RecordKind; 20] = [
         RecordKind::Change,
         RecordKind::Task,
         RecordKind::Scenario,
@@ -100,6 +103,7 @@ impl RecordKind {
         RecordKind::FindingSettlement,
         RecordKind::ItemEvent,
         RecordKind::DirectiveEvent,
+        RecordKind::CiRun,
     ];
 
     /// The wire string this kind serializes to (the `kind` field's
@@ -127,6 +131,7 @@ impl RecordKind {
             RecordKind::FindingSettlement => "finding_settlement",
             RecordKind::ItemEvent => "item_event",
             RecordKind::DirectiveEvent => "directive_event",
+            RecordKind::CiRun => "ci_run",
         }
     }
 
@@ -199,7 +204,8 @@ impl RecordKind {
             | RecordKind::FindingSettlement
             | RecordKind::WorkEvent
             | RecordKind::ItemEvent
-            | RecordKind::DirectiveEvent => 1,
+            | RecordKind::DirectiveEvent
+            | RecordKind::CiRun => 1,
         }
     }
 
@@ -225,7 +231,8 @@ impl RecordKind {
             | RecordKind::FindingSettlement
             | RecordKind::WorkEvent
             | RecordKind::ItemEvent
-            | RecordKind::DirectiveEvent => &[1],
+            | RecordKind::DirectiveEvent
+            | RecordKind::CiRun => &[1],
         }
     }
 
@@ -564,7 +571,7 @@ mod tests {
 
     #[test]
     fn all_nineteen_kinds_present_exactly_once() {
-        assert_eq!(RecordKind::ALL.len(), 19);
+        assert_eq!(RecordKind::ALL.len(), 20);
         let mut seen = std::collections::HashSet::new();
         for kind in RecordKind::ALL {
             assert!(
@@ -631,6 +638,7 @@ mod tests {
                     | RecordKind::WorkEvent
                     | RecordKind::ItemEvent
                     | RecordKind::DirectiveEvent
+                    | RecordKind::CiRun
             ) {
                 assert_eq!(kind.schema_version(), 1, "{kind:?} enters at generation 1");
                 continue;

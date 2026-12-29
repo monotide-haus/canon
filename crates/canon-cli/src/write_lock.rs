@@ -99,6 +99,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("divergences defer", Holds::Always, RECORD_WRITER),
     ("divergences resolve", Holds::Always, RECORD_WRITER),
     ("evidence add", Holds::Always, "appends evidence records and stores their bound files in the artifact store, which `artifacts prune` reads"),
+    ("ci-runs add", Holds::Always, "appends one `ci_run` record to the ledger and moves older active `ci_run` records beyond `--keep` to the archive"),
     ("evidence add-all", Holds::Always, "appends one evidence record for each scenario of a report and stores their bound files in the artifact store, which `artifacts prune` reads"),
     ("evidence audit", Holds::Always, "appends an audit record and stores its bound files in the artifact store"),
     ("export", Holds::Never, "writes the --output file and one line to the append-only access audit, which no plan reads"),

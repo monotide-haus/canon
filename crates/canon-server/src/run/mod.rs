@@ -64,7 +64,7 @@ pub(crate) const FILE_LIMIT: &str = "maxArtifactMib";
 const ROLES: [&str; 4] = ["planner", "implementer", "reviewer", "orchestrator"];
 
 /// The collections whose records name the commit they were made on.
-const COMMIT_BOUND: [&str; 3] = ["evidence", "findings", "reviews"];
+const COMMIT_BOUND: [&str; 4] = ["ci-runs", "evidence", "findings", "reviews"];
 
 /// The operations whose `pullRequest` argument asks about a pull request.
 const PULL_REQUEST_OPERATIONS: [&str; 2] = ["gate.check", "changes.list"];
