@@ -719,10 +719,11 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
     place.items = items;
 
     let states = States::of(&repo, &place.items, Lines::read(&repo)?, Some(&place))?;
-    let uncounted_private = states.private_not_counted;
-
     let work_rows = all_for_board(&place)?;
-    let status_report = crate::status::resolve(&repo);
+    let hidden_count = work_rows.iter().filter(|row| row.found.hidden).count();
+    let uncounted_private = states.private_not_counted.max(hidden_count);
+
+    let status_report = crate::status::resolve_for_status(&repo);
     let gate_ctx = GateContext::load(GateCtx::from_repo(&repo), &SchemaRegistry::load(), now).ok();
 
     let roadmap_section = load_roadmap_section(&repo)?;
@@ -792,6 +793,10 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         }
     }
 
+    // Keep place/item unread separate from directive unread so unrelated directive sources
+    // do not mark local milestones partial.
+    let place_unread = unread.clone();
+
     let (directives, directive_state_by_number, work_linked_directives) =
         if directive_numbers.is_empty() {
             (BoardDirectives::default(), HashMap::new(), HashMap::new())
@@ -799,7 +804,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             let numbers_vec: Vec<String> = directive_numbers.into_iter().collect();
             let numbers_ref: Vec<&str> = numbers_vec.iter().map(String::as_str).collect();
             let read = crate::directives::read::read(&repo, numbers_ref.iter().copied())?;
-            let (lines, dir_unread) = crate::directives::list::lines(&read, &numbers_ref, false);
+            let (lines, dir_unread) = crate::directives::list::lines(&read, &numbers_ref, true);
             for item in dir_unread {
                 push_unread(&mut unread, &mut unread_seen, item);
             }
@@ -867,39 +872,29 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         draft_at,
     } in &work_rows
     {
-        let hidden = found.hidden;
+        // Hidden private works are omitted from `works`, `summary.works*`, `blockers`,
+        // `unlinkedWorks`, and `timeline`; they are counted only in `uncountedPrivate`.
+        if found.hidden {
+            continue;
+        }
         let state = found.state();
-        let opening = (!hidden).then(|| found.work.opening()).flatten();
+        let opening = found.work.opening();
         let kind = opening.map(|(_, o)| o.work_kind.as_str().to_string());
-        let title = if hidden {
-            None
-        } else {
-            found.work.title().map(str::to_string)
-        };
-        let asked_by = if hidden {
-            None
-        } else {
-            opening
-                .map(|(ev, _)| ev.envelope.actor.agent_id.clone())
-                .or_else(|| {
-                    found
-                        .work
-                        .events
-                        .first()
-                        .map(|e| e.envelope.actor.agent_id.clone())
-                })
-        };
-        let for_repos = if hidden {
-            Vec::new()
-        } else {
-            found
-                .work
-                .for_repositories()
-                .map_or_default(<[String]>::to_vec)
-        };
-        let code = if hidden {
-            Vec::new()
-        } else {
+        let title = found.work.title().map(str::to_string);
+        let asked_by = opening
+            .map(|(ev, _)| ev.envelope.actor.agent_id.clone())
+            .or_else(|| {
+                found
+                    .work
+                    .events
+                    .first()
+                    .map(|e| e.envelope.actor.agent_id.clone())
+            });
+        let for_repos = found
+            .work
+            .for_repositories()
+            .map_or_default(<[String]>::to_vec);
+        let code = {
             let mut entries: Vec<String> = found
                 .work
                 .closings()
@@ -916,9 +911,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             }
             entries
         };
-        let refs = if hidden {
-            Vec::new()
-        } else {
+        let refs = {
             let mut entries = Vec::new();
             for item in line
                 .about
@@ -933,34 +926,22 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             entries
         };
         let opened_at = view::opened_at(found);
-        let moved_dt = (!hidden).then(|| found.work.moved_at()).flatten();
+        let moved_dt = found.work.moved_at();
         let moved_at = moved_dt.map(view::time);
         let closed_at = found
             .work
             .end()
             .filter(|e| e.state == WorkState::Closed)
             .map(|e| view::time(e.at));
-        let holder = if hidden { None } else { line.holder.clone() };
+        let holder = line.holder.clone();
         let claimed_at = holder.as_ref().map(|h| h.since.clone());
-        let checkpoint_at = if hidden {
-            None
-        } else {
-            draft_at
-                .clone()
-                .or_else(|| holder.as_ref().map(|h| h.seen.clone()))
-        };
+        let checkpoint_at = draft_at
+            .clone()
+            .or_else(|| holder.as_ref().map(|h| h.seen.clone()));
 
-        let mut standing_waits = if hidden {
-            Vec::new()
-        } else {
-            view::waits(found)
-        };
+        let mut standing_waits = view::waits(found);
         standing_waits.retain(|w| w.settled.is_none());
-        let overdue_waits = if hidden {
-            Vec::new()
-        } else {
-            overdue(found, &standing_waits, now)
-        };
+        let overdue_waits = overdue(found, &standing_waits, now);
         let open_asks: Vec<BoardOpenAsk> = standing_waits
             .iter()
             .filter(|w| w.kind == "ask")
@@ -972,60 +953,39 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             })
             .collect();
 
-        let work_milestones: Vec<BoardMilestoneRef> = if hidden {
-            Vec::new()
-        } else {
-            membership
-                .milestones
-                .iter()
-                .map(|m| {
-                    if m.repository == place.here {
-                        milestone_works
-                            .entry(m.id.clone())
-                            .or_default()
-                            .push(found.id.clone());
-                    }
-                    BoardMilestoneRef {
-                        repo: Some(m.repository.clone()),
-                        id: m.id.clone(),
-                    }
-                })
-                .collect()
-        };
+        let work_milestones: Vec<BoardMilestoneRef> = membership
+            .milestones
+            .iter()
+            .map(|m| {
+                if m.repository == place.here {
+                    milestone_works
+                        .entry(m.id.clone())
+                        .or_default()
+                        .push(found.id.clone());
+                }
+                BoardMilestoneRef {
+                    repo: Some(m.repository.clone()),
+                    id: m.id.clone(),
+                }
+            })
+            .collect();
 
-        let work_directives: Vec<String> = if hidden {
-            Vec::new()
-        } else {
-            found.work.directives().map(str::to_string).collect()
-        };
-        let branches = if hidden {
-            Vec::new()
-        } else {
-            found.work.branches().to_vec()
-        };
-        let unknown_milestone = !hidden && membership.milestones_unknown.is_some();
-        let stale_meaning = if hidden {
-            Vec::new()
-        } else {
-            notices::not_looked_at(&place, found)?
-        };
+        let work_directives: Vec<String> = found.work.directives().map(str::to_string).collect();
+        let branches = found.work.branches().to_vec();
+        let unknown_milestone = membership.milestones_unknown.is_some();
+        let stale_meaning = notices::not_looked_at(&place, found)?;
 
         // 4 integrity alert flags.
-        let unverified_link = !hidden
-            && (unknown_milestone
-                || opening.is_some_and(|(_, o)| {
-                    has_unverified_target(&place, &place.items, states.lines(), &o.targets)
-                }));
-        let unknown_activity = !hidden
-            && state == WorkState::Open
+        let unverified_link = unknown_milestone
+            || opening.is_some_and(|(_, o)| {
+                has_unverified_target(&place, &place.items, states.lines(), &o.targets)
+            });
+        let unknown_activity = state == WorkState::Open
             && moved_at.is_none()
             && checkpoint_at.is_none()
             && claimed_at.is_none();
-        let empty_evidence_close =
-            !hidden && state == WorkState::Closed && view::results(found).is_empty();
-        let directive_backref_missing = if hidden {
-            false
-        } else {
+        let empty_evidence_close = state == WorkState::Closed && view::results(found).is_empty();
+        let directive_backref_missing = {
             let declared: BTreeSet<&str> = work_directives.iter().map(String::as_str).collect();
             let linked = work_linked_directives.get(&found.id);
             let missing_forward = declared
@@ -1036,67 +996,65 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             missing_forward || missing_reverse
         };
 
-        // Timeline entries (never emit details for hidden private works).
-        if !hidden {
-            let label = title.as_deref().unwrap_or(&found.id);
-            if let Some(at) = &opened_at {
+        // Timeline entries.
+        let label = title.as_deref().unwrap_or(&found.id);
+        if let Some(at) = &opened_at {
+            timeline.push(BoardTimelineEvent {
+                at: at.clone(),
+                kind: "work_opened".to_string(),
+                work_id: found.id.clone(),
+                actor: asked_by.clone(),
+                summary: format!("opened: {label}"),
+            });
+        }
+        if let Some(h) = &holder {
+            timeline.push(BoardTimelineEvent {
+                at: h.since.clone(),
+                kind: "work_claimed".to_string(),
+                work_id: found.id.clone(),
+                actor: Some(h.actor.clone()),
+                summary: format!("claimed by {}: {label}", h.actor),
+            });
+        }
+        if let Some(at) = &draft_at {
+            timeline.push(BoardTimelineEvent {
+                at: at.clone(),
+                kind: "work_checkpoint".to_string(),
+                work_id: found.id.clone(),
+                actor: holder.as_ref().map(|h| h.actor.clone()),
+                summary: format!("checkpoint saved: {label}"),
+            });
+        }
+        if let Some(end) = found.work.end() {
+            let kind_name = match end.state {
+                WorkState::Closed => "work_closed",
+                WorkState::Withdrawn => "work_withdrawn",
+                WorkState::Open => "work_moved",
+            };
+            timeline.push(BoardTimelineEvent {
+                at: view::time(end.at),
+                kind: kind_name.to_string(),
+                work_id: found.id.clone(),
+                actor: Some(end.event.envelope.actor.agent_id.clone()),
+                summary: format!("{}: {label}", end.state.as_str()),
+            });
+        } else if let Some(at) = &moved_at {
+            if opened_at.as_deref() != Some(at.as_str()) {
                 timeline.push(BoardTimelineEvent {
                     at: at.clone(),
-                    kind: "work_opened".to_string(),
+                    kind: "work_moved".to_string(),
                     work_id: found.id.clone(),
-                    actor: asked_by.clone(),
-                    summary: format!("opened: {label}"),
+                    actor: found
+                        .work
+                        .events
+                        .last()
+                        .map(|e| e.envelope.actor.agent_id.clone()),
+                    summary: format!("updated: {label}"),
                 });
-            }
-            if let Some(h) = &holder {
-                timeline.push(BoardTimelineEvent {
-                    at: h.since.clone(),
-                    kind: "work_claimed".to_string(),
-                    work_id: found.id.clone(),
-                    actor: Some(h.actor.clone()),
-                    summary: format!("claimed by {}: {label}", h.actor),
-                });
-            }
-            if let Some(at) = &draft_at {
-                timeline.push(BoardTimelineEvent {
-                    at: at.clone(),
-                    kind: "work_checkpoint".to_string(),
-                    work_id: found.id.clone(),
-                    actor: holder.as_ref().map(|h| h.actor.clone()),
-                    summary: format!("checkpoint saved: {label}"),
-                });
-            }
-            if let Some(end) = found.work.end() {
-                let kind_name = match end.state {
-                    WorkState::Closed => "work_closed",
-                    WorkState::Withdrawn => "work_withdrawn",
-                    WorkState::Open => "work_moved",
-                };
-                timeline.push(BoardTimelineEvent {
-                    at: view::time(end.at),
-                    kind: kind_name.to_string(),
-                    work_id: found.id.clone(),
-                    actor: Some(end.event.envelope.actor.agent_id.clone()),
-                    summary: format!("{}: {label}", end.state.as_str()),
-                });
-            } else if let Some(at) = &moved_at {
-                if opened_at.as_deref() != Some(at.as_str()) {
-                    timeline.push(BoardTimelineEvent {
-                        at: at.clone(),
-                        kind: "work_moved".to_string(),
-                        work_id: found.id.clone(),
-                        actor: found
-                            .work
-                            .events
-                            .last()
-                            .map(|e| e.envelope.actor.agent_id.clone()),
-                        summary: format!("updated: {label}"),
-                    });
-                }
             }
         }
 
-        if !hidden && state == WorkState::Open && work_milestones.is_empty() {
+        if state == WorkState::Open && work_milestones.is_empty() {
             unlinked_works.push(found.id.clone());
         }
 
@@ -1124,7 +1082,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             directives: work_directives,
             branches,
             unknown_milestone,
-            already_done: (!hidden).then(|| already_done.clone()).flatten(),
+            already_done: already_done.clone(),
             stale_meaning,
             private: found.private,
             unverified_link,
@@ -1173,7 +1131,18 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             let mut approved_at = None;
             let mut ticket = None;
             let mut latest_decision = None;
-            for cs in ctx.change_states.iter().filter(|cs| &cs.change_id == cid) {
+            let mut states_for_change: Vec<_> = ctx
+                .change_states
+                .iter()
+                .filter(|cs| &cs.change_id == cid)
+                .collect();
+            states_for_change.sort_by(|a, b| {
+                a.envelope
+                    .at
+                    .cmp(&b.envelope.at)
+                    .then_with(|| a.envelope.digest.cmp(&b.envelope.digest))
+            });
+            for cs in states_for_change {
                 latest_decision = Some(cs.state);
                 if cs.state == ChangeDecision::Approved {
                     approved_at = Some(view::time(cs.envelope.at));
@@ -1245,7 +1214,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             tree: Tree::of(&place.items.items, place.items.has_issue_source()),
             lines: lines_ref,
             judged: &judged_fn,
-            unread: unread.clone(),
+            unread: place_unread,
             work: &|name| lookup.get(name),
             every_work_read,
             subject: &|id| ledger_subjects.get(id).copied(),

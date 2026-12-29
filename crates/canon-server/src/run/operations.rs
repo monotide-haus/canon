@@ -137,6 +137,14 @@ impl Operations {
     /// What `call` is told of the works; `None` for one that reads nothing of them. The other repositories are read for it here,
     /// before the lock of its own is taken.
     fn works_place(&self, call: &Invocation<'_>) -> Result<Option<WorksPlace>, atip::Error> {
+        if call.operation == "texts.put" {
+            return self
+                .works
+                .as_ref()
+                .map(|works| works.place(call.repository, call.caller, Others::AsHeld))
+                .transpose()
+                .map_err(|problem| store_refusal(&problem));
+        }
         // what is said of an item names the works about it, and a milestone is judged from both
         let reads_works = is_about_works(call.operation)
             || call.operation.starts_with("items.")

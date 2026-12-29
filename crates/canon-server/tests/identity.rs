@@ -2171,14 +2171,32 @@ fn works_board_08_web_board_refuses_non_read_methods_with_405() {
     let server = setup.start();
     let ana = setup.issuer.person("sub-ana");
     let web_url = format!("{}/web/api/repos/{REPOSITORY}/board", server.base);
-    let reply = send(
-        "POST",
-        &web_url,
-        &[
-            ("X-Id-Token", ana.as_str()),
-            ("Content-Type", "application/json"),
-        ],
-        Some(&json!({})),
-    );
-    assert_eq!(reply.0, 405, "POST web board should be 405: {}", reply.1);
+
+    // HEAD is an allowed read method.
+    let head = send("HEAD", &web_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(head.0, 200, "HEAD web board should be 200");
+
+    // Non-read methods are refused with 405.
+    for method in ["POST", "PUT", "DELETE", "PATCH"] {
+        let reply = send(
+            method,
+            &web_url,
+            &[("X-Id-Token", ana.as_str())],
+            Some(&json!({})),
+        );
+        assert_eq!(
+            reply.0, 405,
+            "{method} web board should be 405: {}",
+            reply.1
+        );
+    }
+
+    // Unauthenticated requests are refused with 401.
+    let unauth = send("GET", &web_url, &[], None);
+    assert_eq!(unauth.0, 401, "unauthenticated web board should be 401");
+
+    // Unknown or out-of-scope repository returns 404.
+    let missing_url = format!("{}/web/api/repos/acme/other/board", server.base);
+    let missing = send("GET", &missing_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(missing.0, 404, "unknown repo web board should be 404");
 }

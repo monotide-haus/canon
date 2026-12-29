@@ -429,16 +429,23 @@ fn works_board_06_omits_private_work_details_increments_uncounted_private_and_ma
         );
     }
 
-    let hidden_row = data["works"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|w| w["id"] == private_id)
-        .unwrap();
-    assert_eq!(hidden_row["private"], true, "{hidden_row:#}");
-    assert!(hidden_row.get("title").is_none(), "{hidden_row:#}");
-    assert!(hidden_row.get("holder").is_none(), "{hidden_row:#}");
-    assert!(hidden_row.get("askedBy").is_none(), "{hidden_row:#}");
+    // Hidden private work must be absent from `works`, `summary.works*`, `blockers`, `unlinkedWorks`, and `timeline`.
+    let works = data["works"].as_array().unwrap();
+    assert!(
+        works.iter().all(|w| w["id"] != private_id),
+        "hidden private work must not appear in works: {works:#?}"
+    );
+    assert_eq!(data["summary"]["worksTotal"], 0, "{data:#}");
+    assert_eq!(data["summary"]["worksOpen"], 0, "{data:#}");
+    assert_eq!(data["summary"]["worksClosed"], 0, "{data:#}");
+    assert!(
+        !data["blockers"].to_string().contains(&private_id),
+        "hidden private work leaked in blockers: {data:#}"
+    );
+    assert!(
+        !data["unlinkedWorks"].to_string().contains(&private_id),
+        "hidden private work leaked in unlinkedWorks: {data:#}"
+    );
 
     // Affected milestone must be marked partial.
     let m1 = data["milestones"]
@@ -491,4 +498,62 @@ items:
         "expected failing source `broken` in unread: {unread:#?}"
     );
     assert_eq!(data["health"], "degraded", "{data:#}");
+}
+
+#[test]
+fn works_board_01_settled_directive_and_unverified_link_flags() {
+    let shop = shop();
+
+    // Mark directive 2001 settled into `design#login`.
+    let marked = shop.answer(
+        "ada",
+        &[
+            "directives",
+            "mark",
+            "2001",
+            "settled",
+            "--into",
+            "design#login",
+        ],
+    );
+    assert_eq!(marked["ok"], true, "{marked:#}");
+
+    // 1) A work declaring `directive:2001` on `design#login` matches the settled directive cleanly.
+    let linked_id = shop.opened(
+        "ada",
+        &[
+            "design#login",
+            "directive:2001",
+            "--work-kind",
+            "build",
+            "--title",
+            "Build settled login",
+        ],
+    );
+
+    // 2) A work opened on `design#login` without declaring `directive:2001` gets `directiveBackrefMissing: true`.
+    let missing_ref_id = shop.opened("ada", &["design#login", "--title", "Missing directive ref"]);
+
+    // 3) A work opened on an unknown item gets `unverifiedLink: true`.
+    let bad_link_id = shop.opened(
+        "ada",
+        &["design#does-not-exist", "--title", "Unknown item target"],
+    );
+
+    let answer = shop.answer("cy", &["board", "--directives", "2001"]);
+    assert_eq!(answer["ok"], true, "{answer:#}");
+    let works = answer["data"]["works"].as_array().unwrap();
+
+    let linked = works.iter().find(|w| w["id"] == linked_id).unwrap();
+    assert_eq!(linked["directiveBackrefMissing"], false, "{linked:#}");
+    assert_eq!(linked["unverifiedLink"], false, "{linked:#}");
+
+    let missing_ref = works.iter().find(|w| w["id"] == missing_ref_id).unwrap();
+    assert_eq!(
+        missing_ref["directiveBackrefMissing"], true,
+        "{missing_ref:#}"
+    );
+
+    let bad_link = works.iter().find(|w| w["id"] == bad_link_id).unwrap();
+    assert_eq!(bad_link["unverifiedLink"], true, "{bad_link:#}");
 }
