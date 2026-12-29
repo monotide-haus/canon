@@ -1,10 +1,10 @@
 {
   "format": 2,
-  "policy_digest": "sha256:1fb56cce376e1a356742f22f3f08b5a92081889355417219884c08eb19e04c93",
+  "policy_digest": "sha256:deb3548354b1e366fd199674793adec3bd9305cd469e0430e4a0f80323a06f23",
   "approved_by": "journey",
-  "approved_at": "2026-12-29T01:30:42Z",
+  "approved_at": "2026-12-29T05:26:06Z",
   "meaning": "approval",
-  "note": "approve a (켜는 날부터 센다)",
+  "note": "아. 저거 캐논.. 낡은 증거쪽.. 커밋 기준으로하니까...그.. 너무 빨리 낡아서. 증거 다시 밀어넣는다고 문제가 막 생기더라. 이거 일단 다들 상한 쫙 올리고.",
   "relay": {
     "role": "orchestrator",
     "actor": "canon-owner",
@@ -12,9 +12,9 @@
   },
   "on_behalf_of": "journey",
   "quoted_from": {
-    "source": "GT-1481",
+    "source": "chat:2026-12-29",
     "via": "chat",
-    "exact": "approve a (켜는 날부터 센다)"
+    "exact": "아. 저거 캐논.. 낡은 증거쪽.. 커밋 기준으로하니까...그.. 너무 빨리 낡아서. 증거 다시 밀어넣는다고 문제가 막 생기더라. 이거 일단 다들 상한 쫙 올리고."
   },
-  "operation_id": "01MAZPQJPY0SV7K0SG63YE9N2Q"
+  "operation_id": "01MB046M33CHFCC3N5M1V7GZWG"
 }
