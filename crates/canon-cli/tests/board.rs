@@ -578,15 +578,7 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
     let w_done = shop.opened("ada", &["design#login", "--title", "Finish login"]);
     let closed = shop.answer(
         "ada",
-        &[
-            "works",
-            "close",
-            &w_done,
-            "--delivered",
-            "code=docs/design.md",
-            "--passed",
-            "tests=ci-100",
-        ],
+        &["works", "close", &w_done, "--delivered", "code=docs/design.md"],
     );
     assert_eq!(closed["ok"], true, "{closed:#}");
 
