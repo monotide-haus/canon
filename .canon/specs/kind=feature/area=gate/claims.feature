@@ -117,7 +117,7 @@ Feature: gate claims
     Then it fails for the steps of the listing change alone, and its summary names the asked and the left out change
     And it names no file and no text of a record
     And once the asked change did the steps the check passes
-    And once code written after that answer is added, both changes are asked again, and the summary says whose answer is older
+    And once a file the trigger names is first changed after that answer, both changes are asked again, and the summary says whose answer is older
 
   # canon: {"schema":1,"at":"2026-12-29T02:22:24Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
   @subject:gate-trust-spine
