@@ -237,6 +237,7 @@ const fn kind_index(kind: RecordKind) -> usize {
         RecordKind::ItemEvent => 17,
         RecordKind::DirectiveEvent => 18,
         RecordKind::CiRun => 19,
+        RecordKind::MilestoneEvent => 20,
     }
 }
 

@@ -786,10 +786,29 @@
           "type": "string",
           "default": "spec/roadmap.json"
         },
+        "require_owner": {
+          "description": "When `true`, milestones in the roadmap must declare an owner (0.76).",
+          "type": "boolean",
+          "default": false
+        },
         "require_present": {
           "description": "When `true`, missing roadmap or configured status files fail closed. When `false`, `gate check` passes over a missing file, and `roadmap check` fails on a missing roadmap file but not on a missing status file, unless `--strict`.",
           "type": "boolean",
           "default": false
+        },
+        "require_target": {
+          "description": "When `true`, milestones in the roadmap must declare a target date (0.76).",
+          "type": "boolean",
+          "default": false
+        },
+        "stale_ask_hours": {
+          "description": "Hours after which an unanswered `ask` on a work is reported as stale (0.76).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         },
         "status_path": {
           "description": "Repository-relative path to a status snapshot JSON document to verify (default `null`: none is verified, 0.61.3).\nA repository that tracks one names it here, for example `spec/status.json`.",

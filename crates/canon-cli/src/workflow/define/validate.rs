@@ -68,6 +68,30 @@ impl Definitions {
         if !edges_ok {
             return;
         }
+        // Check `requires` edges for multi-step cycles within the workflow.
+        let mut req_edges: BTreeMap<(String, String), Vec<(String, String)>> = BTreeMap::new();
+        for step in &effective.steps {
+            if !step.requires.is_empty() {
+                req_edges.insert(
+                    (effective.workflow.clone(), step.id.clone()),
+                    step.requires
+                        .iter()
+                        .map(|r| (effective.workflow.clone(), r.clone()))
+                        .collect(),
+                );
+            }
+        }
+        if let Some(cycle) = find_cycle(&req_edges) {
+            let (_, first_step) = &cycle[0];
+            if let Some(origin) = effective.step(first_step).map(|s| s.origin.clone()) {
+                let path: Vec<&str> = cycle.iter().map(|(_, s)| s.as_str()).collect();
+                self.problems.push(Problem::new(
+                    &origin.file,
+                    format!("{}/requires", origin.pointer),
+                    format!("`requires` makes a cycle: {}", path.join(" → ")),
+                ));
+            }
+        }
         self.check_conditions(effective);
         self.check_skips(effective);
         let first = effective.steps[0].id.as_str();

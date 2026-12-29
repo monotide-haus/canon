@@ -89,6 +89,7 @@ const NOT_CHANGE_KINDS: &[&str] = &[
     "finding_settlement",
     "item_event",
     "directive_event",
+    "milestone_event",
 ];
 const NOT_STATUS_KINDS: &[&str] = &[
     "scenario",
@@ -103,6 +104,7 @@ const NOT_STATUS_KINDS: &[&str] = &[
     "finding_settlement",
     "item_event",
     "directive_event",
+    "milestone_event",
 ];
 const NOT_DOMAIN_KINDS: &[&str] = &[
     "change",
@@ -121,6 +123,7 @@ const NOT_DOMAIN_KINDS: &[&str] = &[
     "change_state",
     "item_event",
     "directive_event",
+    "milestone_event",
 ];
 
 pub(crate) static TABLES: Tables = Tables {
@@ -142,6 +145,15 @@ pub(crate) static TABLES: Tables = Tables {
         ("retrieve", &[Rule::exactly_one(&["regime", "domain"]), Rule::requires("subject", &["domain"])]),
     ],
     validators: &[
+        (
+            "board",
+            &[Validator {
+                arguments: &["since"],
+                code: "INPUT_INVALID",
+                description: "Reads `--since` as a relative window (`<N>h`, `<N>d`, `<N>w`) or an RFC 3339 date/date-time; an RFC 3339 date must exist on the calendar: `2026-02-30` is refused.",
+                rejects: &["canon board --since 2026-02-30 --json"],
+            }],
+        ),
         (
             "query",
             &[

@@ -114,6 +114,9 @@ pub struct BoardArgs {
     /// Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable)
     #[arg(long = "directives", value_name = "N")]
     pub directives: Vec<String>,
+    /// Period window start for delta and burn-up reporting: an RFC 3339 date (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)
+    #[arg(long, value_name = "TIMESTAMP", value_parser = crate::board::parse_since_arg)]
+    pub since: Option<String>,
 }
 
 #[derive(Debug, Args)]

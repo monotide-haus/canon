@@ -170,6 +170,15 @@ pub struct RoadmapSection {
     /// reason with `--off-roadmap` when none applies (0.68). Absent: nothing is asked.
     #[serde(default)]
     pub works: Option<RoadmapWorks>,
+    /// When `true`, milestones in the roadmap must declare an owner (0.76).
+    #[serde(default)]
+    pub require_owner: bool,
+    /// When `true`, milestones in the roadmap must declare a target date (0.76).
+    #[serde(default)]
+    pub require_target: bool,
+    /// Hours after which an unanswered `ask` on a work is reported as stale (0.76).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale_ask_hours: Option<u64>,
 }
 
 /// `roadmap.works`.
@@ -188,6 +197,9 @@ impl Default for RoadmapSection {
             require_present: false,
             status_self_files: default_status_self_files(),
             works: None,
+            require_owner: false,
+            require_target: false,
+            stale_ask_hours: None,
         }
     }
 }

@@ -412,6 +412,14 @@
         "row"
       ]
     },
+    "AttributionMethod": {
+      "description": "How token usage recorded on a closed work was attributed to it.",
+      "type": "string",
+      "enum": [
+        "direct",
+        "session_prorata"
+      ]
+    },
     "Deliverable": {
       "description": "What a work can deliver.",
       "type": "string",
@@ -739,7 +747,8 @@
         "finding_settlement",
         "item_event",
         "directive_event",
-        "ci_run"
+        "ci_run",
+        "milestone_event"
       ]
     },
     "ReopenReason": {
@@ -906,6 +915,25 @@
         "outcome"
       ]
     },
+    "VarianceReason": {
+      "description": "Primary reason actual duration diverged from the raw estimate.",
+      "type": "string",
+      "enum": [
+        "scope_change",
+        "upstream_blocked",
+        "review_rework",
+        "env_failure",
+        "under_estimated"
+      ]
+    },
+    "WaitSplitStatus": {
+      "description": "Whether wait duration on a closed work was split into machine wait and blocked wait.",
+      "type": "string",
+      "enum": [
+        "split",
+        "unsplit"
+      ]
+    },
     "WorkAnswer": {
       "description": "`answer`: how this work stands to another one that is about the same.",
       "type": "object",
@@ -937,6 +965,30 @@
       "description": "`close`: the result of each deliverable, and the state of each row of the list.",
       "type": "object",
       "properties": {
+        "actual_active_min": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "actual_subagent_min": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "actual_wait_min": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "as_of": {
           "anyOf": [
             {
@@ -947,9 +999,35 @@
             }
           ]
         },
+        "attribution_method": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttributionMethod"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blocked_wait_min": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "current": {
           "description": "Whether this is the one result of its items that is shown first.",
           "type": "boolean"
+        },
+        "machine_wait_min": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
         "results": {
           "type": "array",
@@ -962,6 +1040,42 @@
           "items": {
             "$ref": "#/$defs/RowOutcome"
           }
+        },
+        "tokens_in": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "tokens_total": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "variance_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VarianceReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wait_split_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaitSplitStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1213,6 +1327,15 @@
             "type": "string"
           }
         },
+        "estimate_raw_min": {
+          "description": "Immutable raw duration estimate in minutes recorded at work opening (0.76).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "for_repositories": {
           "description": "The repositories the work is for, as `<owner>/<name>`, when it is not the one it is recorded in; empty for a work of none.",
           "type": [
@@ -1228,6 +1351,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/WorkRow"
+          }
+        },
+        "milestones": {
+          "description": "Direct milestone bindings (`<id>` or `<owner/name>:<id>`) declared when opening the work (0.76).",
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         },
         "not_compared": {

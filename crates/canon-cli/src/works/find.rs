@@ -143,6 +143,14 @@ impl Names {
         first: &str,
         given: &str,
     ) -> Result<Option<i64>, DbError> {
+        if let Some((repo, id)) = given.split_once(':') {
+            if repo == first || others(place, first).contains(&repo) {
+                let found = self.among(place, &[repo], id)?;
+                if let [key] = found[..] {
+                    return Ok(Some(key));
+                }
+            }
+        }
         let mut found = self.among(place, &[first], given)?;
         if found.is_empty() {
             found = self.among(place, &others(place, first), given)?;
@@ -223,6 +231,14 @@ pub(crate) fn known_as(place: &Place, id: &str) -> Result<Vec<Found>, DbError> {
 /// The one work `given` names in a repository the caller may read, this one first.
 pub(crate) fn anywhere(place: &Place, given: &str) -> Result<Option<Found>, DbError> {
     let _moment = one_moment(place.db.conn())?;
+    if let Some((repo, id)) = given.split_once(':') {
+        if repo == place.here || others(place, &place.here).contains(&repo) {
+            let found = ids(place, &[repo], id)?;
+            if let [(key, _, _)] = found.as_slice() {
+                return load(place, *key).map(Some);
+            }
+        }
+    }
     let mut found = ids(place, &[&place.here], given)?;
     if found.is_empty() {
         found = ids(place, &others(place, &place.here), given)?;

@@ -32,11 +32,12 @@ use super::{
 use crate::record_index::{listing, Index, Swept, ARCHIVE, BESIDE};
 
 /// The kinds of the ledger that are read for damage alone; only this check does, so the index names them apart.
-const DAMAGE_ALONE: [RecordKind; 4] = [
+const DAMAGE_ALONE: [RecordKind; 5] = [
     RecordKind::PreservationEvent,
     RecordKind::WorkEvent,
     RecordKind::ItemEvent,
     RecordKind::DirectiveEvent,
+    RecordKind::MilestoneEvent,
 ];
 
 /// The records a check of some changes reads (module doc).

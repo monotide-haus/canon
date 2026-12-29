@@ -13,6 +13,7 @@ use crate::directive_event::DirectiveEvent;
 use crate::envelope::RecordKind;
 use crate::evidence::{validate_envelope_shape, validate_evidence, FailureClass, RawRecord};
 use crate::item_event::ItemEvent;
+use crate::milestone_event::MilestoneEvent;
 use crate::records::*;
 use crate::work_event::WorkEvent;
 
@@ -56,6 +57,7 @@ fn round_trip_well_formed(kind: RecordKind, json: &serde_json::Value) {
         RecordKind::ItemEvent => check!(ItemEvent),
         RecordKind::DirectiveEvent => check!(DirectiveEvent),
         RecordKind::CiRun => check!(CiRunRecord),
+        RecordKind::MilestoneEvent => check!(MilestoneEvent),
     }
 }
 

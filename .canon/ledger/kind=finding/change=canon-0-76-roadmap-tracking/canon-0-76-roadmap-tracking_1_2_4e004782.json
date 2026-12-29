@@ -1,0 +1,47 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "9789aae4-29d5-4cd0-8aaa-67e99da97802"
+  },
+  "at": "2026-12-29T21:03:43.507947333Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-76-roadmap-tracking",
+  "code_tree": "594e315d7758ee4c5d0daccda0c4d17f587459ad",
+  "digest": "sha256:f8b88b3df0f8a6bd8c68f7c2bba0f4ff4a377c47c9ce74174ae1949f06534618",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "                        entry.insert(key.to_string(), val.clone());\n                    }\n                }\n                waiting.push(Value::Object(entry));\n            }\n        }\n    }\n    if let Some(questions) = data.get(\"questionsWaiting\").and_then(Value::as_array) {\n        for item in questions {\n            waiting.push(with_repo(repo, item));\n        }\n    }\n    waiting\n}\n\nfn fold_hot_sheet(\n    repo: &str,\n    data: &Value,\n    repo_waiting: &[Value],\n    hot_sheet: &mut PortfolioHotSheet,\n) {\n    if let Some(sheet) = data.get(\"hotSheet\").and_then(Value::as_object) {\n        if let Some(items) = sheet.get(\"completed\").and_then(Value::as_array) {",
+    "prefix": "key).filter(|v| !v.is_null()) {\n",
+    "suffix": "\n            hot_sheet\n         "
+  },
+  "file_ref": "crates/canon-server/src/web_portfolio.rs:387-409",
+  "first_fixed": {
+    "at": "2026-12-29T21:03:43.507947333Z",
+    "by": {
+      "agent_id": "canon-owner",
+      "role": "implementer",
+      "session_id": "9789aae4-29d5-4cd0-8aaa-67e99da97802"
+    }
+  },
+  "introduced_by": "a08e92c58565bb212998c7d9cec7f5e29f3221d9",
+  "kind": "finding",
+  "reason": "fold_hot_sheet now folds real BoardReport string hotSheet summaries and delta.completedWorks/completedMilestones, verified in web_portfolio and identity E2E tests",
+  "resolution_code_tree": "2a0e6ecdcff959e8ddb0619ac5046565da4762ac",
+  "resolution_sha": "877dc525d74a78f8dc2e21190e9036a1ff770277",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MB1RX3G6KT164P0Z8WYMTSC7",
+  "reviewed_sha": "e51fffc8b09e104a90654588b2c4d2c1a62f2385",
+  "reviewer": "roadmap-code-reviewer",
+  "round": 1,
+  "scenario_ids": [
+    "roadmap.tracking.09"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "stage": "code",
+  "summary": "fold_hot_sheet expects JSON arrays for hotSheet.completed/atRiskOrBlocked/needsDecision and returns early, but BoardHotSheet serializes those three fields as JSON strings, so GET /web/api/board always returns empty hotSheet arrays; fallback line 412 also reads nonexistent delta.completedSince instead of completedWorks/completedMilestones",
+  "worktree_dirty": false
+}

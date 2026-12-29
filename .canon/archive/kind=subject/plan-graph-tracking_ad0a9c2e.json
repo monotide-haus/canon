@@ -1,0 +1,20 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer"
+  },
+  "at": "2026-12-29T17:14:36.188448130Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_ids": [
+    "canon-0-76-roadmap-tracking"
+  ],
+  "digest": "sha256:8f137a7e33812326ed5438e983a5130a412aaa1eb6f06bfa26d20cc9f5e5c6e1",
+  "domain": "planning",
+  "kind": "subject",
+  "owner_role": "implementer",
+  "schema": 2,
+  "status": "specced",
+  "subject_id": "plan-graph-tracking",
+  "summary": "",
+  "title": "Plan graph tracking, schedule ledger, calibration and portfolio board"
+}

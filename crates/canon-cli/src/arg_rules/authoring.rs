@@ -460,6 +460,16 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon directives mark 41 answered --decision #412 --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon directives mark 41 answered --decision #412 --actor ada"] },
         ]),
+        ("milestones reschedule", &[
+            Validator { arguments: &["target"], code: "INPUT_INVALID", description: super::CALENDAR, rejects: &["canon milestones reschedule first-release --target 2026-02-30 --reason delayed --actor ada --session s1"] },
+            Validator { arguments: &["decision"], code: "INPUT_INVALID", description: A_DECISION, rejects: &["canon milestones reschedule first-release --target 2027-02-15 --reason delayed --decision decision:reference --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon milestones reschedule first-release --target 2027-02-15 --reason delayed --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon milestones reschedule first-release --target 2027-02-15 --reason delayed --actor ada"] },
+        ]),
+        ("milestones health", &[
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon milestones health first-release --health at-risk --note growing --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon milestones health first-release --health at-risk --note growing --actor ada"] },
+        ]),
         ("works list", &[
             Validator { arguments: &["directive"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon works list --directive directive:41"] },
         ]),
@@ -620,7 +630,7 @@ pub(crate) static TABLES: Tables = Tables {
     ],
     domains: &[
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "deliver"), Domain::matching(DELIVERS)).inside(&["code=ada", "code=none", "code="]).outside(&["", "code", "size=ada", "code=a\nb"]),
-        DomainRow::new(Scope::Arguments(&["directives mark", "items mark", "items replace"], "decision"), Domain::matching(DECISION))
+        DomainRow::new(Scope::Arguments(&["directives mark", "items mark", "items replace", "milestones reschedule"], "decision"), Domain::matching(DECISION))
             .inside(&["decision:77", "#412", "acme/widget#412", "https://example.com/a", "3f2a91bc", "evidence:run-1"])
             .outside(&["", "why not", "<decision>", "decision:", "decision:<ref>", "#", "412"]),
         DomainRow::new(Scope::Arguments(&["items mark"], "for"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),

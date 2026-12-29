@@ -1,4 +1,221 @@
 {
+  "milestones": [
+    {
+      "id": "atip-and-core-gates",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.49.0"
+        }
+      },
+      "order": 1,
+      "owner": "canon-owner",
+      "priority": "P0",
+      "stage": "proof",
+      "title": "증거와 리뷰와 지적이 갖춰져야 일이 끝난 것으로 본다"
+    },
+    {
+      "id": "record-format-and-dsse",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.58.0"
+        }
+      },
+      "order": 2,
+      "owner": "canon-owner",
+      "priority": "P0",
+      "stage": "proof",
+      "title": "기록의 형식을 하나로 정하고, 누가 승인했는지 서명으로 남긴다"
+    },
+    {
+      "dependsOn": [
+        "record-format-and-dsse"
+      ],
+      "id": "workflow-and-diff-gates",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.59.0"
+        }
+      },
+      "order": 3,
+      "owner": "canon-owner",
+      "priority": "P0",
+      "stage": "proof",
+      "title": "바뀐 파일에 맞는 검사만 하고, 바뀐 줄을 함께 본다"
+    },
+    {
+      "dependsOn": [
+        "workflow-and-diff-gates"
+      ],
+      "id": "roadmap-and-coverage-gates",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.60.0"
+        }
+      },
+      "order": 4,
+      "owner": "canon-owner",
+      "priority": "P0",
+      "stage": "proof",
+      "title": "로드맵을 파일로 두고, 어긋난 곳을 검사가 알린다"
+    },
+    {
+      "id": "records-on-a-server",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.63.1"
+        }
+      },
+      "order": 5,
+      "owner": "canon-owner",
+      "priority": "P1",
+      "stage": "server",
+      "title": "기록을 제품의 저장소에서 떼어 서버에 둔다"
+    },
+    {
+      "dependsOn": [
+        "records-on-a-server"
+      ],
+      "id": "works-on-the-server",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.65.0"
+        }
+      },
+      "order": 6,
+      "owner": "canon-owner",
+      "priority": "P1",
+      "stage": "works",
+      "title": "할 일과 이어받기를 같은 서버에서 한다"
+    },
+    {
+      "dependsOn": [
+        "works-on-the-server"
+      ],
+      "id": "milestones-by-count",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
+      },
+      "order": 7,
+      "owner": "canon-owner",
+      "priority": "P1",
+      "stage": "works",
+      "title": "마일스톤이 끝났는지를 사람이 적지 않고 센다"
+    },
+    {
+      "dependsOn": [
+        "milestones-by-count"
+      ],
+      "id": "directives-to-works",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
+      },
+      "order": 8,
+      "owner": "canon-owner",
+      "priority": "P1",
+      "stage": "works",
+      "title": "사람의 지시마다 어느 일이 답했는지 보인다"
+    },
+    {
+      "id": "seen-before-shipping",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
+      },
+      "order": 9,
+      "owner": "canon-owner",
+      "priority": "P1",
+      "stage": "proof",
+      "title": "고쳤다고 닫은 문제를 다른 사람이 본 뒤에 내보낸다"
+    },
+    {
+      "id": "read-what-changed",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.68.0"
+        }
+      },
+      "order": 10,
+      "owner": "canon-owner",
+      "priority": "P1",
+      "stage": "server",
+      "title": "기록이 많은 저장소에서도 명령이 몇 초 안에 끝난다"
+    },
+    {
+      "dependsOn": [
+        "directives-to-works",
+        "read-what-changed"
+      ],
+      "id": "product-board-and-default-roadmap",
+      "links": {
+        "changes": [
+          "canon-0-75-board"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.75.0"
+        }
+      },
+      "order": 11,
+      "owner": "canon-owner",
+      "priority": "P0",
+      "stage": "works",
+      "title": "저장소 현황을 한 번에 읽는 제품판과 기본 로드맵 경로를 제공한다"
+    },
+    {
+      "dependsOn": [
+        "product-board-and-default-roadmap"
+      ],
+      "id": "plan-graph-tracking-and-calibration",
+      "links": {
+        "changes": [
+          "canon-0-76-roadmap-tracking"
+        ],
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.76.0"
+        }
+      },
+      "order": 12,
+      "owner": "canon-owner",
+      "priority": "P0",
+      "stage": "works",
+      "target": "2026-12-30",
+      "title": "일과 마일스톤을 직접 잇고 목표일 밀림·의존 순환·추정 교정과 주간 변화를 자동 계산한다"
+    },
+    {
+      "dependsOn": [
+        "plan-graph-tracking-and-calibration"
+      ],
+      "id": "formal-evidence-and-work-due",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.77.0"
+        }
+      },
+      "order": 13,
+      "owner": "canon-owner",
+      "priority": "P1",
+      "stage": "proof",
+      "target": "2026-12-31",
+      "title": "형식검증 증거 층과 일의 목표 시각 칸을 원장에 추가한다"
+    }
+  ],
   "schemaVersion": 2,
   "stages": [
     {
@@ -12,153 +229,6 @@
     {
       "id": "works",
       "title": "계획부터 인계까지 하나로 잇는다"
-    }
-  ],
-  "milestones": [
-    {
-      "id": "atip-and-core-gates",
-      "title": "증거와 리뷰와 지적이 갖춰져야 일이 끝난 것으로 본다",
-      "order": 1,
-      "priority": "P0",
-      "stage": "proof",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.49.0"
-        }
-      }
-    },
-    {
-      "id": "record-format-and-dsse",
-      "title": "기록의 형식을 하나로 정하고, 누가 승인했는지 서명으로 남긴다",
-      "order": 2,
-      "priority": "P0",
-      "stage": "proof",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.58.0"
-        }
-      }
-    },
-    {
-      "id": "workflow-and-diff-gates",
-      "title": "바뀐 파일에 맞는 검사만 하고, 바뀐 줄을 함께 본다",
-      "order": 3,
-      "priority": "P0",
-      "dependsOn": [
-        "record-format-and-dsse"
-      ],
-      "stage": "proof",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.59.0"
-        }
-      }
-    },
-    {
-      "id": "roadmap-and-coverage-gates",
-      "title": "로드맵을 파일로 두고, 어긋난 곳을 검사가 알린다",
-      "order": 4,
-      "priority": "P0",
-      "dependsOn": [
-        "workflow-and-diff-gates"
-      ],
-      "stage": "proof",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.60.0"
-        }
-      }
-    },
-    {
-      "id": "records-on-a-server",
-      "title": "기록을 제품의 저장소에서 떼어 서버에 둔다",
-      "order": 5,
-      "priority": "P1",
-      "stage": "server",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.63.1"
-        }
-      }
-    },
-    {
-      "id": "works-on-the-server",
-      "title": "할 일과 이어받기를 같은 서버에서 한다",
-      "order": 6,
-      "priority": "P1",
-      "dependsOn": [
-        "records-on-a-server"
-      ],
-      "stage": "works",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.65.0"
-        }
-      }
-    },
-    {
-      "id": "milestones-by-count",
-      "title": "마일스톤이 끝났는지를 사람이 적지 않고 센다",
-      "order": 7,
-      "priority": "P1",
-      "dependsOn": [
-        "works-on-the-server"
-      ],
-      "stage": "works",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.68.0"
-        }
-      }
-    },
-    {
-      "id": "directives-to-works",
-      "title": "사람의 지시마다 어느 일이 답했는지 보인다",
-      "order": 8,
-      "priority": "P1",
-      "dependsOn": [
-        "milestones-by-count"
-      ],
-      "stage": "works",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.68.0"
-        }
-      }
-    },
-    {
-      "id": "seen-before-shipping",
-      "title": "고쳤다고 닫은 문제를 다른 사람이 본 뒤에 내보낸다",
-      "order": 9,
-      "priority": "P1",
-      "stage": "proof",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.68.0"
-        }
-      }
-    },
-    {
-      "id": "read-what-changed",
-      "title": "기록이 많은 저장소에서도 명령이 몇 초 안에 끝난다",
-      "order": 10,
-      "priority": "P1",
-      "stage": "server",
-      "links": {
-        "release": {
-          "tagPrefix": "v",
-          "version": "0.68.0"
-        }
-      }
     }
   ]
 }

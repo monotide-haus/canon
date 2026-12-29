@@ -2,6 +2,29 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.76.0 (2026-12-30)
+
+Direct work-to-milestone binding, schedule-change ledger, unified DAG checks, empirical duration calibration, and portfolio board (`canon-0-76-roadmap-tracking`).
+
+### Added
+
+- `canon milestones reschedule` and `canon milestones health`: record append-only `milestone_event` records (schema 1) for target-date changes (`target_set`, `target_slipped`) and declared health (`health_declared`), updating the roadmap target date and reporting `retroactiveTarget` and `onTime` without rewriting prior targets.
+- `canon works open --milestone` / `canon works describe --milestone`, `--for-repository`, `--ready`, and `canon works close` estimation/actuals telemetry (`--estimate-raw-min`, `--actual-active-min`, `--actual-wait-min`, `--machine-wait-min`, `--blocked-wait-min`, `--actual-subagent-min`, `--wait-split-status`, `--tokens-in`, `--tokens-total`, `--attribution-method`, `--variance-reason`).
+- `canon works calibrate`: empirical Bayes shrinkage from the `0.10` prior toward direct measured estimate-to-actual pairs (from closed works or `--actuals-tsv`), isolating prorated rows and reporting sparse classes explicitly without monetary cost fields.
+- `canon board --since <TIMESTAMP>`: period deltas, scope-separated burn-up counts, stale open asks (`roadmap.stale_ask_hours`), critical-path float, computed risk, transitive root blockers, and a three-line hot-sheet summary.
+- `canon graph audit`: checks forward gaps, backward orphans, and dependency cycles across directives, items, milestones, workflows, and works.
+- `canon-server`: read-only portfolio board endpoint (`GET /web/api/board`), mirrored release-tag resolution for release milestones, and `milestones.reschedule` / `milestones.health` support.
+- `canon works block` validation and automatic settling of standing blocks with newly ready work reporting on `canon works close`; cross-repository `dependsOn`, cycle detection, and `roadmap.require_owner` / `roadmap.require_target` checks in `canon roadmap check`; unexplained target-date edit check in `canon gate check --diff`.
+
+## 0.75.0 (2026-12-29)
+
+Single-snapshot product board and default `.canon/roadmap.json` discovery (`canon-0-75-board`).
+
+### Added
+
+- `canon board`: returns works, milestones, subjects, directives, blockers, unlinked works, timeline, unread sources, and optional roadmap/status passthrough sections (`stages`, `layers`, `rows`, `questionsWaiting`) from one repository snapshot.
+- Default `.canon/roadmap.json` path fallback when `roadmap:` is omitted from `canon.yaml`, plus `GET /repos/{owner}/{repo}/v2/board` on `canon-server`.
+
 ## 0.74.0 (2026-12-29)
 
 Evidence staleness can now be judged from the latest default-branch CI run instead of commit distance (`canon-0-74-ci-run-staleness`).

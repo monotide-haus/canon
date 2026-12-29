@@ -139,6 +139,15 @@ pub fn run(cli: Cli) -> ExitCode {
             crate::cli::MilestoneCommand::Get(args) => {
                 ExitCode::from(crate::roadmap::milestones::run_get(&args))
             }
+            crate::cli::MilestoneCommand::Reschedule(args) => {
+                ExitCode::from(crate::roadmap::events::run_reschedule(&args))
+            }
+            crate::cli::MilestoneCommand::Health(args) => {
+                ExitCode::from(crate::roadmap::events::run_health(&args))
+            }
+        },
+        Command::Graph { action } => match action {
+            crate::cli::GraphCommand::Audit(args) => ExitCode::from(crate::graph_audit::run(&args)),
         },
         Command::Records { action } => match action {
             crate::cli::RecordsCommand::Missing(args) => ExitCode::from(crate::missing::run(&args)),

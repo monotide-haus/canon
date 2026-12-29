@@ -32,6 +32,7 @@ pub fn run(cmd: WorkCommand) -> ExitCode {
         WorkCommand::Look(args) => look::run(&args),
         WorkCommand::Close(args) => close::run(&args),
         WorkCommand::Withdraw(args) => withdraw::run(&args),
+        WorkCommand::Calibrate(args) => crate::roadmap::calibration::run(&args),
     })
 }
 

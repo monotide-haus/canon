@@ -370,6 +370,11 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
                 Component::Int(int(ci, "attempt")?),
             ]
         }
+        RecordKind::MilestoneEvent => vec![
+            Component::Text(text(json, "milestone_id")?.to_string()),
+            id(json, "event")?,
+            Component::Id(text(json, "event_id")?.to_ascii_lowercase()),
+        ],
     })
 }
 
@@ -433,6 +438,7 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::ItemEvent => "{source}_{item|-}_{event_id}",
         RecordKind::DirectiveEvent => "{directive}_{event}_{event_id}",
         RecordKind::CiRun => "{provider}_{run}_{attempt}",
+        RecordKind::MilestoneEvent => "{milestone_id}_{event}_{event_id}",
     };
     format!("kind={}/{parts}_{{digest8}}.json", kind.as_str())
 }

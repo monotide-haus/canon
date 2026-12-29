@@ -46,6 +46,10 @@ CREATE TABLE event (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, pla
 CREATE TABLE said_twice (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, place INTEGER NOT NULL, what TEXT NOT NULL, PRIMARY KEY (work, place)) WITHOUT ROWID;
 CREATE TABLE target (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, repository TEXT NOT NULL, item TEXT NOT NULL, PRIMARY KEY (work, repository, item)) WITHOUT ROWID;
 CREATE INDEX target_item ON target (repository, item);
+CREATE TABLE work_for (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, repository TEXT NOT NULL, PRIMARY KEY (work, repository)) WITHOUT ROWID;
+CREATE INDEX work_for_repo ON work_for (repository);
+CREATE TABLE work_milestone (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, repository TEXT NOT NULL, milestone TEXT NOT NULL, PRIMARY KEY (work, repository, milestone)) WITHOUT ROWID;
+CREATE INDEX work_milestone_repo ON work_milestone (repository, milestone);
 CREATE TABLE row (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, repository TEXT NOT NULL, id TEXT NOT NULL, version TEXT, state TEXT, proof TEXT, PRIMARY KEY (work, repository, id)) WITHOUT ROWID;
 CREATE INDEX row_id ON row (repository, id);
 CREATE TABLE deliverable (work INTEGER NOT NULL REFERENCES work ON DELETE CASCADE, row TEXT NOT NULL, performer TEXT NOT NULL, PRIMARY KEY (work, row, performer)) WITHOUT ROWID;
@@ -76,7 +80,7 @@ CREATE TABLE IF NOT EXISTS request (repository TEXT NOT NULL, key TEXT NOT NULL,
 /// What a file has to say of itself to be taken as it is: this version of canon made its tables, in this schema of the
 /// database. Two builds of one version can differ in [`KEPT`], which the derived text does not show: the number is raised
 /// with every change of it.
-const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), ", schema 4");
+const MADE_BY: &str = concat!("canon ", env!("CARGO_PKG_VERSION"), ", schema 5");
 
 /// Why the database could not be used.
 #[derive(Debug, thiserror::Error)]

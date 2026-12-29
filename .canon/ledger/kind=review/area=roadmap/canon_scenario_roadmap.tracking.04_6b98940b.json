@@ -1,0 +1,41 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "roadmap-code-reviewer",
+    "role": "reviewer",
+    "session_id": "db86b4c2-e8c8-40f8-b959-40b9d3c6df56",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T21:08:52.790297064Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "2a0e6ecdcff959e8ddb0619ac5046565da4762ac",
+  "digest": "sha256:f190d1ced02da50b860295f05ed8ecd6324d2f0236cf5d001044f88594605484",
+  "fixes_seen": [
+    {
+      "finding": "canon-0-76-roadmap-tracking#1.4",
+      "first_fixed": "2026-12-29T21:03:43.919736084Z"
+    }
+  ],
+  "kind": "review",
+  "pin": "675dfc9f6c969ae0c3afdbdbd016e967596bff91",
+  "pins": {
+    "checks": [
+      {
+        "checks": [],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "f503d05440e2c8850f7000fdea184116458ea58fb95877b1ddda74fc997bac57",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "original_spec_ref": ".canon/changes/canon-0-76-roadmap-tracking/brief.md"
+  },
+  "review_id": "01MB1T4WDP0SA5V03MMYV4535G",
+  "reviewer": "roadmap-code-reviewer",
+  "scenario_id": "roadmap.tracking.04",
+  "schema": 3,
+  "worktree_dirty": false
+}

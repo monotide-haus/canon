@@ -46,4 +46,6 @@ pub const SITES: &[Site] = &[
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#4", Kind::Precondition("relayed 0.58b migration validates --relay-ref grammar")),
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#5", Kind::Precondition("relayed 0.58b migration requires --approver")),
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#6", Kind::Precondition("relayed 0.58b migration requires --actor")),
+    site("board/mod.rs:build:INPUT_INVALID#1", Kind::Domain { command: "board", argument: "since" }),
+    site("roadmap/calibration.rs:build:INPUT_INVALID#1", Kind::Precondition("reads the file passed to `--actuals-tsv` from disk")),
 ];

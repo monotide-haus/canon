@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "roadmap-code-reviewer",
+    "role": "reviewer"
+  },
+  "at": "2026-12-29T20:47:44.121803590Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-76-roadmap-tracking",
+  "code_tree": "594e315d7758ee4c5d0daccda0c4d17f587459ad",
+  "digest": "sha256:953ff4f42ed181a4b22f1e1bf0d15c3b7b85f594df7a872ee9dab381af2ff607",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "\n/// Derive a conservation-of-total [`MilestoneProgress`] from a milestone [`Judgement`].\npub(crate) fn progress_of(judgement: &Judgement) -> MilestoneProgress {\n    let mut progress = MilestoneProgress::default();\n    match &judgement.counted {\n        Counted::Items(sum) => {\n            progress.done = sum.built;\n            progress.in_progress = sum.in_work;\n            progress.open = sum.open;\n            progress.deferred = sum.deferred;\n            progress.dropped = sum.dropped + sum.note;\n            progress.unknown = judgement.not_read.len();\n        }\n        Counted::Works { named, finished } => {\n            progress.done = *finished;\n            progress.in_progress = named.saturating_sub(*finished);\n            progress.unknown = judgement.not_read.len();\n        }\n        Counted::Subjects { named, shipped } => {\n            let in_progress = judgement\n                .left\n                .iter()\n                .filter(|left| {\n                    matches!(\n                        left,\n                        Left::Subject {\n                            status: SubjectStatus::Building | SubjectStatus::Verifying,\n                            ..\n                        }\n                    )\n                })\n                .count();\n            let remaining = named.saturating_sub(*shipped);\n            progress.done = *shipped;\n            progress.in_progress = in_progress.min(remaining);\n            progress.open = remaining.saturating_sub(progress.in_progress);\n            progress.unknown = judgement.not_read.len();\n        }\n        Counted::Release { exists, .. } => {\n            if !judgement.not_read.is_empty() {\n                progress.unknown = 1;\n            } else if *exists {\n                progress.done = 1;\n            } else {\n                progress.open = 1;\n            }\n        }\n        Counted::Nothing => {}\n    }\n    progress.total = progress.done\n        + progress.in_progress\n        + progress.open\n        + progress.deferred\n        + progress.dropped\n        + progress.unverified\n        + progress.unknown;\n    let active = progress.total.saturating_sub(progress.dropped);\n    progress.pct = (active > 0).then(|| {",
+    "prefix": "e\")]\n    pub pct: Option<u8>,\n}\n",
+    "suffix": "\n        let raw = progress.done"
+  },
+  "file_ref": "crates/canon-cli/src/roadmap/count.rs:80-137",
+  "kind": "finding",
+  "review_id": "01MB1RX30JQ6RJRFX8S0JQEWQK",
+  "reviewed_sha": "e51fffc8b09e104a90654588b2c4d2c1a62f2385",
+  "reviewer": "roadmap-code-reviewer",
+  "round": 1,
+  "schema": 3,
+  "seq": 6,
+  "severity": "note",
+  "stage": "code",
+  "summary": "brief.md F3 mentions directive-link fallback and unverified progress counts, whereas count.rs follows docs/design/020-plan-graph.md by excluding links.directives as a progress basis and leaving unverified at 0; BoardMilestone also omits MilestoneProgress",
+  "worktree_dirty": false
+}

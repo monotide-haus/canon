@@ -72,8 +72,12 @@ const NOT_OF_WORKS: [&str; 4] = [
     paths::MIGRATE_DIR,
 ];
 
-/// The kinds of records that decide which milestone counts a work: where an item went, and which scenarios still stand.
-const OF_MILESTONES: [&str; 2] = ["kind=item_event", "kind=scenario_state"];
+/// The kinds of records that decide which milestone counts a work: where an item went, which scenarios still stand, and milestone schedule events.
+const OF_MILESTONES: [&str; 3] = [
+    "kind=item_event",
+    "kind=scenario_state",
+    "kind=milestone_event",
+];
 
 /// The kinds of records no state of an item rests on.
 const NOT_OF_ITEMS: [&str; 6] = [

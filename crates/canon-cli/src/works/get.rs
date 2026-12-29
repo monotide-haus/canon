@@ -236,9 +236,11 @@ fn get(args: &WorkGetArgs) -> Result<Got, CliError> {
     let leftovers = Leftovers::new(&place);
     let already_done = leftovers.of(&found, line.holder.as_ref())?;
     let off_roadmap = opening.and_then(|(_, opening)| opening.off_roadmap.clone());
+    let estimate_raw_min = opening.and_then(|(_, opening)| opening.estimate_raw_min);
     let report = WorkReport {
         membership,
         off_roadmap,
+        estimate_raw_min,
         given: view::given(&place, &found)?,
         former_ids: view::former_ids(&found),
         opened_at: view::opened_at(&found),
@@ -344,6 +346,9 @@ pub(crate) fn say(report: &WorkReport, here: &str) {
         "off the roadmap",
         report.off_roadmap.clone().unwrap_or_default(),
     );
+    if let Some(estimate) = report.estimate_raw_min {
+        part("estimate", format!("{estimate} min"));
+    }
     part("delivers", report.deliverables.join(", "));
     part("no search given for", report.search_not_given.join(", "));
     part(

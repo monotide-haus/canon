@@ -1,0 +1,48 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "9789aae4-29d5-4cd0-8aaa-67e99da97802"
+  },
+  "at": "2026-12-29T21:03:43.717240396Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-76-roadmap-tracking",
+  "code_tree": "594e315d7758ee4c5d0daccda0c4d17f587459ad",
+  "digest": "sha256:27869c9525ab7c388030ccf7680ccc0409db1f77a76d2618536fa9be77ce04aa",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "                                }\n                            }\n                        }\n                    }",
+    "prefix": "ved_at = Some(tok.to_string());\n",
+    "suffix": "\n                }\n            }"
+  },
+  "file_ref": "crates/canon-cli/src/board/mod.rs:536-539",
+  "first_fixed": {
+    "at": "2026-12-29T21:03:43.717240396Z",
+    "by": {
+      "agent_id": "canon-owner",
+      "role": "implementer",
+      "session_id": "9789aae4-29d5-4cd0-8aaa-67e99da97802"
+    }
+  },
+  "introduced_by": "a08e92c58565bb212998c7d9cec7f5e29f3221d9",
+  "kind": "finding",
+  "reason": "board/mod.rs now merges direct_works_by_milestone before judge and qualifies cross-repo work IDs, verified in roadmap_tracking_01",
+  "resolution_code_tree": "2a0e6ecdcff959e8ddb0619ac5046565da4762ac",
+  "resolution_sha": "877dc525d74a78f8dc2e21190e9036a1ff770277",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MB1RX3G6KT164P0Z8WYMTSC7",
+  "reviewed_sha": "e51fffc8b09e104a90654588b2c4d2c1a62f2385",
+  "reviewer": "roadmap-code-reviewer",
+  "round": 1,
+  "scenario_ids": [
+    "roadmap.tracking.01",
+    "roadmap.tracking.05"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "blocker",
+  "stage": "code",
+  "summary": "board calls judge(&m.links, &known) without merging direct work-to-milestone bindings (unlike milestones.rs), so directly-bound milestones report counted=nothing and state=planned on canon board while milestones get reports progress/done; board/mod.rs:310-315 also drops the repository prefix for cross-repo work IDs",
+  "worktree_dirty": false
+}

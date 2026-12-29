@@ -1,0 +1,16 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "session_id": "9789aae4-29d5-4cd0-8aaa-67e99da97802"
+  },
+  "at": "2026-12-29T19:56:38.871631350Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "digest": "sha256:4c9e0462ea5a792bf46177f49970fa2cd939dde876243280a8ebdba808c6c4f8",
+  "event": "target_set",
+  "event_id": "01MB1P0M2QQXV3JJVP96E8AMBM",
+  "kind": "milestone_event",
+  "milestone_id": "formal-evidence-and-work-due",
+  "reason": "initial release target for canon 0.77.0 formal evidence and work due",
+  "schema": 1,
+  "target": "2026-12-31"
+}

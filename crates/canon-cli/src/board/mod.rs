@@ -1,8 +1,10 @@
 //! `canon board`: single-answer product board reading from one repository snapshot (`canon-0-75-board` F1 & F2).
 
+mod delta;
 mod helpers;
 mod types;
 
+pub use delta::parse_since_arg;
 pub use types::*;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -15,18 +17,19 @@ use canon_policy::SchemaRegistry;
 use chrono::{DateTime, NaiveDate, Utc};
 
 use self::helpers::{
-    build_subjects, collect_live_changes, has_unverified_target, held_closed, push_unread,
-    quiet_bucket, read_git_tags, read_raw_roadmap_extras, resolve_roadmap_path, BoardWorkLookup,
-    ChangeMeta,
+    build_subjects, collect_live_changes, has_unverified_target, held_closed, is_work_held_up,
+    push_unread, quiet_bucket, read_git_tags, read_milestone_events, read_raw_roadmap_extras,
+    resolve_roadmap_path, standing_block_targets, BoardWorkLookup, ChangeMeta,
 };
 use crate::cli::top::BoardArgs;
-use crate::cli_error::{CliError, CliErrorExt as _};
+use crate::cli_error::{refused, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::directives::DirectiveState;
 use crate::items::{Lines, States};
 use crate::roadmap::count::{
     counted_items, judge, ChangeSeen, Judgement, Known, MilestoneState, Tree, Unread,
 };
+use crate::roadmap::cpm::{self, CpmMilestoneInput};
 use crate::roadmap::status_check::read_status_extras;
 use crate::roadmap::{load_roadmap_section, milestones, RoadmapHealth, StatusHealth};
 use crate::works::compare::ItemRef;
@@ -72,6 +75,17 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
     );
     let raw_extras = read_raw_roadmap_extras(&repo, &roadmap_path);
     let milestones_doc = milestones::roadmap(&repo)?.unwrap_or_default();
+    let (milestone_events, milestone_event_unread) = read_milestone_events(&repo);
+    let held_up = standing_block_targets(&place, now)?;
+
+    let since_dt = match args.since.as_deref() {
+        Some(raw) => {
+            let spec = delta::parse_since(raw)
+                .map_err(|msg| refused("INPUT_INVALID", msg).field("/since"))?;
+            Some(spec.resolve(now))
+        }
+        None => None,
+    };
 
     // Optional status file pass-through (`layers`, `rows`, `questionsWaiting`).
     let status_extras = roadmap_section
@@ -104,6 +118,9 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 reason: out.reason.clone(),
             },
         );
+    }
+    for item in milestone_event_unread {
+        push_unread(&mut unread, &mut unread_seen, item);
     }
 
     // Collect every directive number referenced by works, milestones, or `--directives`.
@@ -202,6 +219,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
     let mut unlinked_works: Vec<String> = Vec::new();
     let mut timeline: Vec<BoardTimelineEvent> = Vec::new();
     let mut milestone_works: HashMap<String, Vec<String>> = HashMap::new();
+    let mut blocked_work_ids: HashSet<String> = HashSet::new();
 
     for BoardWorkRow {
         found,
@@ -297,10 +315,15 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             .iter()
             .map(|m| {
                 if m.repository == place.here {
-                    milestone_works
-                        .entry(m.id.clone())
-                        .or_default()
-                        .push(found.id.clone());
+                    let work_ref = if found.repository == place.here {
+                        found.id.clone()
+                    } else {
+                        format!("{}:{}", found.repository, found.id)
+                    };
+                    let entry = milestone_works.entry(m.id.clone()).or_default();
+                    if !entry.contains(&work_ref) {
+                        entry.push(work_ref);
+                    }
                 }
                 BoardMilestoneRef {
                     repo: Some(m.repository.clone()),
@@ -393,8 +416,16 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             }
         }
 
-        if state == WorkState::Open && work_milestones.is_empty() {
-            unlinked_works.push(found.id.clone());
+        if state == WorkState::Open {
+            let own_blocked = standing_waits.iter().any(|w| w.kind != "block")
+                || !open_asks.is_empty()
+                || overdue_waits.iter().any(|w| w.kind != "block");
+            if own_blocked || is_work_held_up(found, &held_up) {
+                blocked_work_ids.insert(found.id.clone());
+            }
+            if work_milestones.is_empty() {
+                unlinked_works.push(found.id.clone());
+            }
         }
 
         works.push(BoardWork {
@@ -532,7 +563,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
     let milestones = if milestones_doc.is_empty() {
         Vec::new()
     } else {
-        let lookup = BoardWorkLookup::new(&place, now)?;
+        let lookup = BoardWorkLookup::new(&place, now, held_up);
         let (held, closed) = held_closed(&place)?;
         let every_work_read = (place::is_told() || !crate::served::served())
             && place
@@ -572,9 +603,25 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             .collect();
         states.ask(all_counted.iter().map(String::as_str));
 
-        let judgements: Vec<Judgement> = milestones_doc
+        let direct_by_milestone = milestones::direct_works_by_milestone(&place)?;
+        let effective_links: Vec<_> = milestones_doc
             .iter()
-            .map(|m| judge(&m.links, &known))
+            .map(|m| {
+                let mut links = m.links.clone();
+                if let Some(direct) = direct_by_milestone.get(&m.id) {
+                    for work_ref in direct {
+                        if !links.works.contains(work_ref) {
+                            links.works.push(work_ref.clone());
+                        }
+                    }
+                }
+                links
+            })
+            .collect();
+
+        let judgements: Vec<Judgement> = effective_links
+            .iter()
+            .map(|links| judge(links, &known))
             .collect();
         if let Some(error) = lookup.failed.take() {
             return Err(error);
@@ -587,20 +634,28 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             .map(|(m, _)| m.id.as_str())
             .collect();
 
-        let work_closed_at: HashMap<&str, DateTime<Utc>> = works
-            .iter()
-            .filter_map(|w| {
-                let dt = w
-                    .closed_at
-                    .as_deref()
-                    .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-                    .map(|d| d.with_timezone(&Utc))?;
-                Some((w.id.as_str(), dt))
-            })
-            .collect();
+        let mut work_closed_at: HashMap<String, DateTime<Utc>> = HashMap::new();
+        for w in &works {
+            let Some(dt) = w
+                .closed_at
+                .as_deref()
+                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                .map(|d| d.with_timezone(&Utc))
+            else {
+                continue;
+            };
+            if w.repository.as_deref().is_none_or(|r| r == place.here) {
+                work_closed_at.insert(w.id.clone(), dt);
+            }
+            if let Some(repo_name) = &w.repository {
+                work_closed_at.insert(format!("{repo_name}:{}", w.id), dt);
+            }
+        }
 
         let mut built = Vec::with_capacity(milestones_doc.len());
-        for (milestone, judgement) in milestones_doc.iter().zip(judgements) {
+        for ((milestone, eff_links), judgement) in
+            milestones_doc.iter().zip(&effective_links).zip(judgements)
+        {
             let extra = raw_extras.milestones.get(&milestone.id);
             let target = extra.and_then(|e| e.target.clone());
             let owner = extra.and_then(|e| e.owner.clone());
@@ -612,9 +667,9 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                     .as_deref()
                     .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
                     .is_some_and(|d| d < today);
-            let has_work_or_item_links = !milestone.links.items.is_empty()
-                || !milestone.links.works.is_empty()
-                || !milestone.links.chains.is_empty();
+            let has_work_or_item_links = !eff_links.items.is_empty()
+                || !eff_links.works.is_empty()
+                || !eff_links.chains.is_empty();
             let partial = !judgement.not_read.is_empty()
                 || judgement.closed_repositories.is_some()
                 || (uncounted_private > 0 && has_work_or_item_links);
@@ -625,22 +680,27 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 .cloned()
                 .collect();
 
-            // Linked work IDs (from membership + explicit links.works / links.chains).
+            // Linked work IDs (from membership + explicit/direct links.works / links.chains).
             let mut work_ids: Vec<String> = milestone_works
                 .get(&milestone.id)
                 .cloned()
                 .unwrap_or_default();
-            for name in milestone.links.works.iter().chain(&milestone.links.chains) {
+            for name in eff_links.works.iter().chain(&eff_links.chains) {
                 if let Some(seen) = lookup.get(name) {
-                    if !work_ids.contains(&seen.id) {
-                        work_ids.push(seen.id);
+                    let work_ref = if name.contains(':') {
+                        name.clone()
+                    } else {
+                        seen.id
+                    };
+                    if !work_ids.contains(&work_ref) {
+                        work_ids.push(work_ref);
                     }
                 }
             }
 
             // Build typed links.
             let mut links = Vec::new();
-            for item_ref in &milestone.links.items {
+            for item_ref in &eff_links.items {
                 let parsed = ItemRef::parse(item_ref, &place.here);
                 let (st, link_partial) = if parsed.repository == place.here {
                     let j = states.judged(&parsed.item);
@@ -658,7 +718,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                     partial: link_partial,
                 });
             }
-            for wref in &milestone.links.works {
+            for wref in &eff_links.works {
                 let (st, link_partial) = match lookup.get(wref) {
                     Some(seen) => (seen.state.as_str().to_string(), false),
                     None => ("unknown".to_string(), true),
@@ -791,41 +851,60 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 })
                 .collect();
 
-            let done_at = if judgement.state == MilestoneState::Done {
-                extra.and_then(|e| e.done_at.clone()).or_else(|| {
-                    let mut latest: Option<DateTime<Utc>> = None;
-                    let mut consider = |dt: DateTime<Utc>| {
-                        if latest.is_none_or(|prev| dt > prev) {
-                            latest = Some(dt);
-                        }
-                    };
-                    for wid in &work_ids {
-                        if let Some(&dt) = work_closed_at.get(wid.as_str()) {
+            let done_dt = if judgement.state == MilestoneState::Done {
+                let mut latest: Option<DateTime<Utc>> = None;
+                let mut consider = |dt: DateTime<Utc>| {
+                    if latest.is_none_or(|prev| dt > prev) {
+                        latest = Some(dt);
+                    }
+                };
+                for wid in &work_ids {
+                    if let Some(&dt) = work_closed_at.get(wid.as_str()) {
+                        consider(dt);
+                    }
+                }
+                for sref in &milestone.links.canon {
+                    if let Some(&dt) = subject_shipped_at.get(sref) {
+                        consider(dt);
+                    }
+                }
+                for ch_ref in &milestone.links.changes {
+                    if let Some(subj) = change_meta.get(ch_ref).and_then(|m| m.subject.as_deref()) {
+                        if let Some(&dt) = subject_shipped_at.get(subj) {
                             consider(dt);
                         }
                     }
-                    for sref in &milestone.links.canon {
-                        if let Some(&dt) = subject_shipped_at.get(sref) {
-                            consider(dt);
-                        }
+                }
+                if let Some(rel) = &milestone.links.release {
+                    let tag = format!("{}{}", rel.tag_prefix, rel.version);
+                    if let Some(Some(dt)) = tags.as_ref().and_then(|m| m.get(&tag)) {
+                        consider(*dt);
                     }
-                    for ch_ref in &milestone.links.changes {
-                        if let Some(subj) =
-                            change_meta.get(ch_ref).and_then(|m| m.subject.as_deref())
-                        {
-                            if let Some(&dt) = subject_shipped_at.get(subj) {
-                                consider(dt);
-                            }
-                        }
-                    }
-                    if let Some(rel) = &milestone.links.release {
-                        let tag = format!("{}{}", rel.tag_prefix, rel.version);
-                        if let Some(Some(dt)) = tags.as_ref().and_then(|m| m.get(&tag)) {
-                            consider(*dt);
-                        }
-                    }
-                    latest.map(view::time)
-                })
+                }
+                latest
+            } else {
+                None
+            };
+            let done_at = done_dt.map(view::time);
+
+            let ev_summary = milestone_events.get(&milestone.id);
+            let declared_health = ev_summary.and_then(|s| s.declared_health);
+            let reschedule_count = ev_summary.map_or(0, |s| s.reschedule_count);
+            let target_date = target
+                .as_deref()
+                .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
+            let retroactive_target = judgement.state == MilestoneState::Done
+                && done_dt.is_some_and(|done| {
+                    ev_summary.is_some_and(|s| {
+                        s.first_target_set_at.is_some_and(|at| at > done)
+                            || s.latest_target_at.is_some_and(|at| at > done)
+                    })
+                });
+            let on_time = if judgement.state == MilestoneState::Done && !retroactive_target {
+                match (done_dt, target_date) {
+                    (Some(done), Some(t)) => Some(done.date_naive() <= t),
+                    _ => None,
+                }
             } else {
                 None
             };
@@ -843,6 +922,15 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 done_at,
                 late,
                 partial,
+                declared_health,
+                reschedule_count,
+                retroactive_target,
+                on_time,
+                on_critical_path: false,
+                total_float_days: None,
+                free_float_days: None,
+                computed_risk: None,
+                root_blockers: Vec::new(),
                 depends_on: milestone.depends_on.clone(),
                 unfinished_depends_on,
                 directives: milestone_directives,
@@ -854,6 +942,36 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 blockers: judgement.blocked,
                 unread: judgement.not_read,
             });
+        }
+        let cpm_inputs: Vec<CpmMilestoneInput> = built
+            .iter()
+            .map(|m| CpmMilestoneInput {
+                id: m.id.clone(),
+                state: m.state,
+                target: m
+                    .target
+                    .as_deref()
+                    .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()),
+                done_at: m
+                    .done_at
+                    .as_deref()
+                    .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                    .map(|d| d.with_timezone(&Utc)),
+                depends_on: m.depends_on.clone(),
+                blockers: m.blockers.clone(),
+                declared_health: m.declared_health,
+                late: m.late,
+            })
+            .collect();
+        let mut cpm_map = cpm::analyze(&cpm_inputs, today);
+        for m in &mut built {
+            if let Some(metrics) = cpm_map.remove(&m.id) {
+                m.on_critical_path = metrics.on_critical_path;
+                m.total_float_days = metrics.total_float_days;
+                m.free_float_days = metrics.free_float_days;
+                m.computed_risk = Some(metrics.computed_risk);
+                m.root_blockers = metrics.root_blockers;
+            }
         }
         built
     };
@@ -934,7 +1052,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         match w.state.as_str() {
             "open" => {
                 works_open += 1;
-                if !w.waits.is_empty() || !w.open_asks.is_empty() || !w.overdue.is_empty() {
+                if blocked_work_ids.contains(&w.id) {
                     works_blocked += 1;
                 }
             }
@@ -1012,6 +1130,27 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         BoardHealth::Ok
     };
 
+    let stale_threshold_hours = roadmap_section
+        .as_ref()
+        .and_then(|sec| sec.stale_ask_hours)
+        .unwrap_or(delta::DEFAULT_STALE_ASK_HOURS);
+    let stale_asks = delta::compute_stale_asks(&work_rows, now, stale_threshold_hours);
+    let (board_delta, burnup) = match since_dt {
+        Some(since) => {
+            let (d, b) = delta::compute_delta_and_burnup(
+                since,
+                now,
+                &work_rows,
+                &milestones,
+                &milestone_events,
+            );
+            (Some(d), Some(b))
+        }
+        None => (None, None),
+    };
+    let hot_sheet =
+        delta::compute_hot_sheet(&summary, &milestones, &stale_asks, board_delta.as_ref());
+
     Ok(BoardReport {
         as_of,
         repository: place.here,
@@ -1026,6 +1165,10 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         timeline,
         unread,
         uncounted_private,
+        stale_asks,
+        delta: board_delta,
+        burnup,
+        hot_sheet,
         stages: raw_extras.stages.map(BoardPassthrough),
         layers: status_extras
             .as_ref()
@@ -1050,6 +1193,9 @@ fn print_human(report: &BoardReport) {
         report.health.as_str(),
         report.as_of
     );
+    println!("  completed: {}", report.hot_sheet.completed);
+    println!("  at risk:   {}", report.hot_sheet.at_risk_or_blocked);
+    println!("  decisions: {}", report.hot_sheet.needs_decision);
     let s = &report.summary;
     println!(
         "  works: {} open ({} blocked), {} closed / {} total",

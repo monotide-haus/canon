@@ -159,6 +159,21 @@ fn record_title(version: &Version) -> String {
                 pick("event").unwrap_or_default()
             ))
         }
+        RecordKind::MilestoneEvent => {
+            let detail = pick("target")
+                .or_else(|| pick("to"))
+                .or_else(|| pick("health"))
+                .unwrap_or_default();
+            Some(
+                format!(
+                    "{} {} {detail}",
+                    pick("milestone_id").unwrap_or_default(),
+                    pick("event").unwrap_or_default()
+                )
+                .trim()
+                .to_string(),
+            )
+        }
         RecordKind::CiRun => {
             let ci = body.get("ci");
             let provider = ci
@@ -283,7 +298,8 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
         | RecordKind::WorkEvent
         | RecordKind::ItemEvent
         | RecordKind::DirectiveEvent
-        | RecordKind::CiRun => {}
+        | RecordKind::CiRun
+        | RecordKind::MilestoneEvent => {}
     }
     let lists: &[(&'static str, Target)] = match kind {
         RecordKind::Change => &[("subject_ids", Target::Subject)],

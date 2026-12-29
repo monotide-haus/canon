@@ -91,6 +91,12 @@
       "-eu",
       "-c",
       "# Two repositories for a batch of closings that passes judgement and stops at a write: the second cannot hold the record, a file stands where the folder of the records goes.\nfor s in closing-seed unwritable-seed; do d=\"$s/.canon/specs/kind=feature/area=auth\"; mkdir -p \"$d\"; git init -q -b main \"$s\"; printf 'storage: { mode: local, attachments: git }\\n' > \"$s/canon.yaml\"; { printf 'Feature: login\\n'; for n in 1 2 3; do printf '\\n  @auth.login.0%s\\n  Scenario: Closing %s\\n    Given a login page\\n' $n $n; done; } > \"$d/login.feature\"; done; mkdir -p unwritable-seed/.canon/ledger; : > unwritable-seed/.canon/ledger/kind=scenario_state; for s in closing-seed unwritable-seed; do git -C \"$s\" add . && git -C \"$s\" -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture; done"
+    ],
+    [
+      "sh",
+      "-eu",
+      "-c",
+      "mkdir -p roadmap-seed/spec && cd roadmap-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\n' > canon.yaml && printf '%s\\n' '{\"schemaVersion\":2,\"stages\":[{\"id\":\"launch\",\"title\":\"Launch\"}],\"milestones\":[{\"id\":\"first-release\",\"title\":\"First release\",\"stage\":\"launch\",\"order\":1,\"owner\":\"canon-owner\",\"priority\":\"P0\",\"target\":\"2027-01-15\",\"links\":{}}]}' > spec/roadmap.json && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
     ]
   ],
   "env": {},
@@ -572,6 +578,14 @@
     },
     "roadmap.check": {
       "ok": [{"operation": "roadmap.check", "arguments": {}}]
+    },
+    "milestones.reschedule": {
+      "batchFailsAt": [{"input":[{"repo":"roadmap-seed","id":"first-release","target":"2027-02-01","reason":"Fixture reschedule","actor":"fixture-planner","session":"fixture-planner-session"},{"repo":"fixture-doc.md","id":"first-release","target":"2027-02-01","reason":"Fixture reschedule","actor":"fixture-planner","session":"fixture-planner-session"}],"index":1}],
+      "ok": [{"operation": "milestones.reschedule", "arguments": {"repo": "roadmap-seed", "id": "first-release", "target": "2027-02-01", "reason": "Fixture reschedule", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
+    },
+    "milestones.health": {
+      "batchFailsAt": [{"input":[{"repo":"roadmap-seed","id":"first-release","health":"on-track","note":"Fixture health","actor":"fixture-planner","session":"fixture-planner-session"},{"repo":"fixture-doc.md","id":"first-release","health":"on-track","note":"Fixture health","actor":"fixture-planner","session":"fixture-planner-session"}],"index":1}],
+      "ok": [{"operation": "milestones.health", "arguments": {"repo": "roadmap-seed", "id": "first-release", "health": "on-track", "note": "Fixture health", "actor": "fixture-planner", "session": "fixture-planner-session"}}]
     },
     "board": {
       "ok": [

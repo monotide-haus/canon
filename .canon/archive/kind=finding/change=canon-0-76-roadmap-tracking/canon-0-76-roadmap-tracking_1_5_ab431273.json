@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "roadmap-code-reviewer",
+    "role": "reviewer"
+  },
+  "at": "2026-12-29T20:47:43.908578677Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-76-roadmap-tracking",
+  "code_tree": "594e315d7758ee4c5d0daccda0c4d17f587459ad",
+  "digest": "sha256:5a4bd158eca4cf39ea43793e8c919db6097a2e39ebfbb0593c043f59c348d136",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `canon milestones reschedule` and `canon milestones health`: record append-only `milestone_event` records (schema 1) for target-date changes (`target_set`, `target_rescheduled`), declared health (`health_declared`), and completion (`completed`), updating the roadmap target date and reporting `retroactive_target` and `on_time` without rewriting prior targets.\n- `canon works open --milestone` / `canon works describe --milestone`, `--for-repository`, `--ready`, and `canon works close` estimation/actuals telemetry (`--estimate-raw-min`, `--actual-active-min`, `--actual-wait-min`, `--machine-wait-min`, `--blocked-wait-min`, `--actual-subagent-min`, `--wait-split-status`, `--tokens-in`, `--tokens-total`, `--attribution-method`, `--variance-reason`).\n- `canon works calibrate`: empirical Bayes shrinkage from the `0.10` prior toward direct measured estimate-to-actual pairs (from closed works or `--actuals-tsv`), isolating prorated rows and reporting sparse classes explicitly without monetary cost fields.\n- `canon board --since <TIMESTAMP>`: period deltas, scope-separated burn-up counts, stale open asks (`roadmap.stale_ask_hours`), critical-path float, computed risk, transitive root blockers, and a three-line hot-sheet summary.\n- `canon graph audit`: checks forward gaps, backward orphans, and dependency cycles across directives, items, milestones, workflows, and works.\n- `canon-server`: read-only portfolio board endpoint (`GET /v2/board`), mirrored release-tag resolution for release milestones, and `milestones.reschedule` / `milestones.health` support.",
+    "prefix": "roadmap-tracking`).\n\n### Added\n\n",
+    "suffix": "\n- `canon works block` validatio"
+  },
+  "file_ref": "CHANGELOG.md:11-16",
+  "introduced_by": "b78a74d45ca177cc08ed14ec0db319f16f9183a0",
+  "kind": "finding",
+  "review_id": "01MB1RX30JQ6RJRFX8S0JQEWQK",
+  "reviewed_sha": "e51fffc8b09e104a90654588b2c4d2c1a62f2385",
+  "reviewer": "roadmap-code-reviewer",
+  "round": 1,
+  "schema": 3,
+  "seq": 5,
+  "severity": "note",
+  "stage": "code",
+  "summary": "CHANGELOG.md lists nonexistent milestone_event variants target_rescheduled and completed (actual variants: target_set, target_slipped, health_declared) and documents GET /v2/board instead of the actual route GET /web/api/board",
+  "worktree_dirty": false
+}

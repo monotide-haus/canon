@@ -187,6 +187,12 @@ pub struct WorkOpening {
     /// Why it was opened although no milestone applied (0.68).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_roadmap: Option<String>,
+    /// Direct milestone bindings (`<id>` or `<owner/name>:<id>`) declared when opening the work (0.76).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub milestones: Vec<String>,
+    /// Immutable raw duration estimate in minutes recorded at work opening (0.76).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimate_raw_min: Option<u32>,
 }
 
 /// `import`: one work as another tool kept it. Who holds it, its draft and its brief are those of that tool.
@@ -488,6 +494,90 @@ pub struct WorkSettlement {
     pub note: Option<String>,
 }
 
+/// Whether wait duration on a closed work was split into machine wait and blocked wait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitSplitStatus {
+    Split,
+    Unsplit,
+}
+
+impl WaitSplitStatus {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            WaitSplitStatus::Split => "split",
+            WaitSplitStatus::Unsplit => "unsplit",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "split" => Some(Self::Split),
+            "unsplit" => Some(Self::Unsplit),
+            _ => None,
+        }
+    }
+}
+
+/// How token usage recorded on a closed work was attributed to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AttributionMethod {
+    Direct,
+    SessionProrata,
+}
+
+impl AttributionMethod {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            AttributionMethod::Direct => "direct",
+            AttributionMethod::SessionProrata => "session_prorata",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "direct" => Some(Self::Direct),
+            "session_prorata" => Some(Self::SessionProrata),
+            _ => None,
+        }
+    }
+}
+
+/// Primary reason actual duration diverged from the raw estimate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VarianceReason {
+    ScopeChange,
+    UpstreamBlocked,
+    ReviewRework,
+    EnvFailure,
+    UnderEstimated,
+}
+
+impl VarianceReason {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            VarianceReason::ScopeChange => "scope_change",
+            VarianceReason::UpstreamBlocked => "upstream_blocked",
+            VarianceReason::ReviewRework => "review_rework",
+            VarianceReason::EnvFailure => "env_failure",
+            VarianceReason::UnderEstimated => "under_estimated",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "scope_change" => Some(Self::ScopeChange),
+            "upstream_blocked" => Some(Self::UpstreamBlocked),
+            "review_rework" => Some(Self::ReviewRework),
+            "env_failure" => Some(Self::EnvFailure),
+            "under_estimated" => Some(Self::UnderEstimated),
+            _ => None,
+        }
+    }
+}
+
 /// `close`: the result of each deliverable, and the state of each row of the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkClosing {
@@ -499,6 +589,26 @@ pub struct WorkClosing {
     /// Whether this is the one result of its items that is shown first.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub current: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actual_active_min: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actual_subagent_min: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actual_wait_min: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine_wait_min: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked_wait_min: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_split_status: Option<WaitSplitStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens_in: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens_total: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attribution_method: Option<AttributionMethod>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variance_reason: Option<VarianceReason>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -612,11 +722,17 @@ mod tests {
                    "released": {"at": "2026-12-02T10:00:00Z", "note": "over"},
                    "ended": {"at": "2026-12-02T10:00:00Z", "how": "withdrawn", "reason": "not needed", "results": ["acme/shop#7"]}}),
             json!({"event": "describe", "work_kind": "fix", "title": "t", "for_repositories": ["acme/shop"], "targets": ["acme/shop:design#login"]}),
+            json!({"event": "open", "work_kind": "build", "title": "t", "targets": ["design#login"], "milestones": ["m1", "acme/shop:m2"], "estimate_raw_min": 45}),
             json!({"event": "block", "what": "w2", "reference": "issue:1"}),
             json!({"event": "settle", "of": id}),
             json!({"event": "close", "results": [{"row": "code", "commit": "3f2a91bc"}, {"row": "review", "passed_to": "w2"}],
                    "rows": [{"id": "r1", "state": "done", "proof": "3f2a91bc"}, {"id": "r2", "state": "not_applicable"}],
                    "as_of": {"commit": "3f2a91bc", "at": "2026-12-25T10:00:00Z"}, "current": true}),
+            json!({"event": "close", "results": [{"row": "code", "commit": "3f2a91bc"}],
+                   "actual_active_min": 30, "actual_subagent_min": 12, "actual_wait_min": 15,
+                   "machine_wait_min": 5, "blocked_wait_min": 10, "wait_split_status": "split",
+                   "tokens_in": 12000, "tokens_total": 18500, "attribution_method": "direct",
+                   "variance_reason": "scope_change"}),
             json!({"event": "withdraw", "reason": "not needed"}),
             json!({"event": "private", "state": "open"}),
         ] {

@@ -422,6 +422,7 @@ Who does what about which item, what came of it, and who holds it now.
 |---|---|---|---|---|
 | `canon works ask` | `<id>` | `--whom <NAME>`, `--actor <ACTOR_ID>`, one of `--ref` or `--note` | write: Record a question to a person | `canon works ask 5ad569a6 --whom "the owner" --note "which of the two?" --actor ada --session s-1 --json` |
 | `canon works block` | `<id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | write: Record what a work keeps from going on | `canon works block 5ad569a6 --on 7bd0c2f1 --actor ada --session s-1 --json` |
+| `canon works calibrate` | none | none | read: Calibrate raw duration estimates against actuals from closed works or an external TSV file | `canon works calibrate --json` |
 | `canon works claim` | `<id>` | `--actor <ACTOR_ID>` | write: Hold a work nobody holds; the answer has its brief, its draft and the rows left | `canon works claim 5ad569a6 --actor ada --session s-1 --json` |
 | `canon works close` | `<work-id>` (optional) | `--actor <ACTOR_ID>` | write: Close a work you hold with the result of each deliverable | `canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json` |
 | `canon works describe` | `<id>`, `<item-id>` (repeatable) | `--actor <ACTOR_ID>` | write: Say what a work that came from another tool is about and delivers, and compare it with the others | `canon works describe 5ad569a6 "design#login" --actor ada --session s-1 --json` |
@@ -483,7 +484,9 @@ The milestones of the roadmap, each with its state computed from what it names, 
 | Command | Operands | Required options | Effect | Example |
 |---|---|---|---|---|
 | `canon milestones get` | `<id>` | none | read: Show one milestone | `canon milestones get first-release --json` |
+| `canon milestones health` | `<id>` | `--health <STATE>`, `--note <TEXT>`, `--actor <ACTOR_ID>` | write: Declare the current health of a milestone and record a `milestone_event` in the ledger | `canon milestones health first-release --health at-risk --note "review queue growing" --actor ada --session s-1 --json` |
 | `canon milestones list` | none | none | read: List the milestones of the roadmap with the state of each, computed from what it names | `canon milestones list --json` |
+| `canon milestones reschedule` | `<id>` | `--target <TIMESTAMP>`, `--reason <TEXT>`, `--actor <ACTOR_ID>` | write: Set or reschedule a milestone's target date and record a `milestone_event` in the ledger | `canon milestones reschedule first-release --target 2027-02-15 --reason "upstream API delayed" --actor ada --session s-1 --json` |
 {/* canon:generated cli-milestones end */}
 
 A milestone of `spec/roadmap.json` names what finishes it. `links.items` lists items (`design#login`), `links.works` lists works by id, and both are optional. No command closes a milestone: `list` and `get` compute its state on every call.
@@ -504,6 +507,16 @@ A milestone can name the documents that explain it in `design`: one or more, non
 
 A canon older than 0.68 refuses a roadmap that has `links.items`, `links.works`, `stages`, `stage` or `lacks`. So upgrade every checkout and CI that reads the roadmap first, and only then write these members into the file. `canon roadmap check` reports an item id that leads to no item. It calls a work id none only on a canon server that read every repository; elsewhere it lists an id it cannot find as not checked.
 
+
+### `canon graph`
+
+{/* canon:generated cli-graph begin */}
+Audit end-to-end lineage across directives, items, subjects, changes, milestones, workflows, works, and releases.
+
+| Command | Operands | Required options | Effect | Example |
+|---|---|---|---|---|
+| `canon graph audit` | none | none | read: Audit end-to-end lineage across directives, design items, subjects, changes, milestones, workflows, works, and releases | `canon graph audit --json` |
+{/* canon:generated cli-graph end */}
 
 ### `canon records`
 

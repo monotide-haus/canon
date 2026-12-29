@@ -739,6 +739,11 @@ fn said_by(operation: &str, envelope: &Value) -> Value {
             }
         }
     }
+    if operation == "milestones.reschedule" {
+        if let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut) {
+            data.remove("roadmapUpdated");
+        }
+    }
     said
 }
 
@@ -3140,6 +3145,8 @@ const WRITES: &[&str] = &[
     "items.defer",
     "items.mark",
     "directives.mark",
+    "milestones.reschedule",
+    "milestones.health",
     "works.open",
     "works.describe",
     "works.claim",

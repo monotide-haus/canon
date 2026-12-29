@@ -32,6 +32,7 @@ pub mod jcs;
 pub mod join_spine_doc;
 pub mod kind_registry;
 pub mod layout;
+pub mod milestone_event;
 pub mod path_glob;
 pub mod paths;
 pub mod project;
@@ -64,12 +65,13 @@ pub use evidence::{
 };
 pub use fold::{fold_to_current_state, BindingSnapshot, FoldedState};
 pub use ids::{
-    regime_key, ChangeId, DirectiveEventId, ItemEventId, JoinKeyError, PrNumber, ProjectId,
-    RegimeKey, ReviewId, RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId,
-    TotalOrder, WorkEventId, WorkId, WorkflowEventId,
+    regime_key, ChangeId, DirectiveEventId, ItemEventId, JoinKeyError, MilestoneEventId, PrNumber,
+    ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest,
+    SubjectId, TaskId, TotalOrder, WorkEventId, WorkId, WorkflowEventId,
 };
 pub use item_event::{ItemContent, ItemEvent};
 pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};
+pub use milestone_event::{MilestoneContent, MilestoneEvent, MilestoneHealth};
 pub use provenance::{
     decision_authority, delegation_authority, is_ticket_reference, is_valid_authority,
     policy_authority, validate_quote_source, ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom,
@@ -91,7 +93,7 @@ pub use records::{
     WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
-pub use work_event::{WorkContent, WorkEvent};
+pub use work_event::{AttributionMethod, VarianceReason, WaitSplitStatus, WorkContent, WorkEvent};
 
 #[cfg(test)]
 mod fixtures;

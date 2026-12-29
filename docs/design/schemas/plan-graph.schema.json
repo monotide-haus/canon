@@ -11,12 +11,26 @@
     "itemEvents",
     "directiveEvents",
     "settledDirectives",
+    "milestoneBases",
+    "edges",
+    "references",
+    "stopEnds",
+    "moves",
+    "promises",
+    "riskCauses",
+    "changes",
+    "repositoryAnswers",
+    "links",
+    "breaks",
+    "milestoneEvents",
+    "measures",
     "storage",
     "offline",
     "databaseAlternatives",
     "databaseLosses",
     "workEvents",
     "trials",
+    "priorArt",
     "fields"
   ],
   "additionalProperties": false,
@@ -177,6 +191,437 @@
           },
           "directive": {
             "title": "the directive",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "milestoneBases": {
+      "title": "What a milestone is counted from",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "basis",
+          "theMilestoneNames",
+          "doneWhen"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "basis": {
+            "title": "basis",
+            "type": "string"
+          },
+          "theMilestoneNames": {
+            "title": "the milestone names",
+            "type": "string"
+          },
+          "doneWhen": {
+            "title": "done when",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "edges": {
+      "title": "What waits for what",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "whoWaits",
+          "forWhom",
+          "writtenBy",
+          "aCircleOfThisKind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "whoWaits": {
+            "title": "who waits",
+            "type": "string"
+          },
+          "forWhom": {
+            "title": "for whom",
+            "type": "string"
+          },
+          "writtenBy": {
+            "title": "written by",
+            "type": "string"
+          },
+          "aCircleOfThisKind": {
+            "title": "a circle of this kind",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "references": {
+      "title": "What a reference leads to",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "itIs",
+          "when",
+          "whatFollows"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "itIs": {
+            "title": "it is",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          },
+          "whatFollows": {
+            "title": "what follows",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "stopEnds": {
+      "title": "What ends a stop",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "whatHappened",
+          "ends",
+          "howItIsTold"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "whatHappened": {
+            "title": "what happened",
+            "type": "string"
+          },
+          "ends": {
+            "title": "ends",
+            "type": "string"
+          },
+          "howItIsTold": {
+            "title": "how it is told",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "moves": {
+      "title": "What moves",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "whatWaited",
+          "movesWhen",
+          "to"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "whatWaited": {
+            "title": "what waited",
+            "type": "string"
+          },
+          "movesWhen": {
+            "title": "moves when",
+            "type": "string"
+          },
+          "to": {
+            "title": "to",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "promises": {
+      "title": "What became of a promised day",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "itReads",
+          "when",
+          "countedAmongTheKept"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "itReads": {
+            "title": "it reads",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          },
+          "countedAmongTheKept": {
+            "title": "counted among the kept",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "riskCauses": {
+      "title": "What puts a day at risk",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "cause",
+          "when",
+          "needsAnEstimate"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "cause": {
+            "title": "cause",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          },
+          "needsAnEstimate": {
+            "title": "needs an estimate",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "changes": {
+      "title": "What changed",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "row",
+          "then",
+          "now"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "row": {
+            "title": "row",
+            "type": "string"
+          },
+          "then": {
+            "title": "then",
+            "type": "string"
+          },
+          "now": {
+            "title": "now",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "repositoryAnswers": {
+      "title": "What a repository answers",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "itSays",
+          "when",
+          "inTheSums"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "itSays": {
+            "title": "it says",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          },
+          "inTheSums": {
+            "title": "in the sums",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "links": {
+      "title": "The links of the chain",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "to",
+          "howCanonKnows",
+          "typedAndWhy",
+          "whenItIsNotThere"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "from": {
+            "title": "from",
+            "type": "string"
+          },
+          "to": {
+            "title": "to",
+            "type": "string"
+          },
+          "howCanonKnows": {
+            "title": "how canon knows",
+            "type": "string"
+          },
+          "typedAndWhy": {
+            "title": "typed, and why",
+            "type": "string"
+          },
+          "whenItIsNotThere": {
+            "title": "when it is not there",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "breaks": {
+      "title": "What the audit lists",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "itSays",
+          "whoMendsIt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "code": {
+            "title": "code",
+            "type": "string"
+          },
+          "itSays": {
+            "title": "it says",
+            "type": "string"
+          },
+          "whoMendsIt": {
+            "title": "who mends it",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "milestoneEvents": {
+      "title": "Milestone events",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "holds",
+          "says"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "event": {
+            "title": "event",
+            "type": "string"
+          },
+          "holds": {
+            "title": "holds",
+            "type": "string"
+          },
+          "says": {
+            "title": "says",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "measures": {
+      "title": "Planned and actual",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "field",
+          "whereItIs",
+          "whoWritesIt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "field": {
+            "title": "field",
+            "type": "string"
+          },
+          "whereItIs": {
+            "title": "where it is",
+            "type": "string"
+          },
+          "whoWritesIt": {
+            "title": "who writes it",
             "type": "string"
           }
         }
@@ -349,6 +794,38 @@
           },
           "unrelatedPairsHit": {
             "title": "unrelated pairs hit",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "priorArt": {
+      "title": "What tracking took",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "taken",
+          "notTakenAndWhy"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "from": {
+            "title": "from",
+            "type": "string"
+          },
+          "taken": {
+            "title": "taken",
+            "type": "string"
+          },
+          "notTakenAndWhy": {
+            "title": "not taken, and why",
             "type": "string"
           }
         }

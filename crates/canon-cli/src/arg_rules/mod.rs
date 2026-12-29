@@ -410,6 +410,10 @@ pub const SESSION_ID: &str = concat!(
 pub const TIMESTAMP: &str = "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$";
 /// A time as `--approval-at` reads it: an RFC 3339 date-time and nothing else, the spelling of [`TIMESTAMP`] with a time.
 pub const DATE_TIME: &str = "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2})$";
+/// A calendar date (`YYYY-MM-DD`) as `milestones reschedule --target` reads it.
+pub const CALENDAR_DATE: &str = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
+/// A board window (`board --since`): a relative shorthand (`7d`, `24h`, `2w`) or an RFC 3339 date/date-time.
+pub const BOARD_SINCE: &str = "^([1-9][0-9]*[hdwHDW]|[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?)$";
 /// Text with at least one character that is not white space.
 pub const NOT_BLANK: &str = concat!("^", any_char!(), "*", not_white_space!(), any_char!(), "*$");
 /// One line (no line separator), possibly empty.
@@ -539,6 +543,42 @@ static SHARED: Tables = Tables {
                 "2030-01-01T10:00:00\u{2212}02:00",
                 "01/02/2030",
             ]),
+        DomainRow::new(
+            Scope::Arguments(&["board"], "since"),
+            Domain::matching(BOARD_SINCE),
+        )
+        .inside(&[
+            "7d",
+            "24h",
+            "2w",
+            "2030-01-01",
+            "2030-01-01T00:00:00Z",
+        ])
+        .outside(&[
+            "tomorrow",
+            "0d",
+            "-7d",
+            "7m",
+            "2030-1-1",
+            "01/02/2030",
+        ]),
+        DomainRow::new(
+            Scope::Arguments(&["milestones reschedule"], "target"),
+            Domain::matching(CALENDAR_DATE),
+        )
+        .inside(&["2027-02-15", "2030-01-01"])
+        .outside(&[
+            "tomorrow",
+            "2030-1-1",
+            "2030-01-01T00:00:00Z",
+            "01/02/2030",
+        ]),
+        DomainRow::new(
+            Scope::Arguments(&["milestones health"], "note"),
+            Domain::matching(NOT_BLANK),
+        )
+        .inside(&["review queue growing", " ok "])
+        .outside(&["", "   "]),
         // `--approval-at` is signed into the payload: a date-time, which a date alone is not.
         DomainRow::new(
             Scope::Arguments(

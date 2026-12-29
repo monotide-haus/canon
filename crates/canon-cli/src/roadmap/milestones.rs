@@ -16,8 +16,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::count::{
-    counted_items, judge, ChangeSeen, Counted, Judgement, Known, Left, MilestoneState, Tree,
-    Unread, WorkSeen,
+    counted_items, judge, progress_of, ChangeSeen, Counted, Judgement, Known, Left,
+    MilestoneProgress, MilestoneState, Tree, Unread, WorkSeen,
 };
 use super::document::{self, Milestone};
 use super::{
@@ -49,6 +49,8 @@ pub struct MilestoneLine {
     pub state: MilestoneState,
     /// What the state was counted from.
     pub counted: Counted,
+    /// Conservation-of-total progress breakdown (`done + in_progress + open + deferred + dropped + unverified + unknown == total`).
+    pub progress: MilestoneProgress,
     /// The counted works that wait for something or that another work blocks.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub blocked: Vec<String>,
@@ -310,13 +312,87 @@ impl Ledger {
     }
 }
 
-/// The tags of the code; `None` on a canon server, which fetches none.
-fn tags(repo: &Path, asked: &[&Milestone]) -> Result<Option<HashSet<String>>, CliError> {
-    if crate::served::served() {
-        return Ok(None);
+/// Direct milestone-to-work bindings (`WorkOpening.milestones`) indexed for `place.here`, keyed by milestone id.
+/// Each entry is a work identifier resolvable by [`find::anywhere`] (`<id>` for local works, `<repo>:<id>` for covered repos).
+pub(crate) fn direct_works_by_milestone(
+    place: &Place,
+) -> Result<HashMap<String, Vec<String>>, CliError> {
+    let readable: Vec<&str> = place
+        .covered
+        .iter()
+        .filter(|held| held.readable)
+        .map(|held| held.name.as_str())
+        .collect();
+    if readable.is_empty() {
+        return Ok(HashMap::new());
     }
+    let readable_json = serde_json::Value::from(readable.as_slice()).to_string();
+    let sql = |error: rusqlite::Error| db_error(&error.into());
+    let rows: Vec<(String, String, String, bool)> = place
+        .db
+        .conn()
+        .prepare_cached(
+            "SELECT work_milestone.milestone, repository.name, work.id, work.private
+             FROM work_milestone
+             JOIN work ON work.key = work_milestone.work
+             JOIN repository ON repository.id = work.repository
+             WHERE work_milestone.repository = ?1
+               AND repository.name IN (SELECT value FROM json_each(?2))
+             ORDER BY work.opened_at ASC, work.key ASC",
+        )
+        .and_then(|mut stmt| {
+            let mapped = stmt.query_map([place.here.as_str(), &readable_json], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })?;
+            mapped.collect()
+        })
+        .map_err(sql)?;
+    let mut by_milestone: HashMap<String, Vec<String>> = HashMap::new();
+    for (milestone, work_repo, work_id, private) in rows {
+        if private && !place.may_write(&work_repo) {
+            continue;
+        }
+        let work_ref = if work_repo == place.here {
+            work_id
+        } else {
+            format!("{work_repo}:{work_id}")
+        };
+        let entry = by_milestone.entry(milestone).or_default();
+        if !entry.contains(&work_ref) {
+            entry.push(work_ref);
+        }
+    }
+    Ok(by_milestone)
+}
+
+/// The tags of the code; on a canon server, reads `refs/canon/tags` when a code commit is named, else `None`.
+fn tags(repo: &Path, asked: &[&Milestone]) -> Result<Option<HashSet<String>>, CliError> {
     if asked.iter().all(|held| held.links.release.is_none()) {
         return Ok(Some(HashSet::new()));
+    }
+    if crate::served::served() {
+        if canon_store::code_commit::named().is_none() {
+            return Ok(None);
+        }
+        let listed = GitCall::new(repo)
+            .args([
+                "for-each-ref",
+                "--format=%(refname:lstrip=3)\t%(creatordate:iso-strict)",
+                "refs/canon/tags",
+            ])
+            .run()
+            .map_err(|error| {
+                crate::read_cause::repo_error(format!("git cannot list the server tags: {error}"))
+            })?;
+        return Ok(Some(
+            listed
+                .stdout_trimmed()
+                .lines()
+                .filter_map(|line| line.split('\t').next())
+                .filter(|tag| !tag.is_empty())
+                .map(str::to_string)
+                .collect(),
+        ));
     }
     let listed = GitCall::new(repo)
         .args(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/tags"])
@@ -339,7 +415,17 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
         let links = &held.links;
         !(links.items.is_empty() && links.works.is_empty() && links.chains.is_empty())
     });
-    let named = names_any.then(|| Named::read(repo)).transpose()?;
+    let named = if names_any {
+        Some(Named::read(repo)?)
+    } else if !asked.is_empty() && repo.join("canon.yaml").exists() {
+        Named::read(repo).ok()
+    } else {
+        None
+    };
+    let direct_by_milestone = match &named {
+        Some(named) => direct_works_by_milestone(&named.place)?,
+        None => HashMap::new(),
+    };
     let states = match &named {
         Some(named) => Some(States::of(
             repo,
@@ -422,7 +508,19 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
     }
     let judgements = asked
         .iter()
-        .map(|milestone| judge(&milestone.links, &known))
+        .map(|milestone| {
+            if let Some(direct) = direct_by_milestone.get(&milestone.id) {
+                let mut merged = milestone.links.clone();
+                for work_ref in direct {
+                    if !merged.works.contains(work_ref) {
+                        merged.works.push(work_ref.clone());
+                    }
+                }
+                judge(&merged, &known)
+            } else {
+                judge(&milestone.links, &known)
+            }
+        })
         .collect();
     if let Some(error) = works.failed.take() {
         return Err(error);
@@ -449,18 +547,34 @@ pub(crate) fn roadmap(repo: &Path) -> Result<Option<Vec<Milestone>>, CliError> {
     }
 }
 
+/// The ids of `milestones` whose computed state is [`MilestoneState::Done`].
+pub(crate) fn done_ids(repo: &Path, milestones: &[Milestone]) -> HashSet<String> {
+    let asked: Vec<&Milestone> = milestones.iter().collect();
+    let Ok((judgements, _)) = judge_all(repo, &asked) else {
+        return HashSet::new();
+    };
+    asked
+        .iter()
+        .zip(judgements)
+        .filter(|(_, judgement)| judgement.state == MilestoneState::Done)
+        .map(|(milestone, _)| milestone.id.clone())
+        .collect()
+}
+
 fn line(
     milestone: &Milestone,
     judgement: Judgement,
     done: &HashSet<&str>,
 ) -> (MilestoneLine, Vec<Left>) {
     let unfinished = milestone.depends_on.iter();
+    let progress = progress_of(&judgement);
     let line = MilestoneLine {
         id: milestone.id.clone(),
         title: milestone.title.clone(),
         order: milestone.order,
         state: judgement.state,
         counted: judgement.counted,
+        progress,
         blocked: judgement.blocked,
         unfinished_depends_on: unfinished
             .filter(|id| !done.contains(id.as_str()))

@@ -241,7 +241,8 @@
         "finding_settlement",
         "item_event",
         "directive_event",
-        "ci_run"
+        "ci_run",
+        "milestone_event"
       ]
     },
     "RoleId": {

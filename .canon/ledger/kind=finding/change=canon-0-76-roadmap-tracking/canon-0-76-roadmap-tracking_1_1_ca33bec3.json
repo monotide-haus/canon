@@ -1,0 +1,38 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "implementer",
+    "session_id": "9789aae4-29d5-4cd0-8aaa-67e99da97802"
+  },
+  "at": "2026-12-29T20:00:04.745307038Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-76-roadmap-tracking",
+  "code_tree": "3631712066bbb4ee0ed2dd9a0f697cfc0cafe60e",
+  "digest": "sha256:30aecbe60c0079db9433022fe875383ba5e1b3aa25cc74e911f01d43e7d92143",
+  "disposition": "fixed",
+  "file_ref": ".canon/changes/canon-0-76-roadmap-tracking/brief.md",
+  "first_fixed": {
+    "at": "2026-12-29T20:00:04.745307038Z",
+    "by": {
+      "agent_id": "canon-owner",
+      "role": "implementer",
+      "session_id": "9789aae4-29d5-4cd0-8aaa-67e99da97802"
+    }
+  },
+  "kind": "finding",
+  "reason": "explicit --milestone on an unreadable target roadmap is covered in roadmap.tracking.02",
+  "resolution_code_tree": "594e315d7758ee4c5d0daccda0c4d17f587459ad",
+  "resolution_sha": "b78a74d45ca177cc08ed14ec0db319f16f9183a0",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MB1C9AZJ8A37WB5R5SRSFM6M",
+  "reviewed_sha": "ffc8091a5f4af039ac8f07dd497817c98fc31c80",
+  "reviewer": "roadmap-brief-reviewer",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "F1 step detail says unreadable-roadmap refusal only for readable roadmaps missing the id; docs/design/020-plan-graph.md#work-milestone also requires refusing explicit --milestone when the target roadmap was not read (MILESTONE_NOT_FOUND), so F1 scenarios should cover both.",
+  "worktree_dirty": true
+}

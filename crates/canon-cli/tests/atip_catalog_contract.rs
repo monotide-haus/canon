@@ -181,9 +181,19 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     collections.insert("ci-runs");
     // 0.75 added `board` (`canon-0-75-board`).
     assert!(operations.insert("board"), "duplicate board");
+    // 0.76 added `milestones reschedule`, `milestones health`, `graph audit` and `works calibrate` (`plan-graph-tracking`).
+    for id in [
+        "milestones.reschedule",
+        "milestones.health",
+        "graph.audit",
+        "works.calibrate",
+    ] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    singletons.insert("graph");
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (146, 27, 5)
+        (150, 27, 6)
     );
     assert_eq!(
         tree["data"]["operations"]

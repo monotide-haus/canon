@@ -1,6 +1,10 @@
 {"id": "able", "valueName": "TEXT", "concept": "what may already do a row, as <row>=<place>"}
 {"id": "abort", "concept": "mode: roll back an unfinished migrate"}
 {"id": "actor", "valueName": "ACTOR_ID", "concept": "the actor a record is attributed to"}
+{"id": "actual-active-min", "valueName": "N", "concept": "actual active hands-on minutes spent on a closed work"}
+{"id": "actual-subagent-min", "valueName": "N", "concept": "actual subagent execution minutes attributed to a closed work"}
+{"id": "actual-wait-min", "valueName": "N", "concept": "total actual wait minutes spent on a closed work"}
+{"id": "actuals-tsv", "valueName": "FILE", "concept": "external TSV file of historical estimates and actuals for calibration"}
 {"id": "afresh", "concept": "mode: forget what the database has of the repository first"}
 {"id": "after", "valueName": "TIMESTAMP", "concept": "lower time bound, inclusive"}
 {"id": "all", "concept": "mode: every record from the cursor on, or every item"}
@@ -15,6 +19,7 @@
 {"id": "artifact", "valueName": "PATH", "concept": "file bound to a record by its sha256"}
 {"id": "as", "valueName": "ROLE", "concept": "the role the invoker acts as"}
 {"id": "as-of", "valueName": "TIMESTAMP", "concept": "point in time a deferral's expiry is judged at"}
+{"id": "attribution-method", "valueName": "NAME", "concept": "how token usage was attributed to a closed work"}
 {"id": "audit-result", "valueName": "RESULT", "concept": "outcome of an external audit"}
 {"id": "back", "concept": "mode: a dropped source is there again"}
 {"id": "backup", "valueName": "DIR", "concept": "with migrate-revert: the backup directory to restore"}
@@ -22,6 +27,7 @@
 {"id": "before", "valueName": "TIMESTAMP", "concept": "upper time bound, exclusive"}
 {"id": "body", "concept": "mode: print the brief file as it is, then its digest"}
 {"id": "below", "valueName": "ITEM_ID", "concept": "item the listed ones lie below, as <source>#<item>"}
+{"id": "blocked-wait-min", "valueName": "N", "concept": "portion of wait minutes caused by external or human blocks"}
 {"id": "branch", "valueName": "REF", "concept": "branch a work is done on"}
 {"id": "by", "valueName": "SCENARIO_ID", "concept": "replacement scenario that supersedes another"}
 {"id": "case", "valueName": "NAME", "concept": "case tag of a scenario"}
@@ -59,6 +65,7 @@
 {"id": "error", "valueName": "CODE", "concept": "error code to explain"}
 {"id": "errors", "concept": "mode: list every error code"}
 {"id": "escalation", "valueName": "REF", "concept": "human decision that lets a review round pass the policy's cap"}
+{"id": "estimate-raw-min", "valueName": "N", "concept": "raw duration estimate in minutes for a work"}
 {"id": "evaluation", "valueName": "FILE", "concept": "evaluation bundle"}
 {"id": "evaluator", "valueName": "EVALUATOR_ID", "concept": "external evaluator"}
 {"id": "evaluator-digest", "valueName": "DIGEST", "concept": "digest of the external evaluator"}
@@ -85,6 +92,7 @@
 {"id": "gave", "valueName": "TEXT", "concept": "what the tried input gave for a row, as <row>=<outcome>"}
 {"id": "harness", "valueName": "NAME", "concept": "a harness the canon skill is installed for (repeatable, one per name: init and skills)"}
 {"id": "hash", "valueName": "HASH", "concept": "regime hash segment"}
+{"id": "health", "valueName": "STATE", "concept": "declared health state of a milestone"}
 {"id": "history", "concept": "mode: every version of a record"}
 {"id": "hook-timeout", "valueName": "N", "concept": "gate hook timeout in seconds"}
 {"id": "id", "valueName": "ID", "concept": "id of the unit being created"}
@@ -109,6 +117,7 @@
 {"id": "level", "valueName": "LEVEL_ID", "concept": "level of the workflow scale"}
 {"id": "limit", "valueName": "LIMIT", "concept": "page size or result cap"}
 {"id": "looked", "valueName": "TEXT", "concept": "where nothing was found for a row, as <row>=<place>"}
+{"id": "machine-wait-min", "valueName": "N", "concept": "portion of wait minutes caused by machine or tool execution"}
 {"id": "manifest", "valueName": "FILE", "concept": "input manifest"}
 {"id": "matcher", "valueName": "TEXT", "concept": "hook matcher"}
 {"id": "max-artifact-mib", "valueName": "N", "concept": "size cap of one bound artifact in MiB"}
@@ -155,6 +164,7 @@
 {"id": "prune-backup", "concept": "mode: remove the retained pre-migration backup"}
 {"id": "pull-request", "valueName": "PULL_REQUEST", "concept": "pull request whose linked changes are read or judged"}
 {"id": "rationale", "valueName": "TEXT", "concept": "why a workflow step is skipped, a trigger waived or a waiver withdrawn"}
+{"id": "ready", "concept": "mode: only open works that have no standing block, wait or open question"}
 {"id": "reason", "valueName": "TEXT", "concept": "why a record or refusal waiver exists"}
 {"id": "receiver", "valueName": "NAME", "concept": "who goes on with a work"}
 {"id": "ref", "valueName": "TEXT", "concept": "what the evidence refers to"}
@@ -211,11 +221,14 @@
 {"id": "suite", "valueName": "NAME", "concept": "selftest suite"}
 {"id": "summary", "valueName": "TEXT", "concept": "one-line summary of a record"}
 {"id": "surface-ref", "valueName": "PATH_OR_EFFECT", "concept": "risk surface a scenario binds"}
+{"id": "target", "valueName": "TIMESTAMP", "concept": "target date of a milestone"}
 {"id": "task", "valueName": "TASK_ID", "concept": "task"}
 {"id": "test-file", "valueName": "FILE", "concept": "source test file behind a report that names none"}
 {"id": "title", "valueName": "TEXT", "concept": "title of an authored unit"}
 {"id": "to", "valueName": "STATE", "concept": "state a subject moves to"}
 {"id": "token-stdin", "concept": "mode: read the token from stdin"}
+{"id": "tokens-in", "valueName": "N", "concept": "input tokens consumed by a closed work"}
+{"id": "tokens-total", "valueName": "N", "concept": "total tokens consumed by a closed work"}
 {"id": "top", "valueName": "N", "concept": "cap on results, best first"}
 {"id": "tracking", "valueName": "TEXT", "concept": "where an accepted gap is tracked"}
 {"id": "tried", "valueName": "TEXT", "concept": "input a candidate for a row was tried with, as <row>=<input>"}
@@ -225,8 +238,10 @@
 {"id": "upstream-ref", "valueName": "TEXT", "concept": "upstream provenance reference"}
 {"id": "url", "valueName": "URL", "concept": "pull request, branch or commit a change is linked to"}
 {"id": "validation", "valueName": "VERDICT", "concept": "judgment of whether the work serves its real user on a real device"}
+{"id": "variance-reason", "valueName": "NAME", "concept": "primary reason actual duration diverged from the raw estimate"}
 {"id": "verdict", "valueName": "VERDICT", "concept": "verdict of a piece of evidence"}
 {"id": "verification", "valueName": "VERDICT", "concept": "verification judgment of a piece of evidence"}
+{"id": "wait-split-status", "valueName": "STATUS", "concept": "whether wait time was split into machine and blocked components"}
 {"id": "waive-reason", "valueName": "ID", "concept": "declared reason a trigger waiver stands on"}
 {"id": "warning", "valueName": "CODE", "concept": "warning code to explain"}
 {"id": "warnings", "concept": "mode: list every warning code"}

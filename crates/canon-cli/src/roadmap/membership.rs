@@ -385,6 +385,11 @@ pub(crate) enum Wanted {
     },
 }
 
+/// Splits a milestone reference (`<id>` or `<owner/name>:<id>`) into `(repository, id)`.
+pub(crate) fn parse_milestone_ref<'a>(raw: &'a str, default_repo: &'a str) -> (&'a str, &'a str) {
+    raw.rsplit_once(':').unwrap_or((default_repo, raw))
+}
+
 /// The roadmaps one run asks, each read once.
 pub(crate) struct Roadmaps<'p> {
     place: &'p Place,
@@ -505,22 +510,87 @@ impl<'p> Roadmaps<'p> {
         Ok(())
     }
 
-    /// The milestones of a work recorded in `record` that is about `targets`. `key` is the row of one that is there; one that
+    /// Validates explicit `--milestone` bindings (`<id>` or `<owner/name>:<id>`) against their target roadmaps.
+    ///
+    /// # Errors
+    /// Refuses with `MILESTONE_NOT_FOUND` (field `/milestone`) when a named milestone does not exist or when the
+    /// explicitly named target roadmap is missing or unreadable.
+    pub(crate) fn validate_direct(
+        &mut self,
+        record: &str,
+        direct: &[String],
+    ) -> Result<Vec<WorkMilestone>, CliError> {
+        let mut resolved = Vec::with_capacity(direct.len());
+        for raw in direct {
+            let (repository, id) = parse_milestone_ref(raw, record);
+            if repository.is_empty() || id.is_empty() {
+                return Err(refused(
+                    "MILESTONE_NOT_FOUND",
+                    format!("`{raw}` is not a valid milestone reference"),
+                )
+                .field("/milestone")
+                .hint(atip::Hint::text(
+                    "`canon milestones list` shows the milestones of a repository; name one of another as `<owner/name>:<id>`",
+                )));
+            }
+            self.ensure(repository)?;
+            let roadmap = &self.read[repository];
+            if let Some(found) = roadmap.milestones.iter().find(|held| held.id == id) {
+                resolved.push(found.clone());
+                continue;
+            }
+            let message = if roadmap.is_closed
+                || (roadmap.milestones.is_empty() && !roadmap.not_read.is_empty())
+            {
+                let why: Vec<&str> = roadmap
+                    .not_read
+                    .iter()
+                    .map(|out| out.reason.as_str())
+                    .collect();
+                match why.as_slice() {
+                    [] => format!(
+                        "cannot bind milestone `{id}`: the roadmap of `{repository}` is missing or unreadable"
+                    ),
+                    why => format!(
+                        "cannot bind milestone `{id}`: the roadmap of `{repository}` is missing or unreadable ({})",
+                        why.join("; ")
+                    ),
+                }
+            } else {
+                format!("there is no milestone `{id}` in the roadmap of `{repository}`")
+            };
+            return Err(refused("MILESTONE_NOT_FOUND", message)
+                .field("/milestone")
+                .hint(atip::Hint::text(
+                    "`canon milestones list` shows the milestones of a repository; name one of another as `<owner/name>:<id>`",
+                )));
+        }
+        Ok(resolved)
+    }
+
+    /// The milestones of a work recorded in `record` that is about `targets`, unioned with direct
+    /// `WorkOpening.milestones` bindings (`<id>` or `<owner/name>:<id>`). `key` is the row of one that is there; one that
     /// is being opened is named by `id` alone.
     ///
     /// # Errors
     /// The database cannot be used.
-    pub(crate) fn judge(
+    pub(crate) fn judge_with_direct(
         &mut self,
         record: &str,
         key: Option<i64>,
         id: &str,
         targets: &[ItemRef],
+        direct: &[String],
     ) -> Result<Membership, CliError> {
         let items = targets.iter().filter(|target| target.is_item());
+        let direct_repos = direct
+            .iter()
+            .map(|raw| parse_milestone_ref(raw, record).0)
+            .filter(|repo| !repo.is_empty());
         let repositories: BTreeSet<&str> = items
             .clone()
             .map(|target| target.repository.as_str())
+            .chain(direct_repos)
             .chain([record])
             .collect();
         for repository in &repositories {
@@ -547,6 +617,14 @@ impl<'p> Roadmaps<'p> {
             unknown.not_read.extend(roadmap.not_read.iter().cloned());
             closed += usize::from(roadmap.is_closed);
         }
+        for raw in direct {
+            let (repository, mid) = parse_milestone_ref(raw, record);
+            if let Some(roadmap) = self.read.get(repository) {
+                if let Some(at) = roadmap.milestones.iter().position(|held| held.id == mid) {
+                    found.insert((repository, at));
+                }
+            }
+        }
         unknown.closed_repositories = Some(closed).filter(|count| *count > 0);
         Ok(Membership {
             milestones: found
@@ -562,14 +640,20 @@ impl<'p> Roadmaps<'p> {
     /// # Errors
     /// The database cannot be used.
     pub(crate) fn of(&mut self, found: &Found) -> Result<Membership, CliError> {
-        let targets: Vec<ItemRef> = found
-            .work
-            .opening()
+        let opening = found.work.opening().map(|(_, opening)| opening);
+        let targets: Vec<ItemRef> = opening
             .into_iter()
-            .flat_map(|(_, opening)| &opening.targets)
+            .flat_map(|opening| &opening.targets)
             .map(|target| ItemRef::parse(target, &found.repository))
             .collect();
-        let mut membership = self.judge(&found.repository, Some(found.key), &found.id, &targets)?;
+        let direct: &[String] = opening.map_or(&[], |opening| opening.milestones.as_slice());
+        let mut membership = self.judge_with_direct(
+            &found.repository,
+            Some(found.key),
+            &found.id,
+            &targets,
+            direct,
+        )?;
         if found.hidden {
             let unknown = membership.milestones_unknown.get_or_insert_default();
             unknown.not_read.push(Unread {

@@ -142,6 +142,7 @@ pub const META: &[CommandMeta] = &[
     row("works look", Write, EVERYONE),
     row("works close", Write, EVERYONE),
     row("works withdraw", Write, EVERYONE),
+    row("works calibrate", Read, EVERYONE),
     row("works-index", Write, &[O])
         .note("writes the database of the works, which git ignores"),
     row("works-import", Write, &[O]),
@@ -188,6 +189,9 @@ pub const META: &[CommandMeta] = &[
     row("roadmap check", Read, EVERYONE),
     row("milestones list", Read, EVERYONE),
     row("milestones get", Read, EVERYONE),
+    row("milestones reschedule", Write, EVERYONE),
+    row("milestones health", Write, EVERYONE),
+    row("graph audit", Read, EVERYONE),
     row("format", Read, EVERYONE),
     row("gate check", Read, EVERYONE),
     row("gate install-hooks", Write, &[O]),

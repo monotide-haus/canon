@@ -20,6 +20,7 @@ pub mod evidence;
 pub mod feature;
 pub mod finding;
 pub mod gate;
+pub mod graph;
 pub mod ingest;
 pub mod inventory;
 pub mod items;
@@ -59,6 +60,7 @@ pub use evidence::EvidenceCommand;
 pub use feature::FeatureCommand;
 pub use finding::FindingCommand;
 pub use gate::GateCommand;
+pub use graph::GraphCommand;
 pub use ingest::IngestCommand;
 pub use inventory::InventoryCommand;
 pub use items::ItemCommand;
@@ -218,7 +220,7 @@ pub enum Command {
     Status(StatusArgs),
     /// Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot
     #[command(
-        after_help = "Examples:\n  canon board\n  canon board --json\n  canon board --directives 41,42/1 --json"
+        after_help = "Examples:\n  canon board\n  canon board --json\n  canon board --directives 41 --directives 42/1 --json"
     )]
     Board(BoardArgs),
     /// Show what you can author here: record kinds, fields, enums, policies
@@ -413,6 +415,15 @@ pub enum Command {
     Milestone {
         #[command(subcommand)]
         action: MilestoneCommand,
+    },
+    /// Audit end-to-end lineage across directives, items, subjects, changes, milestones, workflows, works, and releases
+    #[command(
+        name = "graph",
+        after_help = "Examples:\n  canon graph audit\n  canon graph audit --json"
+    )]
+    Graph {
+        #[command(subcommand)]
+        action: GraphCommand,
     },
     /// Read what became of records a canon server answered as done
     #[command(

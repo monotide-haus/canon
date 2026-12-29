@@ -1,4 +1,4 @@
-//! Helper lookups and roadmap/work/subject builders for `canon board`.
+//! Helper lookups, milestone event readers, and roadmap/work/subject builders for `canon board`.
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -7,9 +7,14 @@ use std::path::{Path, PathBuf};
 use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
 use canon_gate::GateContext;
 use canon_model::work_event::WorkState;
-use canon_model::{paths, ChangeDecision};
+use canon_model::{
+    paths, ChangeDecision, MilestoneContent, MilestoneEvent, MilestoneHealth, RecordKind,
+};
 use canon_store::git::GitCall;
+use canon_store::git_tier::GitTier;
+use canon_store::tier::TierQuery;
 use chrono::{DateTime, Utc};
+use serde::Deserialize as _;
 use serde_json::Value;
 
 use super::types::BoardSubject;
@@ -26,6 +31,8 @@ use crate::works::report::Wait;
 use crate::works::{find, view};
 
 /// Optional metadata read directly from the raw roadmap JSON document for each milestone.
+/// Does not read manual `doneAt`; completion timestamps are derived from closed works, shipped
+/// subjects, and release tags.
 #[derive(Debug, Default)]
 pub(crate) struct RawMilestoneExtra {
     pub(crate) target: Option<String>,
@@ -33,7 +40,6 @@ pub(crate) struct RawMilestoneExtra {
     pub(crate) priority: Option<String>,
     pub(crate) stage: Option<String>,
     pub(crate) lacks: Option<String>,
-    pub(crate) done_at: Option<String>,
     pub(crate) directives: Vec<String>,
     pub(crate) specs: Vec<String>,
     pub(crate) statements: Vec<String>,
@@ -46,9 +52,95 @@ pub(crate) struct RawRoadmapExtras {
     pub(crate) milestones: HashMap<String, RawMilestoneExtra>,
 }
 
+/// Summarized append-only `milestone_event` ledger history for one milestone.
+#[derive(Debug, Default)]
+pub(crate) struct MilestoneEventSummary {
+    pub(crate) reschedule_count: usize,
+    pub(crate) declared_health: Option<MilestoneHealth>,
+    pub(crate) first_target_set_at: Option<DateTime<Utc>>,
+    pub(crate) latest_target_at: Option<DateTime<Utc>>,
+    pub(crate) events: Vec<MilestoneEvent>,
+}
+
+/// Read all `milestone_event` records from the repository's shared ledger and summarize them by
+/// `milestone_id`, ordered chronologically by `(at, event_id)`.
+pub(crate) fn read_milestone_events(
+    repo: &Path,
+) -> (HashMap<String, MilestoneEventSummary>, Vec<Unread>) {
+    let mut unread = Vec::new();
+    let read = match GitTier::new(repo.join(paths::LEDGER_DIR))
+        .read_shared(&TierQuery::kind(RecordKind::MilestoneEvent))
+    {
+        Ok(read) => read,
+        Err(error) => {
+            unread.push(Unread {
+                name: paths::LEDGER_DIR.to_string(),
+                reason: error.to_string(),
+            });
+            return (HashMap::new(), unread);
+        }
+    };
+    for violation in read.violations {
+        unread.push(Unread {
+            name: violation.subject,
+            reason: violation.detail,
+        });
+    }
+    let mut by_milestone: HashMap<String, Vec<MilestoneEvent>> = HashMap::new();
+    for record in &read.records {
+        match MilestoneEvent::deserialize(&record.0) {
+            Ok(event) => {
+                by_milestone
+                    .entry(event.milestone_id.clone())
+                    .or_default()
+                    .push(event);
+            }
+            Err(error) => {
+                let id = record.0["event_id"]
+                    .as_str()
+                    .unwrap_or("milestone_event")
+                    .to_string();
+                unread.push(Unread {
+                    name: id,
+                    reason: error.to_string(),
+                });
+            }
+        }
+    }
+
+    let mut summaries = HashMap::with_capacity(by_milestone.len());
+    for (id, mut events) in by_milestone {
+        events.sort_by_key(MilestoneEvent::place);
+        let mut summary = MilestoneEventSummary::default();
+        for event in &events {
+            match &event.content {
+                MilestoneContent::TargetSet { .. } => {
+                    if summary.first_target_set_at.is_none() {
+                        summary.first_target_set_at = Some(event.envelope.at);
+                    }
+                    summary.latest_target_at = Some(event.envelope.at);
+                }
+                MilestoneContent::TargetSlipped { .. } => {
+                    summary.reschedule_count += 1;
+                    if summary.first_target_set_at.is_none() {
+                        summary.first_target_set_at = Some(event.envelope.at);
+                    }
+                    summary.latest_target_at = Some(event.envelope.at);
+                }
+                MilestoneContent::HealthDeclared { health, .. } => {
+                    summary.declared_health = Some(*health);
+                }
+            }
+        }
+        summary.events = events;
+        summaries.insert(id, summary);
+    }
+    (summaries, unread)
+}
+
 /// Read optional metadata fields (`stages`, and per-milestone `target`, `owner`, `priority`,
-/// `stage`, `lacks`, `doneAt`, `links.directives/specs/statements`) from the repository's roadmap
-/// file when present.
+/// `stage`, `lacks`, `links.directives/specs/statements`) from the repository's roadmap file when
+/// present.
 pub(crate) fn read_raw_roadmap_extras(repo: &Path, roadmap_path: &Path) -> RawRoadmapExtras {
     let mut out = RawRoadmapExtras::default();
     let Ok(Some(Ok(raw))) = contained_text(repo, roadmap_path) else {
@@ -85,11 +177,6 @@ pub(crate) fn read_raw_roadmap_extras(repo: &Path, roadmap_path: &Path) -> RawRo
                 .map(str::to_string),
             lacks: obj
                 .get("lacks")
-                .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())
-                .map(str::to_string),
-            done_at: obj
-                .get("doneAt")
                 .and_then(Value::as_str)
                 .filter(|s| !s.is_empty())
                 .map(str::to_string),
@@ -156,6 +243,47 @@ pub(crate) fn quiet_bucket(moved_at: Option<DateTime<Utc>>, now: DateTime<Utc>) 
     }
 }
 
+/// Collect work IDs currently held up by standing `block` events on any open work in the DB.
+pub(crate) fn standing_block_targets(
+    place: &Place,
+    now: DateTime<Utc>,
+) -> Result<HashSet<String>, CliError> {
+    let mut held_up = HashSet::new();
+    let _moment = one_moment(place.db.conn())?;
+    let sql = |error: rusqlite::Error| db_error(&error.into());
+    let keys: Vec<i64> = place
+        .db
+        .conn()
+        .prepare(
+            "SELECT DISTINCT work.key FROM event JOIN work ON work.key = event.work
+             WHERE work.state = 'open' AND json_extract(event.body, '$.event') = 'block'",
+        )
+        .and_then(|mut found| {
+            let keys = found.query_map([], |row| row.get(0))?;
+            keys.collect()
+        })
+        .map_err(sql)?;
+    for key in keys {
+        let found = find::load(place, key)?;
+        let waits = view::waits(&found);
+        held_up.extend(
+            waits
+                .into_iter()
+                .filter(|wait| wait.kind == "block" && wait_stands(wait, now))
+                .map(|wait| wait.on),
+        );
+    }
+    Ok(held_up)
+}
+
+/// Whether `found` is targeted by any standing `block` event recorded in `held_up`.
+pub(crate) fn is_work_held_up(found: &find::Found, held_up: &HashSet<String>) -> bool {
+    let former = view::former_ids(found);
+    std::iter::once(&found.id)
+        .chain(&former)
+        .any(|id| held_up.contains(id) || held_up.contains(&format!("{}:{id}", found.repository)))
+}
+
 /// Works lookup cache for milestone judgement over an already-opened [`Place`].
 pub(crate) struct BoardWorkLookup<'p> {
     place: &'p Place,
@@ -166,39 +294,14 @@ pub(crate) struct BoardWorkLookup<'p> {
 }
 
 impl<'p> BoardWorkLookup<'p> {
-    pub(crate) fn new(place: &'p Place, now: DateTime<Utc>) -> Result<Self, CliError> {
-        let mut held_up = HashSet::new();
-        let _moment = one_moment(place.db.conn())?;
-        let sql = |error: rusqlite::Error| db_error(&error.into());
-        let keys: Vec<i64> = place
-            .db
-            .conn()
-            .prepare(
-                "SELECT DISTINCT work.key FROM event JOIN work ON work.key = event.work
-                 WHERE work.state = 'open' AND json_extract(event.body, '$.event') = 'block'",
-            )
-            .and_then(|mut found| {
-                let keys = found.query_map([], |row| row.get(0))?;
-                keys.collect()
-            })
-            .map_err(sql)?;
-        for key in keys {
-            let found = find::load(place, key)?;
-            let waits = view::waits(&found);
-            held_up.extend(
-                waits
-                    .into_iter()
-                    .filter(|wait| wait.kind == "block" && wait_stands(wait, now))
-                    .map(|wait| wait.on),
-            );
-        }
-        Ok(Self {
+    pub(crate) fn new(place: &'p Place, now: DateTime<Utc>, held_up: HashSet<String>) -> Self {
+        Self {
             place,
             now,
             held_up,
             seen: RefCell::default(),
             failed: RefCell::default(),
-        })
+        }
     }
 
     fn read(&self, name: &str) -> Result<Option<WorkSeen>, CliError> {
@@ -214,13 +317,6 @@ impl<'p> BoardWorkLookup<'p> {
                 .into_iter()
                 .any(|wait| wait.kind != "block" && wait_stands(&wait, self.now))
         };
-        let is_held_up = || {
-            let former = view::former_ids(&found);
-            std::iter::once(&found.id).chain(&former).any(|id| {
-                self.held_up.contains(id)
-                    || self.held_up.contains(&format!("{}:{id}", found.repository))
-            })
-        };
         let opening = found.work.opening().map(|(_, opening)| opening);
         let about = opening
             .into_iter()
@@ -230,7 +326,8 @@ impl<'p> BoardWorkLookup<'p> {
             .map(|item| item.item)
             .collect();
         Ok(Some(WorkSeen {
-            blocked: state == WorkState::Open && (is_waiting() || is_held_up()),
+            blocked: state == WorkState::Open
+                && (is_waiting() || is_work_held_up(&found, &self.held_up)),
             repository: (found.repository != self.place.here).then(|| found.repository.clone()),
             title: found.work.title().map(str::to_string),
             id: found.id,
@@ -317,23 +414,32 @@ pub(crate) struct ChangeMeta {
     pub(crate) decision: Option<ChangeDecision>,
 }
 
-/// Read git tags in `repo`; returns `None` on a server or when git tags cannot be listed.
+/// Read git tags in `repo`.
+///
+/// On a server with a named code commit (`canon_store::code_commit::named().is_some()`), reads
+/// mirrored release tags under `refs/canon/tags` instead of returning `None`. Returns `None` on a
+/// server without a named code commit or when git tags cannot be listed.
 pub(crate) fn read_git_tags(
     repo: &Path,
     needs_tags: bool,
 ) -> Option<HashMap<String, Option<DateTime<Utc>>>> {
-    if crate::served::served() {
-        return None;
-    }
+    let (ref_prefix, format) = if crate::served::served() {
+        canon_store::code_commit::named()?;
+        (
+            "refs/canon/tags",
+            "--format=%(refname:lstrip=3)\t%(creatordate:iso-strict)",
+        )
+    } else {
+        (
+            "refs/tags",
+            "--format=%(refname:lstrip=2)\t%(creatordate:iso-strict)",
+        )
+    };
     if !needs_tags {
         return Some(HashMap::new());
     }
     let out = GitCall::new(repo)
-        .args([
-            "for-each-ref",
-            "--format=%(refname:lstrip=2)\t%(creatordate:iso-strict)",
-            "refs/tags",
-        ])
+        .args(["for-each-ref", format, ref_prefix])
         .run()
         .ok()?;
     let mut map = HashMap::new();

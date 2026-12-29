@@ -4,10 +4,10 @@
 use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, CiRunsCommand, Command, ContextPackCommand,
     DirectiveCommand, DispatchCommand, DivergenceCliCommand, EvidenceCommand, FeatureCommand,
-    FileCommand, FindingCommand, GateCommand, InventoryCommand, ItemCommand, LedgerCommand,
-    MilestoneCommand, PluginCommand, PolicyCommand, PromptCommand, RecordsCommand, ReportCommand,
-    ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand, TaskCommand,
-    TextCommand, WorkCommand, WorkflowCommand,
+    FileCommand, FindingCommand, GateCommand, GraphCommand, InventoryCommand, ItemCommand,
+    LedgerCommand, MilestoneCommand, PluginCommand, PolicyCommand, PromptCommand, RecordsCommand,
+    ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand,
+    TaskCommand, TextCommand, WorkCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -112,6 +112,7 @@ pub fn path(cmd: &Command) -> &'static str {
             WorkCommand::Look(_) => "works look",
             WorkCommand::Close(_) => "works close",
             WorkCommand::Withdraw(_) => "works withdraw",
+            WorkCommand::Calibrate(_) => "works calibrate",
         },
         Command::WorksIndex(_) => "works-index",
         Command::WorksImport(_) => "works-import",
@@ -166,6 +167,11 @@ pub fn path(cmd: &Command) -> &'static str {
         Command::Milestone { action } => match action {
             MilestoneCommand::List(_) => "milestones list",
             MilestoneCommand::Get(_) => "milestones get",
+            MilestoneCommand::Reschedule(_) => "milestones reschedule",
+            MilestoneCommand::Health(_) => "milestones health",
+        },
+        Command::Graph { action } => match action {
+            GraphCommand::Audit(_) => "graph audit",
         },
         Command::Records { action } => match action {
             RecordsCommand::Missing(_) => "records missing",

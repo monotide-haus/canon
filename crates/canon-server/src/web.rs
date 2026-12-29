@@ -7,7 +7,8 @@
 //! | `GET /web/…` | the pages (`web.html`), which read the path |
 //! | `GET /web/assets/<name>` | a file of the pages |
 //! | `GET /web/api/me` | who is signed in, who may approve, and the repositories |
-//! | `GET /web/api/repos/{owner}/{name}/board` | `board` |
+//! | `GET /web/api/board` | portfolio `board` across readable repositories (`?repos=…&since=…`) |
+//! | `GET /web/api/repos/{owner}/{name}/board` | `board` (`?since=…`) |
 //! | `GET /web/api/repos/{owner}/{name}/briefs` | `briefs list` |
 //! | `GET /web/api/repos/{owner}/{name}/specs` | `texts list`, feature files only (`{complete, specs}`) |
 //! | `GET /web/api/repos/{owner}/{name}/specs/{id}` | `texts get`, feature files only (`404` for other kinds) |
@@ -21,6 +22,9 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+
+#[path = "web_portfolio.rs"]
+mod web_portfolio;
 
 use base64::Engine as _;
 use serde::Deserialize;
@@ -379,6 +383,31 @@ fn is_digest(text: &str) -> bool {
         .is_some_and(|hex| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
+enum OperationError {
+    Refused(atip::Error),
+    Document(u16, Value),
+}
+
+impl OperationError {
+    fn into_response(self) -> WebResponse {
+        match self {
+            OperationError::Refused(failure) => refused(&failure),
+            OperationError::Document(status, document) => json_response(status, &document),
+        }
+    }
+
+    fn message(&self) -> String {
+        match self {
+            OperationError::Refused(failure) => failure.message().to_string(),
+            OperationError::Document(_, document) => document["error"]["message"]
+                .as_str()
+                .or_else(|| document["error"]["code"].as_str())
+                .unwrap_or("board operation failed")
+                .to_string(),
+        }
+    }
+}
+
 fn input(pairs: Value) -> Map<String, Value> {
     match pairs {
         Value::Object(map) => map,
@@ -440,14 +469,14 @@ impl Pages {
         }
     }
 
-    /// One operation as the person, at the tip of the default branch. `Err` is the answer to send.
-    fn operation(
+    /// One operation as the person, at the tip of the default branch.
+    fn raw_operation(
         &self,
         repository: &Repository,
         caller: &Caller,
         operation: &str,
         arguments: Value,
-    ) -> Result<Value, WebResponse> {
+    ) -> Result<Value, OperationError> {
         let answer = self
             .operations
             .call(Invocation {
@@ -461,13 +490,49 @@ impl Pages {
                 files: Vec::new(),
                 output: Output::Json,
             })
-            .map_err(|failure| refused(&failure))?;
-        let document = answer.document().map_err(|failure| refused(&failure))?;
+            .map_err(OperationError::Refused)?;
+        let document = answer.document().map_err(OperationError::Refused)?;
         if answer.run.exit == 0 {
             return Ok(document);
         }
         let status = status_of(document["error"]["code"].as_str().unwrap_or_default());
-        Err(json_response(status, &document))
+        Err(OperationError::Document(status, document))
+    }
+
+    /// One operation as the person, at the tip of the default branch. `Err` is the answer to send.
+    fn operation(
+        &self,
+        repository: &Repository,
+        caller: &Caller,
+        operation: &str,
+        arguments: Value,
+    ) -> Result<Value, WebResponse> {
+        self.raw_operation(repository, caller, operation, arguments)
+            .map_err(OperationError::into_response)
+    }
+
+    /// Multi-repository portfolio board across every selected repository the caller may read.
+    fn portfolio_board(&self, query: &str, caller: &Caller) -> Result<WebResponse, WebResponse> {
+        let parsed = web_portfolio::parse_query(query)?;
+        let readable: Vec<Repository> = self
+            .operations
+            .repositories()
+            .map_err(|failure| refused(&failure))?
+            .into_iter()
+            .filter(|repository| caller.may(repository))
+            .collect();
+        let selection = web_portfolio::select_repositories(&readable, parsed.repos.as_deref());
+        let arguments = web_portfolio::board_arguments(parsed.since.as_deref());
+        let mut builder = web_portfolio::PortfolioBuilder::new(parsed.since, selection.omitted);
+        for repository in &selection.selected {
+            let repo_name = repository.to_string();
+            match self.raw_operation(repository, caller, "board", arguments.clone()) {
+                Ok(document) => builder.push_repo(&repo_name, &document["data"]),
+                Err(failure) => builder.push_error(&repo_name, failure.message()),
+            }
+        }
+        let portfolio = builder.finish();
+        Ok(json_response(200, &json!({"ok": true, "data": portfolio})))
     }
 
     fn specs_of(
@@ -627,6 +692,7 @@ impl Pages {
         &self,
         method: &str,
         segments: &[String],
+        query: &str,
         caller: &Caller,
         headers: &[(String, String)],
         body: &[u8],
@@ -640,6 +706,12 @@ impl Pages {
                 "the path does not take this method",
             )
         };
+        if let ["board"] = segments.as_slice() {
+            if !reads {
+                return Err(wrong_method());
+            }
+            return self.portfolio_board(query, caller);
+        }
         if let ["me"] = segments.as_slice() {
             if !reads {
                 return Err(wrong_method());
@@ -676,10 +748,14 @@ impl Pages {
             .filter(|repository| caller.may(repository))
             .ok_or_else(not_found)?;
         match rest {
-            ["board"] if reads => Ok(json_response(
-                200,
-                &self.operation(&repository, caller, "board", json!({}))?,
-            )),
+            ["board"] if reads => {
+                let parsed = web_portfolio::parse_query(query)?;
+                let arguments = web_portfolio::board_arguments(parsed.since.as_deref());
+                Ok(json_response(
+                    200,
+                    &self.operation(&repository, caller, "board", arguments)?,
+                ))
+            }
             ["briefs"] if reads => Ok(json_response(
                 200,
                 &self.operation(&repository, caller, "briefs.list", json!({"all": true}))?,
@@ -748,7 +824,10 @@ impl Web for Pages {
                 return refused(&failure);
             }
         };
-        let path = target.split(['?', '#']).next().unwrap_or_default();
+        let before_fragment = target.split('#').next().unwrap_or_default();
+        let (path, query) = before_fragment
+            .split_once('?')
+            .unwrap_or((before_fragment, ""));
         let Some(rest) = path.strip_prefix("/web") else {
             return refused(&error("OPERATION_NOT_FOUND", "the path is not under /web/"));
         };
@@ -762,7 +841,7 @@ impl Web for Pages {
         };
         match segments.first().map(String::as_str) {
             Some("api") => self
-                .call(method, &segments[1..], &caller, headers, body)
+                .call(method, &segments[1..], query, &caller, headers, body)
                 .unwrap_or_else(|answer| answer),
             _ if method != "GET" && method != "HEAD" => refusal(
                 405,

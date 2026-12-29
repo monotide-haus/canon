@@ -362,6 +362,7 @@ impl GateContext {
                 records.ledger_unreadable(RecordKind::WorkEvent)?,
                 records.ledger_unreadable(RecordKind::ItemEvent)?,
                 records.ledger_unreadable(RecordKind::DirectiveEvent)?,
+                records.ledger_unreadable(RecordKind::MilestoneEvent)?,
             ]
         } else {
             Vec::new()
