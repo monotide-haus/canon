@@ -1,5 +1,7 @@
 //! `canon works list`: the works of a repository, the last opened first.
 
+use std::collections::HashSet;
+
 use canon_model::work_event::WorkState;
 use chrono::{DateTime, Utc};
 use rusqlite::params;
@@ -67,6 +69,119 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta, String), CliEr
     ))
 }
 
+/// Canonical `(repository, id)` pairs of works that are currently blocked by a standing `block` event of an open work.
+pub(crate) fn standing_blocked_targets(place: &Place) -> Result<HashSet<(String, String)>, CliError> {
+    standing_blocked_targets_excluding(place, None)
+}
+
+/// Like [`standing_blocked_targets`], optionally excluding one work `(repository, id)` that is being closed.
+pub(crate) fn standing_blocked_targets_excluding(
+    place: &Place,
+    exclude: Option<(&str, &str)>,
+) -> Result<HashSet<(String, String)>, CliError> {
+    let conn = place.db.conn();
+    let sql = |error: rusqlite::Error| db_error(&error.into());
+    let readable: Vec<&str> = place
+        .covered
+        .iter()
+        .filter(|held| held.readable)
+        .map(|held| held.name.as_str())
+        .collect();
+    let readable_json = serde_json::Value::from(readable.as_slice()).to_string();
+    let keys: Vec<i64> = conn
+        .prepare_cached(
+            "SELECT DISTINCT work.key FROM event
+             JOIN work ON work.key = event.work
+             JOIN repository ON repository.id = work.repository
+             WHERE work.state = 'open'
+               AND repository.name IN (SELECT value FROM json_each(?1))
+               AND json_extract(event.body, '$.event') = 'block'",
+        )
+        .and_then(|mut stmt| {
+            let rows = stmt.query_map([&readable_json], |row| row.get(0))?;
+            rows.collect()
+        })
+        .map_err(sql)?;
+    let mut blocked = HashSet::new();
+    for key in keys {
+        let blocker = find::load(place, key)?;
+        if blocker.hidden {
+            continue;
+        }
+        if exclude.is_some_and(|(repo, id)| blocker.repository == repo && blocker.id == id) {
+            continue;
+        }
+        for wait in view::waits(&blocker) {
+            if wait.kind == "block" && wait.settled.is_none() {
+                let (repo, target_id) = wait
+                    .on
+                    .rsplit_once(':')
+                    .unwrap_or((blocker.repository.as_str(), wait.on.as_str()));
+                blocked.insert((repo.to_string(), target_id.to_string()));
+            }
+        }
+    }
+    Ok(blocked)
+}
+
+/// Whether `found` is an open work with 0 standing incoming blocks, 0 standing waits, and 0 standing asks.
+pub(crate) fn is_work_ready(
+    found: &Found,
+    blocked_targets: &HashSet<(String, String)>,
+) -> bool {
+    if found.state() != WorkState::Open || found.hidden {
+        return false;
+    }
+    let has_own_wait_or_ask = view::waits(found)
+        .into_iter()
+        .any(|wait| wait.settled.is_none() && (wait.kind == "wait" || wait.kind == "ask"));
+    if has_own_wait_or_ask {
+        return false;
+    }
+    let former = view::former_ids(found);
+    let is_blocked = std::iter::once(&found.id)
+        .chain(&former)
+        .any(|id| blocked_targets.contains(&(found.repository.clone(), id.clone())));
+    !is_blocked
+}
+
+/// Keys of works visible in `place.here`: works recorded in `place.here` plus works in readable covered repositories
+/// whose targets, `for_repositories`, or direct `milestones` reference `place.here`.
+fn visible_work_keys(place: &Place, state: Option<&str>) -> Result<Vec<i64>, CliError> {
+    let conn = place.db.conn();
+    let sql = |error: rusqlite::Error| db_error(&error.into());
+    let readable: Vec<&str> = place
+        .covered
+        .iter()
+        .filter(|held| held.readable)
+        .map(|held| held.name.as_str())
+        .collect();
+    let readable_json = serde_json::Value::from(readable.as_slice()).to_string();
+    conn.prepare_cached(
+        "SELECT DISTINCT work.key, work.opened_at
+         FROM work
+         JOIN repository ON repository.id = work.repository
+         WHERE (?2 IS NULL OR work.state = ?2)
+           AND (
+             repository.name = ?1
+             OR (
+               repository.name IN (SELECT value FROM json_each(?3))
+               AND (
+                 EXISTS (SELECT 1 FROM target WHERE target.work = work.key AND target.repository = ?1)
+                 OR EXISTS (SELECT 1 FROM work_for WHERE work_for.work = work.key AND work_for.repository = ?1)
+                 OR EXISTS (SELECT 1 FROM work_milestone WHERE work_milestone.work = work.key AND work_milestone.repository = ?1)
+               )
+             )
+           )
+         ORDER BY work.opened_at DESC, work.key DESC",
+    )
+    .and_then(|mut stmt| {
+        let rows = stmt.query_map(params![place.here, state, readable_json], |row| row.get(0))?;
+        rows.collect()
+    })
+    .map_err(sql)
+}
+
 /// The works `args` asks for, all of one moment.
 fn listed(
     place: &Place,
@@ -106,17 +221,18 @@ fn listed(
             )));
         }
     }
-    let sql = |error: rusqlite::Error| db_error(&error.into());
-    let keys: Vec<i64> = conn
-        .prepare_cached("SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 AND (?2 IS NULL OR work.state = ?2) ORDER BY work.opened_at DESC, work.key DESC")
-        .and_then(|mut keys| {
-            // only an open work can be done already: the others are not read for it
-            let state = args.work_state.map(|state| state_of(state).as_str());
-            let state = state.or(args.already_done.then_some("open"));
-            let keys = keys.query_map(params![place.here, state], |row| row.get(0))?;
-            keys.collect()
-        })
-        .map_err(sql)?;
+    if args.ready && matches!(args.work_state, Some(StateArg::Closed | StateArg::Withdrawn)) {
+        return Ok(Vec::new());
+    }
+    // only an open work can be ready or done already: the others are not read for it
+    let state = args.work_state.map(|state| state_of(state).as_str());
+    let state = state.or((args.already_done || args.ready).then_some("open"));
+    let keys = visible_work_keys(place, state)?;
+    let blocked_targets = if args.ready {
+        Some(standing_blocked_targets(place)?)
+    } else {
+        None
+    };
     let now = Utc::now();
     let mut works = Vec::new();
     let mut roadmaps = Roadmaps::new(place);
@@ -130,22 +246,28 @@ fn listed(
         .transpose()?;
     for key in keys {
         let found = find::load(place, key)?;
+        // Never leak private works from another repository into this repository's cross-repo listing.
+        if found.repository != place.here && found.hidden {
+            continue;
+        }
         let opening = found.work.opening().map(|(_, opening)| opening);
         let is_about = |item: &ItemRef| {
             opening.is_some_and(|opening| {
                 opening
                     .targets
                     .iter()
-                    .any(|target| ItemRef::parse(target, &place.here) == *item)
+                    .any(|target| ItemRef::parse(target, &found.repository) == *item)
             })
         };
         let is_for = |wanted: &String| match found.work.for_repositories() {
             Some([]) => wanted == NONE,
             Some(repositories) => repositories.contains(wanted),
-            None => *wanted == place.here,
+            None => *wanted == found.repository,
         };
         let repositories = &args.for_repository;
-        let wanted = held.as_ref().is_none_or(|held| held.contains(&found.id))
+        let wanted = held
+            .as_ref()
+            .is_none_or(|held| found.repository == place.here && held.contains(&found.id))
             && item.as_ref().is_none_or(is_about)
             && (args.directive.is_empty() || {
                 let mut answered = found.work.directives();
@@ -157,7 +279,10 @@ fn listed(
                 .is_none_or(|receiver| found.work.receiver() == Some(receiver))
             && (repositories.is_empty() || repositories.iter().any(is_for))
             && (!args.unread_separate || look::unread(&found.work).next().is_some())
-            && (!args.search_not_given || found.work.unsearched().next().is_some());
+            && (!args.search_not_given || found.work.unsearched().next().is_some())
+            && blocked_targets
+                .as_ref()
+                .is_none_or(|blocked| is_work_ready(&found, blocked));
         if !wanted {
             continue;
         }
@@ -173,7 +298,9 @@ fn listed(
         let mut waits = view::waits(&found);
         waits.retain(|wait| wait.settled.is_none());
         let given = view::given(place, &found)?;
-        let saved = drafts.get(&found.id).filter(|_| !found.hidden);
+        let saved = drafts
+            .get(&found.id)
+            .filter(|_| found.repository == place.here && !found.hidden);
         works.push(WorkListed {
             version: versions.of(
                 &found,
@@ -185,6 +312,7 @@ fn listed(
             )?,
             draft_at: view::draft_at(&found, saved),
             membership,
+            estimate_raw_min: opening.and_then(|opening| opening.estimate_raw_min),
             already_done,
             work: line,
             given,
@@ -210,24 +338,20 @@ pub(crate) struct BoardWorkRow {
     pub(crate) draft_at: Option<String>,
 }
 
-/// Every work of `place.here` read from one snapshot, newest opened first, without mutating holds.
+/// Every work visible in `place.here` (local plus cross-repo references) read from one snapshot, newest opened first, without mutating holds.
 pub(crate) fn all_for_board(place: &Place) -> Result<Vec<BoardWorkRow>, CliError> {
     let conn = place.db.conn();
     let _moment = one_moment(conn)?;
-    let sql = |error: rusqlite::Error| db_error(&error.into());
-    let keys: Vec<i64> = conn
-        .prepare_cached("SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 ORDER BY work.opened_at DESC, work.key DESC")
-        .and_then(|mut stmt| {
-            let rows = stmt.query_map(params![place.here], |row| row.get(0))?;
-            rows.collect()
-        })
-        .map_err(sql)?;
+    let keys = visible_work_keys(place, None)?;
     let mut roadmaps = Roadmaps::new(place);
     let leftovers = Leftovers::new(place);
     let drafts = view::saved_drafts(place).map_err(|error| db_error(&error))?;
     let mut rows = Vec::with_capacity(keys.len());
     for key in keys {
         let found = find::load(place, key)?;
+        if found.repository != place.here && found.hidden {
+            continue;
+        }
         let membership = if found.hidden {
             crate::roadmap::membership::Membership::default()
         } else {
@@ -239,7 +363,9 @@ pub(crate) fn all_for_board(place: &Place) -> Result<Vec<BoardWorkRow>, CliError
         } else {
             leftovers.of(&found, line.holder.as_ref())?
         };
-        let saved = drafts.get(&found.id).filter(|_| !found.hidden);
+        let saved = drafts
+            .get(&found.id)
+            .filter(|_| found.repository == place.here && !found.hidden);
         let draft_at = view::draft_at(&found, saved);
         rows.push(BoardWorkRow {
             found,

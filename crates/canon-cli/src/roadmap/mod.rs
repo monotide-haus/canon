@@ -1,8 +1,11 @@
 //! `canon roadmap check` and `canon gate check` / `canon status` integration (0.60 F1 & F2), and the state of each milestone
 //! (`canon milestones`, [`milestones`]).
 
+pub(crate) mod calibration;
 pub(crate) mod count;
+pub(crate) mod cpm;
 mod document;
+pub mod events;
 pub(crate) mod membership;
 pub(crate) mod milestones;
 pub mod status_check;
@@ -478,7 +481,7 @@ pub(crate) fn evaluate(
         Err(msg) => {
             violations.push(RoadmapViolation {
                 code: "ROADMAP_INVALID_PATH".to_string(),
-                path: roadmap_rel.clone(),
+                path: roadmap_rel,
                 message: msg,
                 kind: ViolationKind::Config,
             });
@@ -486,10 +489,11 @@ pub(crate) fn evaluate(
         }
         Ok(None) => {
             if require_present || require_roadmap {
+                let message = format!("roadmap file `{roadmap_rel}` is missing");
                 violations.push(RoadmapViolation {
                     code: "ROADMAP_MISSING".to_string(),
-                    path: roadmap_rel.clone(),
-                    message: format!("roadmap file `{roadmap_rel}` is missing"),
+                    path: roadmap_rel,
+                    message,
                     kind: ViolationKind::Missing,
                 });
             }
@@ -498,8 +502,8 @@ pub(crate) fn evaluate(
         Ok(Some(read)) => validate_roadmap_file(
             repo,
             ctx,
+            cfg,
             read,
-            &roadmap_rel,
             &mut violations,
             &mut not_checked,
             &mut advisories,
@@ -533,12 +537,14 @@ pub(crate) fn evaluate(
 fn validate_roadmap_file(
     repo: &Path,
     ctx: &GateContext,
+    cfg: &RoadmapSection,
     read: std::io::Result<String>,
-    rel_label: &str,
     violations: &mut Vec<RoadmapViolation>,
     not_checked: &mut Vec<RoadmapUnchecked>,
     advisories: &mut Vec<RoadmapAdvisory>,
 ) -> (RoadmapHealth, usize) {
+    let rel_label = normalize_rel_str(&cfg.path);
+    let rel_label = rel_label.as_str();
     let before = violations.len();
     let raw = match read {
         Ok(s) => s,
@@ -658,6 +664,7 @@ fn validate_roadmap_file(
                     | "order"
                     | "target"
                     | "owner"
+                    | "doneAt"
                     | "priority"
                     | "dependsOn"
                     | "links"
@@ -743,6 +750,17 @@ fn validate_roadmap_file(
             }
         }
 
+        if let Some(done_at_val) = m_obj.get("doneAt") {
+            match done_at_val.as_str() {
+                Some(s) if is_non_empty_trimmed(s) => {}
+                _ => violations.push(schema_violation(
+                    "ROADMAP_INVALID_SCHEMA",
+                    format!("{base_ptr}/doneAt"),
+                    "`doneAt` must be a non-empty date or timestamp string",
+                )),
+            }
+        }
+
         if let Some(prio_val) = m_obj.get("priority") {
             match prio_val.as_str() {
                 Some("P0" | "P1" | "P2") => {}
@@ -758,8 +776,8 @@ fn validate_roadmap_file(
             let deps = parse_unique_string_array(
                 deps_val,
                 &format!("{base_ptr}/dependsOn"),
-                is_slug,
-                "kebab-case milestone slug",
+                document::is_depends_on_ref,
+                "kebab-case milestone slug or `<owner/name>:<slug>`",
                 violations,
             );
             if let Some(mid) = &id {
@@ -825,19 +843,10 @@ fn validate_roadmap_file(
         }
     }
 
-    // Validate `dependsOn` references exist and form a DAG.
-    for (mid, deps) in &deps_map {
-        for dep in deps {
-            if !seen_ids.contains(dep) {
-                violations.push(schema_violation(
-                    "ROADMAP_UNKNOWN_DEPENDENCY",
-                    format!("{rel_label}#/milestones/{mid}/dependsOn"),
-                    format!("milestone `{mid}` depends on unknown milestone `{dep}`"),
-                ));
-            }
-        }
-    }
-    detect_dependency_cycles(rel_label, &deps_map, &seen_ids, violations);
+    // Validate local & cross-repo `dependsOn` references, unified DAG cycles, and required fields.
+    document::check_cross_repo_deps(repo, rel_label, &deps_map, &seen_ids, violations, not_checked);
+    document::detect_unified_cycles(repo, rel_label, &deps_map, &seen_ids, violations);
+    document::check_required_fields(repo, rel_label, cfg, &raw, milestones_arr, violations);
     check_named(repo, rel_label, &named, violations, not_checked);
     check_designs(repo, &designs, advisories);
 
@@ -1250,70 +1259,6 @@ fn validate_release_link(val: &Value, ptr: &str, violations: &mut Vec<RoadmapVio
             format!("{ptr}/version"),
             "`links.release.version` must be a semantic version string",
         )),
-    }
-}
-
-fn detect_dependency_cycles(
-    rel_label: &str,
-    deps_map: &BTreeMap<String, Vec<String>>,
-    known: &BTreeSet<String>,
-    violations: &mut Vec<RoadmapViolation>,
-) {
-    struct DfsState<'a> {
-        deps_map: &'a BTreeMap<String, Vec<String>>,
-        known: &'a BTreeSet<String>,
-        color: BTreeMap<&'a str, u8>,
-        stack: Vec<&'a str>,
-        reported: BTreeSet<String>,
-        rel_label: &'a str,
-    }
-
-    fn dfs<'a>(node: &'a str, st: &mut DfsState<'a>, violations: &mut Vec<RoadmapViolation>) {
-        st.color.insert(node, 1);
-        st.stack.push(node);
-        if let Some(deps) = st.deps_map.get(node) {
-            for dep in deps {
-                if !st.known.contains(dep) {
-                    continue;
-                }
-                let dep_str = dep.as_str();
-                match st.color.get(dep_str).copied().unwrap_or(0) {
-                    0 => dfs(dep_str, st, violations),
-                    1 => {
-                        if let Some(pos) = st.stack.iter().position(|&n| n == dep_str) {
-                            let mut cycle: Vec<&str> = st.stack[pos..].to_vec();
-                            cycle.push(dep_str);
-                            let path_str = cycle.join(" -> ");
-                            if st.reported.insert(path_str.clone()) {
-                                violations.push(schema_violation(
-                                    "ROADMAP_DEPENDENCY_CYCLE",
-                                    format!("{}#/milestones/{node}/dependsOn", st.rel_label),
-                                    format!("milestone dependency cycle detected: {path_str}"),
-                                ));
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        let _ = st.stack.pop();
-        st.color.insert(node, 2);
-    }
-
-    let mut st = DfsState {
-        deps_map,
-        known,
-        color: BTreeMap::new(),
-        stack: Vec::new(),
-        reported: BTreeSet::new(),
-        rel_label,
-    };
-
-    for node in deps_map.keys() {
-        if st.color.get(node.as_str()).copied().unwrap_or(0) == 0 {
-            dfs(node.as_str(), &mut st, violations);
-        }
     }
 }
 

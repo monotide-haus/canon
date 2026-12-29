@@ -844,6 +844,12 @@ fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> 
     if let Some(reason) = &args.off_roadmap {
         asked["offRoadmap"] = reason.as_str().into();
     }
+    if !args.milestone.is_empty() {
+        asked["milestone"] = serde_json::json!(args.milestone);
+    }
+    if let Some(estimate) = args.estimate_raw_min {
+        asked["estimateRawMin"] = estimate.into();
+    }
     asked
 }
 
@@ -851,6 +857,7 @@ fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> 
 /// has keeps none, and the answer says so.
 ///
 /// # Errors
+/// Explicit `--milestone` bindings against unknown or unreadable roadmaps are refused with `MILESTONE_NOT_FOUND`.
 /// A work on items of a repository that asks which milestone it belongs to is refused when none applies and no reason is
 /// said. When not everything that could name one was read, nothing is asked.
 fn kept_reason(
@@ -861,7 +868,16 @@ fn kept_reason(
     targets: &[ItemRef],
 ) -> Result<Option<String>, CliError> {
     let mut roadmaps = Roadmaps::new(place);
-    let membership = roadmaps.judge(&place.here, there.map(|there| there.key), id, targets)?;
+    if !args.milestone.is_empty() {
+        roadmaps.validate_direct(&place.here, &args.milestone)?;
+    }
+    let membership = roadmaps.judge_with_direct(
+        &place.here,
+        there.map(|there| there.key),
+        id,
+        targets,
+        &args.milestone,
+    )?;
     if args.off_roadmap.is_some() {
         if membership.milestones.is_empty() {
             return Ok(args.off_roadmap.clone());
@@ -892,7 +908,7 @@ fn kept_reason(
         "/items",
     )
     .hint(atip::Hint::text(
-        "name an item that a milestone counts (`canon milestones list` shows the milestones), or add `--off-roadmap '<why>'`",
+        "pass `--milestone <id>`, name an item that a milestone counts (`canon milestones list` shows the milestones), or add `--off-roadmap '<why>'`",
     )))
 }
 
@@ -936,6 +952,24 @@ pub(crate) fn open(
     let first = ids.event(0)?;
     if let (Some(there), false) = (&there, repeat) {
         describe::require_describable(&place, there, &caller)?;
+        if let (Some(existing), Some(given)) = (
+            there
+                .work
+                .opening()
+                .and_then(|(_, opening)| opening.estimate_raw_min),
+            args.estimate_raw_min,
+        ) {
+            if existing != given {
+                return Err(invalid(
+                    "/estimateRawMin",
+                    format!(
+                        "raw estimate of work {} is immutable once recorded ({existing} min)",
+                        there.id
+                    ),
+                    "omit `--estimate-raw-min` or pass the existing estimate".to_string(),
+                ));
+            }
+        }
     }
     let import = there.as_ref().and_then(|there| there.work.import());
 
@@ -1108,6 +1142,7 @@ pub(crate) fn open(
         closed_repositories: count(comparison.closed_repositories),
         overlap_there: comparison.overlap_there,
         private_overlap_in: comparison.private_overlaps.iter().cloned().collect(),
+        estimate_raw_min: args.estimate_raw_min,
     };
     drop(moment);
     if repeat {
@@ -1145,6 +1180,8 @@ pub(crate) fn open(
         }),
         not_compared: comparison.not_compared.clone(),
         off_roadmap,
+        milestones: joined(None, &args.milestone),
+        estimate_raw_min: args.estimate_raw_min,
     });
     let content = if there.is_some() {
         WorkContent::Describe(opening)

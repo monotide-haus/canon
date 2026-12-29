@@ -614,6 +614,14 @@ fn write_work(
     for (place, what) in work.said_twice().iter().enumerate() {
         twice.execute(params![key, number(place)?, what])?;
     }
+    if let Some(repos) = work.for_repositories() {
+        let mut work_for = tx.prepare_cached(
+            "INSERT INTO work_for (work, repository) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
+        )?;
+        for repo_name in repos {
+            work_for.execute(params![key, repo_name])?;
+        }
+    }
     if let Some((_, opening)) = opening {
         let mut target = tx.prepare_cached(
             "INSERT INTO target (work, repository, item) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
@@ -621,6 +629,15 @@ fn write_work(
         for named in &opening.targets {
             let item = ItemRef::parse(named, name);
             target.execute(params![key, item.repository, item.item])?;
+        }
+        let mut work_milestone = tx.prepare_cached(
+            "INSERT INTO work_milestone (work, repository, milestone) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+        )?;
+        for raw in &opening.milestones {
+            let (ms_repo, ms_id) = crate::roadmap::membership::parse_milestone_ref(raw, name);
+            if !ms_repo.is_empty() && !ms_id.is_empty() {
+                work_milestone.execute(params![key, ms_repo, ms_id])?;
+            }
         }
         let mut deliverable = tx.prepare_cached(
             "INSERT INTO deliverable (work, row, performer) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",

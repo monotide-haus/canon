@@ -1,15 +1,21 @@
 //! Running `canon gate check`: every record it reads is read here (and in [`collect_violations`]), then judged and answered.
 
-use std::collections::BTreeSet;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use canon_gate::lint::{Level, RuleId};
 use canon_gate::staleness::Unresolvable;
-use canon_gate::{GateContext, GateReport, Violation};
-use canon_model::{ChangeId, EvidenceRecord, RecordKind};
+use canon_gate::{FailureClass, GateContext, GateReport, Violation};
+use canon_model::{
+    paths, ChangeId, EvidenceRecord, MilestoneContent, MilestoneEvent, RecordKind,
+};
 use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
-use chrono::{DateTime, Utc};
+use canon_store::git_tier::GitTier;
+use canon_store::tier::TierQuery;
+use chrono::{DateTime, NaiveDate, Utc};
+use serde::Deserialize as _;
+use serde_json::Value;
 
 use crate::cli_error::{CliError, CliErrorExt};
 use crate::context::resolve_repo_root;
@@ -333,6 +339,13 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         Some(Err(error)) => return Answer::refused(error),
     };
     found.extend(items.violations);
+    // Direct edits to milestone target dates in the roadmap file require a matching `milestone_event`.
+    if let Some(range) = diff {
+        match milestone_target_diff_violations(&repo, range) {
+            Ok(violations) => found.extend(violations),
+            Err(error) => return Answer::refused(error),
+        }
+    }
     // With an old key left no level can be told: by its default a rule reports what the policy may have turned off.
     if gate_context.policy.lint.has_old_keys() {
         found.retain(|violation| !violation.is_lint());
@@ -1146,4 +1159,150 @@ fn gate_coverage(
                 .count(),
         );
     coverage
+}
+
+/// Extract `milestone_id -> Option<target>` from a raw roadmap JSON document.
+fn parse_roadmap_targets(raw: &str) -> Option<BTreeMap<String, Option<String>>> {
+    let doc: Value = serde_json::from_str(raw).ok()?;
+    let milestones = doc.get("milestones")?.as_array()?;
+    let mut targets = BTreeMap::new();
+    for entry in milestones {
+        let Some(obj) = entry.as_object() else {
+            continue;
+        };
+        let Some(id) = obj.get("id").and_then(Value::as_str) else {
+            continue;
+        };
+        let target = obj
+            .get("target")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        targets.insert(id.to_string(), target);
+    }
+    Some(targets)
+}
+
+/// Latest target date recorded by a `milestone_event` (`target_set` or `target_slipped`) per milestone.
+fn latest_event_targets(repo: &Path) -> BTreeMap<String, NaiveDate> {
+    let Ok(read) = GitTier::new(repo.join(paths::LEDGER_DIR))
+        .read_shared(&TierQuery::kind(RecordKind::MilestoneEvent))
+    else {
+        return BTreeMap::new();
+    };
+    let mut by_milestone: BTreeMap<String, Vec<MilestoneEvent>> = BTreeMap::new();
+    for record in &read.records {
+        if let Ok(event) = MilestoneEvent::deserialize(&record.0) {
+            by_milestone
+                .entry(event.milestone_id.clone())
+                .or_default()
+                .push(event);
+        }
+    }
+    let mut latest = BTreeMap::new();
+    for (id, mut events) in by_milestone {
+        events.sort_by_key(MilestoneEvent::place);
+        for event in &events {
+            match &event.content {
+                MilestoneContent::TargetSet { target, .. } => {
+                    latest.insert(id.clone(), *target);
+                }
+                MilestoneContent::TargetSlipped { to, .. } => {
+                    latest.insert(id.clone(), *to);
+                }
+                MilestoneContent::HealthDeclared { .. } => {}
+            }
+        }
+    }
+    latest
+}
+
+/// Detect milestone `target` edits across `range` that lack a matching `milestone_event` record.
+fn milestone_target_diff_violations(repo: &Path, range: &str) -> Result<Vec<Violation>, CliError> {
+    let roadmap_rel = match crate::roadmap::load_effective_roadmap_section(repo)? {
+        Some(sec) => sec.path,
+        None => PathBuf::from("spec/roadmap.json"),
+    };
+    let rel_str = crate::roadmap::normalize_rel_str(&roadmap_rel);
+    let ends = crate::gate_diff::ends(repo, range)?;
+
+    let mut objects = crate::cat_file::CatFile::spawn(repo)
+        .map_err(|error| crate::read_cause::repo_error(format!("git cannot be run: {error}")))?;
+    let base_raw = match objects
+        .read(&format!("{}:./{rel_str}", ends.base))
+        .map_err(|error| crate::change_read::read_failed(&rel_str, &error))?
+    {
+        Some((_, bytes)) => match String::from_utf8(bytes) {
+            Ok(text) => text,
+            Err(_) => return Ok(Vec::new()),
+        },
+        None => return Ok(Vec::new()),
+    };
+
+    let head_raw = match ends.head.as_deref() {
+        Some(head_commit) => match objects
+            .read(&format!("{head_commit}:./{rel_str}"))
+            .map_err(|error| crate::change_read::read_failed(&rel_str, &error))?
+        {
+            Some((_, bytes)) => match String::from_utf8(bytes) {
+                Ok(text) => text,
+                Err(_) => return Ok(Vec::new()),
+            },
+            None => return Ok(Vec::new()),
+        },
+        None => match crate::roadmap::contained_text(repo, &roadmap_rel) {
+            Ok(Some(Ok(text))) => text,
+            _ => return Ok(Vec::new()),
+        },
+    };
+
+    let (Some(base_targets), Some(head_targets)) = (
+        parse_roadmap_targets(&base_raw),
+        parse_roadmap_targets(&head_raw),
+    ) else {
+        return Ok(Vec::new());
+    };
+
+    let mut changed = Vec::new();
+    for (id, base_target) in &base_targets {
+        let Some(head_target) = head_targets.get(id) else {
+            continue;
+        };
+        if base_target != head_target {
+            changed.push((id.as_str(), base_target.as_deref(), head_target.as_deref()));
+        }
+    }
+    if changed.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let event_targets = latest_event_targets(repo);
+    let mut violations = Vec::new();
+    for (id, old_target, new_target) in changed {
+        let matched = new_target
+            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+            .is_some_and(|new_date| event_targets.get(id).copied() == Some(new_date));
+        if matched {
+            continue;
+        }
+        let old_desc = old_target.unwrap_or("<none>");
+        let detail = if let Some(new_str) = new_target {
+            format!(
+                "MILESTONE_TARGET_UNEXPLAINED: milestone `{id}` target changed from {old_desc} to \
+                 {new_str} without a matching milestone_event; run \
+                 `canon milestones reschedule {id} --target {new_str} --reason \"<why>\"`"
+            )
+        } else {
+            format!(
+                "MILESTONE_TARGET_UNEXPLAINED: milestone `{id}` target was removed (was {old_desc}) \
+                 without a matching milestone_event"
+            )
+        };
+        violations.push(
+            Violation::new(FailureClass::UncoveredCell, id, detail)
+                .with_reason("MILESTONE_TARGET_UNEXPLAINED"),
+        );
+    }
+    Ok(violations)
 }

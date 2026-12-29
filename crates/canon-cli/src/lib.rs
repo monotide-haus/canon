@@ -80,6 +80,7 @@ pub mod gate;
 pub mod gate_diff;
 pub mod gate_refusal;
 pub mod git_rev;
+pub mod graph_audit;
 pub mod guide;
 pub mod idempotency;
 pub(crate) mod incomplete;

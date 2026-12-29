@@ -107,8 +107,8 @@
     {
       "id": "answered",
       "event": "`answered`",
-      "names": "a decision",
-      "says": "an answer ended it, or what there is will do"
+      "names": "a decision, its authority and who took it, `resolution`, `settled_at`, and whether it confirms or overturns the answer before it",
+      "says": "an answer ended it, or what there is will do; every stop on that number ends"
     },
     {
       "id": "nothing",
@@ -120,7 +120,13 @@
       "id": "open",
       "event": "`open`",
       "names": "a reason",
-      "says": "it is open again: no earlier line and no work that finished earlier counts"
+      "says": "it is open again: no earlier line and no work that finished earlier counts, and the stops on it stand again"
+    },
+    {
+      "id": "looked",
+      "event": "`looked`",
+      "names": "an item, a work or a milestone",
+      "says": "somebody looked at it since the decision was overturned; it changes no state"
     }
   ],
   "settledDirectives": [
@@ -153,6 +159,731 @@
       "id": "settled",
       "items": "anything else",
       "directive": "`settled`"
+    }
+  ],
+  "milestoneBases": [
+    {
+      "id": "items",
+      "basis": "`items`",
+      "theMilestoneNames": "`links.items`",
+      "doneWhen": "every share is earned, and there is at least one"
+    },
+    {
+      "id": "subjects",
+      "basis": "`subjects`",
+      "theMilestoneNames": "no item, and `links.canon` or `links.changes`",
+      "doneWhen": "all subjects and changes are shipped"
+    },
+    {
+      "id": "works",
+      "basis": "`works`",
+      "theMilestoneNames": "neither, and works name it or `links.chains` does",
+      "doneWhen": "there is at least one work that was not withdrawn, and all are closed"
+    },
+    {
+      "id": "release",
+      "basis": "`release`",
+      "theMilestoneNames": "none of these, and `links.release`",
+      "doneWhen": "the tag is there"
+    },
+    {
+      "id": "nothing",
+      "basis": "`nothing`",
+      "theMilestoneNames": "none of these",
+      "doneWhen": "never: it is `unknown`, `nothing_to_count`"
+    }
+  ],
+  "edges": [
+    {
+      "id": "depends-on",
+      "whoWaits": "a milestone",
+      "forWhom": "each milestone of its `dependsOn`",
+      "writtenBy": "the owner of the roadmap: which thing must come first is a judgement",
+      "aCircleOfThisKind": "refused in one roadmap, shown across two"
+    },
+    {
+      "id": "wait",
+      "whoWaits": "a work",
+      "forWhom": "the work, item, milestone or directive of its `wait`",
+      "writtenBy": "whoever works on it, at the moment he is stuck",
+      "aCircleOfThisKind": "refused between works (`DEPENDENCY_CYCLE`), else shown"
+    },
+    {
+      "id": "block",
+      "whoWaits": "the work that a `block` names",
+      "forWhom": "the work that says it",
+      "writtenBy": "whoever holds the blocking work",
+      "aCircleOfThisKind": "refused (`DEPENDENCY_CYCLE`)"
+    },
+    {
+      "id": "requires",
+      "whoWaits": "a step of a workflow",
+      "forWhom": "each step of its `requires`",
+      "writtenBy": "the author of the workflow",
+      "aCircleOfThisKind": "a problem of `workflows check`"
+    },
+    {
+      "id": "hands-to",
+      "whoWaits": "the step that is handed something",
+      "forWhom": "the step whose `handsTo` names it",
+      "writtenBy": "the author of the workflow",
+      "aCircleOfThisKind": "a problem of `workflows check`"
+    },
+    {
+      "id": "member",
+      "whoWaits": "a milestone",
+      "forWhom": "the open works it is counted by, or that are about its items",
+      "writtenBy": "computed",
+      "aCircleOfThisKind": "shown"
+    },
+    {
+      "id": "held-by-order",
+      "whoWaits": "an open work that nobody holds",
+      "forWhom": "each unfinished milestone that its own milestone depends on, unless the work serves that one too",
+      "writtenBy": "computed",
+      "aCircleOfThisKind": "shown"
+    }
+  ],
+  "references": [
+    {
+      "id": "here",
+      "itIs": "`here`",
+      "when": "the thing is there and not over",
+      "whatFollows": "the edge holds"
+    },
+    {
+      "id": "over",
+      "itIs": "`over`",
+      "when": "the work is closed, the milestone done, the item built, the directive answered",
+      "whatFollows": "nobody waits for it any more"
+    },
+    {
+      "id": "moved",
+      "itIs": "`moved`",
+      "when": "a line says where it went, or an imported work had this id before",
+      "whatFollows": "the edge goes to where it is now, and the answer names both ids"
+    },
+    {
+      "id": "left",
+      "itIs": "`left`",
+      "when": "the work was withdrawn, or the item or milestone dropped",
+      "whatFollows": "the edge holds and is shown with the reason: what was waited for will not come from there"
+    },
+    {
+      "id": "missing",
+      "itIs": "`missing`",
+      "when": "the repository was read to its end and has no such id",
+      "whatFollows": "refused (`REFERENCE_MISSING`) when a file names something of its own repository, and in a new record; else shown under that code"
+    },
+    {
+      "id": "not-read",
+      "itIs": "`not_read`",
+      "when": "the repository is not ready, is not on the server, or the caller may not read it",
+      "whatFollows": "nothing is refused; states that rest on it are `unknown`, and only a count is told"
+    },
+    {
+      "id": "outside",
+      "itIs": "`outside`",
+      "when": "it is an address, or `where` and `ref`",
+      "whatFollows": "canon does not look; a line about that number ends it"
+    }
+  ],
+  "stopEnds": [
+    {
+      "id": "settled",
+      "whatHappened": "`works settle` on the stop",
+      "ends": "that stop",
+      "howItIsTold": "`settled`, with who, when, `resolution` and a reference"
+    },
+    {
+      "id": "outside",
+      "whatHappened": "a line `answered` or `nothing` about the number, not older than the stop",
+      "ends": "every `ask` and `wait` on that number, in every repository",
+      "howItIsTold": "`settled`, by the line"
+    },
+    {
+      "id": "computed",
+      "whatHappened": "the work it waits for closes and passed nothing on, the item is built, the milestone is done, the directive is done or answered",
+      "ends": "a `wait` on it",
+      "howItIsTold": "`settled`, by that work, item, milestone or directive"
+    },
+    {
+      "id": "blocker",
+      "whatHappened": "the blocking work closes and passed nothing on, or is withdrawn",
+      "ends": "its `block`s",
+      "howItIsTold": "the blocked work is freed"
+    },
+    {
+      "id": "passed",
+      "whatHappened": "the work it waits for, or that blocks, closes and passed deliverables on",
+      "ends": "nothing yet",
+      "howItIsTold": "the stop moves to every work that took one, and ends when all have closed"
+    },
+    {
+      "id": "time",
+      "whatHappened": "`until` passes",
+      "ends": "a `wait` with a time",
+      "howItIsTold": "`over`: it holds nobody up any more, and is listed until somebody settles it"
+    },
+    {
+      "id": "withdrawn",
+      "whatHappened": "the work it waits for is withdrawn",
+      "ends": "nothing",
+      "howItIsTold": "`WAITS_FOR_WITHDRAWN`"
+    }
+  ],
+  "moves": [
+    {
+      "id": "items",
+      "whatWaited": "an item of the work",
+      "movesWhen": "the work delivered its code or text",
+      "to": "`built`, unless another open work is about it"
+    },
+    {
+      "id": "shares",
+      "whatWaited": "a share of a milestone",
+      "movesWhen": "the last of its items is built",
+      "to": "`earned`"
+    },
+    {
+      "id": "milestone",
+      "whatWaited": "the milestone",
+      "movesWhen": "its last share is earned",
+      "to": "`done`, with the time of the last thing it is built by"
+    },
+    {
+      "id": "works",
+      "whatWaited": "a work that waited for this one",
+      "movesWhen": "this one closed and passed nothing on, or all that took from it closed",
+      "to": "held up no more, unless another stop stands; the closing names it in `unblocked`"
+    },
+    {
+      "id": "dependents",
+      "whatWaited": "a milestone that depends on that milestone",
+      "movesWhen": "that one is done",
+      "to": "its works can be next, and its forecast is computed anew"
+    },
+    {
+      "id": "directives",
+      "whatWaited": "a directive settled into the items",
+      "movesWhen": "each item was built since",
+      "to": "`done`"
+    }
+  ],
+  "promises": [
+    {
+      "id": "never-set",
+      "itReads": "`never_set`",
+      "when": "no target was ever set, whether it is done or not",
+      "countedAmongTheKept": "no; counted by itself"
+    },
+    {
+      "id": "set-after-done",
+      "itReads": "`set_after_done`",
+      "when": "it is done, and every target was written after its end",
+      "countedAmongTheKept": "no"
+    },
+    {
+      "id": "undated",
+      "itReads": "`unknown`",
+      "when": "the state of the milestone is `unknown`, or the history of the roadmap file was not read and no event says a day",
+      "countedAmongTheKept": "no"
+    },
+    {
+      "id": "taken-back",
+      "itReads": "`taken_back`",
+      "when": "the last word before its end, or until now, takes the promise back",
+      "countedAmongTheKept": "no"
+    },
+    {
+      "id": "kept",
+      "itReads": "`kept`",
+      "when": "done by the first target",
+      "countedAmongTheKept": "yes"
+    },
+    {
+      "id": "kept-after-moving",
+      "itReads": "`kept_after_moving`",
+      "when": "done by the last target written before its end, and after the first",
+      "countedAmongTheKept": "no; with how far and how often it moved"
+    },
+    {
+      "id": "missed",
+      "itReads": "`missed`",
+      "when": "done after the last target written before its end",
+      "countedAmongTheKept": "no; with how late"
+    },
+    {
+      "id": "late",
+      "itReads": "`late`",
+      "when": "not done, and the last target has passed",
+      "countedAmongTheKept": "no"
+    },
+    {
+      "id": "at-risk",
+      "itReads": "`at_risk`",
+      "when": "not done, not late, and there is a cause",
+      "countedAmongTheKept": "not yet"
+    },
+    {
+      "id": "on-course",
+      "itReads": "`on_course`",
+      "when": "not done, and none of these",
+      "countedAmongTheKept": "not yet"
+    }
+  ],
+  "riskCauses": [
+    {
+      "id": "late-dependency",
+      "cause": "`late_dependency`",
+      "when": "something it depends on, near or far, is late",
+      "needsAnEstimate": "no"
+    },
+    {
+      "id": "dependency-due-later",
+      "cause": "`dependency_due_later`",
+      "when": "something it depends on is promised for a later day than it is itself",
+      "needsAnEstimate": "no"
+    },
+    {
+      "id": "held-up",
+      "cause": "`held_up`",
+      "when": "one of the works it is counted by, or that are about its items, is held up",
+      "needsAnEstimate": "no"
+    },
+    {
+      "id": "forecast-after-target",
+      "cause": "`forecast_after_target`",
+      "when": "the high end of `eta` is after its target; `likely` when the low end is too",
+      "needsAnEstimate": "yes"
+    },
+    {
+      "id": "estimate-spent",
+      "cause": "`overrun`",
+      "when": "one of its works has been held for longer than the high end of its range",
+      "needsAnEstimate": "yes"
+    },
+    {
+      "id": "circle",
+      "cause": "`circle`",
+      "when": "it is in a circle",
+      "needsAnEstimate": "no"
+    }
+  ],
+  "changes": [
+    {
+      "id": "finished",
+      "row": "`finished`",
+      "then": "counted, and not done",
+      "now": "done"
+    },
+    {
+      "id": "reopened",
+      "row": "`reopened`",
+      "then": "done",
+      "now": "counted, and not done"
+    },
+    {
+      "id": "now-told",
+      "row": "`now_told`",
+      "then": "there, and `unknown`",
+      "now": "counted; those done since are `finishedMeanwhile`"
+    },
+    {
+      "id": "no-longer-told",
+      "row": "`no_longer_told`",
+      "then": "counted",
+      "now": "`unknown`"
+    },
+    {
+      "id": "added",
+      "row": "`added`",
+      "then": "not there",
+      "now": "there; those done already are told apart"
+    },
+    {
+      "id": "dropped",
+      "row": "`dropped`",
+      "then": "there",
+      "now": "dropped, with the decision"
+    },
+    {
+      "id": "gone",
+      "row": "`gone`",
+      "then": "there",
+      "now": "not there, and no line says where it went"
+    },
+    {
+      "id": "begun",
+      "row": "`begun`",
+      "then": "planned",
+      "now": "in progress"
+    },
+    {
+      "id": "went-back",
+      "row": "`went_back`",
+      "then": "in progress",
+      "now": "planned, or in progress with fewer shares earned"
+    },
+    {
+      "id": "further",
+      "row": "`further`",
+      "then": "in progress",
+      "now": "in progress, and more shares are earned"
+    },
+    {
+      "id": "same",
+      "row": "`same`",
+      "then": "anything",
+      "now": "none of these"
+    }
+  ],
+  "repositoryAnswers": [
+    {
+      "id": "answered",
+      "itSays": "`answered`",
+      "when": "it was read, for every moment that was asked",
+      "inTheSums": "yes"
+    },
+    {
+      "id": "began",
+      "itSays": "`began`",
+      "when": "it was read; then it had no roadmap or none that could be computed",
+      "inTheSums": "in the sums of now, not in those of the change"
+    },
+    {
+      "id": "no-roadmap",
+      "itSays": "`no_roadmap`",
+      "when": "it was read and has none",
+      "inTheSums": "its works alone"
+    },
+    {
+      "id": "not-answered",
+      "itSays": "`not_answered`",
+      "when": "it was not ready in time, or does not read; with the reason and when it was last read",
+      "inTheSums": "no"
+    },
+    {
+      "id": "closed",
+      "itSays": "a count alone",
+      "when": "the caller may not read it",
+      "inTheSums": "no"
+    }
+  ],
+  "links": [
+    {
+      "id": "directive-item",
+      "from": "a directive",
+      "to": "the items it became, or the works on it",
+      "howCanonKnows": "a line `settled`, or `--directive` of a work",
+      "typedAndWhy": "by whoever reads it: what words ask for is a judgement",
+      "whenItIsNotThere": "`DIRECTIVE_NOT_TAKEN_UP`"
+    },
+    {
+      "id": "item-function",
+      "from": "an item",
+      "to": "the scenarios of a function",
+      "howCanonKnows": "the brief of the change links the item, and its scenarios carry a step of its flow",
+      "typedAndWhy": "no: the brief needs the link anyway",
+      "whenItIsNotThere": "`ITEM_WITHOUT_SCENARIO`"
+    },
+    {
+      "id": "item-milestone",
+      "from": "an item",
+      "to": "the milestone it serves",
+      "howCanonKnows": "`links.items`",
+      "typedAndWhy": "by the owner of the roadmap: what a milestone is made of is the plan itself",
+      "whenItIsNotThere": "`ITEM_WITHOUT_MILESTONE`, `MILESTONE_COUNTS_NOTHING`"
+    },
+    {
+      "id": "function-milestone",
+      "from": "a function",
+      "to": "its milestone",
+      "howCanonKnows": "through the item its scenarios are below",
+      "typedAndWhy": "no",
+      "whenItIsNotThere": "that of the item"
+    },
+    {
+      "id": "milestone-workflow",
+      "from": "a milestone",
+      "to": "the workflows its changes go through, and the steps left",
+      "howCanonKnows": "through the changes of its scenarios",
+      "typedAndWhy": "no",
+      "whenItIsNotThere": "`CHANGE_WITHOUT_WORKFLOW`"
+    },
+    {
+      "id": "work-milestone",
+      "from": "a work",
+      "to": "its milestone",
+      "howCanonKnows": "through its items, else `--milestone`",
+      "typedAndWhy": "only where no item says it",
+      "whenItIsNotThere": "`WORK_UNPLACED`"
+    },
+    {
+      "id": "workflow-work",
+      "from": "a step of a workflow",
+      "to": "the work it was done in",
+      "howCanonKnows": "canon writes `work` into the event when the session holds one",
+      "typedAndWhy": "no",
+      "whenItIsNotThere": "`STEP_WITHOUT_WORK`"
+    },
+    {
+      "id": "work-code",
+      "from": "a work",
+      "to": "its commits",
+      "howCanonKnows": "the results of its closing; for a merged branch canon offers the commit",
+      "typedAndWhy": "confirmed by whoever closes it",
+      "whenItIsNotThere": "`WORK_CLOSED_UNVERIFIED`"
+    },
+    {
+      "id": "code-release",
+      "from": "a commit",
+      "to": "the release it went out in",
+      "howCanonKnows": "the first tag that contains it",
+      "typedAndWhy": "no",
+      "whenItIsNotThere": "`CODE_NOT_RELEASED`"
+    },
+    {
+      "id": "release-seen",
+      "from": "a release",
+      "to": "that somebody saw it in use",
+      "howCanonKnows": "evidence of validation, younger than the tag",
+      "typedAndWhy": "by whoever looked: canon has no eyes",
+      "whenItIsNotThere": "`RELEASE_NOT_SEEN`"
+    }
+  ],
+  "breaks": [
+    {
+      "id": "milestone-counts-nothing",
+      "code": "`MILESTONE_COUNTS_NOTHING`",
+      "itSays": "it names nothing a state can be counted from; with the items its `design` names",
+      "whoMendsIt": "the owner of the milestone"
+    },
+    {
+      "id": "milestone-by-works",
+      "code": "`MILESTONE_BY_WORKS_ALONE`",
+      "itSays": "it is counted by works, so its total grows with each",
+      "whoMendsIt": "the owner of the milestone"
+    },
+    {
+      "id": "milestone-by-release",
+      "code": "`MILESTONE_BY_RELEASE_ALONE`",
+      "itSays": "only a tag says that it is done",
+      "whoMendsIt": "the owner of the milestone"
+    },
+    {
+      "id": "promise-never-set",
+      "code": "`TARGET_NEVER_SET`",
+      "itSays": "it is not done and nobody promised a day",
+      "whoMendsIt": "the owner of the milestone"
+    },
+    {
+      "id": "slip-without-cause",
+      "code": "`SLIP_WITHOUT_CAUSE`",
+      "itSays": "its day was moved later in the roadmap file, and nobody said why",
+      "whoMendsIt": "whoever moved it"
+    },
+    {
+      "id": "target-after-forecast",
+      "code": "`TARGET_AFTER_FORECAST`",
+      "itSays": "its first day was set a day or more after the high end of the forecast at that time; with the reason",
+      "whoMendsIt": "the owner of the milestone"
+    },
+    {
+      "id": "estimate-missing",
+      "code": "`ESTIMATE_MISSING`",
+      "itSays": "an open work of the milestone, or a milestone without works, has no estimate, so nothing after it has a computed end",
+      "whoMendsIt": "whoever will do it"
+    },
+    {
+      "id": "work-unplaced",
+      "code": "`WORK_UNPLACED`",
+      "itSays": "an open work serves no milestone and says no reason",
+      "whoMendsIt": "whoever holds it"
+    },
+    {
+      "id": "item-without-milestone",
+      "code": "`ITEM_WITHOUT_MILESTONE`",
+      "itSays": "an item is in work, or a directive was settled into it, and no milestone counts it",
+      "whoMendsIt": "the owner of the roadmap"
+    },
+    {
+      "id": "item-without-scenario",
+      "code": "`ITEM_WITHOUT_SCENARIO`",
+      "itSays": "an item is built by a work alone, and nothing tests it",
+      "whoMendsIt": "the owner of the item"
+    },
+    {
+      "id": "directive-not-taken-up",
+      "code": "`DIRECTIVE_NOT_TAKEN_UP`",
+      "itSays": "a number that was given is `open`",
+      "whoMendsIt": "whoever keeps the directives"
+    },
+    {
+      "id": "directive-one-sided",
+      "code": "`DIRECTIVE_ONE_SIDED`",
+      "itSays": "a work names a directive that is settled into other items, or the other way round",
+      "whoMendsIt": "whoever holds the work"
+    },
+    {
+      "id": "change-without-workflow",
+      "code": "`CHANGE_WITHOUT_WORKFLOW`",
+      "itSays": "a change of the milestone follows no workflow, in a repository that has some",
+      "whoMendsIt": "the owner of the change"
+    },
+    {
+      "id": "step-without-work",
+      "code": "`STEP_WITHOUT_WORK`",
+      "itSays": "a step was recorded by a session that held no work, or several",
+      "whoMendsIt": "nobody; it is counted"
+    },
+    {
+      "id": "stop-stale",
+      "code": "`STOP_STALE`",
+      "itSays": "a stop is `closed_before` or `silent`",
+      "whoMendsIt": "whoever holds the work"
+    },
+    {
+      "id": "waits-for-withdrawn",
+      "code": "`WAITS_FOR_WITHDRAWN`",
+      "itSays": "a work waits for one that was withdrawn",
+      "whoMendsIt": "whoever holds the waiting work"
+    },
+    {
+      "id": "plan-cycle",
+      "code": "`PLAN_CYCLE`",
+      "itSays": "a circle that no check could refuse",
+      "whoMendsIt": "the owners of the things in it"
+    },
+    {
+      "id": "reference-missing",
+      "code": "`REFERENCE_MISSING`",
+      "itSays": "a reference to something a repository does not have",
+      "whoMendsIt": "whoever wrote it"
+    },
+    {
+      "id": "work-closed-unproven",
+      "code": "`WORK_CLOSED_UNVERIFIED`",
+      "itSays": "a closed work names no result",
+      "whoMendsIt": "whoever closed it"
+    },
+    {
+      "id": "code-not-released",
+      "code": "`CODE_NOT_RELEASED`",
+      "itSays": "a commit of a done milestone is in no tag, in a repository that has tags",
+      "whoMendsIt": "whoever releases"
+    },
+    {
+      "id": "release-not-seen",
+      "code": "`RELEASE_NOT_SEEN`",
+      "itSays": "a released milestone has no evidence of validation since",
+      "whoMendsIt": "the owner of the milestone"
+    },
+    {
+      "id": "decision-unstated",
+      "code": "`DECISION_UNSTATED`",
+      "itSays": "something rests on a decision nobody said the authority of",
+      "whoMendsIt": "whoever recorded it"
+    },
+    {
+      "id": "decision-provisional",
+      "code": "`DECISION_PROVISIONAL`",
+      "itSays": "something rests on a provisional decision or an assumption",
+      "whoMendsIt": "the person whose decision it is"
+    },
+    {
+      "id": "decision-overturned",
+      "code": "`DECISION_OVERTURNED`",
+      "itSays": "something rests on a decision that was taken otherwise since",
+      "whoMendsIt": "the owner of what rests on it"
+    }
+  ],
+  "milestoneEvents": [
+    {
+      "id": "target-set",
+      "event": "`target_set`",
+      "holds": "`to`, `reason`, a decision, and `forecast_at_set` when there was one",
+      "says": "the first day that was promised"
+    },
+    {
+      "id": "target-slipped",
+      "event": "`target_slipped`",
+      "holds": "`from`, `to`, `reason`, `because`, a decision",
+      "says": "another day, later or earlier, or none; one that is earlier counts no slip"
+    },
+    {
+      "id": "health-declared",
+      "event": "`health_declared`",
+      "holds": "`health`, `note`",
+      "says": "what the owner thinks of it: `on_track`, `at_risk`, `off_track`"
+    },
+    {
+      "id": "estimated",
+      "event": "`estimated`",
+      "holds": "the fields of an estimate",
+      "says": "how long a milestone will take that has no works yet"
+    }
+  ],
+  "measures": [
+    {
+      "id": "estimate-raw",
+      "field": "`estimate_raw_min`",
+      "whereItIs": "`open` or `estimate` of a work, `estimated` of a milestone",
+      "whoWritesIt": "whoever will do it, once: only he can say what he thinks"
+    },
+    {
+      "id": "estimate-scaled",
+      "field": "`estimate_scaled_min` with `low` and `high`",
+      "whereItIs": "the same record",
+      "whoWritesIt": "canon"
+    },
+    {
+      "id": "scale-factor",
+      "field": "`scale_factor`",
+      "whereItIs": "the same record",
+      "whoWritesIt": "canon"
+    },
+    {
+      "id": "scale-source",
+      "field": "`scale_source`: `default_tenth` or `measured`",
+      "whereItIs": "the same record, with `scale_basis`: the class and how many works",
+      "whoWritesIt": "canon"
+    },
+    {
+      "id": "confirmed-by",
+      "field": "`confirmed_by`",
+      "whereItIs": "the same record, or a later `estimate` with the same guess",
+      "whoWritesIt": "whoever takes it on"
+    },
+    {
+      "id": "actual-active",
+      "field": "`actual_active_min`",
+      "whereItIs": "`measured` of the work",
+      "whoWritesIt": "the tool that ran the sessions"
+    },
+    {
+      "id": "tokens-total",
+      "field": "`tokens_total`",
+      "whereItIs": "`measured` of the work",
+      "whoWritesIt": "the tool that ran the sessions: fresh input, read and written cache and output, each once"
+    },
+    {
+      "id": "attribution",
+      "field": "`attribution`: `direct` or `prorated`",
+      "whereItIs": "`measured` of the work",
+      "whoWritesIt": "the tool that ran the sessions"
+    },
+    {
+      "id": "actual-elapsed",
+      "field": "`actualElapsedMin`",
+      "whereItIs": "in no record: from the opening to the end",
+      "whoWritesIt": "computed"
+    },
+    {
+      "id": "actual-wait",
+      "field": "`actualWaitMin`, with its parts",
+      "whereItIs": "in no record: elapsed less active, laid over holds and stops",
+      "whoWritesIt": "computed"
     }
   ],
   "storage": [
@@ -241,7 +972,7 @@
     {
       "id": "open",
       "event": "`open`",
-      "says": "kind, title, targets, list, deliverables, search record, trial, directives, branches, what was not compared, and for a finished result the reason to open it again"
+      "says": "kind, title, targets, list, deliverables, search record, trial, directives, branches, the milestones it names or why none, the estimate, what was not compared, and for a finished result the reason to open it again"
     },
     {
       "id": "answer",
@@ -269,6 +1000,16 @@
       "says": "what was looked for, said after the opening: notes of the search record"
     },
     {
+      "id": "place",
+      "event": "`place`",
+      "says": "the milestones the work serves, or why none; it takes the place of what was said before"
+    },
+    {
+      "id": "estimate",
+      "event": "`estimate`",
+      "says": "a raw guess in minutes, the factor and where it came from, the range, and who confirmed it"
+    },
+    {
       "id": "hand-over",
       "event": "`hand_over`",
       "says": "to whom, the brief, the rows left, the number of the hold; for a take-over the reason"
@@ -276,12 +1017,17 @@
     {
       "id": "ask-wait-block",
       "event": "`ask`, `wait`, `block`, and `settle`, which ends one",
-      "says": "whom or what, a reference"
+      "says": "whom, or what canon computes, or `where` and `ref` for something outside, or `until`; `settle` adds `settled_at`, `resolution`, a reference and a note"
     },
     {
       "id": "close",
       "event": "`close`",
-      "says": "the result of each deliverable, the state of each row, the time and commit it was true for, and whether it is the current result"
+      "says": "the result of each deliverable, the state of each row, the time and commit it was true for, whether it is the current result, the works it unblocked, and each milestone it moved, before and after"
+    },
+    {
+      "id": "measured",
+      "event": "`measured`",
+      "says": "active minutes and tokens, up to when, whether they were measured for this work alone, and the tool that measured"
     },
     {
       "id": "withdraw",
@@ -331,6 +1077,128 @@
       "method": "new names in the code compared with other repositories",
       "overlapsFound": "0 of 7",
       "unrelatedPairsHit": "1.7% of commits"
+    }
+  ],
+  "priorArt": [
+    {
+      "id": "one-side",
+      "from": "[OSLC link guidance](https://docs.oasis-open-projects.org/oslc-op/link-guidance/v1.0/pn01/link-guidance.pdf)",
+      "taken": "a link is stored on one side, by what comes later, and the other side is a query",
+      "notTakenAndWhy": "RDF and its protocols: there is one server and one format here"
+    },
+    {
+      "id": "cpm",
+      "from": "[Critical path method](https://en.wikipedia.org/wiki/Critical_path_method)",
+      "taken": "earliest and latest finish, the room between them, the longest path",
+      "notTakenAndWhy": "sharing out of people and machines; a duration of zero where none is known"
+    },
+    {
+      "id": "pert",
+      "from": "PERT",
+      "taken": "a range in place of one number",
+      "notTakenAndWhy": "three guesses for each task: nobody has them, so the range comes from what was measured"
+    },
+    {
+      "id": "reference-class",
+      "from": "[Reference class forecasting](https://en.wikipedia.org/wiki/Reference_class_forecasting) and [empirical Bayes](https://en.wikipedia.org/wiki/Empirical_Bayes_method)",
+      "taken": "a guess is corrected by how such guesses came out before; a class with few cases leans on the one above",
+      "notTakenAndWhy": "a fixed number of cases from which on it counts"
+    },
+    {
+      "id": "burn-up",
+      "from": "Burn-down and velocity of agile teams",
+      "taken": "the burn-up, with scope and work done as two lines",
+      "notTakenAndWhy": "story points, sprints and the burn-down: with one line, a plan that grew looks like a team that slowed down"
+    },
+    {
+      "id": "flow",
+      "from": "Kanban and Little's law",
+      "taken": "working and waiting are told apart; how old an open work is",
+      "notTakenAndWhy": "limits for each person"
+    },
+    {
+      "id": "earned-value",
+      "from": "[Earned value](https://en.wikipedia.org/wiki/Earned_value_management), the 0/100 rule",
+      "taken": "no credit for a share until it is finished; all shares add up to the total",
+      "notTakenAndWhy": "budgets and money; the 50/50 rule, which pays for beginning"
+    },
+    {
+      "id": "linear",
+      "from": "[Linear, milestones](https://linear.app/docs/project-milestones) and its project graph",
+      "taken": "a task is put on a milestone when it is made; not begun, begun and done told apart; growth of scope shown by itself; health declared with a date, beside the computed state, and marked when it is old",
+      "notTakenAndWhy": "credit for what was only begun; a forecast from speed"
+    },
+    {
+      "id": "jira",
+      "from": "Jira plans",
+      "taken": "how many things have no estimate is said beside the number",
+      "notTakenAndWhy": "levels each team renames; two formulas for one progress"
+    },
+    {
+      "id": "beads",
+      "from": "[Beads](https://github.com/steveyegge/beads)",
+      "taken": "a list of what can begin now, computed from what blocks",
+      "notTakenAndWhy": "a database of its own"
+    },
+    {
+      "id": "paperclip",
+      "from": "Paperclip",
+      "taken": "one holder, no circles, silence is noticed",
+      "notTakenAndWhy": "a default goal where none was given: it hides the gap"
+    },
+    {
+      "id": "factory",
+      "from": "Factory Workstreams",
+      "taken": "what waits for a person is computed and shown first",
+      "notTakenAndWhy": "states that only a prompt asks an agent to keep"
+    },
+    {
+      "id": "hermes",
+      "from": "Hermes Agent",
+      "taken": "a change of the plan is a record and nothing is deleted",
+      "notTakenAndWhy": "an agent that rewrites its own baseline"
+    },
+    {
+      "id": "grilling",
+      "from": "pstack and grill-me",
+      "taken": "a decision is written with its ground and what rests on it, before the work",
+      "notTakenAndWhy": "decisions that live in a conversation alone"
+    },
+    {
+      "id": "requirements",
+      "from": "ISO/IEC/IEEE 29148, by its [public summary](https://sebokwiki.org/wiki/System_Requirements)",
+      "taken": "each requirement has an id, a source, a rationale and a way to verify it",
+      "notTakenAndWhy": "its documents and their form"
+    },
+    {
+      "id": "life-cycle",
+      "from": "ISO/IEC/IEEE 15288, by public summaries",
+      "taken": "verified and validated are two things (`built`, `seen`); a baseline is kept when it changes",
+      "notTakenAndWhy": "its processes"
+    },
+    {
+      "id": "configuration",
+      "from": "ISO 10007 and ISO 15489, by public summaries",
+      "taken": "a baseline is never overwritten: each change is a record with who, when and why",
+      "notTakenAndWhy": "their forms"
+    },
+    {
+      "id": "reqif",
+      "from": "[ReqIF 1.2](https://www.omg.org/spec/ReqIF/About-ReqIF/)",
+      "taken": "nothing; an export can be added at the edge when somebody has to hand requirements over",
+      "notTakenAndWhy": "as the form of the records: it carries snapshots between firms and knows no work, code or release"
+    },
+    {
+      "id": "formal",
+      "from": "TLA+",
+      "taken": "the rules above are written so that they can be checked: a circle, a sum that adds up, one state for one snapshot; each is a property test",
+      "notTakenAndWhy": "a model checker that every build needs"
+    },
+    {
+      "id": "postponement",
+      "from": "Last Planner",
+      "taken": "a day that moves is recorded with from, to and the reason, and the reasons are counted",
+      "notTakenAndWhy": "meetings and weekly promises by crews"
     }
   ],
   "fields": [

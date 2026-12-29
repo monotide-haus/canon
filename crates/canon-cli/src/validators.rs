@@ -18,6 +18,7 @@ use crate::cli::change::ChangeCommand;
 use crate::cli::evidence::EvidenceCommand;
 use crate::cli::feature::FeatureCommand;
 use crate::cli::finding::FindingCommand;
+use crate::cli::milestones::MilestoneCommand;
 use crate::cli::policy::PolicyCommand;
 use crate::cli::review::ReviewCommand;
 use crate::cli::scenario::ScenarioCommand;
@@ -167,7 +168,8 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         | WorkCommand::Describe(_)
         | WorkCommand::Search(_)
         | WorkCommand::Get(_)
-        | WorkCommand::List(_) => return None,
+        | WorkCommand::List(_)
+        | WorkCommand::Calibrate(_) => return None,
     })
 }
 
@@ -507,6 +509,28 @@ pub fn refusal(
                 ),
             )
         }
+        Command::Milestone { action } => match action {
+            MilestoneCommand::List(_) | MilestoneCommand::Get(_) => return None,
+            MilestoneCommand::Reschedule(args) => (
+                "canon milestones reschedule",
+                crate::roadmap::events::parse_target_date(&args.target)
+                    .map(|_| ())
+                    .and_then(|()| crate::items::say::check_decision(args.decision.as_deref()))
+                    .and_then(|()| {
+                        crate::authors::check_arguments(
+                            args.author.actor.as_deref(),
+                            args.author.session_id.as_ref(),
+                        )
+                    }),
+            ),
+            MilestoneCommand::Health(args) => (
+                "canon milestones health",
+                crate::authors::check_arguments(
+                    args.author.actor.as_deref(),
+                    args.author.session_id.as_ref(),
+                ),
+            ),
+        },
         Command::Export(args) => ("canon export", crate::retention::check_window(args)),
         _ => return None,
     };

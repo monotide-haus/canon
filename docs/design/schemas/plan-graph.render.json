@@ -100,6 +100,278 @@
       ]
     },
     {
+      "id": "milestone-basis",
+      "title": "What a milestone is counted from",
+      "rows": "$.milestoneBases[*]",
+      "anchor": "milestone-basis",
+      "columns": [
+        {
+          "title": "basis",
+          "value": "$.basis"
+        },
+        {
+          "title": "the milestone names",
+          "value": "$.theMilestoneNames"
+        },
+        {
+          "title": "done when",
+          "value": "$.doneWhen"
+        }
+      ]
+    },
+    {
+      "id": "edge",
+      "title": "What waits for what",
+      "rows": "$.edges[*]",
+      "anchor": "edge",
+      "columns": [
+        {
+          "title": "who waits",
+          "value": "$.whoWaits"
+        },
+        {
+          "title": "for whom",
+          "value": "$.forWhom"
+        },
+        {
+          "title": "written by",
+          "value": "$.writtenBy"
+        },
+        {
+          "title": "a circle of this kind",
+          "value": "$.aCircleOfThisKind"
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "title": "What a reference leads to",
+      "rows": "$.references[*]",
+      "anchor": "reference",
+      "columns": [
+        {
+          "title": "it is",
+          "value": "$.itIs"
+        },
+        {
+          "title": "when",
+          "value": "$.when"
+        },
+        {
+          "title": "what follows",
+          "value": "$.whatFollows"
+        }
+      ]
+    },
+    {
+      "id": "stop-end",
+      "title": "What ends a stop",
+      "rows": "$.stopEnds[*]",
+      "anchor": "stop-end",
+      "columns": [
+        {
+          "title": "what happened",
+          "value": "$.whatHappened"
+        },
+        {
+          "title": "ends",
+          "value": "$.ends"
+        },
+        {
+          "title": "how it is told",
+          "value": "$.howItIsTold"
+        }
+      ]
+    },
+    {
+      "id": "move",
+      "title": "What moves",
+      "rows": "$.moves[*]",
+      "anchor": "move",
+      "columns": [
+        {
+          "title": "what waited",
+          "value": "$.whatWaited"
+        },
+        {
+          "title": "moves when",
+          "value": "$.movesWhen"
+        },
+        {
+          "title": "to",
+          "value": "$.to"
+        }
+      ]
+    },
+    {
+      "id": "promise",
+      "title": "What became of a promised day",
+      "rows": "$.promises[*]",
+      "anchor": "promise",
+      "columns": [
+        {
+          "title": "it reads",
+          "value": "$.itReads"
+        },
+        {
+          "title": "when",
+          "value": "$.when"
+        },
+        {
+          "title": "counted among the kept",
+          "value": "$.countedAmongTheKept"
+        }
+      ]
+    },
+    {
+      "id": "risk",
+      "title": "What puts a day at risk",
+      "rows": "$.riskCauses[*]",
+      "anchor": "risk",
+      "columns": [
+        {
+          "title": "cause",
+          "value": "$.cause"
+        },
+        {
+          "title": "when",
+          "value": "$.when"
+        },
+        {
+          "title": "needs an estimate",
+          "value": "$.needsAnEstimate"
+        }
+      ]
+    },
+    {
+      "id": "change",
+      "title": "What changed",
+      "rows": "$.changes[*]",
+      "anchor": "change",
+      "columns": [
+        {
+          "title": "row",
+          "value": "$.row"
+        },
+        {
+          "title": "then",
+          "value": "$.then"
+        },
+        {
+          "title": "now",
+          "value": "$.now"
+        }
+      ]
+    },
+    {
+      "id": "repository-answer",
+      "title": "What a repository answers",
+      "rows": "$.repositoryAnswers[*]",
+      "anchor": "repository-answer",
+      "columns": [
+        {
+          "title": "it says",
+          "value": "$.itSays"
+        },
+        {
+          "title": "when",
+          "value": "$.when"
+        },
+        {
+          "title": "in the sums",
+          "value": "$.inTheSums"
+        }
+      ]
+    },
+    {
+      "id": "link",
+      "title": "The links of the chain",
+      "rows": "$.links[*]",
+      "anchor": "link",
+      "columns": [
+        {
+          "title": "from",
+          "value": "$.from"
+        },
+        {
+          "title": "to",
+          "value": "$.to"
+        },
+        {
+          "title": "how canon knows",
+          "value": "$.howCanonKnows"
+        },
+        {
+          "title": "typed, and why",
+          "value": "$.typedAndWhy"
+        },
+        {
+          "title": "when it is not there",
+          "value": "$.whenItIsNotThere"
+        }
+      ]
+    },
+    {
+      "id": "break",
+      "title": "What the audit lists",
+      "rows": "$.breaks[*]",
+      "anchor": "break",
+      "columns": [
+        {
+          "title": "code",
+          "value": "$.code"
+        },
+        {
+          "title": "it says",
+          "value": "$.itSays"
+        },
+        {
+          "title": "who mends it",
+          "value": "$.whoMendsIt"
+        }
+      ]
+    },
+    {
+      "id": "milestone-event",
+      "title": "Milestone events",
+      "rows": "$.milestoneEvents[*]",
+      "anchor": "milestone-event",
+      "columns": [
+        {
+          "title": "event",
+          "value": "$.event"
+        },
+        {
+          "title": "holds",
+          "value": "$.holds"
+        },
+        {
+          "title": "says",
+          "value": "$.says"
+        }
+      ]
+    },
+    {
+      "id": "measure",
+      "title": "Planned and actual",
+      "rows": "$.measures[*]",
+      "anchor": "measure",
+      "columns": [
+        {
+          "title": "field",
+          "value": "$.field"
+        },
+        {
+          "title": "where it is",
+          "value": "$.whereItIs"
+        },
+        {
+          "title": "who writes it",
+          "value": "$.whoWritesIt"
+        }
+      ]
+    },
+    {
       "id": "stored",
       "title": "Where each thing is stored",
       "rows": "$.storage[*]",
@@ -200,6 +472,26 @@
         {
           "title": "unrelated pairs hit",
           "value": "$.unrelatedPairsHit"
+        }
+      ]
+    },
+    {
+      "id": "prior",
+      "title": "What tracking took",
+      "rows": "$.priorArt[*]",
+      "anchor": "prior",
+      "columns": [
+        {
+          "title": "from",
+          "value": "$.from"
+        },
+        {
+          "title": "taken",
+          "value": "$.taken"
+        },
+        {
+          "title": "not taken, and why",
+          "value": "$.notTakenAndWhy"
         }
       ]
     },

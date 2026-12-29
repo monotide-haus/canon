@@ -246,6 +246,10 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::works::report::WorkEventReport>("works look", "WorkLookReport"),
         entry::<crate::works::report::WorkCloseReport>("works close", "WorkCloseReport"),
         entry::<crate::works::report::WorkWithdrawReport>("works withdraw", "WorkWithdrawReport"),
+        entry::<crate::roadmap::calibration::WorkCalibrateReport>(
+            "works calibrate",
+            "WorkCalibrateReport",
+        ),
         entry::<crate::works::report::WorksIndexReport>("works-index", "WorksIndexReport"),
         entry::<crate::works::report::WorksImportReport>("works-import", "WorksImportReport"),
         entry::<crate::works::report::WorksBackupReport>("works-backup", "WorksBackupReport"),
@@ -313,6 +317,15 @@ fn build_rows() -> Vec<ReportRow> {
             "milestones get",
             "MilestoneGetReport",
         ),
+        entry::<crate::roadmap::events::MilestoneEventReport>(
+            "milestones reschedule",
+            "MilestoneRescheduleReport",
+        ),
+        entry::<crate::roadmap::events::MilestoneEventReport>(
+            "milestones health",
+            "MilestoneHealthReport",
+        ),
+        entry::<crate::graph_audit::GraphAuditReport>("graph audit", "GraphAuditReport"),
         entry::<crate::workflow::write::WorkflowLockReport>("workflows lock", "WorkflowLockReport"),
         entry::<crate::workflow::commands::WorkflowShowReport>(
             "workflows get",
@@ -491,6 +504,14 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<crate::works::report::WorkWithdrawReport>(
             "works withdraw",
             "BatchWorkWithdrawReport",
+        ),
+        batch_entry::<crate::roadmap::events::MilestoneEventReport>(
+            "milestones reschedule",
+            "BatchMilestoneRescheduleReport",
+        ),
+        batch_entry::<crate::roadmap::events::MilestoneEventReport>(
+            "milestones health",
+            "BatchMilestoneHealthReport",
         ),
         batch_entry::<crate::works::report::WorksIndexReport>(
             "works-index",

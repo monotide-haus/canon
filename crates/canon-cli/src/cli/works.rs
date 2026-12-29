@@ -63,6 +63,8 @@ pub enum WorkCommand {
     Close(WorkCloseArgs),
     /// Withdraw an open work; the reason is shown to the next who opens one on the same items
     Withdraw(WorkWithdrawArgs),
+    /// Calibrate raw duration estimates against actuals from closed works or an external TSV file
+    Calibrate(WorkCalibrateArgs),
 }
 
 /// The key of a repeat.
@@ -146,6 +148,12 @@ pub struct WorkOpenArgs {
     /// Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub off_roadmap: Option<String>,
+    /// Direct milestone binding (`<id>` in this repository's roadmap, or `<owner/name>:<id>` in another). Several times for several
+    #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
+    pub milestone: Vec<String>,
+    /// Raw duration estimate in minutes; immutable once recorded
+    #[arg(long, value_name = "N")]
+    pub estimate_raw_min: Option<u32>,
     /// Keep in the records only the id, the state and the times; on a canon server alone
     #[arg(long)]
     pub private: bool,
@@ -207,6 +215,12 @@ pub struct WorkDescribeArgs {
     /// Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub off_roadmap: Option<String>,
+    /// Direct milestone binding (`<id>` in this repository's roadmap, or `<owner/name>:<id>` in another). Several times for several
+    #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
+    pub milestone: Vec<String>,
+    /// Raw duration estimate in minutes; immutable once recorded
+    #[arg(long, value_name = "N")]
+    pub estimate_raw_min: Option<u32>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]
@@ -239,6 +253,8 @@ impl WorkDescribeArgs {
             branch: self.branch.clone(),
             for_repository: self.for_repository.clone(),
             off_roadmap: self.off_roadmap.clone(),
+            milestone: self.milestone.clone(),
+            estimate_raw_min: self.estimate_raw_min,
             private: false,
             no_claim: false,
             work: None,
@@ -330,6 +346,9 @@ pub struct WorkListArgs {
     /// Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of
     #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
     pub milestone: Option<String>,
+    /// Only the open works that are ready to start: no standing block, wait or open question
+    #[arg(long)]
+    pub ready: bool,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[command(flatten)]
@@ -589,12 +608,110 @@ pub struct WorkCloseArgs {
     /// The number of your hold (default: the hold this actor and session have)
     #[arg(long, value_name = "N")]
     pub number: Option<u32>,
+    /// Actual active hands-on minutes spent on this work
+    #[arg(long, value_name = "N")]
+    pub actual_active_min: Option<u32>,
+    /// Actual subagent execution minutes attributed to this work
+    #[arg(long, value_name = "N")]
+    pub actual_subagent_min: Option<u32>,
+    /// Total actual wait minutes spent on this work
+    #[arg(long, value_name = "N")]
+    pub actual_wait_min: Option<u32>,
+    /// Portion of wait minutes caused by machine or tool execution (builds, CI, sandboxes)
+    #[arg(long, value_name = "N")]
+    pub machine_wait_min: Option<u32>,
+    /// Portion of wait minutes caused by external or human blocks
+    #[arg(long, value_name = "N")]
+    pub blocked_wait_min: Option<u32>,
+    /// Whether wait time was split into machine and blocked components (`split` or `unsplit`)
+    #[arg(long, value_enum, value_name = "STATUS")]
+    pub wait_split_status: Option<WaitSplitStatusArg>,
+    /// Input tokens consumed by this work
+    #[arg(long, value_name = "N", value_parser = crate::cli::safe_min0)]
+    pub tokens_in: Option<u64>,
+    /// Total tokens consumed by this work
+    #[arg(long, value_name = "N", value_parser = crate::cli::safe_min0)]
+    pub tokens_total: Option<u64>,
+    /// How token usage was attributed to this work (`direct` or `session_prorata`)
+    #[arg(long, value_enum, value_name = "NAME")]
+    pub attribution_method: Option<AttributionMethodArg>,
+    /// Primary reason actual duration diverged from the raw estimate
+    #[arg(long, value_enum, value_name = "NAME")]
+    pub variance_reason: Option<VarianceReasonArg>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]
     pub wait: WaitArgs,
     #[command(flatten)]
     pub author: AuthorArgs,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum WaitSplitStatusArg {
+    Split,
+    Unsplit,
+}
+
+impl From<WaitSplitStatusArg> for canon_model::work_event::WaitSplitStatus {
+    fn from(arg: WaitSplitStatusArg) -> Self {
+        match arg {
+            WaitSplitStatusArg::Split => Self::Split,
+            WaitSplitStatusArg::Unsplit => Self::Unsplit,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum AttributionMethodArg {
+    Direct,
+    #[value(name = "session_prorata")]
+    SessionProrata,
+}
+
+impl From<AttributionMethodArg> for canon_model::work_event::AttributionMethod {
+    fn from(arg: AttributionMethodArg) -> Self {
+        match arg {
+            AttributionMethodArg::Direct => Self::Direct,
+            AttributionMethodArg::SessionProrata => Self::SessionProrata,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum VarianceReasonArg {
+    #[value(name = "scope_change")]
+    ScopeChange,
+    #[value(name = "upstream_blocked")]
+    UpstreamBlocked,
+    #[value(name = "review_rework")]
+    ReviewRework,
+    #[value(name = "env_failure")]
+    EnvFailure,
+    #[value(name = "under_estimated")]
+    UnderEstimated,
+}
+
+impl From<VarianceReasonArg> for canon_model::work_event::VarianceReason {
+    fn from(arg: VarianceReasonArg) -> Self {
+        match arg {
+            VarianceReasonArg::ScopeChange => Self::ScopeChange,
+            VarianceReasonArg::UpstreamBlocked => Self::UpstreamBlocked,
+            VarianceReasonArg::ReviewRework => Self::ReviewRework,
+            VarianceReasonArg::EnvFailure => Self::EnvFailure,
+            VarianceReasonArg::UnderEstimated => Self::UnderEstimated,
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct WorkCalibrateArgs {
+    /// External TSV file of historical estimates and actuals to calibrate alongside closed works
+    #[arg(long, value_name = "FILE")]
+    pub actuals_tsv: Option<PathBuf>,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[arg(from_global)]

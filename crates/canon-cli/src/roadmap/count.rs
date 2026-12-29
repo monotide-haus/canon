@@ -6,8 +6,8 @@
 //! | counted | done when |
 //! |---|---|
 //! | items, a named section or screen with all below it but scenarios | nothing is open, in work or deferred, and one or more is built |
-//! | works and chains, those withdrawn apart | one or more, and all are closed |
 //! | subjects and changes | one or more, and all are shipped |
+//! | works and chains (including works bound directly via `--milestone`), those withdrawn apart | one or more, and all are closed |
 //! | a release | its tag is there |
 //! | nothing | never |
 //!
@@ -57,6 +57,88 @@ pub struct ItemSum {
     pub deferred: usize,
     pub dropped: usize,
     pub note: usize,
+}
+
+/// Conservation-of-total progress breakdown for a milestone.
+///
+/// Invariant: `done + in_progress + open + deferred + dropped + unverified + unknown == total`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MilestoneProgress {
+    pub done: usize,
+    pub in_progress: usize,
+    pub open: usize,
+    pub deferred: usize,
+    pub dropped: usize,
+    pub unverified: usize,
+    pub unknown: usize,
+    pub total: usize,
+    /// Integer completion percentage (`0..=100`) over non-dropped scope; absent when active scope is 0.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pct: Option<u8>,
+}
+
+/// Derive a conservation-of-total [`MilestoneProgress`] from a milestone [`Judgement`].
+pub(crate) fn progress_of(judgement: &Judgement) -> MilestoneProgress {
+    let mut progress = MilestoneProgress::default();
+    match &judgement.counted {
+        Counted::Items(sum) => {
+            progress.done = sum.built;
+            progress.in_progress = sum.in_work;
+            progress.open = sum.open;
+            progress.deferred = sum.deferred;
+            progress.dropped = sum.dropped + sum.note;
+            progress.unknown = judgement.not_read.len();
+        }
+        Counted::Works { named, finished } => {
+            progress.done = *finished;
+            progress.in_progress = named.saturating_sub(*finished);
+            progress.unknown = judgement.not_read.len();
+        }
+        Counted::Subjects { named, shipped } => {
+            let in_progress = judgement
+                .left
+                .iter()
+                .filter(|left| {
+                    matches!(
+                        left,
+                        Left::Subject {
+                            status: SubjectStatus::Building | SubjectStatus::Verifying,
+                            ..
+                        }
+                    )
+                })
+                .count();
+            let remaining = named.saturating_sub(*shipped);
+            progress.done = *shipped;
+            progress.in_progress = in_progress.min(remaining);
+            progress.open = remaining.saturating_sub(progress.in_progress);
+            progress.unknown = judgement.not_read.len();
+        }
+        Counted::Release { exists, .. } => {
+            if !judgement.not_read.is_empty() {
+                progress.unknown = 1;
+            } else if *exists {
+                progress.done = 1;
+            } else {
+                progress.open = 1;
+            }
+        }
+        Counted::Nothing => {}
+    }
+    progress.total = progress.done
+        + progress.in_progress
+        + progress.open
+        + progress.deferred
+        + progress.dropped
+        + progress.unverified
+        + progress.unknown;
+    let active = progress.total.saturating_sub(progress.dropped);
+    progress.pct = (active > 0).then(|| {
+        let raw = progress.done.saturating_mul(100) / active;
+        u8::try_from(raw.min(100)).unwrap_or(100)
+    });
+    progress
 }
 
 /// What the state of a milestone was counted from, and how much of it there is.
@@ -269,11 +351,11 @@ pub(crate) fn judge(links: &Links, known: &Known<'_>) -> Judgement {
     if !links.items.is_empty() {
         return items(&links.items, known).judgement();
     }
-    if let Some(tally) = works(links, known) {
-        return tally.judgement();
-    }
     if !links.canon.is_empty() || !links.changes.is_empty() {
         return subjects(links, known).judgement();
+    }
+    if let Some(tally) = works(links, known) {
+        return tally.judgement();
     }
     match &links.release {
         Some(release) => tagged(release, known).judgement(),
@@ -838,8 +920,21 @@ mod tests {
 
         let all = json!({"items": ["d#a"], "works": ["w1"], "canon": ["login"]});
         assert_eq!(world.judge(all).state, MilestoneState::Planned);
+        // subjects/changes precede works so a closed work cannot falsely mark an unshipped subject done
         let without_items = json!({"works": ["w1"], "canon": ["shelf"]});
-        assert_eq!(world.judge(without_items).state, MilestoneState::Done);
+        let without_items_judged = world.judge(without_items);
+        assert_eq!(without_items_judged.state, MilestoneState::InProgress);
+        assert_eq!(
+            without_items_judged.counted,
+            Counted::Subjects {
+                named: 1,
+                shipped: 0
+            }
+        );
+        // works precede release
+        let works_over_release =
+            json!({"works": ["w1"], "release": {"tagPrefix": "v", "version": "9.9.9"}});
+        assert_eq!(world.judge(works_over_release).state, MilestoneState::Done);
         let subjects = world.judge(json!({"canon": ["login", "shelf"], "changes": ["one"]}));
         assert_eq!(subjects.state, MilestoneState::InProgress);
         assert_eq!(
@@ -900,5 +995,45 @@ mod tests {
         let judged = world.judge(json!({"works": ["w1"]}));
         assert_eq!(judged.state, MilestoneState::InProgress);
         assert_eq!(judged.blocked, ["w1"]);
+    }
+
+    #[test]
+    fn milestones_progress_conservation_of_total() {
+        let mut world = World::of(&[
+            ("d#a", ItemState::Built),
+            ("d#b", ItemState::InWork),
+            ("d#c", ItemState::Open),
+            ("d#d", ItemState::Deferred),
+            ("d#e", ItemState::Dropped),
+        ]);
+        world.works.insert("w1", work("w1", WorkState::Closed));
+        world.works.insert("w2", work("w2", WorkState::Open));
+        world.subjects.insert("s1", SubjectStatus::Shipped);
+        world.subjects.insert("s2", SubjectStatus::Building);
+        world.subjects.insert("s3", SubjectStatus::Proposed);
+        world.tags.push("v1.0.0");
+
+        for links in [
+            json!({"items": ["d#a", "d#b", "d#c", "d#d", "d#e", "d#missing"]}),
+            json!({"works": ["w1", "w2", "w9"]}),
+            json!({"canon": ["s1", "s2", "s3", "s-missing"]}),
+            json!({"release": {"tagPrefix": "v", "version": "1.0.0"}}),
+            json!({"release": {"tagPrefix": "v", "version": "2.0.0"}}),
+            json!({}),
+        ] {
+            let judged = world.judge(links.clone());
+            let p = progress_of(&judged);
+            assert_eq!(
+                p.done + p.in_progress + p.open + p.deferred + p.dropped + p.unverified + p.unknown,
+                p.total,
+                "{links}: {p:?}"
+            );
+        }
+
+        let rel_done = progress_of(&world.judge(json!({"release": {"tagPrefix": "v", "version": "1.0.0"}})));
+        assert_eq!((rel_done.done, rel_done.total, rel_done.pct), (1, 1, Some(100)));
+
+        let empty = progress_of(&world.judge(json!({})));
+        assert_eq!((empty.total, empty.pct), (0, None));
     }
 }

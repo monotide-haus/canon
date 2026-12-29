@@ -188,6 +188,9 @@ pub struct WorkOpenReport {
     /// The repositories the caller may read and not write in that have a private work which overlaps.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub private_overlap_in: Vec<String>,
+    /// Immutable raw duration estimate in minutes recorded at work opening.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimate_raw_min: Option<u32>,
 }
 
 impl Report for WorkOpenReport {}
@@ -300,6 +303,9 @@ pub struct WorkReport {
     /// Why it was opened or described although no milestone applied, as `--off-roadmap` said it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub off_roadmap: Option<String>,
+    /// Immutable raw duration estimate in minutes recorded at work opening.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimate_raw_min: Option<u32>,
     /// How many events the work has.
     pub events: usize,
     /// Every event whole; with `--events`.
@@ -449,6 +455,9 @@ pub struct WorkListed {
     pub already_done: Option<AlreadyDone>,
     #[serde(flatten)]
     pub membership: Membership,
+    /// Immutable raw duration estimate in minutes recorded at work opening.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimate_raw_min: Option<u32>,
 }
 
 /// The `works list` report.
@@ -602,6 +611,9 @@ pub struct WorkCloseReport {
     pub rows: Option<RowCount>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub current: bool,
+    /// Dependent open works that became ready (0 standing blocks, waits, and asks) after this close settled its blocks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub newly_ready_works: Vec<String>,
 }
 
 impl Report for WorkCloseReport {}

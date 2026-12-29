@@ -253,6 +253,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("records", false, None),
     ("roadmap", false, None),
     ("milestones", false, None),
+    ("graph", true, None),
     ("skills", false, None),
 ];
 
@@ -269,6 +270,8 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "files put",
     "context-packs verify",
     "findings close",
+    "milestones health",
+    "milestones reschedule",
     "plugins sync",
     "runs end",
     "scenarios retire",
@@ -358,6 +361,8 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("directives list", &["directives"]),
     ("directives mark", &["directive", "mark", "actor"]),
     ("milestones get", &["id"]),
+    ("milestones reschedule", &["id", "target", "reason", "actor"]),
+    ("milestones health", &["id", "health", "note", "actor"]),
     ("items replace", &["actor"]),
     ("workflows get", &["id"]),
     ("workflows status", &["change"]),

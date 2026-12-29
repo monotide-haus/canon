@@ -2,7 +2,7 @@
 //!
 //! - **Pins.** A commit a request named is held by `refs/canon/code/<sha>`, so neither a force-push nor git's clean-up can
 //!   take it away. Branches are at `refs/remotes/origin/*`, with a symbolic `origin/HEAD`; heads of pull requests are at
-//!   `refs/canon/pull/*`.
+//!   `refs/canon/pull/*`; tags are at `refs/canon/tags/*`.
 //! - **Sources.** Each owner has its own [`Source`]. GitHub's "no such commit" is an answer ([`Found::NotThere`]); a
 //!   mirror's is not, because it may lag, so it counts as [`Found::Unreachable`].
 //! - **Secrets.** git gets a [`Credential`] from a credential helper that prints a file only this process's user can read. It
@@ -276,7 +276,7 @@ pub(crate) fn signed(git: Git, remote: &Remote, limit: Duration) -> Result<Strin
     })
 }
 
-/// Fetch every branch of `remote`, and the heads of its pull requests when `pulls`.
+/// Fetch every branch and tag of `remote`, and the heads of its pull requests when `pulls`.
 pub(crate) fn fetch_refs(
     folder: &Path,
     remote: &Remote,
@@ -291,6 +291,7 @@ pub(crate) fn fetch_refs(
         "--prune",
         &remote.url,
         "+refs/heads/*:refs/remotes/origin/*",
+        "+refs/tags/*:refs/canon/tags/*",
     ];
     if pulls {
         args.push("+refs/pull/*/head:refs/canon/pull/*");
@@ -729,5 +730,132 @@ mod tests {
             secret: "s3cret".into(),
         };
         assert!(!format!("{held:?}").contains("s3cret"));
+    }
+
+    #[test]
+    fn fetch_refs_mirrors_annotated_and_lightweight_tags_and_prunes_deleted_tags() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let remote_dir = dir.path().join("remote.git");
+        let work_dir = dir.path().join("work");
+        let local_dir = dir.path().join("local");
+        std::fs::create_dir_all(&remote_dir).expect("remote dir");
+        std::fs::create_dir_all(&work_dir).expect("work dir");
+        std::fs::create_dir_all(&local_dir).expect("local dir");
+
+        Git::new(
+            &remote_dir,
+            ["init", "-q", "--bare", "--initial-branch=main", "."],
+        )
+        .run()
+        .expect("init bare remote");
+        Git::new(&work_dir, ["init", "-q", "--initial-branch=main", "."])
+            .run()
+            .expect("init work");
+        std::fs::write(work_dir.join("README.md"), "release notes\n").expect("write file");
+        Git::new(&work_dir, ["add", "README.md"])
+            .run()
+            .expect("stage file");
+        Git::new(&work_dir, ["commit", "-q", "-m", "initial commit"])
+            .config("user.name", "Test")
+            .config("user.email", "test@example.com")
+            .run()
+            .expect("initial commit");
+        let commit = Git::new(&work_dir, ["rev-parse", "HEAD"])
+            .text()
+            .expect("head commit");
+        Git::new(&work_dir, ["tag", "v0.1.0"])
+            .run()
+            .expect("lightweight tag");
+        Git::new(&work_dir, ["tag", "-a", "v1.0.0", "-m", "release 1.0.0"])
+            .config("user.name", "Test")
+            .config("user.email", "test@example.com")
+            .run()
+            .expect("annotated tag");
+
+        let remote_url = format!("file://{}", remote_dir.display());
+        Git::new(
+            &work_dir,
+            [
+                "push",
+                "-q",
+                &remote_url,
+                "main",
+                "refs/tags/v0.1.0",
+                "refs/tags/v1.0.0",
+            ],
+        )
+        .run()
+        .expect("push main and tags");
+
+        Git::new(&local_dir, ["init", "-q", "--initial-branch=main", "."])
+            .run()
+            .expect("init local");
+        let remote = Remote {
+            url: remote_url,
+            credential: None,
+        };
+        fetch_refs(&local_dir, &remote, false, FETCH).expect("initial fetch_refs");
+
+        assert_eq!(
+            Git::new(
+                &local_dir,
+                ["rev-parse", "--verify", "-q", "refs/canon/tags/v0.1.0^{commit}"],
+            )
+            .answer()
+            .expect("resolve lightweight mirrored tag"),
+            Some(commit.clone())
+        );
+        assert_eq!(
+            Git::new(
+                &local_dir,
+                ["rev-parse", "--verify", "-q", "refs/canon/tags/v1.0.0^{commit}"],
+            )
+            .answer()
+            .expect("resolve annotated mirrored tag"),
+            Some(commit.clone())
+        );
+        assert_eq!(
+            Git::new(&local_dir, ["cat-file", "-t", "refs/canon/tags/v1.0.0"])
+                .answer()
+                .expect("annotated tag object type")
+                .as_deref(),
+            Some("tag")
+        );
+        assert_eq!(
+            Git::new(&local_dir, ["rev-parse", "--verify", "-q", "refs/tags/v0.1.0"])
+                .answer()
+                .expect("local refs/tags stays clean for lightweight tag"),
+            None
+        );
+        assert_eq!(
+            Git::new(&local_dir, ["rev-parse", "--verify", "-q", "refs/tags/v1.0.0"])
+                .answer()
+                .expect("local refs/tags stays clean for annotated tag"),
+            None
+        );
+
+        Git::new(&remote_dir, ["update-ref", "-d", "refs/tags/v0.1.0"])
+            .run()
+            .expect("delete remote tag");
+        fetch_refs(&local_dir, &remote, false, FETCH).expect("prune fetch_refs");
+
+        assert_eq!(
+            Git::new(
+                &local_dir,
+                ["rev-parse", "--verify", "-q", "refs/canon/tags/v0.1.0"],
+            )
+            .answer()
+            .expect("deleted tag pruned"),
+            None
+        );
+        assert_eq!(
+            Git::new(
+                &local_dir,
+                ["rev-parse", "--verify", "-q", "refs/canon/tags/v1.0.0^{commit}"],
+            )
+            .answer()
+            .expect("remaining tag preserved"),
+            Some(commit)
+        );
     }
 }

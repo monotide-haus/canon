@@ -4,10 +4,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Component, Path};
 
 use canon_model::work_event::{
-    AsOf, Deliverable, ResultPlace, RowOutcome, RowState, WorkClosing, WorkOpening, WorkResult,
-    WorkRow, WorkState,
+    AsOf, AttributionMethod, Deliverable, ResultPlace, RowOutcome, RowState, VarianceReason,
+    WaitSplitStatus, WorkClosing, WorkOpening, WorkResult, WorkRow, WorkSettlement, WorkState,
 };
-use canon_model::{WorkContent, WorkId};
+use canon_model::{WorkContent, WorkEventId, WorkId};
 use canon_store::code_commit;
 use chrono::Utc;
 
@@ -16,6 +16,7 @@ use super::arguments::at;
 use super::claim::some;
 use super::compare::is_repository;
 use super::find::{self, Found};
+use super::list::{is_work_ready, standing_blocked_targets_excluding};
 use super::open::pairs;
 use super::place::Place;
 use super::report::WorkCloseReport;
@@ -238,6 +239,24 @@ fn require_states(list: &[WorkRow], states: &[RowOutcome]) -> Result<(), CliErro
         )))
 }
 
+/// Standing `block` events of `found`: `(event_id, blocked_work_ref)`.
+fn standing_blocks(found: &Found) -> Vec<(WorkEventId, String)> {
+    found
+        .work
+        .events
+        .iter()
+        .filter_map(|event| match &event.content {
+            WorkContent::Block(stop) => {
+                let already_settled = found.work.events.iter().any(|later| {
+                    matches!(&later.content, WorkContent::Settle(end) if end.of == event.event_id)
+                });
+                (!already_settled).then(|| (event.event_id, stop.what.clone()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     let repo = resolve_repo_root(&args.repo);
     let given = args
@@ -245,10 +264,43 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         .as_deref()
         .map(|file| lines::states(&repo, file).map(|states| (file, states)))
         .transpose()?;
-    let asked = serde_json::json!({
+    let wait_split_status = args.wait_split_status.map(WaitSplitStatus::from);
+    let attribution_method = args.attribution_method.map(AttributionMethod::from);
+    let variance_reason = args.variance_reason.map(VarianceReason::from);
+    let mut asked = serde_json::json!({
         "call": "works close", "work": args.work, "delivered": args.delivered, "passed": args.passed,
         "rows": given.as_ref().map(|(_, states)| states), "rev": args.rev, "current": args.current, "number": args.number,
     });
+    if let Some(v) = args.actual_active_min {
+        asked["actualActiveMin"] = v.into();
+    }
+    if let Some(v) = args.actual_subagent_min {
+        asked["actualSubagentMin"] = v.into();
+    }
+    if let Some(v) = args.actual_wait_min {
+        asked["actualWaitMin"] = v.into();
+    }
+    if let Some(v) = args.machine_wait_min {
+        asked["machineWaitMin"] = v.into();
+    }
+    if let Some(v) = args.blocked_wait_min {
+        asked["blockedWaitMin"] = v.into();
+    }
+    if let Some(v) = wait_split_status {
+        asked["waitSplitStatus"] = v.as_str().into();
+    }
+    if let Some(v) = args.tokens_in {
+        asked["tokensIn"] = v.into();
+    }
+    if let Some(v) = args.tokens_total {
+        asked["tokensTotal"] = v.into();
+    }
+    if let Some(v) = attribution_method {
+        asked["attributionMethod"] = v.as_str().into();
+    }
+    if let Some(v) = variance_reason {
+        asked["varianceReason"] = v.as_str().into();
+    }
     let mut call = Call::begin(
         &args.repo,
         &args.author,
@@ -273,6 +325,25 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
                 "`canon records missing` and the history of `.canon/ledger` show what became of its record",
             )));
         };
+        if opening
+            .for_repositories
+            .as_deref()
+            .is_some_and(|repos| repos.iter().any(|repo| repo.eq_ignore_ascii_case("none")))
+        {
+            return Err(at(
+                refused(
+                    "INPUT_INVALID",
+                    format!(
+                        "work {} lists literal `none` in `for_repositories`; replace it with a real repository or leave it empty",
+                        found.id
+                    ),
+                ),
+                "/forRepository",
+            )
+            .hint(atip::Hint::text(
+                "use `<owner/name>` for repository-scoped works or omit literal `none` from `for_repositories`",
+            )));
+        }
         let results = results(place, found, opening, args)?;
         let rows = match given {
             Some((file, states)) => {
@@ -291,12 +362,12 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             None
         } else {
             let Ok(commit) = crate::git_rev::resolve_rev(&place.repo, &args.rev) else {
- return Err(invalid(
+                return Err(invalid(
                     "/rev",
                     format!("`{}` names no commit the list could be true for", args.rev),
                     "name a commit of this repository with `--rev`",
-));
-};
+                ));
+            };
             Some(AsOf {
                 commit,
                 at: Utc::now(),
@@ -307,8 +378,27 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             rows,
             as_of,
             current: args.current,
+            actual_active_min: args.actual_active_min,
+            actual_subagent_min: args.actual_subagent_min,
+            actual_wait_min: args.actual_wait_min,
+            machine_wait_min: args.machine_wait_min,
+            blocked_wait_min: args.blocked_wait_min,
+            wait_split_status,
+            tokens_in: args.tokens_in,
+            tokens_total: args.tokens_total,
+            attribution_method,
+            variance_reason,
         };
-        Ok((Some(held.number), vec![WorkContent::Close(closing)]))
+        let mut contents = vec![WorkContent::Close(closing)];
+        // Atomically auto-settle every standing Block event held by this work in the same write vector.
+        for (block_event_id, _) in standing_blocks(found) {
+            contents.push(WorkContent::Settle(WorkSettlement {
+                of: block_event_id,
+                reference: None,
+                note: Some("auto-settled on work close".to_string()),
+            }));
+        }
+        Ok((Some(held.number), contents))
     })?;
     let found = &call.found;
     let closed = events.first().and_then(|event| match &event.content {
@@ -318,6 +408,44 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     let Some((event, closing)) = closed else {
         return Err(failed("INTERNAL", "the call recorded no closing"));
     };
+    let settled_ids: Vec<WorkEventId> = events
+        .iter()
+        .filter_map(|ev| match &ev.content {
+            WorkContent::Settle(settlement) => Some(settlement.of),
+            _ => None,
+        })
+        .collect();
+    let mut newly_ready_works = Vec::new();
+    if !settled_ids.is_empty() {
+        let blocked_targets = standing_blocked_targets_excluding(
+            &call.place,
+            Some((found.repository.as_str(), found.id.as_str())),
+        )?;
+        let mut seen = Vec::new();
+        for ev in &found.work.events {
+            if !settled_ids.contains(&ev.event_id) {
+                continue;
+            }
+            let WorkContent::Block(stop) = &ev.content else {
+                continue;
+            };
+            if let Some(dependent) = find::anywhere(&call.place, &stop.what)? {
+                let key = (dependent.repository.clone(), dependent.id.clone());
+                if seen.contains(&key) {
+                    continue;
+                }
+                seen.push(key);
+                if is_work_ready(&dependent, &blocked_targets) {
+                    let display = if dependent.repository == call.place.here {
+                        dependent.id
+                    } else {
+                        format!("{}:{}", dependent.repository, dependent.id)
+                    };
+                    newly_ready_works.push(display);
+                }
+            }
+        }
+    }
     let opening = found.work.opening().map(|(_, opening)| opening);
     Ok((
         WorkCloseReport {
@@ -328,6 +456,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
                 .map_or_default(|opening| view::about(&opening.targets, &found.repository)),
             rows: view::count(view::list(found), &closing.rows),
             current: closing.current,
+            newly_ready_works,
         },
         new,
     ))
@@ -345,6 +474,9 @@ pub(crate) fn run(args: &WorkCloseArgs) -> u8 {
                 rows.not_applicable,
                 rows.open
             );
+        }
+        if !report.newly_ready_works.is_empty() {
+            crate::say!(false, "newly ready: {}", report.newly_ready_works.join(", "));
         }
     })
 }

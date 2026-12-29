@@ -1,5 +1,6 @@
 //! Report types for `canon board`.
 
+use canon_model::MilestoneHealth;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
@@ -7,7 +8,27 @@ use serde_json::Value;
 use crate::directives::list::DirectiveLine;
 use crate::reports::Report;
 use crate::roadmap::count::{Counted, MilestoneState, Unread};
+use crate::roadmap::cpm::ComputedRisk;
 use crate::works::report::{AlreadyDone, Holder, Wait};
+
+/// Verbatim passthrough JSON section from the repository's roadmap or status document
+/// (`stages`, `layers`, `rows`, `questionsWaiting`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct BoardPassthrough(pub Value);
+
+impl JsonSchema for BoardPassthrough {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "BoardPassthrough".into()
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": ["array", "object"],
+            "description": "A verbatim passthrough section from roadmap or status JSON (`stages`, `layers`, `rows`, `questionsWaiting`), whose shape is defined by the repository's document"
+        })
+    }
+}
 
 /// Overall health of the product board snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -69,6 +90,20 @@ pub struct BoardOpenAsk {
     pub to: Option<String>,
     pub question: String,
     pub blocking: bool,
+    #[serde(rename = "where", skip_serializing_if = "Option::is_none")]
+    pub where_ref: Option<String>,
+}
+
+/// One open question (`ask`) that has remained unanswered longer than `roadmap.stale_ask_hours`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardStaleAsk {
+    pub work_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    pub question: String,
+    pub asked_at: String,
+    pub age_hours: u64,
     #[serde(rename = "where", skip_serializing_if = "Option::is_none")]
     pub where_ref: Option<String>,
 }
@@ -193,6 +228,21 @@ pub struct BoardMilestone {
     pub done_at: Option<String>,
     pub late: bool,
     pub partial: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub declared_health: Option<MilestoneHealth>,
+    pub reschedule_count: usize,
+    pub retroactive_target: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub on_time: Option<bool>,
+    pub on_critical_path: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_float_days: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub free_float_days: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub computed_risk: Option<ComputedRisk>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub root_blockers: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub depends_on: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -279,23 +329,55 @@ pub struct BoardTimelineEvent {
     pub summary: String,
 }
 
-/// A verbatim section passed through from a repository's roadmap or status document
-/// (`stages`, `layers`, `rows`, `questionsWaiting`), keeping that document's own schema.
-#[derive(Debug, Clone, Serialize)]
-#[serde(transparent)]
-pub struct BoardPassthrough(pub Value);
+/// One milestone whose target date slipped inside a `--since` period window.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardSlippedMilestone {
+    pub id: String,
+    pub from: String,
+    pub to: String,
+    pub reason: String,
+    pub at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decision: Option<String>,
+}
 
-impl JsonSchema for BoardPassthrough {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "BoardPassthrough".into()
-    }
+/// Period delta returned when `canon board --since <TIMESTAMP>` is supplied.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardDelta {
+    pub since: String,
+    pub until: String,
+    pub completed_works: Vec<String>,
+    pub completed_milestones: Vec<String>,
+    pub slipped_milestones: Vec<BoardSlippedMilestone>,
+    pub newly_blocked: Vec<String>,
+    pub newly_unblocked: Vec<String>,
+    pub added_works: Vec<String>,
+    pub dropped_works: Vec<String>,
+    pub waiting_on_operator: Vec<String>,
+}
 
-    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({
-            "type": ["array", "object"],
-            "description": "A verbatim section passed through from a repository's roadmap or status document, keeping its own schema"
-        })
-    }
+/// Scope-separated burn-up counts for the `--since` window.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardBurnup {
+    pub since: String,
+    pub total_scope: usize,
+    pub completed_before: usize,
+    pub completed_in_window: usize,
+    pub added_in_window: usize,
+    pub dropped_in_window: usize,
+    pub remaining: usize,
+}
+
+/// Three-line summary always emitted on `canon board`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardHotSheet {
+    pub completed: String,
+    pub at_risk_or_blocked: String,
+    pub needs_decision: String,
 }
 
 /// The `canon board` report.
@@ -315,6 +397,13 @@ pub struct BoardReport {
     pub timeline: Vec<BoardTimelineEvent>,
     pub unread: Vec<Unread>,
     pub uncounted_private: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stale_asks: Vec<BoardStaleAsk>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delta: Option<BoardDelta>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub burnup: Option<BoardBurnup>,
+    pub hot_sheet: BoardHotSheet,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stages: Option<BoardPassthrough>,
     #[serde(skip_serializing_if = "Option::is_none")]
