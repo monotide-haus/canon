@@ -612,11 +612,12 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
             }
         ]
     });
-    fs::write(
-        shop.root().join("spec/roadmap.json"),
-        serde_json::to_string_pretty(&roadmap).unwrap(),
-    )
-    .unwrap();
+    write(shop.repo(), "canon.yaml", &board_roadmap_settings(None));
+    write(
+        shop.repo(),
+        "spec/roadmap.json",
+        &serde_json::to_string_pretty(&roadmap).unwrap(),
+    );
 
     let answer = shop.answer("cy", &["board"]);
     assert_eq!(answer["ok"], true, "{answer:#}");

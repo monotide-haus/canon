@@ -2990,6 +2990,7 @@
                 "questionsWaiting",
                 "repository",
                 "rows",
+                "stages",
                 "subjects",
                 "summary",
                 "timeline",
@@ -3246,8 +3247,20 @@
                 },
                 "type": "array"
               },
+              "doneAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "id": {
                 "type": "string"
+              },
+              "lacks": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "late": {
                 "type": "boolean"
@@ -3282,6 +3295,12 @@
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "stage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "state": {
                 "$ref": "#/schemas/MilestoneState"
@@ -3474,6 +3493,7 @@
                 "type": "string"
               },
               "rows": true,
+              "stages": true,
               "subjects": {
                 "items": {
                   "$ref": "#/schemas/BoardSubject"
