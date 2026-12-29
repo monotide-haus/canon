@@ -106,9 +106,10 @@ impl Held {
         });
     }
 
-    /// Anything may have changed.
+    /// Anything may have changed, and anybody may hold a work now.
     fn forget(&mut self) {
         self.moves += 1;
+        self.holding = None;
         self.answers.clear();
         self.bytes = 0;
         self.items.clear();
@@ -466,16 +467,33 @@ impl Kept {
                 held.holds(session.clone());
             }
         }
-        if let Some(holding) = &note.holding {
-            held.holding.get_or_insert_default();
-            for session in holding {
-                held.holds(session.clone());
-            }
-        }
         Moves {
             before,
             after: held.moves,
         }
+    }
+
+    /// How often something had changed until now, for [`Kept::learned`].
+    pub(crate) fn moves(&self) -> u64 {
+        self.held().moves
+    }
+
+    /// `holding` are all who hold a work or have something to be told, as a run says that began when there had been `since` moves
+    /// and that changed what `moves` says. Where nobody was known, a list that may be older than a move is not taken.
+    pub(crate) fn learned(&self, since: u64, moves: Moves, holding: &[NamedSession]) {
+        let mut held = self.held();
+        if held.holding.is_none() && (moves.before != since || held.moves != moves.after) {
+            return;
+        }
+        held.holding.get_or_insert_default();
+        for session in holding {
+            held.holds(session.clone());
+        }
+    }
+
+    /// Whether it is known who holds a work.
+    pub(crate) fn knows_the_holders(&self) -> bool {
+        self.held().holding.is_some()
     }
 
     /// Records were written in `here`. What they end is dropped now: at the next look it would also drop what was computed from
@@ -647,15 +665,43 @@ mod tests {
             assert!(runs(&kept, &n.to_string(), NOON, None));
         }
         assert!(kept.held().told.len() <= MOST_NAMES);
-        let note = WorksNote {
-            holding: Some((0..=MOST_NAMES).map(named).collect()),
-            ..WorksNote::default()
-        };
-        kept.changed(&here(), Some(&note));
+        let since = kept.moves();
+        let moves = kept.changed(&here(), Some(&WorksNote::default()));
+        let all: Vec<_> = (0..=MOST_NAMES).map(named).collect();
+        kept.learned(since, moves, &all);
         let held = kept.held();
         let remembered = held.holding.as_ref().map_or(0, HashSet::len);
         assert!(remembered <= MOST_NAMES);
         assert!(held.must_hear(&here(), Some(&named(0))));
+    }
+
+    #[test]
+    fn server_reads_08_who_holds_a_work_is_asked_again_after_everything_was_forgotten() {
+        let kept = Kept::default();
+        let named = |session: &str| NamedSession {
+            actor: "dee".to_string(),
+            session: session.to_string(),
+        };
+        let hears = |session: &str| kept.held().must_hear(&here(), Some(&named(session)));
+        // the first reading of a repository changes everything and says who holds a work
+        let since = kept.moves();
+        let everything = WorksNote {
+            everything: true,
+            ..WorksNote::default()
+        };
+        let moves = kept.changed(&here(), Some(&everything));
+        kept.learned(since, moves, &[named("holder")]);
+        assert!(hears("holder") && !hears("another"));
+
+        // a run that was cut off may have given anybody a work, and a list from before it does not say to whom
+        let since = kept.moves();
+        kept.changed(&here(), None);
+        assert!(hears("another"));
+        let moves = kept.changed(&here(), Some(&WorksNote::default()));
+        kept.learned(since, moves, &[named("holder")]);
+        assert!(hears("another") && !kept.knows_the_holders());
+        kept.learned(kept.moves(), moves, &[named("holder")]);
+        assert!(!hears("another"));
     }
 
     #[test]
