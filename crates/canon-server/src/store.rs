@@ -33,6 +33,7 @@ use serde_json::json;
 use crate::git::{Git, GitError, LOCAL};
 use crate::host::{Hosting, Job, ASIDE};
 use crate::lfs;
+use crate::ours::Ours;
 use crate::run::{
     log_problem, Differs, Ends, Folder, Placed, Records, Repository, StoreError, Writer,
     ARCHIVE_DIR, RECORDS_REF,
@@ -161,6 +162,7 @@ pub struct Store {
     data: PathBuf,
     locks: Mutex<HashMap<Repository, Arc<Turns>>>,
     made: AtomicU64,
+    pub(crate) ours: Ours,
     pub(crate) hosting: Hosting,
 }
 
@@ -174,6 +176,7 @@ impl Store {
             data: at("resolve", data, std::path::absolute(data))?,
             locks: Mutex::default(),
             made: AtomicU64::new(0),
+            ours: Ours::default(),
             hosting: Hosting::default(),
         };
         for dir in [store.repos(), store.unfinished()] {
@@ -416,7 +419,8 @@ impl Store {
                 };
                 // read before the commit: nothing that can fail comes after it, or a record that is there would be denied
                 let before = revision(folder)?;
-                Ok(Some(before + u64::from(commit_folder(folder, &note)?)))
+                let is_made = self.commit_folder(repository, folder, &note)?;
+                Ok(Some(before + u64::from(is_made)))
             });
             if let Ok(Some(written)) = saved {
                 if let Err(failure) = unmark(folder) {
@@ -429,6 +433,22 @@ impl Store {
             saved?;
             revision(folder)
         })
+    }
+
+    /// Commit the folder as it is: whether there was something to commit.
+    fn commit_folder(
+        &self,
+        repository: &Repository,
+        folder: &Path,
+        note: &Note<'_>,
+    ) -> Result<bool, StoreError> {
+        let tip = records_tip(folder)?;
+        let made = commit_of_folder(folder, RECORDS_REF, note)?;
+        if let Some(made) = &made {
+            self.ours.writes(repository, &tip, made);
+            history(folder, &["update-ref", RECORDS_REF, made, &tip]).run()?;
+        }
+        Ok(made.is_some())
     }
 }
 
@@ -554,8 +574,10 @@ impl Records for Store {
         };
         let branches = refs.lines().filter(|line| line.starts_with(CODE));
         let branches = branches.collect::<Vec<_>>().join("\n");
+        let records = of(RECORDS_REF).unwrap_or_default();
         Ok(Ends {
-            records: of(RECORDS_REF).unwrap_or_default().to_string(),
+            others: self.ours.others(repository, records),
+            records: records.to_string(),
             code: of("refs/remotes/origin/HEAD")
                 .unwrap_or_default()
                 .to_string(),
@@ -574,6 +596,7 @@ impl Records for Store {
         if from == to {
             return Ok(differs);
         }
+        differs.revision = revision_at(&folder, to)?;
         let args = [
             "diff-tree",
             "-r",
@@ -1047,16 +1070,6 @@ pub(crate) fn folder_tree(folder: &Path) -> Result<String, StoreError> {
     add.extend(left_out.iter().map(String::as_str));
     history(folder, &add).run()?;
     Ok(history(folder, &["write-tree"]).text()?)
-}
-
-/// Commit the folder as it is: whether there was something to commit.
-fn commit_folder(folder: &Path, note: &Note<'_>) -> Result<bool, StoreError> {
-    let tip = records_tip(folder)?;
-    let made = commit_of_folder(folder, RECORDS_REF, note)?;
-    if let Some(made) = &made {
-        history(folder, &["update-ref", RECORDS_REF, made, &tip]).run()?;
-    }
-    Ok(made.is_some())
 }
 
 /// The folder as it is as a commit on top of `base`, which no ref names yet; `None` when it is as `base` left it.

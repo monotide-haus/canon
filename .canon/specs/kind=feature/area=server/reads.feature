@@ -84,3 +84,38 @@ Feature: server reads
     When they are read one after the other
     Then those that were not used for the longest time are dropped, and what is kept never exceeds the bound
     And an answer that was dropped is computed again
+
+  # canon: {"schema":1,"at":"2026-12-29T02:25:16Z","actor":{"agent_id":"server-reads","role":"planner"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-73-server-load.F1
+  @server.reads.08
+  Scenario: Records no run of the server wrote end every kept answer
+    Given kept answers about two works, and a session that has been told all that waited for it
+    When another process takes one of the works over from that session, in the same records
+    Then the next read of the other work starts canon, and tells the session who took over
+    And every answer is that of a server that has just started
+
+  # canon: {"schema":1,"at":"2026-12-29T02:25:16Z","actor":{"agent_id":"server-reads","role":"planner"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-73-server-load.F1
+  @server.reads.09
+  Scenario: A kept answer ends when time alone can change it
+    Given an answer kept late on a day
+    When the day ends in UTC and nothing else moved
+    Then the next read starts canon
+    And an answer that a policy judged by the age of a record is not kept at all
+
+  # canon: {"schema":1,"at":"2026-12-29T02:25:16Z","actor":{"agent_id":"server-reads","role":"planner"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-73-server-load.F1
+  @server.reads.10
+  Scenario: A dry run and a refused write leave the kept answers
+    Given a kept answer that a session has read
+    When the same session previews a write, and tries one that is refused
+    Then its next read gets the kept answer, and no canon process starts

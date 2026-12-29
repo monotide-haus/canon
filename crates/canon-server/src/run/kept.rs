@@ -6,8 +6,10 @@
 //! - the records of its repository, which are compared by the names of the files that differ since they were last looked at
 //!   ([`Records::differs`]), and the commit of its code;
 //! - the works, items and roadmaps it names, in whatever repository. A run that ended without saying what it changed counts as
-//!   one that changed everything;
-//! - the last call of the holder it shows is filled in at the place canon named, since the server is who tells canon of it.
+//!   one that changed everything, and so do records that no run of this server wrote ([`Ends::others`]);
+//! - the last call of the holder it shows is filled in at the place canon named, since the server is who tells canon of it;
+//! - the day in UTC it was asked on: the times by which canon judges what is done end with a day. Where a policy goes by a finer
+//!   one, canon says no ground, and the answer is not kept.
 //!
 //! An answer goes to a caller with the same rights, role and input alone. A session that may have something to be told, because
 //! it holds a work or did, gets its first answer after each such event from canon. Nothing is written to a disk or a log.
@@ -18,7 +20,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use canon_model::layout::work_folder;
 use canon_model::server::Run;
 use canon_model::works_place::{shown_time, AnswerGround, NamedSession, WorksNote, WorksPlace};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use ring::digest::{digest, SHA256};
 
 use super::{Acting, Answer, Ends, Invocation, Output, Records, Repository};
@@ -65,6 +67,8 @@ struct Given {
     answer: Answer,
     ground: AnswerGround,
     folder: Folder,
+    /// The day it was asked on, in UTC.
+    day: NaiveDate,
     /// Where the branches of the code were.
     branches: String,
     /// Why repositories it asked were not read.
@@ -82,7 +86,7 @@ struct Held {
     moves: u64,
     /// Where the records and the code of a repository were when its answers were last looked through.
     ends: HashMap<Repository, Ends>,
-    /// What the works are about that a run named.
+    /// What the works are about that a write of this server named.
     items: HashMap<Folder, BTreeSet<String>>,
     /// The sessions that hold or held a work; `None` until canon has said who does.
     holding: Option<HashSet<NamedSession>>,
@@ -102,7 +106,9 @@ impl Held {
         });
     }
 
+    /// Anything may have changed.
     fn forget(&mut self) {
+        self.moves += 1;
         self.answers.clear();
         self.bytes = 0;
         self.items.clear();
@@ -147,6 +153,13 @@ impl Held {
         }
     }
 
+    fn heard(&mut self, here: &Repository, session: NamedSession) {
+        if self.told.len() >= MOST_NAMES {
+            self.told.clear();
+        }
+        self.told.insert((here.clone(), session));
+    }
+
     fn make_room(&mut self, most: usize) {
         while self.bytes > most {
             let oldest = self.answers.iter().min_by_key(|(_, given)| given.used);
@@ -172,6 +185,7 @@ pub(crate) struct Asked {
     key: Key,
     ends: Ends,
     moves: u64,
+    day: NaiveDate,
     session: Option<NamedSession>,
 }
 
@@ -242,6 +256,12 @@ impl Kept {
             let from = {
                 let mut held = self.held();
                 match held.ends.get(here) {
+                    Some(from) if from.others != ends.others => {
+                        // nobody said what these records are about or whom they concern
+                        held.forget();
+                        held.ends.insert(here.clone(), ends.clone());
+                        return Some(held);
+                    }
                     Some(from) if from.records == ends.records && from.code == ends.code => {
                         return Some(held)
                     }
@@ -279,20 +299,27 @@ impl Kept {
             match folders {
                 Some(folders) if folders.is_empty() => {}
                 Some(folders) => held.touched(&folders),
-                // no run of this server wrote them, so nobody said what they are about or whom they concern
+                // the names were too many to remember
                 None => held.forget(),
+            }
+            if from.records != ends.records {
+                let stay = held.answers.values_mut();
+                for given in stay.filter(|given| given.here == *here) {
+                    given.answer.revision = differs.revision;
+                }
             }
             return Some(held);
         }
     }
 
     /// The answer to `call` that is kept, else what [`Kept::keep`] needs for the one canon gives; `None` when nothing can be
-    /// said of the repository.
+    /// said of the repository. It is asked at `now`.
     pub(crate) fn look(
         &self,
         call: &Invocation<'_>,
         place: &WorksPlace,
         records: &dyn Records,
+        now: DateTime<Utc>,
     ) -> Option<Result<Answer, Asked>> {
         let key = key_of(call, place)?;
         // what is wrong with it the run says
@@ -302,6 +329,7 @@ impl Kept {
         let asked = Asked {
             key,
             moves: held.moves,
+            day: now.date_naive(),
             session,
             ends,
         };
@@ -310,10 +338,11 @@ impl Kept {
         }
         held.uses += 1;
         let used = held.uses;
-        let now = Utc::now().timestamp();
+        let now = now.timestamp();
         let given = held.answers.get_mut(&key).filter(|given| {
             let ground = &given.ground;
-            (!ground.branches || given.branches == asked.ends.branches)
+            given.day == asked.day
+                && (!ground.branches || given.branches == asked.ends.branches)
                 && given.unready == unready(ground, place)
                 && ground
                     .holder
@@ -351,7 +380,7 @@ impl Kept {
             return;
         }
         if let Some(session) = asked.session {
-            held.told.insert((here.clone(), session));
+            held.heard(here, session);
         }
         let Some(mut ground) = ground else {
             return;
@@ -369,7 +398,6 @@ impl Kept {
             holder.seen = holder.seen.max(last.unwrap_or(holder.seen));
         }
         let folder = (ground.repository.clone(), work_folder(&ground.id));
-        held.learn(&folder, &ground.items);
         let bytes = answer.run.stdout.len() + answer.run.stderr.len() + BESIDE;
         if bytes > self.most / 8 {
             return;
@@ -379,6 +407,7 @@ impl Kept {
             here: here.clone(),
             answer: answer.clone(),
             folder,
+            day: asked.day,
             unready: unready(&ground, place),
             branches: asked.ends.branches,
             ground,
@@ -398,7 +427,6 @@ impl Kept {
         let before = held.moves;
         let Some(note) = note.filter(|note| !note.everything) else {
             held.forget();
-            held.moves += 1;
             return Moves {
                 before,
                 after: held.moves,
@@ -439,9 +467,10 @@ impl Kept {
             }
         }
         if let Some(holding) = &note.holding {
-            held.holding
-                .get_or_insert_default()
-                .extend(holding.iter().cloned());
+            held.holding.get_or_insert_default();
+            for session in holding {
+                held.holds(session.clone());
+            }
         }
         Moves {
             before,
@@ -457,7 +486,7 @@ impl Kept {
         }
     }
 
-    /// A call of `acting` wrote about works: it may hold one now, and have something to be told of it.
+    /// A call of `acting` changed something of works: it may hold one now, and have something to be told of it.
     pub(crate) fn wrote(&self, acting: Acting<'_>) {
         if let Some(session) = session_of(acting) {
             let mut held = self.held();
@@ -506,12 +535,53 @@ impl Given {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{Caller, Folder as Place, Kind, Placed, Repositories, StoreError, Writer};
     use super::*;
 
-    fn given(n: usize, bytes: usize) -> (Key, Given) {
-        let mut key = [0; 32];
-        key[..8].copy_from_slice(&n.to_be_bytes());
-        let answer = Answer {
+    /// Records in which nothing moves.
+    struct Still;
+
+    impl Records for Still {
+        fn repositories(&self) -> Result<Vec<Repository>, StoreError> {
+            Ok(vec![here()])
+        }
+
+        fn read(
+            &self,
+            _: &Repository,
+            _: &str,
+            _: &mut dyn FnMut(&Place<'_>),
+        ) -> Result<u64, StoreError> {
+            Ok(1)
+        }
+
+        fn write(
+            &self,
+            _: &Repository,
+            _: &str,
+            _: &Writer<'_>,
+            _: &str,
+            _: &[Placed],
+            _: &mut dyn FnMut(&Place<'_>) -> bool,
+        ) -> Result<u64, StoreError> {
+            Ok(1)
+        }
+
+        fn ends(&self, _: &Repository) -> Result<Ends, StoreError> {
+            Ok(Ends::default())
+        }
+    }
+
+    fn here() -> Repository {
+        Repository::parse("acme/widget").unwrap()
+    }
+
+    fn place() -> WorksPlace {
+        serde_json::from_str(r#"{"db":"","here":"acme/widget","repositories":[]}"#).unwrap()
+    }
+
+    fn answer() -> Answer {
+        Answer {
             run: Run {
                 exit: 0,
                 stdout: String::new(),
@@ -519,12 +589,94 @@ mod tests {
             },
             revision: 1,
             commit: String::new(),
+        }
+    }
+
+    /// `ask` with a `works get` of the session `session`.
+    fn asking<T>(session: &str, ask: impl FnOnce(&Invocation<'_>) -> T) -> T {
+        let caller = Caller {
+            kind: Kind::Agent,
+            name: "host-a".to_string(),
+            repositories: Repositories::All,
+            may_approve: false,
+            may_write: false,
         };
+        ask(&Invocation {
+            repository: &here(),
+            operation: KEPT,
+            input: serde_json::Map::new(),
+            commit: None,
+            caller: &caller,
+            acting: Acting::Agent {
+                actor: Some("dee"),
+                session: Some(session),
+                session_origin: None,
+                role: None,
+            },
+            key: None,
+            files: Vec::new(),
+            output: Output::Text,
+        })
+    }
+
+    /// Whether canon had to answer the session `session` at `now`; its answer is then kept when it has a `ground`.
+    fn runs(kept: &Kept, session: &str, now: &str, ground: Option<AnswerGround>) -> bool {
+        asking(session, |call| {
+            let looked = kept.look(call, &place(), &Still, now.parse().unwrap());
+            let Err(asked) = looked.unwrap() else {
+                return false;
+            };
+            let moves = kept.changed(&here(), Some(&WorksNote::default()));
+            let given = (&answer(), ground, moves);
+            kept.keep(asked, call, &place(), &Still, given, |_| None);
+            true
+        })
+    }
+
+    const NOON: &str = "2026-12-29T12:00:00Z";
+
+    #[test]
+    fn server_reads_07_the_names_that_are_remembered_have_a_bound_too() {
+        let kept = Kept::default();
+        let named = |n: usize| NamedSession {
+            actor: "dee".to_string(),
+            session: n.to_string(),
+        };
+        // nobody has said yet who holds a work, so each session is asked for once
+        for n in 0..=MOST_NAMES {
+            assert!(runs(&kept, &n.to_string(), NOON, None));
+        }
+        assert!(kept.held().told.len() <= MOST_NAMES);
+        let note = WorksNote {
+            holding: Some((0..=MOST_NAMES).map(named).collect()),
+            ..WorksNote::default()
+        };
+        kept.changed(&here(), Some(&note));
+        let held = kept.held();
+        let remembered = held.holding.as_ref().map_or(0, HashSet::len);
+        assert!(remembered <= MOST_NAMES);
+        assert!(held.must_hear(&here(), Some(&named(0))));
+    }
+
+    #[test]
+    fn server_reads_09_an_answer_ends_with_the_day_in_utc() {
+        let kept = Kept::default();
+        let ground = || Some(AnswerGround::default());
+        assert!(runs(&kept, "a", "2026-12-29T23:59:50Z", ground()));
+        assert!(!runs(&kept, "a", "2026-12-29T23:59:59Z", ground()));
+        assert!(runs(&kept, "a", "2026-12-30T00:00:00Z", ground()));
+        assert!(!runs(&kept, "a", "2026-12-30T00:00:01Z", ground()));
+    }
+
+    fn given(n: usize, bytes: usize) -> (Key, Given) {
+        let mut key = [0; 32];
+        key[..8].copy_from_slice(&n.to_be_bytes());
         let given = Given {
-            here: Repository::parse("acme/widget").unwrap(),
-            answer,
+            here: here(),
+            answer: answer(),
             ground: AnswerGround::default(),
             folder: Folder::default(),
+            day: NaiveDate::default(),
             branches: String::new(),
             unready: BTreeMap::new(),
             bytes,

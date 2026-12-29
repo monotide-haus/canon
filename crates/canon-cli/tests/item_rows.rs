@@ -8,6 +8,7 @@ mod works_shop;
 
 use canon_cli::items::States;
 use canon_cli::works::items::Items;
+use canon_model::works_place::WorksNote;
 use canon_model::{
     ChangeDecision, ChangeId, ChangeState, EvidenceAttachment, EvidenceRecord, EvidenceVerdict,
     ProjectId, RecordKind, ScenarioDecision, ScenarioId, ScenarioState, TaskId,
@@ -16,7 +17,9 @@ use canon_store::store::Store;
 use chrono::SecondsFormat;
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
-use works_shop::{envelope, git, review, said, ship, ship_at, ship_changes, shop, write, Shop};
+use works_shop::{
+    envelope, git, review, said, served, ship, ship_at, ship_changes, shop, write, Shop,
+};
 
 const SETTINGS: &str = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/*.md\"}\n    - {id: research, json: research.json, list: /items, item: id, title: title, built_by: scenarios, scenarios: scenarios, open_while: lacks}\n";
 
@@ -739,4 +742,35 @@ fn works_list_03_an_entry_built_by_the_scenarios_that_shipped_since_is_done() {
         json!({"answer": "yes", "by": [scenario(1)]}),
         "{shown:#}"
     );
+}
+
+#[test]
+fn server_reads_09_an_answer_judged_by_the_age_of_a_record_says_nothing_of_what_it_stands_on() {
+    let shop = unshipped(&json!([entry(1, &["auth.login.01"])]));
+    let id = shop.ok("ada", &["works", "open", "research#1", "--no-claim"])["id"].clone();
+    let id = id.as_str().unwrap();
+    proven(&shop, 1);
+    ship_at(&shop, "2099-01-01T00:00:00Z");
+    let mut place = served(&shop, true);
+    place["asks"] = json!(true);
+    // the note a server gets with the answer, which it keeps only with a ground
+    let has_ground = |policy: &str| {
+        write(shop.repo(), ".canon/policy.yaml", policy);
+        let out = shop
+            .command("ada", &["works", "get", id, "--json"])
+            .env("CANON_WORKS", place.to_string())
+            .output()
+            .unwrap();
+        let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(answer["data"]["alreadyDone"]["answer"], "yes", "{answer:#}");
+        let mut stderr = String::from_utf8(out.stderr).unwrap();
+        WorksNote::take(&mut stderr).unwrap().answer.is_some()
+    };
+    assert!(has_ground("staleness:\n  max_commits_behind: 20\n"));
+    for field in [
+        "max_commits_behind:\n    cel: \"age_days(record.at) > 9000 ? 0 : 20\"",
+        "surface_scoped:\n    cel: \"age_days(record.at) > 9000\"",
+    ] {
+        assert!(!has_ground(&format!("staleness:\n  {field}\n")), "{field}");
+    }
 }

@@ -70,6 +70,8 @@ pub struct Manner {
     pub pushes: AtomicUsize,
     /// How often a git process came to fetch something or to ask which refs there are.
     pub visits: AtomicUsize,
+    /// Whether the refusal of a commit the host lacks leaves out which one it is.
+    pub names_none: AtomicBool,
     /// What the file store of git LFS does.
     pub files: Mutex<Files>,
     /// The files that do not come when they are fetched, although the store says it has them.
@@ -222,7 +224,14 @@ impl Host {
         cgi.env("CONTENT_LENGTH", body.len().to_string());
         let mut child = cgi.spawn().unwrap();
         child.stdin.take().unwrap().write_all(&body).unwrap();
-        let out = child.wait_with_output().unwrap().stdout;
+        let mut out = child.wait_with_output().unwrap().stdout;
+        if manner.names_none.load(Ordering::SeqCst) {
+            const LACKS: &[u8] = b"not our ref ";
+            if let Some(at) = out.windows(LACKS.len()).position(|some| some == LACKS) {
+                // as long as before, since the line begins with its length
+                out[at + LACKS.len()..][..40].fill(b'-');
+            }
+        }
         if manner.held_fetch.load(Ordering::SeqCst) && out.windows(4).any(|at| at == b"PACK") {
             manner.held.fetch_add(1, Ordering::SeqCst);
             while manner.held_fetch.load(Ordering::SeqCst) {

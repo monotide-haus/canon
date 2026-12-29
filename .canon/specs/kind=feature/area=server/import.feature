@@ -47,3 +47,15 @@ Feature: server import
     When the repository is imported
     Then the import fails, and the server has no repository and no part of one
     And the same import passes once the host answers
+
+  # canon: {"schema":1,"at":"2026-12-29T02:25:16Z","actor":{"agent_id":"server-reads","role":"planner"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-73-server-load.F3
+  @server.import.05
+  Scenario: A code host that does not say which commit it lacks is asked for fewer
+    Given 300 named commits, two of which the code host does not have, and a refusal that names neither
+    When the repository is imported
+    Then the other 298 are there, and missingCommits names the two
+    And each of the two costs no more questions than halving 256 commits down to one takes

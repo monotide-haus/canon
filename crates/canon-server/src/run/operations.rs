@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use canon_model::paths;
 use canon_model::server::{keeps_no_record, Run, SESSION_ORIGIN_ENV, UPLOAD_MAX_MIB};
 use canon_model::works_place::{AnswerGround, WorksNote, WorksPlace, WORKS_ENV};
+use chrono::Utc;
 use serde_json::{Map, Value};
 
 use super::answer::{
@@ -472,7 +473,7 @@ impl Operations {
         if let Some(works) = self.works.as_ref().filter(|_| is_kept(&call)) {
             let told = self.works_place(&call)?;
             if let Some(told) = &told {
-                match works.kept.look(&call, told, &*self.records) {
+                match works.kept.look(&call, told, &*self.records, Utc::now()) {
                     Some(Ok(answer)) => return Ok(self.with_notice(answer, &call)),
                     Some(Err(question)) => asked = Some(question),
                     None => {}
@@ -519,9 +520,9 @@ impl Operations {
         if let (Some(works), Some(place)) = (&self.works, &place) {
             if matches!(&ran, Some(Ok(run)) if run.exit == 0) {
                 works.noted(&place.seen);
-            }
-            if facts.writes {
-                works.kept.wrote(call.acting);
+                if facts.writes && !dry {
+                    works.kept.wrote(call.acting);
+                }
             }
             // the run read its own repository, perhaps with records that are not kept or at a commit of the call's choice
             if writes || call.commit.is_some() || call.input.contains_key("rev") {

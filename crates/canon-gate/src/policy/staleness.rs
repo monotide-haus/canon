@@ -40,6 +40,13 @@ pub struct StalenessPolicy {
     pub surface_scoped: PolicyField<bool>,
 }
 
+impl StalenessPolicy {
+    /// Whether the same evidence can be stale later with no record and no commit in between.
+    pub fn reads_the_time(&self) -> bool {
+        self.max_commits_behind.reads_the_time() || self.surface_scoped.reads_the_time()
+    }
+}
+
 /// The keys `staleness:` takes, for the refusal of an unknown one.
 const STALENESS_KEYS: &[&str] = &["max_commits_behind", "mode", "surface_scoped"];
 

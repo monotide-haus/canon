@@ -17,7 +17,7 @@ A server answers `works get` without a new canon while nothing the answer stands
 
 ### Changed
 
-- A canon server keeps the answers of `works get`, at most 64 MiB of them, and gives one again byte for byte until its work, another work on the same items, an item, a roadmap it asked, the settings or the code moved. The last call of the holder is always the present one. What a token may not read, no kept answer tells it (#476).
+- A canon server keeps the answers of `works get`, at most 64 MiB of them, and gives one again byte for byte until its work, another work on the same items, an item, a roadmap it asked, the settings or the code moved, or the day in UTC ended. The last call of the holder is always the present one. What a token may not read, no kept answer tells it (#476).
 - `canon-server import` asks for the commits that records name in fetches of up to 256 instead of one by one. A commit the code host lacks is left out, and the others are still asked for together. `missingCommits` says the same as before (#488).
 
 ### Fixed

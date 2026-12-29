@@ -19,6 +19,8 @@ const NAMED: usize = 500;
 
 static ASKED: AtomicBool = AtomicBool::new(false);
 static NOTE: Mutex<Option<WorksNote>> = Mutex::new(None);
+/// Whether the answer of this run can be another one in the next second.
+static FOR_NOW: AtomicBool = AtomicBool::new(false);
 
 /// A server asks for the note of this run.
 pub(crate) fn ask() {
@@ -204,7 +206,15 @@ pub(crate) fn holding(conn: &Connection) -> Result<(), DbError> {
     Ok(())
 }
 
+/// The policy goes by the age of a record, which counts whole days from its own second: no server can say how long the answer of
+/// this run holds. All other times it is judged by are days in UTC, at whose end a server drops an answer by itself.
+pub(crate) fn for_now() {
+    FOR_NOW.store(true, Ordering::Relaxed);
+}
+
 /// What the answer of this run stands on.
 pub(crate) fn answer(ground: AnswerGround) {
-    note(|note| note.answer = Some(ground));
+    if !FOR_NOW.load(Ordering::Relaxed) {
+        note(|note| note.answer = Some(ground));
+    }
 }

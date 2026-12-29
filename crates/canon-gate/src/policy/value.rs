@@ -83,6 +83,13 @@ pub enum PolicyField<T> {
     Cel(CompiledPolicy),
 }
 
+impl<T> PolicyField<T> {
+    /// Whether its value for the same record can be another one later.
+    pub fn reads_the_time(&self) -> bool {
+        matches!(self, PolicyField::Cel(compiled) if compiled.reads_the_time())
+    }
+}
+
 impl<T: FromPolicyValue + Clone> PolicyField<T> {
     /// Resolve this field's value for `record` — an `EvidenceRecord`'s
     /// own JSON ([`POLICY_BINDING_KIND`]). `now` is the "current time"

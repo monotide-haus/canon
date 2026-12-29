@@ -412,8 +412,9 @@ pub(crate) fn by_name(
 }
 
 /// Bring the commits `names` into the folder and pin them, [`AT_ONCE`] with one fetch: those the host has. One it does not
-/// have it names, and the others are asked for again together, before any object has come. `remote` says the host and its
-/// credential before each fetch, so a token that runs out meanwhile is replaced.
+/// have it names, and the others are asked for again together, before any object has come. When it refuses without a name, half
+/// of them are asked for, and so on until one is left, which is the one. `remote` says the host and its credential before each
+/// fetch, so a token that runs out meanwhile is replaced.
 pub(crate) fn bring_all<'n>(
     folder: &Path,
     remote: &dyn Fn() -> Result<Remote, Failed>,
@@ -422,14 +423,30 @@ pub(crate) fn bring_all<'n>(
 ) -> Result<HashSet<&'n str>, StoreError> {
     let mut there = HashSet::new();
     let mut left = names.to_vec();
+    // how many of the first ones a refusal without a name was about: the host lacks one of them
+    let mut doubted = 0;
     while !left.is_empty() {
-        let some = left.len().min(AT_ONCE);
+        if doubted == 1 {
+            left.remove(0);
+            doubted = 0;
+            continue;
+        }
+        let some = if doubted == 0 { AT_ONCE } else { doubted / 2 };
+        let some = left.len().min(some);
         match by_name(folder, &remote()?, &left[..some], limit) {
             // pinned at once: the next fetch tells the host of them, and gets nothing twice
-            Ok(()) => there.extend(pin_all(folder, &left.drain(..some).collect::<Vec<_>>())?),
+            Ok(()) => {
+                there.extend(pin_all(folder, &left.drain(..some).collect::<Vec<_>>())?);
+                doubted = doubted.saturating_sub(some);
+            }
             Err(Failed::Absent(said)) => {
-                let named = left[..some].iter().position(|name| said.contains(name));
-                left.remove(named.ok_or(Failed::Unreachable(said))?);
+                doubted = match left[..some].iter().position(|name| said.contains(name)) {
+                    Some(named) => {
+                        left.remove(named);
+                        0
+                    }
+                    None => some,
+                };
             }
             Err(silent) => return Err(silent.into()),
         }

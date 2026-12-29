@@ -2006,8 +2006,18 @@ const FORMS: [Output; 2] = [Output::Json, Output::Text];
 impl World {
     /// Another server on the same data, which has just started and keeps no answer yet. Its runs are not written down.
     fn anew(&self) -> Operations {
+        self.over_store(&self.store)
+    }
+
+    /// A server in another process: the one under test hears nothing of what it writes.
+    fn elsewhere(&self) -> Operations {
+        let store = Store::open(&self.fixture.scratch("data")).unwrap();
+        self.over_store(&Arc::new(store))
+    }
+
+    fn over_store(&self, store: &Arc<Store>) -> Operations {
         let operations = Operations::new(
-            Arc::<Store>::clone(&self.store),
+            Arc::<Store>::clone(store),
             Arc::<Code>::clone(&self.code),
             canon_binary(),
             canon_server::VERSION,
@@ -2041,21 +2051,16 @@ impl World {
         self.told();
     }
 
-    /// What `operations` prints for `works get`, byte for byte.
-    fn printed(
-        &self,
-        operations: &Operations,
-        id: &str,
-        call: Call<'_>,
-        output: Output,
-    ) -> (String, String) {
+    /// What `operations` answers to `works get`: what is printed, byte for byte, and the revision and the commit the HTTP answer
+    /// shows beside it. The whole of that answer is made of these.
+    fn printed(&self, operations: &Operations, id: &str, call: Call<'_>, output: Output) -> Answer {
         let answer = self.asked_of(operations, "works.get", json!({"id": id}), call, output);
-        let run = answer.unwrap().run;
-        assert_eq!(run.exit, 0, "{run:?}");
-        (run.stdout, run.stderr)
+        let answer = answer.unwrap();
+        assert_eq!(answer.run.exit, 0, "{answer:?}");
+        answer
     }
 
-    fn get(&self, id: &str, call: Call<'_>, output: Output) -> (String, String) {
+    fn get(&self, id: &str, call: Call<'_>, output: Output) -> Answer {
         self.printed(&self.operations, id, call, output)
     }
 
@@ -2111,8 +2116,10 @@ fn server_reads_01_a_read_that_nothing_changed_starts_no_canon_and_gives_the_sam
     };
     world.ok("findings.create", noted, call);
     world.settle();
-    world.get(&id, by(DEE), Output::Json);
+    let kept = world.get(&id, by(DEE), Output::Json);
     assert_eq!(world.runs(), 0);
+    let new = world.printed(&world.anew(), &id, by(DEE), Output::Json);
+    assert_eq!(kept, new, "the revision is the present one");
 }
 
 /// Every operation of canon's list that writes about works.
@@ -2166,7 +2173,7 @@ impl Watched<'_> {
             let answer = world.get(id, of(repository), Output::Json);
             let should = world.printed(&new, id, of(repository), Output::Json);
             assert_eq!(answer, should, "{id} of {repository} after {what}");
-            said.push(answer.0);
+            said.push(answer.run.stdout);
         }
         world.told();
         for (repository, id) in &self.works {
@@ -2313,13 +2320,13 @@ fn server_reads_03_a_kept_answer_about_a_private_work_goes_to_nobody_who_may_not
     assert!(row(agent())["draftAt"].is_string());
     assert!(row(reader()).get("draftAt").is_none());
     world.settle();
-    let may_read = |id: &str, output| world.get(id, by(DEE), output).0;
+    let may_read = |id: &str, output| world.get(id, by(DEE), output).run.stdout;
     let only_reads = |id: &str, output| {
         let call = Call {
             caller: reader(),
             ..by(DEE)
         };
-        world.get(id, call, output).0
+        world.get(id, call, output).run.stdout
     };
     let hides = |said: &str, item: &str| {
         for hidden in [TITLE, item, ADA.0] {
@@ -2360,7 +2367,7 @@ fn server_reads_04_the_last_call_of_a_holder_and_his_silence_are_those_of_this_s
     let is_silent = |said: &str| said.contains(r#""silent":true"#);
 
     let first = FORMS.map(|output| kept("w1", output));
-    assert!(!is_silent(&first[0].0), "{first:?}");
+    assert!(!is_silent(&first[0].run.stdout), "{first:?}");
     // each answer lies between two of a new server, so where those agree it is theirs
     let mut compared = [0, 0];
     until("the holder is silent", || {
@@ -2369,7 +2376,7 @@ fn server_reads_04_the_last_call_of_a_holder_and_his_silence_are_those_of_this_s
             let said = kept("w1", output);
             if new("w1", output) == before {
                 assert_eq!(said, before);
-                compared[usize::from(is_silent(&new("w1", Output::Json).0))] += 1;
+                compared[usize::from(is_silent(&new("w1", Output::Json).run.stdout))] += 1;
             }
         }
         compared[1] > 1
@@ -2388,7 +2395,7 @@ fn server_reads_04_the_last_call_of_a_holder_and_his_silence_are_those_of_this_s
         let mut answer: Value = serde_json::from_str(said).unwrap();
         answer["data"]["holder"].take()
     };
-    let (before, after) = (holder(&first[0].0), holder(&since[0].0));
+    let (before, after) = (holder(&first[0].run.stdout), holder(&since[0].run.stdout));
     assert!(
         before["seen"].as_str() < after["seen"].as_str(),
         "{after:#}"
@@ -2402,7 +2409,7 @@ fn server_reads_04_the_last_call_of_a_holder_and_his_silence_are_those_of_this_s
     // the silent one calls again
     world.ok("status", json!({}), by(BO));
     let said = kept("w1", Output::Json);
-    assert!(!is_silent(&said.0), "{said:?}");
+    assert!(!is_silent(&said.run.stdout), "{said:?}");
     world.settle();
     assert_eq!(new("w1", Output::Json), said);
 }
@@ -2418,7 +2425,7 @@ fn server_reads_05_a_session_is_told_what_waits_for_it_although_the_answer_is_ke
     };
     world.ok("works.take-over", taken, bo);
     world.settle();
-    let said = |who| world.get(&id, by(who), Output::Json).0;
+    let said = |who| world.get(&id, by(who), Output::Json).run.stdout;
     let of_dee = said(DEE);
     let told = |answer: &str, code: &str| {
         let answer: Value = serde_json::from_str(answer).unwrap();
@@ -2464,7 +2471,7 @@ fn server_reads_06_a_branch_that_was_merged_ends_a_kept_answer() {
     let tip = fixture.push_code(&fixture.main, "pub fn faster() {}\n", "refs/heads/faster");
     world.code.refresh(&named(REPOSITORY)).unwrap();
     world.settle();
-    let shown = || world.get(&id, by(DEE), Output::Json).0;
+    let shown = || world.get(&id, by(DEE), Output::Json).run.stdout;
     let before = shown();
     shown();
     assert_eq!(world.runs(), 1);
@@ -2483,5 +2490,73 @@ fn server_reads_06_a_branch_that_was_merged_ends_a_kept_answer() {
     assert_eq!(shown(), after);
     world.settle();
     let new = world.anew();
-    assert_eq!(world.printed(&new, &id, by(DEE), Output::Json).0, after);
+    let new = world.printed(&new, &id, by(DEE), Output::Json);
+    assert_eq!(new.run.stdout, after);
+}
+
+#[test]
+fn server_reads_08_records_no_run_of_the_server_wrote_end_every_kept_answer() {
+    let world = World::new();
+    let taken = world.open("standing#tests", "k1");
+    let other = world.open("standing#issues", "k2");
+    world.settle();
+    let said = |id: &str, who| world.get(id, by(who), Output::Json).run.stdout;
+    // the server has seen both works, and Ada has been told all there is
+    said(&taken, ADA);
+    let before = said(&other, ADA);
+    world.told();
+    assert_eq!(said(&other, ADA), before);
+    assert_eq!(world.runs(), 0);
+
+    let Value::Object(input) = json!({"id": taken, "reason": "ada went home"}) else {
+        unreachable!()
+    };
+    let answer = world.elsewhere().call(Invocation {
+        repository: &named(REPOSITORY),
+        operation: "works.take-over",
+        input,
+        commit: None,
+        caller: &agent(),
+        acting: Acting::Agent {
+            actor: Some(BO.0),
+            session: Some(BO.1),
+            session_origin: None,
+            role: Some("reviewer"),
+        },
+        key: Some("k3"),
+        files: Vec::new(),
+        output: Output::Json,
+    });
+    let run = answer.unwrap().run;
+    assert_eq!(run.exit, 0, "{run:?}");
+    let after = said(&other, ADA);
+    assert!(after.contains("WORK_TAKEN_OVER"), "{after}");
+    let kept = world.get(&taken, by(DEE), Output::Json);
+    let new = world.printed(&world.anew(), &taken, by(DEE), Output::Json);
+    assert_eq!(kept, new);
+}
+
+#[test]
+fn server_reads_10_a_dry_run_and_a_refused_write_leave_the_kept_answers() {
+    let world = World::new();
+    let held = world.open("standing#tests", "k1");
+    world.settle();
+    let first = world.get(&held, by(DEE), Output::Json);
+    let is_kept = |after: &str| {
+        world.told();
+        let again = world.get(&held, by(DEE), Output::Json);
+        assert_eq!((again, world.runs()), (first.clone(), 0), "{after}");
+    };
+    is_kept("the first read");
+    let dry =
+        json!({"directive": "41", "mark": "nothing", "reason": "it is there", "dryRun": true});
+    world.ok("directives.mark", dry, by(DEE));
+    is_kept("a dry run");
+    world.refused(
+        "works.claim",
+        json!({"id": held}),
+        by(DEE),
+        "WORK_HOLD_CONFLICT",
+    );
+    is_kept("a refusal");
 }

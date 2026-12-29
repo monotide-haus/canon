@@ -149,6 +149,28 @@ fn server_import_01_and_02_named_commits_are_asked_for_together_and_one_that_is_
 }
 
 #[test]
+fn server_import_05_a_host_that_does_not_name_the_commit_it_lacks_is_asked_for_fewer() {
+    /// What finding one of 256 takes when each refusal halves them.
+    const HALVINGS: usize = 9;
+    let lost = ["0f".repeat(20), "cd".repeat(20)];
+    let fixture = naming(&lost);
+    let host = Host::start(fixture.hosts(), |_, _| true);
+    host.manner.names_none.store(true, Ordering::SeqCst);
+    let server = Server::new(&fixture.scratch("data"), &host);
+    let report = server.import().unwrap();
+    assert_eq!(server.pinned(), NAMED + 1);
+    let missing: Vec<&Value> = report["missingCommits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .collect();
+    let missing: Vec<&Value> = missing.iter().map(|one| &one["commit"]).collect();
+    assert_eq!(missing, [&json!(lost[0]), &json!(lost[1])], "{report}");
+    let asked = visits(&host) - FOR_THE_CODE;
+    assert!(asked <= 2 + lost.len() * HALVINGS, "{asked} visits");
+}
+
+#[test]
 fn server_import_03_a_token_that_runs_out_meanwhile_is_replaced() {
     /// More requests than one git process makes, and fewer than an import does.
     const LIVES_FOR: usize = 8;

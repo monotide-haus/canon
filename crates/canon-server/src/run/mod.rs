@@ -198,6 +198,8 @@ pub struct Ends {
     pub code: String,
     /// A digest of the tips of all its branches.
     pub branches: String,
+    /// How often its records moved, as far as this server saw, by no write of its own.
+    pub others: u64,
 }
 
 /// What differs between the records of two commits, as far as an answer about works stands on it.
@@ -209,6 +211,8 @@ pub struct Differs {
     pub evidence: bool,
     /// Settings, specs, the roadmap, or what was said of an item.
     pub grounds: bool,
+    /// The revision of the second one, when they are not the same.
+    pub revision: u64,
 }
 
 /// The folders of the repositories.
