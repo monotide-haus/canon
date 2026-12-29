@@ -59,10 +59,10 @@ The record can be said later. `works searched` adds to an open work what `--clos
 
 ### The milestone of a work {#work-milestone}
 
-Every work serves a milestone, or says why it serves none. A work belongs to a milestone in one of two ways, and `works get` and `works list` say which (`by`):
+Every work serves a milestone, or says why it serves none. A work belongs to a milestone in one of two ways, and `works get` and `works list` say which (`bindingSource`):
 
-- `item`: the milestone counts an item the work is about. A milestone counts, for this, the items it names and everything below them, scenarios included, though its state leaves scenarios out; renames and splits are followed. Of an item of another repository it counts the named one alone.
-- `work`: the work says so, with `works open --milestone <id>`, or later with `works place <work> --milestone <id>`. An id is one of the repository's own roadmap, `<owner/name>:<id>` one of another's. A work can serve several.
+- `via_item`: the milestone counts an item the work is about. A milestone counts, for this, the items it names and everything below them, scenarios included, though its state leaves scenarios out; renames and splits are followed. Of an item of another repository it counts the named one alone.
+- `direct`: the work says so, with `works open --milestone <id>`, or later with `works place <work> --milestone <id>`. An id is one of the repository's own roadmap, `<owner/name>:<id>` one of another's. A work can serve several.
 
 The two are added up. They cannot contradict each other, since neither can say "not this one". What a work says is written in its record alone: the roadmap has no list of works (`links.works` is gone, and `roadmap check` refuses it as an unknown key). `links.chains` names works that another tool began, by their former ids. It is read until those works have said it themselves: `canon milestones adopt` writes one `place` for each, once, and 0.78 refuses the key.
 
@@ -81,7 +81,7 @@ The two are added up. They cannot contradict each other, since neither can say "
 
 **What a reader sees.** `works list --milestone <id|none|unknown>` picks. A list of works tells three kinds without a milestone apart: `offRoadmap` with the reason, `unplaced`, and `unknown` with what was not read. Only the second is somebody's omission.
 
-**Example.** `shop` holds the code and its roadmap has the milestone `checkout`, which names `design#payment`. A work on `design#payment` belongs to `checkout` by its item. In `records`, a repository without code, ada opens a work on an issue of `shop` that is in no design. It is refused. With `--milestone acme/shop:checkout` it opens. `milestones get checkout` in `shop` shows both works, the first `by: item`, the second `by: work`.
+Example. `shop` holds the code and its roadmap has the milestone `checkout`, which names `design#payment`. A work on `design#payment` belongs to `checkout` by its item. In `records`, a repository without code, ada opens a work on an issue of `shop` that is in no design. It is refused. With `--milestone acme/shop:checkout` it opens. `milestones get checkout` in `shop` shows both works, the first `via_item`, the second `direct`.
 
 ### One calculator {#milestone-calculator}
 
@@ -89,18 +89,19 @@ The roadmap file declares; canon computes. The file holds what a person decides:
 
 - One function computes the state of a milestone, from one set of readers. `milestones list`, `milestones get`, `board`, `works close` and the audit call it and copy none of it. Two answers about one snapshot, for one caller, are equal milestone by milestone, and a test holds that.
 - A client shows what canon answers and computes nothing of it. A file that a generator writes is a declaration like any other. The generator keeps every member that its source has and the schema of canon knows, and puts in no link of its own where there was none: a link that stands for "none" cannot be told from a real one.
-- canon publishes the schema of the file. The set of members is closed, so readers are upgraded before the first file that uses a new one.
+- canon publishes the schema of the file. The set of members is closed, so readers are upgraded before the first file that uses a new one: canon and every board first, then the version each repository pins, then the file. Stage 6 adds no member. It adds a form, the id of another repository in `dependsOn`. What people promise and guess is in records, which no reader of the file sees.
 
 What a state is counted from is the first basis in [What a milestone is counted from](plan-graph.gen.md#milestone-basis-items) (`plan-graph.json`) that the milestone has, and the answer names it.
 
 - **Nothing to count is `unknown`**, with the cause `nothing_to_count`. Until 0.75 it read as `planned`, which claims that nobody has begun. A milestone that is still to come names the items it will be made of and is `planned` by them.
 - **A release is the weakest basis.** Its tag proves that something went out, not that it was what the milestone asked for. A roadmap is no release plan: a milestone names a release only to say where it can be seen, and is counted by it only when it has nothing else. The server fetches the tags of the code, under names of its own, and until it has them the state is `unknown`.
 - **An item of another repository** is judged by the server from what it noted when that repository was last brought up to date, as for a directive settled there ([Several repositories](#directive-repositories)). Without a server it is `unknown`.
-- A milestone that is counted by its items shows the works that only name it as `beside`. They hold nothing back and finish nothing.
-- `unknown` always says why: `nothing_to_count`, `not_read` with each thing, or how many repositories the caller may not read. A list says how many of its milestones could be computed, as "168 of 223", before it says anything else.
+- Each work of a milestone has a `role`. It is `progress_source` when the state is counted from it or from an item it is about, and `related` when it only names a milestone that is counted by its items. A related work holds nothing back and finishes nothing. It is listed, so that it is seen.
+- `links.directives` is no basis. It says why a milestone is there, and one directive can be the reason for a hundred of them: they would all be done on one day. What a directive asks for is settled into items, and those are counted.
+- `unknown` always says why: `nothing_to_count`, `not_read` with each thing, or how many repositories the caller may not read. A list says how many of its milestones could be computed, as "40 of 50", before it says anything else.
 - `design` still counts for no state, since a document that explains is not a promise. For a milestone with nothing to count, `roadmap check` names the items that its `design` entries are, ready to be put into `links.items`. Whether they are what it is made of is its owner's to say.
 
-**Example.** `checkout` names `design#payment` and `design#receipt`, and a release. Payment is built and nobody is at the receipt: the basis is `items` and the state `in_progress`, whatever the tag says. `search` names a release alone: the basis is `release`, the state `done` once the tag is there, and the audit lists it as `MILESTONE_BY_RELEASE_ALONE`. `gift-cards` names a directive and nothing else: `unknown`, `nothing_to_count`.
+Example. `checkout` names `design#payment` and `design#receipt`, and a release. Payment is built and nobody is at the receipt: the basis is `items` and the state `in_progress`, whatever the tag says. `search` names a release alone: the basis is `release`, the state `done` once the tag is there, and the audit lists it as `MILESTONE_BY_RELEASE_ALONE`. `gift-cards` names a directive and nothing else: `unknown`, `nothing_to_count`.
 
 ## What the server compares {#comparison}
 
@@ -188,7 +189,7 @@ In work, done and open are computed, and written by nobody. The first of these i
 
 ### What no work can say {#directive-lines}
 
-Each such word is a line of the kind `directive_event`, in a file that is never changed. The lines of one directive can lie in several repositories, so they have no counter: the time orders them, then the id.
+Each such word is a line of the kind `directive_event`, in a file that is never changed. The lines of one directive can lie in several repositories, so they have no counter: the time orders them, then the id. A number can be one of any ledger, as `tickets:41`: a decision that works wait for is told to canon by the same line ([What ends a stop](#stops)), with who took it ([Who decided](#authority)).
 
 What each `event` names and says is in [Lines about directives](plan-graph.gen.md#directive-event-settled) (`plan-graph.json`).
 
@@ -204,9 +205,9 @@ The works and the lines of every repository are in the database. The state of an
 
 ## Tracking {#tracking}
 
-Who asks how things stand wants four answers: how far it is, what is in the way, when it will be there, and what changed since the last time. None of them is typed. They follow from the items, the works and their results, and from three things only people know: what waits for what, which day was promised, and who decided.
+Who asks how things stand wants four answers: how far it is, what is in the way, when it will be there, and what changed since the last time. They follow from the items, the works and their results, and from a few things only people know: what waits for what, which day was promised, how long somebody thinks it takes, and who decided.
 
-Nothing here is a second graph. A **line** about an item already says what no file can say. A milestone therefore becomes an item, `milestone#<id>`, of a source that canon has built in like the scenarios, and two lines are added for its dates. That gives a milestone what every item has: `items replace` for one that is renamed, split or dropped, `ITEM_GONE_UNSAID` for one that leaves the roadmap without a word, and `directives mark <n> settled --into milestone#<id>`. Its state as an item is its computed state: `done` is built, `in_progress` in work, `planned` open. A work is not opened on a milestone but on its items, and names it with `--milestone`: `WORK_TARGET_INVALID` says so.
+Nothing here is a second graph. A milestone becomes an item, `milestone#<id>`, of a source that canon has built in like the scenarios. That gives it what every item has: `items replace` for one that is renamed, split or dropped, `ITEM_GONE_UNSAID` for one that leaves the roadmap without a word, and `directives mark <n> settled --into milestone#<id>`. Its state as an item is its computed state: `done` is built, `in_progress` in work, `planned` open, and one that is `unknown` counts as not read. A work is not opened on a milestone but on its items, and names it with `--milestone`: `WORK_TARGET_INVALID` says so. What people promise and guess of a milestone is one new kind of record ([Dates](#dates)).
 
 ### What waits for what {#plan-edges}
 
@@ -216,12 +217,12 @@ An **edge** says that one thing waits for another: `A → B` means that A cannot
 - No edge: `next` of a workflow, which may lead back to an earlier step; what lies above or below an item; the order of the milestones; a question to a person or a wait for something outside, which has no other end in canon and so can close no circle.
 - `dependsOn` names a milestone of the same roadmap by its id, or one of another repository as `<owner/name>:<id>`.
 
-**A cycle** is a thing that waits for itself along edges. canon finds the groups of things that all wait for one another, and says each group once, as its shortest circle from the smallest id, so that two runs say the same.
+**A cycle** is a thing that waits for itself along edges. canon finds the groups of things that all wait for one another (the strongly connected components, in time that grows with the edges), and says each group once, as its shortest circle from the smallest id, so that two runs say the same.
 
 **When it is refused.** An edge is refused by whoever would write it, when it closes a circle of its own kind:
 
 - In one roadmap: `ROADMAP_DEPENDENCY_CYCLE`, as today, by `roadmap check`, `gate check` and when the file is stored.
-- Between works: `works wait` and `works block` are refused with `WORK_WAIT_CYCLE` and the whole circle, and with `WORK_WAIT_SELF` for a work that names itself. The way on is to settle one of the stops the refusal names or, when both really are stuck, to ask somebody: a question closes no circle.
+- Between works: `works wait` and `works block` are refused with `DEPENDENCY_CYCLE` and the whole circle, also for a work that names itself. The way on is to settle one of the stops the refusal names or, when both are stuck, to ask somebody: a question closes no circle. A `block` on something that is no work is refused with `BLOCK_TARGET_NOT_FOUND`.
 - In a workflow: a circle along `requires` is a problem of `workflows check`, as one along `handsTo` is. Today it passes, and no step of it can ever be done. For a version that is locked it is a warning, since a published version never changes.
 
 **When it is only shown.** A circle that no single writer closed is shown as `PLAN_CYCLE`, on the board and by the audit, and fails nothing:
@@ -230,11 +231,11 @@ An **edge** says that one thing waits for another: `A → B` means that A cannot
 - one through the roadmaps of two repositories, since a change elsewhere must not fail the check here;
 - one through several kinds: a work of one milestone waits for a work of another that depends on the first.
 
-The things in a circle have no forecast, and none of them is ever next.
+The things in a circle have no forecast, and none of them is ever ready.
 
 **A reference that leads nowhere.** What a reference turned out to be is one of the rows in [What a reference leads to](plan-graph.gen.md#reference-here) (`plan-graph.json`). Only `missing` is a mistake. It is said only of a repository that was read to its end, and it is refused in two cases: in the repository's own files, and when a new reference is written. When something of another repository goes away later, the reference to it is shown and fails nothing here. `not_read` is a count of what may be fine. A repository that is not there is not told from one the caller may not read.
 
-**Example.** `checkout` depends on `accounts`, and `accounts` on `acme/id:sign-in`. The work w1 of `accounts` waits for w2 of `checkout`. Each file is well-formed and each stop was allowed. Together they are a circle: w1 waits for w2, w2 is held up by what its milestone depends on, `accounts`, and that waits for w1. The board shows `PLAN_CYCLE: accounts → w1 → w2 → accounts`. If `acme/id` is a repository the caller may not read, `sign-in` is one of "1 not read". If it was read and has no such milestone, it is `missing`, and `roadmap check` in `shop` tells it as an advisory.
+Example. `checkout` depends on `accounts`, and `accounts` on `acme/id:sign-in`. The work w1 of `accounts` waits for w2 of `checkout`. Each file is well-formed and each stop was allowed. Together they are a circle: w1 waits for w2, w2 is held up by what its milestone depends on, `accounts`, and that waits for w1. The board shows `PLAN_CYCLE: accounts → w1 → w2 → accounts`. If `acme/id` is a repository the caller may not read, `sign-in` is one of "1 not read". If it was read and has no such milestone, it is `missing`, and `roadmap check` in `shop` tells it as an advisory.
 
 ### What a work waits for {#stops}
 
@@ -267,17 +268,18 @@ With it, `--ref TK-41` alone is `where: tickets`, `ref: 41`. Its one name everyw
 - `closed_before`: what it refers to was over before the stop was written, so it waits for something that has happened;
 - `silent`: nobody said anything of it for longer than `works.silent_after_hours`, the time after which a holder counts as silent.
 
-A work is **held up** when a stop of its own stands or a standing `block` of another names it. A work that blocks another is not held up by that: it is what the other waits for.
+A work is **held up** when a stop of its own stands or a standing `block` of another names it. A work that blocks another is not held up by that: it is what the other waits for. For each work and milestone that is held up the answer also names the **root**: the things at the far end of the edges that wait for nothing themselves. Ten works that wait for one another in a row have one root, and that is where somebody has to act.
 
 ### What moves when a work closes {#moves}
 
-Nothing is written into other works, items or milestones when a work closes. What waited for it is computed from its closing, so a server that is killed in between leaves no half of it, a clone that merges later says the same, and a closing that turns out wrong needs no undoing in twenty places. What follows from a closing is in [What moves](plan-graph.gen.md#move-items) (`plan-graph.json`).
+What waited for a work is computed from its closing, so nobody has to go and free it. A server that is killed in between leaves no half of it, a clone that merges later says the same, and a closing that turns out wrong needs no undoing in twenty places. What follows from a closing is in [What moves](plan-graph.gen.md#move-items) (`plan-graph.json`).
 
-- The answer of `works close` says it at once: `moved.milestones` with the state and progress before and after, `moved.freed` with the works that nothing holds up any more, `moved.next` with what can now begin. So does the answer of `works withdraw`. A holder of a freed work is told with his next call, as after a take-over.
+- **The closing records what it moved.** The event `close` holds `unblocked`, the works that nothing holds up any more, and `milestones`, each with its state and shares before and after. It is one record in one commit, so there is no work that was freed and does not know it. Of repositories the closer may not read it holds a count alone. A freed work shows it as `unblocked`, with the work that did it and the time, in whatever repository it lies, and its holder is told with his next call. That is history. Whether a work is held up now is always computed.
+- The answer of `works close` says the same, and `newlyReadyWorks`: what can now begin.
 - A **withdrawn** work frees nobody. Whoever waited for it is shown `WAITS_FOR_WITHDRAWN`, since what he needs will not come from there.
 - A closing that passed a deliverable on (`--passed`) moves the wait to the work that took it.
 
-**Next** is a list, not a mark. A work is next when it is open, nobody holds it or its holder is silent, nothing holds it up, it is not done already, and it serves a milestone whose every dependency is done, or none with a reason. The order is: least room before the promised day ([Dates](#dates)), then priority, then the order of the roadmap, then the oldest. `works list --next` gives it, and the board gives its head. Beside it stand the open items of such milestones that no work is about (`unstarted`): that is work nobody has taken.
+**Ready** is a list, not a mark. A work is ready when it is open, nobody holds it or its holder is silent, nothing holds it up, it is not done already, and it serves a milestone whose every dependency is done, or none with a reason. The order is: least room before the promised day ([When it will be there](#forecast)), then priority, then the order of the roadmap, then the oldest. `works list --ready` gives it, and the board gives its head. Beside it stand the open items of such milestones that no work is about (`unstarted`): that is work nobody has taken.
 
 ### How far it is {#progress}
 
@@ -285,15 +287,151 @@ Progress has one definition. It is counted in **shares**, and never in works.
 
 - Each entry of `links.items` is one share. What lies below the entry, and what it was split into since, belongs to that one share. An entry that lies below another entry has none of its own.
 - A share is `earned` when everything in it is built, `begun` when something in it was begun or built, `deferred` or `open` otherwise. One that is dropped, or has nothing to build, is left out. `unknown` is one that could not be read.
-- `total = earned + begun + open + deferred + unknown`, and the answer always holds all six numbers. A percentage is `earned` of `total`, is never given without the two, and is never given while `unknown` is not zero.
+- `named = earned + begun + open + deferred + unknown + left out`. The answer holds every one of these numbers, and they have to add up. A percentage is `earned` of `named` less those left out. It is never given without the two numbers, and never while `unknown` is not zero.
 - A milestone is `done` exactly when all its shares are earned and there is at least one. When all of them are left out it has nothing to count.
 - Nothing is averaged. The progress of a stage, a repository or everything is how many of its milestones are done, with those that are unknown beside it.
 
 So a share counts whole or not at all. Splitting a work moves nothing, since works are not counted. Splitting an item moves nothing, since its parts stay in its share. A milestone with many small parts done and the hard one open says "0 of 1, begun", and `milestones get` lists the parts. What does move the number is another list of entries, and that is told as a change of scope with the number of shares added and taken away ([Since when](#since)).
 
-A milestone counted by its works has a weaker count, and says so with its basis. Each work is a share; one that was opened as the `split` or the `rest` of another work of the milestone, or that took a row from it, lies in the share of that one. Whoever opens unrelated works can still make the total grow, which is why such a milestone is in the audit. A closing that names no result, as some brought-in works have, is earned and also counted as `unproven`.
+A milestone counted by its works has a weaker count, and says so with its basis. Each work is a share; one that was opened as the `split` or the `rest` of another work of the milestone, or that took a row from it, lies in the share of that one. Whoever opens unrelated works can still make the total grow, which is why such a milestone is in the audit. A closing that names no result, as some brought-in works have, is earned and also counted as `unverified`, beside the number and never inside it unsaid.
 
-**Example.** `checkout` names three entries: payment, receipt, refunds. The receipt was split in two, and one half is built. Progress: 1 earned (payment), 1 begun (receipt), 1 open (refunds), of 3. The work w7 on the other half closes with its commit, and its answer says: `checkout` was 1 of 3 and is 2 of 3; w9, which waited for w7, is freed; next is w9. Had ada opened five works for that half instead of one, the first four closings would each have said "1 of 3, still 1 of 3".
+Example. `checkout` names three entries: payment, receipt, refunds. The receipt was split in two, and one half is built. Progress: 1 earned (payment), 1 begun (receipt), 1 open (refunds), of 3. The work w7 on the other half closes with its commit, and its record and answer say: `checkout` was 1 of 3 and is 2 of 3; w9, which waited for w7, is unblocked; w9 is ready. Had ada opened five works for that half instead of one, the first four closings would each have said "1 of 3, still 1 of 3".
+
+### Dates {#dates}
+
+What was promised for a milestone is a ledger: records of the kind `milestone_event`, each a file of its own that is never changed, in the repository of the roadmap. Who and when are in each. What each says is in [Milestone events](plan-graph.gen.md#milestone-event-target-set) (`plan-graph.json`).
+
+- `canon milestones target checkout --to 2027-01-15 --reason '…'` writes `target_set` the first time and `target_slipped` after that. `to` is a day, a moment with its offset, or nothing when the promise is taken back. A day ends when it ends in UTC, as for an item that is put off; whoever means another midnight gives a moment.
+- `from` is the target there was. When it is no longer the one there is, the call is refused with the present one (`MILESTONE_TARGET_CONFLICT`), so two people who move one day at once do not overwrite each other.
+- **A day that is changed in the roadmap file is in the ledger too.** canon reads the history of the file on the default branch: each commit that gave a milestone another `target` is a change, with its time and its author, and with no reason. Nothing is written for it. The target of a milestone is what the last change says, wherever it was made, and `roadmap check` tells when the file still shows an older day.
+- **Moving a day later needs a cause that can be opened.** `because` names what has to end first: a work, an item, a milestone, or something outside by `where` and `ref`. Its other value is the word `estimate`, which says that the guess was wrong. Without either, the call is refused (`MILESTONE_MOVE_CAUSE_REQUIRED`). A later day in the file cannot be refused that way, and is in the audit as `SLIP_WITHOUT_CAUSE`. An earlier day needs only its reason.
+- From the ledger come `initialTarget`, `currentTarget`, `slipCount` and `totalSlipDays`, and the days by cause. So a plan that slips by bad guesses is told from one that waits for somebody.
+
+What became of a promise is the first row that fits in [What became of a promised day](plan-graph.gen.md#promise-never-set) (`plan-graph.json`). Three rules stand behind the rows:
+
+- The promise is the **first** target. A day that was moved and then met is `kept_after_moving`, with the days it moved, and never `kept`.
+- A target counts only when it is older than the end of the milestone. One written afterwards describes what happened. It is `set_after_done`, and no list counts it among the kept.
+- A target nobody ever set is `never_set`. It is not on time, and a summary says how many there are before it says how many are on time.
+
+**Declared health.** `canon milestones health checkout at_risk --note '…'` records `health_declared`: `on_track`, `at_risk` or `off_track`, by whom, when, and one line of ground. It is what the owner thinks, and stands beside the computed risk with its date. It changes no state, no risk and no sum. Once the shares, the target or the computed risk of the milestone have changed since, it is shown as `outdated`. Where the two disagree, the answer says so, since that is worth a question.
+
+Example. `checkout` got the day 15 January on 2 December (`target_set`). On 10 January it is moved to 20 January, `because` the open work w12: one slip, five days, by a work. It is done on 18 January: `kept_after_moving`. `search` was finished in October, and somebody writes its day into the file in December: `set_after_done`. `gift-cards` has no day: `never_set`.
+
+### Planned and actual {#planned-actual}
+
+How long something was thought to take, and how long it took, are kept side by side, so that the next guess is nearer. One number is typed, once, by whoever will do it. Everything else is computed or collected. The fields, where each lives and who writes it are in [Planned and actual](plan-graph.gen.md#measure-estimate-raw) (`plan-graph.json`). They have these names in the records; an answer writes them in camel case.
+
+- **The guess belongs to a work**: `works open --estimate <minutes>`, or `works estimate <id> <minutes>` while it is open. A milestone that has no works yet can have one of its own (`milestones estimate`), of the same fields. It is of the time somebody is at it, without waiting.
+- canon turns the raw guess into a range (`estimate_scaled_min`, `low` and `high`) with a factor, and keeps the factor and where it came from beside it. A later factor changes no guess that was made. A second guess is a second record; what is measured against is the last one from before the work was first held, since after that part of the answer is known.
+- `confirmed_by` is who agreed to be held to it. It is absent until somebody did, and an answer says how many guesses nobody confirmed.
+- **What it took is collected and never typed.** canon knows from its own records when a work was opened and ended, when it was held, and when a stop stood. How long somebody was active, and how many tokens that took, only the tool knows that ran the sessions. It hands that in with `canon works measured --file <ndjson>`, one line for each work. A session that holds or held a work cannot measure it (`MEASURE_SELF_DENIED`).
+- Active time is time in which at least one session was at the work. Five sessions side by side for an hour are one hour and five hours' tokens. So active and waiting time add up to the elapsed time, and waiting is told apart into: before anybody took it, while a stop stood, between two holders, and the rest.
+- What was not measured is absent, and is counted as `unmeasured` and `unestimated` beside every sum. No guess is made up afterwards from a deadline, and a measurement that was shared out over several works (`attribution: prorated`) is shown and never learned from.
+
+**From one tenth to what was measured.** Before anything is measured the factor is 0.1 (`scale_source: default_tenth`): guesses made by habit from the pace of people were about ten times too long. Each finished work that has a raw guess, a direct measurement and a result then gives one ratio. They are put together by the repository and the kind of work, and each such class leans on the kind of work over all repositories, and that on one tenth, by as much as it has too few or too scattered ratios of its own:
+
+```text
+r         = actual_active_min / estimate_raw_min        of one work;  y = ln r
+n, mean   = how many ratios the class has, and the mean of their y
+m         = variance within the class / variance between the classes
+            1 when either cannot be computed: what stands above counts like one work
+theta     = (n * mean + m * theta_above) / (n + m)      theta_above of the top: ln 0.1
+factor    = exp(theta)
+low, high = raw * exp(theta + q),   q = the 25th and the 80th percentile of (y - mean)
+```
+
+- With no ratio the factor is that of the class above, at last one tenth. With each finished work it moves toward what was measured, and no count has to be reached for it to switch. As soon as one ratio went in, `scale_source` is `measured`, and `scale_basis` says of which class and how many.
+- With fewer than two ratios there is no spread: `low` and `high` are equal and the range is marked `insufficient_data`.
+- The ratio is taken against the **raw** guess. Against the scaled one, each new factor would change what the next is learned from.
+- **It judges guesses and nobody.** The class holds no name. Sums and ratios are given by repository, kind of work, milestone, stage and week. There is no list by person or agent, and a filter by one is refused (`INPUT_INVALID`): who is ranked by a guess makes longer guesses.
+- For a milestone, `planned` is the sum of the ranges of its works and `actual` what was measured, with `unestimated` and `unmeasured`. Its **burn-up** (`milestones get --history`) has two lines, the shares there are and those earned, one point for each change, so that a plan that grew is told from one that slowed down. The shares and milestones finished in a week are given with their number, and no forecast rests on them.
+
+Example. A raw guess of 600 minutes for a build in `shop` is 60 to 60, `default_tenth`, `insufficient_data`. Later four builds there have ratios around 0.2, and they scatter as much within the class as the classes differ: m is 1. The factor is `exp((4 ln 0.2 + ln 0.1) / 5)`, which is 0.17. With the percentiles -0.3 and +0.4 the same 600 minutes are now 77 to 156, `measured`, 4 works. The guess made before keeps its 60.
+
+### When it will be there {#forecast}
+
+The end of each unfinished milestone M is computed in the order of the edges, once with the low and once with the high end of every range:
+
+```text
+left(M)   = the longest way through its open works along their stops, each with what is left of
+            its range; or the milestone's own estimate, when it has no work yet
+ready(M)  = the latest finish(D) over every D that M depends on; now when there is none
+finish(M) = done:        the time it was done
+            begun:       the latest of now + left(M) and ready(M)
+            not begun:   (the latest of now and ready(M)) + left(M)
+            unknown:     in a circle, or when left(M) or any finish(D) is unknown
+latest(M) = the earliest of target(M) and latest(S) - left(S), over every S that depends on M
+room(M)   = latest(M) - finish(M)
+```
+
+- What is left of a range is the range less the time since the work was first held, and nothing below zero. When more has passed than the high end, the work has overrun, and that is a cause of risk.
+- Working time becomes time on the clock by the measured share of waiting in the class. Until there is one, the answer says `waitingNotIncluded`.
+- `eta` is that range, with its `basis`: `measured`, `default_tenth` or `insufficient_data`. **What is not known is not zero.** A milestone with an unfinished share that nobody estimated has no end that can be computed, and neither has anything after it. The answer names what lacks an estimate, since that is what somebody can mend, and gives no day.
+- The **critical path** of a milestone leads back from it, each time to the dependency that finishes last (`onCriticalPath`). `room` is given for each. With no room, every hour lost there is an hour lost at the end.
+- Each answer states what it assumes: a milestone begins when all it depends on is done; works and milestones that do not wait for one another go on side by side; an hour is an hour of the clock, day and night.
+- A release has the end of the last milestone that names it. That is a sum, not a plan of releases.
+
+**At risk** is computed and has a cause, one or more of [What puts a day at risk](plan-graph.gen.md#risk-late-dependency) (`plan-graph.json`). A cause is carried along the edges to everything after it and keeps the name of the milestone where it arose, so that ten milestones at risk show the one that has to be helped. The first three causes need no estimate, so lateness is carried on the first day, before anybody has guessed anything.
+
+Example. `accounts` has one open work, held since 08:00, with 240 minutes. `checkout` depends on it, is not begun, has an estimate of its own of 180 minutes and the target 18:00. At 09:00 `accounts` ends at 12:00, `checkout` at 15:00, and its room is three hours. At 16:00 `accounts` is still open: its work has overrun, nothing is left of its range, and its end is now. `checkout` ends at 19:00, its room is minus one hour, and it is at risk: `forecast_after_target`, from `accounts` (`overrun`).
+
+### Since when {#since}
+
+`canon board --since <time>` compares two answers of the same calculator: the one for now, and the one for then. `--since 7d` is the week.
+
+- The answer begins with three lists, and each can be read alone: what was **finished**; what is **late, moved or held up**, with its root; and what **waits for a decision**, with whom and since when. Everything else is below them.
+- **Then** is computed again and never taken from a saved copy. Of the records, those written by that time count; of the files, the last state of the default branch at that time; and the rules are today's. So a change of canon's rules is not read as progress, nobody can alter last week's picture, and a lost database costs nothing. An answer about the past never changes and may be kept as long as anybody likes.
+- What changed is in [What changed](plan-graph.gen.md#change-finished) (`plan-graph.json`). A milestone is in the first row that fits and in no other, so the rows add up. Moved days, new and ended risks, works held up or unblocked, and health that is outdated are listed beside.
+- **To become computable is not progress.** A milestone that was `unknown` then and can be counted now is `now_told`, whatever its state. One that turns out to have been finished within the time is counted there, as `finishedMeanwhile`, and not among the finished. The first week after somebody links a roadmap would otherwise look like the best one ever.
+- **A repository that has just begun** its roadmap had none then, or none of whose milestones could be computed. It says `began`, when, and how many of its milestones were done already. It adds nothing to the sums of the week.
+- More or fewer shares of a milestone are a change of scope: `scopeAdded` and `scopeDropped`, with the entries. So the reader sees whether 3 of 5 became 4 of 5 or 3 of 4.
+
+**Several repositories in one answer.** `canon board --portfolio` is about all repositories the caller may read, and with `--repository <owner/name>`, once for each, about those. The answer has one moment for all, and one row for each repository, with what it answered in [What a repository answers](plan-graph.gen.md#repository-answer-answered) (`plan-graph.json`).
+
+- One that does not answer within the bounded time an opening waits leaves the others as they are. Its row says why, and when it was last read. Its last numbers are not put in the place of today's.
+- Every sum says over how many repositories it goes: "over 4 of 5". `complete` is true only when all of them answered. A comparison counts a repository only when it answered for both moments.
+- A work counts once, however many repositories it is for.
+- **The works of a repository** are those recorded in it, those that say they are for it, those about its items and those that serve its milestones. Until 0.75 the board takes the first alone, so a repository whose works are recorded in another one shows none.
+
+Example. Five repositories, for the week. `shop`: finished 2, moved 1 day (three days, `because` an open work), scope of `checkout` plus one. `docs`: `began` on Tuesday with 6 milestones, 4 of them done before. `id` did not answer: "not ready in time, last read at 07:10". The two others: nothing changed. The sum says: finished 2, over 3 of 5 repositories; 1 began, 1 did not answer; `complete: false`.
+
+### From what was asked to what went out {#chain}
+
+The whole chain is: a directive, the items it became, the functions built for them, the milestone they serve, the workflow the change goes through, the work, its code, and the release it went out in. Each link, who writes it or how it is derived, and what the audit says when it is not there are in [The links of the chain](plan-graph.gen.md#link-directive-item) (`plan-graph.json`).
+
+Only three links are written by people, since each is a judgement no text decides: which items a directive asks for, which items a milestone is made of, and which milestone a work serves when no item says so. canon links nothing because two texts are alike.
+
+Two links are new, and nobody types them:
+
+- **From a step to the work.** When a session that holds one work records a step of a workflow as done, skipped or verified, canon writes the work into the event (`work`). With none or several held it writes nothing.
+- **From the code to the release.** A commit that a work delivered went out with the first tag that contains it. For a squash, canon looks for the merge as a closing does. This needs the tags on the server, as [the basis `release`](#milestone-calculator) does.
+
+So each milestone can say how far what it is made of has come, beside its state: `built`, `released` when every commit it is built by is in a tag, and `seen` when somebody recorded evidence of validation for it after that release. "Done" means built. What a person can use is what was released, and what was looked at in use is what was seen. The three are never one word.
+
+**The audit.** `canon graph audit` walks the chain in both directions and lists each break: what is missing, where, and the call that mends it. `roadmap check` says whether the file is well-formed and fails; the audit says what is not linked and fails nothing, unless `--fail-on <code>` names what a team has decided to hold to. All codes are in [What the audit lists](plan-graph.gen.md#break-milestone-counts-nothing) (`plan-graph.json`). The four flags the board has for works are rows of the same list. The audit answers first with a count for each code, since on a plan that is not linked yet the list is long.
+
+- What was not read is no break. It is counted apart, as `not_read`.
+- A directive is audited when its number is given, as everywhere: canon keeps no list of them.
+- A result that says `evidence:<id>` has to name evidence that is there, or the closing is refused (`WORK_RESULT_INVALID`). Today any text after `evidence:` passes.
+
+Example. The directive 41 is settled into `design#payment`. Two scenarios stand below that section, by the brief of the change `pay-by-card`. `checkout` counts the section. The change follows `delivery@1.0.0`, whose step `build` was recorded by the session that held w7. w7 closed with a commit, and `v1.4.0` is the first tag that has it. Nobody recorded validation. `checkout` is done and `released`, not `seen`, and the audit has one row for it: `RELEASE_NOT_SEEN`.
+
+### Who decided {#authority}
+
+A decision has an **authority**, one of three:
+
+- `decided`: the person whose decision it is has decided;
+- `provisional`: somebody else has allowed it to go on until that person does;
+- `assumed`: nobody was asked, and whoever works on it says what he took for granted.
+
+It is said once, at the decision, and looked up from everywhere else. The decision is a number of some ledger, and its line is the one that ends the stops on it: `canon directives mark tickets:41 answered --decision <ref> --authority provisional --by <who>`. A line about an item, a target, an off-roadmap reason or a closing that rests on a decision names it as it does today, and shows its authority by looking it up. A decision nobody said the authority of is `unstated`, and is never shown as decided. Records from before 0.76 are.
+
+- **Who may say `decided`.** The person himself, signed in; or an agent that relays him, with `--by` and `--said-at`, the place where he said it. Without that place it is refused (`AUTHORITY_UNPROVEN`). canon keeps the place, not his words. `--by` has to be somebody the policy lets approve.
+- **A provisional answer ends the stops** on that decision, since allowing work to go on is what it is for. Everything that rests on it says `provisional`, and a milestone says how many of its shares do.
+- **It never becomes the person's.** Where canon asks for a person's approval, of a policy or of a brief, an approval that refers to a decision which is known to be provisional, assumed or taken back is refused (`APPROVAL_NOT_THE_PERSONS`). One that refers to a decision canon knows nothing of is recorded as today, with the person's words, and shows `unstated`. An approval that a policy delegates says that it is delegated, and is not touched by this.
+- **It changes in one place.** When the person decides, one line `answered --authority decided` changes what every use shows. When he decides otherwise, the new line names another decision, or `open` takes the old one back. What was written before then and rests on it is in the audit as `DECISION_OVERTURNED` until somebody has looked at it. "Overturned" is no fourth authority: it is what happened to a decision, whoever took it.
+
+Example. Ticket 41 asks whether receipts are sent by mail. The deputy says yes for now: `answered`, `provisional`, `--by` the deputy. w9, which waited for `tickets:41`, goes on. `design#receipt` was `changed` with the decision `tickets:41` and shows `provisional`. An agent then tries to record a policy approval with that ticket as its ground, and is refused. In the evening the owner says no. One line, `decided`, with another decision. `design#receipt` and w9 are in the audit as `DECISION_OVERTURNED`.
 
 ## Where it is stored {#works-storage}
 
@@ -367,7 +505,7 @@ One pair was missed by all of them: the finished table was there, and the search
 
 ## Taken from other fields
 
-Each structure, its field and what was left out are in [Structures from other fields](plan-graph.gen.md#field-new-fact) (`plan-graph.json`).
+Each structure, its field and what was left out are in [Structures from other fields](plan-graph.gen.md#field-new-fact) (`plan-graph.json`). What the chapter Tracking took from standards, tools and methods, and what it did not, is in [What tracking took](plan-graph.gen.md#prior-one-side) there.
 
 ## Rejected
 
@@ -376,6 +514,16 @@ Each structure, its field and what was left out are in [Structures from other fi
 - **A hash of the text as the link.** Every correction would ask for approval again.
 - **An id of the work in each commit.** Public repositories would show the ids of private works. A work knows its branches.
 - **Writing in two places while moving.** One place decides.
+- **A record written into each work that is freed.** Works lie in several repositories, and a kill in between would leave some freed and some not. The closing holds the list once.
+- **Declared health as the state.** What somebody thinks of a milestone is worth having, beside what is computed and never in its place.
+- **Zero for a missing estimate.** The plan would look on time because nobody had guessed.
+- **A forecast from the speed of the last weeks.** Works are of any size and can be split, so their number a week says little of a day. The ends are computed from ranges that are held against what was measured. The speed is shown and nothing rests on it.
+- **Story points, sprints of two weeks, months of people.** They rest on a team of a fixed size that works by day. Sessions are started and ended as needed, and most of the time a work lasts is waiting.
+- **Three guesses for each task.** Nobody fills them in, and the third is made up. The range comes from what was measured.
+- **A list of who guesses best.** Whoever is ranked by it guesses longer.
+- **An average of percentages.** Ten milestones at ninety percent are no milestone.
+- **A saved picture of each week.** It would be right only for whoever trusts that it was taken, and gone with the database.
+- **Refusing what lacks a link.** What is not linked yet is most of an old plan. The audit counts it, and a team chooses which codes hold.
 
 ## Stages
 
@@ -384,4 +532,12 @@ Each structure, its field and what was left out are in [Structures from other fi
 3. **Replacement and open items:** the line for each old item, and the closing condition of a milestone.
 4. **Directives:** their states, and the daily list of those that are open.
 5. **Reading:** what a product board needs, in one answer. Ahead of it, each row of `works list` says when the work moved and which questions, waits and blocks stand.
-6. **Tracking:** [the milestone of a work](#work-milestone), [one calculator](#milestone-calculator), and the chapter [Tracking](#tracking). It is built in the order the chapter has it.
+6. **Tracking** is 0.76: [the milestone of a work](#work-milestone), [one calculator](#milestone-calculator), and the chapter [Tracking](#tracking). It is built in this order, and each part can be used alone:
+   1. a work names its milestone; the one calculator, with the tags of the code; what a closing moves, what is ready, and progress; stops that end by an event from outside;
+   2. edges, circles and references;
+   3. `milestone_event`, and what became of a promise;
+   4. estimates and what was measured, the forecast and the risk;
+   5. since when, and several repositories;
+   6. the links of the chain, who decided, and the audit.
+
+   A canon older than 0.76 does not read the new events and says `unknown` where they matter, so every checkout, CI and server is upgraded before the first one is written.

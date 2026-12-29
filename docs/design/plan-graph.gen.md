@@ -31,15 +31,17 @@
 | <a id="item-event-note"></a>`note` | a reason | there is nothing to build |
 | <a id="item-event-changed"></a>`changed` | a decision | it kept its id and means something else |
 | <a id="item-event-looked"></a>`looked` | a work | whoever works on it looked at the changed item |
+| <a id="item-event-target"></a>`target` | a milestone, the day before and the new one | it is promised for that day, or no more, and why; for a later day what has to end first |
+| <a id="item-event-estimate"></a>`estimate` | a milestone, and how long the rest will take | what the performer gave, what it was reduced to, and who accepted it |
 
 ## Lines about directives
 
 | `event` | names | says |
 | --- | --- | --- |
 | <a id="directive-event-settled"></a>`settled` | one or more items of the repository it is written in | these items are what it asks for |
-| <a id="directive-event-answered"></a>`answered` | a decision | an answer ended it, or what there is will do |
+| <a id="directive-event-answered"></a>`answered` | a decision, its authority and who took it | an answer ended it, or what there is will do; every stop on that number ends |
 | <a id="directive-event-nothing"></a>`nothing` | a reason | there is nothing to do |
-| <a id="directive-event-open"></a>`open` | a reason | it is open again: no earlier line and no work that finished earlier counts |
+| <a id="directive-event-open"></a>`open` | a reason | it is open again: no earlier line and no work that finished earlier counts, and the stops on it stand again |
 
 ## A directive settled into items
 
@@ -108,6 +110,98 @@
 | <a id="move-dependents"></a>a milestone that depends on that milestone | that one is done | its works can be next, and its forecast is computed anew |
 | <a id="move-directives"></a>a directive settled into the items | each item was built since | `done` |
 
+## What became of a promised day
+
+| it reads | when | counted among the kept |
+| --- | --- | --- |
+| <a id="promise-never-set"></a>`never_set` | no target was ever set, whether it is done or not | no; counted by itself |
+| <a id="promise-set-after-done"></a>`set_after_done` | it is done, and every target line is younger than its end | no |
+| <a id="promise-undated"></a>`unknown` | it is done and its target stands in the file alone, or its state is `unknown` | no |
+| <a id="promise-kept"></a>`kept` | done by the first target | yes |
+| <a id="promise-kept-after-moving"></a>`kept_after_moving` | done by the last target and after the first | no; with how far and how often it moved |
+| <a id="promise-missed"></a>`missed` | done after the last target | no; with how late |
+| <a id="promise-taken-back"></a>`taken_back` | not done, and the last line takes the promise back | no |
+| <a id="promise-late"></a>`late` | not done, and the last target has passed | no |
+| <a id="promise-at-risk"></a>`at_risk` | not done, not late, and there is a cause | not yet |
+| <a id="promise-on-course"></a>`on_course` | not done, and none of these | not yet |
+
+## What puts a day at risk
+
+| cause | when | needs an estimate |
+| --- | --- | --- |
+| <a id="risk-late-dependency"></a>`late_dependency` | something it depends on, near or far, is late | no |
+| <a id="risk-dependency-due-later"></a>`dependency_due_later` | something it depends on is promised for a later day than it is itself | no |
+| <a id="risk-held-up"></a>`held_up` | one of the works it is counted by, or that are about its items, is held up | no |
+| <a id="risk-forecast-after-target"></a>`forecast_after_target` | its finish is after its target | yes |
+| <a id="risk-estimate-spent"></a>`estimate_spent` | it is begun, and more time has passed since the estimate than was left | yes |
+| <a id="risk-circle"></a>`circle` | it is in a circle | no |
+
+## What changed
+
+| row | then | now |
+| --- | --- | --- |
+| <a id="change-finished"></a>`finished` | counted, and not done | done |
+| <a id="change-reopened"></a>`reopened` | done | counted, and not done |
+| <a id="change-now-told"></a>`now_told` | there, and `unknown` | counted; those done since are `finishedMeanwhile` |
+| <a id="change-no-longer-told"></a>`no_longer_told` | counted | `unknown` |
+| <a id="change-added"></a>`added` | not there | there; those done already are told apart |
+| <a id="change-dropped"></a>`dropped` | there | dropped, with the decision |
+| <a id="change-gone"></a>`gone` | there | not there, and no line says where it went |
+| <a id="change-begun"></a>`begun` | planned | in progress |
+| <a id="change-further"></a>`further` | in progress, or planned | the same state, and other shares are earned |
+| <a id="change-same"></a>`same` | anything | the same |
+
+## What a repository answers
+
+| it says | when | in the sums |
+| --- | --- | --- |
+| <a id="repository-answer-answered"></a>`answered` | it was read, for every moment that was asked | yes |
+| <a id="repository-answer-began"></a>`began` | it was read; then it had no roadmap or none that could be computed | in the sums of now, not in those of the change |
+| <a id="repository-answer-no-roadmap"></a>`no_roadmap` | it was read and has none | its works alone |
+| <a id="repository-answer-not-answered"></a>`not_answered` | it was not ready in time, or does not read; with the reason and when it was last read | no |
+| <a id="repository-answer-closed"></a>a count alone | the caller may not read it | no |
+
+## The links of the chain
+
+| from | to | how canon knows | typed, and why | when it is not there |
+| --- | --- | --- | --- | --- |
+| <a id="link-directive-item"></a>a directive | the items it became, or the works on it | a line `settled`, or `--directive` of a work | by whoever reads it: what words ask for is a judgement | `DIRECTIVE_NOT_TAKEN_UP` |
+| <a id="link-item-function"></a>an item | the scenarios of a function | the brief of the change links the item, and its scenarios carry a step of its flow | no: the brief needs the link anyway | `ITEM_WITHOUT_SCENARIO` |
+| <a id="link-item-milestone"></a>an item | the milestone it serves | `links.items` | by the owner of the roadmap: what a milestone is made of is the plan itself | `ITEM_WITHOUT_MILESTONE`, `MILESTONE_COUNTS_NOTHING` |
+| <a id="link-function-milestone"></a>a function | its milestone | through the item its scenarios are below | no | that of the item |
+| <a id="link-milestone-workflow"></a>a milestone | the workflows its changes go through, and the steps left | through the changes of its scenarios | no | `CHANGE_WITHOUT_WORKFLOW` |
+| <a id="link-work-milestone"></a>a work | its milestone | through its items, else `--milestone` | only where no item says it | `WORK_UNPLACED` |
+| <a id="link-workflow-work"></a>a step of a workflow | the work it was done in | canon writes `work` into the event when the session holds one | no | `STEP_WITHOUT_WORK` |
+| <a id="link-work-code"></a>a work | its commits | the results of its closing; for a merged branch canon offers the commit | confirmed by whoever closes it | `WORK_CLOSED_UNPROVEN` |
+| <a id="link-code-release"></a>a commit | the release it went out in | the first tag that contains it | no | `CODE_NOT_RELEASED` |
+| <a id="link-release-seen"></a>a release | that somebody saw it in use | evidence of validation, younger than the tag | by whoever looked: canon has no eyes | `RELEASE_NOT_SEEN` |
+
+## What the audit lists
+
+| code | it says | who mends it |
+| --- | --- | --- |
+| <a id="break-milestone-counts-nothing"></a>`MILESTONE_COUNTS_NOTHING` | it names nothing a state can be counted from; with the items its `design` names | the owner of the milestone |
+| <a id="break-milestone-by-works"></a>`MILESTONE_BY_WORKS_ALONE` | it is counted by works, so its total grows with each | the owner of the milestone |
+| <a id="break-milestone-by-release"></a>`MILESTONE_BY_RELEASE_ALONE` | only a tag says that it is done | the owner of the milestone |
+| <a id="break-promise-never-set"></a>`TARGET_NEVER_SET` | it is not done and nobody promised a day | the owner of the milestone |
+| <a id="break-work-unplaced"></a>`WORK_UNPLACED` | an open work serves no milestone and says no reason | whoever holds it |
+| <a id="break-item-without-milestone"></a>`ITEM_WITHOUT_MILESTONE` | an item is in work, or a directive was settled into it, and no milestone counts it | the owner of the roadmap |
+| <a id="break-item-without-scenario"></a>`ITEM_WITHOUT_SCENARIO` | an item is built by a work alone, and nothing tests it | the owner of the item |
+| <a id="break-directive-not-taken-up"></a>`DIRECTIVE_NOT_TAKEN_UP` | a number that was given is `open` | whoever keeps the directives |
+| <a id="break-directive-one-sided"></a>`DIRECTIVE_ONE_SIDED` | a work names a directive that is settled into other items, or the other way round | whoever holds the work |
+| <a id="break-change-without-workflow"></a>`CHANGE_WITHOUT_WORKFLOW` | a change of the milestone follows no workflow, in a repository that has some | the owner of the change |
+| <a id="break-step-without-work"></a>`STEP_WITHOUT_WORK` | a step was recorded by a session that held no work, or several | nobody; it is counted |
+| <a id="break-stop-stale"></a>`STOP_STALE` | a stop is `closed_before` or `silent` | whoever holds the work |
+| <a id="break-waits-for-withdrawn"></a>`WAITS_FOR_WITHDRAWN` | a work waits for one that was withdrawn | whoever holds the waiting work |
+| <a id="break-plan-cycle"></a>`PLAN_CYCLE` | a circle that no check could refuse | the owners of the things in it |
+| <a id="break-reference-missing"></a>`REFERENCE_MISSING` | a reference to something a repository does not have | whoever wrote it |
+| <a id="break-work-closed-unproven"></a>`WORK_CLOSED_UNPROVEN` | a closed work names no result | whoever closed it |
+| <a id="break-code-not-released"></a>`CODE_NOT_RELEASED` | a commit of a done milestone is in no tag, in a repository that has tags | whoever releases |
+| <a id="break-release-not-seen"></a>`RELEASE_NOT_SEEN` | a released milestone has no evidence of validation since | the owner of the milestone |
+| <a id="break-decision-unstated"></a>`DECISION_UNSTATED` | something rests on a decision nobody said the authority of | whoever recorded it |
+| <a id="break-decision-provisional"></a>`DECISION_PROVISIONAL` | something rests on a provisional decision or an assumption | the person whose decision it is |
+| <a id="break-decision-overturned"></a>`DECISION_OVERTURNED` | something rests on a decision that was taken otherwise since | the owner of what rests on it |
+
 ## Where each thing is stored
 
 | what | where | why |
@@ -169,6 +263,27 @@
 | <a id="tried-lists-as-sets"></a>of the 3 left: lists compared as sets | 1 of 3 | not measured |
 | <a id="tried-repository-line"></a>of the 2 left: one line for each repository | 1 of 2 | not measured |
 | <a id="tried-new-names"></a>new names in the code compared with other repositories | 0 of 7 | 1.7% of commits |
+
+## What tracking took
+
+| from | taken | not taken, and why |
+| --- | --- | --- |
+| <a id="prior-one-side"></a>[OSLC link guidance](https://docs.oasis-open-projects.org/oslc-op/link-guidance/v1.0/pn01/link-guidance.pdf) | a link is stored on one side, by what comes later, and the other side is a query | RDF and its protocols: there is one server and one format here |
+| <a id="prior-cpm"></a>[Critical path method](https://en.wikipedia.org/wiki/Critical_path_method) | earliest and latest finish, the room between them, the longest path | sharing out of people and machines; a duration of zero where none is known |
+| <a id="prior-pert"></a>PERT | nothing | three guesses for each task; nobody has them |
+| <a id="prior-earned-value"></a>[Earned value](https://en.wikipedia.org/wiki/Earned_value_management), the 0/100 rule | no credit for a share until it is finished; all shares add up to the total | budgets and money; the 50/50 rule, which pays for beginning |
+| <a id="prior-linear"></a>[Linear, milestones](https://linear.app/docs/project-milestones) and its project graph | a task is put on a milestone when it is made; not begun, begun and done told apart; growth of scope shown by itself | credit for what was only begun; health declared in updates; a forecast from speed |
+| <a id="prior-jira"></a>Jira plans | how many things have no estimate is said beside the number | levels each team renames; two formulas for one progress |
+| <a id="prior-beads"></a>[Beads](https://github.com/steveyegge/beads) | a list of what can begin now, computed from what blocks | a database of its own |
+| <a id="prior-paperclip"></a>Paperclip | one holder, no circles, silence is noticed | a default goal where none was given: it hides the gap |
+| <a id="prior-factory"></a>Factory Workstreams | what waits for a person is computed and shown first | states that only a prompt asks an agent to keep |
+| <a id="prior-hermes"></a>Hermes Agent | a change of the plan is a record and nothing is deleted | an agent that rewrites its own baseline |
+| <a id="prior-grilling"></a>pstack and grill-me | a decision is written with its ground and what rests on it, before the work | decisions that live in a conversation alone |
+| <a id="prior-requirements"></a>ISO/IEC/IEEE 29148, by its [public summary](https://sebokwiki.org/wiki/System_Requirements) | each requirement has an id, a source, a rationale and a way to verify it | its documents and their form |
+| <a id="prior-life-cycle"></a>ISO/IEC/IEEE 15288, by public summaries | verified and validated are two things (`built`, `seen`); a baseline is kept when it changes | its processes |
+| <a id="prior-reqif"></a>[ReqIF 1.2](https://www.omg.org/spec/ReqIF/About-ReqIF/) | nothing; an export can be added at the edge when somebody has to hand requirements over | as the form of the records: it carries snapshots between firms and knows no work, code or release |
+| <a id="prior-formal"></a>TLA+ | the rules above are written so that they can be checked: a circle, a sum that adds up, one state for one snapshot; each is a property test | a model checker that every build needs |
+| <a id="prior-postponement"></a>Last Planner | a day that moves is recorded with from, to and the reason, and the reasons are counted | meetings and weekly promises by crews |
 
 ## Structures from other fields
 

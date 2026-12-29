@@ -16,12 +16,21 @@
     "references",
     "stopEnds",
     "moves",
+    "promises",
+    "riskCauses",
+    "changes",
+    "repositoryAnswers",
+    "links",
+    "breaks",
+    "milestoneEvents",
+    "measures",
     "storage",
     "offline",
     "databaseAlternatives",
     "databaseLosses",
     "workEvents",
     "trials",
+    "priorArt",
     "fields"
   ],
   "additionalProperties": false,
@@ -352,6 +361,272 @@
         }
       }
     },
+    "promises": {
+      "title": "What became of a promised day",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "itReads",
+          "when",
+          "countedAmongTheKept"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "itReads": {
+            "title": "it reads",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          },
+          "countedAmongTheKept": {
+            "title": "counted among the kept",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "riskCauses": {
+      "title": "What puts a day at risk",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "cause",
+          "when",
+          "needsAnEstimate"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "cause": {
+            "title": "cause",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          },
+          "needsAnEstimate": {
+            "title": "needs an estimate",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "changes": {
+      "title": "What changed",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "row",
+          "then",
+          "now"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "row": {
+            "title": "row",
+            "type": "string"
+          },
+          "then": {
+            "title": "then",
+            "type": "string"
+          },
+          "now": {
+            "title": "now",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "repositoryAnswers": {
+      "title": "What a repository answers",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "itSays",
+          "when",
+          "inTheSums"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "itSays": {
+            "title": "it says",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          },
+          "inTheSums": {
+            "title": "in the sums",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "links": {
+      "title": "The links of the chain",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "to",
+          "howCanonKnows",
+          "typedAndWhy",
+          "whenItIsNotThere"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "from": {
+            "title": "from",
+            "type": "string"
+          },
+          "to": {
+            "title": "to",
+            "type": "string"
+          },
+          "howCanonKnows": {
+            "title": "how canon knows",
+            "type": "string"
+          },
+          "typedAndWhy": {
+            "title": "typed, and why",
+            "type": "string"
+          },
+          "whenItIsNotThere": {
+            "title": "when it is not there",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "breaks": {
+      "title": "What the audit lists",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "itSays",
+          "whoMendsIt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "code": {
+            "title": "code",
+            "type": "string"
+          },
+          "itSays": {
+            "title": "it says",
+            "type": "string"
+          },
+          "whoMendsIt": {
+            "title": "who mends it",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "milestoneEvents": {
+      "title": "Milestone events",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "event",
+          "holds",
+          "says"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "event": {
+            "title": "event",
+            "type": "string"
+          },
+          "holds": {
+            "title": "holds",
+            "type": "string"
+          },
+          "says": {
+            "title": "says",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "measures": {
+      "title": "Planned and actual",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "field",
+          "whereItIs",
+          "whoWritesIt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "field": {
+            "title": "field",
+            "type": "string"
+          },
+          "whereItIs": {
+            "title": "where it is",
+            "type": "string"
+          },
+          "whoWritesIt": {
+            "title": "who writes it",
+            "type": "string"
+          }
+        }
+      }
+    },
     "storage": {
       "title": "Where each thing is stored",
       "type": "array",
@@ -519,6 +794,38 @@
           },
           "unrelatedPairsHit": {
             "title": "unrelated pairs hit",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "priorArt": {
+      "title": "What tracking took",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "taken",
+          "notTakenAndWhy"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "from": {
+            "title": "from",
+            "type": "string"
+          },
+          "taken": {
+            "title": "taken",
+            "type": "string"
+          },
+          "notTakenAndWhy": {
+            "title": "not taken, and why",
             "type": "string"
           }
         }
