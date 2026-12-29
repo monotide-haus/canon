@@ -192,28 +192,43 @@ pub struct GateWaivedRequirement {
     pub rationale: String,
 }
 
-/// Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out (0.73).
+/// Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out, or where a change's
+/// `touches` did not count for its answer (0.73).
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GateTriggerClaim {
     /// The trigger id.
     pub trigger: String,
-    /// The changes it was asked of: each lists one of the files that raised it, or has a brief that does not read.
+    /// The changes it was asked of.
     pub asked: Vec<String>,
-    /// The changes it was not asked of: their `touches` names none of those files, and other changes name every one.
+    /// The changes it was not asked of: their `touches` names none of the files that raised it, and other changes name
+    /// every one.
     pub not_asked: Vec<String>,
+    /// The changes whose `touches` leaves no other change out, their answer not being newer than the files it names;
+    /// absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub answered_before: Vec<String>,
 }
 
 impl GateTriggerClaim {
     /// What `canon gate check --diff` says of it.
     pub(crate) fn line(&self) -> String {
         let named = |changes: &[String]| format!("`{}`", changes.join("`, `"));
-        format!(
-            "  {}: asked of {}; not of {}, whose `touches` names none of the files that raised it\n",
-            self.trigger,
-            named(&self.asked),
-            named(&self.not_asked)
-        )
+        let mut line = format!("  {}: asked of {}", self.trigger, named(&self.asked));
+        if !self.not_asked.is_empty() {
+            line.push_str(&format!(
+                "; not of {}, whose `touches` names none of the files that raised it",
+                named(&self.not_asked)
+            ));
+        }
+        if !self.answered_before.is_empty() {
+            line.push_str(&format!(
+                "; answer older than the files, so `touches` not counted: {}",
+                named(&self.answered_before)
+            ));
+        }
+        line.push('\n');
+        line
     }
 }
 

@@ -1347,4 +1347,28 @@ fn gate_claims_09_the_check_names_who_was_asked_and_fails_until_they_did_the_ste
     let done = json!({"change": "api", "workflow": "delivery@1.0.0", "step": "build", "workflowRole": "implementer"});
     server.act(REPOSITORY, "workflows.done", "implementer", "impl", done);
     server.wait_for(&head, "success", "Pass: 2 changes");
+
+    // The pull request gets code written after that answer: it cannot have seen it, so `api` leaves nobody out.
+    let work = server.fixture.work();
+    git(&work, &["switch", "-q", "--detach", "main"]);
+    fs::write(work.join("src/lib.rs"), "pub fn sign_out() {}\n").unwrap();
+    let written = ["--date", "2099-01-01T00:00:00Z"];
+    let code = ["commit", "-q", "-a", "-m", "code the answer never saw"];
+    git(&work, &[&code[..], &written].concat());
+    let later = git(&work, &["rev-parse", "HEAD"]);
+    git(&work, &["switch", "-q", "main"]);
+    let host = server.fixture.host().display().to_string();
+    let pull = format!("{later}:refs/pull/1/head");
+    git(&work, &["push", "-q", "-f", &host, &pull]);
+    let base = git(&work, &["rev-parse", "main"]);
+    let mut held = server.github.held();
+    held.pulls = vec![(1, later.clone())];
+    held.bases.insert(1, base);
+    drop(held);
+    let delivered = server.deliver("later", "pull_request", &pull_request(1));
+    assert_eq!(delivered, 202);
+    server.wait_for(&later, "failure", "Fail: 1 problem in 2 changes");
+    let said = server.github.held().runs.last().unwrap()["output"]["summary"].to_string();
+    let claim = "asked of `api`, `sign-in-page`; answer older than the files, so `touches` not counted: `api`";
+    assert!(said.contains(claim), "{said}");
 }

@@ -65,6 +65,7 @@ Feature: gate claims
     When the range changes a file another change lists
     Then the change that started the workflow is still asked for its open steps
     And the change whose own touches lists a file of the trigger is still asked for them, and is not named as left out
+    And a change whose waiver for one pull request releases it from what its brief lists is named as left out
 
   # canon: {"schema":1,"at":"2026-12-28T23:16:11Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
   @subject:gate-trust-spine
@@ -78,6 +79,7 @@ Feature: gate claims
     Then every open change is asked, and nothing of the dropped one
     When a change that did the workflow before the range, and records nothing in it, lists the file instead
     Then every change that lists no file of the range is asked all the same
+    And so it is in a check of the pull request the two are linked to, which names whose answer is older than the files
 
   # canon: {"schema":1,"at":"2026-12-28T23:16:12Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
   @subject:gate-trust-spine
@@ -115,3 +117,50 @@ Feature: gate claims
     Then it fails for the steps of the listing change alone, and its summary names the asked and the left out change
     And it names no file and no text of a record
     And once the asked change did the steps the check passes
+    And once code written after that answer is added, both changes are asked again, and the summary says whose answer is older
+
+  # canon: {"schema":1,"at":"2026-12-29T02:22:24Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-73-trigger-paths.F1
+  @gate.claims.10
+  Scenario: An answer older than the files leaves nobody out
+    Given a change that waived the trigger before the range and lists every text file, and a new change that lists no path
+    When the range changes a text file of the trigger
+    Then both changes are asked, and the new one owes the steps of the workflow
+    And the answer and the message say that the waiver is older than the file
+    And so it is in a check of the pull request the two are linked to
+
+  # canon: {"schema":1,"at":"2026-12-29T02:22:24Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-73-trigger-paths.F1
+  @gate.claims.11
+  Scenario: An answer after the first change still releases after a merge of the base
+    Given a change that lists the changed file, and a change that lists no path
+    When the first change answers after the commit that changed the file, and the base branch, which changed it afterwards, is merged in
+    Then the change that lists no path is still left out, and the check passes
+
+  # canon: {"schema":1,"at":"2026-12-29T02:22:24Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-73-trigger-paths.F1
+  @gate.claims.12
+  Scenario: An answer that cannot be dated leaves nobody out
+    Given a change that lists the changed file and answered after it was changed, and a change that lists no path
+    When the same range is checked in a shallow clone
+    Then both changes are asked, and the answer says whose answer counts for nothing
+
+  # canon: {"schema":1,"at":"2026-12-29T02:22:24Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-73-trigger-paths.F1
+  @gate.claims.13
+  Scenario: A change of shipped subjects takes no file from the others
+    Given a change of a shipped subject that lists the changed file, and a change of another subject that lists only files elsewhere
+    When the pull request the two are linked to is checked
+    Then both changes are asked for the steps of the workflow

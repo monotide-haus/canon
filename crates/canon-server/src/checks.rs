@@ -819,21 +819,35 @@ fn is_trigger_id(id: &str) -> bool {
 fn claim_line(claim: &Value) -> Option<String> {
     let trigger = claim["trigger"].as_str().filter(|id| is_trigger_id(id))?;
     let named = |changes: &Value| {
-        let names: Vec<String> = changes
+        let mut names = changes
             .as_array()?
             .iter()
             .filter_map(Value::as_str)
-            .filter(|name| ChangeId::parse(*name).is_ok())
+            .filter(|name| ChangeId::parse(*name).is_ok());
+        let listed: Vec<String> = names
+            .by_ref()
             .take(NAMES)
             .map(|name| format!("`{name}`"))
             .collect();
-        (!names.is_empty()).then(|| names.join(", "))
+        let mut said = listed.join(", ");
+        let more = names.count();
+        if more > 0 {
+            said.push_str(&format!(", and {more} more"));
+        }
+        (!listed.is_empty()).then_some(said)
     };
-    Some(format!(
-        "`{trigger}`: asked of {}; not of {}, whose `touches` names none of the files that raised it",
-        named(&claim["asked"])?,
-        named(&claim["notAsked"])?
-    ))
+    let mut line = format!("`{trigger}`: asked of {}", named(&claim["asked"])?);
+    if let Some(not_asked) = named(&claim["notAsked"]) {
+        line.push_str(&format!(
+            "; not of {not_asked}, whose `touches` names none of the files that raised it"
+        ));
+    }
+    if let Some(before) = named(&claim["answeredBefore"]) {
+        line.push_str(&format!(
+            "; answer older than the files, so `touches` not counted: {before}"
+        ));
+    }
+    Some(line)
 }
 
 fn count(number: usize, one: &str) -> String {
@@ -1138,5 +1152,13 @@ mod tests {
             assert_eq!(pull_of(url), widget, "{url}");
         }
         assert_eq!(pull_of("https://github.com/acme/widget/issues/57"), None);
+    }
+
+    #[test]
+    fn gate_claims_09_a_long_list_of_names_says_how_many_it_leaves_out() {
+        let names: Vec<String> = (0..NAMES + 2).map(|n| format!("change-{n}")).collect();
+        let claim = json!({"trigger": "ui", "asked": ["a"], "notAsked": names});
+        let said = claim_line(&claim).unwrap();
+        assert!(said.contains("`change-49`, and 2 more, whose"), "{said}");
     }
 }

@@ -8,15 +8,15 @@ A workflow trigger asks the linked changes whose `touches` names the files that 
 
 ### Before you upgrade
 
-- **A check of a pull request with several changes can ask fewer of them.** Where every file that raised a trigger is in the `touches` of some open change, a change that names none of them is not asked, and its waivers and steps do not answer that trigger. Where no brief lists a path, the same changes are asked as before.
+- **A check of a pull request with several changes can ask fewer of them.** Where every file that raised a trigger is in the `touches` of a change that may leave others out, a change that names none of them is not asked, and its waivers and steps do not answer that trigger. Such a change still owes the trigger's workflow, or answered after its files were first changed in the range; an older waiver or finished step leaves nobody out, and neither does a change whose subjects are all shipped or a shallow clone that cannot date the files. Where no brief lists a path, the same changes are asked as before.
 
 ### Added
 
-- `canon gate check --diff` says who a trigger was asked of where it left a change out, in text and as `data.triggerClaims` (`trigger`, `asked`, `notAsked`); the summary of the check on GitHub names them too.
+- `canon gate check --diff` says who a trigger was asked of where it left a change out or a change's answer was older than its files, in text and as `data.triggerClaims` (`trigger`, `asked`, `notAsked`, `answeredBefore`); the summary of the check on GitHub names them too.
 
 ### Changed
 
-- A trigger raised by a range is asked of the changes whose brief's `touches` names one of its files. A file that no open change names is asked of every change, as before. A change whose brief does not read, one that started the workflow and one whose own `touches` holds it to the trigger are still asked. An unmet trigger names `touches:` as the way to say whose files they are (#484).
+- A trigger raised by a range is asked of the changes whose brief's `touches` names one of its files. A file that no change which may leave others out names is asked of every change, as before. A change whose brief does not read, one that started the workflow and one whose own `touches` holds it to the trigger are still asked. An unmet trigger names `touches:` as the way to say whose files they are (#484).
 
 ## 0.72.0 (2026-12-29)
 

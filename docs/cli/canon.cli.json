@@ -27783,17 +27783,24 @@
             "type": "object"
           },
           "GateTriggerClaim": {
-            "description": "Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out (0.73).",
+            "description": "Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out, or where a change's\n`touches` did not count for its answer (0.73).",
             "properties": {
+              "answeredBefore": {
+                "description": "The changes whose `touches` leaves no other change out, their answer not being newer than the files it names;\nabsent when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "asked": {
-                "description": "The changes it was asked of: each lists one of the files that raised it, or has a brief that does not read.",
+                "description": "The changes it was asked of.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "notAsked": {
-                "description": "The changes it was not asked of: their `touches` names none of those files, and other changes name every one.",
+                "description": "The changes it was not asked of: their `touches` names none of the files that raised it, and other changes name\nevery one.",
                 "items": {
                   "type": "string"
                 },

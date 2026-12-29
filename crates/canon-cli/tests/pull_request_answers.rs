@@ -1160,7 +1160,11 @@ fn gate_claims_01_a_trigger_asks_only_the_change_whose_touches_lists_the_files()
         canon(r, &["changes", "link", change, "--url", url]);
     }
     let start = commit(r);
-    let range = change_file(r, &start, "apps/cart.ts");
+    change_file(r, &start, "apps/cart.ts");
+    // dated back, so that what is recorded from here on is newer than the file
+    let dated = ["commit", "-q", "--amend", "--no-edit", "--date"];
+    two_sides::git(r, &[&dated[..], &["2020-01-01T00:00:00Z"]].concat());
+    let range = format!("{start}..{}", two_sides::git(r, &["rev-parse", "HEAD"]));
     let held = |answer: &Value| -> Vec<String> {
         answer["report"]["violations"]
             .as_array()
@@ -1199,4 +1203,58 @@ fn gate_claims_01_a_trigger_asks_only_the_change_whose_touches_lists_the_files()
     let answer = asked(r, Some(&range));
     assert_eq!(answer["report"]["verdict"], "pass", "{answer:#}");
     assert_eq!(answer["report"]["triggerClaims"], claims, "{answer:#}");
+}
+
+#[test]
+fn gate_claims_13_a_change_of_shipped_subjects_takes_no_file_from_the_others() {
+    let screens = "  triggers:
+    - {id: screens, paths: [\"apps/**\"], require_workflows: [\"delivery@1.0.0\"]}
+";
+    let (dir, _) = unlinked(screens);
+    let r = dir.path();
+    for subject in ["shop", "old"] {
+        let create = ["subjects", "create", "--id", subject, "--domain", "dev"];
+        canon(r, &[&create[..], &["--title", subject]].concat());
+    }
+    for (change, subject, touches) in [
+        ("screen", "old", "\"**/cart.ts\""),
+        ("server", "shop", "\"server/**\""),
+    ] {
+        let create = ["changes", "create", "--id", change, "--subject", subject];
+        canon(r, &[&create[..], &["--title", change]].concat());
+        let brief = two_sides::BRIEF.replacen("touches: []", &format!("touches: [{touches}]"), 1);
+        std::fs::write(r.join(format!(".canon/changes/{change}/brief.md")), brief).unwrap();
+        let url = "https://github.com/acme/shop/pull/5";
+        canon(r, &["changes", "link", change, "--url", url]);
+    }
+    let start = commit(r);
+    let range = change_file(r, &start, "apps/cart.ts");
+    let asked_of = |answer: &Value| -> Vec<String> {
+        answer["report"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|violation| violation["subject"].as_str())
+            .filter(|subject| subject.ends_with(":build"))
+            .map(str::to_string)
+            .collect()
+    };
+
+    let answer = asked(r, Some(&range));
+    assert_eq!(
+        asked_of(&answer),
+        ["workflow screen:delivery@1.0.0:build"],
+        "{answer:#}"
+    );
+
+    stand(r, "old", "shipped", false, Some(&["screen"]));
+    let answer = asked(r, Some(&range));
+    assert_eq!(
+        asked_of(&answer),
+        [
+            "workflow screen:delivery@1.0.0:build",
+            "workflow server:delivery@1.0.0:build"
+        ],
+        "{answer:#}"
+    );
 }

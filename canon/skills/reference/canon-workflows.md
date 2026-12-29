@@ -204,19 +204,26 @@ names up to five of them. The line changes neither the exit status nor the viola
 `canon gate check --diff <range>` asks each requirement a trigger raises once of the pull request, not once of each
 change. Whom it asks, the `touches` of the briefs says (0.73):
 
-- A change whose `touches` names one of the files that raised the trigger is asked. An entry names a file as it is
-  written from the repository root: a path, a directory (everything below it) or a glob.
-- Where every one of those files is named by some open change, a change that names none of them is not asked, whether its
-  `touches` lists paths elsewhere or none. Its waivers and steps do not answer the trigger either.
-- A file that no open change names is asked of every change, as before 0.73. A dropped or deferred change, and one
-  finished before the pull request, name no file.
+- A change whose `touches` names one of the files that raised the trigger is asked. An entry is matched from the root of
+  the repository: a path, a directory (everything below it) or a glob. A folder at the root is written `apps/`, with the
+  slash, and `*.ts` names only the `.ts` files at the root (`**/*.ts` names them at any depth).
+- Where every one of those files is named by a change that may leave others out, a change that names none of them is not
+  asked, whether its `touches` lists paths elsewhere or none. Its waivers and steps do not answer the trigger either.
+- A change may leave others out while it still owes the trigger's workflow, or when it answered after the files it names
+  were first changed in the range. The answer is the last record that completed the required steps, or the waiver; the
+  files were first changed at the earliest author date of the range's commits that changed one of them. An older answer
+  cannot have seen them.
+- It may not where git cannot tell that date (a shallow clone, a commit that is missing, a file no commit of the range
+  changed), where every subject of it is shipped, or when it is dropped or deferred.
+- A file that no such change names is asked of every change, as before 0.73.
 - A change whose brief's frontmatter or `touches` does not read is always asked.
 - A path taken out of `touches` after an approval or an approving plan review still counts, and so does one added.
-- A wide path such as `**` claims every file: that change is asked, a change that names one of the files too, and a change
-  that lists no path is left out. What the wide change answered earlier still answers, so read `triggerClaims`.
+- A wide path such as `**` names every file: that change is asked, a change that names one of the files too, and a change
+  that lists no path is left out.
 - A trigger whose `paths` match canon's own briefs or records asks every change while no `touches` names those files.
-- The answer lists each trigger that left a change out, with who was asked and who was not (`data.triggerClaims`), and
-  the text form says the same. It is no violation. An unmet trigger names `touches:` as the way to say whose files they are.
+- The answer lists, in `data.triggerClaims`, each trigger that left a change out, with who was asked and who was not, and
+  each change whose answer was older than its files (`answeredBefore`); the text form says the same. It is no violation.
+  An unmet trigger names `touches:` as the way to say whose files they are.
 
 Among the changes a trigger asks:
 
