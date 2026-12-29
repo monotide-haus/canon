@@ -79,6 +79,24 @@ pub fn brief_touched_paths(
     Ok((touched, released))
 }
 
+/// The paths that say which files are `change`'s own, for whom a trigger of a range asks ([`brief_touched_paths`]); `None`
+/// when its brief is there and what it lists cannot be read, so that the change is asked.
+pub(crate) fn claimed_paths(
+    repo: &Path,
+    ctx: &Context<'_>,
+    change: &ChangeId,
+) -> Option<Vec<String>> {
+    if let Some(path) = crate::brief::canon_brief(repo, change) {
+        let text = canon_store::eio::read_to_string(&path).ok()?;
+        if canon_ingest::brief::touches_unread(&canon_ingest::brief::parse(&text), &text) {
+            return None;
+        }
+    }
+    brief_touched_paths(repo, ctx, change)
+        .ok()
+        .map(|(touched, _)| touched)
+}
+
 /// The workflows `change` follows, in the order they are reported: the ones its scale level always runs, the `forced`
 /// ones, the ones its events, tags and retirements name (a retired version nothing asks for left out), and its brief's.
 pub(crate) fn followed_workflows(

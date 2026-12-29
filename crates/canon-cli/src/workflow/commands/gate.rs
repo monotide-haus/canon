@@ -13,6 +13,7 @@ use super::record::{Context, TAGGED_KINDS};
 use super::violations::{definition_and_lock_violations, event_violations};
 use super::waivers::counted;
 use crate::brief_check::FlowChangesIndex;
+use crate::gate::GateTriggerClaim;
 use crate::record_scope::Elsewhere;
 
 /// What `gate check` says without failing of the records of writers who did not see each other
@@ -58,8 +59,8 @@ pub fn gate_violations(
 
 /// [`gate_violations`] extended with PR-level `--diff` paths and/or the changes the caller names (0.59 F4: `--change
 /// <CHANGE_ID>`; 0.63: the open changes linked to a pull request, `of_pull_request`), with the waivers among the answers
-/// to the requirements the diff met. `gate_ctx` holds every record, or those some changes turn on with `elsewhere`, what
-/// the others name.
+/// to the requirements the diff met, and who the requirements the diff raised were asked of where not all were.
+/// `gate_ctx` holds every record, or those some changes turn on with `elsewhere`, what the others name.
 pub(crate) fn gate_violations_with_scope(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
@@ -67,7 +68,11 @@ pub(crate) fn gate_violations_with_scope(
     diff: Option<&crate::gate_diff::Diff>,
     explicit: &[ChangeId],
     of_pull_request: bool,
-) -> (Vec<canon_gate::Violation>, Vec<WaivedRequirement>) {
+) -> (
+    Vec<canon_gate::Violation>,
+    Vec<WaivedRequirement>,
+    Vec<GateTriggerClaim>,
+) {
     let class = canon_gate::FailureClass::MalformedEvidence;
     let records = gate_ctx.records();
     let events = match super::record::read_events(repo, records) {
@@ -79,6 +84,7 @@ pub(crate) fn gate_violations_with_scope(
                     "workflow_event",
                     format!("the workflow events cannot be read: {}", error.message()),
                 )],
+                Vec::new(),
                 Vec::new(),
             )
         }
@@ -107,6 +113,7 @@ pub(crate) fn gate_violations_with_scope(
                     ),
                 )],
                 Vec::new(),
+                Vec::new(),
             );
         }
     };
@@ -125,7 +132,7 @@ pub(crate) fn gate_violations_with_scope(
                 ));
             }
         }
-        return (out, Vec::new());
+        return (out, Vec::new(), Vec::new());
     }
     let defs = match Definitions::load(repo) {
         Ok(defs) => defs,
@@ -140,11 +147,13 @@ pub(crate) fn gate_violations_with_scope(
                     ),
                 )],
                 Vec::new(),
+                Vec::new(),
             );
         }
     };
     let mut out = definition_and_lock_violations(&defs, &named, &scales, "");
     let mut waived = Vec::new();
+    let mut claims = Vec::new();
     if defs.configured {
         let flows = FlowChangesIndex::lazy();
         let wf_ctx = Context::new(repo, defs, events, records, &flows);
@@ -185,6 +194,7 @@ pub(crate) fn gate_violations_with_scope(
             diff_demands(repo, gate_ctx, &wf_ctx, diff, named, of_pull_request)
         });
         waived = std::mem::take(&mut demands.waived);
+        claims = std::mem::take(&mut demands.claims);
         scope_violations.append(&mut demands.violations);
         for (change, forced_all) in demands.forced {
             let entry = scoped
@@ -239,7 +249,7 @@ pub(crate) fn gate_violations_with_scope(
     } else {
         out.extend(event_violations(repo, &defs, &events, "", &BTreeMap::new()));
     }
-    (out, waived)
+    (out, waived, claims)
 }
 
 /// Whether a workflow that one of `versions`, the versions the records name, the scale, a trigger or a brief asks for has no

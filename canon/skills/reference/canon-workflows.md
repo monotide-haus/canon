@@ -202,13 +202,30 @@ names up to five of them. The line changes neither the exit status nor the viola
 ## Triggers and pull requests
 
 `canon gate check --diff <range>` asks each requirement a trigger raises once of the pull request, not once of each
-change.
+change. Whom it asks, the `touches` of the briefs says (0.73):
+
+- A change whose `touches` names one of the files that raised the trigger is asked. An entry names a file as it is
+  written from the repository root: a path, a directory (everything below it) or a glob.
+- Where every one of those files is named by some open change, a change that names none of them is not asked, whether its
+  `touches` lists paths elsewhere or none. Its waivers and steps do not answer the trigger either.
+- A file that no open change names is asked of every change, as before 0.73. A dropped or deferred change, and one
+  finished before the pull request, name no file.
+- A change whose brief's frontmatter or `touches` does not read is always asked.
+- A path taken out of `touches` after an approval or an approving plan review still counts, and so does one added.
+- A wide path such as `**` claims every file: that change is asked, a change that names one of the files too, and a change
+  that lists no path is left out. What the wide change answered earlier still answers, so read `triggerClaims`.
+- A trigger whose `paths` match canon's own briefs or records asks every change while no `touches` names those files.
+- The answer lists each trigger that left a change out, with who was asked and who was not (`data.triggerClaims`), and
+  the text form says the same. It is no violation. An unmet trigger names `touches:` as the way to say whose files they are.
+
+Among the changes a trigger asks:
 
 - A change answers it with a permitted waiver, or with every step of the required workflows done, or skipped where the
   definition allows. Two changes cannot share one answer. One change's answer serves all when the pull request records
   the waiver or a step of it. An older answer serves only its own change, unless no change still owing lacks one.
-- After an answer, another change is still asked for what it started (a recorded step or scale judgement, a workflow its
-  brief or records name) and for the files its own brief's `touches` lists. A waiver is not a start.
+- After an answer, or where it is not asked, another change is still asked for what it started (a recorded step or scale
+  judgement, a workflow its brief or records name) and for the files its own brief's `touches` lists. A waiver is not a
+  start.
 - `--pull-request <n> --diff <range>` asks a pull request that has no open change linked too: each trigger the range raises
   is a violation that names the trigger, a few of the files and `canon changes link <change> --url <address>`. Leaving the
   link out, or linking a dropped or deferred change, goes around no workflow. Where the linked changes are all closed and

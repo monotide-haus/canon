@@ -1136,3 +1136,67 @@ fn gate_unlinked_05_advisory_mode_warns_of_the_raised_triggers() {
     );
     assert_eq!(answer["report"]["advisoryMode"]["warned"], 2);
 }
+
+// ------------------------------------------------------------------------------------------------ whose the files are
+
+#[test]
+fn gate_claims_01_a_trigger_asks_only_the_change_whose_touches_lists_the_files() {
+    let screens = "  triggers:
+    - {id: screens, paths: [\"apps/**\"], require_workflows: [\"delivery@1.0.0\"]}
+";
+    let (dir, _) = unlinked(screens);
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "dev", "--title", "shop",
+        ],
+    );
+    for (change, touches) in [("screen", "\"**/cart.ts\""), ("server", "\"server/**\"")] {
+        propose(r, change);
+        let brief = two_sides::BRIEF.replacen("touches: []", &format!("touches: [{touches}]"), 1);
+        std::fs::write(r.join(format!(".canon/changes/{change}/brief.md")), brief).unwrap();
+        let url = "https://github.com/acme/shop/pull/5";
+        canon(r, &["changes", "link", change, "--url", url]);
+    }
+    let start = commit(r);
+    let range = change_file(r, &start, "apps/cart.ts");
+    let held = |answer: &Value| -> Vec<String> {
+        answer["report"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|violation| violation["subject"].as_str())
+            .filter(|subject| subject.starts_with("workflow "))
+            .map(str::to_string)
+            .collect()
+    };
+    let claims = json!([{"trigger": "screens", "asked": ["screen"], "notAsked": ["server"]}]);
+
+    let answer = asked(r, Some(&range));
+    assert_eq!(answer["report"]["verdict"], "fail", "{answer:#}");
+    assert_eq!(
+        held(&answer),
+        [
+            "workflow screen:delivery@1.0.0:build",
+            "workflow screen:delivery@1.0.0:accept"
+        ],
+        "{answer:#}"
+    );
+    assert_eq!(answer["report"]["triggerClaims"], claims, "{answer:#}");
+
+    for (step, role) in [("build", "implementer"), ("accept", "owner")] {
+        let done = [
+            "workflows",
+            "done",
+            "screen",
+            "--workflow",
+            "delivery@1.0.0",
+        ];
+        let by = ["--workflow-role", role, "--actor", role, "--session", role];
+        canon(r, &[&done[..], &["--step", step], &by].concat());
+    }
+    let answer = asked(r, Some(&range));
+    assert_eq!(answer["report"]["verdict"], "pass", "{answer:#}");
+    assert_eq!(answer["report"]["triggerClaims"], claims, "{answer:#}");
+}

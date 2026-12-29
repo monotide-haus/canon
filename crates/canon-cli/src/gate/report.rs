@@ -87,6 +87,10 @@ pub struct GateCheckReport {
     /// changes of the pull request.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub waived_requirements: Vec<GateWaivedRequirement>,
+    /// The requirements of a `--diff` check that the `touches` of the briefs asked of some changes and not of others
+    /// (0.73); absent when each was asked of all.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trigger_claims: Vec<GateTriggerClaim>,
     pub advisories: Vec<GateAdvisory>,
     /// ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3).
     pub alcoa: GateAlcoaSummary,
@@ -168,8 +172,8 @@ impl GateAsked {
 impl crate::reports::Report for GateCheckReport {
     /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
     /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes. 1.3
-    /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`.
-    const SCHEMA_VERSION: &'static str = "1.3";
+    /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`. 1.4 (0.73): the optional `triggerClaims`.
+    const SCHEMA_VERSION: &'static str = "1.4";
 }
 
 /// A requirement a waiver is among the answers to: whose waiver, and why.
@@ -186,6 +190,31 @@ pub struct GateWaivedRequirement {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     pub rationale: String,
+}
+
+/// Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out (0.73).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateTriggerClaim {
+    /// The trigger id.
+    pub trigger: String,
+    /// The changes it was asked of: each lists one of the files that raised it, or has a brief that does not read.
+    pub asked: Vec<String>,
+    /// The changes it was not asked of: their `touches` names none of those files, and other changes name every one.
+    pub not_asked: Vec<String>,
+}
+
+impl GateTriggerClaim {
+    /// What `canon gate check --diff` says of it.
+    pub(crate) fn line(&self) -> String {
+        let named = |changes: &[String]| format!("`{}`", changes.join("`, `"));
+        format!(
+            "  {}: asked of {}; not of {}, whose `touches` names none of the files that raised it\n",
+            self.trigger,
+            named(&self.asked),
+            named(&self.not_asked)
+        )
+    }
 }
 
 /// Advisory mode as `canon gate check` ran under it (0.62).

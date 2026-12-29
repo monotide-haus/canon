@@ -12,9 +12,10 @@ use super::completion::{change_completion_violations, WaivedRequirement};
 use super::progress::StepStatus;
 use super::record::Context;
 use super::status::change_tags;
-use super::tags::{brief_touched_paths, brief_workflow_tag};
+use super::tags::{brief_touched_paths, brief_workflow_tag, claimed_paths};
 use super::waivers::{valid_waivers, waived_trigger};
 use crate::cli_error::CliError;
+use crate::gate::GateTriggerClaim;
 
 /// One field of the record file at `path`, when the file is there and parses.
 fn record_field(repo: &Path, path: &str, field: &str) -> Option<String> {
@@ -191,6 +192,8 @@ struct Candidate {
     waived: BTreeSet<String>,
     /// Finished before the pull request, which records nothing on it: it is asked nothing.
     finished: bool,
+    /// The files its brief says are its own ([`claimed_paths`]); `None` when the brief does not read.
+    paths: Option<Vec<String>>,
 }
 
 /// What the triggers a pull request fires ask of its changes.
@@ -207,6 +210,48 @@ pub(crate) struct DiffDemands {
     /// The unmet triggers no change is left to ask.
     pub(crate) violations: Vec<canon_gate::Violation>,
     pub(crate) waived: Vec<WaivedRequirement>,
+    /// The triggers that the `touches` of the briefs left a change out of.
+    pub(crate) claims: Vec<GateTriggerClaim>,
+}
+
+impl Candidate {
+    /// Whether its `touches` names `file`, by the path matching of `touches`.
+    fn lists(&self, file: &str) -> bool {
+        self.paths.iter().flatten().any(|entry| {
+            crate::brief_refs::glob_matches(entry.strip_prefix("./").unwrap_or(entry), file)
+        })
+    }
+
+    /// Whether its own `touches` holds it to `trigger`, whatever a range changes.
+    fn held_by_brief(&self, trigger: &WorkflowTrigger) -> bool {
+        !self.waived.contains(&trigger.id)
+            && self
+                .paths
+                .iter()
+                .flatten()
+                .any(|path| super::define::trigger_matches_path(trigger, path))
+    }
+}
+
+/// Who of `candidates` a trigger raised by the files `hits` is asked of (0.73): every one while one of the files is named by
+/// the `touches` of no change that is still open, else those that name one and those whose brief does not read. With them,
+/// the files no open change names.
+fn asked_of<'c, 'h>(
+    candidates: &'c [Candidate],
+    hits: &'h [String],
+) -> (Vec<&'c Candidate>, Vec<&'h str>) {
+    let unlisted: Vec<&str> = hits
+        .iter()
+        .map(String::as_str)
+        .filter(|file| !candidates.iter().any(|c| !c.finished && c.lists(file)))
+        .collect();
+    let asked = candidates
+        .iter()
+        .filter(|c| {
+            !unlisted.is_empty() || c.paths.is_none() || hits.iter().any(|file| c.lists(file))
+        })
+        .collect();
+    (asked, unlisted)
 }
 
 /// The records that settle every step of the `required` workflows as a trigger asks for them (every step selected, a
@@ -270,8 +315,9 @@ fn started(repo: &Path, ctx: &Context<'_>, candidate: &Candidate) -> bool {
 /// judges alone (empty when it cannot be judged). `of_pull_request`: `--pull-request` named one, so a change is found by its
 /// link too.
 ///
-/// A trigger is met when one change answers it, with a waiver or every required step, by a record the pull request adds;
-/// or when some change answers it and none that still owes it lacks an answer.
+/// A trigger is asked of the changes whose `touches` names a file that raised it, and of every one while a file is named by
+/// none ([`asked_of`]). It is met when one of those answers it, with a waiver or every required step, by a record the pull
+/// request adds; or when some of them answers it and none that still owes it lacks an answer.
 pub(crate) fn diff_demands(
     repo: &Path,
     gate_ctx: &canon_gate::GateContext,
@@ -332,11 +378,13 @@ pub(crate) fn diff_demands(
                 && !events.iter().any(is_recorded)
                 && change_completion_violations(repo, ctx, &change, "", true, &BTreeSet::new())
                     .is_empty();
+            let paths = claimed_paths(repo, ctx, &change);
             Candidate {
                 change,
                 events,
                 waived,
                 finished,
+                paths,
             }
         })
         .collect();
@@ -355,10 +403,38 @@ pub(crate) fn diff_demands(
             .iter()
             .map(|w| w.0.as_str())
             .collect();
+        let (asked, unlisted) = asked_of(&candidates, hits);
+        let not_asked: Vec<String> = candidates
+            .iter()
+            .filter(|c| {
+                !c.finished
+                    && !c.held_by_brief(trigger)
+                    && !asked.iter().any(|a| a.change == c.change)
+            })
+            .map(|c| c.change.as_str().to_string())
+            .collect();
+        let asked_names: Vec<String> = asked
+            .iter()
+            .filter(|c| !c.finished)
+            .map(|c| c.change.as_str().to_string())
+            .collect();
+        // Whose the files are, for a pull request with changes to divide them between.
+        let whose = match unlisted.first() {
+            _ if candidates.len() < 2 => String::new(),
+            Some(file) => format!("; `{file}` is in the `touches:` of no open change, so every change is asked: list each file in the `touches:` of the brief of the change it is part of, and that change alone is asked"),
+            None => format!("; asked of `{}`, whose brief's `touches:` names the files", asked_names.join("`, `")),
+        };
+        if !not_asked.is_empty() {
+            demands.claims.push(GateTriggerClaim {
+                trigger: trigger.id.clone(),
+                asked: asked_names,
+                not_asked,
+            });
+        }
         // Each change with an answer: what answers, and whether this pull request recorded any of it.
         let mut answers: Vec<(&ChangeId, &str, bool)> = Vec::new();
         let mut owing: Vec<&ChangeId> = Vec::new();
-        for candidate in &candidates {
+        for &candidate in &asked {
             let waived = candidate.waived.contains(&trigger.id);
             if !waived {
                 demands
@@ -385,7 +461,7 @@ pub(crate) fn diff_demands(
         }
         // The waivers for one pull request that an earlier one added.
         let mut lapsed = String::new();
-        for candidate in &candidates {
+        for candidate in &asked {
             for (id, event) in valid_waivers(&ctx.defs, &candidate.events) {
                 if id == trigger.id && event.waived_once.is_some() && !is_recorded(event) {
                     let change = candidate.change.as_str();
@@ -400,7 +476,7 @@ pub(crate) fn diff_demands(
         }
         let shared = diff.unshared.is_none() && answers.iter().any(|(_, _, new)| *new);
         if shared || (!answers.is_empty() && owing.is_empty()) {
-            for candidate in &candidates {
+            for candidate in &asked {
                 let waiver = valid_waivers(&ctx.defs, &candidate.events)
                     .filter(|(id, event)| {
                         *id == trigger.id && (event.waived_once.is_none() || is_recorded(event))
@@ -436,17 +512,17 @@ pub(crate) fn diff_demands(
                 } else {
                     format!("; finished before it and not asked again: {} — record the steps or a waiver on one of them, or open a new change", finished.join(", "))
                 };
-                format!("{matched}, and no change of this pull request answers it{finished}{lapsed}{not_counted}")
+                format!("{matched}, and no change of this pull request answers it{finished}{whose}{lapsed}{not_counted}")
             };
             demands.violations.push(trigger_violation(trigger, message));
             continue;
         }
         // `--change` names one change: its report says what it always said.
         let why = if alone {
-            lapsed
+            format!("{whose}{lapsed}")
         } else if let Some(reason) = diff.unshared {
             format!(
-                "; {reason}, so each change of this pull request answers trigger `{}` for itself{lapsed}{not_counted}",
+                "; {reason}, so each change of this pull request answers trigger `{}` for itself{whose}{lapsed}{not_counted}",
                 trigger.id
             )
         } else {
@@ -458,7 +534,7 @@ pub(crate) fn diff_demands(
                 })
                 .collect();
             format!(
-                "; one change of this pull request with these steps, or a waiver, answers trigger `{}`{older}{lapsed}{not_counted}",
+                "; one change of this pull request with these steps, or a waiver, answers trigger `{}`{older}{whose}{lapsed}{not_counted}",
                 trigger.id
             )
         };

@@ -20,8 +20,8 @@ use crate::gate::text::{
 };
 use crate::gate::{
     checked_ctx, collect_violations, Asked, GateAdvisory, GateAdvisoryMode, GateAlcoaComplete,
-    GateAlcoaOriginal, GateAlcoaSummary, GateAsked, GateCheckReport, GateViolation,
-    GateWaivedRequirement,
+    GateAlcoaOriginal, GateAlcoaSummary, GateAsked, GateCheckReport, GateTriggerClaim,
+    GateViolation, GateWaivedRequirement,
 };
 use crate::pull_request::{PullRequest, Scope, Verdict};
 use crate::record_scope::Judged;
@@ -311,7 +311,7 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             .collect(),
         None => change.cloned().into_iter().collect(),
     };
-    let (mut found, waived_requirements, chore_gaps) = collect_violations(
+    let (mut found, waived_requirements, chore_gaps, trigger_claims) = collect_violations(
         &repo,
         &gate_context,
         &code_tree,
@@ -399,6 +399,13 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         .collect();
     if !waived_lines.is_empty() {
         crate::say_raw!(json, "\nrequirements met by a waiver:\n{waived_lines}");
+    }
+    if !trigger_claims.is_empty() {
+        let lines: String = trigger_claims.iter().map(GateTriggerClaim::line).collect();
+        crate::say_raw!(
+            json,
+            "\ntriggers asked by the `touches` of the briefs:\n{lines}"
+        );
     }
     // Of the whole repository, as the sources of items are.
     let (unlisted, unread) = match &scope {
@@ -835,6 +842,7 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             .then(|| warned.into_iter().map(violation_row).collect()),
         advisory_mode,
         waived_requirements,
+        trigger_claims,
         advisories,
         alcoa,
         records_missing: missing.map(|missing| missing.told),

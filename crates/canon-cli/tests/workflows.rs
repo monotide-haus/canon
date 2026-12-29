@@ -6151,3 +6151,268 @@ fn workflow_skip_06_a_step_that_loses_no_independent_verify_is_not_warned_of() {
         .collect();
     assert_eq!(warned_of, ["/steps/1"], "{body}");
 }
+
+// ------------------------------------------------------------------------------------------------ claims (0.73)
+
+/// [`ui_repo`] with the change of each of `briefs` (id, `touches`), in a range that begins before them.
+fn claims_repo(briefs: &[(&str, &str)]) -> (TempDir, String) {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    for (id, touches) in briefs {
+        create_change(r, id);
+        write_brief(r, id, touches);
+    }
+    (dir, base)
+}
+
+/// The open steps of `ui@1.0.0` a check holds against `changes`, as subjects.
+fn ui_steps(changes: &[&str]) -> Vec<String> {
+    changes
+        .iter()
+        .flat_map(|change| {
+            ["shoot", "read"].map(|step| format!("workflow {change}:ui@1.0.0:{step}"))
+        })
+        .collect()
+}
+
+/// `triggerClaims` of a check: null when every change was asked.
+fn claims(out: &Output) -> Value {
+    json(out)["data"]["triggerClaims"].clone()
+}
+
+/// The claims of trigger `ui` that asked `asked` and not `not_asked`.
+fn ui_claims(asked: &[&str], not_asked: &[&str]) -> Value {
+    serde_json::json!([{"trigger": "ui", "asked": asked, "notAsked": not_asked}])
+}
+
+/// gate.claims.02 (F1, failure path): a file no change lists is asked of every change.
+#[test]
+fn gate_claims_02_a_file_that_no_change_lists_is_asked_of_every_change() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("b", "\"**/b.txt\"")]);
+    let r = dir.path();
+    write(r, "apps/a.txt", "a\n");
+    write(r, "apps/shared.txt", "shared\n");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let found = demands(&out);
+    assert_eq!(subjects(&found), ui_steps(&["a", "b"]), "{}", text(&out));
+    assert!(
+        all_say(
+            &found,
+            "`apps/shared.txt` is in the `touches:` of no open change"
+        ),
+        "{found:?}"
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+}
+
+/// gate.claims.03 (F1): a change that lists no path is left out when the others list every file, and only then.
+#[test]
+fn gate_claims_03_a_change_that_lists_no_path_is_left_out_only_when_others_list_every_file() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("c", "")]);
+    let r = dir.path();
+    write(r, "apps/a.txt", "a\n");
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+    assert!(
+        all_say(&demands(&out), "asked of `a`, whose brief's `touches:`"),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(claims(&out), ui_claims(&["a"], &["c"]), "{}", text(&out));
+    let range = format!("{base}..HEAD");
+    let (_, said) = read_text(r, &["gate", "check", "--diff", &range]);
+    assert!(
+        said.contains("ui: asked of `a`; not of `c`, whose `touches` names none"),
+        "{said}"
+    );
+    let alone = run(r, &["gate", "check", "--change", "c", "--diff", &range]);
+    assert_eq!(
+        subjects(&demands(&alone)),
+        ui_steps(&["c"]),
+        "{}",
+        text(&alone)
+    );
+    assert!(claims(&alone).is_null(), "{}", text(&alone));
+
+    write(r, "apps/other.txt", "other\n");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "c"]),
+        "{}",
+        text(&out)
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+}
+
+/// gate.claims.04 (F1, failure path): a wide `touches` takes nothing from a change that lists the file, and whoever it
+/// takes the file from nobody is asked in its place.
+#[test]
+fn gate_claims_04_a_wide_touches_takes_nothing_from_a_change_that_lists_the_file() {
+    let briefs = [("a", "\"**/*.txt\""), ("b", "\"**/b.txt\""), ("c", "")];
+    let (dir, base) = claims_repo(&briefs);
+    let r = dir.path();
+    write(r, "apps/b.txt", "b\n");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "b"]),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        claims(&out),
+        ui_claims(&["a", "b"], &["c"]),
+        "{}",
+        text(&out)
+    );
+
+    let (dir, base) = claims_repo(&briefs);
+    let r = dir.path();
+    write(r, "apps/other.txt", "other\n");
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+    assert_eq!(
+        claims(&out),
+        ui_claims(&["a"], &["b", "c"]),
+        "{}",
+        text(&out)
+    );
+}
+
+/// gate.claims.05 (F1): a change that started the workflow, or whose own `touches` holds it to the trigger, stays asked.
+#[test]
+fn gate_claims_05_a_change_that_started_the_workflow_keeps_being_asked_for_it() {
+    let (dir, base) = claims_repo(&[
+        ("a", "\"**/a.txt\""),
+        ("b", "\"server/**\""),
+        ("d", "\"apps/d.txt\""),
+    ]);
+    let r = dir.path();
+    assert_ok(&done_in(r, "b", "ui@1.0.0", "shoot", None));
+    write(r, "apps/a.txt", "a\n");
+    let out = pr_check(r, &base);
+    let mut expected = ui_steps(&["a"]);
+    expected.push("workflow b:ui@1.0.0:read".to_string());
+    expected.extend(ui_steps(&["d"]));
+    let found = demands(&out);
+    let mut held = subjects(&found);
+    held.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(held, expected, "{}", text(&out));
+    assert_eq!(claims(&out), ui_claims(&["a"], &["b"]), "{}", text(&out));
+}
+
+/// gate.claims.06 (F1, failure path): what a dropped or a finished change lists takes no file from the open ones.
+#[test]
+fn gate_claims_06_a_closed_or_finished_change_takes_no_file_from_the_others() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("c", ""), ("gone", "\"**/*.txt\"")]);
+    let r = dir.path();
+    let dropped = ["changes", "drop", "gone", "--approver", "Ana"];
+    ok(
+        r,
+        &[&dropped[..], &["--reason", "not built", "--ref", "chat 1"]].concat(),
+    );
+    write(r, "apps/x.txt", "x\n");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "c"]),
+        "{}",
+        text(&out)
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+
+    let dir = ui_repo("");
+    let r = dir.path();
+    create_change(r, "done");
+    write_brief(r, "done", "\"**/*.txt\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "done", "ui@1.0.0", step, None));
+    }
+    commit(r);
+    let base = head(r);
+    edit_brief(r, "done");
+    new_change(r, "a");
+    write_brief(r, "a", "\"**/a.txt\"");
+    new_change(r, "c");
+    write(r, "apps/x.txt", "x\n");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "c"]),
+        "{}",
+        text(&out)
+    );
+}
+
+/// gate.claims.07 (F1, failure path): a change whose brief does not read is asked, and a path an edit took from an approved
+/// brief is still its change's.
+#[test]
+fn gate_claims_07_a_brief_that_does_not_read_is_asked_and_a_removed_path_is_still_its_changes() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("u", "nonsense")]);
+    let r = dir.path();
+    write(r, "apps/a.txt", "a\n");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "u"]),
+        "{}",
+        text(&out)
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("c", "\"**/c.txt\"")]);
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "c",
+            "--approver",
+            "Owner",
+            "--note",
+            "approved",
+        ],
+    );
+    let path = r.join(".canon/changes/c/brief.md");
+    let approved = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        approved.replace("touches: [\"**/c.txt\"]", "touches: []"),
+    )
+    .unwrap();
+    write(r, "apps/c.txt", "c\n");
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["c"]), "{}", text(&out));
+    assert_eq!(claims(&out), ui_claims(&["c"], &["a"]), "{}", text(&out));
+}
+
+/// gate.claims.08 (F1, failure path): neither a waiver nor the steps of a change that is not asked meet the trigger.
+#[test]
+fn gate_claims_08_an_answer_of_a_change_that_is_not_asked_meets_no_trigger() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("b", "\"server/**\"")]);
+    let r = dir.path();
+    write(r, "apps/a.txt", "a\n");
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+    assert_eq!(waivers_named(&out), [""; 0]);
+
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "b", "ui@1.0.0", step, None));
+    }
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "a", "ui@1.0.0", step, None));
+    }
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+}

@@ -1306,3 +1306,45 @@ fn server_github_10_a_link_to_another_repository_is_named_and_does_not_count() {
     let named = format!("{CHANGE}: acme/former#1");
     assert!(summary.contains(&named), "{summary}");
 }
+
+/// A second change of the fixture's subject, whose `touches` lists the code. The first change lists no path.
+fn list_the_code(fixture: &Fixture) {
+    let work = fixture.work();
+    let made = json!({"id": "api", "subject": "sign-in", "title": "The API", "actor": "plan"});
+    let (code, answer) = canon(&work, &[], "changes.create", "planner", "plan", &made);
+    assert_eq!(code, 0, "{answer}");
+    let brief = "---\ntouches: [\"src/**\"]\n---\n# The API\n\n## Intent\n\nWords.\n";
+    fs::write(work.join(".canon/changes/api/brief.md"), brief).unwrap();
+    git(&work, &["add", "-A"]);
+    git(
+        &work,
+        &["commit", "-q", "-m", "canon: a change lists the code"],
+    );
+    let host = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &host, "main"]);
+}
+
+#[test]
+fn gate_claims_09_the_check_names_who_was_asked_and_fails_until_they_did_the_steps() {
+    let mut server = Server::prepare_with(|fixture| {
+        ask_a_workflow(fixture);
+        list_the_code(fixture);
+    });
+    let head = server.fixture.reviewed.clone();
+    let main = server.fixture.main.clone();
+    server.github.held().bases.insert(1, main);
+    server.start();
+    server.link("changes.link", 1);
+    let url = format!("https://github.com/{REPOSITORY}/pull/1");
+    let linked = json!({"id": "api", "url": url});
+    server.act(REPOSITORY, "changes.link", "implementer", "impl", linked);
+    server.wait_for(&head, "failure", "Fail: 1 problem in 2 changes");
+    let said = server.github.held().runs.last().unwrap()["output"]["summary"].to_string();
+    let claim = "`product-code`: asked of `api`; not of `sign-in-page`, whose `touches` names none";
+    assert!(said.contains(claim), "{said}");
+    assert!(!said.contains("src/lib.rs"), "{said}");
+
+    let done = json!({"change": "api", "workflow": "delivery@1.0.0", "step": "build", "workflowRole": "implementer"});
+    server.act(REPOSITORY, "workflows.done", "implementer", "impl", done);
+    server.wait_for(&head, "success", "Pass: 2 changes");
+}

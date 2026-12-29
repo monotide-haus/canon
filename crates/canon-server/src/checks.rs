@@ -738,6 +738,8 @@ struct Judged {
     problems: usize,
     /// The workflow triggers the pull request raises and has no open change for.
     triggers: BTreeSet<String>,
+    /// Of each workflow trigger that not every linked change was asked for, who was and who was not.
+    claims: BTreeSet<String>,
     /// The links of this number to another repository, `<change>: <owner>/<name>#<number>`: the repository may have been
     /// renamed, and its old links would then be missing without a word.
     not_counted: BTreeSet<String>,
@@ -753,6 +755,7 @@ impl Judged {
             scenarios: BTreeSet::new(),
             problems: 0,
             triggers: BTreeSet::new(),
+            claims: BTreeSet::new(),
             not_counted: BTreeSet::new(),
         };
         let Some(data) = answer.and_then(|answer| answer.get("data")) else {
@@ -788,11 +791,14 @@ impl Judged {
         judged.triggers = violations
             .iter()
             .filter_map(|violation| violation["subject"].as_str()?.strip_prefix(TRIGGER))
-            .filter(|id| {
-                id.bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            })
+            .filter(|id| is_trigger_id(id))
             .map(str::to_string)
+            .collect();
+        judged.claims = data["triggerClaims"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(claim_line)
             .collect();
         judged.verdict = match data["verdict"].as_str() {
             Some("none") => Verdict::None,
@@ -802,6 +808,32 @@ impl Judged {
         };
         judged
     }
+}
+
+fn is_trigger_id(id: &str) -> bool {
+    id.bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// What the summary says of one of the answer's `triggerClaims`, of nothing but names.
+fn claim_line(claim: &Value) -> Option<String> {
+    let trigger = claim["trigger"].as_str().filter(|id| is_trigger_id(id))?;
+    let named = |changes: &Value| {
+        let names: Vec<String> = changes
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .filter(|name| ChangeId::parse(*name).is_ok())
+            .take(NAMES)
+            .map(|name| format!("`{name}`"))
+            .collect();
+        (!names.is_empty()).then(|| names.join(", "))
+    };
+    Some(format!(
+        "`{trigger}`: asked of {}; not of {}, whose `touches` names none of the files that raised it",
+        named(&claim["asked"])?,
+        named(&claim["notAsked"])?
+    ))
 }
 
 fn count(number: usize, one: &str) -> String {
@@ -928,6 +960,12 @@ fn section(number: u64, judged: &Judged, page: &dyn Fn(&str) -> String) -> Strin
         "Workflow triggers no open change answers",
         &judged.triggers,
         |trigger| format!("`{trigger}`"),
+    );
+    list(
+        &mut text,
+        "Workflow triggers asked by the `touches` of the briefs",
+        &judged.claims,
+        str::to_string,
     );
     list(
         &mut text,
