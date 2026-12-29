@@ -107,7 +107,7 @@
     {
       "id": "answered",
       "event": "`answered`",
-      "names": "a decision, its authority and who took it",
+      "names": "a decision, its authority and who took it, `resolution`, `settled_at`, and whether it confirms or overturns the answer before it",
       "says": "an answer ended it, or what there is will do; every stop on that number ends"
     },
     {
@@ -121,6 +121,12 @@
       "event": "`open`",
       "names": "a reason",
       "says": "it is open again: no earlier line and no work that finished earlier counts, and the stops on it stand again"
+    },
+    {
+      "id": "looked",
+      "event": "`looked`",
+      "names": "an item, a work or a milestone",
+      "says": "somebody looked at it since the decision was overturned; it changes no state"
     }
   ],
   "settledDirectives": [
@@ -163,16 +169,16 @@
       "doneWhen": "every share is earned, and there is at least one"
     },
     {
-      "id": "works",
-      "basis": "`works`",
-      "theMilestoneNames": "no item, and works name it or `links.chains` does",
-      "doneWhen": "there is at least one work that was not withdrawn, and all are closed"
-    },
-    {
       "id": "subjects",
       "basis": "`subjects`",
-      "theMilestoneNames": "neither, and `links.canon` or `links.changes`",
+      "theMilestoneNames": "no item, and `links.canon` or `links.changes`",
       "doneWhen": "all subjects and changes are shipped"
+    },
+    {
+      "id": "works",
+      "basis": "`works`",
+      "theMilestoneNames": "neither, and works name it or `links.chains` does",
+      "doneWhen": "there is at least one work that was not withdrawn, and all are closed"
     },
     {
       "id": "release",
@@ -232,7 +238,7 @@
     },
     {
       "id": "held-by-order",
-      "whoWaits": "an open work",
+      "whoWaits": "an open work that nobody holds",
       "forWhom": "each unfinished milestone that its own milestone depends on, unless the work serves that one too",
       "writtenBy": "computed",
       "aCircleOfThisKind": "shown"
@@ -267,7 +273,7 @@
       "id": "missing",
       "itIs": "`missing`",
       "when": "the repository was read to its end and has no such id",
-      "whatFollows": "refused in the repository's own files and in a new line; else shown (`REFERENCE_MISSING`)"
+      "whatFollows": "refused (`REFERENCE_MISSING`) when a file names something of its own repository, and in a new record; else shown under that code"
     },
     {
       "id": "not-read",
@@ -297,15 +303,21 @@
     },
     {
       "id": "computed",
-      "whatHappened": "the work it waits for closes, the item is built, the milestone is done, the directive is done or answered",
+      "whatHappened": "the work it waits for closes and passed nothing on, the item is built, the milestone is done, the directive is done or answered",
       "ends": "a `wait` on it",
       "howItIsTold": "`settled`, by that work, item, milestone or directive"
     },
     {
       "id": "blocker",
-      "whatHappened": "the blocking work closes or is withdrawn",
+      "whatHappened": "the blocking work closes and passed nothing on, or is withdrawn",
       "ends": "its `block`s",
       "howItIsTold": "the blocked work is freed"
+    },
+    {
+      "id": "passed",
+      "whatHappened": "the work it waits for, or that blocks, closes and passed deliverables on",
+      "ends": "nothing yet",
+      "howItIsTold": "the stop moves to every work that took one, and ends when all have closed"
     },
     {
       "id": "time",
@@ -342,7 +354,7 @@
     {
       "id": "works",
       "whatWaited": "a work that waited for this one",
-      "movesWhen": "this one closed",
+      "movesWhen": "this one closed and passed nothing on, or all that took from it closed",
       "to": "held up no more, unless another stop stands; the closing names it in `unblocked`"
     },
     {
@@ -368,13 +380,19 @@
     {
       "id": "set-after-done",
       "itReads": "`set_after_done`",
-      "when": "it is done, and every target line is younger than its end",
+      "when": "it is done, and every target was written after its end",
       "countedAmongTheKept": "no"
     },
     {
       "id": "undated",
       "itReads": "`unknown`",
       "when": "the state of the milestone is `unknown`, or the history of the roadmap file was not read and no event says a day",
+      "countedAmongTheKept": "no"
+    },
+    {
+      "id": "taken-back",
+      "itReads": "`taken_back`",
+      "when": "the last word before its end, or until now, takes the promise back",
       "countedAmongTheKept": "no"
     },
     {
@@ -386,20 +404,14 @@
     {
       "id": "kept-after-moving",
       "itReads": "`kept_after_moving`",
-      "when": "done by the last target and after the first",
+      "when": "done by the last target written before its end, and after the first",
       "countedAmongTheKept": "no; with how far and how often it moved"
     },
     {
       "id": "missed",
       "itReads": "`missed`",
-      "when": "done after the last target",
+      "when": "done after the last target written before its end",
       "countedAmongTheKept": "no; with how late"
-    },
-    {
-      "id": "taken-back",
-      "itReads": "`taken_back`",
-      "when": "not done, and the last line takes the promise back",
-      "countedAmongTheKept": "no"
     },
     {
       "id": "late",
@@ -448,7 +460,7 @@
     {
       "id": "estimate-spent",
       "cause": "`overrun`",
-      "when": "one of its works, or it, has been at it for longer than the high end of its range",
+      "when": "one of its works has been held for longer than the high end of its range",
       "needsAnEstimate": "yes"
     },
     {
@@ -508,16 +520,22 @@
       "now": "in progress"
     },
     {
+      "id": "went-back",
+      "row": "`went_back`",
+      "then": "in progress",
+      "now": "planned, or in progress with fewer shares earned"
+    },
+    {
       "id": "further",
       "row": "`further`",
-      "then": "in progress, or planned",
-      "now": "the same state, and other shares are earned"
+      "then": "in progress",
+      "now": "in progress, and more shares are earned"
     },
     {
       "id": "same",
       "row": "`same`",
       "then": "anything",
-      "now": "the same"
+      "now": "none of these"
     }
   ],
   "repositoryAnswers": [
@@ -666,6 +684,12 @@
       "whoMendsIt": "whoever moved it"
     },
     {
+      "id": "target-after-forecast",
+      "code": "`TARGET_AFTER_FORECAST`",
+      "itSays": "its first day was set a day or more after the high end of the forecast at that time; with the reason",
+      "whoMendsIt": "the owner of the milestone"
+    },
+    {
       "id": "estimate-missing",
       "code": "`ESTIMATE_MISSING`",
       "itSays": "an open work of the milestone, or a milestone without works, has no estimate, so nothing after it has a computed end",
@@ -778,7 +802,7 @@
     {
       "id": "target-set",
       "event": "`target_set`",
-      "holds": "`to`, `reason`, a decision",
+      "holds": "`to`, `reason`, a decision, and `forecast_at_set` when there was one",
       "says": "the first day that was promised"
     },
     {

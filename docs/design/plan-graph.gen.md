@@ -37,9 +37,10 @@
 | `event` | names | says |
 | --- | --- | --- |
 | <a id="directive-event-settled"></a>`settled` | one or more items of the repository it is written in | these items are what it asks for |
-| <a id="directive-event-answered"></a>`answered` | a decision, its authority and who took it | an answer ended it, or what there is will do; every stop on that number ends |
+| <a id="directive-event-answered"></a>`answered` | a decision, its authority and who took it, `resolution`, `settled_at`, and whether it confirms or overturns the answer before it | an answer ended it, or what there is will do; every stop on that number ends |
 | <a id="directive-event-nothing"></a>`nothing` | a reason | there is nothing to do |
 | <a id="directive-event-open"></a>`open` | a reason | it is open again: no earlier line and no work that finished earlier counts, and the stops on it stand again |
+| <a id="directive-event-looked"></a>`looked` | an item, a work or a milestone | somebody looked at it since the decision was overturned; it changes no state |
 
 ## A directive settled into items
 
@@ -57,8 +58,8 @@
 | basis | the milestone names | done when |
 | --- | --- | --- |
 | <a id="milestone-basis-items"></a>`items` | `links.items` | every share is earned, and there is at least one |
-| <a id="milestone-basis-works"></a>`works` | no item, and works name it or `links.chains` does | there is at least one work that was not withdrawn, and all are closed |
-| <a id="milestone-basis-subjects"></a>`subjects` | neither, and `links.canon` or `links.changes` | all subjects and changes are shipped |
+| <a id="milestone-basis-subjects"></a>`subjects` | no item, and `links.canon` or `links.changes` | all subjects and changes are shipped |
+| <a id="milestone-basis-works"></a>`works` | neither, and works name it or `links.chains` does | there is at least one work that was not withdrawn, and all are closed |
 | <a id="milestone-basis-release"></a>`release` | none of these, and `links.release` | the tag is there |
 | <a id="milestone-basis-nothing"></a>`nothing` | none of these | never: it is `unknown`, `nothing_to_count` |
 
@@ -72,7 +73,7 @@
 | <a id="edge-requires"></a>a step of a workflow | each step of its `requires` | the author of the workflow | a problem of `workflows check` |
 | <a id="edge-hands-to"></a>the step that is handed something | the step whose `handsTo` names it | the author of the workflow | a problem of `workflows check` |
 | <a id="edge-member"></a>a milestone | the open works it is counted by, or that are about its items | computed | shown |
-| <a id="edge-held-by-order"></a>an open work | each unfinished milestone that its own milestone depends on, unless the work serves that one too | computed | shown |
+| <a id="edge-held-by-order"></a>an open work that nobody holds | each unfinished milestone that its own milestone depends on, unless the work serves that one too | computed | shown |
 
 ## What a reference leads to
 
@@ -82,7 +83,7 @@
 | <a id="reference-over"></a>`over` | the work is closed, the milestone done, the item built, the directive answered | nobody waits for it any more |
 | <a id="reference-moved"></a>`moved` | a line says where it went, or an imported work had this id before | the edge goes to where it is now, and the answer names both ids |
 | <a id="reference-left"></a>`left` | the work was withdrawn, or the item or milestone dropped | the edge holds and is shown with the reason: what was waited for will not come from there |
-| <a id="reference-missing"></a>`missing` | the repository was read to its end and has no such id | refused in the repository's own files and in a new line; else shown (`REFERENCE_MISSING`) |
+| <a id="reference-missing"></a>`missing` | the repository was read to its end and has no such id | refused (`REFERENCE_MISSING`) when a file names something of its own repository, and in a new record; else shown under that code |
 | <a id="reference-not-read"></a>`not_read` | the repository is not ready, is not on the server, or the caller may not read it | nothing is refused; states that rest on it are `unknown`, and only a count is told |
 | <a id="reference-outside"></a>`outside` | it is an address, or `where` and `ref` | canon does not look; a line about that number ends it |
 
@@ -92,8 +93,9 @@
 | --- | --- | --- |
 | <a id="stop-end-settled"></a>`works settle` on the stop | that stop | `settled`, with who, when, `resolution` and a reference |
 | <a id="stop-end-outside"></a>a line `answered` or `nothing` about the number, not older than the stop | every `ask` and `wait` on that number, in every repository | `settled`, by the line |
-| <a id="stop-end-computed"></a>the work it waits for closes, the item is built, the milestone is done, the directive is done or answered | a `wait` on it | `settled`, by that work, item, milestone or directive |
-| <a id="stop-end-blocker"></a>the blocking work closes or is withdrawn | its `block`s | the blocked work is freed |
+| <a id="stop-end-computed"></a>the work it waits for closes and passed nothing on, the item is built, the milestone is done, the directive is done or answered | a `wait` on it | `settled`, by that work, item, milestone or directive |
+| <a id="stop-end-blocker"></a>the blocking work closes and passed nothing on, or is withdrawn | its `block`s | the blocked work is freed |
+| <a id="stop-end-passed"></a>the work it waits for, or that blocks, closes and passed deliverables on | nothing yet | the stop moves to every work that took one, and ends when all have closed |
 | <a id="stop-end-time"></a>`until` passes | a `wait` with a time | `over`: it holds nobody up any more, and is listed until somebody settles it |
 | <a id="stop-end-withdrawn"></a>the work it waits for is withdrawn | nothing | `WAITS_FOR_WITHDRAWN` |
 
@@ -104,7 +106,7 @@
 | <a id="move-items"></a>an item of the work | the work delivered its code or text | `built`, unless another open work is about it |
 | <a id="move-shares"></a>a share of a milestone | the last of its items is built | `earned` |
 | <a id="move-milestone"></a>the milestone | its last share is earned | `done`, with the time of the last thing it is built by |
-| <a id="move-works"></a>a work that waited for this one | this one closed | held up no more, unless another stop stands; the closing names it in `unblocked` |
+| <a id="move-works"></a>a work that waited for this one | this one closed and passed nothing on, or all that took from it closed | held up no more, unless another stop stands; the closing names it in `unblocked` |
 | <a id="move-dependents"></a>a milestone that depends on that milestone | that one is done | its works can be next, and its forecast is computed anew |
 | <a id="move-directives"></a>a directive settled into the items | each item was built since | `done` |
 
@@ -113,12 +115,12 @@
 | it reads | when | counted among the kept |
 | --- | --- | --- |
 | <a id="promise-never-set"></a>`never_set` | no target was ever set, whether it is done or not | no; counted by itself |
-| <a id="promise-set-after-done"></a>`set_after_done` | it is done, and every target line is younger than its end | no |
+| <a id="promise-set-after-done"></a>`set_after_done` | it is done, and every target was written after its end | no |
 | <a id="promise-undated"></a>`unknown` | the state of the milestone is `unknown`, or the history of the roadmap file was not read and no event says a day | no |
+| <a id="promise-taken-back"></a>`taken_back` | the last word before its end, or until now, takes the promise back | no |
 | <a id="promise-kept"></a>`kept` | done by the first target | yes |
-| <a id="promise-kept-after-moving"></a>`kept_after_moving` | done by the last target and after the first | no; with how far and how often it moved |
-| <a id="promise-missed"></a>`missed` | done after the last target | no; with how late |
-| <a id="promise-taken-back"></a>`taken_back` | not done, and the last line takes the promise back | no |
+| <a id="promise-kept-after-moving"></a>`kept_after_moving` | done by the last target written before its end, and after the first | no; with how far and how often it moved |
+| <a id="promise-missed"></a>`missed` | done after the last target written before its end | no; with how late |
 | <a id="promise-late"></a>`late` | not done, and the last target has passed | no |
 | <a id="promise-at-risk"></a>`at_risk` | not done, not late, and there is a cause | not yet |
 | <a id="promise-on-course"></a>`on_course` | not done, and none of these | not yet |
@@ -131,7 +133,7 @@
 | <a id="risk-dependency-due-later"></a>`dependency_due_later` | something it depends on is promised for a later day than it is itself | no |
 | <a id="risk-held-up"></a>`held_up` | one of the works it is counted by, or that are about its items, is held up | no |
 | <a id="risk-forecast-after-target"></a>`forecast_after_target` | the high end of `eta` is after its target; `likely` when the low end is too | yes |
-| <a id="risk-estimate-spent"></a>`overrun` | one of its works, or it, has been at it for longer than the high end of its range | yes |
+| <a id="risk-estimate-spent"></a>`overrun` | one of its works has been held for longer than the high end of its range | yes |
 | <a id="risk-circle"></a>`circle` | it is in a circle | no |
 
 ## What changed
@@ -146,8 +148,9 @@
 | <a id="change-dropped"></a>`dropped` | there | dropped, with the decision |
 | <a id="change-gone"></a>`gone` | there | not there, and no line says where it went |
 | <a id="change-begun"></a>`begun` | planned | in progress |
-| <a id="change-further"></a>`further` | in progress, or planned | the same state, and other shares are earned |
-| <a id="change-same"></a>`same` | anything | the same |
+| <a id="change-went-back"></a>`went_back` | in progress | planned, or in progress with fewer shares earned |
+| <a id="change-further"></a>`further` | in progress | in progress, and more shares are earned |
+| <a id="change-same"></a>`same` | anything | none of these |
 
 ## What a repository answers
 
@@ -183,6 +186,7 @@
 | <a id="break-milestone-by-release"></a>`MILESTONE_BY_RELEASE_ALONE` | only a tag says that it is done | the owner of the milestone |
 | <a id="break-promise-never-set"></a>`TARGET_NEVER_SET` | it is not done and nobody promised a day | the owner of the milestone |
 | <a id="break-slip-without-cause"></a>`SLIP_WITHOUT_CAUSE` | its day was moved later in the roadmap file, and nobody said why | whoever moved it |
+| <a id="break-target-after-forecast"></a>`TARGET_AFTER_FORECAST` | its first day was set a day or more after the high end of the forecast at that time; with the reason | the owner of the milestone |
 | <a id="break-estimate-missing"></a>`ESTIMATE_MISSING` | an open work of the milestone, or a milestone without works, has no estimate, so nothing after it has a computed end | whoever will do it |
 | <a id="break-work-unplaced"></a>`WORK_UNPLACED` | an open work serves no milestone and says no reason | whoever holds it |
 | <a id="break-item-without-milestone"></a>`ITEM_WITHOUT_MILESTONE` | an item is in work, or a directive was settled into it, and no milestone counts it | the owner of the roadmap |
@@ -206,7 +210,7 @@
 
 | event | holds | says |
 | --- | --- | --- |
-| <a id="milestone-event-target-set"></a>`target_set` | `to`, `reason`, a decision | the first day that was promised |
+| <a id="milestone-event-target-set"></a>`target_set` | `to`, `reason`, a decision, and `forecast_at_set` when there was one | the first day that was promised |
 | <a id="milestone-event-target-slipped"></a>`target_slipped` | `from`, `to`, `reason`, `because`, a decision | another day, later or earlier, or none; one that is earlier counts no slip |
 | <a id="milestone-event-health-declared"></a>`health_declared` | `health`, `note` | what the owner thinks of it: `on_track`, `at_risk`, `off_track` |
 | <a id="milestone-event-estimated"></a>`estimated` | the fields of an estimate | how long a milestone will take that has no works yet |
