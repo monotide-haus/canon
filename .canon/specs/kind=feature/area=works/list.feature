@@ -60,3 +60,50 @@ Feature: works list
     Given open works for whose items no other work has delivered what they owe since they were opened: nothing, a text where code is owed, or a row of a list at another version
     When the list is asked with `--already-done`
     Then it is empty
+
+  # canon: {"schema":1,"at":"2026-12-28T20:27:34Z","actor":{"agent_id":"server-reads","role":"planner","session_id":"server-reads-1"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-73-server-load.F2
+  @works.list.07
+  Scenario: The version of a listed work moves with everything its answer shows
+    Given two works and the version of each in the list
+    When one of them gets an event, a draft, a claim, a take-over and a release, one after the other
+    Then its version differs after each of them
+    And the version of the other work never moves
+
+  # canon: {"schema":1,"at":"2026-12-28T20:27:34Z","actor":{"agent_id":"server-reads","role":"planner","session_id":"server-reads-1"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-73-server-load.F2
+  @works.list.08
+  Scenario: A call of the holder alone moves no version
+    Given a held work and its version in the list
+    When its holder calls again later and the list shows a newer time for him
+    Then the version is the same
+    And once he has been silent for too long it is another one
+
+  # canon: {"schema":1,"at":"2026-12-28T20:27:35Z","actor":{"agent_id":"server-reads","role":"planner","session_id":"server-reads-1"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-73-server-load.F2
+  @works.list.09
+  Scenario: A version moves when something beside the work changes its answer
+    Given a work about an item, and one that names a branch
+    When another open work on the same item is recorded by another clone, the item means something else, or the branch gets a merge commit
+    Then the version of the work whose answer changed moves
+
+  # canon: {"schema":1,"at":"2026-12-29T00:53:58Z","actor":{"agent_id":"server-reads","role":"planner"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-73-server-load.F2
+  @works.list.10
+  Scenario: A saved draft moves the time of the draft and the version of its work alone
+    Given two works, one of them held, and the row of each in the list
+    When the holder saves a draft
+    Then draftAt of that work is the time works get shows for the draft, and its version is another one
+    And its movedAt stays, and nothing in the row of the other work changes

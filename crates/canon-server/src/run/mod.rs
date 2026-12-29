@@ -10,6 +10,7 @@
 mod answer;
 mod child;
 mod idempotency;
+mod kept;
 mod operations;
 mod permit;
 mod refusal;
@@ -17,9 +18,11 @@ mod refusal;
 pub use child::check_canon;
 pub(crate) use child::{canon_command, finish, own_environment};
 pub(crate) use idempotency::receipt;
+pub(crate) use kept::Kept;
 pub use operations::Operations;
 pub(crate) use permit::is_about_works;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::fs::File;
 use std::io::{Read, Seek as _, SeekFrom};
@@ -186,6 +189,32 @@ pub struct Writer<'a> {
     pub call: &'a str,
 }
 
+/// The commits of a repository that an answer about its works is computed from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ends {
+    /// The last one of its records.
+    pub records: String,
+    /// The tip of the default branch of its code.
+    pub code: String,
+    /// A digest of the tips of all its branches.
+    pub branches: String,
+    /// How often its records moved, as far as this server saw, by no write of its own.
+    pub others: u64,
+}
+
+/// What differs between the records of two commits, as far as an answer about works stands on it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Differs {
+    /// The folders of works, below `kind=work_event/`.
+    pub works: BTreeSet<String>,
+    /// Evidence, reviews, changes or subjects, which say what is built.
+    pub evidence: bool,
+    /// Settings, specs, the roadmap, or what was said of an item.
+    pub grounds: bool,
+    /// The revision of the second one, when they are not the same.
+    pub revision: u64,
+}
+
 /// The folders of the repositories.
 pub trait Records: Send + Sync {
     /// The repositories the server holds.
@@ -259,6 +288,27 @@ pub trait Records: Send + Sync {
     /// # Errors
     /// When the repository is not there or cannot be read.
     fn works_key(&self, _repository: &Repository) -> Result<String, StoreError> {
+        Err(StoreError::Unavailable("it keeps no works".to_string()))
+    }
+
+    /// Where the records and the code of `repository` are now. It is read without the repository's lock.
+    ///
+    /// # Errors
+    /// When the repository is not there or cannot be read.
+    fn ends(&self, _repository: &Repository) -> Result<Ends, StoreError> {
+        Err(StoreError::Unavailable("it keeps no works".to_string()))
+    }
+
+    /// What of the records of `repository` differs between the commits `from` and `to`.
+    ///
+    /// # Errors
+    /// When the repository does not have them both or cannot be read.
+    fn differs(
+        &self,
+        _repository: &Repository,
+        _from: &str,
+        _to: &str,
+    ) -> Result<Differs, StoreError> {
         Err(StoreError::Unavailable("it keeps no works".to_string()))
     }
 

@@ -1,17 +1,22 @@
 //! `canon works get`: one work whole.
 
+use std::collections::BTreeSet;
+
 use canon_model::work_event::{
     AnswerKind, LookVerdict, ReopenReason, SearchFound, SearchNote, WorkState,
 };
+use canon_model::works_place::{AnswerGround, NamedSession, ShownHolder};
 use canon_model::WorkContent;
+use chrono::DateTime;
 use rusqlite::params;
 
+use super::compare::ItemRef;
 use super::db::{one_moment, DbError};
 use super::find::{self, Found};
 use super::leftover::Leftovers;
 use super::place::{reader, Place};
 use super::report::{AlreadyDone, Answered, Branch, WorkReport};
-use super::{claim, event, found, hold, merged, notices, view};
+use super::{claim, event, found, merged, note, notices, view};
 use crate::cli::works::WorkGetArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -90,7 +95,7 @@ fn has_answered(work: &Found, other: &Found) -> bool {
 }
 
 /// The open works on the same items that neither side said anything of.
-fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
+pub(super) fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
     if work.state() != WorkState::Open || work.hidden {
         return Ok(Vec::new());
     }
@@ -117,7 +122,78 @@ fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
     Ok(unanswered)
 }
 
-fn get(args: &WorkGetArgs) -> Result<(WorkReport, String), CliError> {
+/// Whether an event of a private work could not be read. It may come back, and nothing in the records says so then.
+fn misses_a_private_event(place: &Place) -> Result<bool, DbError> {
+    if place.private.is_none() {
+        return Ok(false);
+    }
+    Ok(place
+        .db
+        .conn()
+        .prepare_cached("SELECT EXISTS (SELECT 1 FROM work JOIN event ON event.work = work.key WHERE work.private AND json_extract(event.body, '$.event') = 'private')")?
+        .query_row([], |row| row.get(0))?)
+}
+
+/// What the answer about `found` stands on beside the records and the code of this repository; `None` when it is for this call
+/// alone. `looked_at` are the items whose works were looked at beside its own, and `all_works` whether that was not all.
+fn ground(
+    place: &Place,
+    found: &Found,
+    given: &str,
+    report: &WorkReport,
+    (mut looked_at, all_works): (BTreeSet<String>, bool),
+    roadmaps: BTreeSet<String>,
+) -> Result<Option<AnswerGround>, DbError> {
+    if place.has_told() || misses_a_private_event(place)? {
+        return Ok(None);
+    }
+    let targets = found.work.opening().into_iter();
+    looked_at.extend(
+        targets
+            .flat_map(|(_, opening)| &opening.targets)
+            .map(|target| note::spelled(&ItemRef::parse(target, &found.repository))),
+    );
+    let holder = match &report.work.holder {
+        Some(holder) => {
+            let Ok(seen) = DateTime::parse_from_rfc3339(&holder.seen) else {
+                return Ok(None);
+            };
+            Some(ShownHolder {
+                session: NamedSession {
+                    actor: holder.actor.clone(),
+                    session: holder.session.clone(),
+                },
+                seen: seen.timestamp(),
+                silent_after: place.silent_after,
+                silent: holder.silent,
+                place: None,
+            })
+        }
+        None => None,
+    };
+    // a new work can take a name that is not the whole id of one of this repository
+    let is_named_whole = found.repository == place.here
+        && (found.id == given || report.former_ids.iter().any(|id| id == given));
+    Ok(Some(AnswerGround {
+        repository: found.repository.clone(),
+        id: found.id.clone(),
+        items: looked_at,
+        roadmaps,
+        all_works: all_works || !is_named_whole,
+        branches: !report.branches.is_empty(),
+        holder,
+    }))
+}
+
+/// What `works get` answers.
+struct Got {
+    report: WorkReport,
+    /// The repository the command runs in.
+    here: String,
+    ground: Option<AnswerGround>,
+}
+
+fn get(args: &WorkGetArgs) -> Result<Got, CliError> {
     let mut place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
     let moment = one_moment(place.db.conn())?;
     let found = found::readable(&place, "/id", &args.id)?;
@@ -140,12 +216,7 @@ fn get(args: &WorkGetArgs) -> Result<(WorkReport, String), CliError> {
     } else {
         view::states(list, draft.as_ref(), brief.as_ref())
     };
-    let hold_ended = if found.state() == WorkState::Open && !found.hidden {
-        hold::read(place.db.conn(), &found.repository, &found.id)?
-            .and_then(|held| Some(format!("hold {} {}", held.number, held.ended?.text())))
-    } else {
-        None
-    };
+    let hold_ended = view::hold_ended(&place, &found)?;
     let opened_at = found.work.opened_at();
     let branches = if found.repository == place.here {
         let branches = found.work.branches().iter();
@@ -158,7 +229,12 @@ fn get(args: &WorkGetArgs) -> Result<(WorkReport, String), CliError> {
     } else {
         Vec::new()
     };
-    let membership = Roadmaps::new(&place).of(&found)?;
+    let mut roadmaps = Roadmaps::new(&place);
+    let membership = roadmaps.of(&found)?;
+    let others = roadmaps.asked().filter(|name| **name != place.here);
+    let others = others.cloned().collect();
+    let leftovers = Leftovers::new(&place);
+    let already_done = leftovers.of(&found, line.holder.as_ref())?;
     let off_roadmap = opening.and_then(|(_, opening)| opening.off_roadmap.clone());
     let report = WorkReport {
         membership,
@@ -180,7 +256,7 @@ fn get(args: &WorkGetArgs) -> Result<(WorkReport, String), CliError> {
             .collect(),
         search_not_given: event::assigned(found.work.unsearched()),
         search: found.work.searches().cloned().collect(),
-        already_done: Leftovers::new(&place).of(&found, line.holder.as_ref())?,
+        already_done,
         hold_ended,
         brief: brief.map(|(brief, _)| brief),
         draft: draft.map(|(draft, _)| draft),
@@ -206,10 +282,22 @@ fn get(args: &WorkGetArgs) -> Result<(WorkReport, String), CliError> {
         record: args.events.then(|| found.work.events.clone()),
         work: line,
     };
+    let ground = ground(
+        &place,
+        &found,
+        &args.id,
+        &report,
+        leftovers.stood_on(),
+        others,
+    )?;
     drop(moment);
     let here = place.here.clone();
     place.answered()?;
-    Ok((report, here))
+    Ok(Got {
+        report,
+        here,
+        ground,
+    })
 }
 
 /// One note of a search record in words.
@@ -384,11 +472,25 @@ pub(crate) fn say(report: &WorkReport, here: &str) {
 
 pub(crate) fn run(args: &WorkGetArgs) -> u8 {
     match get(args) {
-        Ok((report, here)) => {
+        Ok(Got {
+            mut report,
+            here,
+            mut ground,
+        }) => {
             if args.json {
-                crate::json_out::data("works get", &report);
+                let shown = crate::json_out::data_showing("works get", &mut report, |report| {
+                    if let Some(holder) = &mut report.work.holder {
+                        holder.seen = "x".repeat(holder.seen.len());
+                    }
+                });
+                if let Some(holder) = ground.as_mut().and_then(|ground| ground.holder.as_mut()) {
+                    holder.place = shown;
+                }
             } else {
                 say(&report, &here);
+            }
+            if let Some(ground) = ground {
+                note::answer(ground);
             }
             0
         }

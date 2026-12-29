@@ -6,7 +6,7 @@
 //! What a work said it does another part than, with `separately`, `rest` or `split`, counts for neither, and so does the work it
 //! reopens.
 
-use std::cell::OnceCell;
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use canon_model::work_event::{AnswerKind, Deliverable, WorkKind, WorkOpening, WorkState};
@@ -19,6 +19,7 @@ use super::db::DbError;
 use super::find::Found;
 use super::item_state::{Ground, States};
 use super::items::SCENARIOS;
+use super::note;
 use super::notices;
 use super::open::{is_row_done, same_version};
 use super::place::Place;
@@ -65,6 +66,10 @@ pub(crate) struct Leftovers<'p> {
     states: OnceCell<States>,
     /// The ids of the items of this repository.
     ids: OnceCell<HashSet<&'p str>>,
+    /// The items whose works were looked at, as a note spells them.
+    looked_at: RefCell<BTreeSet<String>>,
+    /// Whether works and evidence that no item names were looked at.
+    all_works: Cell<bool>,
 }
 
 /// Whether nobody is at the work: nobody holds it, or its holder is silent, so that anybody may claim it.
@@ -127,7 +132,14 @@ impl<'p> Leftovers<'p> {
             below: OnceCell::new(),
             states: OnceCell::new(),
             ids: OnceCell::new(),
+            looked_at: RefCell::default(),
+            all_works: Cell::new(false),
         }
+    }
+
+    /// What the answers so far stand on: the items whose works were looked at, and whether that was not all.
+    pub(crate) fn stood_on(self) -> (BTreeSet<String>, bool) {
+        (self.looked_at.into_inner(), self.all_works.get())
     }
 
     /// What can be said of the work `found`, which `holder` holds. `None` when nothing says that it is done: it is over, somebody
@@ -317,6 +329,10 @@ impl<'p> Leftovers<'p> {
         )?;
         let mut delivered = Delivered::default();
         for name in &target.names {
+            self.looked_at.borrow_mut().insert(note::spelled(&ItemRef {
+                repository: target.item.repository.clone(),
+                item: name.clone(),
+            }));
             let mut rows = finished.query(params![target.item.repository, name, found.key])?;
             while let Some(row) = rows.next()? {
                 let (id, repository): (String, String) = (row.get(0)?, row.get(1)?);
@@ -364,6 +380,7 @@ impl<'p> Leftovers<'p> {
         if let Some(states) = self.states.get() {
             return Ok(states);
         }
+        self.all_works.set(true);
         let repo = &self.place.repo;
         let read = States::of(
             repo,
@@ -387,6 +404,7 @@ impl<'p> Leftovers<'p> {
         if opening.list.is_empty() {
             return Ok(true);
         }
+        self.all_works.set(true);
         let mut said = self.place.db.conn().prepare_cached(
             "SELECT work.id, repository.name, work.private, work.ended_at, row.state, row.version
              FROM row JOIN work ON work.key = row.work JOIN repository ON repository.id = work.repository

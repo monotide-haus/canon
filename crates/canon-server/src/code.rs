@@ -11,7 +11,7 @@
 //! Fetching writes objects and refs only, never a file of the folder, so it takes no lock of the store: reads and writes go
 //! on. Fetches of one repository follow each other, those of two repositories do not.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::fs::OpenOptions;
 use std::io::Write as _;
@@ -36,6 +36,8 @@ pub(crate) const FIRST_FETCH: Duration = Duration::from_mins(30);
 const FRESH: Duration = Duration::from_mins(1);
 /// How long a host that is asked for something may say nothing.
 const SILENT: Duration = Duration::from_secs(20);
+/// How many commits one fetch names at most.
+const AT_ONCE: usize = 256;
 
 /// A user name and a secret for the code host.
 #[derive(Clone)]
@@ -150,8 +152,8 @@ pub(crate) struct Remote {
 /// How a call to another host failed.
 #[derive(Debug)]
 pub(crate) enum Failed {
-    /// The host answered that it has no such commit or branch.
-    Absent,
+    /// The host answered that it has no such commit or branch, in these words.
+    Absent(String),
     /// No useful answer; the text holds no secret.
     Unreachable(String),
 }
@@ -159,7 +161,7 @@ pub(crate) enum Failed {
 impl From<Failed> for StoreError {
     fn from(failed: Failed) -> StoreError {
         match failed {
-            Failed::Absent => unavailable("the code host does not have what was asked for"),
+            Failed::Absent(_) => unavailable("the code host does not have what was asked for"),
             Failed::Unreachable(why) => unavailable(format!("the code host gave no answer: {why}")),
         }
     }
@@ -258,18 +260,19 @@ pub(crate) fn signed(git: Git, remote: &Remote, limit: Duration) -> Result<Strin
         let GitError::Refused { said, .. } = &failure else {
             return unreachable(failure.to_string());
         };
-        if ["not our ref", "couldn't find remote ref"]
-            .iter()
-            .any(|absent| said.contains(absent))
-        {
-            return Failed::Absent;
-        }
         let said = match &remote.credential {
             // git does not print it; nothing below git can make it
             Some(credential) => said.replace(&credential.secret, "[secret]"),
             None => said.clone(),
         };
-        unreachable(said)
+        if ["not our ref", "couldn't find remote ref"]
+            .iter()
+            .any(|absent| said.contains(absent))
+        {
+            Failed::Absent(said)
+        } else {
+            unreachable(said)
+        }
     })
 }
 
@@ -364,22 +367,91 @@ pub(crate) fn pin(folder: &Path, sha: &str) -> Result<bool, StoreError> {
     Ok(true)
 }
 
-/// Ask `remote` for the commit `sha` by its name, which also finds one that no branch holds any more.
+/// Those of `names`, whole commit ids, that the folder has as commits; each of them is pinned.
+pub(crate) fn pin_all<'n>(
+    folder: &Path,
+    names: &[&'n str],
+) -> Result<HashSet<&'n str>, StoreError> {
+    let asked: String = names.iter().flat_map(|name| [*name, "\n"]).collect();
+    let kinds = Git::new(folder, ["cat-file", "--batch-check=%(objecttype)"])
+        .stdin(asked)
+        .text()?;
+    let there: HashSet<&str> = names
+        .iter()
+        .zip(kinds.lines())
+        .filter(|(_, kind)| *kind == "commit")
+        .map(|(name, _)| *name)
+        .collect();
+    let pins: String = there
+        .iter()
+        .map(|name| format!("update refs/canon/code/{name} {name}\n"))
+        .collect();
+    Git::new(folder, ["update-ref", "--stdin"])
+        .stdin(pins)
+        .run()?;
+    Ok(there)
+}
+
+/// Ask `remote` for the commits `names` by their names, which also finds those that no branch holds any more. One the host
+/// does not have refuses them all.
 pub(crate) fn by_name(
     folder: &Path,
     remote: &Remote,
-    sha: &str,
+    names: &[&str],
     limit: Duration,
 ) -> Result<(), Failed> {
-    let args = [
+    let mut args = vec![
         "fetch",
         "-q",
         "--no-tags",
         "--no-write-fetch-head",
         &remote.url,
-        sha,
     ];
+    args.extend(names);
     ask(folder, remote, &args, limit).map(|_quiet| ())
+}
+
+/// Bring the commits `names` into the folder and pin them, [`AT_ONCE`] with one fetch: those the host has. One it does not
+/// have it names, and the others are asked for again together, before any object has come. When it refuses without a name, half
+/// of them are asked for, and so on until one is left, which is the one. `remote` says the host and its credential before each
+/// fetch, so a token that runs out meanwhile is replaced.
+pub(crate) fn bring_all<'n>(
+    folder: &Path,
+    remote: &dyn Fn() -> Result<Remote, Failed>,
+    names: &[&'n str],
+    limit: Duration,
+) -> Result<HashSet<&'n str>, StoreError> {
+    let mut there = HashSet::new();
+    let mut left = names.to_vec();
+    // how many of the first ones a refusal without a name was about: the host lacks one of them
+    let mut doubted = 0;
+    while !left.is_empty() {
+        if doubted == 1 {
+            left.remove(0);
+            doubted = 0;
+            continue;
+        }
+        let some = if doubted == 0 { AT_ONCE } else { doubted / 2 };
+        let some = left.len().min(some);
+        match by_name(folder, &remote()?, &left[..some], limit) {
+            // pinned at once: the next fetch tells the host of them, and gets nothing twice
+            Ok(()) => {
+                there.extend(pin_all(folder, &left.drain(..some).collect::<Vec<_>>())?);
+                doubted = doubted.saturating_sub(some);
+            }
+            Err(Failed::Absent(said)) => {
+                doubted = match left[..some].iter().position(|name| said.contains(name)) {
+                    Some(named) => {
+                        left.remove(named);
+                        0
+                    }
+                    None => some,
+                };
+            }
+            Err(silent) => return Err(silent.into()),
+        }
+    }
+    Ok(there)
 }
 
 /// Bring the commit `sha` from `remote` into the folder: by its name, else with every branch and pull request.
@@ -390,8 +462,8 @@ fn bring(
     proves_absence: bool,
     limit: Duration,
 ) -> Result<Found, StoreError> {
-    let mut answer = by_name(folder, remote, sha, limit);
-    if matches!(answer, Err(Failed::Absent)) {
+    let mut answer = by_name(folder, remote, &[sha], limit);
+    if matches!(answer, Err(Failed::Absent(_))) {
         answer = fetch_refs(folder, remote, true, limit);
     }
     if pin(folder, sha)? {

@@ -138,6 +138,21 @@ impl LintPolicy {
         self.old_keys
     }
 
+    /// Whether the same evidence can be stale later with no record and no commit in between: a predicate of
+    /// `evidence-stale` reads the time, as the policy asks now or as an approval left it, which still judges the records
+    /// written since.
+    pub fn staleness_reads_the_time(&self) -> bool {
+        std::iter::once(&self.now)
+            .chain(self.history.approved())
+            .any(|settings| {
+                matches!(
+                    &settings.rule(RuleId::EVIDENCE_STALE).options,
+                    Options::Stale { max_commits_behind, surface_scoped }
+                        if max_commits_behind.reads_the_time() || surface_scoped.reads_the_time()
+                )
+            })
+    }
+
     /// Whether the policy writes `rule`, at `off` included.
     pub fn is_written(&self, rule: RuleId) -> bool {
         self.written.contains(&rule)

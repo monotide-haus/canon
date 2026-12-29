@@ -358,6 +358,7 @@ pub(crate) fn write(
     let store = crate::stores::open_store(&place.repo.join("canon.yaml"))
         .map_err(|error| crate::read_cause::store_cli_error(&error))?;
     let stand_ins;
+    let asked = events;
     let events = match (private, &place.private) {
         (Some(before), Some(folder)) => {
             super::private::keep(folder, events)
@@ -368,6 +369,7 @@ pub(crate) fn write(
         (Some(_), None) => return Err(not_kept()),
         (None, _) => events,
     };
+    super::note::recorded(place.db.conn(), &place.here, asked)?;
     store.persist_many(events).map(drop).map_err(|error| {
         crate::cli_error::failed(
             "WRITE_FAILED",

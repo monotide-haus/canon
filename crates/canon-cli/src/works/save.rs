@@ -103,6 +103,7 @@ fn check_and_write(
         &to.states,
     )?;
     tx.commit().map_err(|error| db_error(&error.into()))?;
+    super::note::held_or_drafted(&place.here, &found.id);
     Ok((to.hold, at, true))
 }
 

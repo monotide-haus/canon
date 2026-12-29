@@ -149,6 +149,11 @@ impl History {
             .map_or(&self.before, |(_, settings)| settings)
     }
 
+    /// The settings after each approved step, the earliest first.
+    pub(crate) fn approved(&self) -> impl Iterator<Item = &Settings> {
+        self.steps.iter().map(|(_, settings)| settings)
+    }
+
     /// The settings approved at `at`.
     pub(crate) fn at(&self, at: DateTime<Utc>) -> &Settings {
         self.steps

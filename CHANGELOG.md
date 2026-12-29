@@ -6,6 +6,8 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one section of the policy (`canon-0-72-lint`).
 
+A server answers `works get` without a new canon while nothing the answer stands on has moved, `works list` says which works to read again, and an import asks for the commits its records name many at a time (`canon-0-73-server-load`, #476, #488).
+
 ### Before you upgrade
 
 - **Upgrade canon on every machine, in CI and on the server first. Then move the policy.** An older canon fails `canon gate check` on the key `lint`.
@@ -13,6 +15,7 @@ Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one se
 - The moved policy asks for the same as before, and what was a violation stays one. One case changes, and the preview says so: with `spec_coverage.scope` and nothing but `require_proof: { mode: warn }`, a scenario that names a subject without a record becomes a warning.
 - Whoever runs a canon server moves the policy of each repository with `canon-server migrate --repository <owner/name> --approver <name> --note "<their words>" --relayed-via <tool> --relay-ref <source>`; the approval says that their answer was passed on. Without `--approver` the command, like `canon-server import`, finishes everything else and warns with `POLICY_MIGRATION_WAITS`.
 - `canon migrate-revert` does not take back a policy that a person approved. Restore `.canon/policy.yaml` and `.canon/policy.approval.json` from git.
+- What the server keeps of `works get` asks for nothing to be moved, in either direction: it is in the server's memory and ends with it, and no record, setting or table of the database changes for it. On 0.72 again, a client that compares `version` reads by `movedAt`, since 0.72 does not send it.
 
 ### Added
 
@@ -20,6 +23,8 @@ Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one se
 - A rule judges the records written after a person approved it. One you turn on or tighten leaves the earlier records alone.
 - `canon policy get` lists every rule with its level, its options and since when it holds. `canon context` shows the same under `policy.lint`.
 - `brief.set-aside` (`warn`): `canon briefs check` tells of a line that writes down a discarded option (`Rejected:`, 「버린 안:」, 「却下案:」) and names no decision, or nothing but the decision. A decision is named by a match of `workflows.patterns` in `canon.yaml`; a repository that declares none is not asked. Briefs approved before 2026-12-29 are left alone (`canon-0-73-set-aside`, #486).
+- `version` in each row of `canon works list --json`. It is another one once `canon works get` shows you something else of that work, so whoever follows many works reads only those whose value moved. Unlike `movedAt` it moves with a saved draft, a claim, a take-over and a release, and when another work or an item changes the answer. The last call of a holder, `holder.seen`, does not move it (#476).
+- `draftAt` in the same row: when the last draft of the work was saved, as `canon works get` shows it. Whoever asks only for that no longer reads every work (#476).
 
 ### Changed
 
@@ -29,10 +34,16 @@ Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one se
 - The violations of `ci-run` and `proof-level` begin with the name of the rule instead of `spec_coverage.require_ci_run` and `spec_coverage.require_proof`.
 - `canon status --json` is `statusVersion` 6: `policy.lint` lists the rules the policy writes, in place of `policy.spec_coverage`. The text shows a line for each rule.
 - `canon context --json` is `capabilityVersion` 7: `policy.lint` replaces `policy.staleness`, `policy.spec_coverage`, `policy.evidence_binding` and `policy.reviews`.
+- A canon server keeps the answers of `works get`, at most 64 MiB of them, and gives one again byte for byte until its work, another work on the same items, an item, a roadmap it asked, the settings or the code moved, or the day in UTC ended. The last call of the holder is always the present one. What a token may not read, no kept answer tells it (#476).
+- `canon-server import` asks for the commits that records name in fetches of up to 256 instead of one by one. A commit the code host lacks is left out, and the others are still asked for together. `missingCommits` says the same as before (#488).
 
 ### Removed
 
 - The policy keys `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental`. canon reads neither them nor a `lint` section beside them: `canon gate check` fails with one violation that names the keys and `canon migrate`, grades no rule until they are gone, and a write that a rule judges is refused with `CONFIG_INVALID`.
+
+### Fixed
+
+- `canon-server import` gets a new credential for each call of the code host. An import that took longer than an hour ended when the token of the GitHub App did (#488).
 
 ## 0.72.0 (2026-12-29)
 

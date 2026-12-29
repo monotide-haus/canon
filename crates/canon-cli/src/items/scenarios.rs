@@ -118,6 +118,9 @@ fn is_in(pass: &Pass<'_>, project: Option<&ProjectId>, scenario: Option<&Scenari
 
 /// Puts into `gate` what the four checks that call evidence stale say of the scenarios of `pass`, whose records are `ctx`'s.
 fn judge(repo: &Path, ctx: &GateContext, pass: &Pass<'_>, gate: &mut Gate) {
+    if ctx.policy.lint.staleness_reads_the_time() {
+        crate::works::note::for_now();
+    }
     let mut violations: Vec<Violation> = StalenessCheck.run(ctx);
     violations.extend(TestTargetCheck.run(ctx));
     // of the spec coverage rules only a required CI run calls evidence stale

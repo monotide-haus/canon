@@ -330,6 +330,7 @@ pub(crate) fn of_others(place: &Place, line: &ItemEvent) -> Result<(), CliError>
         return Ok(());
     };
     keep_for_others(place, &lines, &about)?;
+    super::note::anybody();
     Ok(())
 }
 
@@ -363,7 +364,7 @@ fn keep_for_others(place: &Place, lines: &Lines, about: &[About]) -> Result<(), 
 
 /// The items of this repository that the work `found` is about and that mean something else since anybody looked for it.
 pub(crate) fn not_looked_at(place: &Place, found: &Found) -> Result<Vec<String>, CliError> {
-    let Some(lines) = lines(place, &place.items)? else {
+    let Some(lines) = lines(place, &place.items)?.filter(|lines| lines.is_any_changed()) else {
         return Ok(Vec::new());
     };
     let targets = place

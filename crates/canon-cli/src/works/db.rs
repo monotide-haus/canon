@@ -122,6 +122,7 @@ impl Db {
             tx.execute(&format!("DELETE FROM {kept} WHERE repository = ?1"), [name])?;
         }
         tx.commit()?;
+        super::note::everything();
         Ok(())
     }
 
