@@ -101,10 +101,7 @@ pub(crate) fn check_cross_repo_deps(
     violations: &mut Vec<RoadmapViolation>,
     not_checked: &mut Vec<RoadmapUnchecked>,
 ) {
-    let has_cross = deps_map
-        .values()
-        .flatten()
-        .any(|dep| dep.contains(':'));
+    let has_cross = deps_map.values().flatten().any(|dep| dep.contains(':'));
     let place = if has_cross {
         Place::enter_without_items(repo, None).ok()
     } else {
@@ -383,7 +380,9 @@ pub(crate) fn check_required_fields(
             violations.push(schema_violation(
                 "ROADMAP_OWNER_REQUIRED",
                 format!("{base_ptr}/owner"),
-                format!("milestone `{id}` is missing required `owner` (`roadmap.require_owner: true`)"),
+                format!(
+                    "milestone `{id}` is missing required `owner` (`roadmap.require_owner: true`)"
+                ),
             ));
         }
         if cfg.require_target

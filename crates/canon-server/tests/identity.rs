@@ -2336,7 +2336,11 @@ fn portfolio_board_aggregates_readable_repos_and_filters_without_leaking() {
     );
     let mixed = send("GET", &mixed_url, &[("X-Id-Token", ana.as_str())], None);
     assert_eq!(mixed.0, 200, "mixed portfolio: {}", mixed.1);
-    assert_eq!(mixed.1["data"]["omittedRepos"], 2, "omittedRepos: {}", mixed.1);
+    assert_eq!(
+        mixed.1["data"]["omittedRepos"], 2,
+        "omittedRepos: {}",
+        mixed.1
+    );
     assert_eq!(mixed.1["data"]["summary"]["reposTotal"], 1);
     assert_eq!(
         mixed.1["data"]["errors"].as_array().map(Vec::len),
@@ -2393,5 +2397,8 @@ fn portfolio_board_refuses_non_read_methods_and_unauthenticated_requests() {
 
     // Unauthenticated requests are refused with 401.
     let unauth = send("GET", &url, &[], None);
-    assert_eq!(unauth.0, 401, "unauthenticated portfolio board should be 401");
+    assert_eq!(
+        unauth.0, 401,
+        "unauthenticated portfolio board should be 401"
+    );
 }

@@ -127,6 +127,8 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("ledger compact", Holds::OnCommit, "a destructive commit: moves superseded ledger files into the archive"),
     ("migrate", Holds::OnCommit, "a destructive commit: moves, rewrites and renames what the plan lists"),
     ("migrate-revert", Holds::OnCommit, "a destructive commit: restores the tree and the git index to the snapshot the migrate took"),
+    ("milestones reschedule", Holds::Always, "rewrites the milestone target in the roadmap and appends a milestone_event record to the ledger"),
+    ("milestones health", Holds::Always, RECORD_WRITER),
     ("plugins sync", Holds::Always, RECORD_WRITER),
     ("policy approve", Holds::Always, "writes .canon/policy-approval.yaml, a file `migrate` backs up"),
     ("prompts create", Holds::Always, CANON_DIR_WRITER),

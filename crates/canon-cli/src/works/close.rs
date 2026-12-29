@@ -476,7 +476,11 @@ pub(crate) fn run(args: &WorkCloseArgs) -> u8 {
             );
         }
         if !report.newly_ready_works.is_empty() {
-            crate::say!(false, "newly ready: {}", report.newly_ready_works.join(", "));
+            crate::say!(
+                false,
+                "newly ready: {}",
+                report.newly_ready_works.join(", ")
+            );
         }
     })
 }

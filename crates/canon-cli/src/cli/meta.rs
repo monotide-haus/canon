@@ -5,9 +5,9 @@ use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, CiRunsCommand, Command, ContextPackCommand,
     DirectiveCommand, DispatchCommand, DivergenceCliCommand, EvidenceCommand, FeatureCommand,
     FileCommand, FindingCommand, GateCommand, GraphCommand, InventoryCommand, ItemCommand,
-    LedgerCommand, MilestoneCommand, PluginCommand, PolicyCommand, PromptCommand, RecordsCommand, ReportCommand,
-    ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand, TaskCommand,
-    TextCommand, WorkCommand, WorkflowCommand,
+    LedgerCommand, MilestoneCommand, PluginCommand, PolicyCommand, PromptCommand, RecordsCommand,
+    ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand,
+    TaskCommand, TextCommand, WorkCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 

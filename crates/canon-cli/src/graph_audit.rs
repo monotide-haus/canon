@@ -28,7 +28,9 @@ use crate::context::resolve_repo_root;
 use crate::directives::DirectiveState;
 use crate::reports::Report;
 use crate::roadmap::count::Unread;
-use crate::roadmap::{contained_text, load_roadmap_section, milestones, DEFAULT_CANON_ROADMAP_PATH};
+use crate::roadmap::{
+    contained_text, load_roadmap_section, milestones, DEFAULT_CANON_ROADMAP_PATH,
+};
 use crate::workflow::define::Definitions;
 use crate::works::items::Items;
 use crate::works::list::all_for_board;
@@ -208,7 +210,11 @@ fn read_roadmap_directives(repo: &Path) -> BTreeSet<String> {
 }
 
 /// Collect directive numbers recorded in `.canon/ledger/kind=directive_event/`.
-fn read_ledger_directives(repo: &Path, unread: &mut Vec<Unread>, seen: &mut HashSet<(String, String)>) -> BTreeSet<String> {
+fn read_ledger_directives(
+    repo: &Path,
+    unread: &mut Vec<Unread>,
+    seen: &mut HashSet<(String, String)>,
+) -> BTreeSet<String> {
     let mut numbers = BTreeSet::new();
     match GitTier::new(repo.join(paths::LEDGER_DIR))
         .read_shared(&TierQuery::kind(RecordKind::DirectiveEvent))
@@ -376,7 +382,8 @@ fn build(args: &GraphAuditArgs) -> Result<GraphAuditReport, CliError> {
     let mut cycles = Vec::new();
 
     // 1. Directives: gather from ledger, works, and roadmap, then audit forward linkage.
-    let mut directive_numbers = read_ledger_directives(&repo, &mut unknown_sources, &mut unread_seen);
+    let mut directive_numbers =
+        read_ledger_directives(&repo, &mut unknown_sources, &mut unread_seen);
     directive_numbers.extend(read_roadmap_directives(&repo));
     for row in &visible_works {
         for num in row.found.work.directives() {
@@ -469,8 +476,7 @@ fn build(args: &GraphAuditArgs) -> Result<GraphAuditReport, CliError> {
         }
     }
 
-    let local_milestone_ids: HashSet<&str> =
-        milestones_doc.iter().map(|m| m.id.as_str()).collect();
+    let local_milestone_ids: HashSet<&str> = milestones_doc.iter().map(|m| m.id.as_str()).collect();
     let mut milestone_edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
 
     for m in &milestones_doc {
@@ -497,9 +503,10 @@ fn build(args: &GraphAuditArgs) -> Result<GraphAuditReport, CliError> {
         for dep in &m.depends_on {
             if let Some((other_repo, _other_id)) = dep.split_once(':') {
                 if other_repo != place.here {
-                    let readable = place.covered.iter().any(|c| {
-                        c.name == other_repo && c.readable && c.not_ready.is_none()
-                    });
+                    let readable = place
+                        .covered
+                        .iter()
+                        .any(|c| c.name == other_repo && c.readable && c.not_ready.is_none());
                     if !readable {
                         push_unread(
                             &mut unknown_sources,
@@ -737,7 +744,10 @@ mod tests {
         edges.insert("m2".to_string(), ["m3".to_string()].into_iter().collect());
         edges.insert("m3".to_string(), ["m1".to_string()].into_iter().collect());
         edges.insert("m1".to_string(), ["m2".to_string()].into_iter().collect());
-        edges.insert("self".to_string(), ["self".to_string()].into_iter().collect());
+        edges.insert(
+            "self".to_string(),
+            ["self".to_string()].into_iter().collect(),
+        );
         edges.insert("leaf".to_string(), BTreeSet::new());
 
         let found = find_cycles(&edges);

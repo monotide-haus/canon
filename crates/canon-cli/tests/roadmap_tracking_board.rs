@@ -396,7 +396,10 @@ fn roadmap_tracking_08_works_calibrate_prior_tenth_prorata_isolation_and_no_cost
         .iter()
         .find(|c| c["workKind"] == "fix")
         .unwrap();
-    assert!((cls["scaleFactor"].as_f64().unwrap() - 0.10).abs() < 1e-6, "{cls:#}");
+    assert!(
+        (cls["scaleFactor"].as_f64().unwrap() - 0.10).abs() < 1e-6,
+        "{cls:#}"
+    );
     assert_eq!(cls["status"], "default_tenth", "{cls:#}");
     assert_eq!(cls["insufficientData"], true, "{cls:#}");
     assert_eq!(cls["directPairedCount"], 0, "{cls:#}");
@@ -412,7 +415,12 @@ w2\tacme/shop\tbo\tbuild\t300\t50\t350\t90000\t100\tsession_prorata\t15.00
     let tsv_path = shop.repo().join(".home/actuals.tsv");
     let cal_tsv = shop.answer(
         "cy",
-        &["works", "calibrate", "--actuals-tsv", tsv_path.to_str().unwrap()],
+        &[
+            "works",
+            "calibrate",
+            "--actuals-tsv",
+            tsv_path.to_str().unwrap(),
+        ],
     );
     assert_eq!(cal_tsv["ok"], true, "{cal_tsv:#}");
     let tsv_cls = &cal_tsv["data"]["classes"][0];
@@ -443,7 +451,13 @@ fn roadmap_tracking_09_board_since_delta_burnup_stale_asks_hot_sheet_and_clean_g
     let done_id = shop.opened("ada", &["design#login", "--title", "Recent win"]);
     shop.ok(
         "ada",
-        &["works", "close", &done_id, "--delivered", "code=src/session.rs"],
+        &[
+            "works",
+            "close",
+            &done_id,
+            "--delivered",
+            "code=src/session.rs",
+        ],
     );
 
     // 2) An open work with a stale unanswered ask (36 hours old) bound to `m1`.
@@ -521,7 +535,11 @@ fn roadmap_tracking_09_board_since_delta_burnup_stale_asks_hot_sheet_and_clean_g
             .any(|id| id == &json!(done_id)),
         "expected {done_id} in delta.completedWorks: {delta:#}"
     );
-    assert_eq!(delta["slippedMilestones"].as_array().unwrap().len(), 1, "{delta:#}");
+    assert_eq!(
+        delta["slippedMilestones"].as_array().unwrap().len(),
+        1,
+        "{delta:#}"
+    );
     assert_eq!(delta["slippedMilestones"][0]["id"], "m1");
     assert!(
         delta["waitingOnOperator"]
@@ -539,7 +557,10 @@ fn roadmap_tracking_09_board_since_delta_burnup_stale_asks_hot_sheet_and_clean_g
 
     // 3-line hot sheet.
     let hot = &data["hotSheet"];
-    assert!(hot["completed"].as_str().is_some_and(|s| !s.is_empty()), "{hot:#}");
+    assert!(
+        hot["completed"].as_str().is_some_and(|s| !s.is_empty()),
+        "{hot:#}"
+    );
     assert!(
         hot["atRiskOrBlocked"]
             .as_str()
@@ -547,9 +568,7 @@ fn roadmap_tracking_09_board_since_delta_burnup_stale_asks_hot_sheet_and_clean_g
         "{hot:#}"
     );
     assert!(
-        hot["needsDecision"]
-            .as_str()
-            .is_some_and(|s| !s.is_empty()),
+        hot["needsDecision"].as_str().is_some_and(|s| !s.is_empty()),
         "{hot:#}"
     );
 
@@ -614,26 +633,29 @@ fn roadmap_tracking_10_graph_audit_flags_forward_gaps_backward_orphans_and_cycle
 
     let gaps = data["forwardGaps"].as_array().unwrap();
     assert!(
-        gaps.iter().any(|g| g["kind"] == "directive" && g["id"] == "3001"),
+        gaps.iter()
+            .any(|g| g["kind"] == "directive" && g["id"] == "3001"),
         "expected unlinked directive 3001 in forwardGaps: {gaps:#?}"
     );
     assert!(
-        gaps.iter().any(|g| g["kind"] == "milestone" && g["id"] == "m-empty"),
+        gaps.iter()
+            .any(|g| g["kind"] == "milestone" && g["id"] == "m-empty"),
         "expected empty milestone in forwardGaps: {gaps:#?}"
     );
 
     let orphans = data["backwardOrphans"].as_array().unwrap();
     assert!(
-        orphans.iter().any(|o| o["kind"] == "work" && o["id"] == orphan_id),
+        orphans
+            .iter()
+            .any(|o| o["kind"] == "work" && o["id"] == orphan_id),
         "expected orphan work `{orphan_id}` in backwardOrphans: {orphans:#?}"
     );
 
     let cycles = data["cycles"].as_array().unwrap();
     assert!(
-        cycles.iter().any(|c| {
-            c["domain"] == "milestone"
-                && c["nodes"] == json!(["m-a", "m-b"])
-        }),
+        cycles
+            .iter()
+            .any(|c| { c["domain"] == "milestone" && c["nodes"] == json!(["m-a", "m-b"]) }),
         "expected milestone cycle [m-a, m-b] in cycles: {cycles:#?}"
     );
 }
@@ -655,7 +677,9 @@ fn roadmap_tracking_11_closed_kind_registry_registers_milestone_event_and_preser
     // Ensure the JSON wire representation still uses `owner`.
     let raw = serde_json::to_value(entry).unwrap();
     assert!(
-        raw.get("owner").and_then(Value::as_str).is_some_and(|s| !s.is_empty()),
+        raw.get("owner")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.is_empty()),
         "serialized kind registry entry must preserve `owner`: {raw:#}"
     );
 }
@@ -715,7 +739,10 @@ fn roadmap_tracking_12_unreadable_cross_repo_and_hidden_private_work_degrade_hon
     let audit = shop.on_server(&reader, "cy", &["graph", "audit"]);
     assert_eq!(audit["ok"], true, "{audit:#}");
     let audit_data = &audit["data"];
-    assert_eq!(audit_data["summary"]["uncountedPrivate"], 1, "{audit_data:#}");
+    assert_eq!(
+        audit_data["summary"]["uncountedPrivate"], 1,
+        "{audit_data:#}"
+    );
     assert!(
         audit_data["unknownSources"]
             .as_array()

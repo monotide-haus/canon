@@ -869,9 +869,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                     }
                 }
                 for ch_ref in &milestone.links.changes {
-                    if let Some(subj) =
-                        change_meta.get(ch_ref).and_then(|m| m.subject.as_deref())
-                    {
+                    if let Some(subj) = change_meta.get(ch_ref).and_then(|m| m.subject.as_deref()) {
                         if let Some(&dt) = subject_shipped_at.get(subj) {
                             consider(dt);
                         }

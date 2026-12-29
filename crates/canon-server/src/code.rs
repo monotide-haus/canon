@@ -799,7 +799,12 @@ mod tests {
         assert_eq!(
             Git::new(
                 &local_dir,
-                ["rev-parse", "--verify", "-q", "refs/canon/tags/v0.1.0^{commit}"],
+                [
+                    "rev-parse",
+                    "--verify",
+                    "-q",
+                    "refs/canon/tags/v0.1.0^{commit}"
+                ],
             )
             .answer()
             .expect("resolve lightweight mirrored tag"),
@@ -808,7 +813,12 @@ mod tests {
         assert_eq!(
             Git::new(
                 &local_dir,
-                ["rev-parse", "--verify", "-q", "refs/canon/tags/v1.0.0^{commit}"],
+                [
+                    "rev-parse",
+                    "--verify",
+                    "-q",
+                    "refs/canon/tags/v1.0.0^{commit}"
+                ],
             )
             .answer()
             .expect("resolve annotated mirrored tag"),
@@ -822,15 +832,21 @@ mod tests {
             Some("tag")
         );
         assert_eq!(
-            Git::new(&local_dir, ["rev-parse", "--verify", "-q", "refs/tags/v0.1.0"])
-                .answer()
-                .expect("local refs/tags stays clean for lightweight tag"),
+            Git::new(
+                &local_dir,
+                ["rev-parse", "--verify", "-q", "refs/tags/v0.1.0"]
+            )
+            .answer()
+            .expect("local refs/tags stays clean for lightweight tag"),
             None
         );
         assert_eq!(
-            Git::new(&local_dir, ["rev-parse", "--verify", "-q", "refs/tags/v1.0.0"])
-                .answer()
-                .expect("local refs/tags stays clean for annotated tag"),
+            Git::new(
+                &local_dir,
+                ["rev-parse", "--verify", "-q", "refs/tags/v1.0.0"]
+            )
+            .answer()
+            .expect("local refs/tags stays clean for annotated tag"),
             None
         );
 
@@ -851,7 +867,12 @@ mod tests {
         assert_eq!(
             Git::new(
                 &local_dir,
-                ["rev-parse", "--verify", "-q", "refs/canon/tags/v1.0.0^{commit}"],
+                [
+                    "rev-parse",
+                    "--verify",
+                    "-q",
+                    "refs/canon/tags/v1.0.0^{commit}"
+                ],
             )
             .answer()
             .expect("remaining tag preserved"),

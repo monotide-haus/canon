@@ -382,9 +382,7 @@ fn tags(repo: &Path, asked: &[&Milestone]) -> Result<Option<HashSet<String>>, Cl
             ])
             .run()
             .map_err(|error| {
-                crate::read_cause::repo_error(format!(
-                    "git cannot list the server tags: {error}"
-                ))
+                crate::read_cause::repo_error(format!("git cannot list the server tags: {error}"))
             })?;
         return Ok(Some(
             listed

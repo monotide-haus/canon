@@ -81509,8 +81509,9 @@
             "cli": {
               "valueName": "MILESTONE_ID"
             },
-            "help": "Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of",
+            "help": "Only the works of one of these milestones: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of. Several times for several",
             "name": "milestone",
+            "repeatable": true,
             "x-canon": {
               "option": "--milestone"
             }
@@ -81784,8 +81785,11 @@
                 "type": "integer"
               },
               "milestone": {
-                "description": "Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of",
-                "type": "string"
+                "description": "Only the works of one of these milestones: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of. Several times for several",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "mine": {
                 "description": "Only what this actor and session hold; on a canon server also what this machine keeps to send later",

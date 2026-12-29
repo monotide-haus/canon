@@ -361,7 +361,10 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("directives list", &["directives"]),
     ("directives mark", &["directive", "mark", "actor"]),
     ("milestones get", &["id"]),
-    ("milestones reschedule", &["id", "target", "reason", "actor"]),
+    (
+        "milestones reschedule",
+        &["id", "target", "reason", "actor"],
+    ),
     ("milestones health", &["id", "health", "note", "actor"]),
     ("items replace", &["actor"]),
     ("workflows get", &["id"]),

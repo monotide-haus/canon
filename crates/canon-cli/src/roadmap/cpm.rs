@@ -12,7 +12,17 @@ use super::count::MilestoneState;
 
 /// Schedule risk computed from lateness, float, blockers, declared health, and upstream dependencies.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
     JsonSchema,
 )]
 #[serde(rename_all = "snake_case")]
@@ -353,9 +363,30 @@ mod tests {
     fn diamond_dag_computes_critical_path_and_float() {
         let today = date(2026, 12, 1);
         let inputs = vec![
-            ms("m1", MilestoneState::InProgress, Some(date(2026, 12, 6)), &[], &[], false),
-            ms("m2", MilestoneState::Planned, Some(date(2026, 12, 16)), &["m1"], &[], false),
-            ms("m3", MilestoneState::Planned, Some(date(2026, 12, 9)), &["m1"], &[], false),
+            ms(
+                "m1",
+                MilestoneState::InProgress,
+                Some(date(2026, 12, 6)),
+                &[],
+                &[],
+                false,
+            ),
+            ms(
+                "m2",
+                MilestoneState::Planned,
+                Some(date(2026, 12, 16)),
+                &["m1"],
+                &[],
+                false,
+            ),
+            ms(
+                "m3",
+                MilestoneState::Planned,
+                Some(date(2026, 12, 9)),
+                &["m1"],
+                &[],
+                false,
+            ),
             ms(
                 "m4",
                 MilestoneState::Planned,
@@ -426,8 +457,22 @@ mod tests {
     fn negative_float_occurs_when_terminal_deadline_is_infeasible() {
         let today = date(2026, 12, 1);
         let inputs = vec![
-            ms("m1", MilestoneState::InProgress, Some(date(2026, 12, 16)), &[], &[], false),
-            ms("m2", MilestoneState::Planned, Some(date(2026, 12, 11)), &["m1"], &[], false),
+            ms(
+                "m1",
+                MilestoneState::InProgress,
+                Some(date(2026, 12, 16)),
+                &[],
+                &[],
+                false,
+            ),
+            ms(
+                "m2",
+                MilestoneState::Planned,
+                Some(date(2026, 12, 11)),
+                &["m1"],
+                &[],
+                false,
+            ),
         ];
 
         let result = analyze(&inputs, today);
@@ -442,9 +487,30 @@ mod tests {
     fn cycle_does_not_panic_and_marks_participants_at_risk() {
         let today = date(2026, 12, 1);
         let inputs = vec![
-            ms("a", MilestoneState::Planned, Some(date(2026, 12, 10)), &["b"], &[], false),
-            ms("b", MilestoneState::Planned, Some(date(2026, 12, 15)), &["a"], &[], false),
-            ms("c", MilestoneState::Done, Some(date(2026, 11, 20)), &[], &[], false),
+            ms(
+                "a",
+                MilestoneState::Planned,
+                Some(date(2026, 12, 10)),
+                &["b"],
+                &[],
+                false,
+            ),
+            ms(
+                "b",
+                MilestoneState::Planned,
+                Some(date(2026, 12, 15)),
+                &["a"],
+                &[],
+                false,
+            ),
+            ms(
+                "c",
+                MilestoneState::Done,
+                Some(date(2026, 11, 20)),
+                &[],
+                &[],
+                false,
+            ),
         ];
 
         let result = analyze(&inputs, today);

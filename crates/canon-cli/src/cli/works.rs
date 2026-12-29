@@ -343,9 +343,9 @@ pub struct WorkListArgs {
     /// Only the open works nobody holds that are done already: what they owe was built or delivered since they were opened
     #[arg(long)]
     pub already_done: bool,
-    /// Only the works of this milestone: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of
+    /// Only the works of one of these milestones: its id in the roadmap of this repository, or `<owner/name>:<id>` for one of another; `none` for those of no milestone, `unknown` for those nobody can say it of. Several times for several
     #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
-    pub milestone: Option<String>,
+    pub milestone: Vec<String>,
     /// Only the open works that are ready to start: no standing block, wait or open question
     #[arg(long)]
     pub ready: bool,

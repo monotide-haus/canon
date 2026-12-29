@@ -1030,8 +1030,12 @@ mod tests {
             );
         }
 
-        let rel_done = progress_of(&world.judge(json!({"release": {"tagPrefix": "v", "version": "1.0.0"}})));
-        assert_eq!((rel_done.done, rel_done.total, rel_done.pct), (1, 1, Some(100)));
+        let rel_done =
+            progress_of(&world.judge(json!({"release": {"tagPrefix": "v", "version": "1.0.0"}})));
+        assert_eq!(
+            (rel_done.done, rel_done.total, rel_done.pct),
+            (1, 1, Some(100))
+        );
 
         let empty = progress_of(&world.judge(json!({})));
         assert_eq!((empty.total, empty.pct), (0, None));

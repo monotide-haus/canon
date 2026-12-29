@@ -93,9 +93,7 @@ pub use records::{
     WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
-pub use work_event::{
-    AttributionMethod, VarianceReason, WaitSplitStatus, WorkContent, WorkEvent,
-};
+pub use work_event::{AttributionMethod, VarianceReason, WaitSplitStatus, WorkContent, WorkEvent};
 
 #[cfg(test)]
 mod fixtures;

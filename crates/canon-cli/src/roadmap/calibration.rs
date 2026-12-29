@@ -259,7 +259,9 @@ pub(crate) fn calibrate_rows(rows: &[CalibrationRow], source: &str) -> WorkCalib
                 }
                 if let (Some(active), Some(elapsed)) = (row.active_min, row.elapsed_min) {
                     if active.is_finite() && elapsed.is_finite() && active >= 0.0 && elapsed > 0.0 {
-                        bucket.direct_efficiency.push((active / elapsed).clamp(0.0, 1.0));
+                        bucket
+                            .direct_efficiency
+                            .push((active / elapsed).clamp(0.0, 1.0));
                     }
                 }
                 if let Some(tokens) = row.tokens_total {
@@ -450,7 +452,9 @@ pub(crate) fn parse_actuals_tsv(text: &str) -> Result<Vec<CalibrationRow>, CliEr
             if let Some(&idx) = headers.get(name) {
                 if let Some(val) = cols.get(idx) {
                     let trimmed = val.trim();
-                    if !trimmed.is_empty() && trimmed != "-" && !trimmed.eq_ignore_ascii_case("null")
+                    if !trimmed.is_empty()
+                        && trimmed != "-"
+                        && !trimmed.eq_ignore_ascii_case("null")
                     {
                         return Some(trimmed);
                     }
@@ -489,10 +493,11 @@ pub(crate) fn parse_actuals_tsv(text: &str) -> Result<Vec<CalibrationRow>, CliEr
         let estimate_raw_min = pick_col(&headers, &cols, &["estimate_raw_min"])
             .and_then(|s| s.parse::<f64>().ok())
             .filter(|v| v.is_finite() && *v > 0.0);
-        let attribution_method = pick_col(&headers, &cols, &["attribution_method"]).and_then(|raw| {
-            let lowered = raw.to_ascii_lowercase();
-            AttributionMethod::parse(&lowered)
-        });
+        let attribution_method =
+            pick_col(&headers, &cols, &["attribution_method"]).and_then(|raw| {
+                let lowered = raw.to_ascii_lowercase();
+                AttributionMethod::parse(&lowered)
+            });
 
         rows.push(CalibrationRow {
             repository,
@@ -539,9 +544,7 @@ fn load_closed_work_rows(repo: &Path) -> Result<Vec<CalibrationRow>, CliError> {
             let work_kind = opening
                 .map_or("fix", |(_, o)| o.work_kind.as_str())
                 .to_string();
-            let estimate_raw_min = opening
-                .and_then(|(_, o)| o.estimate_raw_min)
-                .map(f64::from);
+            let estimate_raw_min = opening.and_then(|(_, o)| o.estimate_raw_min).map(f64::from);
             let owner = opening.map(|(ev, _)| ev.envelope.actor.agent_id.clone());
 
             // Pick the latest closing carrying metrics, or the first closing if none has metrics.
@@ -685,9 +688,33 @@ mod tests {
     #[test]
     fn zero_direct_samples_stays_at_prior_tenth() {
         let rows = vec![
-            row("acme/shop", Some("ada"), "build", Some(30.0), Some(60.0), None, Some(AttributionMethod::Direct)),
-            row("acme/shop", Some("ada"), "build", Some(50.0), Some(80.0), Some(100.0), Some(AttributionMethod::SessionProrata)),
-            row("acme/shop", Some("ada"), "build", Some(40.0), Some(70.0), Some(100.0), None),
+            row(
+                "acme/shop",
+                Some("ada"),
+                "build",
+                Some(30.0),
+                Some(60.0),
+                None,
+                Some(AttributionMethod::Direct),
+            ),
+            row(
+                "acme/shop",
+                Some("ada"),
+                "build",
+                Some(50.0),
+                Some(80.0),
+                Some(100.0),
+                Some(AttributionMethod::SessionProrata),
+            ),
+            row(
+                "acme/shop",
+                Some("ada"),
+                "build",
+                Some(40.0),
+                Some(70.0),
+                Some(100.0),
+                None,
+            ),
         ];
 
         let report = calibrate_rows(&rows, "works");
@@ -741,8 +768,24 @@ mod tests {
     #[test]
     fn prorata_rows_never_affect_direct_scale_factor() {
         let direct_only = vec![
-            row("acme/shop", Some("ada"), "fix", Some(20.0), Some(30.0), Some(100.0), Some(AttributionMethod::Direct)),
-            row("acme/shop", Some("ada"), "fix", Some(25.0), Some(35.0), Some(100.0), Some(AttributionMethod::Direct)),
+            row(
+                "acme/shop",
+                Some("ada"),
+                "fix",
+                Some(20.0),
+                Some(30.0),
+                Some(100.0),
+                Some(AttributionMethod::Direct),
+            ),
+            row(
+                "acme/shop",
+                Some("ada"),
+                "fix",
+                Some(25.0),
+                Some(35.0),
+                Some(100.0),
+                Some(AttributionMethod::Direct),
+            ),
         ];
         let mut with_prorata = direct_only.clone();
         for _ in 0..10 {
@@ -759,7 +802,10 @@ mod tests {
 
         let r_direct = calibrate_rows(&direct_only, "works");
         let r_mixed = calibrate_rows(&with_prorata, "works");
-        assert_eq!(r_direct.classes[0].scale_factor, r_mixed.classes[0].scale_factor);
+        assert_eq!(
+            r_direct.classes[0].scale_factor,
+            r_mixed.classes[0].scale_factor
+        );
         assert_eq!(r_mixed.classes[0].prorata_count, 10);
         assert_eq!(r_mixed.classes[0].prorata_ratio_p50, Some(5.0));
     }
@@ -767,12 +813,32 @@ mod tests {
     #[test]
     fn review_ledger_splits_into_separate_reference_class() {
         let rows = vec![
-            row("acme/shop", Some("review-ledger"), "fix", Some(2.0), Some(3.0), Some(60.0), Some(AttributionMethod::Direct)),
-            row("acme/shop", Some("ada"), "fix", Some(30.0), Some(45.0), Some(60.0), Some(AttributionMethod::Direct)),
+            row(
+                "acme/shop",
+                Some("review-ledger"),
+                "fix",
+                Some(2.0),
+                Some(3.0),
+                Some(60.0),
+                Some(AttributionMethod::Direct),
+            ),
+            row(
+                "acme/shop",
+                Some("ada"),
+                "fix",
+                Some(30.0),
+                Some(45.0),
+                Some(60.0),
+                Some(AttributionMethod::Direct),
+            ),
         ];
         let report = calibrate_rows(&rows, "works");
         assert_eq!(report.classes.len(), 2);
-        let kinds: Vec<&str> = report.classes.iter().map(|c| c.work_kind.as_str()).collect();
+        let kinds: Vec<&str> = report
+            .classes
+            .iter()
+            .map(|c| c.work_kind.as_str())
+            .collect();
         assert_eq!(kinds, vec!["fix", "fix:review-ledger"]);
     }
 

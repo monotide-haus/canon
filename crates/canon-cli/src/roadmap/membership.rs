@@ -647,8 +647,13 @@ impl<'p> Roadmaps<'p> {
             .map(|target| ItemRef::parse(target, &found.repository))
             .collect();
         let direct: &[String] = opening.map_or(&[], |opening| opening.milestones.as_slice());
-        let mut membership =
-            self.judge_with_direct(&found.repository, Some(found.key), &found.id, &targets, direct)?;
+        let mut membership = self.judge_with_direct(
+            &found.repository,
+            Some(found.key),
+            &found.id,
+            &targets,
+            direct,
+        )?;
         if found.hidden {
             let unknown = membership.milestones_unknown.get_or_insert_default();
             unknown.not_read.push(Unread {

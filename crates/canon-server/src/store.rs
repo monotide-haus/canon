@@ -73,7 +73,11 @@ const NOT_OF_WORKS: [&str; 4] = [
 ];
 
 /// The kinds of records that decide which milestone counts a work: where an item went, which scenarios still stand, and milestone schedule events.
-const OF_MILESTONES: [&str; 3] = ["kind=item_event", "kind=scenario_state", "kind=milestone_event"];
+const OF_MILESTONES: [&str; 3] = [
+    "kind=item_event",
+    "kind=scenario_state",
+    "kind=milestone_event",
+];
 
 /// The kinds of records no state of an item rests on.
 const NOT_OF_ITEMS: [&str; 6] = [

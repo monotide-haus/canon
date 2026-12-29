@@ -142,11 +142,14 @@ fn persist_event(repo: &Path, event: &MilestoneEvent) -> Result<(), CliError> {
 }
 
 fn missing_milestone(id: &str) -> CliError {
-    refused("MILESTONE_NOT_FOUND", format!("there is no milestone `{id}`"))
-        .field("/id")
-        .hint(atip::Hint::text(
-            "`canon milestones list` shows the milestones there are",
-        ))
+    refused(
+        "MILESTONE_NOT_FOUND",
+        format!("there is no milestone `{id}`"),
+    )
+    .field("/id")
+    .hint(atip::Hint::text(
+        "`canon milestones list` shows the milestones there are",
+    ))
 }
 
 fn reschedule(args: &MilestoneRescheduleArgs) -> Result<MilestoneEventReport, CliError> {
@@ -254,9 +257,8 @@ fn reschedule(args: &MilestoneRescheduleArgs) -> Result<MilestoneEventReport, Cl
     persist_event(&repo, &record)?;
 
     let roadmap_updated = if let Some(file) = disk_file {
-        let mut rendered = serde_json::to_string_pretty(&doc).map_err(|error| {
-            failed("INTERNAL", format!("cannot format roadmap JSON: {error}"))
-        })?;
+        let mut rendered = serde_json::to_string_pretty(&doc)
+            .map_err(|error| failed("INTERNAL", format!("cannot format roadmap JSON: {error}")))?;
         rendered.push('\n');
         std::fs::write(&file, rendered).map_err(|error| {
             failed(
@@ -350,7 +352,10 @@ pub fn run_reschedule(args: &MilestoneRescheduleArgs) -> u8 {
                     );
                 }
                 _ => {
-                    println!("{}: {} ({})", report.milestone_id, report.event, report.event_id);
+                    println!(
+                        "{}: {} ({})",
+                        report.milestone_id, report.event, report.event_id
+                    );
                 }
             }
             0

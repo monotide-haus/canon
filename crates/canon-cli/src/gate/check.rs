@@ -6,9 +6,7 @@ use std::path::{Path, PathBuf};
 use canon_gate::lint::{Level, RuleId};
 use canon_gate::staleness::Unresolvable;
 use canon_gate::{FailureClass, GateContext, GateReport, Violation};
-use canon_model::{
-    paths, ChangeId, EvidenceRecord, MilestoneContent, MilestoneEvent, RecordKind,
-};
+use canon_model::{paths, ChangeId, EvidenceRecord, MilestoneContent, MilestoneEvent, RecordKind};
 use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
 use canon_store::git_tier::GitTier;

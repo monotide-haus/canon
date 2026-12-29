@@ -52,7 +52,11 @@ fn roadmap_tracking_01_direct_milestone_binding_and_cross_repo_visibility() {
     );
 
     // Without --milestone or --off-roadmap, roadmap.works: require refuses opening.
-    shop.refused("ada", &["works", "open", "design#login"], "WORK_MILESTONE_REQUIRED");
+    shop.refused(
+        "ada",
+        &["works", "open", "design#login"],
+        "WORK_MILESTONE_REQUIRED",
+    );
 
     // Direct --milestone satisfies roadmap.works: require without --off-roadmap.
     let opened = shop.ok(
@@ -78,7 +82,10 @@ fn roadmap_tracking_01_direct_milestone_binding_and_cross_repo_visibility() {
     // milestones get counts the directly bound work even though roadmap.json had only directives.
     let ms = shop.ok("ada", &["milestones", "get", "m1-core"]);
     assert_eq!(ms["milestone"]["state"], "in_progress");
-    assert_eq!(ms["milestone"]["counted"], json!({"what": "works", "named": 1, "finished": 0}));
+    assert_eq!(
+        ms["milestone"]["counted"],
+        json!({"what": "works", "named": 1, "finished": 0})
+    );
     assert_eq!(ms["milestone"]["progress"]["total"], 1);
     assert_eq!(ms["milestone"]["progress"]["inProgress"], 1);
 
@@ -87,7 +94,10 @@ fn roadmap_tracking_01_direct_milestone_binding_and_cross_repo_visibility() {
     let bm = &board_in_progress["milestones"][0];
     assert_eq!(bm["id"], "m1-core");
     assert_eq!(bm["state"], "in_progress", "{bm:#}");
-    assert_eq!(bm["counted"], json!({"what": "works", "named": 1, "finished": 0}));
+    assert_eq!(
+        bm["counted"],
+        json!({"what": "works", "named": 1, "finished": 0})
+    );
     assert!(
         bm["workIds"]
             .as_array()
@@ -105,8 +115,14 @@ fn roadmap_tracking_01_direct_milestone_binding_and_cross_repo_visibility() {
     let board_done = shop.ok("ada", &["board"]);
     let bm_done = &board_done["milestones"][0];
     assert_eq!(bm_done["state"], "done", "{bm_done:#}");
-    assert_eq!(bm_done["counted"], json!({"what": "works", "named": 1, "finished": 1}));
-    assert!(bm_done["doneAt"].is_string(), "expected doneAt on board: {bm_done:#}");
+    assert_eq!(
+        bm_done["counted"],
+        json!({"what": "works", "named": 1, "finished": 1})
+    );
+    assert!(
+        bm_done["doneAt"].is_string(),
+        "expected doneAt on board: {bm_done:#}"
+    );
 
     // Cross-repository visibility via --for-repository and direct cross-repo --milestone.
     let mut server = Server::of(["acme/app".to_string(), "acme/ops".to_string()]);
@@ -220,7 +236,13 @@ fn roadmap_tracking_02_invalid_or_unreadable_milestone_refused() {
     // Unknown local milestone refuses with MILESTONE_NOT_FOUND at /milestone and writes zero events.
     let err = shop.refused(
         "ada",
-        &["works", "open", "design#login", "--milestone", "does-not-exist"],
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--milestone",
+            "does-not-exist",
+        ],
         "MILESTONE_NOT_FOUND",
     );
     assert_eq!(err["field"], "/milestone");
@@ -318,7 +340,10 @@ fn roadmap_tracking_03_auto_unblock_ready_frontier_and_cross_repo_depends_on() {
         .iter()
         .map(|entry| entry["id"].as_str().unwrap())
         .collect();
-    assert!(ready_ids_before.contains(&blocker.as_str()), "{ready_ids_before:?}");
+    assert!(
+        ready_ids_before.contains(&blocker.as_str()),
+        "{ready_ids_before:?}"
+    );
     assert!(
         !ready_ids_before.contains(&dependent.as_str()),
         "{ready_ids_before:?}"
@@ -336,8 +361,14 @@ fn roadmap_tracking_03_auto_unblock_ready_frontier_and_cross_repo_depends_on() {
         .filter(|rec| rec["work_id"] == blocker)
         .map(|rec| rec["event"].as_str().unwrap().to_string())
         .collect();
-    assert!(blocker_events.contains(&"close".to_string()), "{blocker_events:?}");
-    assert!(blocker_events.contains(&"settle".to_string()), "{blocker_events:?}");
+    assert!(
+        blocker_events.contains(&"close".to_string()),
+        "{blocker_events:?}"
+    );
+    assert!(
+        blocker_events.contains(&"settle".to_string()),
+        "{blocker_events:?}"
+    );
 
     // Dependent now appears on the ready frontier.
     let ready_after = shop.ok("ada", &["works", "list", "--ready"]);
@@ -347,7 +378,10 @@ fn roadmap_tracking_03_auto_unblock_ready_frontier_and_cross_repo_depends_on() {
         .iter()
         .map(|entry| entry["id"].as_str().unwrap())
         .collect();
-    assert!(ready_ids_after.contains(&dependent.as_str()), "{ready_ids_after:?}");
+    assert!(
+        ready_ids_after.contains(&dependent.as_str()),
+        "{ready_ids_after:?}"
+    );
 
     // Cross-repo dependsOn in roadmap check: valid remote milestone passes, unknown fails, unreadable goes to notChecked.
     let mut server = Server::of(["acme/app".to_string(), "acme/ops".to_string()]);
@@ -398,14 +432,20 @@ fn roadmap_tracking_03_auto_unblock_ready_frontier_and_cross_repo_depends_on() {
         .iter()
         .map(|v| v["code"].as_str().unwrap())
         .collect();
-    assert!(codes.contains(&"ROADMAP_UNKNOWN_DEPENDENCY"), "{bad_check:#}");
+    assert!(
+        codes.contains(&"ROADMAP_UNKNOWN_DEPENDENCY"),
+        "{bad_check:#}"
+    );
 
     // Unreadable covered repo records notChecked without failing local check.
     server.closed = Some("acme/ops");
     let closed_check = server.run("acme/app", "ada", &["roadmap", "check"]);
     assert_eq!(closed_check["ok"], true, "{closed_check:#}");
     assert!(
-        !closed_check["data"]["notChecked"].as_array().unwrap().is_empty(),
+        !closed_check["data"]["notChecked"]
+            .as_array()
+            .unwrap()
+            .is_empty(),
         "{closed_check:#}"
     );
 }
@@ -426,12 +466,20 @@ fn roadmap_tracking_04_block_validation_cycle_detection_and_required_fields() {
     assert_eq!(err_missing["field"], "/on");
 
     // Self-block refuses with DEPENDENCY_CYCLE_CONFLICT.
-    shop.refused("ada", &["works", "block", &w1, "--on", &w1], "DEPENDENCY_CYCLE_CONFLICT");
+    shop.refused(
+        "ada",
+        &["works", "block", &w1, "--on", &w1],
+        "DEPENDENCY_CYCLE_CONFLICT",
+    );
 
     // Transitive cycle w1 -> w2 -> w3 -> w1 refuses with DEPENDENCY_CYCLE_CONFLICT.
     shop.ok("ada", &["works", "block", &w1, "--on", &w2]);
     shop.ok("ada", &["works", "block", &w2, "--on", &w3]);
-    let err_cycle = shop.refused("ada", &["works", "block", &w3, "--on", &w1], "DEPENDENCY_CYCLE_CONFLICT");
+    let err_cycle = shop.refused(
+        "ada",
+        &["works", "block", &w3, "--on", &w1],
+        "DEPENDENCY_CYCLE_CONFLICT",
+    );
     assert!(
         err_cycle["message"].as_str().unwrap().contains("->"),
         "{err_cycle:#}"
@@ -477,11 +525,15 @@ fn roadmap_tracking_04_block_validation_cycle_detection_and_required_fields() {
         .map(|v| (v["code"].as_str().unwrap(), v["path"].as_str().unwrap()))
         .collect();
     assert!(
-        codes_and_paths.iter().any(|(c, p)| *c == "ROADMAP_OWNER_REQUIRED" && p.contains("/milestones/2/")),
+        codes_and_paths
+            .iter()
+            .any(|(c, p)| *c == "ROADMAP_OWNER_REQUIRED" && p.contains("/milestones/2/")),
         "{codes_and_paths:?}"
     );
     assert!(
-        codes_and_paths.iter().any(|(c, p)| *c == "ROADMAP_TARGET_REQUIRED" && p.contains("/milestones/2/")),
+        codes_and_paths
+            .iter()
+            .any(|(c, p)| *c == "ROADMAP_TARGET_REQUIRED" && p.contains("/milestones/2/")),
         "{codes_and_paths:?}"
     );
     // Neither historical (doneAt) nor shipped (Done) milestone is flagged.
@@ -667,7 +719,12 @@ fn roadmap_tracking_05_milestone_events_progress_and_server_tags() {
             "--json",
         ],
     );
-    assert_eq!(bad_format_out.status.code(), Some(2), "{}", said(&bad_format_out));
+    assert_eq!(
+        bad_format_out.status.code(),
+        Some(2),
+        "{}",
+        said(&bad_format_out)
+    );
     let bad_format: Value = serde_json::from_slice(&bad_format_out.stdout).unwrap();
     assert_eq!(bad_format["error"]["code"], "INPUT_INVALID");
     assert_eq!(bad_format["error"]["field"], "/target");
@@ -702,7 +759,10 @@ fn roadmap_tracking_05_milestone_events_progress_and_server_tags() {
     git(shop.repo(), &["add", "-A"]);
     git(shop.repo(), &["commit", "-qm", "add roadmap"]);
     let head = git(shop.repo(), &["rev-parse", "HEAD"]);
-    git(shop.repo(), &["update-ref", "refs/canon/tags/v1.0.0", &head]);
+    git(
+        shop.repo(),
+        &["update-ref", "refs/canon/tags/v1.0.0", &head],
+    );
     let served_out = shop
         .command("ada", &["milestones", "get", "m1", "--json"])
         .env(paths::SERVED_ENV, "1")

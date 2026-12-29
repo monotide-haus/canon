@@ -844,7 +844,14 @@ fn validate_roadmap_file(
     }
 
     // Validate local & cross-repo `dependsOn` references, unified DAG cycles, and required fields.
-    document::check_cross_repo_deps(repo, rel_label, &deps_map, &seen_ids, violations, not_checked);
+    document::check_cross_repo_deps(
+        repo,
+        rel_label,
+        &deps_map,
+        &seen_ids,
+        violations,
+        not_checked,
+    );
     document::detect_unified_cycles(repo, rel_label, &deps_map, &seen_ids, violations);
     document::check_required_fields(repo, rel_label, cfg, &raw, milestones_arr, violations);
     check_named(repo, rel_label, &named, violations, not_checked);

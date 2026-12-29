@@ -221,11 +221,7 @@ pub(crate) fn compute_delta_and_burnup(
             if wait.kind == "ask" && wait.settled.is_none() && state == WorkState::Open {
                 waiting_on_operator.insert(id.clone());
             }
-            let target_id = if wait.kind == "block" {
-                &wait.on
-            } else {
-                id
-            };
+            let target_id = if wait.kind == "block" { &wait.on } else { id };
             if wait.settled.is_none() {
                 if wait
                     .at

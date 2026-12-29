@@ -209,15 +209,11 @@ impl PortfolioBuilder {
             .and_then(Value::as_str)
             .unwrap_or("unknown")
             .to_string();
-        let summary_val = data
-            .get("summary")
-            .map_or_else(|| json!({}), Clone::clone);
+        let summary_val = data.get("summary").map_or_else(|| json!({}), Clone::clone);
         let milestones_val = data
             .get("milestones")
             .map_or_else(|| json!([]), Clone::clone);
-        let blockers_val = data
-            .get("blockers")
-            .map_or_else(|| json!([]), Clone::clone);
+        let blockers_val = data.get("blockers").map_or_else(|| json!([]), Clone::clone);
         let delta = optional_value(data, "delta");
         let burnup = optional_value(data, "burnup");
         let hot_sheet = optional_value(data, "hotSheet");
@@ -231,8 +227,7 @@ impl PortfolioBuilder {
         self.summary.milestones_total += count_of(&summary_val, "milestonesTotal");
         self.summary.milestones_done += count_of(&summary_val, "milestonesDone");
         self.summary.milestones_late += count_of(&summary_val, "milestonesLate");
-        self.summary.milestones_at_risk +=
-            milestones_at_risk_count(&summary_val, &milestones_val);
+        self.summary.milestones_at_risk += milestones_at_risk_count(&summary_val, &milestones_val);
 
         let repo_waiting = extract_waiting(repo, data);
         fold_hot_sheet(repo, data, &repo_waiting, &mut self.hot_sheet);
@@ -711,7 +706,9 @@ mod tests {
         assert_eq!(value["waitingOnOperator"][1]["repo"], "acme/beta");
         assert_eq!(value["hotSheet"]["completed"][0]["repo"], "acme/alpha");
         assert_eq!(
-            value["hotSheet"]["atRiskOrBlocked"].as_array().map(Vec::len),
+            value["hotSheet"]["atRiskOrBlocked"]
+                .as_array()
+                .map(Vec::len),
             Some(2)
         );
         assert_eq!(
@@ -782,7 +779,9 @@ mod tests {
 
         let board = builder.finish();
         let value = serde_json::to_value(&board).expect("serializes");
-        let completed = value["hotSheet"]["completed"].as_array().expect("completed");
+        let completed = value["hotSheet"]["completed"]
+            .as_array()
+            .expect("completed");
         assert!(
             completed
                 .iter()
@@ -805,9 +804,9 @@ mod tests {
             .as_array()
             .expect("atRiskOrBlocked");
         assert!(
-            at_risk
-                .iter()
-                .any(|e| e["repo"] == "acme/alpha" && e["source"] == "milestone" && e["id"] == "m2"),
+            at_risk.iter().any(|e| e["repo"] == "acme/alpha"
+                && e["source"] == "milestone"
+                && e["id"] == "m2"),
             "{at_risk:?}"
         );
         let needs = value["hotSheet"]["needsDecision"]

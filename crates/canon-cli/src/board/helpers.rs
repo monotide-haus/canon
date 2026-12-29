@@ -279,9 +279,9 @@ pub(crate) fn standing_block_targets(
 /// Whether `found` is targeted by any standing `block` event recorded in `held_up`.
 pub(crate) fn is_work_held_up(found: &find::Found, held_up: &HashSet<String>) -> bool {
     let former = view::former_ids(found);
-    std::iter::once(&found.id).chain(&former).any(|id| {
-        held_up.contains(id) || held_up.contains(&format!("{}:{id}", found.repository))
-    })
+    std::iter::once(&found.id)
+        .chain(&former)
+        .any(|id| held_up.contains(id) || held_up.contains(&format!("{}:{id}", found.repository)))
 }
 
 /// Works lookup cache for milestone judgement over an already-opened [`Place`].

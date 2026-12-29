@@ -70,7 +70,9 @@ fn list(args: &WorkListArgs) -> Result<(WorkListReport, PageMeta, String), CliEr
 }
 
 /// Canonical `(repository, id)` pairs of works that are currently blocked by a standing `block` event of an open work.
-pub(crate) fn standing_blocked_targets(place: &Place) -> Result<HashSet<(String, String)>, CliError> {
+pub(crate) fn standing_blocked_targets(
+    place: &Place,
+) -> Result<HashSet<(String, String)>, CliError> {
     standing_blocked_targets_excluding(place, None)
 }
 
@@ -125,10 +127,7 @@ pub(crate) fn standing_blocked_targets_excluding(
 }
 
 /// Whether `found` is an open work with 0 standing incoming blocks, 0 standing waits, and 0 standing asks.
-pub(crate) fn is_work_ready(
-    found: &Found,
-    blocked_targets: &HashSet<(String, String)>,
-) -> bool {
+pub(crate) fn is_work_ready(found: &Found, blocked_targets: &HashSet<(String, String)>) -> bool {
     if found.state() != WorkState::Open || found.hidden {
         return false;
     }
@@ -221,7 +220,12 @@ fn listed(
             )));
         }
     }
-    if args.ready && matches!(args.work_state, Some(StateArg::Closed | StateArg::Withdrawn)) {
+    if args.ready
+        && matches!(
+            args.work_state,
+            Some(StateArg::Closed | StateArg::Withdrawn)
+        )
+    {
         return Ok(Vec::new());
     }
     // only an open work can be ready or done already: the others are not read for it
@@ -239,11 +243,11 @@ fn listed(
     let leftovers = Leftovers::new(place);
     let versions = Versions::new(place).map_err(|error| db_error(&error))?;
     let drafts = view::saved_drafts(place).map_err(|error| db_error(&error))?;
-    let asked = args
+    let asked: Vec<_> = args
         .milestone
-        .as_deref()
+        .iter()
         .map(|wanted| roadmaps.wanted(wanted))
-        .transpose()?;
+        .collect::<Result<_, _>>()?;
     for key in keys {
         let found = find::load(place, key)?;
         // Never leak private works from another repository into this repository's cross-repo listing.
@@ -287,7 +291,7 @@ fn listed(
             continue;
         }
         let membership = roadmaps.of(&found)?;
-        if asked.as_ref().is_some_and(|asked| !membership.is_of(asked)) {
+        if !asked.is_empty() && !asked.iter().any(|wanted| membership.is_of(wanted)) {
             continue;
         }
         let line = view::line(place, &found)?;
