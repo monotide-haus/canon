@@ -1,0 +1,34 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "roadmap-code-reviewer",
+    "role": "reviewer"
+  },
+  "at": "2026-12-29T20:47:43.237737919Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-76-roadmap-tracking",
+  "code_tree": "594e315d7758ee4c5d0daccda0c4d17f587459ad",
+  "digest": "sha256:b122d2cd5df08ae14236c4c0c4bb7ab4550805fa0a1b6e2aa5ac9b96d7428bdd",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "                        entry.insert(key.to_string(), val.clone());\n                    }\n                }\n                waiting.push(Value::Object(entry));\n            }\n        }\n    }\n    if let Some(questions) = data.get(\"questionsWaiting\").and_then(Value::as_array) {\n        for item in questions {\n            waiting.push(with_repo(repo, item));\n        }\n    }\n    waiting\n}\n\nfn fold_hot_sheet(\n    repo: &str,\n    data: &Value,\n    repo_waiting: &[Value],\n    hot_sheet: &mut PortfolioHotSheet,\n) {\n    if let Some(sheet) = data.get(\"hotSheet\").and_then(Value::as_object) {\n        if let Some(items) = sheet.get(\"completed\").and_then(Value::as_array) {",
+    "prefix": "key).filter(|v| !v.is_null()) {\n",
+    "suffix": "\n            hot_sheet\n         "
+  },
+  "file_ref": "crates/canon-server/src/web_portfolio.rs:387-409",
+  "introduced_by": "a08e92c58565bb212998c7d9cec7f5e29f3221d9",
+  "kind": "finding",
+  "review_id": "01MB1RX3G6KT164P0Z8WYMTSC7",
+  "reviewed_sha": "e51fffc8b09e104a90654588b2c4d2c1a62f2385",
+  "reviewer": "roadmap-code-reviewer",
+  "round": 1,
+  "scenario_ids": [
+    "roadmap.tracking.09"
+  ],
+  "schema": 3,
+  "seq": 2,
+  "severity": "blocker",
+  "stage": "code",
+  "summary": "fold_hot_sheet expects JSON arrays for hotSheet.completed/atRiskOrBlocked/needsDecision and returns early, but BoardHotSheet serializes those three fields as JSON strings, so GET /web/api/board always returns empty hotSheet arrays; fallback line 412 also reads nonexistent delta.completedSince instead of completedWorks/completedMilestones",
+  "worktree_dirty": false
+}

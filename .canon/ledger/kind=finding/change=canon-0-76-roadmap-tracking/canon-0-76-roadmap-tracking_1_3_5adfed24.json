@@ -1,0 +1,35 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "roadmap-code-reviewer",
+    "role": "reviewer"
+  },
+  "at": "2026-12-29T20:47:43.465231354Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-76-roadmap-tracking",
+  "code_tree": "594e315d7758ee4c5d0daccda0c4d17f587459ad",
+  "digest": "sha256:7be0e8007ed7dffe7450a6811e73997a6076f7cfa3825fc6fc43bb7f12e1b43c",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "                                }\n                            }\n                        }\n                    }",
+    "prefix": "ved_at = Some(tok.to_string());\n",
+    "suffix": "\n                }\n            }"
+  },
+  "file_ref": "crates/canon-cli/src/board/mod.rs:536-539",
+  "introduced_by": "a08e92c58565bb212998c7d9cec7f5e29f3221d9",
+  "kind": "finding",
+  "review_id": "01MB1RX3G6KT164P0Z8WYMTSC7",
+  "reviewed_sha": "e51fffc8b09e104a90654588b2c4d2c1a62f2385",
+  "reviewer": "roadmap-code-reviewer",
+  "round": 1,
+  "scenario_ids": [
+    "roadmap.tracking.01",
+    "roadmap.tracking.05"
+  ],
+  "schema": 3,
+  "seq": 3,
+  "severity": "blocker",
+  "stage": "code",
+  "summary": "board calls judge(&m.links, &known) without merging direct work-to-milestone bindings (unlike milestones.rs), so directly-bound milestones report counted=nothing and state=planned on canon board while milestones get reports progress/done; board/mod.rs:310-315 also drops the repository prefix for cross-repo work IDs",
+  "worktree_dirty": false
+}
