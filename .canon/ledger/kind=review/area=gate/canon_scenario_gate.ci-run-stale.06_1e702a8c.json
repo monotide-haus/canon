@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer",
+    "role": "reviewer",
+    "session_id": "aa1375a3-e436-4542-8783-02cdc13d4db3",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T12:27:46.591297760Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "dbeed8bb7f8608f6424cb9128c11e540fbba2d09",
+  "digest": "sha256:075bba3ad1dcc985fb0e82bbc6ba0872f3708191563f56e5b6eedd92def86ec0",
+  "kind": "review",
+  "pin": "2ec1769cb16882f4a0f6b80e3b69c75a4d0cff89",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_ci_run_stale_06_non_test_evidence_warns_without_surface_ref_and_stales_on_path_change"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "7abf63c8afa996935cc9cf6d5599661a7c9ed362ad0359a75afa4dc912ec3111",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-74-ci-run-staleness; implementation, tests, visibility/git-boundary checks reviewed and canon-cli::ci_runs 6/6 passed at 2ec1769cb1"
+  },
+  "review_id": "01MB0WAQ0ZHWYS7PRTBV7XMNMB",
+  "reviewer": "canon-reviewer",
+  "scenario_id": "gate.ci-run-stale.06",
+  "schema": 3,
+  "worktree_dirty": false
+}
