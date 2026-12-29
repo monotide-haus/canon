@@ -61,7 +61,7 @@ impl Repo {
     ) {
         let approval = PolicyApproval {
             format: Some(2),
-            policy_digest: "sha256:00".to_string(),
+            policy_digest: policy_digest(policy.as_bytes()),
             approved_by: "owner".to_string(),
             approved_at: at.to_string(),
             meaning: None,
@@ -675,8 +675,11 @@ fn a_written_rule_blocks_on_the_broken_records_it_reads_even_at_off() {
 
 #[test]
 fn only_a_rule_below_its_default_is_lowered() {
-    let repo = Repo::new();
-    repo.write("lint: { rules: { evidence-missing: off, prose.sentence-length: info, review-missing: error, test-missing: warn } }\n");
+    let mut repo = Repo::new();
+    repo.approve(
+        "lint: { rules: { evidence-missing: off, prose.sentence-length: info, review-missing: error, test-missing: warn } }\n",
+        "2026-01-01T00:00:00Z",
+    );
     let lowered: Vec<(&str, Level)> = repo
         .lint()
         .lowered()

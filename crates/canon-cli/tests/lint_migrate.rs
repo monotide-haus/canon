@@ -722,6 +722,104 @@ fn a_move_that_stopped_after_the_policy_is_finished_with_its_approval() {
     assert_eq!(first["at"], "1970-01-01T00:00:00Z", "{held}");
 }
 
+/// The next preview does not say there is nothing to move, and the commit of the plan a person approved finishes it.
+#[test]
+fn a_move_that_stopped_is_named_by_a_preview_and_finished_by_the_commit() {
+    let dir = repo_with(EVERY_KEY);
+    let repo = dir.path();
+    let preview = preview_of_the_policy(repo);
+    let digest = preview["data"]["planDigest"].as_str().unwrap();
+    let commit = [
+        "migrate",
+        "--commit",
+        "--plan-digest",
+        digest,
+        "--approver",
+        "owner",
+    ];
+    let stopped = run(
+        repo,
+        &commit,
+        &[("CANON_TEST_FAIL_OP_AT", "after-target-0")],
+    );
+    assert_eq!(stopped.status.code(), Some(1), "{}", text(&stopped));
+    let halfway = files(repo);
+    let named = run(repo, &["migrate"], &[]);
+    assert!(text(&named).contains("a run stopped"), "{}", text(&named));
+    assert_eq!(halfway, files(repo), "a preview writes nothing");
+    let done = run(repo, &commit, &[]);
+    assert_eq!(done.status.code(), Some(0), "{}", text(&done));
+    assert!(text(&done).contains("finished the move"), "{}", text(&done));
+    assert_eq!(approval(repo)["approved_by"], "owner");
+}
+
+/// An old key that says nothing is left beside the section all the same.
+#[test]
+fn an_empty_old_key_beside_the_section_is_refused_as_any_other() {
+    for key in ["experimental", "staleness", "test_targets", "spec_coverage"] {
+        let dir = repo_with(&format!(
+            "lint:\n  rules:\n    review-missing: error\n{key}: {{}}\n"
+        ));
+        let out = run(dir.path(), &["migrate", "--json"], &[]);
+        assert_eq!(out.status.code(), Some(2), "{key}: {}", text(&out));
+        assert_eq!(json_of(&out)["error"]["code"], "CONFIG_INVALID", "{key}");
+    }
+}
+
+/// A key of `staleness` written as `null` is unset, as it was before the section.
+#[test]
+fn a_null_below_staleness_is_unset() {
+    for section in [
+        "staleness: { mode: null }",
+        "staleness: { max_commits_behind: null, surface_scoped: null }",
+        "staleness: { mode: warn, max_commits_behind: null }",
+    ] {
+        let dir = repo_with(&format!("{section}\n"));
+        let out = run(dir.path(), &["migrate", "--json"], &[]);
+        assert_eq!(out.status.code(), Some(0), "{section}: {}", text(&out));
+    }
+}
+
+/// A policy edited since an approval whose text is nowhere: the edit is not taken for what was approved.
+#[test]
+fn an_edit_is_not_taken_for_the_approved_text_that_is_gone() {
+    let dir = repo_with("spec_coverage: { require_review: {} }\n");
+    let repo = dir.path();
+    let old = json!({
+        "policy_digest": format!("sha256:{}", "a".repeat(64)),
+        "approved_by": "owner",
+        "approved_at": "2026-10-09T00:00:00Z",
+        "note": null,
+    });
+    std::fs::write(repo.join(POLICY_APPROVAL_FILE), old.to_string()).unwrap();
+    let digest = preview_of_the_policy(repo)["data"]["planDigest"].clone();
+    let commit = [
+        "migrate",
+        "--commit",
+        "--plan-digest",
+        digest.as_str().unwrap(),
+        "--approver",
+        "owner",
+    ];
+    let done = run(repo, &commit, &[]);
+    assert_eq!(done.status.code(), Some(0), "{}", text(&done));
+    let held = approval(repo);
+    assert_eq!(held["history"].as_array().unwrap().len(), 1, "{held}");
+    assert_ne!(held["history"][0]["at"], "1970-01-01T00:00:00Z", "{held}");
+}
+
+/// On a server the step that moves the old keys is a person's too.
+#[test]
+fn on_a_server_status_names_the_move_as_a_persons_step() {
+    let dir = repo_with(EVERY_KEY);
+    let out = run(dir.path(), &["status", "--json"], &[("CANON_SERVED", "1")]);
+    // a person's step is in the text alone: it is no command line of canon
+    let said = json_of(&out)["meta"]["next"].clone();
+    assert!(said.is_null(), "{}", text(&out));
+    let shown = text(&run(dir.path(), &["status"], &[("CANON_SERVED", "1")]));
+    assert!(shown.contains("canon-server migrate "), "{shown}");
+}
+
 /// migrate.lint.05
 #[test]
 fn migrate_lint_05_an_old_section_that_does_not_read_is_refused_and_named() {
@@ -954,13 +1052,16 @@ fn repo_with_a_folded_approval() -> TempDir {
 
 /// migrate.lint.08
 #[test]
-fn migrate_lint_08_an_approval_line_newer_than_the_record_follows_it_and_the_policy_moves() {
+fn migrate_lint_08_an_approval_line_newer_than_the_record_is_named_and_approves_nothing() {
     let dir = repo_with_a_folded_approval();
     let repo = dir.path();
-    let first = change_states_of(repo, "login").remove(0);
+    let first = change_states_of(repo, "login");
     // A branch that held no record wrote the line with an older canon, and it was merged after the fold.
-    let (brief, brief_digest) = approved_brief("Sign in by mail.", "2026-12-10T05:28:05Z");
-    write(repo, ".canon/changes/login/brief.md", &brief);
+    write(
+        repo,
+        ".canon/changes/login/brief.md",
+        &approved_brief("Sign in by mail.", "2026-12-10T05:28:05Z").0,
+    );
     // The same run folds another approval, so it has a plan without that line.
     write(
         repo,
@@ -968,34 +1069,60 @@ fn migrate_lint_08_an_approval_line_newer_than_the_record_follows_it_and_the_pol
         &approved_brief("Sign out.", "2026-12-09T13:39:17Z").0,
     );
 
+    let said = text(&run(repo, &["migrate"], &[]));
+    for line in [
+        "keep .canon/changes/login/brief.md",
+        "2026-12-10T05:28:05Z is not read",
+        "canon briefs approve login",
+    ] {
+        assert!(said.contains(line), "missing {line:?} in:\n{said}");
+    }
     migrate(repo);
-    let states = change_states_of(repo, "login");
-    assert_eq!(states.len(), 2, "{states:#?}");
-    let new = states.iter().find(|state| **state != first).unwrap();
-    assert_eq!(new["at"], "2026-12-10T05:28:05Z", "{new:#}");
-    assert_eq!(new["approver"], "owner", "{new:#}");
-    assert_eq!(new["brief_digest"], brief_digest, "{new:#}");
-    assert_eq!(new["supersedes"], first["digest"], "{new:#}");
-
-    let again = answer(repo, &["migrate"]);
-    assert_eq!(again["data"]["effects"], json!([]), "{again:#}");
-    assert_eq!(change_states_of(repo, "login").len(), 2);
+    assert_eq!(change_states_of(repo, "login"), first);
+    assert_eq!(change_states_of(repo, "logout").len(), 1);
 }
 
 /// migrate.lint.09
 #[test]
-fn migrate_lint_09_an_approval_line_older_than_the_record_writes_nothing() {
-    let dir = repo_with_a_folded_approval();
-    let repo = dir.path();
-    let first = change_states_of(repo, "login");
-    write(
-        repo,
-        ".canon/changes/login/brief.md",
-        &approved_brief("Sign in by mail.", "2026-12-08T05:28:05Z").0,
-    );
+fn migrate_lint_09_an_approval_line_lifts_no_record_that_closed_the_change() {
+    for (closed, activity) in [
+        ("dropped", "drop"),
+        ("deferred", "deferral"),
+        ("reopened", "reopening"),
+    ] {
+        let dir = repo_with_a_folded_approval();
+        let repo = dir.path();
+        // The record of the change says `closed`, and no record of an approval stands beside it.
+        let mut state = change_states_of(repo, "login").remove(0);
+        for path in std::fs::read_dir(repo.join(".canon/ledger/kind=change_state")).unwrap() {
+            std::fs::remove_file(path.unwrap().path()).unwrap();
+        }
+        state["state"] = json!(closed);
+        state["activity"] = json!(activity);
+        state.as_object_mut().unwrap().remove("digest");
+        let digest = canon_model::record_jcs_digest(&state).unwrap();
+        state["digest"] = json!(digest);
+        write(
+            repo,
+            ".canon/ledger/kind=change_state/login_closed.json",
+            &state.to_string(),
+        );
+        write(
+            repo,
+            ".canon/changes/login/brief.md",
+            &approved_brief("Sign in by mail.", "2026-12-10T05:28:05Z").0,
+        );
+        write(
+            repo,
+            ".canon/changes/logout/brief.md",
+            &approved_brief("Sign out.", "2026-12-09T13:39:17Z").0,
+        );
 
-    migrate(repo);
-    assert_eq!(change_states_of(repo, "login"), first);
+        migrate(repo);
+        let states = change_states_of(repo, "login");
+        assert_eq!(states.len(), 1, "{closed}: {states:#?}");
+        assert_eq!(states[0]["state"], closed, "{states:#?}");
+    }
 }
 
 /// migrate.lint.10

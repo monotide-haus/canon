@@ -56,18 +56,14 @@ impl Report for BriefCheckReport<'_> {
 /// `canon briefs check [--change <slug>] [--json]`.
 pub fn run_check(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
     let repo = resolve_repo_root(repo);
-    let checked = match Words::read(&repo).and_then(|words| {
-        check_one(
-            &repo,
-            change,
-            &words,
-            None,
-            &mut Tolerance::levels_only(&repo),
-        )
-    }) {
+    let mut tolerance = Tolerance::levels_only(&repo);
+    let checked = match Words::read(&repo)
+        .and_then(|words| check_one(&repo, change, &words, None, &mut tolerance))
+    {
         Ok((checked, _)) => checked,
         Err(e) => return fail("canon briefs check", json, &e),
     };
+    tolerance.say("canon briefs check");
     let ev = &checked.evaluation;
     let counts = ev.counts();
     if json {

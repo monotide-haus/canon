@@ -323,6 +323,8 @@ fn policy_lint_10_a_history_that_does_not_read_fails_the_gate_and_the_write() {
             json!([step("2026-02-01T00:00:00Z"), step("2026-01-01T00:00:00Z")]),
             "earlier",
         ),
+        // a step of a day to come would spare every record written until then
+        (json!([step("2099-01-01T00:00:00Z")]), "ahead of now"),
         (Value::Null, "history"),
     ] {
         let dir = repo_with("");
@@ -385,4 +387,86 @@ fn an_approval_says_when_the_text_approved_before_is_gone() {
     );
     assert!(json_of(&again)["data"].get("historyLost").is_none());
     assert_eq!(approval(repo)["history"], steps);
+}
+
+/// policy.lint.03: a step lies after the one before it, by a clock that lags or within one instant as well.
+#[test]
+fn a_step_of_the_history_lies_after_the_one_before_it() {
+    let dir = repo_with("");
+    let repo = dir.path();
+    let mut held = approve(repo, "lint: { rules: { review-missing: warn } }\n");
+    let later = (chrono::Utc::now() + chrono::TimeDelta::hours(1)).to_rfc3339();
+    held["history"][0]["at"] = json!(later);
+    std::fs::write(repo.join(POLICY_APPROVAL_FILE), held.to_string()).unwrap();
+    let steps = approve(repo, "lint: { rules: { review-missing: error } }\n")["history"].clone();
+    let at = |step: usize| {
+        chrono::DateTime::parse_from_rfc3339(steps[step]["at"].as_str().unwrap()).unwrap()
+    };
+    assert!(at(1) > at(0), "{steps}");
+}
+
+/// A key written twice leaves a text that says no value: its rules are not dropped without a word, and it is not approved.
+#[test]
+fn a_key_written_twice_anywhere_is_no_policy() {
+    let dir = repo_with(
+        "risk_routing:\n  security: true\n  security: true\nlint:\n  rules:\n    review-missing: error\n",
+    );
+    let repo = dir.path();
+    let approved = canon(
+        repo,
+        &["policy", "approve", "--approver", "owner", "--json"],
+    );
+    assert_eq!(approved.status.code(), Some(2), "{}", text(&approved));
+    assert_eq!(json_of(&approved)["error"]["code"], "CONFIG_INVALID");
+    assert!(!repo.join(POLICY_APPROVAL_FILE).exists());
+    let gate = canon(repo, &["gate", "check"]);
+    assert_eq!(gate.status.code(), Some(1), "{}", text(&gate));
+    assert!(text(&gate).contains("duplicate entry"), "{}", text(&gate));
+    let before = files(repo);
+    let ship = canon(
+        repo,
+        &["subjects", "move", "checkout", "--to", "shipped", "--json"],
+    );
+    assert_eq!(ship.status.code(), Some(2), "{}", text(&ship));
+    assert!(before == files(repo), "nothing is written");
+}
+
+/// Deleting an approved policy switches nothing off: it fails closed as a changed one does.
+#[test]
+fn a_policy_that_is_gone_beside_its_approval_fails_closed() {
+    let dir = repo_with("");
+    let repo = dir.path();
+    approve(repo, "lint: { rules: { review-missing: error } }\n");
+    std::fs::remove_file(repo.join(POLICY_FILE)).unwrap();
+    assert_eq!(rules(repo)["review-missing"]["level"], "error");
+    let gate = canon(repo, &["gate", "check"]);
+    assert_eq!(gate.status.code(), Some(1), "{}", text(&gate));
+    assert!(
+        text(&gate).contains("policy changed since approval"),
+        "{}",
+        text(&gate)
+    );
+    let before = files(repo);
+    let ship = canon(
+        repo,
+        &["subjects", "move", "checkout", "--to", "shipped", "--json"],
+    );
+    assert_eq!(ship.status.code(), Some(2), "{}", text(&ship));
+    assert!(before == files(repo), "nothing is written");
+}
+
+/// What nobody approved asks no rule for less than its default.
+#[test]
+fn a_policy_nobody_approved_lowers_no_rule() {
+    let dir = repo_with(
+        "lint: { rules: { brief-unapproved: off, evidence-stale: hint, review-missing: error } }\n",
+    );
+    let rules = rules(dir.path());
+    for (rule, level) in [
+        ("brief-unapproved", "error"),
+        ("evidence-stale", "error"),
+        ("review-missing", "error"),
+    ] {
+        assert_eq!(rules[rule]["level"], level, "{}", rules[rule]);
+    }
 }

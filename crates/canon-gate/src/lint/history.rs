@@ -10,13 +10,32 @@ use std::path::Path;
 use canon_model::files::approval::{PolicyApproval, PolicyHistoryStep};
 use canon_model::files::lint::{LevelAndOptions, LintSection};
 use canon_model::paths::POLICY_APPROVAL_FILE;
-use chrono::{DateTime, SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_yaml::Value;
 
 use super::options::{field, slugs, Predicates, ROUTED};
 use super::problems_in;
 use super::resolve::{rules, Document, Kind, LintProblem, Setting, Settings, Stated};
 use super::rules::{RuleId, RULES};
+
+/// What `.canon/policy.approval.json` under a repository says.
+pub(super) enum Approval {
+    /// There is none.
+    Never,
+    Unreadable,
+    Read(Box<PolicyApproval>),
+}
+
+impl Approval {
+    pub(super) fn under(repo: &Path) -> Self {
+        match canon_store::eio::read_to_string(repo.join(POLICY_APPROVAL_FILE)) {
+            Ok(text) => serde_json::from_str(&text)
+                .map_or(Self::Unreadable, |read| Self::Read(Box::new(read))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Self::Never,
+            Err(_) => Self::Unreadable,
+        }
+    }
+}
 
 /// Since when a rule has the setting it has now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,26 +97,33 @@ impl History {
         })
     }
 
-    /// The history the approval under `repo` gives the policy that says `now`. An approval that does not read is not taken
-    /// for one without a history: `now` then judges every record, and the gate fails on the approval itself.
-    pub(crate) fn in_force(
-        repo: &Path,
+    /// The history `approval` gives the policy that says `now`. An approval that does not read is not taken for one without
+    /// a history: `now` then judges every record, and the gate fails on the approval itself.
+    pub(super) fn in_force(
+        approval: &Approval,
         now: &Stated,
         has_section: bool,
         predicates: &Predicates<'_>,
     ) -> Self {
         let always = || Self::from_the_beginning(now.settings.clone());
-        let approval = match canon_store::eio::read_to_string(repo.join(POLICY_APPROVAL_FILE)) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return if has_section { Self::none() } else { always() };
-            }
-            Ok(text) => serde_json::from_str::<PolicyApproval>(&text).ok(),
-            Err(_) => None,
-        };
-        match approval.map(|approval| approval.history) {
-            Some(Some(steps)) => Self::read(&steps, predicates).unwrap_or_else(|_| always()),
-            Some(None) if has_section => Self::before_the_section(&now.settings),
-            _ => always(),
+        match approval {
+            Approval::Never if has_section => Self::none(),
+            Approval::Never | Approval::Unreadable => always(),
+            Approval::Read(approval) => match &approval.history {
+                Some(steps) => Self::read(steps, predicates).unwrap_or_else(|_| always()),
+                None if has_section => Self::before_the_section(&now.settings),
+                None => always(),
+            },
+        }
+    }
+
+    /// What `approval`, whose history this is, left in force, which is what judges a record written since: its last
+    /// step, and for an approval without a history the defaults, with the `risk_routing` of `now`, which is older than
+    /// the history.
+    pub(super) fn last_approved(&self, approval: &PolicyApproval, now: &Settings) -> Settings {
+        match &approval.history {
+            Some(_) => self.latest().clone(),
+            None => Self::before_the_section(now).latest().clone(),
         }
     }
 
@@ -154,11 +180,13 @@ impl History {
         self.steps.iter().map(|(_, settings)| settings)
     }
 
-    /// The settings approved at `at`.
+    /// The settings approved at `at`. A time written without a fraction of a second, as the author of a scenario is
+    /// written, stands for its whole second: what was written right after an approval is not judged as older than it.
     pub(crate) fn at(&self, at: DateTime<Utc>) -> &Settings {
+        let whole = at.timestamp_subsec_nanos() == 0;
         self.steps
             .iter()
-            .rfind(|(since, _)| *since <= at)
+            .rfind(|(since, _)| *since <= at || whole && since.timestamp() <= at.timestamp())
             .map_or(&self.before, |(_, settings)| settings)
     }
 
@@ -267,7 +295,7 @@ fn changed(
         .collect();
     let routing = after.risk_routing_json();
     let step = PolicyHistoryStep {
-        at: at.to_rfc3339_opts(SecondsFormat::Secs, true),
+        at: at.to_rfc3339_opts(SecondsFormat::AutoSi, true),
         rules,
         exclude_lanes: (before.exclude_lanes != after.exclude_lanes)
             .then(|| after.exclude_lanes.clone()),
@@ -336,8 +364,11 @@ pub fn next_history(
     };
     let lost = known.is_none();
     let known = known.unwrap_or_else(|| History::before_the_section(&now.stated.settings));
-    // Two machines need not agree on the time, and a step never stands before the one it follows.
-    let at = known.steps.last().map_or(at, |(last, _)| at.max(*last));
+    // Two machines need not agree on the time, and a step always lies after the one it follows.
+    let at = known
+        .steps
+        .last()
+        .map_or(at, |(last, _)| at.max(*last + TimeDelta::nanoseconds(1)));
     let step = changed(known.latest(), &now.stated.settings, at, |rule| {
         now.stated.written.contains(&rule)
     });
@@ -357,9 +388,21 @@ pub fn next_history(
 
 /// Whether the history of `approval` reads; `Err` says what is wrong with it.
 pub fn check_history(approval: &PolicyApproval) -> Result<(), String> {
-    approval.history.as_ref().map_or(Ok(()), |steps| {
-        History::read(steps, &Predicates::on_demand()).map(|_| ())
-    })
+    let Some(steps) = &approval.history else {
+        return Ok(());
+    };
+    let read = History::read(steps, &Predicates::on_demand())?;
+    // A step of a day to come would spare every record written until then; machines need not agree on the time, by less
+    // than a day.
+    let latest = Utc::now() + TimeDelta::days(1);
+    match read.steps.iter().position(|(at, _)| *at > latest) {
+        Some(index) => Err(format!(
+            "step {} of `history`: `at` ({}) is more than a day ahead of now",
+            index + 1,
+            steps[index].at
+        )),
+        None => Ok(()),
+    }
 }
 
 impl Document {

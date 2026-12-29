@@ -173,7 +173,8 @@ pub(crate) fn write_one(
             &crate::policy_approval::ApprovalCall {
                 by: &checked.by,
                 note: Some(&checked.note),
-                approved_at: effective_when,
+                // the history of the policy needs the whole time, by which a record lies before or after
+                approved_at: &at_dt.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
                 relay,
                 quoted_from: checked.quoted_from.as_ref(),
                 operation_id: &op_id,

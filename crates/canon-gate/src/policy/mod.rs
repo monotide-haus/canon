@@ -149,7 +149,7 @@ impl PolicyResolution {
     pub fn resolve(repo: &Path, registry: &SchemaRegistry) -> Self {
         let mut diagnostics = Vec::new();
         let policy_path = repo.join(POLICY_YAML_RELATIVE_PATH);
-        let (raw, document) = load_raw_policy(&policy_path, &mut diagnostics);
+        let (raw, document, digest) = load_raw_policy(&policy_path, &mut diagnostics);
 
         // `canon_policy::bindings_for` PANICS when `registry` has no
         // schema for `POLICY_BINDING_KIND` (its own doc: "every
@@ -198,6 +198,7 @@ impl PolicyResolution {
         let lint = LintPolicy::of(
             repo,
             &document,
+            digest.as_deref(),
             risk_routing.clone(),
             &Predicates::Given(bindings),
         );
@@ -272,41 +273,51 @@ impl PolicyResolution {
     }
 }
 
-/// The policy at `path` and the same as a plain document, which is `null` where there is none to read.
+/// The policy at `path`, the same as a plain document, which is `null` where there is none to read, and the digest of its
+/// text. A text that does not read as a value, as with a key written twice anywhere, is no policy: its rules would be gone
+/// without a word.
 fn load_raw_policy(
     path: &Path,
     diagnostics: &mut Vec<PolicyDiagnostic>,
-) -> (RawPolicy, serde_yaml::Value) {
-    let raw = match canon_store::eio::read_to_string(path) {
-        Ok(content) => match serde_yaml::from_str(&content) {
-            Ok(raw) => {
-                let document = serde_yaml::from_str(&content).unwrap_or_default();
-                diagnose_unknown_keys(&document, diagnostics);
-                return (raw, document);
-            }
-            Err(e) => {
-                diagnostics.push(PolicyDiagnostic::Malformed {
-                    path: path.to_path_buf(),
-                    detail: e.to_string(),
-                });
-                RawPolicy::default()
-            }
-        },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            diagnostics.push(PolicyDiagnostic::Missing {
-                path: path.to_path_buf(),
-            });
-            RawPolicy::default()
-        }
+) -> (RawPolicy, serde_yaml::Value, Option<String>) {
+    let malformed = |detail: String| PolicyDiagnostic::Malformed {
+        path: path.to_path_buf(),
+        detail,
+    };
+    let content = match canon_store::eio::read_to_string(path) {
+        Ok(content) => content,
         Err(e) => {
-            diagnostics.push(PolicyDiagnostic::Malformed {
-                path: path.to_path_buf(),
-                detail: e.to_string(),
+            diagnostics.push(if e.kind() == std::io::ErrorKind::NotFound {
+                PolicyDiagnostic::Missing {
+                    path: path.to_path_buf(),
+                }
+            } else {
+                malformed(e.to_string())
             });
-            RawPolicy::default()
+            return (RawPolicy::default(), serde_yaml::Value::Null, None);
         }
     };
-    (raw, serde_yaml::Value::Null)
+    let digest = Some(crate::lint::policy_digest(content.as_bytes()));
+    // the policy first: what it says of a text that is no YAML names the place
+    let raw = match serde_yaml::from_str(&content) {
+        Ok(raw) => raw,
+        Err(e) => {
+            diagnostics.push(malformed(e.to_string()));
+            return (RawPolicy::default(), serde_yaml::Value::Null, digest);
+        }
+    };
+    // What the typed keys say still holds where the text reads as no value.
+    let document = match serde_yaml::from_str::<serde_yaml::Value>(&content) {
+        Ok(document) => {
+            diagnose_unknown_keys(&document, diagnostics);
+            document
+        }
+        Err(e) => {
+            diagnostics.push(malformed(e.to_string()));
+            serde_yaml::Value::Null
+        }
+    };
+    (raw, document, digest)
 }
 
 /// One [`PolicyDiagnostic::UnknownKey`] per top-level key outside

@@ -215,12 +215,14 @@ fn staleness(value: &Value, lint: &mut LintSection) -> Result<(), String> {
     {
         return Err(format!("`{key}` is no key of `staleness`"));
     }
-    if !keys.is_empty() {
+    // a key written as `null` is unset
+    let get = |name: &str| keys.get(name).filter(|value| !value.is_null());
+    if keys.values().any(|value| !value.is_null()) {
         write(
             lint,
             RuleId::EVIDENCE_STALE,
-            level("staleness.mode", keys.get("mode"), "error")?,
-            ["max_commits_behind", "surface_scoped"].map(|name| (name, keys.get(name).cloned())),
+            level("staleness.mode", get("mode"), "error")?,
+            ["max_commits_behind", "surface_scoped"].map(|name| (name, get(name).cloned())),
         );
     }
     Ok(())

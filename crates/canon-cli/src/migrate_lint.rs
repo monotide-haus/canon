@@ -28,7 +28,9 @@ use crate::lint_view::{setting_text, OptionValue, RuleSince};
 use crate::migrate::{newline_of, MigrateReport, RelayArgs};
 use crate::migrate_058b::Migrate058bReport;
 use crate::migrate_pins;
-use crate::op_journal::{execute_op, new_operation_id, reconcile_ops, OpJournal, OpTarget};
+use crate::op_journal::{
+    execute_op, is_left, new_operation_id, reconcile_ops, OpJournal, OpTarget,
+};
 use crate::policy_approval::{
     approval_state, plan_approval_of, policy_digest, require_valid_text, ApprovalCall,
     ApprovalState, PolicyApprovalError, Start,
@@ -159,8 +161,8 @@ fn plan(repo: &Path) -> Result<Option<Plan>, CliError> {
             ));
         }
     };
-    let empty = moved.lint == LintSection::default();
-    if policy.get("lint").is_some() && !empty {
+    // an old key that says nothing is left beside the section all the same
+    if policy.get("lint").is_some() {
         return Err(invalid(
             format!(
                 "{POLICY_FILE} has a `lint` section beside {}, and which of them holds is not for canon to say",
@@ -229,7 +231,7 @@ fn rows(
     moved: &Moved,
     now: DateTime<Utc>,
 ) -> Result<Vec<MovedRule>, CliError> {
-    let at = now.to_rfc3339_opts(SecondsFormat::Secs, true);
+    let at = now.to_rfc3339_opts(SecondsFormat::AutoSi, true);
     let steps = next_history(to, Before::Text(from), now)
         .map_err(|problems| of_approval(&PolicyApprovalError::Lint(problems)))?
         .steps
@@ -543,7 +545,7 @@ pub(crate) fn run(
 /// The stage on a server. Without `--approver` the policy waits: that is said in a warning and holds up nothing, so a
 /// repository moves in and its records are laid out without a person.
 pub(crate) fn run_served(repo: &Path, mode: &Mode, relay: &RelayArgs, json: bool) -> Option<u8> {
-    if relay.approver.is_some() || matches!(mode, Mode::Commit(_)) {
+    if relay.approver.is_some() || matches!(mode, Mode::Commit(_)) || is_left(repo, "migrate") {
         return run(repo, mode, relay, Beside::default(), json);
     }
     let state = match plan(repo) {
@@ -580,12 +582,16 @@ fn stage(
     beside: Beside<'_>,
     json: bool,
 ) -> Result<bool, CliError> {
+    // A run that stopped between the policy and its approval is finished by the next commit, which a preview names.
+    let stopped = is_left(repo, "migrate");
     if matches!(mode, Mode::Commit(_)) {
-        // A run that stopped between the policy and its approval is finished first.
         reconcile_ops(repo).map_err(crate::op_journal::OpJournalError::into_cli_error)?;
     }
     let Some(plan) = plan(repo)? else {
-        return Ok(false);
+        if stopped {
+            finish(repo, mode, beside, json)?;
+        }
+        return Ok(stopped);
     };
     let effects = vec![
         Effect::path("rewrite", POLICY_FILE).detail(format!(
@@ -606,6 +612,77 @@ fn stage(
         preview(plan, &safe_plan, beside, json);
     }
     Ok(true)
+}
+
+/// What is said of a move that stopped with the policy written and its approval not: a commit, which has reconciled the
+/// journal by now, finished it, and a preview names the command that does. The person approved the move before it stopped.
+fn finish(repo: &Path, mode: &Mode, beside: Beside<'_>, json: bool) -> Result<(), CliError> {
+    let effects = vec![
+        Effect::path("write", POLICY_APPROVAL_FILE).detail("the approval of the moved policy")
+    ];
+    let reads = safety::Reads::new()
+        .path(repo, POLICY_FILE)
+        .path(repo, POLICY_APPROVAL_FILE);
+    let safe_plan = safety::Plan::new("migrate", effects, reads)?;
+    let acts = matches!(mode, Mode::Commit(_));
+    let mut log = crate::json_out::Log::new(json);
+    if acts {
+        log.line(format!(
+            "canon migrate: finished the move that stopped: {POLICY_FILE} has the `lint` section and {POLICY_APPROVAL_FILE} its approval"
+        ));
+    } else {
+        safe_plan.remember();
+        log.line(format!(
+            "canon migrate: a run stopped between {POLICY_FILE} and {POLICY_APPROVAL_FILE}; nothing written. Finish it with: {}",
+            safe_plan.commit_command()
+        ));
+    }
+    for line in beside.lines(!acts) {
+        log.line(line);
+    }
+    if !json {
+        return Ok(());
+    }
+    if crate::served::served() {
+        served_report(&safe_plan);
+        return Ok(());
+    }
+    let next = if acts {
+        crate::status::NextStep {
+            command: "canon gate check".to_string(),
+            why: "the moved policy is approved; the gate shows it".to_string(),
+            actor: crate::status::StepActor::Agent,
+            role: None,
+        }
+    } else {
+        crate::status::NextStep {
+            command: safe_plan.commit_command(),
+            why: "the move a person approved is not finished".to_string(),
+            actor: crate::status::StepActor::Agent,
+            role: None,
+        }
+    };
+    let shown = if acts {
+        safe_plan.committed()
+    } else {
+        safe_plan.preview()
+    };
+    crate::json_out::data_with_next(
+        "migrate",
+        &MigrateReport {
+            steps: log.into_lines(),
+            policy: None,
+            backup_dir: None,
+            index_records_written: None,
+            index: None,
+            left_reviews: beside
+                .old_reviews
+                .map_or_else(Vec::new, |report| report.left.clone()),
+            plan: shown,
+        },
+        &crate::next::After::fixed(vec![next]),
+    );
+    Ok(())
 }
 
 fn preview(plan: Plan, safe_plan: &safety::Plan, beside: Beside<'_>, json: bool) {
@@ -740,7 +817,7 @@ fn commit(
         ))
     };
     let operation_id = new_operation_id();
-    let approved_at = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);
+    let approved_at = Utc::now().to_rfc3339_opts(SecondsFormat::AutoSi, true);
     let approval = plan_approval_of(
         repo,
         plan.to.as_bytes(),

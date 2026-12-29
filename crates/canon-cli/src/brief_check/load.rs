@@ -540,8 +540,9 @@ pub fn ship_violations(
     judged: &[ChangeId],
 ) -> Vec<Violation> {
     let mut out = Vec::new();
+    let references = References::read(repo);
     for change in judged {
-        let findings = guard_findings(repo, ctx, flows, change);
+        let findings = guard_findings(repo, ctx, flows, &references, change);
         // The findings of each rule, in the order the brief breaks them.
         let mut broken: Vec<(&str, Vec<&Finding>)> = Vec::new();
         for finding in &findings {
@@ -598,6 +599,7 @@ fn guard_findings(
     repo: &Path,
     ctx: &GateContext,
     flows: &FlowScenarios<'_>,
+    references: &References,
     change: &ChangeId,
 ) -> Vec<Finding> {
     let Some(path) = crate::brief::canon_brief(repo, change) else {
@@ -617,7 +619,7 @@ fn guard_findings(
         RepoRules {
             language: &language,
             words: &Words::default(),
-            references: &References::read(repo),
+            references,
             lint: &ctx.policy.lint,
             approved_at: approved_at(&ctx.change_states, change),
         },

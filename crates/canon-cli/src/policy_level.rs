@@ -243,8 +243,7 @@ mod tests {
 
     fn resolve(text: &str) -> (tempfile::TempDir, PolicyResolution) {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(dir.path().join(paths::CANON_DIR)).unwrap();
-        std::fs::write(dir.path().join(paths::POLICY_FILE), text).unwrap();
+        canon_gate::selftest::write_policy_always_in_force(dir.path(), text);
         let policy = PolicyResolution::resolve(dir.path(), &canon_policy::SchemaRegistry::load());
         (dir, policy)
     }

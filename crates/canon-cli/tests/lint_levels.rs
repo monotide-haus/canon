@@ -357,6 +357,20 @@ fn case_block(said: &str, rule: &str) -> bool {
     rule == "test-missing" && said.contains("rest on a test that is nowhere in the tree")
 }
 
+/// gate.lint.01: a `hint` is for `--json` alone, the block of the evidence binding included.
+#[test]
+fn gate_lint_01_a_hint_of_the_evidence_binding_is_not_in_the_text() {
+    let base = repo();
+    let repo = base.path();
+    approve_at(
+        repo,
+        "lint: { rules: { evidence-binding: { level: hint, options: { scope: all } } } }\n",
+        ALWAYS,
+    );
+    let said = text(&canon(repo, &["gate", "check"]));
+    assert!(!said.contains("evidence binding"), "{said}");
+}
+
 /// gate.lint.02, the ship: a rule a ship asks refuses it at `error` alone, and is warned of at `warn` under the same code.
 #[test]
 fn gate_lint_02_a_ship_follows_the_level_of_each_rule_it_asks() {

@@ -965,6 +965,23 @@ fn follows(base: &Path, case: &Write, level: &str) {
     }
 }
 
+/// gate.lint.02: `canon briefs check` says what it let by at `warn`.
+#[test]
+fn gate_lint_02_a_brief_check_says_the_tag_it_let_by() {
+    let dir = base();
+    let repo = dir.path();
+    approve_policy(repo, "lint: { rules: { workflow-step: warn } }\n");
+    tag_brief(repo, "nope");
+    let out = canon(repo, &["briefs", "check", "a"]);
+    let body = json_of(&out);
+    let warned = body["meta"]["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|warning| warning["message"].as_str().unwrap().contains("nope"));
+    assert!(warned, "{}", text(&out));
+}
+
 /// gate.lint.09: what a delegated approval asks for is no lint: the levels of the rules of the same name change nothing.
 #[test]
 fn gate_lint_09_a_lowered_rule_lowers_no_condition_of_a_delegation() {
@@ -1084,19 +1101,13 @@ fn refused_past_the_cap(repo: &Path, change: &str, n: u32) {
     );
 }
 
-/// An approval is dated to the second: what was recorded before it has to be a second old.
-fn approve_later(repo: &Path, policy: &str) {
-    std::thread::sleep(std::time::Duration::from_millis(1100));
-    approve_policy(repo, policy);
-}
-
 /// policy.lint.01: the rounds recorded before the cap are left alone, and a change begun after it is held to it.
 #[test]
 fn policy_lint_01_a_cap_turned_on_holds_only_what_comes_after() {
     let dir = base();
     let repo = dir.path();
     rounds(repo, "a", 5);
-    approve_later(repo, CAP);
+    approve_policy(repo, CAP);
     assert_eq!(cap_violations(repo), Vec::<Value>::new());
     create_change(repo, "b");
     rounds(repo, "b", 3);
@@ -1116,6 +1127,42 @@ fn policy_lint_05_an_unapproved_cap_refuses_new_rounds_and_judges_no_earlier_one
     assert_eq!(cap_violations(repo), Vec::<Value>::new());
 }
 
+/// An edit nobody approved changes nothing for a write: it goes by the rules approved last.
+#[test]
+fn an_unapproved_edit_lowers_no_rule_for_a_write() {
+    let dir = base();
+    let repo = dir.path();
+    approve_policy(repo, CAP);
+    create_change(repo, "b");
+    rounds(repo, "b", 3);
+    write(
+        repo,
+        POLICY_FILE,
+        "lint: { rules: { review-rounds: off } }\n",
+    );
+    refused_past_the_cap(repo, "b", 4);
+}
+
+/// An approval that keeps no history approved the defaults, which no edit since changes for a write.
+#[test]
+fn an_edit_since_an_approval_without_a_history_changes_nothing_for_a_write() {
+    let dir = base();
+    let repo = dir.path();
+    let old = serde_json::json!({
+        "policy_digest": format!("sha256:{}", "a".repeat(64)),
+        "approved_by": "Ana",
+        "approved_at": "2026-10-09T00:00:00Z",
+        "note": null,
+    });
+    write(repo, POLICY_FILE, CAP);
+    write(
+        repo,
+        canon_model::paths::POLICY_APPROVAL_FILE,
+        &old.to_string(),
+    );
+    rounds(repo, "a", 4);
+}
+
 /// policy.lint.07: a stage that had reached the cap ends one round later.
 #[test]
 fn policy_lint_07_a_stage_already_at_the_cap_takes_one_more_round() {
@@ -1124,7 +1171,7 @@ fn policy_lint_07_a_stage_already_at_the_cap_takes_one_more_round() {
     create_change(repo, "b");
     rounds(repo, "a", 3);
     rounds(repo, "b", 5);
-    approve_later(repo, CAP);
+    approve_policy(repo, CAP);
     for (change, next) in [("a", 4), ("b", 6)] {
         written(&round(repo, change, next));
         refused_past_the_cap(repo, change, next + 1);

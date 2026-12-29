@@ -11,7 +11,7 @@ A server answers `works get` without a new canon while nothing the answer stands
 ### Before you upgrade
 
 - **Upgrade canon on every machine, in CI and on the server first. Then move the policy.** An older canon fails `canon gate check` on the key `lint`.
-- `canon migrate` moves `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` into `lint`. It shows each rule before and after and writes nothing. A person then runs `canon migrate --commit --plan-digest <digest> --approver <name>`, which writes the policy and its approval together. The lines of an old key go with the comments among them, every other byte of the file stays, and `lint` is written with the comments `canon init` puts there. A brief it leaves in the old format does not hold the move up. An `Approved:` line newer than every record of its change is recorded, where the run was refused with `APPROVAL_STATE_CHANGED`. An agent that records a person's answer adds `--note`, `--relayed-via`, `--relay-ref` and `--actor`, as for `canon policy approve`.
+- `canon migrate` moves `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` into `lint`. It shows each rule before and after and writes nothing. A person then runs `canon migrate --commit --plan-digest <digest> --approver <name>`, which writes the policy and its approval together. The lines of an old key go with the comments among them, every other byte of the file stays, and `lint` is written with the comments `canon init` puts there. A brief it leaves in the old format does not hold the move up. An `Approved:` line beside the records of its change approves nothing: the run names a newer one and goes on, where it was refused with `APPROVAL_STATE_CHANGED`. An agent that records a person's answer adds `--note`, `--relayed-via`, `--relay-ref` and `--actor`, as for `canon policy approve`.
 - The moved policy asks for the same as before, and what was a violation stays one. One case changes, and the preview says so: with `spec_coverage.scope` and nothing but `require_proof: { mode: warn }`, a scenario that names a subject without a record becomes a warning.
 - Whoever runs a canon server moves the policy of each repository with `canon-server migrate --repository <owner/name> --approver <name> --note "<their words>" --relayed-via <tool> --relay-ref <source>`; the approval says that their answer was passed on. Without `--approver` the command, like `canon-server import`, finishes everything else and warns with `POLICY_MIGRATION_WAITS`.
 - `canon migrate-revert` does not take back a policy that a person approved. Restore `.canon/policy.yaml` and `.canon/policy.approval.json` from git.
@@ -21,6 +21,7 @@ A server answers `works get` without a new canon while nothing the answer stands
 
 - `lint` in `.canon/policy.yaml`: `lint.rules` gives a rule a level and its options, and `lint.exclude_lanes` names the scenario lanes left out. The rules are listed in `canon skills get canon-policy`.
 - A rule judges the records written after a person approved it. One you turn on or tighten leaves the earlier records alone.
+- Only what a person approved changes what is asked. After an edit nobody approved, writes and moves go by the rules approved last. A policy nobody approved asks no rule for less than its default.
 - `canon policy get` lists every rule with its level, its options and since when it holds. `canon context` shows the same under `policy.lint`.
 - `brief.set-aside` (`warn`): `canon briefs check` tells of a line that writes down a discarded option (`Rejected:`, 「버린 안:」, 「却下案:」) and names no decision, or nothing but the decision. A decision is named by a match of `workflows.patterns` in `canon.yaml`; a repository that declares none is not asked. Briefs approved before 2026-12-29 are left alone (`canon-0-73-set-aside`, #486).
 - `version` in each row of `canon works list --json`. It is another one once `canon works get` shows you something else of that work, so whoever follows many works reads only those whose value moved. Unlike `movedAt` it moves with a saved draft, a claim, a take-over and a release, and when another work or an item changes the answer. The last call of a holder, `holder.seen`, does not move it (#476).
@@ -28,6 +29,9 @@ A server answers `works get` without a new canon while nothing the answer stands
 
 ### Changed
 
+- A policy with a key written twice is wrong, wherever the key is: `canon gate check` and the writes say so, and `canon policy approve` refuses it.
+- Removing `.canon/policy.yaml` beside `.canon/policy.approval.json` fails closed, as an edit of the policy does.
+- An approval of the policy records its time with the fraction of a second. A time of its history more than a day ahead of now makes the approval unreadable.
 - `canon init` writes the levels `light`, `standard` and `strict` as `lint` rules. Until a person approves that policy, its rules judge no record.
 - The text of `canon context` names the lint rules the policy sets instead of `staleness`, `spec_coverage`, `experimental.evidence_binding` and `reviews`.
 - `canon migrate` takes `--approver` and `--note` without `--relayed-via`.

@@ -27,7 +27,9 @@ pub use canon_model::files::lint::{Level, LintSection};
 use canon_model::RecordKind;
 use chrono::{DateTime, Utc};
 use serde_yaml::Value;
+use sha2::{Digest as _, Sha256};
 
+use history::Approval;
 pub use history::{check_history, next_history, Before, History, NextHistory, Since};
 pub use old_keys::{moved, Moved, OldKeyProblem, OLD_KEYS};
 pub use options::{Options, Scope};
@@ -89,11 +91,15 @@ impl Default for LintPolicy {
 }
 
 impl LintPolicy {
-    /// The rules of the policy document `value` under `repo`, whose approval says what held before. An entry that is wrong is
-    /// a problem and leaves its rule at the default.
+    /// The rules of the policy document `value` under `repo`, whose text has `digest` (`None` without a text) and whose
+    /// approval says what held before. An entry that is wrong is a problem and leaves its rule at the default.
+    ///
+    /// What judges is what a person approved: a text that changed since its approval, or is gone, asks nothing new and
+    /// lifts nothing, and one that nobody approved asks no rule for less than its default.
     pub(crate) fn of(
         repo: &Path,
         value: &Value,
+        digest: Option<&str>,
         risk_routing: BTreeMap<String, PolicyField<bool>>,
         predicates: &Predicates<'_>,
     ) -> Self {
@@ -115,8 +121,18 @@ impl LintPolicy {
         let section = value.get("lint").map_or_else(LintSection::default, |lint| {
             resolve::section(lint, &mut problems)
         });
-        let stated = stated(&section, risk_routing, predicates, &mut problems);
-        let history = History::in_force(repo, &stated, is_section, predicates);
+        let mut stated = stated(&section, risk_routing, predicates, &mut problems);
+        let approval = Approval::under(repo);
+        let history = History::in_force(&approval, &stated, is_section, predicates);
+        match &approval {
+            Approval::Never if is_section => stated.settings.raise_to_defaults(),
+            Approval::Read(approval) if digest != Some(approval.policy_digest.as_str()) => {
+                let approved = history.last_approved(approval, &stated.settings);
+                stated.written.extend(approved.not_at_default());
+                stated.settings = approved;
+            }
+            _ => {}
+        }
         Self {
             unchanged: history.unchanged(&stated.settings),
             now: stated.settings,
@@ -242,6 +258,11 @@ impl LintPolicy {
             Outcome::Broken(level.min(before))
         }
     }
+}
+
+/// `sha256:<hex>` over the bytes of a policy, as its approval records it.
+pub fn policy_digest(bytes: &[u8]) -> String {
+    format!("sha256:{:x}", Sha256::digest(bytes))
 }
 
 /// What is wrong with the lint rules of the policy `text`: an entry of `lint`, or an old key that is left. Empty for a text

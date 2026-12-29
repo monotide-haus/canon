@@ -40,7 +40,6 @@ use canon_model::{
 use chrono::{SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 /// What the approval file says about the policy in force.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,17 +53,14 @@ pub enum ApprovalState {
     /// The policy's bytes changed after the recorded approval.
     Changed {
         approval: PolicyApproval,
-        current_digest: String,
+        /// `None` where the approved policy is gone or does not read.
+        current_digest: Option<String>,
     },
     /// The approval file exists but is not a readable approval record.
     Unreadable { detail: String },
 }
 
-/// `sha256:<hex>` over `bytes`, the digest spelling canon uses elsewhere
-/// (`context_pack`, `dispatch`).
-pub fn policy_digest(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
-}
+pub use canon_gate::lint::policy_digest;
 
 /// `Err(POLICY_INVALID)` when `.canon/policy.yaml` under `repo` breaks `policy-yaml.schema.json` (0.57): every path that
 /// approves the policy (`canon policy approve`, and `canon briefs approve` when it approves the policy with the brief)
@@ -164,6 +160,24 @@ fn problem_text(problem: &LintProblem) -> String {
 /// Refuses a policy with a wrong entry under `lint`, or with a key it replaced. A repeated approval asks this too: an
 /// approval written by hand, or by a canon that did not know the section, does not make the entry right.
 fn require_sound_lint(policy: &str) -> Result<(), crate::cli_error::CliError> {
+    // A key written twice anywhere leaves a text that is YAML and reads as no value: every rule in it would be gone
+    // without a word.
+    if let Err(error) = serde_yaml::from_str::<serde_yaml::Value>(policy) {
+        if serde_yaml::from_str::<serde::de::IgnoredAny>(policy).is_ok() {
+            return Err(crate::cli_error::refused(
+                "CONFIG_INVALID",
+                format!(
+                    "{} cannot be approved: it does not read: {error}",
+                    paths::POLICY_FILE
+                ),
+            )
+            .reason("POLICY")
+            .hint(atip::Hint::text(format!(
+                "fix what the message names{}, then approve the policy again",
+                crate::served::within(paths::POLICY_FILE)
+            ))));
+        }
+    }
     let problems = canon_gate::lint::problems_in(policy);
     if problems.is_empty() {
         return Ok(());
@@ -189,12 +203,16 @@ fn require_sound_lint(policy: &str) -> Result<(), crate::cli_error::CliError> {
 
 /// Read the policy and its approval under an already-resolved repo root.
 pub fn approval_state(repo: &Path) -> ApprovalState {
-    let Ok(policy) = canon_store::git_tier::read_counted(&repo.join(paths::POLICY_FILE)) else {
-        return ApprovalState::NoPolicy;
-    };
+    let policy = canon_store::git_tier::read_counted(&repo.join(paths::POLICY_FILE)).ok();
     let text = match canon_store::eio::read_to_string(repo.join(paths::POLICY_APPROVAL_FILE)) {
         Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return ApprovalState::Unapproved,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return if policy.is_some() {
+                ApprovalState::Unapproved
+            } else {
+                ApprovalState::NoPolicy
+            }
+        }
         Err(e) => {
             return ApprovalState::Unreadable {
                 detail: e.to_string(),
@@ -252,8 +270,8 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
     if let Err(detail) = canon_gate::lint::check_history(&approval) {
         return ApprovalState::Unreadable { detail };
     }
-    let current_digest = policy_digest(&policy);
-    if approval.policy_digest == current_digest {
+    let current_digest = policy.as_deref().map(policy_digest);
+    if current_digest.as_ref() == Some(&approval.policy_digest) {
         ApprovalState::Approved(approval)
     } else {
         ApprovalState::Changed {
@@ -262,6 +280,9 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
         }
     }
 }
+
+/// What is said in place of the digest of a policy that is approved and cannot be read.
+const GONE: &str = "gone or does not read";
 
 /// [`advisory`] of a policy that changed since its approval, which the approval of a brief leaves as it is.
 pub(crate) fn changed_since_approval_warning(repo: &Path) -> Option<crate::json_out::Warning> {
@@ -285,19 +306,36 @@ pub fn advisory(repo: &Path) -> Option<crate::json_out::Warning> {
             } else {
                 format!(" ({})", paths::POLICY_APPROVAL_FILE)
             };
-            warning("POLICY_NOT_APPROVED", format!("policy not approved: {} has no approval record{record}; {FIX}", crate::served::or(paths::POLICY_FILE, "the policy")))
+            warning(
+                "POLICY_NOT_APPROVED",
+                format!(
+                    "policy not approved: {} has no approval record{record}; {FIX}",
+                    crate::served::or(paths::POLICY_FILE, "the policy")
+                ),
+            )
         }
-        ApprovalState::Changed { approval, current_digest } => warning(
+        ApprovalState::Changed {
+            approval,
+            current_digest,
+        } => warning(
             "POLICY_CHANGED_SINCE_APPROVAL",
             format!(
-                "policy changed since approval: {} is {current_digest}, but `{}` approved {} at {}; {FIX}",
+                "policy changed since approval: {} is {}, but `{}` approved {} at {}; {FIX}",
                 crate::served::or(paths::POLICY_FILE, "the policy"),
+                current_digest.as_deref().unwrap_or(GONE),
                 approval.approved_by,
                 approval.policy_digest,
                 approval.approved_at
             ),
         ),
-        ApprovalState::Unreadable { detail } => warning("POLICY_APPROVAL_UNREADABLE", format!("policy approval unreadable: {} ({detail}); {}", crate::served::or(paths::POLICY_APPROVAL_FILE, "the approval record"), unreadable_hint(&detail, "canon status"))),
+        ApprovalState::Unreadable { detail } => warning(
+            "POLICY_APPROVAL_UNREADABLE",
+            format!(
+                "policy approval unreadable: {} ({detail}); {}",
+                crate::served::or(paths::POLICY_APPROVAL_FILE, "the approval record"),
+                unreadable_hint(&detail, "canon status")
+            ),
+        ),
     }
 }
 
@@ -329,8 +367,9 @@ pub fn closed_failure(repo: &Path) -> Option<(Closed, String)> {
         ApprovalState::Changed { approval, current_digest } => Some((
             Closed::Changed,
             format!(
-                "{} is {current_digest}, but `{}` approved {} at {}; the gate grades the work against the policy in force, so a policy that is not the approved one fails closed (--override-reason does not waive it)",
+                "{} is {}, but `{}` approved {} at {}; the gate grades the work against the policy in force, so a policy that is not the approved one fails closed (--override-reason does not waive it)",
                 paths::POLICY_FILE,
+                current_digest.as_deref().unwrap_or(GONE),
                 approval.approved_by,
                 approval.policy_digest,
                 approval.approved_at
@@ -607,13 +646,13 @@ pub fn record_with_quote(
         repo,
         by,
         note,
-        &Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+        &Utc::now().to_rfc3339_opts(SecondsFormat::AutoSi, true),
         relay,
         quoted_from,
     )
 }
 
-/// [`record`] at `approved_at` (an RFC 3339 time to the second): `canon briefs
+/// [`record`] at `approved_at` (an RFC 3339 time): `canon briefs
 /// approve` writes the brief and the policy approval with one time.
 pub fn record_at(
     repo: &Path,
@@ -630,7 +669,7 @@ pub fn record_at(
 pub struct ApprovalCall<'a> {
     pub by: &'a str,
     pub note: Option<&'a str>,
-    /// RFC 3339, to the second.
+    /// RFC 3339.
     pub approved_at: &'a str,
     pub relay: Option<&'a ApprovalRelay>,
     pub quoted_from: Option<&'a canon_model::QuotedFrom>,
@@ -803,6 +842,9 @@ fn history_after(
             },
             _,
         ) => Before::History(steps),
+        // The policy on disk was edited since its approval and the approved text is nowhere: the edit is not taken for
+        // what was approved.
+        (ApprovalState::Changed { .. }, Start::Migration { .. }) if text.is_none() => Before::Lost,
         (_, Start::Migration { from }) => Before::Text(text.as_deref().unwrap_or(from)),
         (ApprovalState::NoPolicy | ApprovalState::Unapproved, Start::LastApproval) => Before::Never,
         (_, Start::LastApproval) => text.as_deref().map_or(Before::Lost, Before::Text),
@@ -980,7 +1022,7 @@ pub fn run_approve_with_options(
                 &repo,
                 by,
                 note,
-                &Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+                &Utc::now().to_rfc3339_opts(SecondsFormat::AutoSi, true),
                 relay,
                 quoted_from,
                 idempotency_key,
@@ -1176,7 +1218,8 @@ mod tests {
             format!("{from}# edited\n"),
         )
         .unwrap();
-        assert_eq!(steps(migration), [(beginning, both)]);
+        // The text on disk was edited since and the approved one is nowhere: the edit is not taken for it.
+        assert_eq!(steps(migration), [(at.to_string(), both)]);
     }
 
     /// format.files.06 (F3, failure path): an approval that breaks `policy-approval.schema.json` reads as unreadable,

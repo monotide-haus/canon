@@ -79,6 +79,21 @@ impl Settings {
         &self.rules[&rule]
     }
 
+    /// Puts every rule that is below its default at its default.
+    pub(crate) fn raise_to_defaults(&mut self) {
+        for (rule, setting) in &mut self.rules {
+            setting.level = setting.level.max(rule.spec().default);
+        }
+    }
+
+    /// The rules these settings ask otherwise than no policy does.
+    pub(crate) fn not_at_default(&self) -> impl Iterator<Item = RuleId> + '_ {
+        self.rules
+            .iter()
+            .filter(|(rule, setting)| **setting != Setting::default_of(**rule))
+            .map(|(rule, _)| *rule)
+    }
+
     /// The scenario lanes the rules about scenarios leave out (`lint.exclude_lanes`).
     pub fn exclude_lanes(&self) -> &[String] {
         &self.exclude_lanes

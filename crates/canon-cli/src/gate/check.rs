@@ -625,7 +625,10 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         advisories.push(advisory(adv.rule, message, vec![detail]));
     }
     if let Some(summary) = canon_gate::binding_summary(&gate_context).filter(|_| scope.is_none()) {
-        crate::say_raw!(json, "{}", format_binding_summary(&summary));
+        // a `hint` is for `--json` alone
+        if summary.level != canon_gate::lint::Level::Hint {
+            crate::say_raw!(json, "{}", format_binding_summary(&summary));
+        }
         let gaps = warned_gaps(&summary)
             .into_iter()
             .map(|gap| format!("{} — {}", gap.scenario_id.as_str(), gap.detail()))

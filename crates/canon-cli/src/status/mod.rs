@@ -235,11 +235,13 @@ fn policy_diagnosis(policy: &PolicyResolution) -> Option<Warning> {
 fn policy_step(policy: &PolicyResolution) -> NextStep {
     let problems = policy.lint.problems();
     let detail = crate::policy_approval::problems_text(problems);
-    if problems.iter().any(LintProblem::is_old_key) && !crate::served::served() {
+    if problems.iter().any(LintProblem::is_old_key) {
+        // The move is approved by a person wherever it runs; on a server whoever runs it commits their answer.
+        let command = crate::served::or("canon migrate", "canon-server migrate --repository <owner/name> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>");
         return NextStep {
             actor: StepActor::Human,
             role: None,
-            command: "canon migrate".into(),
+            command: command.into(),
             why: format!(
                 "{detail}; until then the gate refuses, so no subject is suggested to move on"
             ),
