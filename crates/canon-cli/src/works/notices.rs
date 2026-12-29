@@ -3,9 +3,11 @@
 //! take-over; `works open` and `works list` say nothing of items ([`Place::enter_without_items`]) and read their lines only
 //! to judge which milestones a work belongs to. `works get` names the changed items that nobody looked at for the work.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use canon_model::envelope::RecordKind;
+use canon_model::layout::{escape, split_stem};
 use canon_model::{paths, ItemContent, ItemEvent};
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, Params};
@@ -362,11 +364,131 @@ fn keep_for_others(place: &Place, lines: &Lines, about: &[About]) -> Result<(), 
     Ok(())
 }
 
+/// Which items have a file under `kind=item_event/`, known from the directory listing alone without opening a file.
+#[derive(Debug)]
+pub(crate) struct ItemLineIndex {
+    /// Escaped `{source}_{item}` keys of canonical item-line filenames.
+    by_item: HashSet<String>,
+    /// True when a directory read failed, a file name cannot be told apart (shortened or non-canonical),
+    /// or a lined item is no longer standing (so its line could rename or split into a standing target).
+    must_read: bool,
+}
+
+impl ItemLineIndex {
+    fn scan(repo: &Path, items: &Items) -> ItemLineIndex {
+        let folder = repo
+            .join(paths::LEDGER_DIR)
+            .join(format!("kind={}", RecordKind::ItemEvent.as_str()));
+        let entries = match std::fs::read_dir(&folder) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return ItemLineIndex {
+                    by_item: HashSet::new(),
+                    must_read: false,
+                };
+            }
+            Err(_) => {
+                return ItemLineIndex {
+                    by_item: HashSet::new(),
+                    must_read: true,
+                };
+            }
+        };
+        let mut by_item = HashSet::new();
+        let mut must_read = false;
+        for entry in entries {
+            let Ok(entry) = entry else {
+                must_read = true;
+                continue;
+            };
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else {
+                must_read = true;
+                continue;
+            };
+            let Some(stem) = name.strip_suffix(".json") else {
+                if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+                    must_read = true;
+                }
+                continue;
+            };
+            let Some((key, _digest)) = split_stem(stem) else {
+                must_read = true;
+                continue;
+            };
+            let mut parts = key.split('_');
+            let (Some(source), Some(item), Some(_event_id), None) =
+                (parts.next(), parts.next(), parts.next(), parts.next())
+            else {
+                must_read = true;
+                continue;
+            };
+            if is_shortened(source) || is_shortened(item) {
+                must_read = true;
+                continue;
+            }
+            if item != "-" {
+                by_item.insert(format!("{source}_{item}"));
+            }
+        }
+        if !must_read && !by_item.is_empty() {
+            let standing: HashSet<String> = items
+                .items
+                .iter()
+                .filter_map(|item| item_key(&item.id))
+                .collect();
+            if by_item.iter().any(|key| !standing.contains(key)) {
+                must_read = true;
+            }
+        }
+        ItemLineIndex { by_item, must_read }
+    }
+}
+
+fn is_shortened(component: &str) -> bool {
+    component.len() == 17
+        && component.starts_with('h')
+        && component[1..]
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn item_key(item: &str) -> Option<String> {
+    let (source, name) = item.split_once('#')?;
+    Some(format!("{}_{}", escape(source), escape(name)))
+}
+
+/// Whether reading the lines of `place` could name anything in [`not_looked_at`] for `targets`.
+fn may_have_lines_for<'a>(place: &Place, targets: impl Iterator<Item = &'a str>) -> bool {
+    let targets: Vec<&str> = targets.collect();
+    if targets
+        .iter()
+        .any(|target| place.items.retired.contains_key(*target))
+    {
+        return true;
+    }
+    let index = place
+        .item_line_files
+        .get_or_init(|| ItemLineIndex::scan(&place.repo, &place.items));
+    if index.must_read {
+        return true;
+    }
+    if index.by_item.is_empty() {
+        return false;
+    }
+    for target in targets {
+        let Some(key) = item_key(target) else {
+            return true;
+        };
+        if index.by_item.contains(&key) {
+            return true;
+        }
+    }
+    false
+}
+
 /// The items of this repository that the work `found` is about and that mean something else since anybody looked for it.
 pub(crate) fn not_looked_at(place: &Place, found: &Found) -> Result<Vec<String>, CliError> {
-    let Some(lines) = lines(place, &place.items)?.filter(|lines| lines.is_any_changed()) else {
-        return Ok(Vec::new());
-    };
     let targets = place
         .db
         .conn()
@@ -379,6 +501,17 @@ pub(crate) fn not_looked_at(place: &Place, found: &Found) -> Result<Vec<String>,
                 .collect::<Result<Vec<_>, _>>()
         })
         .map_err(DbError::from)?;
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    if place.lines.get().is_none()
+        && !may_have_lines_for(place, targets.iter().map(|(target, _)| target.as_str()))
+    {
+        return Ok(Vec::new());
+    }
+    let Some(lines) = lines(place, &place.items)?.filter(|lines| lines.is_any_changed()) else {
+        return Ok(Vec::new());
+    };
     let mut items: Vec<String> = targets
         .iter()
         .flat_map(|(target, opened_at)| moved(lines, target, &found.id, *opened_at))

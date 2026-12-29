@@ -508,7 +508,7 @@ pub fn fixes_read<'c>(
         .collect()
 }
 
-pub(super) fn fixed_blocker_violation(
+pub(crate) fn fixed_blocker_violation(
     ctx: &GateContext,
     fixed: &FixedBlocker<'_>,
     subjects: &[&str],

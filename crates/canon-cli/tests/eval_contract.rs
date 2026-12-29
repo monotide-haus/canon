@@ -110,7 +110,7 @@ fn context_json_is_byte_stable_and_has_the_public_capability_shape() {
         ],
         "context JSON public top-level shape changed"
     );
-    assert_eq!(surface["capabilityVersion"], 6);
+    assert_eq!(surface["capabilityVersion"], 7);
     assert_eq!(
         surface["review"]["findingSeverities"],
         serde_json::json!(["blocker", "should-fix", "note"])

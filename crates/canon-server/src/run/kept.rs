@@ -714,37 +714,72 @@ mod tests {
         assert!(!runs(&kept, "a", "2026-12-30T00:00:01Z", ground()));
     }
 
-    fn given(n: usize, bytes: usize) -> (Key, Given) {
-        let mut key = [0; 32];
-        key[..8].copy_from_slice(&n.to_be_bytes());
-        let given = Given {
-            here: here(),
-            answer: answer(),
-            ground: AnswerGround::default(),
-            folder: Folder::default(),
-            day: NaiveDate::default(),
-            branches: String::new(),
-            unready: BTreeMap::new(),
-            bytes,
-            used: u64::try_from(n).unwrap(),
+    fn asking_work<T>(work: &str, ask: impl FnOnce(&Invocation<'_>) -> T) -> T {
+        let mut input = serde_json::Map::new();
+        input.insert("id".to_string(), serde_json::json!(work));
+        let caller = Caller {
+            kind: Kind::Agent,
+            name: "host-a".to_string(),
+            repositories: Repositories::All,
+            may_approve: false,
+            may_write: false,
         };
-        (key, given)
+        ask(&Invocation {
+            repository: &here(),
+            operation: KEPT,
+            input,
+            commit: None,
+            caller: &caller,
+            acting: Acting::Agent {
+                actor: Some("dee"),
+                session: Some("reader"),
+                session_origin: None,
+                role: None,
+            },
+            key: None,
+            files: Vec::new(),
+            output: Output::Text,
+        })
+    }
+
+    fn runs_work(kept: &Kept, work: &str) -> bool {
+        asking_work(work, |call| {
+            let looked = kept.look(call, &place(), &Still, NOON.parse().unwrap());
+            let Err(asked) = looked.unwrap() else {
+                return false;
+            };
+            let moves = kept.changed(&here(), Some(&WorksNote::default()));
+            let given = (&answer(), Some(AnswerGround::default()), moves);
+            kept.keep(asked, call, &place(), &Still, given, |_| None);
+            true
+        })
     }
 
     #[test]
     fn server_reads_07_what_was_not_used_for_longest_goes_first_and_the_bound_holds() {
-        let mut held = Held::default();
-        for n in 0..10 {
-            let (key, given) = given(n, 30);
-            held.bytes += given.bytes;
-            held.answers.insert(key, given);
-            // the first one is read again and again
-            held.answers.get_mut(&[0; 32]).unwrap().used = 100;
-            held.make_room(100);
-            assert!(held.bytes <= 100);
+        let kept = Kept {
+            held: Mutex::default(),
+            most: BESIDE * 8,
+        };
+        for n in 0..12 {
+            let work = format!("w-{n}");
+            assert!(runs_work(&kept, &work), "{work} is computed on first read");
+            // the first one is read again and again through `Kept::look`
+            assert!(!runs_work(&kept, "w-0"), "w-0 stays hot after {work}");
+            assert!(kept.held().bytes <= kept.most);
         }
-        let mut left: Vec<u64> = held.answers.values().map(|given| given.used).collect();
-        left.sort_unstable();
-        assert_eq!((left, held.bytes), (vec![8, 9, 100], 90));
+        assert_eq!(kept.held().bytes, BESIDE * 8);
+        // the hot work and the seven newest stay kept without recomputing
+        for n in [0, 5, 6, 7, 8, 9, 10, 11] {
+            let work = format!("w-{n}");
+            assert!(!runs_work(&kept, &work), "{work} should still be kept");
+        }
+        // an answer that was dropped is computed again, then kept while the bound holds
+        assert!(
+            runs_work(&kept, "w-1"),
+            "dropped w-1 must be computed again"
+        );
+        assert!(!runs_work(&kept, "w-1"), "recomputed w-1 is kept again");
+        assert!(kept.held().bytes <= kept.most);
     }
 }

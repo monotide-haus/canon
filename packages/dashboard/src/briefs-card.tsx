@@ -36,9 +36,15 @@ import {
 /** A mark at the head of a line: as wide as the selection box, so the words start where the title does. */
 const MARK = "mt-1 size-3 shrink-0";
 
-/** A finding at `error`: red when it stops the approval, muted when it only gates shipping. */
+/** A finding at `error` (or a level this page does not know): red when it stops the approval, muted when it only gates shipping. */
 function FindingRow({ finding }: { finding: Finding }) {
   const Mark = finding.blocksApproval ? OctagonX : TriangleAlert;
+  const label =
+    finding.level === "error"
+      ? finding.blocksApproval
+        ? "blocker"
+        : "blocker, gates shipping"
+      : finding.level || "blocker";
   return (
     <li
       data-rule={finding.rule}
@@ -49,10 +55,7 @@ function FindingRow({ finding }: { finding: Finding }) {
     >
       <Mark aria-hidden="true" className={MARK} />
       <div className="min-w-0">
-        <span className="font-semibold">
-          {finding.blocksApproval ? "blocker" : "blocker, gates shipping"}
-        </span>{" "}
-        <InlineCode>{finding.rule}</InlineCode>
+        <span className="font-semibold">{label}</span> <InlineCode>{finding.rule}</InlineCode>
         {` line ${finding.line}: ${finding.message}`}
         {finding.hint ? <div className="text-muted-foreground">{finding.hint}</div> : null}
       </div>

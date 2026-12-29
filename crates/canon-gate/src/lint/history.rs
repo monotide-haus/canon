@@ -19,7 +19,7 @@ use super::resolve::{rules, Document, Kind, LintProblem, Setting, Settings, Stat
 use super::rules::{RuleId, RULES};
 
 /// What `.canon/policy.approval.json` under a repository says.
-pub(super) enum Approval {
+pub(crate) enum Approval {
     /// There is none.
     Never,
     Unreadable,
@@ -27,7 +27,7 @@ pub(super) enum Approval {
 }
 
 impl Approval {
-    pub(super) fn under(repo: &Path) -> Self {
+    pub(crate) fn under(repo: &Path) -> Self {
         match canon_store::eio::read_to_string(repo.join(POLICY_APPROVAL_FILE)) {
             Ok(text) => serde_json::from_str(&text)
                 .map_or(Self::Unreadable, |read| Self::Read(Box::new(read))),
@@ -99,7 +99,7 @@ impl History {
 
     /// The history `approval` gives the policy that says `now`. An approval that does not read is not taken for one without
     /// a history: `now` then judges every record, and the gate fails on the approval itself.
-    pub(super) fn in_force(
+    pub(crate) fn in_force(
         approval: &Approval,
         now: &Stated,
         has_section: bool,
@@ -120,7 +120,7 @@ impl History {
     /// What `approval`, whose history this is, left in force, which is what judges a record written since: its last
     /// step, and for an approval without a history the defaults, with the `risk_routing` of `now`, which is older than
     /// the history.
-    pub(super) fn last_approved(&self, approval: &PolicyApproval, now: &Settings) -> Settings {
+    pub(crate) fn last_approved(&self, approval: &PolicyApproval, now: &Settings) -> Settings {
         match &approval.history {
             Some(_) => self.latest().clone(),
             None => Self::before_the_section(now).latest().clone(),

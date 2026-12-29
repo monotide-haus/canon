@@ -69,7 +69,7 @@ impl References {
 }
 
 /// Adds what the set-aside lines of `text`, a brief with the sections `secs`, leave unsaid.
-pub(super) fn set_aside_rules(
+pub(crate) fn set_aside_rules(
     out: &mut Out,
     text: &str,
     secs: &[Section],

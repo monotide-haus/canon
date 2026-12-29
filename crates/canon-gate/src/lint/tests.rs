@@ -695,3 +695,147 @@ fn only_a_rule_below_its_default_is_lowered() {
         ]
     );
 }
+
+fn gate_policy_violations(repo: &Repo) -> Vec<crate::failure_class::Violation> {
+    use crate::context::{GateCheck, GateContext, GateCtx};
+    use crate::policy_keys::PolicyKeysCheck;
+    let ctx = GateContext::load(
+        GateCtx::from_fixture(repo.dir.path()),
+        &SchemaRegistry::load(),
+        time("2026-01-01T00:00:00Z"),
+    )
+    .unwrap();
+    PolicyKeysCheck.run(&ctx)
+}
+
+/// gate.check.11: a non-slug entry in `lint.exclude_lanes` names the value and fails the gate.
+#[test]
+fn gate_check_11_a_non_slug_exclude_lane_names_the_value_and_fails_the_gate() {
+    for bad in ["Not-A-Lane", "A B"] {
+        let repo = Repo::new();
+        repo.write(&format!("lint: {{ exclude_lanes: [\"{bad}\"] }}\n"));
+        let resolution = PolicyResolution::resolve(repo.dir.path(), &SchemaRegistry::load());
+        let [problem] = resolution.lint.problems() else {
+            panic!("{bad}: {:?}", resolution.lint.problems());
+        };
+        assert_eq!(problem.entry, "lint.exclude_lanes", "{bad}");
+        assert!(problem.detail.contains(bad), "{bad}: {problem}");
+        let violations = gate_policy_violations(&repo);
+        assert_eq!(violations.len(), 1, "{bad}: {violations:?}");
+        assert_eq!(
+            violations[0].class,
+            crate::failure_class::FailureClass::UncoveredCell
+        );
+        assert_eq!(violations[0].subject, "lint.exclude_lanes");
+        assert!(
+            violations[0].detail.contains(bad),
+            "{}",
+            violations[0].detail
+        );
+        assert!(!violations[0].is_lint());
+    }
+}
+
+/// gate.check.18: `review-missing` defaults to verifying+shipped with distinct actor, resolves each option independently, and is off when absent.
+#[test]
+fn gate_check_18_review_missing_takes_defaults_and_resolves_each_option_independently() {
+    use canon_model::records::SubjectStatus;
+
+    let resolve = |policy: &str| {
+        let repo = Repo::new();
+        repo.write(policy);
+        let lint = repo.lint();
+        assert_eq!(lint.problems(), &[], "{policy}");
+        lint.now(RuleId::REVIEW_MISSING).clone()
+    };
+
+    let bare = resolve("lint: { rules: { review-missing: error } }\n");
+    assert_eq!(bare.level, Level::Error);
+    assert_eq!(
+        bare.options,
+        Options::ReviewMissing {
+            scope: Scope::Statuses(vec![SubjectStatus::Verifying, SubjectStatus::Shipped]),
+            distinct_actor: true,
+        }
+    );
+
+    let scope_only = resolve(
+        "lint: { rules: { review-missing: { level: error, options: { scope: [building] } } } }\n",
+    );
+    assert_eq!(
+        scope_only.options,
+        Options::ReviewMissing {
+            scope: Scope::Statuses(vec![SubjectStatus::Building]),
+            distinct_actor: true,
+        }
+    );
+
+    let actor_only = resolve(
+        "lint: { rules: { review-missing: { level: error, options: { distinct_actor: false } } } }\n",
+    );
+    assert_eq!(
+        actor_only.options,
+        Options::ReviewMissing {
+            scope: Scope::Statuses(vec![SubjectStatus::Verifying, SubjectStatus::Shipped]),
+            distinct_actor: false,
+        }
+    );
+
+    for absent in ["lint: {}\n", ""] {
+        assert_eq!(resolve(absent).level, Level::Off, "{absent}");
+    }
+}
+
+/// gate.check.19: a malformed `review-missing` entry is one violation that names the problem and fails the gate.
+#[test]
+fn gate_check_19_a_malformed_review_missing_fails_the_gate_instead_of_skipping_review() {
+    for (entry, expected_entry, expected_detail) in [
+        (
+            "{ level: error, options: { scope: [done] } }",
+            "lint.rules.review-missing.options.scope",
+            "done",
+        ),
+        (
+            "{ level: error, options: { bogus: true } }",
+            "lint.rules.review-missing.options.bogus",
+            "scope",
+        ),
+        (
+            "null",
+            "lint.rules.review-missing",
+            "off, hint, info, warn, error",
+        ),
+        (
+            "loud",
+            "lint.rules.review-missing",
+            "off, hint, info, warn, error",
+        ),
+    ] {
+        let repo = Repo::new();
+        repo.write(&format!(
+            "lint: {{ rules: {{ review-missing: {entry} }} }}\n"
+        ));
+        let resolution = PolicyResolution::resolve(repo.dir.path(), &SchemaRegistry::load());
+        let [problem] = resolution.lint.problems() else {
+            panic!("{entry}: {:?}", resolution.lint.problems());
+        };
+        assert_eq!(problem.entry, expected_entry, "{entry}");
+        assert!(
+            problem.detail.contains(expected_detail),
+            "{entry}: {problem}"
+        );
+        let violations = gate_policy_violations(&repo);
+        assert_eq!(violations.len(), 1, "{entry}: {violations:?}");
+        assert_eq!(
+            violations[0].class,
+            crate::failure_class::FailureClass::UncoveredCell
+        );
+        assert_eq!(violations[0].subject, expected_entry);
+        assert!(
+            violations[0].detail.contains(expected_detail),
+            "{entry}: {}",
+            violations[0].detail
+        );
+        assert!(!violations[0].is_lint());
+    }
+}

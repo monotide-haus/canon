@@ -95,7 +95,7 @@ fn has_answered(work: &Found, other: &Found) -> bool {
 }
 
 /// The open works on the same items that neither side said anything of.
-pub(super) fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
+pub(crate) fn unanswered(place: &Place, work: &Found) -> Result<Vec<String>, DbError> {
     if work.state() != WorkState::Open || work.hidden {
         return Ok(Vec::new());
     }

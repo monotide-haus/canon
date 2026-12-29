@@ -55,6 +55,8 @@ pub(crate) struct Place {
     pub(crate) items: Items,
     /// The lines about the items of `here`, once a notice or a roadmap asked for them.
     pub(crate) lines: OnceCell<Option<Lines>>,
+    /// The item keys seen in the filenames of `kind=item_event/`, read once without opening the files.
+    pub(crate) item_line_files: OnceCell<notices::ItemLineIndex>,
     /// Whether this run says what became of the items of the works its caller holds. `works open` and `works list` say
     /// nothing of it.
     tells_items: bool,
@@ -200,6 +202,7 @@ impl Place {
                 told: Vec::new(),
                 items: Items::default(),
                 lines: OnceCell::new(),
+                item_line_files: OnceCell::new(),
                 tells_items: true,
                 is_due: false,
             }
@@ -230,6 +233,7 @@ impl Place {
                 told: Vec::new(),
                 items: Items::default(),
                 lines: OnceCell::new(),
+                item_line_files: OnceCell::new(),
                 tells_items: true,
                 is_due: false,
             }
