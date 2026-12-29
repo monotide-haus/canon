@@ -364,85 +364,92 @@ fn keep_for_others(place: &Place, lines: &Lines, about: &[About]) -> Result<(), 
     Ok(())
 }
 
-/// Which items have a file under `kind=item_event/`, known from the directory listing alone without opening a file.
-#[derive(Debug)]
-pub(crate) struct ItemLineIndex {
-    /// Escaped `{source}_{item}` keys of canonical item-line filenames.
-    by_item: HashSet<String>,
-    /// True when a directory read failed, a file name cannot be told apart (shortened or non-canonical),
-    /// or a lined item is no longer standing (so its line could rename or split into a standing target).
-    must_read: bool,
-}
-
-impl ItemLineIndex {
-    fn scan(repo: &Path, items: &Items) -> ItemLineIndex {
-        let folder = repo
-            .join(paths::LEDGER_DIR)
-            .join(format!("kind={}", RecordKind::ItemEvent.as_str()));
-        let entries = match std::fs::read_dir(&folder) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return ItemLineIndex {
-                    by_item: HashSet::new(),
-                    must_read: false,
-                };
-            }
-            Err(_) => {
-                return ItemLineIndex {
-                    by_item: HashSet::new(),
-                    must_read: true,
-                };
-            }
-        };
-        let mut by_item = HashSet::new();
-        let mut must_read = false;
-        for entry in entries {
-            let Ok(entry) = entry else {
-                must_read = true;
-                continue;
-            };
-            let name = entry.file_name();
-            let Some(name) = name.to_str() else {
-                must_read = true;
-                continue;
-            };
-            let Some(stem) = name.strip_suffix(".json") else {
-                if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
-                    must_read = true;
-                }
-                continue;
-            };
-            let Some((key, _digest)) = split_stem(stem) else {
-                must_read = true;
-                continue;
-            };
-            let mut parts = key.split('_');
-            let (Some(source), Some(item), Some(_event_id), None) =
-                (parts.next(), parts.next(), parts.next(), parts.next())
-            else {
-                must_read = true;
-                continue;
-            };
-            if is_shortened(source) || is_shortened(item) {
-                must_read = true;
-                continue;
-            }
-            if item != "-" {
-                by_item.insert(format!("{source}_{item}"));
-            }
-        }
-        if !must_read && !by_item.is_empty() {
-            let standing: HashSet<String> = items
-                .items
-                .iter()
-                .filter_map(|item| item_key(&item.id))
-                .collect();
-            if by_item.iter().any(|key| !standing.contains(key)) {
-                must_read = true;
-            }
-        }
-        ItemLineIndex { by_item, must_read }
+/// Sorted `*.json` filenames under `kind=item_event/` when `works list` can hash them into `version`
+/// without opening any item-line file, or `None` when `works list` should read `Lines` and compute exact
+/// [`not_looked_at`] values.
+///
+/// Returns `None` whenever `place.lines` is already loaded, `kind=item_event/` has a symlink, non-file
+/// entry, shortened component, or non-canonical filename, a lined item is no longer standing (other than
+/// `-` for `SourceDropped`), or any target in `targets` is retired, unparseable, matches a lined item,
+/// or belongs to a source with a `-` entry.
+pub(crate) fn list_item_event_files(place: &Place, targets: &[String]) -> Option<Vec<String>> {
+    if place.lines.get().is_some() {
+        return None;
     }
+    if targets
+        .iter()
+        .any(|target| place.items.retired.contains_key(target.as_str()))
+    {
+        return None;
+    }
+    let folder = place
+        .repo
+        .join(paths::LEDGER_DIR)
+        .join(format!("kind={}", RecordKind::ItemEvent.as_str()));
+    match std::fs::symlink_metadata(&folder) {
+        Ok(meta) if meta.file_type().is_symlink() || !meta.file_type().is_dir() => return None,
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
+        Err(_) => return None,
+    }
+    let entries = std::fs::read_dir(&folder).ok()?;
+    let mut files = Vec::new();
+    let mut by_item = HashSet::new();
+    let mut dash_sources = HashSet::new();
+    for entry in entries {
+        let entry = entry.ok()?;
+        let kind = entry.file_type().ok()?;
+        if !kind.is_file() {
+            return None;
+        }
+        let name = entry.file_name();
+        let name = name.to_str()?;
+        let Some(stem) = name.strip_suffix(".json") else {
+            continue;
+        };
+        let (key, _digest) = split_stem(stem)?;
+        let mut parts = key.split('_');
+        let (Some(source), Some(item), Some(_event_id), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            return None;
+        };
+        if is_shortened(source) || is_shortened(item) {
+            return None;
+        }
+        files.push(name.to_string());
+        by_item.insert(format!("{source}_{item}"));
+        if item == "-" {
+            dash_sources.insert(source.to_string());
+        }
+    }
+    if by_item.is_empty() {
+        return Some(files);
+    }
+    let standing: HashSet<String> = place
+        .items
+        .items
+        .iter()
+        .filter_map(|item| item_key(&item.id))
+        .collect();
+    if by_item
+        .iter()
+        .any(|key| !key.ends_with("_-") && !standing.contains(key))
+    {
+        return None;
+    }
+    for target in targets {
+        let (source, name) = target.split_once('#')?;
+        let esc_source = escape(source);
+        if dash_sources.contains(&esc_source) {
+            return None;
+        }
+        if by_item.contains(&format!("{esc_source}_{}", escape(name))) {
+            return None;
+        }
+    }
+    files.sort();
+    Some(files)
 }
 
 fn is_shortened(component: &str) -> bool {
@@ -456,35 +463,6 @@ fn is_shortened(component: &str) -> bool {
 fn item_key(item: &str) -> Option<String> {
     let (source, name) = item.split_once('#')?;
     Some(format!("{}_{}", escape(source), escape(name)))
-}
-
-/// Whether reading the lines of `place` could name anything in [`not_looked_at`] for `targets`.
-fn may_have_lines_for<'a>(place: &Place, targets: impl Iterator<Item = &'a str>) -> bool {
-    let targets: Vec<&str> = targets.collect();
-    if targets
-        .iter()
-        .any(|target| place.items.retired.contains_key(*target))
-    {
-        return true;
-    }
-    let index = place
-        .item_line_files
-        .get_or_init(|| ItemLineIndex::scan(&place.repo, &place.items));
-    if index.must_read {
-        return true;
-    }
-    if index.by_item.is_empty() {
-        return false;
-    }
-    for target in targets {
-        let Some(key) = item_key(target) else {
-            return true;
-        };
-        if index.by_item.contains(&key) {
-            return true;
-        }
-    }
-    false
 }
 
 /// The items of this repository that the work `found` is about and that mean something else since anybody looked for it.
@@ -502,11 +480,6 @@ pub(crate) fn not_looked_at(place: &Place, found: &Found) -> Result<Vec<String>,
         })
         .map_err(DbError::from)?;
     if targets.is_empty() {
-        return Ok(Vec::new());
-    }
-    if place.lines.get().is_none()
-        && !may_have_lines_for(place, targets.iter().map(|(target, _)| target.as_str()))
-    {
         return Ok(Vec::new());
     }
     let Some(lines) = lines(place, &place.items)?.filter(|lines| lines.is_any_changed()) else {

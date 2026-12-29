@@ -47,6 +47,8 @@ struct Shown<'a> {
     already_done: Option<&'a AlreadyDone>,
     unanswered: Vec<String>,
     not_looked_at: Vec<String>,
+    /// Sorted `kind=item_event/` filenames when the list hashed them without reading the files.
+    item_event_files: &'a [String],
     /// The ends of the branches it names and of the default one.
     branches: Vec<Option<&'a str>>,
 }
@@ -58,6 +60,10 @@ pub(crate) struct Versions<'p> {
     ends: OnceCell<HashMap<String, String>>,
     /// The open works that share an item with another open one.
     sharing: HashSet<i64>,
+    /// Non-withdrawn works with at least one target in `place.here`.
+    with_targets: HashSet<i64>,
+    /// When `Some`, `works list` hashes these `kind=item_event/` filenames without reading the files.
+    item_event_files: Option<Vec<String>>,
 }
 
 fn digest(bytes: &[u8]) -> String {
@@ -94,12 +100,33 @@ fn ends(repo: &Path) -> HashMap<String, String> {
     })
 }
 
+fn list_targets(place: &Place) -> Result<(HashSet<i64>, Vec<String>), DbError> {
+    let mut stmt = place.db.conn().prepare_cached(
+        "SELECT target.work, target.item FROM target JOIN work ON work.key = target.work \
+         WHERE target.repository = ?1 AND work.state <> 'withdrawn'",
+    )?;
+    let mut with_targets = HashSet::new();
+    let mut items = HashSet::new();
+    for row in stmt.query_map(params![place.here], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+    })? {
+        let (work, item) = row?;
+        with_targets.insert(work);
+        items.insert(item);
+    }
+    Ok((with_targets, items.into_iter().collect()))
+}
+
 impl<'p> Versions<'p> {
     pub(crate) fn new(place: &'p Place) -> Result<Versions<'p>, DbError> {
+        let (with_targets, targets) = list_targets(place)?;
+        let item_event_files = notices::list_item_event_files(place, &targets);
         Ok(Versions {
             place,
             ends: OnceCell::new(),
             sharing: sharing(place)?,
+            with_targets,
+            item_event_files,
         })
     }
 
@@ -138,11 +165,14 @@ impl<'p> Versions<'p> {
         let place = self.place;
         let events = found.work.events.iter();
         let holder = line.holder.as_ref();
-        let not_looked_at = if found.hidden {
-            Vec::new()
-        } else {
-            notices::not_looked_at(place, found)?
-        };
+        let (not_looked_at, item_event_files) =
+            if found.hidden || !self.with_targets.contains(&found.key) {
+                (Vec::new(), &[][..])
+            } else if let Some(files) = &self.item_event_files {
+                (Vec::new(), files.as_slice())
+            } else {
+                (notices::not_looked_at(place, found)?, &[][..])
+            };
         let unanswered = if self.sharing.contains(&found.key) {
             get::unanswered(place, found)?
         } else {
@@ -175,6 +205,7 @@ impl<'p> Versions<'p> {
             already_done,
             unanswered,
             not_looked_at,
+            item_event_files,
             branches: self.branches(found),
         };
         let shown = serde_json::to_vec(&shown).expect("texts and numbers are written as JSON");

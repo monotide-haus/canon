@@ -3081,3 +3081,37 @@ fn works_list_09_a_version_moves_when_something_beside_the_work_changes_its_answ
     assert_eq!(last[&id], third[&id]);
     assert_ne!(last[&branched], third[&branched]);
 }
+
+#[test]
+fn works_list_09_standing_same_line_moves_version_and_shows_in_works_get() {
+    let shop = shop();
+    let id = shop.opened("ada", &["design#login"]);
+    let before = versions(&shop);
+    shop.ok(
+        "cy",
+        &[
+            "items",
+            "mark",
+            "design#payment",
+            "changed",
+            "--decision",
+            "decision:issue-9",
+        ],
+    );
+    let mid = versions(&shop);
+    shop.ok(
+        "cy",
+        &[
+            "items",
+            "replace",
+            "design#payment",
+            "--same",
+            "design#login",
+        ],
+    );
+    let after = versions(&shop);
+    assert_ne!(after[&id], before[&id]);
+    assert_ne!(after[&id], mid[&id]);
+    let shown = shop.ok("reader", &["works", "get", &id]);
+    assert_eq!(shown["notLookedAtSince"], json!(["design#login"]));
+}
