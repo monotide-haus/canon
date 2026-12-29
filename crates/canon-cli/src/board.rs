@@ -219,6 +219,12 @@ pub struct BoardMilestone {
     pub owner: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub priority: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lacks: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done_at: Option<String>,
     pub late: bool,
     pub partial: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -325,6 +331,8 @@ pub struct BoardReport {
     pub unread: Vec<Unread>,
     pub uncounted_private: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub stages: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub layers: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rows: Option<Value>,
@@ -340,21 +348,33 @@ struct RawMilestoneExtra {
     target: Option<String>,
     owner: Option<String>,
     priority: Option<String>,
+    stage: Option<String>,
+    lacks: Option<String>,
+    done_at: Option<String>,
     directives: Vec<String>,
     specs: Vec<String>,
     statements: Vec<String>,
 }
 
-/// Read optional metadata fields (`target`, `owner`, `priority`, `links.directives/specs/statements`)
-/// from the repository's roadmap file when present.
-fn read_raw_roadmap_extras(repo: &Path, roadmap_path: &Path) -> HashMap<String, RawMilestoneExtra> {
-    let mut out = HashMap::new();
+/// Optional top-level and per-milestone metadata read directly from the raw roadmap JSON document.
+#[derive(Debug, Default)]
+struct RawRoadmapExtras {
+    stages: Option<Value>,
+    milestones: HashMap<String, RawMilestoneExtra>,
+}
+
+/// Read optional metadata fields (`stages`, and per-milestone `target`, `owner`, `priority`,
+/// `stage`, `lacks`, `doneAt`, `links.directives/specs/statements`) from the repository's roadmap
+/// file when present.
+fn read_raw_roadmap_extras(repo: &Path, roadmap_path: &Path) -> RawRoadmapExtras {
+    let mut out = RawRoadmapExtras::default();
     let Ok(Some(Ok(raw))) = contained_text(repo, roadmap_path) else {
         return out;
     };
     let Ok(doc) = serde_json::from_str::<Value>(&raw) else {
         return out;
     };
+    out.stages = doc.get("stages").filter(|v| v.is_array()).cloned();
     let Some(items) = doc.get("milestones").and_then(Value::as_array) else {
         return out;
     };
@@ -374,6 +394,21 @@ fn read_raw_roadmap_extras(repo: &Path, roadmap_path: &Path) -> HashMap<String, 
             priority: obj
                 .get("priority")
                 .and_then(Value::as_str)
+                .map(str::to_string),
+            stage: obj
+                .get("stage")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
+            lacks: obj
+                .get("lacks")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string),
+            done_at: obj
+                .get("doneAt")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
                 .map(str::to_string),
             directives: Vec::new(),
             specs: Vec::new(),
@@ -396,7 +431,7 @@ fn read_raw_roadmap_extras(repo: &Path, roadmap_path: &Path) -> HashMap<String, 
             add_strings(links.get("specs"), &mut extra.specs);
             add_strings(links.get("statements"), &mut extra.statements);
         }
-        out.insert(id.to_string(), extra);
+        out.milestones.insert(id.to_string(), extra);
     }
     out
 }
@@ -600,18 +635,37 @@ struct ChangeMeta {
 }
 
 /// Read git tags in `repo`; returns `None` on a server or when git tags cannot be listed.
-fn read_git_tags(repo: &Path, needs_tags: bool) -> Option<HashSet<String>> {
+fn read_git_tags(
+    repo: &Path,
+    needs_tags: bool,
+) -> Option<HashMap<String, Option<DateTime<Utc>>>> {
     if crate::served::served() {
         return None;
     }
     if !needs_tags {
-        return Some(HashSet::new());
+        return Some(HashMap::new());
     }
     let out = GitCall::new(repo)
-        .args(["for-each-ref", "--format=%(refname:lstrip=2)", "refs/tags"])
+        .args([
+            "for-each-ref",
+            "--format=%(refname:lstrip=2)\t%(creatordate:iso-strict)",
+            "refs/tags",
+        ])
         .run()
         .ok()?;
-    Some(out.stdout_trimmed().lines().map(str::to_string).collect())
+    let mut map = HashMap::new();
+    for line in out.stdout_trimmed().lines() {
+        let mut parts = line.splitn(2, '\t');
+        let Some(name) = parts.next().filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let at = parts
+            .next()
+            .and_then(|s| DateTime::parse_from_rfc3339(s.trim()).ok())
+            .map(|dt| dt.with_timezone(&Utc));
+        map.insert(name.to_string(), at);
+    }
+    Some(map)
 }
 
 /// Whether `target` (an opening target on a work in `place.here`) cannot be verified.
@@ -1107,10 +1161,15 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
 
     // Evaluate milestones from the single snapshot.
     let mut ledger_subjects: HashMap<String, SubjectStatus> = HashMap::new();
+    let mut subject_shipped_at: HashMap<String, DateTime<Utc>> = HashMap::new();
     let mut change_meta: BTreeMap<String, ChangeMeta> = BTreeMap::new();
     if let Some(ctx) = &gate_ctx {
         for subject in latest_subjects(ctx) {
-            ledger_subjects.insert(subject.subject_id.as_str().to_string(), subject.status);
+            let sid = subject.subject_id.as_str().to_string();
+            if subject.status == SubjectStatus::Shipped {
+                subject_shipped_at.insert(sid.clone(), subject.envelope.at);
+            }
+            ledger_subjects.insert(sid, subject.status);
         }
         let live = collect_live_changes(&repo, ctx);
         let named: BTreeSet<ChangeId> = milestones_doc
@@ -1220,7 +1279,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             subject: &|id| ledger_subjects.get(id).copied(),
             change: &|id| change_meta.get(id).map(|m| m.seen),
             held_closed: &held_closed_fn,
-            has_tag: &|tag| tags.as_ref().map(|t| t.contains(tag)),
+            has_tag: &|tag| tags.as_ref().map(|t| t.contains_key(tag)),
         };
         let all_counted: Vec<String> = milestones_doc
             .iter()
@@ -1243,12 +1302,26 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             .map(|(m, _)| m.id.as_str())
             .collect();
 
+        let work_closed_at: HashMap<&str, DateTime<Utc>> = works
+            .iter()
+            .filter_map(|w| {
+                let dt = w
+                    .closed_at
+                    .as_deref()
+                    .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                    .map(|d| d.with_timezone(&Utc))?;
+                Some((w.id.as_str(), dt))
+            })
+            .collect();
+
         let mut built = Vec::with_capacity(milestones_doc.len());
         for (milestone, judgement) in milestones_doc.iter().zip(judgements) {
-            let extra = raw_extras.get(&milestone.id);
+            let extra = raw_extras.milestones.get(&milestone.id);
             let target = extra.and_then(|e| e.target.clone());
             let owner = extra.and_then(|e| e.owner.clone());
             let priority = extra.and_then(|e| e.priority.clone());
+            let stage = extra.and_then(|e| e.stage.clone());
+            let lacks = extra.and_then(|e| e.lacks.clone());
             let late = judgement.state != MilestoneState::Done
                 && target
                     .as_deref()
@@ -1356,7 +1429,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             if let Some(rel) = &milestone.links.release {
                 let tag = format!("{}{}", rel.tag_prefix, rel.version);
                 let (st, link_partial) = match &tags {
-                    Some(set) if set.contains(&tag) => ("exists".to_string(), false),
+                    Some(map) if map.contains_key(&tag) => ("exists".to_string(), false),
                     Some(_) => ("missing".to_string(), false),
                     None => ("unknown".to_string(), true),
                 };
@@ -1433,6 +1506,45 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 })
                 .collect();
 
+            let done_at = if judgement.state == MilestoneState::Done {
+                extra.and_then(|e| e.done_at.clone()).or_else(|| {
+                    let mut latest: Option<DateTime<Utc>> = None;
+                    let mut consider = |dt: DateTime<Utc>| {
+                        if latest.is_none_or(|prev| dt > prev) {
+                            latest = Some(dt);
+                        }
+                    };
+                    for wid in &work_ids {
+                        if let Some(&dt) = work_closed_at.get(wid.as_str()) {
+                            consider(dt);
+                        }
+                    }
+                    for sref in &milestone.links.canon {
+                        if let Some(&dt) = subject_shipped_at.get(sref) {
+                            consider(dt);
+                        }
+                    }
+                    for ch_ref in &milestone.links.changes {
+                        if let Some(subj) =
+                            change_meta.get(ch_ref).and_then(|m| m.subject.as_deref())
+                        {
+                            if let Some(&dt) = subject_shipped_at.get(subj) {
+                                consider(dt);
+                            }
+                        }
+                    }
+                    if let Some(rel) = &milestone.links.release {
+                        let tag = format!("{}{}", rel.tag_prefix, rel.version);
+                        if let Some(Some(dt)) = tags.as_ref().and_then(|m| m.get(&tag)) {
+                            consider(*dt);
+                        }
+                    }
+                    latest.map(view::time)
+                })
+            } else {
+                None
+            };
+
             built.push(BoardMilestone {
                 id: milestone.id.clone(),
                 title: milestone.title.clone(),
@@ -1441,6 +1553,9 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 target,
                 owner,
                 priority,
+                stage,
+                lacks,
+                done_at,
                 late,
                 partial,
                 depends_on: milestone.depends_on.clone(),
@@ -1626,6 +1741,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         timeline,
         unread,
         uncounted_private,
+        stages: raw_extras.stages,
         layers: status_extras.as_ref().and_then(|e| e.layers.clone()),
         rows: status_extras.as_ref().and_then(|e| e.rows.clone()),
         questions_waiting: status_extras

@@ -531,7 +531,19 @@ fn works_board_01_settled_directive_and_unverified_link_flags() {
     );
 
     // 2) A work opened on `design#login` without declaring `directive:2001` gets `directiveBackrefMissing: true`.
-    let missing_ref_id = shop.opened("ada", &["design#login", "--title", "Missing directive ref"]);
+    let sep_answer = format!("separately:{linked_id}");
+    let missing_ref_id = shop.opened(
+        "ada",
+        &[
+            "design#login",
+            "--title",
+            "Missing directive ref",
+            "--answer",
+            &sep_answer,
+            "--reason",
+            "parallel work without directive backref",
+        ],
+    );
 
     // 3) A work opened on an unknown item gets `unverifiedLink: true`.
     let bad_link_id = shop.opened(
@@ -555,4 +567,85 @@ fn works_board_01_settled_directive_and_unverified_link_flags() {
 
     let bad_link = works.iter().find(|w| w["id"] == bad_link_id).unwrap();
     assert_eq!(bad_link["unverifiedLink"], true, "{bad_link:#}");
+}
+
+#[test]
+fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
+    let shop = shop();
+
+    let w_done = shop.opened("ada", &["design#login", "--title", "Finish login"]);
+    let closed = shop.answer(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w_done,
+            "--outcome",
+            "done",
+            "--evidence",
+            "ci#100",
+        ],
+    );
+    assert_eq!(closed["ok"], true, "{closed:#}");
+
+    let roadmap = serde_json::json!({
+        "schemaVersion": 2,
+        "stages": [
+            { "id": "s0", "title": "Foundation" },
+            { "id": "s1", "title": "Core flow" }
+        ],
+        "milestones": [
+            {
+                "id": "m-done",
+                "title": "Login shipped",
+                "order": 1,
+                "stage": "s0",
+                "links": { "works": [w_done] }
+            },
+            {
+                "id": "m-open",
+                "title": "Signup pending",
+                "order": 2,
+                "stage": "s1",
+                "lacks": "Missing email verification step.",
+                "links": { "items": ["design#signup"] }
+            }
+        ]
+    });
+    fs::write(
+        shop.root().join("spec/roadmap.json"),
+        serde_json::to_string_pretty(&roadmap).unwrap(),
+    )
+    .unwrap();
+
+    let answer = shop.answer("cy", &["board"]);
+    assert_eq!(answer["ok"], true, "{answer:#}");
+    let data = &answer["data"];
+
+    // Top-level stages pass-through.
+    let stages = data["stages"].as_array().expect("top-level stages");
+    assert_eq!(stages.len(), 2, "{data:#}");
+    assert_eq!(stages[0]["id"], "s0");
+    assert_eq!(stages[1]["title"], "Core flow");
+
+    let milestones = data["milestones"].as_array().unwrap();
+    let m_done = milestones.iter().find(|m| m["id"] == "m-done").unwrap();
+    assert_eq!(m_done["state"], "done", "{m_done:#}");
+    assert_eq!(m_done["stage"], "s0", "{m_done:#}");
+    assert!(m_done.get("lacks").is_none(), "{m_done:#}");
+    assert!(
+        m_done["doneAt"].as_str().is_some_and(|s| s.contains('T')),
+        "expected RFC 3339 doneAt on completed milestone: {m_done:#}"
+    );
+
+    let m_open = milestones.iter().find(|m| m["id"] == "m-open").unwrap();
+    assert_eq!(m_open["stage"], "s1", "{m_open:#}");
+    assert_eq!(
+        m_open["lacks"], "Missing email verification step.",
+        "{m_open:#}"
+    );
+    assert!(
+        m_open.get("doneAt").is_none(),
+        "non-done milestone must omit doneAt: {m_open:#}"
+    );
 }
