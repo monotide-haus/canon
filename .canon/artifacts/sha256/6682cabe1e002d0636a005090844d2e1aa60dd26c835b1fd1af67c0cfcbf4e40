@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_levels" tests="1" failures="0" errors="0"><testcase name="gate_lint_07_a_broken_record_blocks_when_a_rule_that_reads_it_is_written" classname="canon-cli::lint_levels" /></testsuite></testsuites>

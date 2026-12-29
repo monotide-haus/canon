@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="gate_claims_02_a_file_that_no_change_lists_is_asked_of_every_change" classname="canon-cli::workflows" /></testsuite></testsuites>

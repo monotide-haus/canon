@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="gate_claims_16_the_newest_answer_counts_also_in_the_second_of_the_commit" classname="canon-cli::workflows" /></testsuite></testsuites>

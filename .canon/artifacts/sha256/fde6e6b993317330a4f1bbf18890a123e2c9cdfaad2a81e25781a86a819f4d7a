@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-gate" tests="1" failures="0" errors="0"><testcase name="lint::tests::gate_check_18_review_missing_takes_defaults_and_resolves_each_option_independently" classname="canon-gate" /></testsuite></testsuites>

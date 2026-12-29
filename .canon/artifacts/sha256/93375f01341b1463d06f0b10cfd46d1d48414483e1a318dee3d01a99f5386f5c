@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_briefs" tests="2" failures="0" errors="0"><testcase name="brief_set_aside_04_reads_neither_code_nor_replaced_decisions_and_joins_what_goes_on" classname="canon-cli::lint_briefs" /><testcase name="brief_set_aside_04_the_label_is_read_in_its_language_and_over_a_list" classname="canon-cli::lint_briefs" /></testsuite></testsuites>

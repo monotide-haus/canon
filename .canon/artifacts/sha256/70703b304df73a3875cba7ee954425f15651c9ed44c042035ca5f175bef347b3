@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::subject" tests="1" failures="0" errors="0"><testcase name="gate_check_reports_unreviewed_and_open_blocker_for_an_in_scope_subject" classname="canon-cli::subject" /></testsuite></testsuites>

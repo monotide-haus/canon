@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::ci_evidence" tests="1" failures="0" errors="0"><testcase name="gate_ci_run_01_a_complete_ci_record_of_the_current_code_passes" classname="canon-cli::ci_evidence" /></testsuite></testsuites>

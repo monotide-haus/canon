@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::works_commands" tests="1" failures="0" errors="0"><testcase name="works_list_08_a_later_call_of_the_holder_moves_no_version_and_his_silence_does" classname="canon-cli::works_commands" /></testsuite></testsuites>

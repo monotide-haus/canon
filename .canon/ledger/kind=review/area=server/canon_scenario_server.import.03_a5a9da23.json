@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b2",
+    "role": "reviewer",
+    "session_id": "5c69bdb2-aac0-4826-8982-38f8f763fa95",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:46:34.849119604Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:e00a793e60cc680a01c2aaa6c7c101e83ce37a08e96873f0e49e602e78565dae",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:server_import_03_a_token_that_runs_out_meanwhile_is_replaced"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "66e4a7c17093c9357d8e09c5a93bf54f8abbd7971957c20076c713280dbe6e6d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-73-server-load; tests and code read by the reviewer (including server.reads.07 LRU recomputation fix and works.list.09 standing same-line test); CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0K3HZ12Z49605VB4FB4VS6",
+  "reviewer": "canon-reviewer-073-b2",
+  "scenario_id": "server.import.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

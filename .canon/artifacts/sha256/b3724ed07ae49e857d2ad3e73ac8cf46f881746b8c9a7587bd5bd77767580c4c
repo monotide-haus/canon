@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::review_round_cap" tests="1" failures="0" errors="0"><testcase name="review_round_cap_11_rounds_recorded_before_the_start_time_never_break_the_cap" classname="canon-cli::review_round_cap" /></testsuite></testsuites>

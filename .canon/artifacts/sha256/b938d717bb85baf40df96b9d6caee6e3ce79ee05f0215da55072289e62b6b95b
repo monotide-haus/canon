@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_writes" tests="1" failures="0" errors="0"><testcase name="gate_lint_09_a_lowered_rule_lowers_no_condition_of_a_delegation" classname="canon-cli::lint_writes" /></testsuite></testsuites>

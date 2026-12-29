@@ -1,0 +1,39 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b4",
+    "role": "reviewer",
+    "session_id": "24bd14dc-0510-43ae-b224-22eaa60eec30",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:52:52.615035043Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:3db418059870c72523ead24354408577aca858c1972f6c47c9e9d1b378e5220d",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:context::resolve::tests::a_wrong_lint_rule_is_named_and_a_valid_section_lists_its_rules",
+          "junit:context::resolve::tests::an_old_key_is_said_and_asks_for_no_review",
+          "junit:context::resolve::tests::the_lint_rules_are_typed_json_and_the_outline_names_those_written"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "441ab47bb524cf538b439837f3dbf1d2a0dff644b60ba374aaaa10aadcbd8685",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; tests and code read by the reviewer (authoring/context lint migration); CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0KF2W72JNQH484J25AYDD8",
+  "reviewer": "canon-reviewer-073-b4",
+  "scenario_id": "context.capability.11",
+  "schema": 3,
+  "worktree_dirty": false
+}

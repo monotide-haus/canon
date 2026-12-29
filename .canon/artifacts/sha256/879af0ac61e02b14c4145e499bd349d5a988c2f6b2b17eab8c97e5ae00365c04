@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli" tests="3" failures="0" errors="0"><testcase name="context::resolve::tests::a_wrong_lint_rule_is_named_and_a_valid_section_lists_its_rules" classname="canon-cli" /><testcase name="context::resolve::tests::an_old_key_is_said_and_asks_for_no_review" classname="canon-cli" /><testcase name="context::resolve::tests::the_lint_rules_are_typed_json_and_the_outline_names_those_written" classname="canon-cli" /></testsuite></testsuites>

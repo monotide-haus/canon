@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::import" tests="1" failures="0" errors="0"><testcase name="server_import_05_a_host_that_does_not_name_the_commit_it_lacks_is_asked_for_fewer" classname="canon-server::import" /></testsuite></testsuites>

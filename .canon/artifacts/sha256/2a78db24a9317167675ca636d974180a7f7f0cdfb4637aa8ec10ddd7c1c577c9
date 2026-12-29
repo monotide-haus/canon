@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::gate" tests="1" failures="0" errors="0"><testcase name="gate_check_advises_when_spec_coverage_is_off_without_changing_the_exit_code" classname="canon-cli::gate" /></testsuite></testsuites>

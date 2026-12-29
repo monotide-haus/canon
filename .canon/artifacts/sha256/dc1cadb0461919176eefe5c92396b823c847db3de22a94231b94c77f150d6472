@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_levels" tests="1" failures="0" errors="0"><testcase name="gate_lint_04_what_is_left_at_error_still_holds_a_ship" classname="canon-cli::lint_levels" /></testsuite></testsuites>

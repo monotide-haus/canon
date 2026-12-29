@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b2",
+    "role": "reviewer",
+    "session_id": "5c69bdb2-aac0-4826-8982-38f8f763fa95",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:46:34.849119604Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:c6c6d88c5e8fadd21b18f1b0e632a1d0e58bd6c549e6a060a352b2fff4786fc8",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:run::kept::tests::server_reads_07_the_names_that_are_remembered_have_a_bound_too",
+          "junit:run::kept::tests::server_reads_07_what_was_not_used_for_longest_goes_first_and_the_bound_holds"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "45d12aa76119f6fba4919b0658e3831d3f8ae4f87175db43bfed904cdcdada99",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-73-server-load; tests and code read by the reviewer (including server.reads.07 LRU recomputation fix and works.list.09 standing same-line test); CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0K3HZ12Z49605VB4FB4VS6",
+  "reviewer": "canon-reviewer-073-b2",
+  "scenario_id": "server.reads.07",
+  "schema": 3,
+  "worktree_dirty": false
+}

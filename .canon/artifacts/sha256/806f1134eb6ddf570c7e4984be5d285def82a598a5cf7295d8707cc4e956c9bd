@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::ci_evidence" tests="1" failures="0" errors="0"><testcase name="gate_ci_run_11_without_the_policy_the_answers_are_those_of_0_39" classname="canon-cli::ci_evidence" /></testsuite></testsuites>

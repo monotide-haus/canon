@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b1",
+    "role": "reviewer",
+    "session_id": "86cc2fbd-8b08-4685-932b-1e1c85b5918e",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:43:41.774390810Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:c903ee07f34c9bc1e1e39bf49813c3057e37e5f1223c92ddce8b15e10ab11830",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_lint_03_a_rule_without_a_level_says_it_is_fixed",
+          "junit:gate_lint_03_each_brief_rule_answers_by_its_level"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "2b8d6ec157ddf135466c0580b9fb72f53dff382ed36797767b469f9e1c622068",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; tests and code read by the reviewer; CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0JY8YE0HVGFR5MVHCX7MR0",
+  "reviewer": "canon-reviewer-073-b1",
+  "scenario_id": "gate.lint.03",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::evidence_audit" tests="1" failures="0" errors="0"><testcase name="the_audit_scope_defaults_to_claimed_done_subjects_and_rate_is_inclusive" classname="canon-cli::evidence_audit" /></testsuite></testsuites>

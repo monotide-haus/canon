@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b3",
+    "role": "reviewer",
+    "session_id": "10d64fd6-ebca-44f5-b129-a8f817a59767",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:50:39.713451660Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:89b46abc8ecde2123e32d111e633dcd11fb2c2313b020f665b24b6d5dbe5b6c6",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_deleted_test_05_a_value_canon_does_not_know_fails_the_check"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "9289c93b7ef8cacbc0e5c101a5fb9384bb3e79d5440062a9da9656afa6ea59c0",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; specs, migrate_pins.rs and canon_066_deleted_tests.rs verified by independent reviewer; ledger evidence at 1539f81fce (run 52208760666) current and updated tests confirmed passing in CI Test run 52481258233 at 9f2512566b"
+  },
+  "review_id": "01MB0KB131WZH8TVPX7VCYRJ8T",
+  "reviewer": "canon-reviewer-073-b3",
+  "scenario_id": "gate.deleted-test.05",
+  "schema": 3,
+  "worktree_dirty": false
+}

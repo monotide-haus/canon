@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::review_pins" tests="1" failures="0" errors="0"><testcase name="review_add_106_the_gate_names_only_the_review_that_clears_a_scenario" classname="canon-cli::review_pins" /></testsuite></testsuites>

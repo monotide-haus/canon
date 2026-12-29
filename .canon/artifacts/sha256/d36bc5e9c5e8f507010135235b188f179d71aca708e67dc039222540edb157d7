@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_records" tests="1" failures="0" errors="0"><testcase name="policy_lint_02_a_tightened_limit_judges_earlier_evidence_by_the_wider_one" classname="canon-cli::lint_records" /></testsuite></testsuites>

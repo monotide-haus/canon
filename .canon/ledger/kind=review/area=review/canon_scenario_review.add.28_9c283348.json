@@ -1,0 +1,43 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b4",
+    "role": "reviewer",
+    "session_id": "24bd14dc-0510-43ae-b224-22eaa60eec30",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:52:54.784363129Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:495d9ffc1732fc18e121ef2f3836db84afa008eab12a949002763bfffbcf498e",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:appending_a_scenario_leaves_its_siblings_reviews_current",
+          "junit:editing_a_scenarios_steps_stales_only_that_scenario",
+          "junit:editing_the_background_stales_every_scenario_that_inherits_it",
+          "junit:gherkin::tests::a_scenario_digest_counts_cell_values_and_doc_string_whitespace",
+          "junit:gherkin::tests::a_scenario_digest_covers_its_own_block_and_tags",
+          "junit:gherkin::tests::a_scenario_digest_ignores_table_alignment_tag_order_and_doc_string_placement",
+          "junit:spec_coverage::tests::a_spec_pin_is_compared_like_for_like"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0b65e6764afc3ab380604bd0640317dd359c550d251e63e6db6fb7623260b32d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; tests and code read by the reviewer (review/round-cap lint migration); CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0KF5007G1MPDGRGVBV9G2Y",
+  "reviewer": "canon-reviewer-073-b4",
+  "scenario_id": "review.add.28",
+  "schema": 3,
+  "worktree_dirty": false
+}

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-gate" tests="1" failures="0" errors="0"><testcase name="lint::tests::gate_check_19_a_malformed_review_missing_fails_the_gate_instead_of_skipping_review" classname="canon-gate" /></testsuite></testsuites>

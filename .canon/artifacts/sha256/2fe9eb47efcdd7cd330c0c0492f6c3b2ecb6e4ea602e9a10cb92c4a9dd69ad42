@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_briefs" tests="1" failures="0" errors="0"><testcase name="gate_lint_13_a_waiver_comes_before_the_level" classname="canon-cli::lint_briefs" /></testsuite></testsuites>

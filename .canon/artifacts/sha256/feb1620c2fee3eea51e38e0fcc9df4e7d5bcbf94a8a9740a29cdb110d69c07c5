@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-gate" tests="1" failures="0" errors="0"><testcase name="lint::tests::gate_check_11_a_non_slug_exclude_lane_names_the_value_and_fails_the_gate" classname="canon-gate" /></testsuite></testsuites>

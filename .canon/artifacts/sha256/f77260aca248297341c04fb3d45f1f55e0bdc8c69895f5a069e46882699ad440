@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::subject" tests="1" failures="0" errors="0"><testcase name="a_session_on_one_side_only_leaves_the_actor_rule_in_charge" classname="canon-cli::subject" /></testsuite></testsuites>

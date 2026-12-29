@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::live_proof" tests="1" failures="0" errors="0"><testcase name="gate_proof_18_only_in_scope_scenarios_outside_excluded_lanes_with_declared_evidence_are_judged" classname="canon-cli::live_proof" /></testsuite></testsuites>

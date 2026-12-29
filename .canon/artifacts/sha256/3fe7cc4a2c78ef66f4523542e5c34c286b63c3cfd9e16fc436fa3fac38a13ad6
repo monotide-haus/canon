@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-gate" tests="1" failures="0" errors="0"><testcase name="lint::tests::policy_lint_09_a_rule_a_later_canon_adds_judges_only_records_since_its_release" classname="canon-gate" /></testsuite></testsuites>

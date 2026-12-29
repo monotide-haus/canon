@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::pull_request_answers" tests="1" failures="0" errors="0"><testcase name="gate_claims_01_a_trigger_asks_only_the_change_whose_touches_lists_the_files" classname="canon-cli::pull_request_answers" /></testsuite></testsuites>

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::migrate_pins" tests="1" failures="0" errors="0"><testcase name="gate_check_110_a_current_old_review_is_led_to_migrate_which_pins_it" classname="canon-cli::migrate_pins" /></testsuite></testsuites>

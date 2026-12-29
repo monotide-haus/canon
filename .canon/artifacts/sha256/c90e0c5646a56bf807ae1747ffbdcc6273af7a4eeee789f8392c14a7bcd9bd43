@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_briefs" tests="1" failures="0" errors="0"><testcase name="brief_set_aside_01_02_only_a_line_without_a_decision_or_an_option_is_warned_of" classname="canon-cli::lint_briefs" /></testsuite></testsuites>

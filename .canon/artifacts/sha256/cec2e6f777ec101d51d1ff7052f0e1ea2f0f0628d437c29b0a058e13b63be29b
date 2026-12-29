@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_writes" tests="1" failures="0" errors="0"><testcase name="policy_lint_07_a_stage_already_at_the_cap_takes_one_more_round" classname="canon-cli::lint_writes" /></testsuite></testsuites>

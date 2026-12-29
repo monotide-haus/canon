@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::live_proof" tests="1" failures="0" errors="0"><testcase name="gate_proof_06_live_evidence_also_closes_a_stack_scenario" classname="canon-cli::live_proof" /></testsuite></testsuites>

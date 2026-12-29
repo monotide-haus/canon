@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::ci_evidence" tests="1" failures="0" errors="0"><testcase name="gate_ci_run_07_a_malformed_policy_fails_gate_check_naming_the_rule_and_the_option" classname="canon-cli::ci_evidence" /></testsuite></testsuites>
