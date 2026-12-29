@@ -99,6 +99,7 @@
 {"id": "item-state", "valueName": "STATE", "concept": "state of the items listed"}
 {"id": "json", "concept": "mode: print the enveloped document"}
 {"id": "judgment", "valueName": "KIND", "concept": "judgment kind of a divergence: verification or validation"}
+{"id": "keep", "valueName": "N", "concept": "number of recent default-branch ci_run records to retain before archiving older ones"}
 {"id": "keep-days", "valueName": "N", "concept": "keep the blobs the records of the last N days bind"}
 {"id": "kind", "valueName": "KIND", "concept": "record kind"}
 {"id": "lane", "valueName": "NAME", "concept": "lane tag of a scenario"}
@@ -124,6 +125,7 @@
 {"id": "no-promote", "concept": "mode: keep a staged record staged"}
 {"id": "no-wait", "concept": "mode: fail at once when the canon server is away"}
 {"id": "node-kind", "valueName": "KIND", "concept": "kind of node a search hit may be"}
+{"id": "non-default-branch", "concept": "mode: record a ci_run for a non-default branch"}
 {"id": "note", "valueName": "TEXT", "concept": "free-text note on a record"}
 {"id": "number", "valueName": "N", "concept": "number of a hold on a work"}
 {"id": "off-roadmap", "valueName": "TEXT", "concept": "why a work is opened although no milestone applies"}

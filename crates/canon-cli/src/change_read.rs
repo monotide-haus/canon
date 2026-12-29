@@ -638,7 +638,7 @@ impl Freshly {
         }
         let commit = record.evidence_sha.as_ref().map(canon_model::Sha::as_str);
         let by_code = self.of(commit, record.code_tree.as_deref());
-        if by_code == Freshness::Current
+        if (by_code == Freshness::Current && !ledger.ci_run_staleness_active())
             || commit.is_none()
             || record.verification_verdict() != Some(EvidenceVerdict::Faithful)
         {

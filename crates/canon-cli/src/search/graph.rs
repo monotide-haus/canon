@@ -159,6 +159,19 @@ fn record_title(version: &Version) -> String {
                 pick("event").unwrap_or_default()
             ))
         }
+        RecordKind::CiRun => {
+            let ci = body.get("ci");
+            let provider = ci
+                .and_then(|c| c.get("provider"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let run = ci
+                .and_then(|c| c.get("run"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let commit = pick("commit").unwrap_or_default();
+            Some(format!("{provider} {run} {commit}").trim().to_string())
+        }
         RecordKind::Review => {
             let target = pick("scenario_id")
                 .or_else(|| pick("change_id"))
@@ -269,7 +282,8 @@ fn references_of(kind: RecordKind, body: &Value) -> Vec<Reference> {
         | RecordKind::PreservationEvent
         | RecordKind::WorkEvent
         | RecordKind::ItemEvent
-        | RecordKind::DirectiveEvent => {}
+        | RecordKind::DirectiveEvent
+        | RecordKind::CiRun => {}
     }
     let lists: &[(&'static str, Target)] = match kind {
         RecordKind::Change => &[("subject_ids", Target::Subject)],

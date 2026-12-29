@@ -36,10 +36,13 @@ pub(crate) fn permit(call: &Invocation<'_>, facts: &Operation) -> Result<(), ati
     }
     if call.caller.kind == Kind::Ci
         && facts.writes
-        && !matches!(call.operation, "evidence.add" | "evidence.add-all")
+        && !matches!(
+            call.operation,
+            "evidence.add" | "evidence.add-all" | "ci-runs.add"
+        )
     {
         return Err(denied(
-            "a CI identity reads, asks the gate and adds evidence",
+            "a CI identity reads, asks the gate, adds evidence and records CI runs",
         ));
     }
     // canon takes a write without a role for a person's own; a read without one shows what every role would see

@@ -35,6 +35,7 @@ pub struct CiEnv {
     sha: String,
     workflow: Option<String>,
     job: Option<String>,
+    event_name: Option<String>,
 }
 
 /// Read the CI environment through `get` (the process environment, or a table in a test). Refuses with
@@ -82,6 +83,7 @@ pub fn read(get: impl Fn(&str) -> Option<String>) -> Result<CiEnv, CliError> {
         sha,
         workflow: value("GITHUB_WORKFLOW"),
         job: value("GITHUB_JOB"),
+        event_name: value("GITHUB_EVENT_NAME"),
     })
 }
 
@@ -91,6 +93,29 @@ fn missing(problems: &[String]) -> CliError {
 }
 
 impl CiEnv {
+    /// The commit sha reported by `GITHUB_SHA`.
+    pub fn sha(&self) -> &str {
+        &self.sha
+    }
+
+    /// The event name reported by `GITHUB_EVENT_NAME`, when present.
+    pub fn event_name(&self) -> Option<&str> {
+        self.event_name.as_deref()
+    }
+
+    /// Whether the GitHub Actions event is a pull-request event.
+    pub fn is_pull_request(&self) -> bool {
+        matches!(
+            self.event_name.as_deref(),
+            Some(
+                "pull_request"
+                    | "pull_request_target"
+                    | "pull_request_review"
+                    | "pull_request_review_comment"
+            )
+        )
+    }
+
     /// The record's `ci` block, with the case counts of `reports`. The URL is the run's address,
     /// `<server>/<repository>/actions/runs/<run>/attempts/<attempt>`.
     pub fn into_run(self, reports: Vec<CiReport>) -> CiRun {

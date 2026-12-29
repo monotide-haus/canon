@@ -592,6 +592,7 @@ static SHARED: Tables = Tables {
         ),
         DomainRow::new(Scope::Everywhere("max-artifact-mib"), Domain::at_least(1)),
         DomainRow::new(Scope::Everywhere("keep-days"), Domain::at_least(1)),
+        DomainRow::new(Scope::Arguments(&["ci-runs add"], "keep"), Domain::at_least(1)),
     ],
 };
 

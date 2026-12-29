@@ -32,6 +32,8 @@ pub enum StaleCause {
     DeclaredSurface,
     /// More commits since the evidence than `max_commits_behind`.
     CommitsBehind,
+    /// Latest default-branch `ci_run` failed, skipped, or omitted the bound test.
+    CiRun,
     /// An approved chore asks for new evidence.
     Chore,
 }
@@ -234,6 +236,12 @@ impl<'a> Listing<'a> {
                     groups
                         .entry(key(StaleCause::CommitsBehind, counts, paths))
                         .or_default()
+                        .insert(scenario.clone());
+                }
+                if cell.ci_run.is_some() {
+                    groups
+                        .entry(key(StaleCause::CiRun, None, None))
+                        .or_default()
                         .insert(scenario);
                 }
             }
@@ -285,6 +293,7 @@ impl<'a> Listing<'a> {
         let let_past = |cause: StaleCause, level: Level| {
             (!level.blocks()).then(|| match cause {
                 StaleCause::Chore => format!("{}: {level}", RuleId::EVIDENCE_REVERIFY),
+                StaleCause::CiRun => format!("{}: {level}", RuleId::CI_RUN_STALE),
                 _ => format!("{}: {level}", RuleId::EVIDENCE_STALE),
             })
         };
@@ -371,6 +380,7 @@ pub(crate) fn text(groups: &[StaleEvidence], indent: &str) -> String {
                     group.max_commits_behind.unwrap_or_default()
                 );
             }
+            StaleCause::CiRun => out.push_str("latest default-branch ci_run"),
             StaleCause::Chore => {
                 let _ = write!(out, "chore {}", group.change.as_deref().unwrap_or_default());
             }

@@ -162,6 +162,7 @@ pub const META: &[CommandMeta] = &[
     row("divergences list", Read, EVERYONE),
     row("evidence add", Write, &[I]).note("refreshes stale scenario-index records once nothing refuses the call; a refused call writes nothing"),
     row("evidence add-all", Write, &[I]).note("refreshes stale scenario-index records once nothing refuses the call; a refused call writes nothing"),
+    row("ci-runs add", Write, &[I, O]).note("writes one `ci_run` record and moves older active `ci_run` records beyond `--keep` to `.canon/archive/kind=ci_run/`; a refused call writes nothing"),
     row("evidence audit", Write, &[I]).note("refreshes stale scenario-index records once nothing refuses the call; a refused call writes nothing"),
     row("evidence approval-payload", Read, &[I, O]),
     row("artifacts store", Write, &[O]).note("refreshes stale scenario-index records once nothing refuses the call; a refused call writes nothing"),

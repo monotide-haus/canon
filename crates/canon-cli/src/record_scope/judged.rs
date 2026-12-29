@@ -364,7 +364,9 @@ impl Files {
                 RecordKind::Finding => continue,
                 RecordKind::Review => read_picked(tier, *kind, files, |_, keys| takes_review(keys)),
                 // of no change
-                RecordKind::StrategyItem => read_picked(tier, *kind, files, |_, _| true),
+                RecordKind::StrategyItem | RecordKind::CiRun => {
+                    read_picked(tier, *kind, files, |_, _| true)
+                }
                 _ => read_picked(tier, *kind, files, |_, keys| picks.takes(*kind, keys)),
             };
             records.hold_ledger(*kind, read?);

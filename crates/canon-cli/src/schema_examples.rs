@@ -88,6 +88,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("findings close", "canon findings close add-login_1_1 --disposition rejected --reason \"works as designed\" --as reviewer"),
     ("findings list", "canon findings list --change add-login"),
     ("findings settle", "canon findings settle"),
+    ("ci-runs add", "canon ci-runs add --report junit:test-results.xml"),
     ("workflows check", "canon workflows check"),
     ("workflows lock", "canon workflows lock"),
     ("workflows get", "canon workflows get delivery@1.0.0 --effective"),

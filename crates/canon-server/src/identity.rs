@@ -132,6 +132,7 @@ impl Identities {
             may_approve: listed.is_some(),
             // the one thing a person writes
             may_write: listed.is_some(),
+            ci: None,
         })
     }
 
@@ -186,6 +187,45 @@ impl Identities {
             )
             .reason("NOT_ALLOWED"));
         }
+        let claim_str = |key: &str| {
+            claims[key]
+                .as_str()
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_string)
+                .or_else(|| claims[key].as_u64().map(|n| n.to_string()))
+        };
+        let ci = match (
+            claim_str("run_id"),
+            claim_str("run_attempt"),
+            claim_str("sha"),
+            claim_str("repository"),
+        ) {
+            (Some(run_id), Some(run_attempt), Some(sha), Some(raw_repo)) => {
+                let server_url = claim_str("server_url").unwrap_or_else(|| {
+                    if issuer.trim_end_matches('/') == "https://token.actions.githubusercontent.com"
+                    {
+                        "https://github.com".to_string()
+                    } else {
+                        issuer
+                            .trim_end_matches('/')
+                            .strip_suffix("/_services/token")
+                            .unwrap_or("https://github.com")
+                            .to_string()
+                    }
+                });
+                Some(crate::run::CiContext {
+                    run_id,
+                    run_attempt,
+                    server_url,
+                    repository: raw_repo,
+                    sha,
+                    workflow: claim_str("workflow"),
+                    event_name: claim_str("event_name"),
+                })
+            }
+            _ => None,
+        };
         Ok(Caller {
             kind: Kind::Ci,
             name: repository.clone(),
@@ -193,6 +233,7 @@ impl Identities {
             may_approve: false,
             // its evidence; the front refuses every other write of a CI identity
             may_write: true,
+            ci,
         })
     }
 
@@ -247,6 +288,7 @@ impl Identities {
             repositories: Repositories::Named(allowed.repositories.clone()),
             may_approve: false,
             may_write: true,
+            ci: None,
         })
     }
 
@@ -272,6 +314,7 @@ impl Identities {
             },
             may_approve: false,
             may_write: !found.read_only,
+            ci: None,
         })
     }
 }

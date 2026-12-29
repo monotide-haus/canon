@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-brief-reviewer-074",
+    "role": "reviewer"
+  },
+  "at": "2026-12-29T08:21:19.131973925Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-74-ci-run-staleness",
+  "code_tree": "c849d86a1b865daaca42956a4c87cb1eeb20a61b",
+  "digest": "sha256:2c0038c03c6ad123bbbc6f7985c2db4bc78bc3388d91134c9bda9f4e9614a6a5",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| \"Old evidence leaves the ledger for the archive\" ([Large files and old evidence](docs/design/040-server.md#large-files)) | F1. 서버는 저장소마다 최신 `ci_run` 몇 건만 두고 나머지는 보관으로 옮긴다 | 없음 |",
+    "prefix": "대기에 기존 패키지·마지막 마디 규칙을 쓴다 | 없음 |\n",
+    "suffix": "\n\n| 남들의 방식 | 따르는가 |\n|---|---|\n| "
+  },
+  "file_ref": ".canon/changes/canon-0-74-ci-run-staleness/brief.md:17",
+  "kind": "finding",
+  "review_id": "01MB0E70M5JNHSCVENZFDCHGED",
+  "reviewed_sha": "cb34250ad287f1a38fbdd8fb755adc6862bd3646",
+  "reviewer": "canon-brief-reviewer-074",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Materials row 4 paraphrases docs/design/040-server.md#large-files (which moves superseded evidence to DuckLake after 30 days) and marks no difference, while F1 keeps 5 active ci_run records and moves older ones to an archive folder; align the quote/diff note when next editing docs.",
+  "worktree_dirty": false
+}

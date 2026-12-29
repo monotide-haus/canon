@@ -8,7 +8,9 @@ use super::{
     add_unique_file, canonical_repo, hash_artifact, push_unique, BindError, BoundFile, ReportCase,
     FAITHFUL_NEEDS_PASSES,
 };
-use canon_model::{CiReport, EvidenceAttachment, EvidenceVerdict, ReportFormat, ReportOutcome};
+use canon_model::{
+    CiReport, CiRunCase, EvidenceAttachment, EvidenceVerdict, ReportFormat, ReportOutcome,
+};
 use std::path::{Path, PathBuf};
 
 /// Inputs for [`read_batch`].
@@ -121,6 +123,30 @@ pub fn read_batch<'a>(request: &BatchRequest<'a>) -> Result<BatchReports<'a>, Bi
 }
 
 impl BatchReports<'_> {
+    /// Summaries and every test case across all parsed reports, in report order, for `canon ci-runs add`.
+    pub fn reports_and_cases(&self) -> (Vec<CiReport>, Vec<CiRunCase>) {
+        let reports = self.reports.iter().map(ParsedReport::count).collect();
+        let cases = self
+            .reports
+            .iter()
+            .flat_map(|report| &report.cases)
+            .map(|case| {
+                let classname = (!case.group.is_empty()).then(|| case.group.clone());
+                let package = classname.as_deref().and_then(|group| {
+                    let first = group.split("::").next().unwrap_or(group).trim();
+                    (!first.is_empty()).then(|| first.to_string())
+                });
+                CiRunCase {
+                    package,
+                    name: case.name.clone(),
+                    classname,
+                    outcome: case.outcome,
+                }
+            })
+            .collect();
+        (reports, cases)
+    }
+
     /// Whether a case of a report is for the scenario `id`.
     pub fn names(&self, id: &str) -> bool {
         self.reports

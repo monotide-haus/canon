@@ -1038,6 +1038,7 @@ mod tests {
             scenario_written: None,
             softened: std::sync::Mutex::default(),
             strategy_items: Vec::new(),
+            ci_runs: Vec::new(),
             promoted_operations: std::collections::BTreeSet::new(),
             code_tree: None,
             derived: crate::derived::Derived::default(),

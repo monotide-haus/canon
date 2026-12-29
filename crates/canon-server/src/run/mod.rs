@@ -64,7 +64,7 @@ pub(crate) const FILE_LIMIT: &str = "maxArtifactMib";
 const ROLES: [&str; 4] = ["planner", "implementer", "reviewer", "orchestrator"];
 
 /// The collections whose records name the commit they were made on.
-const COMMIT_BOUND: [&str; 3] = ["evidence", "findings", "reviews"];
+const COMMIT_BOUND: [&str; 4] = ["ci-runs", "evidence", "findings", "reviews"];
 
 /// The operations whose `pullRequest` argument asks about a pull request.
 const PULL_REQUEST_OPERATIONS: [&str; 2] = ["gate.check", "changes.list"];
@@ -382,6 +382,18 @@ pub enum Repositories {
     Named(Vec<String>),
 }
 
+/// Verified CI run context carried by a GitHub Actions OIDC caller.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CiContext {
+    pub run_id: String,
+    pub run_attempt: String,
+    pub server_url: String,
+    pub repository: String,
+    pub sha: String,
+    pub workflow: Option<String>,
+    pub event_name: Option<String>,
+}
+
 /// Who sent a request, once the credential was checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Caller {
@@ -392,6 +404,8 @@ pub struct Caller {
     pub may_approve: bool,
     /// Whether the token may write: a read-only one changes nothing and uploads nothing.
     pub may_write: bool,
+    /// Verified CI run claims when the caller authenticated with a CI OIDC token.
+    pub ci: Option<CiContext>,
 }
 
 impl Caller {

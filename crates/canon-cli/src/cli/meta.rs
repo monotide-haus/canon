@@ -2,12 +2,12 @@
 //! (or a group's leaf) without saying which row it is fails to compile.
 
 use super::{
-    ArtifactsCommand, BriefCommand, ChangeCommand, Command, ContextPackCommand, DirectiveCommand,
-    DispatchCommand, DivergenceCliCommand, EvidenceCommand, FeatureCommand, FileCommand,
-    FindingCommand, GateCommand, InventoryCommand, ItemCommand, LedgerCommand, MilestoneCommand,
-    PluginCommand, PolicyCommand, PromptCommand, RecordsCommand, ReportCommand, ReviewCommand,
-    RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand, TaskCommand, TextCommand,
-    WorkCommand, WorkflowCommand,
+    ArtifactsCommand, BriefCommand, ChangeCommand, CiRunsCommand, Command, ContextPackCommand,
+    DirectiveCommand, DispatchCommand, DivergenceCliCommand, EvidenceCommand, FeatureCommand,
+    FileCommand, FindingCommand, GateCommand, InventoryCommand, ItemCommand, LedgerCommand,
+    MilestoneCommand, PluginCommand, PolicyCommand, PromptCommand, RecordsCommand, ReportCommand,
+    ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand, TaskCommand,
+    TextCommand, WorkCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -131,6 +131,9 @@ pub fn path(cmd: &Command) -> &'static str {
             EvidenceCommand::Add(_) => "evidence add",
             EvidenceCommand::AddAll(_) => "evidence add-all",
             EvidenceCommand::Audit(_) => "evidence audit",
+        },
+        Command::CiRuns { action } => match action {
+            CiRunsCommand::Add(_) => "ci-runs add",
         },
         Command::Artifacts { action } => match action {
             ArtifactsCommand::Verify(_) => "artifacts verify",

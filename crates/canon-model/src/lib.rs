@@ -77,18 +77,18 @@ pub use provenance::{
 };
 pub use records::{
     ActDelegation, ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState,
-    ChangeStatus, CheckPin, CiReport, CiRun, ContextSnapshot, Divergence, DivergenceFields,
-    DivergenceStatus, EditsSinceReview, Escalation, EvidenceApproval, EvidenceAttachment,
-    EvidenceAudit, EvidencePin, EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition,
-    FindingSettlement, FindingSeverity, FindingStage, FirstFixed, FixSeen, MigrationEventSummary,
-    PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot, PreservationEvent,
-    PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel, ProvenanceRef,
-    ReferenceWaiver, Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome,
-    ReviewPins, Run, RunLineage, RunStatus, Scenario, ScenarioDecision, ScenarioState,
-    ScenarioStep, SettledReference, SettledTarget, SkillSnapshot, StatusOverride, StatusReason,
-    StepOrigin, StrategyItem, StrategyPromotionApproval, StrategyRef, StrategyRollbackApproval,
-    Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict, WaivedViolation,
-    WorkflowEvent, WorkflowEventKind,
+    ChangeStatus, CheckPin, CiReport, CiRun, CiRunCase, CiRunRecord, ContextSnapshot, Divergence,
+    DivergenceFields, DivergenceStatus, EditsSinceReview, Escalation, EvidenceApproval,
+    EvidenceAttachment, EvidenceAudit, EvidencePin, EvidenceRecord, EvidenceVerdict, Finding,
+    FindingDisposition, FindingSettlement, FindingSeverity, FindingStage, FirstFixed, FixSeen,
+    MigrationEventSummary, PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot,
+    PreservationEvent, PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel,
+    ProvenanceRef, ReferenceWaiver, Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact,
+    ReviewOutcome, ReviewPins, Run, RunLineage, RunStatus, Scenario, ScenarioDecision,
+    ScenarioState, ScenarioStep, SettledReference, SettledTarget, SkillSnapshot, StatusOverride,
+    StatusReason, StepOrigin, StrategyItem, StrategyPromotionApproval, StrategyRef,
+    StrategyRollbackApproval, Subject, SubjectStatus, Task, TaskStatus, Trajectory, VerifyVerdict,
+    WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
 pub use work_event::{WorkContent, WorkEvent};

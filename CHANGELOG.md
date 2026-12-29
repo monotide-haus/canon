@@ -2,6 +2,20 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.74.0 (2026-12-29)
+
+Evidence staleness can now be judged from the latest default-branch CI run instead of commit distance (`canon-0-74-ci-run-staleness`).
+
+### Added
+
+- `canon ci-runs add --report junit:<path> [--report ...] --from-ci`: combines one or more JUnit shard reports from a default-branch CI run into a single `ci_run` record (schema 1) and rotates older runs past `keep` (default 5) into `.canon/archive/kind=ci_run`. Refuses pull-request events (`CI_RUN_PR_CONFLICT`), unknown commits (`COMMIT_REQUIRED`), malformed JUnit (`EVIDENCE_BINDING_INVALID`), and missing reports (`INPUT_INVALID`).
+- Lint rule `ci-run-stale` (`level: off | hint | info | warn | error`, default `warn`; `max_run_age_days`, default 7): when active, passing bound tests in the latest default-branch `ci_run` keep scenario evidence fresh past `max_commits_behind` across `canon gate check`, `canon status`, and `canon-server`. Failed, skipped, or omitted bound tests are reported stale by test case name; an absent `ci_run` emits one non-blocking `ci_run_missing` advisory; an aged run after code changes emits one `ci_run_stale` finding. Non-test evidence without `surface_ref` emits a non-blocking `no_test_case` advisory and becomes stale only when a declared `surface_ref` path changes.
+- `canon-server`: accepts `canon ci-runs add --from-ci` from GitHub Actions OIDC callers on the default branch and verifies the commit on the repository host.
+
+### Changed
+
+- Building canon from source now requires Rust 1.101.0 (#292).
+
 ## 0.73.0 (2026-12-30)
 
 Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one section of the policy (`canon-0-72-lint`).

@@ -124,6 +124,7 @@ fn agent() -> Caller {
         repositories: Repositories::All,
         may_approve: false,
         may_write: true,
+        ci: None,
     }
 }
 
@@ -2370,16 +2371,21 @@ fn server_reads_04_the_last_call_of_a_holder_and_his_silence_are_those_of_this_s
     assert!(!is_silent(&first[0].run.stdout), "{first:?}");
     // each answer lies between two of a new server, so where those agree it is theirs
     let mut compared = [0, 0];
+    let mut silent_form = [false; 2];
     until("the holder is silent", || {
-        for output in FORMS {
+        for (i, output) in FORMS.into_iter().enumerate() {
+            let before_silent = is_silent(&new("w1", Output::Json).run.stdout);
             let before = new("w1", output);
             let said = kept("w1", output);
             if new("w1", output) == before {
                 assert_eq!(said, before);
-                compared[usize::from(is_silent(&new("w1", Output::Json).run.stdout))] += 1;
+                compared[usize::from(before_silent)] += 1;
+                if before_silent {
+                    silent_form[i] = true;
+                }
             }
         }
-        compared[1] > 1
+        silent_form.into_iter().all(|seen| seen)
     });
     assert!(compared[0] > 0, "{compared:?}");
     // one before he fell silent and one since, in each form

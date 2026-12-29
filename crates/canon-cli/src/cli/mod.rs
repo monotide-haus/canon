@@ -10,6 +10,7 @@ pub mod adapter;
 pub mod artifacts;
 pub mod brief;
 pub mod change;
+pub mod ci_runs;
 pub mod context_pack;
 pub mod demo;
 pub mod directives;
@@ -48,6 +49,7 @@ pub use adapter::AdapterCommand;
 pub use artifacts::ArtifactsCommand;
 pub use brief::BriefCommand;
 pub use change::ChangeCommand;
+pub use ci_runs::CiRunsCommand;
 pub use context_pack::ContextPackCommand;
 pub use demo::DemoCommand;
 pub use directives::DirectiveCommand;
@@ -359,6 +361,12 @@ pub enum Command {
     Evidence {
         #[command(subcommand)]
         action: Box<EvidenceCommand>,
+    },
+    /// Record complete CI test runs (`ci_run`) for CI-run-based evidence staleness
+    #[command(name = "ci-runs")]
+    CiRuns {
+        #[command(subcommand)]
+        action: CiRunsCommand,
     },
     /// Check the evidence artifact store
     Artifacts {

@@ -23,6 +23,7 @@ use crate::envelope::{CanonRecord, Envelope};
 
 mod change;
 mod change_state;
+mod ci_run;
 mod divergence;
 mod evidence;
 mod finding;
@@ -41,6 +42,7 @@ mod workflow_event;
 
 pub use change::{Change, ChangeStatus};
 pub use change_state::{ChangeDecision, ChangeState, EditsSinceReview, ReferenceWaiver};
+pub use ci_run::{CiRunCase, CiRunRecord};
 pub use divergence::{Divergence, DivergenceFields, DivergenceStatus};
 pub use evidence::{
     AuditResult, BriefOverride, CiReport, CiRun, EvidenceApproval, EvidenceAttachment,

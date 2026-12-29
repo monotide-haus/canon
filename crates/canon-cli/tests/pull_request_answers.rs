@@ -103,7 +103,8 @@ fn of(kind: RecordKind, whose: Whose) -> Value {
         RecordKind::WorkEvent
         | RecordKind::PreservationEvent
         | RecordKind::ItemEvent
-        | RecordKind::DirectiveEvent => Vec::new(),
+        | RecordKind::DirectiveEvent
+        | RecordKind::CiRun => Vec::new(),
     };
     for (field, value) in edits {
         body[field] = value;
@@ -255,6 +256,7 @@ const STRICT: &str = "lint:
     blocker-unverified: {level: error, options: {scope: [verifying, shipped]}}
     audit-missing: {level: error, options: {rate: 1, scope: [verifying, shipped]}}
     ci-run: {level: error, options: {scope: [verifying, shipped]}}
+    ci-run-stale: {level: error}
     proof-level: {level: error, options: {scope: [verifying, shipped]}}
     scenario-unowned: {level: error}
     reference-dangling: {level: error}

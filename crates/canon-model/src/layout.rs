@@ -360,6 +360,16 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
             id(json, "event")?,
             Component::Id(text(json, "event_id")?.to_ascii_lowercase()),
         ],
+        RecordKind::CiRun => {
+            let ci = json
+                .get("ci")
+                .ok_or_else(|| malformed("ci", "`ci` object is missing"))?;
+            vec![
+                Component::Text(text(ci, "provider")?.to_string()),
+                Component::Text(text(ci, "run")?.to_string()),
+                Component::Int(int(ci, "attempt")?),
+            ]
+        }
     })
 }
 
@@ -422,6 +432,7 @@ pub fn template(kind: RecordKind) -> String {
         RecordKind::FindingSettlement => "{change_id}_{round}_{seq}",
         RecordKind::ItemEvent => "{source}_{item|-}_{event_id}",
         RecordKind::DirectiveEvent => "{directive}_{event}_{event_id}",
+        RecordKind::CiRun => "{provider}_{run}_{attempt}",
     };
     format!("kind={}/{parts}_{{digest8}}.json", kind.as_str())
 }

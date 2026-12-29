@@ -51,6 +51,7 @@ pub mod asked;
 pub mod audit;
 pub mod checkbox;
 pub mod ci_run;
+pub mod ci_run_staleness;
 pub mod context;
 pub mod coverage;
 pub mod derived;

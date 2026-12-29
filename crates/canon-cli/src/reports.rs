@@ -283,6 +283,7 @@ fn build_rows() -> Vec<ReportRow> {
             "EvidenceApprovalPayloadReport",
         ),
         entry::<evidence::EvidenceAddReport>("evidence add", "EvidenceAddReport"),
+        entry::<crate::ci_runs::CiRunsAddReport>("ci-runs add", "CiRunsAddReport"),
         entry::<evidence::EvidenceAddReport>("evidence add-all", "EvidenceAddReport"),
         entry::<evidence::EvidencePromotionPartialReport>(
             "evidence add-all",
@@ -566,6 +567,7 @@ fn build_rows() -> Vec<ReportRow> {
             "BatchDivergenceResolveReport",
         ),
         batch_entry::<evidence::EvidenceAddReport>("evidence add", "BatchEvidenceAddReport"),
+        batch_entry::<crate::ci_runs::CiRunsAddReport>("ci-runs add", "BatchCiRunsAddReport"),
         batch_entry::<evidence::EvidenceAddReport>("evidence add-all", "BatchEvidenceAddAllReport"),
         batch_entry::<evidence::EvidenceAddReport>("evidence audit", "BatchEvidenceAuditReport"),
         batch_entry::<scaffold::FeatureNewReport<'static>>(

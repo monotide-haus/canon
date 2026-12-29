@@ -160,6 +160,8 @@ pub struct GateContext {
     pub reviews: Vec<Review>,
     pub findings: Vec<Finding>,
     pub strategy_items: Vec<canon_model::StrategyItem>,
+    /// Complete CI test runs recorded against repository commits (0.74), unfolded.
+    pub ci_runs: Vec<canon_model::CiRunRecord>,
     /// The operation id of every migration record (`preservation_event`), which is all of one that an approval is compared
     /// with: the record itself is not held. Read by [`Self::load_to_judge`] only; empty after [`Self::load`].
     pub promoted_operations: BTreeSet<String>,
@@ -309,6 +311,8 @@ impl GateContext {
             read_corpus_kind(&records, RecordKind::ScenarioState, &mut corpus_violations)?;
         let strategy_items: Vec<canon_model::StrategyItem> =
             read_corpus_kind(&records, RecordKind::StrategyItem, &mut corpus_violations)?;
+        let ci_runs: Vec<canon_model::CiRunRecord> =
+            read_corpus_kind(&records, RecordKind::CiRun, &mut corpus_violations)?;
         let judges = !matches!(judged, Judged::No);
         let promoted_operations = match judged {
             Judged::No => BTreeSet::new(),
@@ -394,6 +398,7 @@ impl GateContext {
             reviews,
             findings,
             strategy_items,
+            ci_runs,
             promoted_operations,
             violations,
             corpus_violations,

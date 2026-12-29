@@ -290,6 +290,7 @@ impl Server {
             repositories: Repositories::All,
             may_approve: false,
             may_write: true,
+            ci: None,
         };
         let repository = widget();
         self.operations.call(Invocation {

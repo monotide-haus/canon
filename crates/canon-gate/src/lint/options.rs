@@ -24,6 +24,9 @@ pub const DEFAULT_MAX_COMMITS_BEHIND: u32 = 50;
 /// Whether passing evidence goes stale when its files change, where `evidence-stale` says nothing of it.
 pub const DEFAULT_SURFACE_SCOPED: bool = true;
 
+/// How many UTC days a default-branch `ci_run` may age after code changes before `ci-run-stale` flags it.
+pub const DEFAULT_MAX_RUN_AGE_DAYS: u32 = 7;
+
 /// How strongly an `EvidenceRecord` is bound to something canon can check, weakest first. Canon never runs a test: it reads
 /// files the team's own runner (or agent) already produced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -165,6 +168,9 @@ pub enum Options {
         max_commits_behind: PolicyField<u32>,
         surface_scoped: PolicyField<bool>,
     },
+    CiRunStale {
+        max_run_age_days: u32,
+    },
     ProofLevel {
         scope: Scope,
     },
@@ -223,6 +229,9 @@ impl Options {
                 max_commits_behind: PolicyField::Flat(DEFAULT_MAX_COMMITS_BEHIND),
                 surface_scoped: PolicyField::Flat(DEFAULT_SURFACE_SCOPED),
             },
+            RuleId::CI_RUN_STALE => Self::CiRunStale {
+                max_run_age_days: DEFAULT_MAX_RUN_AGE_DAYS,
+            },
             RuleId::PROOF_LEVEL => Self::ProofLevel {
                 scope: Scope::claimed_done(),
             },
@@ -257,7 +266,10 @@ impl Options {
             | Self::Binding { scope, .. }
             | Self::CiRun { scope, .. }
             | Self::Audit { scope, .. } => Some(scope),
-            Self::NoOptions | Self::ReviewRounds { .. } | Self::Stale { .. } => None,
+            Self::NoOptions
+            | Self::ReviewRounds { .. }
+            | Self::Stale { .. }
+            | Self::CiRunStale { .. } => None,
         }
     }
 
@@ -272,6 +284,7 @@ impl Options {
             Self::OpenBlocker { .. } | Self::Scoped { .. } | Self::ProofLevel { .. } => &["scope"],
             Self::CaseMissing { .. } => &["scope", "cases"],
             Self::Stale { .. } => &["max_commits_behind", "surface_scoped"],
+            Self::CiRunStale { .. } => &["max_run_age_days"],
             Self::Binding { .. } => &["strength", "cases", "lanes", "scope"],
             Self::CiRun { .. } => &["scope", "min_cases"],
             Self::Audit { .. } => &["rate", "seed", "scope"],
@@ -381,6 +394,13 @@ impl Options {
             (Self::Stale { surface_scoped, .. }, "surface_scoped") => {
                 *surface_scoped = field(value, predicates, ROUTED)?;
             }
+            (Self::CiRunStale { max_run_age_days }, "max_run_age_days") => {
+                *max_run_age_days = value
+                    .as_u64()
+                    .filter(|days| *days >= 1)
+                    .and_then(|days| u32::try_from(days).ok())
+                    .ok_or_else(|| wrong(value, ROUNDS))?;
+            }
             (Self::CiRun { min_cases, .. }, "min_cases") => {
                 *min_cases = Some(
                     value
@@ -450,6 +470,9 @@ impl Options {
                 ("max_commits_behind", field_json(max_commits_behind)),
                 ("surface_scoped", field_json(surface_scoped)),
             ],
+            Self::CiRunStale { max_run_age_days } => {
+                vec![("max_run_age_days", json!(max_run_age_days))]
+            }
             Self::Binding {
                 strength,
                 cases,
