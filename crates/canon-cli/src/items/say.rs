@@ -475,7 +475,7 @@ fn fork(repo: &Path) -> Option<String> {
 /// The milestones of the roadmap whose `links.items` has one of `names`. A roadmap that does not read names none here:
 /// `canon roadmap check` says what is wrong with it.
 fn milestones(repo: &Path, names: &[&str]) -> Vec<String> {
-    let path: PathBuf = crate::roadmap::load_roadmap_section(repo)
+    let path: PathBuf = crate::roadmap::load_effective_roadmap_section(repo)
         .ok()
         .flatten()
         .unwrap_or_default()

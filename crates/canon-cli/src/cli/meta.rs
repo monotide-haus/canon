@@ -26,6 +26,7 @@ pub fn path(cmd: &Command) -> &'static str {
         Command::DemoInit(_) => "demo-init",
         Command::DemoReview(_) => "demo-review",
         Command::Status(_) => "status",
+        Command::Board(_) => "board",
         Command::Context(_) => "context",
         Command::ContextPack { action } => match action {
             ContextPackCommand::Add(_) => "context-packs create",

@@ -142,7 +142,7 @@ pub use report::{
     MissingCase, NextStep, PolicyStatus, ReplacedChange, SetAsideChange, SetAsideScenario,
     StatusInputs, StatusReport, StatusStorage, StepActor, SubjectApproval, SubjectSummary,
 };
-use resolve::resolve_for_status;
+pub(crate) use resolve::resolve_for_status;
 pub use resolve::{resolve, resolve_for_next};
 pub(crate) use steps::reopen_command;
 

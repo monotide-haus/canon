@@ -137,12 +137,21 @@ impl Operations {
     /// What `call` is told of the works; `None` for one that reads nothing of them. The other repositories are read for it here,
     /// before the lock of its own is taken.
     fn works_place(&self, call: &Invocation<'_>) -> Result<Option<WorksPlace>, atip::Error> {
+        if call.operation == "texts.put" {
+            return self
+                .works
+                .as_ref()
+                .map(|works| works.place(call.repository, call.caller, Others::AsHeld))
+                .transpose()
+                .map_err(|problem| store_refusal(&problem));
+        }
         // what is said of an item names the works about it, and a milestone is judged from both
         let reads_works = is_about_works(call.operation)
             || call.operation.starts_with("items.")
             || call.operation.starts_with("milestones.")
             || call.operation.starts_with("directives.")
-            || call.operation == "roadmap.check";
+            || call.operation == "roadmap.check"
+            || call.operation == "board";
         if !reads_works {
             return Ok(None);
         }
@@ -151,11 +160,11 @@ impl Operations {
             .as_ref()
             .ok_or_else(|| error("INTERNAL", "this server keeps no works"))?;
         // what is judged from the works, the lines and the roadmaps of other repositories too. A refusal depends on it for some,
-        // so they are waited for; `works get` and `works list` are read too often to be held up
+        // so they are waited for; `works get`, `works list` and `board` are read too often to be held up
         let others = match call.operation {
             "works.open" | "works.describe" | "works.search" | "directives.list"
             | "directives.get" => Others::Awaited,
-            "works.get" | "works.list" => Others::AsHeld,
+            "works.get" | "works.list" | "board" => Others::AsHeld,
             _ => Others::Unasked,
         };
         works

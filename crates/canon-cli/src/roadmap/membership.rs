@@ -16,7 +16,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::count::{count, Tree, Unread};
-use super::{load_roadmap_section, milestones};
+use super::{load_effective_roadmap_section, milestones};
 use crate::cli_error::{failed, refused, CliError};
 use crate::items::{scenarios, Fate, Lines};
 use crate::works::compare::ItemRef;
@@ -135,7 +135,7 @@ struct NotedMilestone {
 fn of_files(place: &Place, items: &Items, left_out: &[(String, String)]) -> Noted {
     let (repo, here) = (place.repo.as_path(), place.here.as_str());
     let mut noted = Noted::default();
-    let section = match load_roadmap_section(repo) {
+    let section = match load_effective_roadmap_section(repo) {
         Ok(section) => section,
         Err(error) => {
             noted.unread.push(error.to_string());

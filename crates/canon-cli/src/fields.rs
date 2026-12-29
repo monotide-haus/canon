@@ -43,6 +43,13 @@ const STATE: &[&str] = &["unchanged", "waitingOn", "nextOmitted"];
 /// The outputs with `fields`: one per command, three for `export`.
 pub const OUTPUTS: &[Output] = &[
     Output {
+        command: "board",
+        report: "BoardReport",
+        records: "",
+        keep: &[],
+        split: &[],
+    },
+    Output {
         command: "context",
         report: "ContextReport",
         records: "",

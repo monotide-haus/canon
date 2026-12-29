@@ -216,6 +216,11 @@ pub enum Command {
         after_help = "Examples:\n  canon status\n  canon status --json\n\nA read: exits 0 whatever it finds, and writes nothing. The counts come from the\nsame joins `canon gate check` and `canon subjects move` use.\n\n`briefs` lists one entry per change the subject answers for: tagged by one of its\nscenarios, with an `Approved:` line, or a chore; each has a status (approved,\nunapproved, changed) and a reason. A never-approved untagged feature change is a\npending draft (`pendingDrafts`) and blocks nothing. `statusVersion` is 4."
     )]
     Status(StatusArgs),
+    /// Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot
+    #[command(
+        after_help = "Examples:\n  canon board\n  canon board --json\n  canon board --directives 41,42/1 --json"
+    )]
+    Board(BoardArgs),
     /// Show what you can author here: record kinds, fields, enums, policies
     Context(ContextArgs),
     /// Create, inspect, and verify reproducible context packs

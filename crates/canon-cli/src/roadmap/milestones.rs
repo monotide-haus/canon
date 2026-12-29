@@ -21,8 +21,8 @@ use super::count::{
 };
 use super::document::{self, Milestone};
 use super::{
-    collect_live_changes, contained_text, is_design_ref, load_roadmap_section, normalize_rel_str,
-    RoadmapUnchecked, DESIGN_PATTERN,
+    collect_live_changes, contained_text, is_design_ref, load_effective_roadmap_section,
+    normalize_rel_str, RoadmapUnchecked, DESIGN_PATTERN,
 };
 use crate::cli::milestones::{MilestoneGetArgs, MilestoneListArgs};
 use crate::cli_error::{refused, CliError, CliErrorExt as _};
@@ -433,7 +433,7 @@ fn judge_all(repo: &Path, asked: &[&Milestone]) -> Result<(Vec<Judgement>, usize
 
 /// The milestones of the roadmap of `repo`, by their order; `None` when there is no file.
 pub(crate) fn roadmap(repo: &Path) -> Result<Option<Vec<Milestone>>, CliError> {
-    let cfg = load_roadmap_section(repo)?.unwrap_or_default();
+    let cfg = load_effective_roadmap_section(repo)?.unwrap_or_default();
     let name = normalize_rel_str(&cfg.path);
     let invalid = |why: String| {
         refused("ROADMAP_INVALID", format!("`{name}` does not read: {why}")).hint(atip::Hint::text(

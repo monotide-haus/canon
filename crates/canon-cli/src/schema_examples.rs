@@ -15,6 +15,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("adapter-validate", "canon adapter-validate --response adapter-response.json"),
     ("artifacts prune", "canon artifacts prune --keep-days 30"),
     ("artifacts verify", "canon artifacts verify"),
+    ("board", "canon board"),
     ("briefs approve", "canon briefs approve add-search --approver alice --note \"approved as written\""),
     ("briefs attribute", "canon briefs attribute add-login --actor planner-1 --session 0f3a9c"),
     ("briefs check", "canon briefs check add-login"),
