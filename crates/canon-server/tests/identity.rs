@@ -440,20 +440,43 @@ fn send(method: &str, url: &str, headers: &[(&str, &str)], body: Option<&Value>)
         .http_status_as_error(false)
         .build()
         .into();
-    let mut response = if method == "GET" {
-        headers
+    let mut response = match method {
+        "GET" => headers
             .iter()
             .fold(agent.get(url), |request, (name, value)| {
                 request.header(*name, *value)
             })
-            .call()
-    } else {
-        headers
+            .call(),
+        "HEAD" => headers
+            .iter()
+            .fold(agent.head(url), |request, (name, value)| {
+                request.header(*name, *value)
+            })
+            .call(),
+        "DELETE" => headers
+            .iter()
+            .fold(agent.delete(url), |request, (name, value)| {
+                request.header(*name, *value)
+            })
+            .call(),
+        "PUT" => headers
+            .iter()
+            .fold(agent.put(url), |request, (name, value)| {
+                request.header(*name, *value)
+            })
+            .send(body.map_or_default(Value::to_string)),
+        "PATCH" => headers
+            .iter()
+            .fold(agent.patch(url), |request, (name, value)| {
+                request.header(*name, *value)
+            })
+            .send(body.map_or_default(Value::to_string)),
+        _ => headers
             .iter()
             .fold(agent.post(url), |request, (name, value)| {
                 request.header(*name, *value)
             })
-            .send(body.map_or_default(Value::to_string))
+            .send(body.map_or_default(Value::to_string)),
     }
     .unwrap_or_else(|e| panic!("{method} {url}: {e}"));
     let status = response.status().as_u16();
