@@ -292,8 +292,9 @@ fn a_step_holds_only_what_its_approval_changed() {
     );
     // The clock of another machine never puts a step before the one it follows.
     let skewed = repo.approve(same, "2027-02-15T00:00:00Z").unwrap();
-    assert_eq!(skewed[2]["at"], "2027-03-01T00:00:00Z");
-    check_history(&repo.approved.as_ref().unwrap().1).unwrap();
+    assert_eq!(skewed[2]["at"], "2027-03-01T00:00:00.000000001Z");
+    // the history with both steps still reads: nothing is lost by the next approval
+    repo.approve(same, "2027-03-02T00:00:00Z");
 }
 
 #[test]

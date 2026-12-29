@@ -971,14 +971,15 @@ fn gate_lint_02_a_brief_check_says_the_tag_it_let_by() {
     let dir = base();
     let repo = dir.path();
     approve_policy(repo, "lint: { rules: { workflow-step: warn } }\n");
-    tag_brief(repo, "nope");
+    // the brief of `a` is a draft that names no step
+    require_tags(repo);
     let out = canon(repo, &["briefs", "check", "a"]);
     let body = json_of(&out);
     let warned = body["meta"]["warnings"]
         .as_array()
         .into_iter()
         .flatten()
-        .any(|warning| warning["message"].as_str().unwrap().contains("nope"));
+        .any(|warning| warning["code"] == "WORKFLOW_REQUIRED");
     assert!(warned, "{}", text(&out));
 }
 

@@ -2072,7 +2072,9 @@ fn gate_check_output_is_byte_identical_without_a_lint_section() {
         "the policy diff ALONE must tighten the gate, with zero corpus edits"
     );
 
+    // Without its approval as well: a policy that is gone beside one fails closed.
     std::fs::remove_file(dir.path().join(".canon/policy.yaml")).unwrap();
+    std::fs::remove_file(dir.path().join(".canon/policy.approval.json")).unwrap();
     let after = run_canon(&["gate", "check", "--repo", "."], dir.path());
     assert_eq!(
         stdout(&before),

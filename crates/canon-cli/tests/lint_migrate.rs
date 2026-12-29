@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use canon_model::paths::{POLICY_APPROVAL_FILE, POLICY_FILE};
-use canon_model::{EvidenceVerdict, FindingSeverity, SpecDigest};
-use canon_store::tier::Tier;
+use canon_model::{EvidenceVerdict, FindingSeverity, RawRecord, RecordKind, SpecDigest};
+use canon_store::tier::{RawWrite, Tier};
 use lint_repo::{
     commit, copy_dir, drop_evidence, evidence, ledger, plant_evidence, plant_finding, replace,
     write, BY, CHANGE, FEATURE, PAID,
@@ -1099,14 +1099,8 @@ fn migrate_lint_09_an_approval_line_lifts_no_record_that_closed_the_change() {
         }
         state["state"] = json!(closed);
         state["activity"] = json!(activity);
-        state.as_object_mut().unwrap().remove("digest");
-        let digest = canon_model::record_jcs_digest(&state).unwrap();
-        state["digest"] = json!(digest);
-        write(
-            repo,
-            ".canon/ledger/kind=change_state/login_closed.json",
-            &state.to_string(),
-        );
+        canon_store::seal_record(RecordKind::ChangeState, &mut state).unwrap();
+        ledger(repo).write(&RawWrite(RawRecord(state))).unwrap();
         write(
             repo,
             ".canon/changes/login/brief.md",

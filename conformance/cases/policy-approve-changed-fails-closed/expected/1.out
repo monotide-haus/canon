@@ -4,5 +4,3 @@ unreviewed-promotion (1):
   unreviewed-promotion policy — policy changed since approval: .canon/policy.yaml is f6df5a3e, but `alice` approved 12423855 at <ts>; the gate grades the work against the policy in force, so a policy that is not the approved one fails closed (--override-reason does not waive it); the human re-approves the policy in force with `canon policy approve --approver <human> --note "<words>"`, or restore the approved .canon/policy.yaml (and .canon/policy.approval.json) from git
 
 alcoa+: original(report-bound=0, artifact-only=0, no-bound-source=0, no-digest=0) complete(verified=0/0, unverified=0)
-
-lowered: evidence-missing warn

@@ -2506,8 +2506,7 @@ fn gate_advisory_06_a_brief_approval_never_switches_the_mode_on() {
     assert_eq!(policy_approval(r), before);
     assert_eq!(advisory_on(r), false);
 
-    // Nor does it under a policy that holds a key twice, which the reader of the held keys cannot read: the brief stands
-    // approved and the changed policy is left to `canon policy approve`.
+    // A policy that holds a key twice does not read, so no level can be told: the brief is not approved either.
     std::fs::write(
         r.join(".canon/policy.yaml"),
         format!(
@@ -2529,9 +2528,7 @@ fn gate_advisory_06_a_brief_approval_never_switches_the_mode_on() {
             "--json",
         ],
     );
-    assert!(twice.status.success(), "{}", text(&twice));
-    let answer: serde_json::Value = serde_json::from_slice(&twice.stdout).unwrap();
-    assert_eq!(answer["data"]["policyApproved"], false, "{answer}");
+    assert_eq!(code(&twice), "CONFIG_INVALID", "{}", text(&twice));
     assert_eq!(policy_approval(r), before);
     assert_eq!(advisory_on(r), false);
     std::fs::write(

@@ -1212,7 +1212,7 @@ mod tests {
             old.to_string(),
         )
         .unwrap();
-        assert_eq!(steps(migration), [(beginning.clone(), both.clone())]);
+        assert_eq!(steps(migration), [(beginning, both.clone())]);
         fs::write(
             dir.path().join(paths::POLICY_FILE),
             format!("{from}# edited\n"),
