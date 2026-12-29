@@ -1,0 +1,30 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-brief-reviewer-074",
+    "role": "reviewer"
+  },
+  "at": "2026-12-29T08:21:20.274876888Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-74-ci-run-staleness",
+  "code_tree": "c849d86a1b865daaca42956a4c87cb1eeb20a61b",
+  "digest": "sha256:3ee827632bcb1c77de0a1f599a5f5c9f26e76cfde9b7edfdb327c9062e8ccaaf",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- 서버는 저장소마다 최신 `ci_run`을 기본 5건만 활성 장부에 두고 이전 기록은 보관 폴더로 옮긴다.\n\n### F2 최신 실행 기준 낡음 판정\n\n- `canon gate check`, `canon status`, 서버 단건 판정이 같은 규칙을 따른다.\n- 기본 브랜치 전체 실행 `ci_run`만 쓰며 PR 부분 실행은 무시한다.\n- 최신 통과 증거에 묶인 시험을 최신 `ci_run`에서 기존 패키지·마지막 마디 규칙으로 찾는다. 이름이 바뀌었어도 시나리오 ID가 든 통과 케이스가 있으면 찾은 것으로 본다.\n\n| 최신 기본 브랜치 전체 실행 상태 | 판정 |\n|---|---|\n| 묶인 시험 모두 통과 | 낡지 않음(커밋 거리 미적용) |\n| 하나라도 실패·건너뜀·누락 | 낡음(해당 시험 이름 보고) |\n| 실행 뒤 코드가 바뀌고 `max_run_age_days` 초과 | 낡음(저장소 단위 한 줄 `ci_run_stale`) |\n| 저장소에 `ci_run` 아직 없음 | 시나리오 실패 없이 권고 한 줄 |",
+    "prefix": " 허용하며 커밋이 저장소에 있을 때만 수락하고 고정한다.\n",
+    "suffix": "\n\n- 시나리오 본문이 바뀌면 기존 규칙대로 증거를 다시 "
+  },
+  "file_ref": ".canon/changes/canon-0-74-ci-run-staleness/brief.md:54-67",
+  "kind": "finding",
+  "review_id": "01MB0E70M5JNHSCVENZFDCHGED",
+  "reviewed_sha": "cb34250ad287f1a38fbdd8fb755adc6862bd3646",
+  "reviewer": "canon-brief-reviewer-074",
+  "round": 1,
+  "schema": 3,
+  "seq": 2,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "Implementation note: confirm whether local mode also applies the 5-record ci_run archive rotation for CLI/server parity, and align max_run_age_days with docs/design/040-server.md#server-kept cache rules (answers judged by age_days are not kept).",
+  "worktree_dirty": false
+}
