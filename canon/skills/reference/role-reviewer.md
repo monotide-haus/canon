@@ -25,6 +25,13 @@ Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `co
 A `usage:` line shows the syntax and is not itself a command to run (the runnable example under it is): `<X>` is a value, `[x]` optional, `a | b` a choice, `(a | b)` exactly one is required, `[--x <V>]*` may repeat, `<X>+` is one or more, `[--a --b <V>]` go together. An argument that is not on the line does not exist: it is refused (`INPUT_INVALID`, reason `UNKNOWN_ARGUMENT`).
 
 ```text
+# Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot
+usage: canon board [--directives <DIRECTIVE>]*
+```
+```bash
+canon board --json
+```
+```text
 # Read the brief against the rules
 usage: canon briefs check <ID>
 ```

@@ -580,6 +580,11 @@
             "summary": "Check that the artifact store holds every file the latest evidence and current reviews bind"
           },
           {
+            "effect": "read",
+            "operation": "board",
+            "summary": "Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot"
+          },
+          {
             "effect": "write",
             "on": "collection",
             "operation": "briefs.approve",
@@ -2902,6 +2907,1667 @@
               "detail"
             ],
             "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "board"
+      },
+      "data": {
+        "arguments": [
+          "repo",
+          {
+            "cli": {
+              "commaList": true,
+              "valueName": "DIRECTIVE"
+            },
+            "help": "Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable or comma-separated)",
+            "name": "directives",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--directives"
+            }
+          },
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "ITEM_SOURCE_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROADMAP_INVALID",
+          "ROADMAP_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {}
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "operation": "board",
+        "outputs": [
+          {
+            "fields": {
+              "paths": [
+                "asOf",
+                "blockers",
+                "directives",
+                "health",
+                "layers",
+                "milestones",
+                "questionsWaiting",
+                "repository",
+                "rows",
+                "subjects",
+                "summary",
+                "timeline",
+                "uncountedPrivate",
+                "unlinkedWorks",
+                "unread",
+                "works"
+              ],
+              "records": ""
+            },
+            "schemaRef": "#/schemas/BoardReport"
+          }
+        ],
+        "summary": "Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "board",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "board",
+        "schemas": {
+          "AlreadyDone": {
+            "description": "Of an open work that nobody holds: whether what it is about is done. Computed from the records each time.",
+            "oneOf": [
+              {
+                "description": "Since the work was opened, other works delivered each row it owes for each item; for text, code and tests it is\nenough that the item was built since. canon closes nothing: withdraw the work, or claim it.",
+                "properties": {
+                  "answer": {
+                    "const": "yes",
+                    "type": "string"
+                  },
+                  "by": {
+                    "description": "The finished works, and the scenarios, that did it.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "by"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Not known to be done, and canon cannot look at these items.",
+                "properties": {
+                  "answer": {
+                    "const": "unknown",
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "items"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "BoardAlertSummary": {
+            "description": "Counts of work integrity alert flags across the board.",
+            "properties": {
+              "directiveBackrefMissing": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "emptyEvidenceClose": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "total": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unknownActivity": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unverifiedLink": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "unverifiedLink",
+              "unknownActivity",
+              "emptyEvidenceClose",
+              "directiveBackrefMissing"
+            ],
+            "type": "object"
+          },
+          "BoardBlocker": {
+            "description": "One aggregated blocker across works, milestones, or subjects.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "source",
+              "id",
+              "kind",
+              "summary"
+            ],
+            "type": "object"
+          },
+          "BoardDirectiveSummary": {
+            "description": "Summary counts across evaluated directives.",
+            "properties": {
+              "answered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "done": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "inWork": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "nothing": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "open": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "settled": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "total": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unknown": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "open",
+              "inWork",
+              "settled",
+              "done",
+              "answered",
+              "nothing",
+              "unknown"
+            ],
+            "type": "object"
+          },
+          "BoardDirectives": {
+            "description": "Directive rollup and individual directive lines on the board.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/DirectiveLine"
+                },
+                "type": "array"
+              },
+              "summary": {
+                "$ref": "#/schemas/BoardDirectiveSummary"
+              }
+            },
+            "required": [
+              "summary",
+              "items"
+            ],
+            "type": "object"
+          },
+          "BoardHealth": {
+            "description": "Overall health of the product board snapshot.",
+            "enum": [
+              "ok",
+              "degraded",
+              "blocked"
+            ],
+            "type": "string"
+          },
+          "BoardMilestone": {
+            "description": "One milestone evaluated from the single board snapshot.",
+            "properties": {
+              "blockers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "changes": {
+                "items": {
+                  "$ref": "#/schemas/BoardMilestoneChange"
+                },
+                "type": "array"
+              },
+              "counted": {
+                "$ref": "#/schemas/Counted"
+              },
+              "dependsOn": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "directives": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "late": {
+                "type": "boolean"
+              },
+              "links": {
+                "items": {
+                  "$ref": "#/schemas/BoardMilestoneLink"
+                },
+                "type": "array"
+              },
+              "order": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "owner": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "partial": {
+                "type": "boolean"
+              },
+              "priority": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "remaining": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "$ref": "#/schemas/MilestoneState"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "unfinishedDependsOn": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unread": {
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              },
+              "workIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "order",
+              "state",
+              "late",
+              "partial",
+              "remaining",
+              "counted"
+            ],
+            "type": "object"
+          },
+          "BoardMilestoneChange": {
+            "description": "One change adopted or linked by a milestone.",
+            "properties": {
+              "approvedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blocked": {
+                "type": "boolean"
+              },
+              "partial": {
+                "type": "boolean"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "subject": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ticket": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "slug",
+              "status",
+              "partial",
+              "blocked"
+            ],
+            "type": "object"
+          },
+          "BoardMilestoneLink": {
+            "description": "One typed link listed on a milestone.",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "partial": {
+                "type": "boolean"
+              },
+              "ref": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "ref",
+              "status",
+              "partial"
+            ],
+            "type": "object"
+          },
+          "BoardMilestoneRef": {
+            "description": "Reference to a milestone a work belongs to.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "repo": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          "BoardOpenAsk": {
+            "description": "One unsettled question (`ask`) standing on an open work.",
+            "properties": {
+              "blocking": {
+                "type": "boolean"
+              },
+              "question": {
+                "type": "string"
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "where": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "question",
+              "blocking"
+            ],
+            "type": "object"
+          },
+          "BoardReport": {
+            "description": "The `canon board` report.",
+            "properties": {
+              "asOf": {
+                "type": "string"
+              },
+              "blockers": {
+                "items": {
+                  "$ref": "#/schemas/BoardBlocker"
+                },
+                "type": "array"
+              },
+              "directives": {
+                "$ref": "#/schemas/BoardDirectives"
+              },
+              "health": {
+                "$ref": "#/schemas/BoardHealth"
+              },
+              "layers": true,
+              "milestones": {
+                "items": {
+                  "$ref": "#/schemas/BoardMilestone"
+                },
+                "type": "array"
+              },
+              "questionsWaiting": true,
+              "repository": {
+                "type": "string"
+              },
+              "rows": true,
+              "subjects": {
+                "items": {
+                  "$ref": "#/schemas/BoardSubject"
+                },
+                "type": "array"
+              },
+              "summary": {
+                "$ref": "#/schemas/BoardSummary"
+              },
+              "timeline": {
+                "items": {
+                  "$ref": "#/schemas/BoardTimelineEvent"
+                },
+                "type": "array"
+              },
+              "uncountedPrivate": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unlinkedWorks": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "unread": {
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              },
+              "works": {
+                "items": {
+                  "$ref": "#/schemas/BoardWork"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "asOf",
+              "repository",
+              "health",
+              "summary",
+              "works",
+              "milestones",
+              "subjects",
+              "directives",
+              "blockers",
+              "unlinkedWorks",
+              "timeline",
+              "unread",
+              "uncountedPrivate"
+            ],
+            "title": "BoardReport",
+            "type": "object"
+          },
+          "BoardSubject": {
+            "description": "One subject row summarized for the board.",
+            "properties": {
+              "covered": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "divergent": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "evidenced": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "excluded": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "failing": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "openBlockers": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reasons": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "reviewed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "scenarios": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "validated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "status",
+              "scenarios",
+              "excluded",
+              "covered",
+              "evidenced",
+              "validated",
+              "reviewed",
+              "failing",
+              "divergent",
+              "openBlockers"
+            ],
+            "type": "object"
+          },
+          "BoardSummary": {
+            "description": "Rollup counts across works, milestones, subjects, directives, blockers, and alerts.",
+            "properties": {
+              "alerts": {
+                "$ref": "#/schemas/BoardAlertSummary"
+              },
+              "blockersTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directivesOpen": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directivesTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesDone": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesLate": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "openAsks": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "overdueWaits": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "subjectsBlocked": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "subjectsTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unlinkedWorks": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "worksBlocked": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "worksClosed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "worksOpen": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "worksTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "worksTotal",
+              "worksOpen",
+              "worksBlocked",
+              "worksClosed",
+              "milestonesTotal",
+              "milestonesDone",
+              "milestonesLate",
+              "subjectsTotal",
+              "subjectsBlocked",
+              "directivesTotal",
+              "directivesOpen",
+              "blockersTotal",
+              "unlinkedWorks",
+              "openAsks",
+              "overdueWaits",
+              "alerts"
+            ],
+            "type": "object"
+          },
+          "BoardTimelineEvent": {
+            "description": "One recent activity event on the board timeline, newest first.",
+            "properties": {
+              "actor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "workId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "at",
+              "kind",
+              "workId",
+              "summary"
+            ],
+            "type": "object"
+          },
+          "BoardWork": {
+            "description": "One work row on the board, with waits, memberships, quiet bucket, and integrity alert flags.",
+            "properties": {
+              "alreadyDone": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/AlreadyDone"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "askedBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "branches": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "checkpointAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "claimedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "closedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "code": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "directiveBackrefMissing": {
+                "type": "boolean"
+              },
+              "directives": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "emptyEvidenceClose": {
+                "type": "boolean"
+              },
+              "for": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "holder": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Holder"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "milestones": {
+                "items": {
+                  "$ref": "#/schemas/BoardMilestoneRef"
+                },
+                "type": "array"
+              },
+              "movedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "openAsks": {
+                "items": {
+                  "$ref": "#/schemas/BoardOpenAsk"
+                },
+                "type": "array"
+              },
+              "openedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "overdue": {
+                "items": {
+                  "$ref": "#/schemas/Wait"
+                },
+                "type": "array"
+              },
+              "private": {
+                "type": "boolean"
+              },
+              "quiet": {
+                "description": "Quiet bucket computed from `movedAt` relative to `asOf`: `lt1h`, `lt1d`, `older`, or `unknown`.",
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "repository": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "staleMeaning": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "state": {
+                "type": "string"
+              },
+              "title": {
+                "description": "Absent for a private work the caller may not read, or an undescribed import without a title.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unknownActivity": {
+                "type": "boolean"
+              },
+              "unknownMilestone": {
+                "type": "boolean"
+              },
+              "unverifiedLink": {
+                "type": "boolean"
+              },
+              "waits": {
+                "items": {
+                  "$ref": "#/schemas/Wait"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "quiet",
+              "unknownMilestone",
+              "unverifiedLink",
+              "unknownActivity",
+              "emptyEvidenceClose",
+              "directiveBackrefMissing"
+            ],
+            "type": "object"
+          },
+          "Counted": {
+            "description": "What the state of a milestone was counted from, and how much of it there is.",
+            "oneOf": [
+              {
+                "$ref": "#/schemas/ItemSum",
+                "properties": {
+                  "what": {
+                    "const": "items",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Works and chains, those withdrawn apart.",
+                "properties": {
+                  "finished": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "named": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "what": {
+                    "const": "works",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "named",
+                  "finished"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "Subjects and changes.",
+                "properties": {
+                  "named": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "shipped": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "what": {
+                    "const": "subjects",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "named",
+                  "shipped"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "exists": {
+                    "type": "boolean"
+                  },
+                  "tag": {
+                    "type": "string"
+                  },
+                  "what": {
+                    "const": "release",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what",
+                  "tag",
+                  "exists"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "what": {
+                    "const": "nothing",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "what"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "DirectiveInto": {
+            "description": "An item a directive is settled into.",
+            "properties": {
+              "builtSince": {
+                "description": "Whether it, or something below it, was built since then.",
+                "type": "boolean"
+              },
+              "counted": {
+                "description": "It and all below it, one by one. `directives list` shows them only for a number without an `id`, which `directives get`\ncannot take.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveItem"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "instead": {
+                "description": "The items that take the place of what is dropped of it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "type": "string"
+              },
+              "repository": {
+                "description": "The repository of the item; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "since": {
+                "description": "What is built after this counts for the directive.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "item",
+              "since",
+              "builtSince"
+            ],
+            "type": "object"
+          },
+          "DirectiveItem": {
+            "description": "What a settled item counts: itself, or one below it.",
+            "properties": {
+              "builtAt": {
+                "description": "Absent for one that is not built, or that only a survey says is done.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/ItemState"
+              },
+              "works": {
+                "description": "The works its state stands on; `<owner/name>:<id>` in another repository.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveLine": {
+            "description": "One directive, its state and what that stands on.",
+            "properties": {
+              "beside": {
+                "description": "The other works that name it, or the whole of it: they finish nothing here.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveWork"
+                },
+                "type": "array"
+              },
+              "closedRepositories": {
+                "description": "How many repositories that the caller may not read name it. The state is then `unknown` as well.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "directive": {
+                "type": "string"
+              },
+              "id": {
+                "description": "The number as `directives get` takes it, with `/` written `~`; absent for one that `get` cannot take, because it holds a\ncharacter an id cannot hold or because that id is another number. The line then shows all that `get` would.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "into": {
+                "description": "The items it is settled into.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveInto"
+                },
+                "type": "array"
+              },
+              "line": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DirectiveSaid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The line that decides."
+              },
+              "movedAt": {
+                "description": "When something last happened to it; absent when nothing did.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notReadCount": {
+                "description": "How many of the things under the answer's `notRead` leave this state unsure; with one or more every state but `in_work`\nis `unknown`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "parts": {
+                "description": "The things it asks for that a work or a line names. Whether there are more is in its ledger.",
+                "items": {
+                  "$ref": "#/schemas/DirectivePart"
+                },
+                "type": "array"
+              },
+              "state": {
+                "$ref": "#/schemas/DirectiveState"
+              },
+              "works": {
+                "description": "The works that decide: those that name it, or those that the items it is settled into owe their states to.",
+                "items": {
+                  "$ref": "#/schemas/DirectiveWork"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "directive",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectivePart": {
+            "description": "One of the things a directive asks for.",
+            "properties": {
+              "directive": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/DirectiveState"
+              }
+            },
+            "required": [
+              "directive",
+              "state"
+            ],
+            "type": "object"
+          },
+          "DirectiveSaid": {
+            "description": "The line a state stands on.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "directive": {
+                "description": "The number it is about, when that is the whole of the one asked for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "description": "`settled`, `answered`, `nothing` or `open`.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The id of its record.",
+                "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was written in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "event",
+              "actor",
+              "at"
+            ],
+            "type": "object"
+          },
+          "DirectiveState": {
+            "description": "The state of a directive or of one of the things it asks for.",
+            "enum": [
+              "in_work",
+              "settled",
+              "answered",
+              "nothing",
+              "done",
+              "open",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "DirectiveWork": {
+            "description": "A work that names a directive, or that is about an item one is settled into.",
+            "properties": {
+              "directive": {
+                "description": "The number it names, when that is the whole of the one asked for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endedAt": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "Absent for one that came from another tool and that nobody described.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "repository": {
+                "description": "The repository it was opened in; absent for the one the command works on.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "state"
+            ],
+            "type": "object"
+          },
+          "Holder": {
+            "description": "Who holds a work.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "number": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "seen": {
+                "description": "The last call of this session.",
+                "type": "string"
+              },
+              "session": {
+                "type": "string"
+              },
+              "silent": {
+                "description": "No call came from this session for longer than `works.silent_after_hours`: anybody may claim the work.",
+                "type": "boolean"
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "actor",
+              "session",
+              "number",
+              "since",
+              "seen"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "directives": {
+                "description": "Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable or comma-separated)",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "fields": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "ItemState": {
+            "description": "The state of an item, in the order in which one wins over another.",
+            "enum": [
+              "dropped",
+              "note",
+              "in_work",
+              "built",
+              "deferred",
+              "open"
+            ],
+            "type": "string"
+          },
+          "ItemSum": {
+            "description": "How many items are counted, and how many are in each of the six states. The six add up to `named`.",
+            "properties": {
+              "built": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "deferred": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dropped": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "inWork": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "named": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "note": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "open": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "named",
+              "built",
+              "inWork",
+              "open",
+              "deferred",
+              "dropped",
+              "note"
+            ],
+            "type": "object"
+          },
+          "MilestoneState": {
+            "enum": [
+              "planned",
+              "in_progress",
+              "done",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "Settled": {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "by": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "by"
+            ],
+            "type": "object"
+          },
+          "Unread": {
+            "description": "Something a milestone names that could not be read.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "Wait": {
+            "description": "A question, a wait or a block.",
+            "properties": {
+              "at": {
+                "description": "When it was asked or began. Absent for one of another tool that said no time: its file can say one of a question, and\nnone of a wait.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "`ask`, `wait` or `block`.",
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "on": {
+                "description": "The person, the thing, or the work.",
+                "type": "string"
+              },
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "settled": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Settled"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What ended it; absent while it stands."
+              },
+              "until": {
+                "description": "When a wait ends at the latest.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "kind",
+              "on"
+            ],
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
           }
         }
       }
@@ -58890,6 +60556,11 @@
                 "const": "schema",
                 "description": "A JSON Schema that a workflow definition names for an evidence.",
                 "type": "string"
+              },
+              {
+                "const": "roadmap",
+                "description": "A declarative roadmap JSON document.",
+                "type": "string"
               }
             ]
           },
@@ -59156,6 +60827,11 @@
               {
                 "const": "schema",
                 "description": "A JSON Schema that a workflow definition names for an evidence.",
+                "type": "string"
+              },
+              {
+                "const": "roadmap",
+                "description": "A declarative roadmap JSON document.",
                 "type": "string"
               }
             ]
@@ -59550,6 +61226,11 @@
               {
                 "const": "schema",
                 "description": "A JSON Schema that a workflow definition names for an evidence.",
+                "type": "string"
+              },
+              {
+                "const": "roadmap",
+                "description": "A declarative roadmap JSON document.",
                 "type": "string"
               }
             ]
@@ -88207,7 +89888,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.74.0"
+    "version": "0.75.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",
