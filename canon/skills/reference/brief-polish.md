@@ -176,6 +176,17 @@ section canon knows nor one the repository requires, sitting above the first
 section or under `## Materials`. Inside a contract section such a heading is
 that section's text. Fix: make it a `###` heading or move its text into a section.
 
+### `brief.set-aside`
+
+An advisory on a line that writes down an option the brief set aside: `Rejected:` in every repository, and 「버린 안:」 or
+「却下案:」 where the repository's language is Korean or Japanese. A label with nothing after it over a list asks each item.
+The line names the decision that set the option aside, by a word that matches a pattern of `workflows.patterns` in
+`canon.yaml`, and says what the option was. A repository that declares no pattern is not asked, and neither is a table
+cell, a quote or a fenced block. Fix: add the reference, or say what was set aside beside it.
+
+- en. Before: "Rejected: a second cookie for each device." After: "Rejected: a second cookie for each device (DEC-4)."
+- ko. 전: "버린 안: DEC-4." 후: "버린 안: 기기마다 쿠키를 하나 더 두는 안 (DEC-4)."
+
 ### `prose.parenthetical`
 
 Catches a section with three or more parenthetical asides at a density over

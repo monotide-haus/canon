@@ -19,6 +19,7 @@ Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one se
 - `lint` in `.canon/policy.yaml`: `lint.rules` gives a rule a level and its options, and `lint.exclude_lanes` names the scenario lanes left out. The rules are listed in `canon skills get canon-policy`.
 - A rule judges the records written after a person approved it. One you turn on or tighten leaves the earlier records alone.
 - `canon policy get` lists every rule with its level, its options and since when it holds. `canon context` shows the same under `policy.lint`.
+- `brief.set-aside` (`warn`): `canon briefs check` tells of a line that writes down a discarded option (`Rejected:`, 「버린 안:」, 「却下案:」) and names no decision, or nothing but the decision. A decision is named by a match of `workflows.patterns` in `canon.yaml`; a repository that declares none is not asked. Briefs approved before 2026-12-29 are left alone (`canon-0-73-set-aside`, #486).
 
 ### Changed
 

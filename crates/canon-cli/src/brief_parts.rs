@@ -48,6 +48,13 @@ const HAND_OVER: [Title; 4] = [
     },
 ];
 
+/// The label of a line that writes down an option that was set aside.
+const SET_ASIDE: Title = Title {
+    en: "Rejected",
+    ko: "버린 안",
+    ja: "却下案",
+};
+
 static RECORD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(crate::arg_rules::DECISION).expect("the pattern of a decision's reference compiles")
 });
@@ -216,6 +223,98 @@ pub(crate) fn unrecorded(text: &str, language: &Language) -> Vec<Unrecorded> {
             if !is_heading && !is_recorded(text) && !crate::brief_check::is_none_answer(text) {
                 found.push(entry.found);
             }
+        }
+    }
+    found
+}
+
+/// An option the brief sets aside.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct SetAside {
+    /// Where it begins in the brief.
+    pub(crate) line: usize,
+    /// What it says after its label, the lines that go on with it joined to it.
+    pub(crate) said: String,
+}
+
+/// What `line` says after the label of an option that was set aside; `None` for a line with another label or none.
+fn after_label<'l>(line: &'l str, language: &Language) -> Option<&'l str> {
+    let marks = |c: char| c.is_whitespace() || c == '*' || c == '_';
+    let line = listed(line).unwrap_or(line).trim_start_matches(marks);
+    let (label, said) = line.split_once([':', '：'])?;
+    SET_ASIDE
+        .is(label.trim_end_matches(marks), language)
+        .then(|| said.trim_matches(marks))
+}
+
+/// Whether `line` goes on with the text above it: it is no blank, heading, list item, table row or labelled line.
+fn goes_on(line: &str, language: &Language) -> bool {
+    let text = line.trim();
+    !text.is_empty()
+        && !text.starts_with(['|', '>'])
+        && heading(line).is_none()
+        && listed(text).is_none()
+        && !crate::language::is_meta_line(text)
+        && after_label(text, language).is_none()
+}
+
+/// The options `text` sets aside, by the label of their line: `Rejected:` in every language, and the one of `language`
+/// beside it. A label with nothing after it over a list sets aside each item of the list. Fenced code is not read.
+pub(crate) fn set_aside(text: &str, language: &Language) -> Vec<SetAside> {
+    let lines = parse(text).lines;
+    let depth = |line: &str| line.len() - line.trim_start().len();
+    let mut found = Vec::new();
+    let mut at = 0;
+    while let Some(line) = lines.get(at) {
+        at += 1;
+        let marked = line.text.trim_start();
+        let Some(said) = after_label(marked, language) else {
+            continue;
+        };
+        let mut entry = SetAside {
+            line: line.no,
+            said: said.to_string(),
+        };
+        while let Some(next) = lines.get(at).filter(|next| goes_on(&next.text, language)) {
+            entry.said.push(' ');
+            entry.said.push_str(next.text.trim());
+            at += 1;
+        }
+        if !entry.said.is_empty() {
+            found.push(entry);
+            continue;
+        }
+        // The items of a list below the label: deeper than a label that is an item itself, at its depth or deeper else.
+        let least = depth(&line.text) + usize::from(listed(marked).is_some());
+        let mut items: Vec<SetAside> = Vec::new();
+        while let Some(next) = lines.get(at) {
+            let text = next.text.trim();
+            if text.is_empty() {
+                at += 1;
+                continue;
+            }
+            match listed(text) {
+                Some(item)
+                    if depth(&next.text) >= least && after_label(item, language).is_none() =>
+                {
+                    items.push(SetAside {
+                        line: next.no,
+                        said: item.trim().to_string(),
+                    });
+                }
+                None if depth(&next.text) > least && goes_on(&next.text, language) => {
+                    let Some(last) = items.last_mut() else { break };
+                    last.said.push(' ');
+                    last.said.push_str(text);
+                }
+                _ => break,
+            }
+            at += 1;
+        }
+        if items.is_empty() {
+            found.push(entry);
+        } else {
+            found.append(&mut items);
         }
     }
     found

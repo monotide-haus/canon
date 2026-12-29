@@ -110,7 +110,7 @@ const fn brief_rule(name: &'static str, default: Level) -> RuleSpec {
 
 /// Every rule that takes a level: the process rules first, then those of a brief. Where two rules are equally strict on one
 /// record, the earlier one names it.
-pub const RULES: [RuleSpec; 55] = [
+pub const RULES: [RuleSpec; 56] = [
     RuleSpec {
         reads: &[RecordKind::Finding, RecordKind::Review],
         ..rule(RuleId::REVIEW_ROUNDS, Level::Off)
@@ -160,6 +160,10 @@ pub const RULES: [RuleSpec; 55] = [
     brief_rule("brief.imports", Level::Error),
     brief_rule("brief.stray-heading", Level::Error),
     brief_rule("brief.legacy", Level::Warn),
+    RuleSpec {
+        since: Some("2026-12-29"),
+        ..brief_rule("brief.set-aside", Level::Warn)
+    },
     brief_rule("prose.code-citation", Level::Error),
     brief_rule("prose.evaluative", Level::Warn),
     brief_rule("prose.connective", Level::Warn),

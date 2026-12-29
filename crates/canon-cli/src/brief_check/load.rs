@@ -17,7 +17,8 @@ use crate::brief_check::flow::{flow_scenarios_among, FlowError, FlowScenarios};
 use crate::brief_check::prose::strip_list_marker;
 use crate::brief_check::structure::{excerpt, leading_flow_id, sections};
 use crate::brief_check::{
-    evaluate_with_approval, is_chore, Counts, Evaluation, Finding, RepoRules, UNATTRIBUTED_RULE,
+    evaluate_with_approval, is_chore, Counts, Evaluation, Finding, References, RepoRules,
+    UNATTRIBUTED_RULE,
 };
 use crate::brief_refs::Refs;
 use crate::brief_words::Words;
@@ -397,6 +398,7 @@ fn judge_text(
         RepoRules {
             language: &resolved,
             words,
+            references: &References::read(repo),
             lint: match lint {
                 Some(lint) => lint,
                 None => tolerance.levels()?,
@@ -615,6 +617,7 @@ fn guard_findings(
         RepoRules {
             language: &language,
             words: &Words::default(),
+            references: &References::read(repo),
             lint: &ctx.policy.lint,
             approved_at: approved_at(&ctx.change_states, change),
         },
@@ -670,6 +673,7 @@ pub fn status_report(
         RepoRules {
             language: &language,
             words: &Words::read(repo).unwrap_or_default(),
+            references: &References::read(repo),
             lint: &ctx.policy.lint,
             approved_at: approved_at(&ctx.change_states, change),
         },

@@ -65,6 +65,8 @@
 //!   `zh` text gets the structure rules and no prose rule but `prose.code-citation`; `ja` text gets the Japanese lists, `prose.ja-ending` (one style per section) and `prose.ja-wording`. The
 //!   sentence rules read no `Source: <path>` or `Approved:` line; `prose.code-citation` reads every contract line, so
 //!   of those it skips only the one `Source:` line above the first section and canon's approval line.
+//! - **`brief.set-aside` (advisory)**: a line that sets an option aside names no decision, or nothing but the
+//!   decision (0.73). A decision is a word that matches `workflows.patterns`; without a pattern the rule is not asked.
 //! - **`brief.legacy` (advisory)**: a brief with fewer than two known section
 //!   headings (every brief before 0.19) is read as before; no other rule
 //!   applies to it.
@@ -135,6 +137,7 @@ mod commands;
 mod flow;
 mod load;
 mod prose;
+mod set_aside;
 mod structure;
 mod wording;
 
@@ -155,6 +158,8 @@ pub use load::{
 pub(crate) use load::{check_change_for, resolve_change};
 pub use prose::prose_tally;
 use prose::{lengths, prose, scope_of, section_tally};
+use set_aside::set_aside_rules;
+pub use set_aside::References;
 pub(crate) use structure::excerpt;
 use structure::{
     apply_waivers, chore_rules, coverage, flow_and_detail, placeholders, sections, structure,
@@ -405,18 +410,21 @@ pub fn evaluate(
     let rules = RepoRules {
         language: resolved,
         words: &Words::default(),
+        references: &References::default(),
         lint: &LintPolicy::default(),
         approved_at: None,
     };
     evaluate_with_approval(text, rules, flows, refs, None, false, &|| false)
 }
 
-/// What a repository reads a brief by: its language, the words a delegated approval asks about, the levels of its rules, and
-/// when the brief was approved. An approved brief is judged by what was approved then, a draft by the policy in force.
+/// What a repository reads a brief by: its language, the words a delegated approval asks about, what names a decision, the
+/// levels of its rules, and when the brief was approved. An approved brief is judged by what was approved then, a draft by
+/// the policy in force.
 #[derive(Debug, Clone, Copy)]
 pub struct RepoRules<'a> {
     pub language: &'a Resolved,
     pub words: &'a Words,
+    pub references: &'a References,
     pub lint: &'a LintPolicy,
     pub approved_at: Option<DateTime<Utc>>,
 }
@@ -436,6 +444,7 @@ pub fn evaluate_with_approval(
     let RepoRules {
         language: resolved,
         words,
+        references,
         lint,
         approved_at,
     } = rules;
@@ -571,6 +580,7 @@ pub fn evaluate_with_approval(
     code_citations(&mut out, text, &brief, &layout);
     touches_rules(&mut out, &brief, words);
     word_rules(&mut out, text, &brief, words);
+    set_aside_rules(&mut out, text, &secs, language, references);
     let open_questions = secs.iter().find(|s| s.key == "questions").map_or(0, |s| {
         s.body().iter().filter(|l| !is_none_answer(&l.text)).count()
     });

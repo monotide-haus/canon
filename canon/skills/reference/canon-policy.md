@@ -123,6 +123,7 @@ since when it holds. `canon gate check` names the rules set below their default.
 | `workflow-trigger` | no change answers a workflow that a path calls for | `error` | none; as above |
 | `task-evidence` | a task is closed without evidence | `error` | none |
 | `brief-unapproved` | a subject ships or evidence is recorded on a brief nobody approved | `error` | none |
+| `brief.set-aside` | a brief sets an option aside (`Rejected:`) and names no decision, or nothing but the decision | `warn` | none; `workflows.patterns` of `canon.yaml` says what names a decision, and without one it is not asked |
 
 The findings of `canon briefs check` (`brief.*` and `prose.*`) are rules too, without options. `canon policy get` lists them. The
 few that say a brief is false or its writer had no right take no level.

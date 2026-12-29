@@ -171,7 +171,7 @@ const APPROVED: &str = "\nApproved: Ana 2026-10-14 — \"Go.\"\n";
 /// A brief that breaks one rule, and what the repository around it needs.
 struct Draft {
     text: String,
-    /// `briefs:` of canon.yaml.
+    /// What canon.yaml gets beside what `canon init` wrote.
     config: String,
     /// Other keys of the policy.
     policy: &'static str,
@@ -200,6 +200,7 @@ fn requiring(config: &str) -> Draft {
     }
 }
 
+const PATTERNS: &str = "workflows:\n  patterns:\n    decision: \"^DEC-[0-9]+$\"\n";
 const DESIGN: &str = "    design:\n      paths: [\"docs/design/**/*.md\"]\n";
 const KEEPS: &str = "delegation:\n  - approver: Ana\n    to: orchestrator\n    acts: [brief-approve]\n    requires: clean-plan-review\n    untouched: [deletion, contact, hands, money]\n";
 
@@ -252,6 +253,10 @@ fn breaking(rule: &str) -> Draft {
         "brief.module-place" => requiring("    modules:\n      map: docs/design/x.md#module-map\n"),
         "brief.imports" => requiring("    imports: {}\n"),
         "brief.stray-heading" => swapped(FEATURE, "## Intent", "## Notes\n\nText.\n\n## Intent"),
+        "brief.set-aside" => Draft {
+            config: PATTERNS.into(),
+            ..swapped(FEATURE, "None.\n", "- Rejected: a second cookie for each device.\n")
+        },
         "brief.legacy" => draft("# Add login\n\n## Why\n\nVisitors lose their cart.\n".into()),
         "prose.code-citation" => swapped(FEATURE, detail, "The server calls `issue_session`."),
         "prose.evaluative" => swapped(FEATURE, intent, "It is important that carts stay."),
@@ -456,7 +461,7 @@ fn gate_lint_03_each_brief_rule_answers_by_its_level() {
         .map(|spec| spec.id.as_str())
         .filter(|name| name.starts_with("brief.") || name.starts_with("prose."))
         .collect();
-    assert_eq!(rules.len(), 32);
+    assert_eq!(rules.len(), 33);
     let cases: Vec<(&str, &str)> = rules
         .iter()
         .flat_map(|rule| LEVELS.map(|level| (*rule, level)))
@@ -594,4 +599,97 @@ fn gate_lint_13_a_waiver_comes_before_the_level() {
             "{level}: {said}"
         );
     }
+}
+
+/// The `brief.set-aside` findings of a brief with `lines` under its questions, as the line each excerpt quotes and the
+/// hint.
+fn set_aside(base: &Path, config: &str, lines: &str) -> Vec<(String, String)> {
+    let draft = Draft {
+        config: config.into(),
+        ..swapped(FEATURE, "None.\n", lines)
+    };
+    let dir = repo_of(base, &draft, "lint: {}\n");
+    let (exit, report) = check(dir.path());
+    assert_eq!(exit, Some(0), "{lines}: {report}");
+    report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["rule"] == "brief.set-aside")
+        .map(|finding| {
+            assert_eq!(finding["level"], "warn", "{finding}");
+            let of = |key: &str| finding[key].as_str().unwrap().to_string();
+            (of("excerpt"), of("hint"))
+        })
+        .collect()
+}
+
+/// brief.set-aside.01, .02: a line that names the decision and the option is not told of; one that lacks either is, with
+/// what to write. The levels are [`gate_lint_03_each_brief_rule_answers_by_its_level`]'s.
+#[test]
+fn brief_set_aside_01_02_only_a_line_without_a_decision_or_an_option_is_warned_of() {
+    let base = base();
+    let whole = "- Rejected: a second cookie for each device (DEC-4).\n- **Rejected:** DEC-5, a cookie for each tab.\n";
+    assert_eq!(set_aside(base.path(), PATTERNS, whole), []);
+
+    let found = set_aside(
+        base.path(),
+        PATTERNS,
+        "- Rejected: a second cookie for each device.\n- Rejected: [DEC-4](https://example.com/4).\n",
+    );
+    let said: Vec<&str> = found.iter().map(|(line, _)| line.as_str()).collect();
+    assert_eq!(
+        said,
+        [
+            "a second cookie for each device.",
+            "[DEC-4](https://example.com/4)."
+        ]
+    );
+    assert!(found[0].1.contains("workflows.patterns"), "{}", found[0].1);
+    assert!(found[1].1.contains("what was set aside"), "{}", found[1].1);
+}
+
+/// brief.set-aside.03: without a pattern there is nothing a decision could be named by.
+#[test]
+fn brief_set_aside_03_a_repository_without_a_pattern_is_not_asked() {
+    let base = base();
+    for config in ["", "workflows:\n  required: false\n"] {
+        let found = set_aside(base.path(), config, "- Rejected: a second cookie.\n");
+        assert_eq!(found, [], "{config}");
+    }
+}
+
+/// brief.set-aside.04: the label of the language, the list below a label, and lines that only look like one.
+#[test]
+fn brief_set_aside_04_the_label_is_read_in_its_language_and_over_a_list() {
+    let base = base();
+    let lines = "- 버린 안: 쿠키를 둘 두는 안.\n- Rejected:\n  - a cookie for each tab (DEC-4)\n  - a cookie for each window\n- Rejected: none.\n\n| Rejected: a table cell | x |\n\n```\nRejected: in a block\n```\n";
+    let said = |config: &str| -> Vec<String> {
+        set_aside(base.path(), config, lines)
+            .into_iter()
+            .map(|(line, _)| line)
+            .collect()
+    };
+    assert_eq!(said(PATTERNS), ["a cookie for each window"]);
+    assert_eq!(
+        said(&format!("language: ko\n{PATTERNS}")),
+        ["쿠키를 둘 두는 안.", "a cookie for each window"]
+    );
+
+    let waived = swapped(
+        &format!("---\nwaive:\n  - rule: brief.set-aside\n    section: questions\n    reason: told elsewhere\n---\n\n{FEATURE}"),
+        "None.\n",
+        "- Rejected: a second cookie.\n",
+    );
+    let dir = repo_of(
+        base.path(),
+        &Draft {
+            config: PATTERNS.into(),
+            ..waived
+        },
+        "lint: {}\n",
+    );
+    let (exit, report) = check(dir.path());
+    assert_eq!(exit, Some(0), "{report}");
+    assert_eq!(levels(&report), BTreeMap::new(), "{report}");
 }
