@@ -465,6 +465,11 @@ impl BriefEntry {
 }
 
 impl Plan {
+    /// Nothing to rewrite or name.
+    pub fn is_empty(&self) -> bool {
+        self.briefs.is_empty() && self.reviews.is_empty() && self.kept.is_empty()
+    }
+
     /// Whether anything is written.
     pub fn writes(&self) -> bool {
         !self.briefs.is_empty() || !self.reviews.is_empty()

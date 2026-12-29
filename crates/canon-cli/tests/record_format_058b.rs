@@ -498,6 +498,24 @@ fn format_cutover_02_an_unfinished_journal_fails_closed() {
 // ============================================================================
 
 #[test]
+fn format_migrate_regression_a_brief_that_is_only_named_does_not_hold_the_cutover_up() {
+    let dir = seed_legacy_057_repo();
+    let r = dir.path();
+    write_file(
+        r,
+        ".canon/changes/named/brief.md",
+        "---\ntouches: []\n---\n# Names\n\n<!-- canon:hint keep -->\n",
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "a brief"]);
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    let digest = preview["data"]["planDigest"].as_str().unwrap();
+    ok(r, &["migrate", "--commit", "--plan-digest", digest]);
+    let format = std::fs::read_to_string(r.join(".canon/format")).unwrap();
+    assert_eq!(format.trim(), "0.58", "{preview:#}");
+}
+
+#[test]
 fn format_migrate_01_preview_and_commit_upgrade_records_refs_approvals_ssh_and_premis() {
     let dir = seed_legacy_057_repo();
     let r = dir.path();

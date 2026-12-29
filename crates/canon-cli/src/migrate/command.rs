@@ -162,7 +162,13 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         || !names.gitignore_lines.is_empty()
         || !step.is_empty()
         || !retired.is_empty()
+        // A brief that is only named is no work: it holds no cutover of older records back. Where the records are current
+        // the run goes on to the policy, and folds no `Approved:` line beside it.
         || briefs.writes()
+        || !briefs.is_empty()
+            && crate::migrate_layout::records_are_current(
+                crate::migrate_058b::read_format_marker(&repo).as_deref(),
+            )
         || migrate_briefs::resume_backup(&repo).is_some()
         || !plan.roots.is_empty()
         || !plan.comments.is_empty()
