@@ -2537,6 +2537,36 @@ fn server_reads_08_records_no_run_of_the_server_wrote_end_every_kept_answer() {
 }
 
 #[test]
+fn server_reads_08_who_came_to_hold_a_work_in_another_process_is_told_too() {
+    let world = World::new();
+    let other = world.open("standing#tests", "k1");
+    world.settle();
+    let elsewhere = world.elsewhere();
+    let there = |operation: &str, input: Value, who, key| {
+        let call = Call {
+            key: Some(key),
+            ..by(who)
+        };
+        let answer = world.asked_of(&elsewhere, operation, input, call, Output::Json);
+        let answer: Value = serde_json::from_str(&answer.unwrap().run.stdout).unwrap();
+        assert_eq!(answer["ok"], true, "{operation}: {answer:#}");
+        answer["data"].clone()
+    };
+    let opened = there(
+        "works.open",
+        json!({"items": ["standing#issues"]}),
+        DEE,
+        "k2",
+    );
+    let take = json!({"id": id_of(&opened), "reason": "dee went home"});
+    there("works.take-over", take, BO, "k3");
+    let said = |who| world.get(&other, by(who), Output::Json).run.stdout;
+    said(BO);
+    let of_dee = said(DEE);
+    assert!(of_dee.contains("WORK_TAKEN_OVER"), "{of_dee}");
+}
+
+#[test]
 fn server_reads_10_a_dry_run_and_a_refused_write_leave_the_kept_answers() {
     let world = World::new();
     let held = world.open("standing#tests", "k1");

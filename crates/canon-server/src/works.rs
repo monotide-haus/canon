@@ -447,6 +447,7 @@ impl Works {
         let mut environment = self.environment.clone();
         environment.push(("CANON_CODE_COMMIT", folder.commit.into()));
         environment.push(("CANON_RECORDS_REF", folder.history.into()));
+        let since = self.kept.moves();
         let (outcome, note) = run_machine(
             &self.canon,
             environment,
@@ -455,7 +456,10 @@ impl Works {
             place,
             self.timeout,
         );
-        self.kept.changed(repository, note.as_ref());
+        let moves = self.kept.changed(repository, note.as_ref());
+        if let Some(holding) = note.and_then(|note| note.holding) {
+            self.kept.learned(since, moves, &holding);
+        }
         outcome
     }
 
@@ -559,7 +563,7 @@ impl Works {
 
     /// Reads every repository, so that the first caller does not wait for that. Then, once a minute, reads those that moved
     /// with no call that says so, as by a fetch of their code, and hands on which sessions were seen, when no run about works
-    /// did. For a thread of the serving process; it does not return.
+    /// did, or asks again who holds a work. For a thread of the serving process; it does not return.
     pub fn keep(self: &Arc<Self>) {
         let since = Instant::now();
         let (repositories, not_read) = self.catch_up();
@@ -570,10 +574,10 @@ impl Works {
         loop {
             std::thread::sleep(MINUTE);
             self.catch_up();
-            if self.not_noted().is_empty() {
+            if self.not_noted().is_empty() && self.kept.knows_the_holders() {
                 continue;
             }
-            // any repository will do: the sessions are of none
+            // any repository will do: the sessions are of none, and the database names the holders of all
             for repository in self.records.repositories().unwrap_or_default() {
                 if self.index(&repository).is_ok() {
                     break;
