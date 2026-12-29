@@ -94,3 +94,5 @@ User names: `ci_run`, `ci-runs add`, `evidence-stale`, `max_commits_behind`, `ma
 - CI에서 실행되지 않는 실기기·라이브 서비스 수동 시험의 자동 판정.
 - 시험 자체의 강도나 커버리지 품질 평가.
 - 실행 기록으로 시나리오별 증거 레코드를 자동 생성하는 기능.
+
+Approved: journey 2026-12-29T11:50:15Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MB0E70M5JNHSCVENZFDCHGED)" (delegated to orchestrator secretariat under policy sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784 after review 01MB0E70M5JNHSCVENZFDCHGED) (code tree 2ecc629c534ae52c67e9a6257ee63591b208d302) (brief sha256:95e4ad901e143140dcaac0a4f291bad5ed0203783491947a2711cc30f85fec12)
