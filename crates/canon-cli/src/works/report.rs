@@ -428,6 +428,9 @@ pub struct WorkListed {
     /// release, or what another work or an item did to it. Compare it with the one you had; no order is in it. A later `seen` of
     /// the holder does not move it, `silent` does.
     pub version: String,
+    /// When the last draft was saved, as `works get` shows it; absent when there is none. `movedAt` does not move with it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft_at: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub directives: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -460,7 +463,7 @@ pub struct WorkListReport {
 
 impl Report for WorkListReport {
     /// 1.1: `milestones`, `milestonesUnknown`, `movedAt` and `waits` of each work. 1.2: `searchNotGiven`. 1.3:
-    /// `alreadyDone`. 1.4: `version`.
+    /// `alreadyDone`. 1.4: `version` and `draftAt`.
     const SCHEMA_VERSION: &'static str = "1.4";
 }
 

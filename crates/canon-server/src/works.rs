@@ -498,7 +498,7 @@ impl Works {
                 return;
             }
             held.at = now;
-        }
+        };
         self.kept.called(&NamedSession { actor, session }, now);
     }
 

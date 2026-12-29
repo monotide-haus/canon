@@ -3002,6 +3002,38 @@ fn works_list_07_a_version_moves_with_everything_works_get_shows() {
 }
 
 #[test]
+fn works_list_10_a_saved_draft_moves_the_time_of_the_draft_and_the_version_of_its_work_alone() {
+    let shop = shop();
+    // of a work of another tool: the draft its file brought
+    let brought = json!({
+        "id": "w1", "title": "Refunds", "openedAt": "2026-10-01T10:00:00Z", "forRepositories": [], "lastNumber": 1,
+        "draft": {"by": "bo", "at": "2026-10-02T10:00:00Z", "text": "so far\n"}
+    });
+    write(shop.repo(), ".home/works.ndjson", &format!("{brought}\n"));
+    let import = ["works-import", "--file", ".home/works.ndjson"];
+    shop.ok("importer", &import);
+    let id = shop.opened("ada", &["design#login"]);
+    let rows = || -> BTreeMap<String, Value> {
+        let list = shop.ok("reader", &["works", "list"]);
+        let rows = list["works"].as_array().unwrap().clone().into_iter();
+        rows.map(|row| (row["id"].as_str().unwrap().to_string(), row))
+            .collect()
+    };
+    let before = rows();
+    assert_eq!(before["w1"]["draftAt"], "2026-10-02T10:00:00Z");
+    assert!(before[&id].get("draftAt").is_none(), "{:#}", before[&id]);
+    let draft = shop.list("draft", ["half done".to_string()]);
+    let saved = shop.ok("ada", &["works", "save", &id, "--file", &draft]);
+    let after = rows();
+    assert_eq!(after[&id]["draftAt"], saved["at"], "{:#}", after[&id]);
+    let shown = shop.ok("reader", &["works", "get", &id]);
+    assert_eq!(after[&id]["draftAt"], shown["draft"]["at"]);
+    assert_ne!(after[&id]["version"], before[&id]["version"]);
+    assert_eq!(after[&id]["movedAt"], before[&id]["movedAt"]);
+    assert_eq!(after["w1"], before["w1"]);
+}
+
+#[test]
 fn works_list_08_a_later_call_of_the_holder_moves_no_version_and_his_silence_does() {
     let shop = shop();
     let id = shop.opened("ada", &["design#login"]);

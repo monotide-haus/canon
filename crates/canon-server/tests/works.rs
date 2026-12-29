@@ -2179,13 +2179,12 @@ impl Watched<'_> {
         }
 
         // the `version` of a work is another one when something else is shown of it, and else the same
-        let versions: BTreeMap<String, Value> = [REPOSITORY, OTHER, MOVED]
+        let rows: BTreeMap<String, Value> = [REPOSITORY, OTHER, MOVED]
             .into_iter()
             .flat_map(|repository| {
                 let list = world.ok("works.list", json!({}), of(repository));
                 let rows = list["works"].as_array().unwrap().clone();
-                rows.into_iter()
-                    .map(|row| (id_of(&row), row["version"].clone()))
+                rows.into_iter().map(|row| (id_of(&row), row))
             })
             .collect();
         for ((repository, id), said) in self.works.iter().zip(said) {
@@ -2194,7 +2193,11 @@ impl Watched<'_> {
             if let Some(holder) = shown["holder"].as_object_mut() {
                 holder.remove("seen");
             }
-            let version = versions[id].clone();
+            assert_eq!(
+                rows[id]["draftAt"], shown["draft"]["at"],
+                "{id} after {what}"
+            );
+            let version = rows[id]["version"].clone();
             assert!(version.is_string(), "{id} of {repository}");
             if let Some((before, had)) = self.shown.get(id) {
                 let (is_shown, is_said) = (*before != shown, *had != version);
@@ -2300,6 +2303,15 @@ fn server_reads_03_a_kept_answer_about_a_private_work_goes_to_nobody_who_may_not
     };
     let first = private("standing#tests", "k1");
     let second = private("standing#issues", "k2");
+    assert_eq!(save(&world, &first, "a hidden draft")["ok"], true);
+    let row = |caller: Caller| {
+        let call = Call { caller, ..by(DEE) };
+        let list = world.ok("works.list", json!({}), call);
+        let mut rows = list["works"].as_array().unwrap().iter();
+        rows.find(|row| row["id"] == *first).unwrap().clone()
+    };
+    assert!(row(agent())["draftAt"].is_string());
+    assert!(row(reader()).get("draftAt").is_none());
     world.settle();
     let may_read = |id: &str, output| world.get(id, by(DEE), output).0;
     let only_reads = |id: &str, output| {

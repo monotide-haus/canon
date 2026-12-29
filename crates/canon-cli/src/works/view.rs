@@ -2,11 +2,14 @@
 
 use std::collections::{HashMap, HashSet};
 
-use canon_model::work_event::{HandOver, RowOutcome, RowState, WorkResult, WorkRow, WorkState};
+use canon_model::work_event::{
+    HandOver, ImportedDraft, RowOutcome, RowState, WorkImport, WorkResult, WorkRow, WorkState,
+};
 use canon_model::works_place::shown_time;
 use canon_model::WorkContent;
 use chrono::{DateTime, Utc};
 use rusqlite::{params, OptionalExtension as _};
+use sha2::{Digest as _, Sha256};
 
 use super::compare::{ItemRef, Overlap, Shared};
 use super::db::DbError;
@@ -276,6 +279,47 @@ pub(crate) fn text(work: &WorkLine) -> String {
     text
 }
 
+/// The draft a work came with. It is the last one until one is saved here.
+fn brought_draft(found: &Found) -> Option<&ImportedDraft> {
+    found.work.import()?.draft.as_ref()
+}
+
+/// The last draft that was saved here of a work, as a list needs it: without its text.
+pub(crate) struct SavedDraft {
+    pub(crate) at: String,
+    /// Another one for another draft.
+    pub(crate) digest: String,
+}
+
+/// The last drafts that were saved here of the works of this repository, by the ids of the works.
+pub(crate) fn saved_drafts(place: &Place) -> Result<HashMap<String, SavedDraft>, DbError> {
+    let mut drafts = place.db.conn().prepare_cached(
+        "SELECT work, at, number, actor, body, states FROM draft WHERE repository = ?1
+         AND number = (SELECT MAX(last.number) FROM draft AS last WHERE last.repository = draft.repository AND last.work = draft.work)",
+    )?;
+    let drafts = drafts.query_map([&place.here], |row| {
+        let at: String = row.get(1)?;
+        let mut hash = Sha256::new_with_prefix(&at);
+        hash.update(row.get::<_, i64>(2)?.to_le_bytes());
+        for part in 3..=5 {
+            let part = row.get_ref(part)?.as_str()?;
+            hash.update(part.len().to_le_bytes());
+            hash.update(part);
+        }
+        let digest = format!("{:x}", hash.finalize());
+        Ok((row.get(0)?, SavedDraft { at, digest }))
+    })?;
+    Ok(drafts.collect::<Result<_, _>>()?)
+}
+
+/// When the draft [`last_draft`] shows was saved; `saved` is the one of [`saved_drafts`].
+pub(crate) fn draft_at(found: &Found, saved: Option<&SavedDraft>) -> Option<String> {
+    match saved {
+        Some(saved) => Some(saved.at.clone()),
+        None => brought_draft(found).map(|draft| time(draft.at)),
+    }
+}
+
 /// The last draft of a work, and where it said the rows stand. Before one was saved here it is the one the work came with.
 pub(crate) fn last_draft(
     place: &Place,
@@ -303,15 +347,14 @@ pub(crate) fn last_draft(
             serde_json::from_str(&states).unwrap_or_default(),
         )));
     }
-    Ok(found.work.import().and_then(|import| {
-        let draft = import.draft.as_ref()?;
+    Ok(brought_draft(found).map(|draft| {
         let draft = Draft {
             by: draft.by.clone(),
-            number: import.highest_hold(),
+            number: found.work.import().map_or(0, WorkImport::highest_hold),
             at: time(draft.at),
             text: draft.text.clone(),
         };
-        Some((draft, Vec::new()))
+        (draft, Vec::new())
     }))
 }
 

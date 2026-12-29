@@ -8,17 +8,20 @@
 //! for it, so the value of a work that names a branch moves with every commit of the default one.
 
 use std::cell::OnceCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use canon_store::code_commit;
 use canon_store::git::GitCall;
+use rusqlite::params;
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 
+use super::db::DbError;
 use super::find::Found;
 use super::place::Place;
-use super::report::{AlreadyDone, Draft, Given, WorkLine};
+use super::report::{AlreadyDone, Given, WorkLine};
+use super::view::SavedDraft;
 use super::{get, notices, view};
 use crate::cli_error::CliError;
 use crate::roadmap::membership::Membership;
@@ -31,14 +34,15 @@ const DIGITS: usize = 16;
 struct Shown<'a> {
     /// Another canon may show the same work in another way.
     canon: &'static str,
-    /// An event is never changed: its id says all of it, once it was read.
+    /// An event is never changed: its id says all of it, once it was read. The draft a work came with is in one.
     events: Vec<(String, &'static str)>,
     /// Who holds it, by which hold, since when and whether he is silent.
     holder: Option<(&'a str, &'a str, u32, &'a str, bool)>,
     hold_ended: Option<String>,
     given: &'a Given,
     current: bool,
-    draft: Option<Draft>,
+    /// The digest of the last draft that was saved here.
+    draft: Option<&'a str>,
     membership: &'a Membership,
     already_done: Option<&'a AlreadyDone>,
     unanswered: Vec<String>,
@@ -52,6 +56,25 @@ pub(crate) struct Versions<'p> {
     place: &'p Place,
     /// The commits of the refs a branch can have, by their full names.
     ends: OnceCell<HashMap<String, String>>,
+    /// The open works that share an item with another open one.
+    sharing: HashSet<i64>,
+}
+
+fn digest(bytes: &[u8]) -> String {
+    let mut value = format!("{:x}", Sha256::digest(bytes));
+    value.truncate(DIGITS);
+    value
+}
+
+fn sharing(place: &Place) -> Result<HashSet<i64>, DbError> {
+    let mut sharing = place.db.conn().prepare_cached(
+        "SELECT mine.work FROM target AS mine JOIN work ON work.key = mine.work JOIN repository ON repository.id = work.repository
+         WHERE repository.name = ?1 AND work.state = 'open' AND EXISTS (
+           SELECT 1 FROM target AS theirs JOIN work AS other ON other.key = theirs.work
+           WHERE theirs.repository = mine.repository AND theirs.item = mine.item AND theirs.work <> mine.work AND other.state = 'open')",
+    )?;
+    let sharing = sharing.query_map(params![place.here], |row| row.get(0))?;
+    Ok(sharing.collect::<Result<_, _>>()?)
 }
 
 fn ends(repo: &Path) -> HashMap<String, String> {
@@ -72,11 +95,12 @@ fn ends(repo: &Path) -> HashMap<String, String> {
 }
 
 impl<'p> Versions<'p> {
-    pub(crate) fn new(place: &'p Place) -> Versions<'p> {
-        Versions {
+    pub(crate) fn new(place: &'p Place) -> Result<Versions<'p>, DbError> {
+        Ok(Versions {
             place,
             ends: OnceCell::new(),
-        }
+            sharing: sharing(place)?,
+        })
     }
 
     fn branches(&self, found: &Found) -> Vec<Option<&str>> {
@@ -100,7 +124,8 @@ impl<'p> Versions<'p> {
         all
     }
 
-    /// The value of `found`, of which `line`, `given`, `membership` and `already_done` say what they do in the list.
+    /// The value of `found`, whose last draft saved here is `saved`; `line`, `given`, `membership` and
+    /// `already_done` say of it what they do in the list.
     pub(crate) fn of(
         &self,
         found: &Found,
@@ -108,17 +133,25 @@ impl<'p> Versions<'p> {
         given: &Given,
         membership: &Membership,
         already_done: Option<&AlreadyDone>,
+        saved: Option<&SavedDraft>,
     ) -> Result<String, CliError> {
         let place = self.place;
         let events = found.work.events.iter();
         let holder = line.holder.as_ref();
-        let (draft, not_looked_at) = if found.hidden {
-            (None, Vec::new())
+        let not_looked_at = if found.hidden {
+            Vec::new()
         } else {
-            (
-                view::last_draft(place, found)?.map(|(draft, _)| draft),
-                notices::not_looked_at(place, found)?,
-            )
+            notices::not_looked_at(place, found)?
+        };
+        let unanswered = if self.sharing.contains(&found.key) {
+            get::unanswered(place, found)?
+        } else {
+            Vec::new()
+        };
+        // while somebody holds it no hold has ended
+        let hold_ended = match holder {
+            Some(_) => None,
+            None => view::hold_ended(place, found)?,
         };
         let shown = Shown {
             canon: env!("CARGO_PKG_VERSION"),
@@ -134,19 +167,17 @@ impl<'p> Versions<'p> {
                     holder.silent,
                 )
             }),
-            hold_ended: view::hold_ended(place, found)?,
+            hold_ended,
             given,
             current: line.current,
-            draft,
+            draft: saved.map(|draft| draft.digest.as_str()),
             membership,
             already_done,
-            unanswered: get::unanswered(place, found)?,
+            unanswered,
             not_looked_at,
             branches: self.branches(found),
         };
         let shown = serde_json::to_vec(&shown).expect("texts and numbers are written as JSON");
-        let mut value = format!("{:x}", Sha256::digest(&shown));
-        value.truncate(DIGITS);
-        Ok(value)
+        Ok(digest(&shown))
     }
 }

@@ -95,3 +95,15 @@ Feature: works list
     Given a work about an item, and one that names a branch
     When another open work on the same item is recorded by another clone, the item means something else, or the branch gets a merge commit
     Then the version of the work whose answer changed moves
+
+  # canon: {"schema":1,"at":"2026-12-29T00:53:58Z","actor":{"agent_id":"server-reads","role":"planner"}}
+  @subject:remote-mode
+  @lane:behavior
+  @case:happy
+  @flow:canon-0-73-server-load.F2
+  @works.list.10
+  Scenario: A saved draft moves the time of the draft and the version of its work alone
+    Given two works, one of them held, and the row of each in the list
+    When the holder saves a draft
+    Then draftAt of that work is the time works get shows for the draft, and its version is another one
+    And its movedAt stays, and nothing in the row of the other work changes

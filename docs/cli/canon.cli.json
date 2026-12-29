@@ -76219,6 +76219,13 @@
                 },
                 "type": "array"
               },
+              "draftAt": {
+                "description": "When the last draft was saved, as `works get` shows it; absent when there is none. `movedAt` does not move with it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "forRepositories": {
                 "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
                 "items": {

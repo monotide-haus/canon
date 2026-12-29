@@ -230,13 +230,13 @@ fn clone(
         None => code::tip(folder)?
             .ok_or_else(|| invalid("commit", "is needed: the code host names no default branch"))?,
     };
-    if !code::pin(folder, &commit)? {
-        if code::bring_all(folder, remote, &[&commit], FIRST_FETCH)?.is_empty() {
-            return Err(invalid(
-                "commit",
-                format!("{commit} is not on the code host"),
-            ));
-        }
+    if !code::pin(folder, &commit)?
+        && code::bring_all(folder, remote, &[&commit], FIRST_FETCH)?.is_empty()
+    {
+        return Err(invalid(
+            "commit",
+            format!("{commit} is not on the code host"),
+        ));
     }
     Git::new(folder, ["update-ref", "--no-deref", "HEAD", &commit]).run()?;
     Ok(commit)

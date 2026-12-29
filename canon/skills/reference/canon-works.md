@@ -190,10 +190,10 @@ canon works wait 5ad569a6 --on "the release" --actor ada
 Add `--until 2027-01-15` when the wait has an end: from then on `canon works list` says that it is over. `settle` needs `--event`
 when several stand; `canon works get` lists them. `block --on <what>` says what this work keeps from going on.
 
-Each row of `canon works list --json` has `movedAt`, when something was last said of the work, and `waits`, the questions,
-waits and blocks that stand, each with `at`, when it was asked or began. A saved draft, a claim and a release do not move
-`movedAt`. A work brought in from another tool has `at` on a question when its file said one, and none on a wait, whose time no
-file says.
+Each row of `canon works list --json` has `movedAt`, when something was last said of the work, and `waits`, the questions, waits
+and blocks that stand, each with `at`, when it was asked or began. A saved draft, a claim and a release do not move `movedAt`;
+`draftAt` says when the last draft was saved, and is absent when there is none. A work brought in from another tool has `at` on
+a question when its file said one, and none on a wait, whose time no file says.
 
 Each row also has `version`. Whoever keeps a board reads the list, and then with `works get` only the works whose `version` is
 another one than before. It changes with everything `works get` shows you of the work: events, a saved draft, a claim, a

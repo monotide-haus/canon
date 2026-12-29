@@ -11,7 +11,7 @@ Source: 이 저장소의 이슈 #476, #488.
 
 | 설계의 문장(자리) | 이 브리프 | 다른 점과 까닭 |
 |---|---|---|
-| "The server never opens the file. The `canon` it runs does, so the comparison exists once." ([저장소 전체의 일](docs/design/040-server.md#server-works)) | F1. 답은 여전히 canon이 만들고, 서버는 그 답을 간직했다가 다시 준다 | 없음. 답이 무엇에 달렸는지도 canon이 말한다 |
+| "The server never opens the file. The `canon` it runs does, so the comparison exists once." ([저장소 전체의 일](docs/design/040-server.md#server-works)) | F1. 답은 여전히 canon이 만들고, 서버는 그 답을 간직했다가 다시 준다 | 없음 |
 | "Every call of a session counts as a sign of life" (같은 절) | F1. 간직한 답을 받은 호출도 살아 있다는 표시로 남는다 | 없음 |
 | "No bundle and no log holds their content" (같은 절, 비공개 일) | F1. 간직한 답은 서버의 메모리에만 있다 | 없음 |
 | "Whoever keeps a board reads again only the works whose `movedAt` changed. A saved draft moves nothing." ([맡고 넘기기](canon/skills/reference/canon-works.md)) | F2. 초안, 맡기, 넘겨받기, 놓기에도 움직이는 값을 따로 둔다 | 다르다. `movedAt`만 보면 이 넷을 놓친다. 이 문장을 고치고 `movedAt`의 뜻은 그대로 둔다 |
@@ -19,7 +19,7 @@ Source: 이 저장소의 이슈 #476, #488.
 
 | 남들의 방식 | 따르는가 |
 |---|---|
-| HTTP의 조건부 요청: 가진 답의 `ETag`를 보내면 304로 답한다 ([RFC 9110 15.4.5](https://www.rfc-editor.org/rfc/rfc9110#section-15.4.5)) | 따르지 않는다. 일마다 한 번인 요청이 그대로 남고, 클라이언트가 답을 간직해야 한다 |
+| HTTP의 조건부 요청: 가진 답의 `ETag`를 보내면 304로 답한다 ([RFC 9110 15.4.5](https://www.rfc-editor.org/rfc/rfc9110#section-15.4.5)) | 따르지 않는다. 일마다 한 번인 요청이 그대로 남는다 |
 | Kubernetes의 `resourceVersion`: 목록과 낱개에 비교할 값을 둔다 ([API Concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions)) | F2가 따른다. 목록의 줄마다 값을 둔다 |
 | git의 `fetch`: 한 번에 여러 커밋을 이름으로 청한다. 없는 이름이 있으면 전부 거절하고 그 이름을 말한다 ([git-fetch](https://git-scm.com/docs/git-fetch)) | F3이 따른다. 거절에 적힌 이름만 빼고 다시 청한다 |
 
@@ -40,11 +40,11 @@ Source: 이 저장소의 이슈 #476, #488.
 
 1. F1 에이전트가 일을 읽는다 → 그 사이 바뀐 것이 없다 → 서버가 간직한 답을 준다
 2. F2 여러 일을 따라가는 클라이언트가 목록을 읽는다 → 줄마다 있는 값을 전에 본 값과 비교한다 → ==**값이 다른 일만 읽는다**==
-3. F3 운영자가 저장소를 들여온다 → 서버가 커밋을 묶어서 받는다 → 저장소가 온전히 생기고, 보고는 코드 호스트에 없는 커밋을 알려 준다
+3. F3 운영자가 저장소를 들여온다 → 서버가 커밋을 묶어서 받는다 → 저장소가 온전히 생긴다
 
 ## Step detail
 
-User names: `works.get`, `works.list`, `version`, `movedAt`, `holder.seen`, `silent`, `missingCommits`
+User names: `works.get`, `works.list`, `version`, `draftAt`, `movedAt`, `holder.seen`, `silent`, `missingCommits`
 
 ### F1 간직한 답
 
@@ -67,10 +67,11 @@ User names: `works.get`, `works.list`, `version`, `movedAt`, `holder.seen`, `sil
 
 ### F2 움직임을 알려 주는 값
 
-- 목록의 줄마다 `version`이 있다. 같은 권한으로 받은 두 값이 다르면 `works.get`이 보여 주는 것이 달라졌다는 뜻이다. 순서에는 뜻이 없다.
+- 목록의 줄마다 `version`이 있다. 두 값이 다르면 `works.get`이 보여 주는 것이 달라졌다는 뜻이다. 순서에는 뜻이 없다.
 - 사건, 초안 저장, 맡기, 넘겨받기, 놓기에 움직인다. 다른 일이나 항목이 바뀌어 그 일의 답이 달라질 때도 움직인다.
 - `holder.seen`은 저절로 움직이므로 값을 움직이지 않는다. 조용해졌다는 `silent`는 움직인다.
 - 브랜치를 적은 일은 기본 브랜치에 커밋이 오기만 해도 움직이고, canon의 버전이 바뀌면 모든 값이 움직일 수 있다.
+- 줄마다 `draftAt`도 있다. `works.get`이 보여 주는 초안의 시각이고, 초안이 없으면 빠진다.
 - 새 기록은 없고 `movedAt`은 그대로다.
 
 ### F3 커밋을 묶어 받는 들여오기
@@ -83,7 +84,7 @@ User names: `works.get`, `works.list`, `version`, `movedAt`, `holder.seen`, `sil
 
 - F1: 바뀐 것이 없으면 두 번째 읽기에 canon이 0번 뜨고, 답은 첫 번째와 바이트까지 같다. 78분의 요청 기록을 다시 돌리면 읽기의 80% 이상에 canon이 뜨지 않는다. ==**일에 관한 쓰기마다 그 뒤의 답이 새로 뜬 서버의 답과 같다.**== 쓰기의 목록은 서버의 작업 목록에서 얻는다.
 - F1 실패 경로: 쓸 수 있는 이가 비공개 일을 읽은 뒤 읽기만 하는 이가 읽으면 제목이 없다. 맡은 이가 조용해지는 초에도 새로 뜬 서버와 같은 답을 준다.
-- F2: 사건, 초안, 맡기, 넘겨받기, 놓기마다 그 일의 `version`이 움직이고 상관없는 일의 값은 그대로다.
+- F2: 사건, 초안, 맡기, 넘겨받기, 놓기마다 그 일의 `version`이 움직이고 다른 일의 값은 그대로다. 초안을 저장하면 그 일의 `draftAt`도 움직이고 `movedAt`은 그대로다.
 - F2 실패 경로: 맡은 이가 부르기만 하면 `version`은 그대로다.
 - F3: 브랜치에 없는 커밋 300개를 적은 저장소가 다섯 번 이하의 요청으로 들어온다.
 - F3 실패 경로: 둘이 코드 호스트에 없으면 `missingCommits`가 그 둘만 말한다. 도중에 토큰이 바뀌어도 끝난다. 코드 호스트가 답을 멈추면 저장소가 생기지 않고, 다시 하면 들어온다.
@@ -95,6 +96,6 @@ User names: `works.get`, `works.list`, `version`, `movedAt`, `holder.seen`, `sil
 
 ## Out of scope
 
-- 클라이언트가 답을 간직하는 일, 304로 답하는 일, 바뀐 일만 고르는 거르개, 바뀔 때 서버가 먼저 알리는 일.
-- `works.get`이 아닌 읽기. 지금처럼 매번 canon이 뜬다.
-- 들여온 뒤 요청 하나가 이름을 적은 커밋. 지금처럼 하나씩 받는다.
+- 클라이언트가 답을 간직하는 일, 바뀐 일만 고르는 거르개, 서버가 먼저 알리는 일.
+- `works.get`이 아닌 읽기.
+- 들여온 뒤 요청 하나가 이름을 적은 커밋.

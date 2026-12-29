@@ -13,6 +13,7 @@ A server answers `works get` without a new canon while nothing the answer stands
 ### Added
 
 - `version` in each row of `canon works list --json`. It is another one once `canon works get` shows you something else of that work, so whoever follows many works reads only those whose value moved. Unlike `movedAt` it moves with a saved draft, a claim, a take-over and a release, and when another work or an item changes the answer. The last call of a holder, `holder.seen`, does not move it (#476).
+- `draftAt` in the same row: when the last draft of the work was saved, as `canon works get` shows it. Whoever asks only for that no longer reads every work (#476).
 
 ### Changed
 
