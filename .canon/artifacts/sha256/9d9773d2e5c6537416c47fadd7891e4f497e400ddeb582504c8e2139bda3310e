@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="6" skipped="0" failures="0" errors="0" uuid="456f1252-2685-408e-9954-337ed7000a17" timestamp="2026-12-29T12:20:48.693+00:00" time="14.536">
+    <testsuite name="canon-cli::ci_runs" tests="6" skipped="0" errors="0" failures="0">
+        <testcase name="gate_ci_run_stale_02_refuses_pr_event_missing_commit_malformed_junit_and_empty_reports" classname="canon-cli::ci_runs" timestamp="2026-12-29T12:20:48.696+00:00" time="7.982"/>
+        <testcase name="gate_ci_run_stale_05_warn_exits_zero_and_error_blocks" classname="canon-cli::ci_runs" timestamp="2026-12-29T12:20:48.696+00:00" time="8.547"/>
+        <testcase name="gate_ci_run_stale_04_failed_skipped_missing_tests_and_absent_ci_run" classname="canon-cli::ci_runs" timestamp="2026-12-29T12:20:48.696+00:00" time="9.903"/>
+        <testcase name="gate_ci_run_stale_06_non_test_evidence_warns_without_surface_ref_and_stales_on_path_change" classname="canon-cli::ci_runs" timestamp="2026-12-29T12:20:48.696+00:00" time="11.577"/>
+        <testcase name="gate_ci_run_stale_03_passing_ci_run_keeps_evidence_fresh_past_max_commits_behind" classname="canon-cli::ci_runs" timestamp="2026-12-29T12:20:48.697+00:00" time="14.515"/>
+        <testcase name="gate_ci_run_stale_01_combines_four_junit_shards_and_rotates_older_runs_to_archive" classname="canon-cli::ci_runs" timestamp="2026-12-29T12:20:48.697+00:00" time="14.531"/>
+    </testsuite>
+</testsuites>
