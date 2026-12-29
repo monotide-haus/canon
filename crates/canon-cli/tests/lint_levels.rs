@@ -205,7 +205,13 @@ const CASES: &[Case] = &[
         );
         let sha = commit(repo);
         let out = lint_repo::hermetic::canon()
-            .args(["ci-runs", "add", "--report", "junit:ci-fail.xml", "--from-ci"])
+            .args([
+                "ci-runs",
+                "add",
+                "--report",
+                "junit:ci-fail.xml",
+                "--from-ci",
+            ])
             .current_dir(repo)
             .env("GITHUB_ACTIONS", "true")
             .env("GITHUB_RUN_ID", "1001")
