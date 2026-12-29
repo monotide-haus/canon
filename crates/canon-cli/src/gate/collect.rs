@@ -140,9 +140,10 @@ pub(crate) struct Asked<'a> {
     pub judge_records: bool,
 }
 
-/// Every violation the gate finds in the repository at `repo`, whatever its level and before advisory mode is asked: what `canon gate check` fails
-/// on, or warns of, and what `canon status` counts in the last days of the mode. With it, the waived requirements and the
-/// chore gaps behind the violations that ask for evidence.
+/// Every violation the gate finds in the repository at `repo`, whatever its level and before advisory mode is asked: what
+/// `canon gate check` fails on, or warns of, and what `canon status` counts in the last days of the mode. With it, the
+/// waived requirements, the chore gaps behind the violations that ask for evidence, and who a trigger was asked of where
+/// not every change was.
 pub(crate) fn collect_violations(
     repo: &Path,
     gate_context: &GateContext,
@@ -152,6 +153,7 @@ pub(crate) fn collect_violations(
     Vec<canon_gate::Violation>,
     Vec<crate::workflow::commands::WaivedRequirement>,
     Vec<crate::reverify::Gap>,
+    Vec<crate::gate::GateTriggerClaim>,
 ) {
     let &Asked {
         release,
@@ -221,7 +223,7 @@ pub(crate) fn collect_violations(
             .flat_map(|check| check.run(gate_context))
             .collect(),
     );
-    let (workflows, waived) = crate::workflow::commands::gate_violations_with_scope(
+    let (workflows, waived, claims) = crate::workflow::commands::gate_violations_with_scope(
         repo,
         gate_context,
         elsewhere,
@@ -259,5 +261,5 @@ pub(crate) fn collect_violations(
         found.retain(|violation| scope.judges(violation));
     }
     crate::served::violations(&mut found);
-    (found, waived, chore_gaps)
+    (found, waived, chore_gaps, claims)
 }

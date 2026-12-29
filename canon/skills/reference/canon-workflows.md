@@ -202,13 +202,39 @@ names up to five of them. The line changes neither the exit status nor the viola
 ## Triggers and pull requests
 
 `canon gate check --diff <range>` asks each requirement a trigger raises once of the pull request, not once of each
-change.
+change. Whom it asks, the `touches` of the briefs says (0.73):
+
+- A change whose `touches` names one of the files that raised the trigger is asked. An entry is matched from the root of
+  the repository: a path, a directory (everything below it) or a glob. A folder at the root is written `apps/`, with the
+  slash, and `*.ts` names only the `.ts` files at the root (`**/*.ts` names them at any depth).
+- Where every one of those files is named by a change that may leave others out, a change that names none of them is not
+  asked, whether its `touches` lists paths elsewhere or none. Its waivers and steps do not answer the trigger either.
+- A change may leave others out while it still owes the trigger's workflow, or when it answered after **each** of the
+  files it names among them was first changed in the range. A file was first changed at the earliest author date of the
+  range's commits that changed it. The answer is as old as the required workflow completed longest ago, each completed
+  at its last record; a waiver and steps done after it count as the newer of the two. An answer in the same second as
+  the commit counts. An older answer cannot have seen the file.
+- It may not where git cannot tell that date (a shallow clone, git failing, a file no commit of the range changed),
+  where every subject of it is shipped, or when it is dropped or deferred.
+- A file that no such change names is asked of every change, as before 0.73.
+- A change whose brief's frontmatter or `touches` does not read is always asked.
+- A path taken out of `touches` after an approval or an approving plan review still counts, and so does one added.
+- A wide path such as `**` names every file: that change is asked, a change that names one of the files too, and a change
+  that lists no path is left out.
+- A trigger whose `paths` match canon's own briefs or records asks every change while no `touches` names those files.
+- The answer lists, in `data.triggerClaims`, each trigger that left a change out, with who was asked and who was not,
+  each change whose answer was older than its files (`answeredBefore`) and each whose dates could not be read
+  (`undated`); the text form says the same. It is no violation.
+  An unmet trigger names `touches:` as the way to say whose files they are.
+
+Among the changes a trigger asks:
 
 - A change answers it with a permitted waiver, or with every step of the required workflows done, or skipped where the
   definition allows. Two changes cannot share one answer. One change's answer serves all when the pull request records
   the waiver or a step of it. An older answer serves only its own change, unless no change still owing lacks one.
-- After an answer, another change is still asked for what it started (a recorded step or scale judgement, a workflow its
-  brief or records name) and for the files its own brief's `touches` lists. A waiver is not a start.
+- After an answer, or where it is not asked, another change is still asked for what it started (a recorded step or scale
+  judgement, a workflow its brief or records name) and for the files its own brief's `touches` lists. A waiver is not a
+  start.
 - `--pull-request <n> --diff <range>` asks a pull request that has no open change linked too: each trigger the range raises
   is a violation that names the trigger, a few of the files and `canon changes link <change> --url <address>`. Leaving the
   link out, or linking a dropped or deferred change, goes around no workflow. Where the linked changes are all closed and

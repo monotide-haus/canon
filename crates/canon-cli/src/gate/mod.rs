@@ -114,8 +114,8 @@ pub(crate) use promote::{
 pub use promote::{run_promote, GatePromoteReport, PromotedEntry, RefusedEntry};
 pub use report::{
     GateAdvisory, GateAdvisoryMode, GateAlcoaComplete, GateAlcoaOriginal, GateAlcoaSummary,
-    GateAsked, GateCheckReport, GateLowered, GatePassedOver, GatePullRequest, GateViolation,
-    GateWaivedRequirement,
+    GateAsked, GateCheckReport, GateLowered, GatePassedOver, GatePullRequest, GateTriggerClaim,
+    GateViolation, GateWaivedRequirement,
 };
 pub(crate) use task::typed_evidence_contract_for_task;
 pub use task::{parse_task_number, run_task, TaskDoneReport};

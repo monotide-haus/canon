@@ -117,6 +117,10 @@ pub struct GateCheckReport {
     /// changes of the pull request.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub waived_requirements: Vec<GateWaivedRequirement>,
+    /// The requirements of a `--diff` check that the `touches` of the briefs asked of some changes and not of others
+    /// (0.73); absent when each was asked of all.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trigger_claims: Vec<GateTriggerClaim>,
     pub advisories: Vec<GateAdvisory>,
     /// ALCOA+ evidence provenance, completeness, and consistency summary (0.58a F3).
     pub alcoa: GateAlcoaSummary,
@@ -199,7 +203,7 @@ impl crate::reports::Report for GateCheckReport {
     /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
     /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes. 1.3
     /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`. 1.4 (0.73): the optional `rule` and `level` of a
-    /// violation, `passedOver` and `lowered`.
+    /// violation, `passedOver`, `lowered` and `triggerClaims`.
     const SCHEMA_VERSION: &'static str = "1.4";
 }
 
@@ -217,6 +221,56 @@ pub struct GateWaivedRequirement {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     pub rationale: String,
+}
+
+/// Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out, or where a change's
+/// `touches` did not count for its answer (0.73).
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateTriggerClaim {
+    /// The trigger id.
+    pub trigger: String,
+    /// The changes it was asked of.
+    pub asked: Vec<String>,
+    /// The changes it was not asked of: their `touches` names none of the files that raised it, and other changes name
+    /// every one.
+    pub not_asked: Vec<String>,
+    /// The changes whose `touches` leaves no other change out, their answer being older than the first change of a file it
+    /// names; absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub answered_before: Vec<String>,
+    /// The changes whose `touches` leaves no other change out, the dates that would say whether their answer is newer
+    /// than the files it names not being readable; absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub undated: Vec<String>,
+}
+
+impl GateTriggerClaim {
+    /// What `canon gate check --diff` says of it.
+    pub(crate) fn line(&self) -> String {
+        let named = |changes: &[String]| format!("`{}`", changes.join("`, `"));
+        let mut line = format!("  {}: asked of {}", self.trigger, named(&self.asked));
+        if !self.not_asked.is_empty() {
+            line.push_str(&format!(
+                "; not of {}, whose `touches` names none of the files that raised it",
+                named(&self.not_asked)
+            ));
+        }
+        if !self.answered_before.is_empty() {
+            line.push_str(&format!(
+                "; answer older than the files, so `touches` not counted: {}",
+                named(&self.answered_before)
+            ));
+        }
+        if !self.undated.is_empty() {
+            line.push_str(&format!(
+                "; dates could not be read, so `touches` not counted: {}",
+                named(&self.undated)
+            ));
+        }
+        line.push('\n');
+        line
+    }
 }
 
 /// Advisory mode as `canon gate check` ran under it (0.62).

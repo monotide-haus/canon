@@ -27731,6 +27731,13 @@
                 },
                 "type": "array"
               },
+              "triggerClaims": {
+                "description": "The requirements of a `--diff` check that the `touches` of the briefs asked of some changes and not of others\n(0.73); absent when each was asked of all.",
+                "items": {
+                  "$ref": "#/schemas/GateTriggerClaim"
+                },
+                "type": "array"
+              },
               "unverifiable": {
                 "description": "Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks\nabout could not be read (`reasons`).",
                 "type": [
@@ -27859,6 +27866,49 @@
               "unlinked",
               "notCounted",
               "movedSinceApproval"
+            ],
+            "type": "object"
+          },
+          "GateTriggerClaim": {
+            "description": "Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out, or where a change's\n`touches` did not count for its answer (0.73).",
+            "properties": {
+              "answeredBefore": {
+                "description": "The changes whose `touches` leaves no other change out, their answer being older than the first change of a file it\nnames; absent when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "asked": {
+                "description": "The changes it was asked of.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "notAsked": {
+                "description": "The changes it was not asked of: their `touches` names none of the files that raised it, and other changes name\nevery one.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "trigger": {
+                "description": "The trigger id.",
+                "type": "string"
+              },
+              "undated": {
+                "description": "The changes whose `touches` leaves no other change out, the dates that would say whether their answer is newer\nthan the files it names not being readable; absent when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "trigger",
+              "asked",
+              "notAsked"
             ],
             "type": "object"
           },

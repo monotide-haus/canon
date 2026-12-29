@@ -7,7 +7,7 @@
 //! there, so what a later merge of the default branch brought in is no part of it.
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_store::git::GitCall;
@@ -23,6 +23,8 @@ pub struct Diff {
     pub added: BTreeSet<String>,
     /// Why no change's answer serves another one: canon cannot tell what the pull request itself recorded.
     pub unshared: Option<&'static str>,
+    /// The two ends of the commits the range brings in, for [`first_changed`].
+    commits: (String, String),
 }
 
 /// `range` for git, with the commit that is judged where it leaves one out.
@@ -145,6 +147,16 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
         None => args.push(trimmed),
     }
     args.push("--");
+    let commits = if let Some((fork, head)) = &from_fork {
+        (fork.clone(), head.as_deref().unwrap_or("HEAD").to_string())
+    } else {
+        let sides = trimmed
+            .split_once("...")
+            .or_else(|| trimmed.split_once(".."));
+        let (left, right) = sides.unwrap_or((trimmed, ""));
+        let or_head = |side: &str| if side.is_empty() { "HEAD" } else { side }.to_string();
+        (or_head(left), or_head(right))
+    };
     let output = GitCall::new(repo)
         .args(args)
         .run()
@@ -168,7 +180,59 @@ pub fn read(repo: &Path, range: &str) -> Result<Diff, CliError> {
         paths,
         added,
         unshared,
+        commits,
     })
+}
+
+/// When each path the commits of `diff` change was first changed by one of them: the earliest author time, in seconds.
+/// `None` where the history cannot tell: a shallow clone, or a commit that is not there. A merge says nothing of its own.
+pub fn first_changed(repo: &Path, diff: &Diff) -> Option<BTreeMap<String, i64>> {
+    let git = |args: &[&str]| {
+        GitCall::new(repo)
+            .args(args)
+            .no_lazy_fetch()
+            .tree_listing()
+            .run()
+            .ok()
+    };
+    if git(&["rev-parse", "--is-shallow-repository"])?.stdout_trimmed() != "false" {
+        return None;
+    }
+    let (from, to) = &diff.commits;
+    let log = git(&[
+        "-c",
+        "core.quotePath=false",
+        "log",
+        "--no-merges",
+        "--no-renames",
+        "--no-show-signature",
+        "--name-only",
+        "-z",
+        "--format=%x01%at",
+        "--ignore-submodules=none",
+        "--end-of-options",
+        &format!("{from}..{to}"),
+        "--",
+    ])?;
+    let mut first: BTreeMap<String, i64> = BTreeMap::new();
+    for commit in log.stdout.split(|&b| b == 1).filter(|c| !c.is_empty()) {
+        let end = commit
+            .iter()
+            .position(|&b| b == 0 || b == b'\n')
+            .unwrap_or(commit.len());
+        let at: i64 = std::str::from_utf8(&commit[..end]).ok()?.parse().ok()?;
+        for name in commit[end..].split(|&b| b == 0) {
+            let name = name.strip_prefix(b"\n").unwrap_or(name);
+            if !name.is_empty() {
+                let path = String::from_utf8_lossy(name).replace('\\', "/");
+                first
+                    .entry(path)
+                    .and_modify(|t| *t = (*t).min(at))
+                    .or_insert(at);
+            }
+        }
+    }
+    Some(first)
 }
 
 /// Where the pull request of a range begins.
