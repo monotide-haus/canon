@@ -9,7 +9,7 @@ Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one se
 ### Before you upgrade
 
 - **Upgrade canon on every machine, in CI and on the server first. Then move the policy.** An older canon fails `canon gate check` on the key `lint`.
-- `canon migrate` moves `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` into `lint`. It shows each rule before and after and writes nothing. A person then runs `canon migrate --commit --plan-digest <digest> --approver <name>`, which writes the policy and its approval together. An agent that records a person's answer adds `--note`, `--relayed-via`, `--relay-ref` and `--actor`, as for `canon policy approve`.
+- `canon migrate` moves `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` into `lint`. It shows each rule before and after and writes nothing. A person then runs `canon migrate --commit --plan-digest <digest> --approver <name>`, which writes the policy and its approval together. The lines of an old key go with the comments among them, every other byte of the file stays, and `lint` is written with the comments `canon init` puts there. A brief it leaves in the old format does not hold the move up. An `Approved:` line newer than every record of its change is recorded, where the run was refused with `APPROVAL_STATE_CHANGED`. An agent that records a person's answer adds `--note`, `--relayed-via`, `--relay-ref` and `--actor`, as for `canon policy approve`.
 - The moved policy asks for the same as before, and what was a violation stays one. One case changes, and the preview says so: with `spec_coverage.scope` and nothing but `require_proof: { mode: warn }`, a scenario that names a subject without a record becomes a warning.
 - Whoever runs a canon server moves the policy of each repository with `canon-server migrate --repository <owner/name> --approver <name> --note "<their words>" --relayed-via <tool> --relay-ref <source>`; the approval says that their answer was passed on. Without `--approver` the command, like `canon-server import`, finishes everything else and warns with `POLICY_MIGRATION_WAITS`.
 - `canon migrate-revert` does not take back a policy that a person approved. Restore `.canon/policy.yaml` and `.canon/policy.approval.json` from git.
@@ -32,7 +32,7 @@ Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one se
 
 ### Removed
 
-- The policy keys `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental`. canon reads neither them nor a `lint` section beside them: `canon gate check` fails with one violation that names the keys and `canon migrate`, and a write that a rule judges is refused with `CONFIG_INVALID`.
+- The policy keys `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental`. canon reads neither them nor a `lint` section beside them: `canon gate check` fails with one violation that names the keys and `canon migrate`, grades no rule until they are gone, and a write that a rule judges is refused with `CONFIG_INVALID`.
 
 ## 0.72.0 (2026-12-29)
 

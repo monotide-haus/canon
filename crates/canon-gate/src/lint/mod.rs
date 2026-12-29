@@ -68,6 +68,8 @@ pub struct LintPolicy {
     written: BTreeSet<RuleId>,
     /// Whether the document has the section, and none of the keys it replaces.
     is_section: bool,
+    /// Whether a key the section replaces is left, so that no level of a rule can be told.
+    old_keys: bool,
     problems: Vec<LintProblem>,
 }
 
@@ -80,6 +82,7 @@ impl Default for LintPolicy {
             unchanged: RULES.iter().map(|spec| spec.id).collect(),
             written: BTreeSet::new(),
             is_section: false,
+            old_keys: false,
             problems: Vec::new(),
         }
     }
@@ -102,6 +105,7 @@ impl LintPolicy {
             return Self {
                 history: History::from_the_beginning(now.clone()),
                 now,
+                old_keys: true,
                 problems: vec![left],
                 ..Self::default()
             };
@@ -119,6 +123,7 @@ impl LintPolicy {
             history,
             written: stated.written,
             is_section,
+            old_keys: false,
             problems,
         }
     }
@@ -126,6 +131,11 @@ impl LintPolicy {
     /// Whether the policy has a `lint` section.
     pub const fn is_section(&self) -> bool {
         self.is_section
+    }
+
+    /// Whether a key the section replaces is left. No level can be told then: every rule here is at its default.
+    pub const fn has_old_keys(&self) -> bool {
+        self.old_keys
     }
 
     /// Whether the policy writes `rule`, at `off` included.
@@ -258,6 +268,7 @@ impl LintPolicy {
             history,
             written,
             is_section: true,
+            old_keys: false,
             problems: Vec::new(),
         }
     }

@@ -5,11 +5,11 @@
 //! written in one operation of [`crate::op_journal`], so neither stands without the other. What the keys mean is read by
 //! [`canon_gate::lint::moved`]; a key that does not read refuses the stage, and no value is guessed.
 //!
-//! The edit is textual and keeps every other byte. What was said in comments beside an old key stands above `lint:`, except
-//! the lines an earlier `canon init` wrote about those keys. The result is refused unless it parses to exactly the policy
+//! The edit is textual. The lines of an old key, with the comments among them, go whole; every other byte stays. The
+//! section carries the comments `canon init` writes for it. The result is refused unless it parses to exactly the policy
 //! with the keys moved and asks every rule for the same.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ops::Range;
 use std::path::Path;
 
@@ -33,33 +33,18 @@ use crate::policy_approval::{
     approval_state, plan_approval_of, policy_digest, require_valid_text, ApprovalCall,
     ApprovalState, PolicyApprovalError, Start,
 };
+use crate::policy_level::{CASES_DOC, EVIDENCE_DOC, LEVELS_DOC, REVIEW_DOC, ROUNDS_DOC};
 use crate::safety::{self, Effect, Mode};
 
 /// The time of a step for what held from the beginning.
 const BEGINNING: &str = "1970-01-01T00:00:00Z";
 
-/// The comments `canon init` wrote about the old keys. They tell to uncomment keys that are gone.
-const OLD_SCAFFOLD: &str = "\
-Every scenario in the spec corpus needs evidence (`canon evidence
-add`). Add `scope: [building, verifying]` to check only scenarios
-whose subject is in one of those statuses.
-Every feature surface (`<area>.<surface>`) needs at least one
-`@case:failure` scenario, so no feature is specified by its golden
-path alone.
-require_cases: [failure]
-Every scenario of a subject in `verifying` or `shipped` needs a
-review (`canon reviews scenario`) by an actor other than its evidence
-author, and an open blocker finding on an adopted change blocks.
-require_review: {}
-To raise the level, uncomment what the next level adds below and
-change the level line at the top of this file; a human approves the
-edit with `canon policy approve --approver <who>`.
-standard:
-strict:
-strict, on top of standard:
-A change records at most this many review rounds in each stage (plan, code). A later round needs an
-escalation to the human (`--escalation <ref>` on `canon reviews brief` and `canon findings create`).
-";
+/// The first two lines of the comment `canon init` wrote above `reviews:`, which goes with the key; the second goes on
+/// with command names that changed between releases.
+const ROUNDS_ABOVE: [&str; 2] = [
+    "# A change records at most this many review rounds in each stage (plan, code). A later round needs an",
+    "# escalation to the human (`--escalation <ref>` on ",
+];
 
 /// What moving the old keys does to the policy.
 #[derive(Debug, Serialize, JsonSchema)]
@@ -367,51 +352,33 @@ fn rewrite(
 /// `None` when an old key does not start a line of its own.
 fn edited(text: &str, keys: &[&str], section: Option<&str>, nl: &str) -> Option<String> {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let mut spans = keys
+    let gone = keys
         .iter()
-        .map(|key| span(&lines, key))
+        .map(|key| {
+            let mut span = span(&lines, key)?;
+            if *key == "reviews" && inits_rounds_comment(&lines[..span.start]) {
+                span.start -= ROUNDS_ABOVE.len();
+            }
+            Some(span)
+        })
         .collect::<Option<Vec<_>>>()?;
-    spans.sort_by_key(|span| span.start);
-    let first = spans.first()?.start;
-    let known: BTreeSet<&str> = OLD_SCAFFOLD.lines().collect();
-    let mut comments = Vec::new();
-    // The comment right above a key belongs to it. Above the first one it stays where it is.
-    let mut gone: Vec<Range<usize>> = Vec::new();
-    for span in spans {
-        let above = lines[..span.start]
-            .iter()
-            .rposition(|line| !line.starts_with('#'))
-            .map_or(0, |last| last + 1);
-        let start = if span.start == first {
-            first
-        } else {
-            above.max(gone.last().map_or(0, |span| span.end))
-        };
-        let mut scan = Scan::default();
-        comments.extend(
-            lines[start..span.end]
-                .iter()
-                .filter_map(|line| scan.comment(line))
-                .filter(|comment| {
-                    let said = comment.trim_start_matches(['#', ' ']).trim_end();
-                    !said.is_empty() && !known.contains(said)
-                }),
-        );
-        gone.push(start..span.end);
-    }
-    let mut out = String::with_capacity(text.len());
+    let first = gone.iter().map(|span| span.start).min()?;
+    let is_gone = |at: usize| gone.iter().any(|span| span.contains(&at));
+    let mut out = String::with_capacity(text.len() + section.map_or(0, str::len));
     for (at, line) in lines.iter().enumerate() {
         if at == first {
-            for line in comments
-                .iter()
-                .map(String::as_str)
-                .chain(section.into_iter().flat_map(str::lines))
-            {
-                out.push_str(line);
-                out.push_str(nl);
+            if let Some(section) = section {
+                // As `canon init` has it: a bare `#` between the comment above and the one of the section.
+                if at > 0 && lines[at - 1].starts_with('#') && lines[at - 1].trim_end() != "#" {
+                    out.push('#');
+                    out.push_str(nl);
+                }
+                for line in section.lines() {
+                    out.push_str(line);
+                    out.push_str(nl);
+                }
             }
         }
-        let is_gone = |at: usize| gone.iter().any(|span| span.contains(&at));
         if is_gone(at) {
             continue;
         }
@@ -423,6 +390,15 @@ fn edited(text: &str, keys: &[&str], section: Option<&str>, nl: &str) -> Option<
         out.push_str(line);
     }
     Some(out)
+}
+
+/// Whether `lines` end in the comment `canon init` wrote above `reviews:`.
+fn inits_rounds_comment(lines: &[&str]) -> bool {
+    lines.len() >= ROUNDS_ABOVE.len()
+        && lines[lines.len() - ROUNDS_ABOVE.len()..]
+            .iter()
+            .zip(ROUNDS_ABOVE)
+            .all(|(line, init)| line.starts_with(init))
 }
 
 fn ends_blank(text: &str) -> bool {
@@ -455,84 +431,10 @@ fn span(lines: &[&str], key: &str) -> Option<Range<usize>> {
     Some(start..end)
 }
 
-/// Finds the comments of YAML lines read in order: a `#` in a quoted or a block scalar starts none.
-#[derive(Default)]
-struct Scan {
-    quote: Option<char>,
-    /// The indent of the key whose block scalar is being read.
-    block: Option<usize>,
-}
-
-impl Scan {
-    /// The comment of `line` as a line of its own. One that stood behind a key names that key.
-    fn comment(&mut self, line: &str) -> Option<String> {
-        let line = line.trim_end();
-        let indent = line.len() - line.trim_start().len();
-        if let Some(key) = self.block {
-            if line.is_empty() || indent > key {
-                return None;
-            }
-            self.block = None;
-        }
-        let start = self.start(line);
-        let code = line[..start.unwrap_or(line.len())].trim();
-        if self.quote.is_none() {
-            let word = code.rsplit([' ', '\t']).next().unwrap_or_default();
-            let opens = word
-                .strip_prefix(['|', '>'])
-                .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit() || "+-".contains(c)));
-            self.block = opens.then_some(indent);
-        }
-        let comment = &line[start?..];
-        let key = code
-            .trim_start_matches("- ")
-            .split(':')
-            .next()
-            .unwrap_or_default();
-        let named = !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-        Some(if named {
-            format!("# {key}: {}", comment.trim_start_matches(['#', ' ']))
-        } else {
-            comment.to_string()
-        })
-    }
-
-    /// Where the comment of `line` starts.
-    fn start(&mut self, line: &str) -> Option<usize> {
-        let (mut before, mut solid) = (' ', ':');
-        let mut chars = line.char_indices().peekable();
-        while let Some((at, c)) = chars.next() {
-            match self.quote {
-                Some('"') if c == '\\' => {
-                    chars.next();
-                }
-                Some(quote) if c == quote => {
-                    if quote == '\'' && chars.peek().is_some_and(|(_, next)| *next == quote) {
-                        chars.next();
-                    } else {
-                        self.quote = None;
-                    }
-                }
-                Some(_) => {}
-                None if c == '#' && before.is_whitespace() => return Some(at),
-                // A quote opens a scalar only where one can start.
-                None if matches!(c, '"' | '\'') && ":,[{-".contains(solid) => {
-                    self.quote = Some(c);
-                }
-                None => {}
-            }
-            before = c;
-            if !c.is_whitespace() {
-                solid = c;
-            }
-        }
-        None
-    }
-}
-
-/// The section as canon writes it: a rule a line, in the order of the table of rules.
+/// The section as canon writes it: a rule a line, in the order of the table of rules, under the comments of `canon init`
+/// where they say what is written.
 fn section_text(lint: &LintSection) -> String {
-    let mut out = String::from("lint:\n");
+    let mut out = format!("{LEVELS_DOC}lint:\n");
     if !lint.exclude_lanes.is_empty() {
         let lanes = lint.exclude_lanes.iter().map(String::as_str).collect();
         out.push_str(&format!("  exclude_lanes: {}\n", flow(&lanes)));
@@ -540,12 +442,37 @@ fn section_text(lint: &LintSection) -> String {
     if !lint.rules.is_empty() {
         out.push_str("  rules:\n");
     }
-    for name in RULES.iter().map(|spec| spec.id.as_str()) {
-        if let Some(setting) = lint.rules.get(name) {
-            out.push_str(&format!("    {name}: {}\n", flow(setting)));
+    for rule in RULES.iter().map(|spec| spec.id) {
+        if let Some(setting) = lint.rules.get(rule.as_str()) {
+            if let Some(doc) = doc_of(lint, rule).filter(|doc| !out.contains(doc)) {
+                out.push_str(doc);
+            }
+            out.push_str(&format!("    {}: {}\n", rule.as_str(), flow(setting)));
         }
     }
     out
+}
+
+/// The comment of `canon init` that stands above `rule`, when what it says holds of `lint`.
+fn doc_of(lint: &LintSection, rule: RuleId) -> Option<&'static str> {
+    match rule {
+        RuleId::EVIDENCE_MISSING | RuleId::EVIDENCE_DIVERGENT => Some(EVIDENCE_DOC),
+        RuleId::REVIEW_ROUNDS => Some(ROUNDS_DOC),
+        RuleId::CASE_MISSING => {
+            let cases = lint
+                .rules
+                .get(rule.as_str())?
+                .get("options")?
+                .get("cases")?;
+            matches!(cases.as_sequence()?.as_slice(), [one] if one == "failure")
+                .then_some(CASES_DOC)
+        }
+        RuleId::REVIEW_MISSING | RuleId::OPEN_BLOCKER | RuleId::BLOCKER_UNVERIFIED => lint
+            .rules
+            .contains_key(RuleId::OPEN_BLOCKER.as_str())
+            .then_some(REVIEW_DOC),
+        _ => None,
+    }
 }
 
 /// `value` on one line.
@@ -580,18 +507,34 @@ fn flow(value: &Value) -> String {
     }
 }
 
+/// What a run says beside the move: the reviews from before 0.23 that do not count, and what it leaves as it is.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Beside<'a> {
+    pub(crate) old_reviews: Option<&'a migrate_pins::Report>,
+    pub(crate) left: &'a [String],
+}
+
+impl<'a> Beside<'a> {
+    /// The lines of a preview, or of the run that acted.
+    fn lines(self, preview: bool) -> impl Iterator<Item = String> + 'a {
+        self.old_reviews
+            .into_iter()
+            .flat_map(move |report| report.lines(preview))
+            .chain(self.left.iter().cloned())
+    }
+}
+
 /// The stage, when the policy has an old key: `None` when there is nothing to move.
 ///
-/// `old_reviews` is what the run found of the reviews from before 0.23: this stage changes none, and its answer names the
-/// ones that do not count, as every `canon migrate` does.
+/// `beside` is what the run found that this stage changes none of: its answer says it, as every `canon migrate` does.
 pub(crate) fn run(
     repo: &Path,
     mode: &Mode,
     relay: &RelayArgs,
-    old_reviews: Option<&migrate_pins::Report>,
+    beside: Beside<'_>,
     json: bool,
 ) -> Option<u8> {
-    match stage(repo, mode, relay, old_reviews, json) {
+    match stage(repo, mode, relay, beside, json) {
         Ok(done) => done.then_some(0),
         Err(error) => Some(error.emit("canon migrate", json)),
     }
@@ -601,7 +544,7 @@ pub(crate) fn run(
 /// repository moves in and its records are laid out without a person.
 pub(crate) fn run_served(repo: &Path, mode: &Mode, relay: &RelayArgs, json: bool) -> Option<u8> {
     if relay.approver.is_some() || matches!(mode, Mode::Commit(_)) {
-        return run(repo, mode, relay, None, json);
+        return run(repo, mode, relay, Beside::default(), json);
     }
     let state = match plan(repo) {
         Ok(None) => return None,
@@ -634,7 +577,7 @@ fn stage(
     repo: &Path,
     mode: &Mode,
     relay_args: &RelayArgs,
-    old_reviews: Option<&migrate_pins::Report>,
+    beside: Beside<'_>,
     json: bool,
 ) -> Result<bool, CliError> {
     if matches!(mode, Mode::Commit(_)) {
@@ -658,23 +601,18 @@ fn stage(
     let safe_plan = safety::Plan::new("migrate", effects, reads)?;
     safe_plan.check_shown(mode)?;
     if matches!(mode, Mode::Commit(_)) {
-        commit(repo, mode, relay_args, plan, &safe_plan, old_reviews, json)?;
+        commit(repo, mode, relay_args, plan, &safe_plan, beside, json)?;
     } else {
-        preview(plan, &safe_plan, old_reviews, json);
+        preview(plan, &safe_plan, beside, json);
     }
     Ok(true)
 }
 
-fn preview(
-    plan: Plan,
-    safe_plan: &safety::Plan,
-    old_reviews: Option<&migrate_pins::Report>,
-    json: bool,
-) {
+fn preview(plan: Plan, safe_plan: &safety::Plan, beside: Beside<'_>, json: bool) {
     safe_plan.remember();
     let mut log = crate::json_out::Log::new(json);
     log.line(format!(
-        "canon migrate: plan: {POLICY_FILE}: {} move into `lint`; every other key and comment stays",
+        "canon migrate: plan: {POLICY_FILE}: {} move into `lint`; every key and comment outside them stays",
         keys_text(&plan.change.old_keys)
     ));
     for line in plan.change.lint.iter().flat_map(|lint| lint.lines()) {
@@ -689,10 +627,7 @@ fn preview(
     if let Some(line) = plan.change.loosened {
         log.line(format!("canon migrate: note: {line}"));
     }
-    for line in old_reviews
-        .into_iter()
-        .flat_map(|report| report.lines(true))
-    {
+    for line in beside.lines(true) {
         log.line(line);
     }
     log.line(format!(
@@ -709,7 +644,7 @@ fn preview(
     if json {
         crate::json_out::data_with_next(
             "migrate",
-            &report(log, plan.change, old_reviews, safe_plan.preview()),
+            &report(log, plan.change, beside.old_reviews, safe_plan.preview()),
             &crate::next::After::fixed(vec![crate::status::NextStep {
                 command: safe_plan.commit_command(),
                 why: "a person reads the rules before and after, then commits the plan with --approver; the moved policy is approved with it".to_string(),
@@ -755,7 +690,7 @@ fn commit(
     relay_args: &RelayArgs,
     plan: Plan,
     safe_plan: &safety::Plan,
-    old_reviews: Option<&migrate_pins::Report>,
+    beside: Beside<'_>,
     json: bool,
 ) -> Result<(), CliError> {
     // The same question `canon policy approve` asks: a person in their own shell, or an agent with the person's answer.
@@ -839,10 +774,7 @@ fn commit(
         keys_text(&plan.change.old_keys),
         policy_digest(plan.to.as_bytes())
     ));
-    for line in old_reviews
-        .into_iter()
-        .flat_map(|report| report.lines(false))
-    {
+    for line in beside.lines(false) {
         log.line(line);
     }
     if !json {
@@ -853,7 +785,7 @@ fn commit(
     } else {
         crate::json_out::data_with_next(
             "migrate",
-            &report(log, plan.change, old_reviews, safe_plan.committed()),
+            &report(log, plan.change, beside.old_reviews, safe_plan.committed()),
             &crate::next::After::fixed(vec![crate::status::NextStep {
                 command: "canon gate check".to_string(),
                 why: "the moved policy asks for the same as before; the gate shows it".to_string(),
@@ -879,28 +811,65 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_section_stands_in_the_place_of_the_first_key_and_the_rest_keeps_its_bytes() {
+    fn the_section_stands_in_the_place_of_the_first_key_and_what_is_outside_the_keys_keeps_its_bytes(
+    ) {
         let text = "# head\r\nadvisory: null # stays\r\n\r\n# the cap\r\nreviews: # rounds\r\n  max_rounds: 3 # three # do\r\n# at the margin\r\n  # inside\r\n\r\nbriefs: {}\r\n\r\n# fresh\r\nstaleness:\r\n  mode: warn\r\n\r\ndelegation: []\r\n";
+        let section = format!("{LEVELS_DOC}lint:\n  rules:\n{ROUNDS_DOC}    review-rounds: {{ level: error, options: {{ max_rounds: 3 }} }}\n    evidence-stale: warn\n").replace('\n', "\r\n");
         assert_eq!(
             moved_text(text).unwrap(),
-            "# head\r\nadvisory: null # stays\r\n\r\n# the cap\r\n# reviews: rounds\r\n# max_rounds: three # do\r\n# at the margin\r\n# inside\r\n# fresh\r\nlint:\r\n  rules:\r\n    review-rounds: { level: error, options: { max_rounds: 3 } }\r\n    evidence-stale: warn\r\n\r\nbriefs: {}\r\n\r\ndelegation: []\r\n"
+            format!("# head\r\nadvisory: null # stays\r\n\r\n# the cap\r\n#\r\n{section}\r\nbriefs: {{}}\r\n\r\n# fresh\r\n\r\ndelegation: []\r\n")
+        );
+    }
+
+    /// `spec_coverage` as `canon init --policy strict` wrote it, with a command name of its time.
+    const SCAFFOLDED: &str = "\
+spec_coverage:
+  # Every scenario in the spec corpus needs evidence (`canon evidence
+  # add`). Add `scope: [building, verifying]` to check only scenarios
+  # whose subject is in one of those statuses.
+  require_evidence: true
+  # Every feature surface (`<area>.<surface>`) needs at least one
+  # `@case:failure` scenario, so no feature is specified by its golden
+  # path alone.
+  require_cases: [failure]
+  # Every scenario of a subject in `verifying` or `shipped` needs a
+  # review (`canon review scenario`) by an actor other than its evidence
+  # author, and an open blocker finding on an adopted change blocks.
+  require_review: {}
+";
+
+    /// The section that asks what [`SCAFFOLDED`] asks, under the comments `canon init` writes.
+    fn section_of_the_scaffold(rounds: bool) -> String {
+        let rounds = if rounds {
+            format!(
+                "{ROUNDS_DOC}    review-rounds: {{ level: error, options: {{ max_rounds: 3 }} }}\n"
+            )
+        } else {
+            String::new()
+        };
+        format!(
+            "{LEVELS_DOC}lint:\n  rules:\n{rounds}{REVIEW_DOC}    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n{EVIDENCE_DOC}    evidence-missing: {{ level: error, options: {{ scope: all }} }}\n    evidence-divergent: {{ level: error, options: {{ scope: all }} }}\n{CASES_DOC}    case-missing: {{ level: error, options: {{ scope: all, cases: [failure] }} }}\n"
+        )
+    }
+
+    #[test]
+    fn a_scaffolded_block_goes_whole_with_its_comments_from_the_middle_of_a_policy() {
+        let head = "# canon policy level: strict\n# write the rules it is graded by.\n";
+        let tail = "\n# To let an agent role approve briefs, uncomment this:\n# delegation:\n";
+        let text = format!("{head}{SCAFFOLDED}\n# A change records at most this many review rounds in each stage (plan, code). A later round needs an\n# escalation to the human (`--escalation <ref>` on `canon review brief` and `canon finding add`).\nreviews:\n  max_rounds: 3\n{tail}");
+        assert_eq!(
+            moved_text(&text).unwrap(),
+            format!("{head}#\n{}{tail}", section_of_the_scaffold(true))
         );
     }
 
     #[test]
-    fn a_hash_in_a_scalar_is_no_comment() {
-        let mut scan = Scan::default();
-        let found: Vec<String> = [
-            "  mode: { cel: \"a # b\" } # one",
-            "  cel: |",
-            "    x # y",
-            "  don't: 'it''s # no' # two",
-            "  a#b: 1",
-        ]
-        .iter()
-        .filter_map(|line| scan.comment(line))
-        .collect();
-        assert_eq!(found, ["# mode: one", "# two"]);
+    fn a_scaffolded_block_goes_whole_with_its_comments_from_the_end_of_a_policy() {
+        let head = "# mine\ntrust_required: {}\n";
+        assert_eq!(
+            moved_text(&format!("{head}{SCAFFOLDED}")).unwrap(),
+            format!("{head}{}", section_of_the_scaffold(false))
+        );
     }
 
     #[test]

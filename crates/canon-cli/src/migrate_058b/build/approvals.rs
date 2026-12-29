@@ -6,6 +6,8 @@ use canon_model::records::ChangeDecision;
 use canon_model::records::ChangeState;
 use canon_model::ChangeId;
 use canon_store::partition::resolve_name;
+use serde::Deserialize as _;
+use serde_json::Value;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
@@ -23,13 +25,20 @@ use crate::migrate_058b::approved_lines::parse_legacy_approved_line;
 use crate::migrate_058b::digests::seal_value_digest;
 use crate::migrate_058b::files::rel_slash;
 
-/// Folds the `Approved:` lines and `approval-relay.json` of every change into its `change_state` chain, and returns the
-/// changes it chained.
+/// What [`fold_approval_lines`] chained, and the lines it left for [`follow_newer_lines`].
+pub(crate) struct Folded {
+    pub(crate) chained: BTreeSet<ChangeId>,
+    /// The approval of a line that is newer than every record of a change folded before: a canon of before the fold wrote
+    /// it on a branch that held no record.
+    pub(crate) newer: Vec<ChangeState>,
+}
+
+/// Folds the `Approved:` lines and `approval-relay.json` of every change into its `change_state` chain.
 pub(crate) fn fold_approval_lines(
     repo: &Path,
     ledger: &Path,
     draft: &mut Draft,
-) -> Result<BTreeSet<ChangeId>, CliError> {
+) -> Result<Folded, CliError> {
     let Draft {
         removals_set,
         unmatched_relay_entries,
@@ -45,6 +54,7 @@ pub(crate) fn fold_approval_lines(
     // Step 3: Fold legacy `Approved:` lines & `approval-relay.json` into `change_state` chain
     // ------------------------------------------------------------------------
     let mut chained_changes: BTreeSet<ChangeId> = BTreeSet::new();
+    let mut newer = Vec::new();
     let changes_dir = repo.join(paths::CHANGES_DIR);
     if changes_dir.is_dir() {
         let mut change_dirs: Vec<PathBuf> = fs::read_dir(&changes_dir)
@@ -124,6 +134,20 @@ pub(crate) fn fold_approval_lines(
                     && cs.envelope.schema >= RecordKind::ChangeState.schema_version()
             });
             if already_folded {
+                let newest = existing_for_change
+                    .iter()
+                    .map(|(_, cs)| cs.envelope.at)
+                    .max();
+                if let Some(line) = legacy_approval_line(&brief_text)
+                    .filter(|line| crate::brief::approved_at(line) > newest)
+                {
+                    newer.push(parse_legacy_approved_line(
+                        &change_id,
+                        line,
+                        &relay_entries,
+                        &mut BTreeSet::new(),
+                    )?);
+                }
                 continue;
             }
 
@@ -186,23 +210,7 @@ pub(crate) fn fold_approval_lines(
             let mut prev_digest: Option<String> = None;
             for (old_rel, mut cs) in chain {
                 cs.supersedes.clone_from(&prev_digest);
-                cs.envelope.schema = RecordKind::ChangeState.schema_version();
-                let mut val = serde_json::to_value(&cs).map_err(|e| {
-                    refused(
-                        "MIGRATION_INVALID",
-                        format!("cannot serialize change_state: {e}"),
-                    )
-                })?;
-                let dig = seal_value_digest(&mut val)?;
-                let tier_rel = resolve_name(RecordKind::ChangeState, &val)
-                    .map_err(|e| {
-                        refused(
-                            "MIGRATION_INVALID",
-                            format!("cannot name change_state: {e}"),
-                        )
-                    })?
-                    .relative_path(RecordKind::ChangeState.as_str(), "json");
-                let new_rel = rel_slash(repo, &ledger.join(&tier_rel));
+                let (new_rel, val, dig) = sealed(repo, ledger, &mut cs)?;
                 if let Some(old_path) = old_rel {
                     if old_path != new_rel {
                         removals_set.insert(old_path.clone());
@@ -219,7 +227,10 @@ pub(crate) fn fold_approval_lines(
         }
     }
 
-    Ok(chained_changes)
+    Ok(Folded {
+        chained: chained_changes,
+        newer,
+    })
 }
 
 /// Chains the `change_state` records of every change [`fold_approval_lines`] did not.
@@ -298,23 +309,7 @@ pub(crate) fn chain_change_states(
         for (old_path, mut cs) in group {
             let old_dig = cs.envelope.digest.clone();
             cs.supersedes.clone_from(&prev_digest);
-            cs.envelope.schema = RecordKind::ChangeState.schema_version();
-            let mut val = serde_json::to_value(&cs).map_err(|e| {
-                refused(
-                    "MIGRATION_INVALID",
-                    format!("cannot serialize change_state: {e}"),
-                )
-            })?;
-            let dig = seal_value_digest(&mut val)?;
-            let tier_rel = resolve_name(RecordKind::ChangeState, &val)
-                .map_err(|e| {
-                    refused(
-                        "MIGRATION_INVALID",
-                        format!("cannot name change_state: {e}"),
-                    )
-                })?
-                .relative_path(RecordKind::ChangeState.as_str(), "json");
-            let new_rel = rel_slash(repo, &ledger.join(&tier_rel));
+            let (new_rel, val, dig) = sealed(repo, ledger, &mut cs)?;
             if old_path != new_rel {
                 removals_set.insert(old_path.clone());
                 planned_records.remove(&old_path);
@@ -329,4 +324,57 @@ pub(crate) fn chain_change_states(
     }
 
     Ok(())
+}
+
+/// Writes each of `newer` after the head of its change's chain, which [`chain_change_states`] has made one.
+pub(crate) fn follow_newer_lines(
+    repo: &Path,
+    ledger: &Path,
+    newer: Vec<ChangeState>,
+    draft: &mut Draft,
+) -> Result<(), CliError> {
+    for mut cs in newer {
+        let chain: Vec<ChangeState> = draft
+            .planned_records
+            .values()
+            .filter(|(kind, ..)| *kind == RecordKind::ChangeState)
+            .filter_map(|(_, val, _)| ChangeState::deserialize(val).ok())
+            .filter(|state| state.change_id == cs.change_id)
+            .collect();
+        let refs: Vec<&ChangeState> = chain.iter().collect();
+        let head = canon_gate::set_aside::resolve_chain_head(&cs.change_id, &refs)
+            .map_err(|violation| refused("MIGRATION_INVALID", violation.detail))?;
+        cs.supersedes = head.and_then(|head| head.envelope.digest.clone());
+        let (rel, val, dig) = sealed(repo, ledger, &mut cs)?;
+        draft.folded_rels.push(rel.clone());
+        draft
+            .planned_records
+            .insert(rel, (RecordKind::ChangeState, val, dig));
+    }
+    Ok(())
+}
+
+/// `cs` as the record file the run writes: its path, its value and its digest.
+fn sealed(
+    repo: &Path,
+    ledger: &Path,
+    cs: &mut ChangeState,
+) -> Result<(String, Value, String), CliError> {
+    cs.envelope.schema = RecordKind::ChangeState.schema_version();
+    let mut val = serde_json::to_value(&*cs).map_err(|e| {
+        refused(
+            "MIGRATION_INVALID",
+            format!("cannot serialize change_state: {e}"),
+        )
+    })?;
+    let dig = seal_value_digest(&mut val)?;
+    let tier_rel = resolve_name(RecordKind::ChangeState, &val)
+        .map_err(|e| {
+            refused(
+                "MIGRATION_INVALID",
+                format!("cannot name change_state: {e}"),
+            )
+        })?
+        .relative_path(RecordKind::ChangeState.as_str(), "json");
+    Ok((rel_slash(repo, &ledger.join(&tier_rel)), val, dig))
 }

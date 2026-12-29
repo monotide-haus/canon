@@ -64,29 +64,40 @@ const HEADER: &str = "\
 # `canon policy approve --approver <who>`: the agent doing the work should not
 # write the rules it is graded by.
 #
+";
+
+// The comments of the `lint` section, which `canon migrate` writes too.
+pub(crate) const LEVELS_DOC: &str = "\
 # A rule under `lint` has a level: off, hint, info, warn or error. Only error
 # blocks. A rule that is turned on judges the records written after its
 # approval. `canon policy get` lists every rule with its level and options.
-lint:
-  rules:
-    # Every scenario needs evidence (`canon evidence add`), and none that
-    # contradicts another. `scope: [building, verifying]` instead of `all` asks
-    # it only of scenarios whose subject is in one of those statuses.
-    evidence-missing: { level: error, options: { scope: all } }
-    evidence-divergent: { level: error, options: { scope: all } }
-    # A change records at most this many review rounds in each stage (plan,
-    # code). A later round needs an escalation to the human
-    # (`--escalation <ref>` on `canon reviews brief` and `canon findings create`).
-    review-rounds: { level: error, options: { max_rounds: 3 } }
 ";
 
-const CASES_DOC: &str = "    # Every feature surface (`<area>.<surface>`) needs at least one
+pub(crate) const EVIDENCE_DOC: &str =
+    "    # Every scenario needs evidence (`canon evidence add`), and none that
+    # contradicts another. `scope: [building, verifying]` instead of `all` asks
+    # it only of scenarios whose subject is in one of those statuses.
+";
+const EVIDENCE_KEY: &str = "    evidence-missing: { level: error, options: { scope: all } }
+    evidence-divergent: { level: error, options: { scope: all } }
+";
+
+pub(crate) const ROUNDS_DOC: &str =
+    "    # A change records at most this many review rounds in each stage (plan,
+    # code). A later round needs an escalation to the human
+    # (`--escalation <ref>` on `canon reviews brief` and `canon findings create`).
+";
+const ROUNDS_KEY: &str = "    review-rounds: { level: error, options: { max_rounds: 3 } }\n";
+
+pub(crate) const CASES_DOC: &str =
+    "    # Every feature surface (`<area>.<surface>`) needs at least one
     # `@case:failure` scenario, so no feature is specified by its golden
     # path alone.
 ";
 const CASES_KEY: &str = "    case-missing: { level: error, options: { cases: [failure] } }\n";
 
-const REVIEW_DOC: &str = "    # Every scenario of a subject in `verifying` or `shipped` needs a
+pub(crate) const REVIEW_DOC: &str =
+    "    # Every scenario of a subject in `verifying` or `shipped` needs a
     # review (`canon reviews scenario`) by an actor other than its evidence
     # author. An open blocker finding on an adopted change blocks, and so does
     # one closed as fixed until new evidence and a review saw the fix.
@@ -113,7 +124,11 @@ fn commented(text: &str) -> String {
 /// zero diagnostics through `canon_gate::PolicyResolution::resolve`, and
 /// [`detect`] infers `level` from its rules alone.
 pub fn starter_policy(level: PolicyLevel) -> String {
-    let mut out = format!("{LEVEL_LINE_PREFIX}{}\n{HEADER}", level.as_str());
+    let mut out = format!(
+        "{LEVEL_LINE_PREFIX}{}\n{HEADER}{LEVELS_DOC}lint:\n  rules:\n\
+         {EVIDENCE_DOC}{EVIDENCE_KEY}{ROUNDS_DOC}{ROUNDS_KEY}",
+        level.as_str()
+    );
     match level {
         PolicyLevel::Light => {
             out.push_str(RAISE);

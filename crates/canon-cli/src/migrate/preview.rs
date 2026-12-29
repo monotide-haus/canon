@@ -88,7 +88,7 @@ pub(crate) fn print_plan(
         || !storage.is_empty()
         || !retired.is_empty();
     if !plan.changes_files() {
-        if !names_work && briefs.is_empty() {
+        if !names_work && !briefs.writes() {
             log.line("canon migrate: nothing to migrate; the repo is on the 0.17 layout, the 0.30 names and the `storage:` setting");
         }
         if index_changes {

@@ -162,7 +162,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
         || !names.gitignore_lines.is_empty()
         || !step.is_empty()
         || !retired.is_empty()
-        || !briefs.is_empty()
+        || briefs.writes()
         || migrate_briefs::resume_backup(&repo).is_some()
         || !plan.roots.is_empty()
         || !plan.comments.is_empty()
@@ -237,10 +237,17 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     listed.extend(retired.effects());
     // 0.73: the policy after every step that needs no person, so that its approval holds none of them up. The rebuild of the
     // index is none: a corpus that is not clean plans it every time.
-    if listed.iter().all(|effect| effect.action == "rebuild") {
-        if let Some(code) =
-            crate::migrate_lint::run(&repo, mode, &relay_args, pins.as_ref().ok(), json)
-        {
+    if listed.iter().all(|effect| !acts_on_a_file(effect)) {
+        if let Some(code) = crate::migrate_lint::run(
+            &repo,
+            mode,
+            &relay_args,
+            crate::migrate_lint::Beside {
+                old_reviews: pins.as_ref().ok(),
+                left: &briefs.kept_lines(),
+            },
+            json,
+        ) {
             return code;
         }
     }
@@ -395,10 +402,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     };
     // Everything a step may touch is copied once more, whole, so `canon migrate-revert` can undo every step; a
     // repeat that only rebuilds the index leaves no snapshot (the newest one stays the one to revert).
-    let snapshotted = safe_plan
-        .effects()
-        .iter()
-        .any(|effect| effect.action != "rebuild");
+    let snapshotted = safe_plan.effects().iter().any(acts_on_a_file);
     let resume = migrate_briefs::resume_backup(&repo);
     let backup_path = if resume.is_some() {
         resume.clone()
@@ -664,4 +668,9 @@ pub(crate) fn run_again(why: &str) -> crate::next::After {
         actor: crate::status::StepActor::Agent,
         role: Some(crate::role::Role::Orchestrator),
     }])
+}
+
+/// Whether `effect` writes, moves or deletes: a `keep` names what stays, and the index is rebuilt from the records.
+fn acts_on_a_file(effect: &safety::Effect) -> bool {
+    effect.action != "rebuild" && effect.action != "keep"
 }

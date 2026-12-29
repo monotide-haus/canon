@@ -1768,6 +1768,14 @@ fn the_old_keys_of_a_policy_wait_for_the_answer_of_a_person_and_hold_nothing_up(
             &mut |folder| {
                 before_0631::take_apart(&folder.path.join(".canon"), digest8);
                 fs::write(folder.path.join(".canon/policy.yaml"), old).unwrap();
+                // a brief `canon migrate` of a checkout leaves in the old format holds the policy up in neither
+                let brief = folder.path.join(".canon/changes/names/brief.md");
+                fs::create_dir_all(brief.parent().unwrap()).unwrap();
+                fs::write(
+                    brief,
+                    "---\ntouches: []\n---\n# Names\n\n<!-- canon:hint keep -->\n",
+                )
+                .unwrap();
                 let _ = fs::remove_file(folder.path.join(".canon/policy.approval.json"));
                 true
             },
@@ -1797,7 +1805,10 @@ fn the_old_keys_of_a_policy_wait_for_the_answer_of_a_person_and_hold_nothing_up(
     assert_eq!(done["warnings"], json!([]), "{done}");
     assert_eq!(commits(&folder), count + 1, "one commit");
     let text = fs::read_to_string(&policy).unwrap();
-    assert!(text.starts_with("# reviews: three\nlint:\n"), "{text}");
+    assert!(
+        text.starts_with("# A rule under `lint`") && text.contains("\nlint:\n"),
+        "{text}"
+    );
     let held = fs::read(folder.join(".canon/policy.approval.json")).unwrap();
     let held: Value = serde_json::from_slice(&held).unwrap();
     assert_eq!(held["approved_by"], "Ada", "{held}");

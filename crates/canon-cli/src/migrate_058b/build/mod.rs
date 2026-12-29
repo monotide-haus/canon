@@ -31,6 +31,7 @@ use std::path::PathBuf;
 
 use self::approvals::chain_change_states;
 use self::approvals::fold_approval_lines;
+use self::approvals::follow_newer_lines;
 use self::progress_rows::upgrade_progress_rows;
 use self::records::upgrade_records;
 use self::references::close_references;
@@ -96,9 +97,10 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     upgrade_records(repo, &roots, &mut draft)?;
     let record_upgrades = draft.upgraded_rels.len();
     retire_strategy_files(repo, &mut draft)?;
-    let chained_changes = fold_approval_lines(repo, &roots.ledger, &mut draft)?;
+    let folded = fold_approval_lines(repo, &roots.ledger, &mut draft)?;
+    chain_change_states(repo, &roots.ledger, &folded.chained, &mut draft)?;
+    follow_newer_lines(repo, &roots.ledger, folded.newer, &mut draft)?;
     let brief_approvals_folded = draft.folded_rels.len();
-    chain_change_states(repo, &roots.ledger, &chained_changes, &mut draft)?;
     let references_rewritten = close_references(repo, &roots, &mut draft)?;
     verify_references(&draft.planned_records)?;
 

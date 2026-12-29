@@ -597,7 +597,7 @@ fn migrate_lint_04_the_preview_shows_both_sides_and_the_move_keeps_comments_and_
     let preview = preview_of_the_policy(repo);
     let shown = &preview["data"]["policy"];
     assert_eq!(shown["oldKeys"], json!(OLD_KEYS), "{shown:#}");
-    assert!(shown["lint"].as_str().unwrap().starts_with("lint:\n"));
+    assert!(shown["lint"].as_str().unwrap().contains("\nlint:\n"));
     let rules = shown["rules"].as_array().unwrap();
     let rounds = rules
         .iter()
@@ -620,9 +620,15 @@ fn migrate_lint_04_the_preview_shows_both_sides_and_the_move_keeps_comments_and_
     migrate(repo);
     let moved = policy(repo);
     assert!(
-        moved.starts_with("# the owner's rules\ntrust_required: {}\n# reviews: rounds\n# a day of commits\n# require_cases: no golden path alone\nlint:\n"),
+        moved.starts_with(
+            "# the owner's rules\ntrust_required: {}\n# A rule under `lint` has a level"
+        ),
         "{moved}"
     );
+    // The comments among the lines of an old key go with them.
+    for gone in ["# rounds", "a day of commits", "no golden path alone"] {
+        assert!(!moved.contains(gone), "{gone:?} is left in:\n{moved}");
+    }
     let state = answer(repo, &["policy", "get"]);
     assert_eq!(state["data"]["state"], "approved", "{state:#}");
     let rules = state["data"]["rules"].as_array().unwrap();
@@ -908,4 +914,139 @@ fn on_a_server_the_policy_waits_for_the_answer_of_a_person() {
     let preview = migrate(&[]);
     assert_eq!(preview["ok"], true, "{preview:#}");
     assert!(waiting(&preview).unwrap().contains("staleness.mode"));
+}
+
+/// The brief of the change `login`, which says `intent`, with the `Approved:` line of `at` a canon of before 0.58 wrote for it.
+fn approved_brief(intent: &str, at: &str) -> (String, String) {
+    let body = format!("# Login\n\n## Intent\n\n{intent}\n");
+    let digest = format!("sha256:{:x}", Sha256::digest(body.as_bytes()));
+    let brief = format!("{body}\nApproved: owner {at} — \"go\" (brief {digest})\n");
+    (brief, digest)
+}
+
+/// The `change_state` records of `change` in the ledger.
+fn change_states_of(repo: &Path, change: &str) -> Vec<Value> {
+    std::fs::read_dir(repo.join(".canon/ledger/kind=change_state"))
+        .unwrap()
+        .map(|entry| {
+            serde_json::from_slice::<Value>(&std::fs::read(entry.unwrap().path()).unwrap()).unwrap()
+        })
+        .filter(|state| state["change_id"] == change)
+        .collect()
+}
+
+/// A repository with old keys whose change `login` has its approval of 2026-12-09 folded into a record.
+fn repo_with_a_folded_approval() -> TempDir {
+    let dir = repo_with(EVERY_KEY);
+    let repo = dir.path();
+    write(
+        repo,
+        ".canon/changes/login/brief.md",
+        &approved_brief("Sign in.", "2026-12-09T13:39:17Z").0,
+    );
+    let preview = answer(repo, &["migrate"]);
+    let digest = preview["data"]["planDigest"].as_str().unwrap();
+    let done = answer(repo, &["migrate", "--commit", "--plan-digest", digest]);
+    assert_eq!(done["ok"], true, "{done:#}");
+    assert_eq!(change_states_of(repo, "login").len(), 1);
+    dir
+}
+
+/// migrate.lint.08
+#[test]
+fn migrate_lint_08_an_approval_line_newer_than_the_record_follows_it_and_the_policy_moves() {
+    let dir = repo_with_a_folded_approval();
+    let repo = dir.path();
+    let first = change_states_of(repo, "login").remove(0);
+    // A branch that held no record wrote the line with an older canon, and it was merged after the fold.
+    let (brief, brief_digest) = approved_brief("Sign in by mail.", "2026-12-10T05:28:05Z");
+    write(repo, ".canon/changes/login/brief.md", &brief);
+    // The same run folds another approval, so it has a plan without that line.
+    write(
+        repo,
+        ".canon/changes/logout/brief.md",
+        &approved_brief("Sign out.", "2026-12-09T13:39:17Z").0,
+    );
+
+    migrate(repo);
+    let states = change_states_of(repo, "login");
+    assert_eq!(states.len(), 2, "{states:#?}");
+    let new = states.iter().find(|state| **state != first).unwrap();
+    assert_eq!(new["at"], "2026-12-10T05:28:05Z", "{new:#}");
+    assert_eq!(new["approver"], "owner", "{new:#}");
+    assert_eq!(new["brief_digest"], brief_digest, "{new:#}");
+    assert_eq!(new["supersedes"], first["digest"], "{new:#}");
+
+    let again = answer(repo, &["migrate"]);
+    assert_eq!(again["data"]["effects"], json!([]), "{again:#}");
+    assert_eq!(change_states_of(repo, "login").len(), 2);
+}
+
+/// migrate.lint.09
+#[test]
+fn migrate_lint_09_an_approval_line_older_than_the_record_writes_nothing() {
+    let dir = repo_with_a_folded_approval();
+    let repo = dir.path();
+    let first = change_states_of(repo, "login");
+    write(
+        repo,
+        ".canon/changes/login/brief.md",
+        &approved_brief("Sign in by mail.", "2026-12-08T05:28:05Z").0,
+    );
+
+    migrate(repo);
+    assert_eq!(change_states_of(repo, "login"), first);
+}
+
+/// migrate.lint.10
+#[test]
+fn migrate_lint_10_a_brief_that_is_left_in_the_old_format_does_not_hold_the_policy_up() {
+    let dir = repo_with("reviews: { max_rounds: 3 }\n");
+    let repo = dir.path();
+    write(
+        repo,
+        ".canon/changes/named/brief.md",
+        "---\ntouches: []\n---\n# Names\n\n<!-- canon:hint keep -->\n",
+    );
+    let preview = answer(repo, &["migrate"]);
+    assert!(preview["data"]["policy"].is_object(), "{preview:#}");
+    let said = text(&run(repo, &["migrate"], &[]));
+    assert!(
+        said.contains("keep .canon/changes/named/brief.md"),
+        "{said}"
+    );
+
+    migrate(repo);
+    assert!(policy(repo).contains("\nlint:\n"));
+    let after = answer(repo, &["migrate"]);
+    assert!(after["data"]["policy"].is_null(), "{after:#}");
+    let said = text(&run(repo, &["migrate"], &[]));
+    for line in ["nothing to migrate", "keep .canon/changes/named/brief.md"] {
+        assert!(said.contains(line), "missing {line:?} in:\n{said}");
+    }
+}
+
+/// migrate.lint.11
+#[test]
+fn migrate_lint_11_while_an_old_key_is_left_the_gate_grades_no_lint_rule() {
+    let dir = lint_repo::repo();
+    let repo = dir.path();
+    drop_evidence(repo);
+    write_policy(repo, "spec_coverage: {}\nstaleness: { mode: off }\n");
+    let (code, data) = lint_repo::gate(repo);
+    assert_ne!(code, Some(0), "{data:#}");
+    let violations = data["violations"].as_array().unwrap();
+    assert!(
+        violations
+            .iter()
+            .all(|violation| violation["rule"].is_null()),
+        "{data:#}"
+    );
+    assert!(
+        violations.iter().any(|violation| violation["message"]
+            .as_str()
+            .unwrap()
+            .contains("canon migrate")),
+        "{data:#}"
+    );
 }

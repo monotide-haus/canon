@@ -333,6 +333,10 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         Some(Err(error)) => return Answer::refused(error),
     };
     found.extend(items.violations);
+    // With an old key left no level can be told: by its default a rule reports what the policy may have turned off.
+    if gate_context.policy.lint.has_old_keys() {
+        found.retain(|violation| !violation.is_lint());
+    }
     // What could not be read leaves the check without a verdict; a check that names no commit and no pull request says it
     // as the violation it is.
     let mut reasons: Vec<String> = Vec::new();
