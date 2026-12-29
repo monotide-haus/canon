@@ -40289,9 +40289,6 @@
             "cli": {
               "valueName": "TEXT"
             },
-            "domain": {
-              "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
-            },
             "help": "Short note explaining the declared health",
             "name": "note",
             "required": true,
@@ -40404,6 +40401,13 @@
         "validators": [
           {
             "arguments": [
+              "note"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the note is not blank."
+          },
+          {
+            "arguments": [
               "actor"
             ],
             "code": "INPUT_INVALID",
@@ -40432,6 +40436,15 @@
         "kind": "schemas",
         "operation": "milestones.health",
         "rejects": [
+          [
+            {
+              "actor": "ada",
+              "health": "at-risk",
+              "id": "first-release",
+              "note": "   ",
+              "session": "s1"
+            }
+          ],
           [
             {
               "actor": "a b",
@@ -40535,7 +40548,6 @@
               },
               "note": {
                 "description": "Short note explaining the declared health",
-                "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
                 "type": "string"
               },
               "repo": {
@@ -44166,9 +44178,9 @@
               "valueName": "TIMESTAMP"
             },
             "domain": {
-              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$"
+              "pattern": "^([1-9][0-9]*[hdwHDW]|[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?)$"
             },
-            "help": "Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)",
+            "help": "Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight), date-time (`2030-01-01T10:00:00Z`), or relative shorthand (`7d`, `24h`, `2w`)",
             "name": "since",
             "x-canon": {
               "option": "--since"
@@ -44766,8 +44778,8 @@
                 "type": "string"
               },
               "since": {
-                "description": "Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)",
-                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?$",
+                "description": "Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight), date-time (`2030-01-01T10:00:00Z`), or relative shorthand (`7d`, `24h`, `2w`)",
+                "pattern": "^([1-9][0-9]*[hdwHDW]|[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?)$",
                 "type": "string"
               },
               "status": {

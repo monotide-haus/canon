@@ -230,7 +230,7 @@ impl PortfolioBuilder {
         self.summary.milestones_at_risk += milestones_at_risk_count(&summary_val, &milestones_val);
 
         let repo_waiting = extract_waiting(repo, data);
-        fold_hot_sheet(repo, data, &repo_waiting, &mut self.hot_sheet);
+        merge_hot_sheet(repo, data, &repo_waiting, &mut self.hot_sheet);
         self.waiting_on_operator.extend(repo_waiting);
 
         self.repos.push(PortfolioRepo {
@@ -401,7 +401,7 @@ fn extract_waiting(repo: &str, data: &Value) -> Vec<Value> {
     waiting
 }
 
-fn fold_hot_sheet(
+fn merge_hot_sheet(
     repo: &str,
     data: &Value,
     repo_waiting: &[Value],

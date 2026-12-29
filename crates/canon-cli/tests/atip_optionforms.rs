@@ -56,6 +56,7 @@ const DATE_OPTIONS: [(&str, &[&str]); 5] = [
 /// The pattern of each option, as `arg_rules` writes it.
 const TIMESTAMP: &str = canon_cli::arg_rules::TIMESTAMP;
 const DATE_TIME: &str = canon_cli::arg_rules::DATE_TIME;
+const BOARD_SINCE: &str = canon_cli::arg_rules::BOARD_SINCE;
 
 /// An approval time as the same instant, in the spellings RFC 3339 reads.
 const ONE_INSTANT: [&str; 7] = [
@@ -310,6 +311,7 @@ fn admits(command: &str, option: &str, value: &Value) -> bool {
 fn pattern_of_option(option: &str) -> &'static str {
     match option {
         "approval-at" => DATE_TIME,
+        "since" => BOARD_SINCE,
         _ => TIMESTAMP,
     }
 }
@@ -1146,9 +1148,10 @@ fn atip_optionforms_11_each_option_declares_one_domain_in_every_command() {
         problems.join("\n")
     );
     assert!(!places().is_empty());
-    // The five date options say one declaration, and `--approval-at` another; each is a pattern of digits and separators.
+    // The four RFC-3339-only date options say one declaration, `--since` adds relative windows across `board` and `query`, and `--approval-at` says date-time; each is a pattern of digits and separators.
     let time: BTreeSet<String> = DATE_OPTIONS
         .iter()
+        .filter(|(option, _)| *option != "since")
         .flat_map(|(option, commands)| {
             commands.iter().map(move |command| {
                 option_of(doc_of(command), option).expect("a date option")["domain"].to_string()
@@ -1156,6 +1159,11 @@ fn atip_optionforms_11_each_option_declares_one_domain_in_every_command() {
         })
         .collect();
     assert_eq!(time.len(), 1, "{time:?}");
+    let since: BTreeSet<String> = ["board", "query"]
+        .iter()
+        .map(|command| option_of(doc_of(command), "since").expect("--since")["domain"].to_string())
+        .collect();
+    assert_eq!(since.len(), 1, "{since:?}");
     let approval: BTreeSet<String> = APPROVAL_AT_COMMANDS
         .iter()
         .map(|command| {
@@ -1164,7 +1172,7 @@ fn atip_optionforms_11_each_option_declares_one_domain_in_every_command() {
         .collect();
     assert_eq!(approval.len(), 1, "{approval:?}");
     assert_ne!(time, approval);
-    for pattern in [TIMESTAMP, DATE_TIME] {
+    for pattern in [TIMESTAMP, DATE_TIME, BOARD_SINCE] {
         assert_eq!(atip::domain::pattern_problem(pattern), None, "{pattern}");
         assert!(
             !pattern.contains("White_Space"),
@@ -1224,6 +1232,7 @@ fn atip_optionforms_12_the_table_of_values_inside_and_outside_each_domain_agrees
         // The parser of the value.
         let parsed = match *option {
             "approval-at" => canon_model::timestamp::parse_date_time(value).is_ok(),
+            "since" => canon_cli::board::parse_since_arg(value).is_ok(),
             _ => canon_model::timestamp::parse(value).is_ok(),
         };
         assert_eq!(parsed, *taken, "the parser of `--{option}` and {value:?}");

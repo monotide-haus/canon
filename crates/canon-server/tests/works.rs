@@ -1871,7 +1871,7 @@ fn roadmap_of(milestones: &[(&str, &str)]) -> String {
 
 /// Whether a list asked in the other repository names `work` under the milestone `id` of the first one.
 fn is_listed_under(world: &World, work: &str, id: &str) -> bool {
-    let input = json!({"milestone": format!("{REPOSITORY}:{id}")});
+    let input = json!({"milestone": [format!("{REPOSITORY}:{id}")]});
     let answer = world.asked("works.list", input, from_other()).unwrap();
     let works = answer["data"]["works"].as_array();
     works.is_some_and(|works| works.iter().any(|listed| listed["id"] == work))

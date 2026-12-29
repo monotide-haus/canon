@@ -115,7 +115,7 @@ pub struct BoardArgs {
     #[arg(long = "directives", value_name = "N")]
     pub directives: Vec<String>,
     /// Period window start for delta and burn-up reporting: an RFC 3339 date (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)
-    #[arg(long, value_name = "TIMESTAMP", value_parser = crate::board::parse_since_arg)]
+    #[arg(long, value_name = "TIMESTAMP", value_parser = crate::board::parse_since_shape_only)]
     pub since: Option<String>,
 }
 
@@ -169,9 +169,9 @@ pub struct QueryArgs {
     /// Record kind to read (e.g. work_event, strategy_item)
     #[arg(long, value_parser = crate::query::kind_parser(), value_name = "KIND")]
     pub kind: RecordKind,
-    /// Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight) or date-time (`2030-01-01T10:00:00Z`)
-    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
-    pub since: Option<DateTime<Utc>>,
+    /// Only records with at >= <since>: an RFC 3339 date (`2030-01-01`, UTC midnight), date-time (`2030-01-01T10:00:00Z`), or relative shorthand (`7d`, `24h`, `2w`)
+    #[arg(long, value_parser = crate::board::parse_since_shape_only, value_name = "TIMESTAMP")]
+    pub since: Option<String>,
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,
     #[arg(from_global)]

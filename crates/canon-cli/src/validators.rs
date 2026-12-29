@@ -525,10 +525,12 @@ pub fn refusal(
             ),
             MilestoneCommand::Health(args) => (
                 "canon milestones health",
-                crate::authors::check_arguments(
-                    args.author.actor.as_deref(),
-                    args.author.session_id.as_ref(),
-                ),
+                crate::roadmap::events::check_health_note(&args.note).and_then(|()| {
+                    crate::authors::check_arguments(
+                        args.author.actor.as_deref(),
+                        args.author.session_id.as_ref(),
+                    )
+                }),
             ),
         },
         Command::Export(args) => ("canon export", crate::retention::check_window(args)),

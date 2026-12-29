@@ -53,7 +53,7 @@ pub fn check(root: &Command, matches: &ArgMatches) -> Option<(String, CliError)>
                     .map(|_| ())
                     .map_err(|error| error.to_string())
             }
-        } else if words == ["board"] && long == "since" {
+        } else if long == "since" {
             |text| crate::board::parse_since_arg(text).map(|_| ())
         } else if super::value_name(arg) == "TIMESTAMP" {
             |text| {

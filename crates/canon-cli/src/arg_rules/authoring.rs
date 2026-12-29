@@ -467,6 +467,7 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon milestones reschedule first-release --target 2027-02-15 --reason delayed --actor ada"] },
         ]),
         ("milestones health", &[
+            Validator { arguments: &["note"], code: "INPUT_INVALID", description: "the note is not blank.", rejects: &["canon milestones health first-release --health at-risk --note \"   \" --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon milestones health first-release --health at-risk --note growing --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon milestones health first-release --health at-risk --note growing --actor ada"] },
         ]),

@@ -4,7 +4,8 @@ mod delta;
 mod helpers;
 mod types;
 
-pub use delta::parse_since_arg;
+pub(crate) use delta::parse_since;
+pub use delta::{parse_since_arg, parse_since_shape_only};
 pub use types::*;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
