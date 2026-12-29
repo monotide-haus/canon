@@ -125,6 +125,67 @@ pub struct RoadmapStatusSummary {
     pub violations_count: usize,
 }
 
+/// The default roadmap path inside `.canon/` used when `canon.yaml` omits `roadmap:`.
+pub(crate) const DEFAULT_CANON_ROADMAP_PATH: &str = ".canon/roadmap.json";
+
+/// Whether `.canon/roadmap.json` is present in `repo` (or is an invalid entry at that path).
+fn has_default_canon_roadmap(repo: &Path) -> bool {
+    !matches!(
+        resolve_contained_file(repo, Path::new(DEFAULT_CANON_ROADMAP_PATH)),
+        Ok(None)
+    )
+}
+
+/// Default `RoadmapSection` pointing at `.canon/roadmap.json` with `require_present: false` and no `status_path`.
+fn default_canon_roadmap_section() -> RoadmapSection {
+    RoadmapSection {
+        path: PathBuf::from(DEFAULT_CANON_ROADMAP_PATH),
+        ..RoadmapSection::default()
+    }
+}
+
+/// Load the effective `roadmap:` configuration for `repo`.
+/// Returns `Ok(Some(section))` when `canon.yaml` declares `roadmap:`, or when `canon.yaml` omits
+/// `roadmap:` and `.canon/roadmap.json` exists (resolved with `require_present: false` and
+/// `status_path: None`). Returns `Ok(None)` when `canon.yaml` omits `roadmap:` and
+/// `.canon/roadmap.json` is absent. Fails closed (`Err(CONFIG_INVALID)`) when `roadmap:` is
+/// present in `canon.yaml` but malformed or violates path constraints.
+pub(crate) fn load_effective_roadmap_section(
+    repo: &Path,
+) -> Result<Option<RoadmapSection>, CliError> {
+    if let Some(section) = load_roadmap_section(repo)? {
+        return Ok(Some(section));
+    }
+    if has_default_canon_roadmap(repo) {
+        return Ok(Some(default_canon_roadmap_section()));
+    }
+    Ok(None)
+}
+
+/// Validate the roadmap document at repo-relative `path` using the same schema, link, and cycle
+/// checks as `canon roadmap check`. Returns formatted violation strings (empty when the file is
+/// absent or valid).
+pub(crate) fn validate_roadmap_path(repo: &Path, path: &str) -> Result<Vec<String>, CliError> {
+    let ctx = checked_ctx(repo)?;
+    let registry = SchemaRegistry::load();
+    let now = Utc::now();
+    let mut gate_context = GateContext::load(ctx, &registry, now)
+        .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
+    crate::inventory::overlay_stale_index(&mut gate_context);
+    let cfg = RoadmapSection {
+        path: PathBuf::from(path),
+        status_path: None,
+        require_present: false,
+        ..RoadmapSection::default()
+    };
+    let report = evaluate(repo, &gate_context, &cfg, false, false);
+    Ok(report
+        .violations
+        .into_iter()
+        .map(|v| format!("{}: {} ({})", v.code, v.message, v.path))
+        .collect())
+}
+
 /// Load `roadmap:` from `canon.yaml` if the key is present.
 /// Returns `Ok(None)` when `canon.yaml` is absent or omits `roadmap:`.
 /// Fails closed (`Err(CONFIG_INVALID)`) when `roadmap:` is present but malformed or violates path constraints.
@@ -276,6 +337,7 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
     crate::legacy::announce(&repo);
     let (cfg, configured) = match load_roadmap_section(&repo) {
         Ok(Some(section)) => (section, true),
+        Ok(None) if has_default_canon_roadmap(&repo) => (default_canon_roadmap_section(), false),
         Ok(None) => (RoadmapSection::default(), false),
         Err(e) => return ExitCode::from(e.emit("roadmap check", json)),
     };
@@ -333,9 +395,9 @@ pub fn run_check(repo: &Path, strict: bool, json: bool) -> ExitCode {
     )
 }
 
-/// Violations contributed to `canon gate check` when `canon.yaml` declares `roadmap:`.
+/// Violations contributed to `canon gate check` when `canon.yaml` declares `roadmap:` or `.canon/roadmap.json` exists.
 pub(crate) fn gate_violations(repo: &Path, ctx: &GateContext) -> Vec<Violation> {
-    let cfg = match load_roadmap_section(repo) {
+    let cfg = match load_effective_roadmap_section(repo) {
         Ok(None) => return Vec::new(),
         Ok(Some(section)) => section,
         Err(e) => {
@@ -365,9 +427,9 @@ pub(crate) fn gate_violations(repo: &Path, ctx: &GateContext) -> Vec<Violation> 
         .collect()
 }
 
-/// Compact summary for `canon status` when `canon.yaml` declares `roadmap:`.
+/// Compact summary for `canon status` when `canon.yaml` declares `roadmap:` or `.canon/roadmap.json` exists.
 pub(crate) fn status_summary(repo: &Path, ctx: &GateContext) -> Option<RoadmapStatusSummary> {
-    match load_roadmap_section(repo) {
+    match load_effective_roadmap_section(repo) {
         Ok(None) => None,
         Ok(Some(cfg)) => {
             let report = evaluate(repo, ctx, &cfg, false, false);
@@ -586,7 +648,7 @@ fn validate_roadmap_file(
             violations.push(schema_violation(
                 "ROADMAP_MANUAL_STATUS_FORBIDDEN",
                 format!("{base_ptr}/status"),
-                "manual `status` field is forbidden in spec/roadmap.json; status is derived from links",
+                format!("manual `status` field is forbidden in {rel_label}; status is derived from links"),
             ));
         }
         for key in m_obj.keys() {

@@ -141,7 +141,7 @@ pub(crate) struct WorkSeen {
 }
 
 /// What is known of one change a milestone names.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct ChangeSeen {
     pub(crate) shipped: bool,
     /// Whether a subject of it is being built or verified.

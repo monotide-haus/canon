@@ -2124,3 +2124,53 @@ fn server_web_26_and_28_scenarios_api_and_access_guards() {
     let (unauth_status, _) = send("GET", &scenarios_url, &[], None);
     assert_eq!(unauth_status, 401);
 }
+
+#[test]
+fn works_board_03_server_exposes_board_on_v2_and_web_api() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+
+    // Authorized agent reads the single-repository board via the v2 operation endpoint.
+    let agent = setup.token("host-a", "*", &[]);
+    let v2 = server.repos(&agent, "reviewer", "board", None);
+    assert_eq!(v2.0, 200, "v2 board: {}", v2.1);
+    assert_eq!(v2.1["ok"], true, "v2 board: {}", v2.1);
+    assert_eq!(v2.1["data"]["repository"], REPOSITORY, "v2 board: {}", v2.1);
+    assert!(v2.1["data"]["asOf"].is_string(), "v2 board: {}", v2.1);
+    assert!(v2.1["data"]["works"].is_array(), "v2 board: {}", v2.1);
+    assert!(v2.1["data"]["milestones"].is_array(), "v2 board: {}", v2.1);
+    assert!(v2.1["data"]["subjects"].is_array(), "v2 board: {}", v2.1);
+    assert!(v2.1["data"]["summary"].is_object(), "v2 board: {}", v2.1);
+    assert!(v2.1["data"]["health"].is_string(), "v2 board: {}", v2.1);
+
+    // Authorized person reads the same repository board via `/web/api/repos/{owner}/{name}/board`.
+    let ana = setup.issuer.person("sub-ana");
+    let web_url = format!("{}/web/api/repos/{REPOSITORY}/board", server.base);
+    let web = send("GET", &web_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(web.0, 200, "web board: {}", web.1);
+    assert_eq!(web.1["ok"], true, "web board: {}", web.1);
+    assert_eq!(web.1["data"]["repository"], REPOSITORY, "web board: {}", web.1);
+    assert!(web.1["data"]["works"].is_array(), "web board: {}", web.1);
+    assert!(web.1["data"]["milestones"].is_array(), "web board: {}", web.1);
+    assert!(web.1["data"]["subjects"].is_array(), "web board: {}", web.1);
+}
+
+#[test]
+fn works_board_08_web_board_refuses_non_read_methods_with_405() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let ana = setup.issuer.person("sub-ana");
+    let web_url = format!("{}/web/api/repos/{REPOSITORY}/board", server.base);
+    let reply = send(
+        "POST",
+        &web_url,
+        &[
+            ("X-Id-Token", ana.as_str()),
+            ("Content-Type", "application/json"),
+        ],
+        Some(&json!({})),
+    );
+    assert_eq!(reply.0, 405, "POST web board should be 405: {}", reply.1);
+}

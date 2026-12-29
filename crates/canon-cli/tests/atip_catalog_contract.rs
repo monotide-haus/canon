@@ -179,9 +179,11 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     // 0.74 added `ci-runs add` (`canon-0-74-ci-run-staleness`).
     assert!(operations.insert("ci-runs.add"), "duplicate ci-runs.add");
     collections.insert("ci-runs");
+    // 0.75 added `board` (`canon-0-75-board`).
+    assert!(operations.insert("board"), "duplicate board");
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (145, 27, 5)
+        (146, 27, 5)
     );
     assert_eq!(
         tree["data"]["operations"]

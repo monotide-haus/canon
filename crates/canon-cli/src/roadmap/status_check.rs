@@ -638,3 +638,42 @@ fn is_sha40(s: &str) -> bool {
         && s.bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
+
+/// Optional structured sections passed through verbatim from `roadmap.status_path`.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct StatusExtras {
+    pub(crate) layers: Option<Value>,
+    pub(crate) rows: Option<Value>,
+    pub(crate) questions_waiting: Option<Value>,
+}
+
+/// Read `layers`, `rows`, and `questionsWaiting` from a configured status file when present and valid JSON.
+pub(crate) fn read_status_extras(repo: &Path, status_path: &Path) -> Option<StatusExtras> {
+    let raw = contained_text(repo, status_path).ok()??.ok()?;
+    let doc: Value = serde_json::from_str(&raw).ok()?;
+    let obj = doc.as_object()?;
+    let repo_obj = obj.get("repository").and_then(Value::as_object);
+    let layers = repo_obj
+        .and_then(|r| r.get("layers"))
+        .or_else(|| obj.get("layers"))
+        .or_else(|| obj.get("x-layers"))
+        .cloned();
+    let rows = repo_obj
+        .and_then(|r| r.get("rows"))
+        .or_else(|| obj.get("rows"))
+        .or_else(|| obj.get("x-rows"))
+        .cloned();
+    let questions_waiting = repo_obj
+        .and_then(|r| r.get("questionsWaiting"))
+        .or_else(|| obj.get("questionsWaiting"))
+        .or_else(|| obj.get("x-questionsWaiting"))
+        .cloned();
+    if layers.is_none() && rows.is_none() && questions_waiting.is_none() {
+        return None;
+    }
+    Some(StatusExtras {
+        layers,
+        rows,
+        questions_waiting,
+    })
+}

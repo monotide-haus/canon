@@ -186,6 +186,7 @@ pub fn run(cli: Cli) -> ExitCode {
             json,
             crate::cli::fields_text(&fields).as_deref(),
         )),
+        Command::Board(args) => ExitCode::from(crate::board::run(&args)),
         Command::Init(InitArgs {
             repo,
             no_agents_md,

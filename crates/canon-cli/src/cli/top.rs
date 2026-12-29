@@ -103,6 +103,20 @@ pub struct StatusArgs {
 }
 
 #[derive(Debug, Args)]
+pub struct BoardArgs {
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+    /// With --json, keep only these members of the board report (comma-separated field paths; `canon schema board --json` lists them under outputs[].fields.paths)
+    #[arg(long, value_name = "FIELDS", value_delimiter = ',')]
+    pub fields: Vec<String>,
+    /// Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable or comma-separated)
+    #[arg(long = "directives", value_name = "DIRECTIVE", value_delimiter = ',')]
+    pub directives: Vec<String>,
+}
+
+#[derive(Debug, Args)]
 pub struct ContextArgs {
     #[command(flatten)]
     pub repo: crate::cli::RepoArgs,

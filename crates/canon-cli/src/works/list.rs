@@ -31,7 +31,7 @@ fn state_of(wanted: StateArg) -> WorkState {
     }
 }
 /// Those of the standing `waits` of an open work whose time is over.
-fn overdue(found: &Found, waits: &[Wait], now: DateTime<Utc>) -> Vec<Wait> {
+pub(crate) fn overdue(found: &Found, waits: &[Wait], now: DateTime<Utc>) -> Vec<Wait> {
     let is_over = |stop: &Stop<'_>| stop.until.is_some_and(|until| until <= now);
     if found.state() != WorkState::Open {
         return Vec::new();
@@ -199,6 +199,57 @@ fn listed(
         });
     }
     Ok(works)
+}
+
+/// One work read from a single SQLite snapshot for `canon board`.
+pub(crate) struct BoardWorkRow {
+    pub(crate) found: Found,
+    pub(crate) line: super::report::WorkLine,
+    pub(crate) membership: crate::roadmap::membership::Membership,
+    pub(crate) already_done: Option<AlreadyDone>,
+    pub(crate) draft_at: Option<String>,
+}
+
+/// Every work of `place.here` read from one snapshot, newest opened first, without mutating holds.
+pub(crate) fn all_for_board(place: &Place) -> Result<Vec<BoardWorkRow>, CliError> {
+    let conn = place.db.conn();
+    let _moment = one_moment(conn)?;
+    let sql = |error: rusqlite::Error| db_error(&error.into());
+    let keys: Vec<i64> = conn
+        .prepare_cached("SELECT work.key FROM work JOIN repository ON repository.id = work.repository WHERE repository.name = ?1 ORDER BY work.opened_at DESC, work.key DESC")
+        .and_then(|mut stmt| {
+            let rows = stmt.query_map(params![place.here], |row| row.get(0))?;
+            rows.collect()
+        })
+        .map_err(sql)?;
+    let mut roadmaps = Roadmaps::new(place);
+    let leftovers = Leftovers::new(place);
+    let drafts = view::saved_drafts(place).map_err(|error| db_error(&error))?;
+    let mut rows = Vec::with_capacity(keys.len());
+    for key in keys {
+        let found = find::load(place, key)?;
+        let membership = if found.hidden {
+            crate::roadmap::membership::Membership::default()
+        } else {
+            roadmaps.of(&found)?
+        };
+        let line = view::line(place, &found)?;
+        let already_done = if found.hidden {
+            None
+        } else {
+            leftovers.of(&found, line.holder.as_ref())?
+        };
+        let saved = drafts.get(&found.id).filter(|_| !found.hidden);
+        let draft_at = view::draft_at(&found, saved);
+        rows.push(BoardWorkRow {
+            found,
+            line,
+            membership,
+            already_done,
+            draft_at,
+        });
+    }
+    Ok(rows)
 }
 
 pub(crate) fn run(args: &WorkListArgs) -> u8 {

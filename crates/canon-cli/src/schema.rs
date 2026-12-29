@@ -91,6 +91,7 @@ pub const META: &[CommandMeta] = &[
     row("adapter-validate", Read, &[O]),
     row("artifacts prune", Destructive, &[O]),
     row("artifacts verify", Read, &[O]),
+    row("board", Read, EVERYONE),
     row("briefs approve", Write, &[P, O]).note("--delegated approves under the policy's delegation: it writes only the brief, never the policy approval; a refused call writes nothing"),
     row("briefs get", Read, &[P, R]).note("keeps the derived index of the record files and `.feature` files (writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing) so that it opens only the change's own records; `--body` notes the digest of the text it showed under `canon/shown/` in the git directory, for the command that names it next; nothing else in the work tree changes, and a refused call writes no record"),
     row("briefs check", Read, &[P, R]).note("keeps the derived index of the record files and `.feature` files so that it opens only the change's own records: writes the gitignored .canon/index/records.json and .canon/index/.gitignore when one changed or it is missing; a current file is not written, and one that cannot be written changes no answer"),

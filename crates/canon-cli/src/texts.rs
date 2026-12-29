@@ -43,6 +43,8 @@ pub enum TextKind {
     /// A JSON Schema that a workflow definition names for an evidence.
     Schema,
     Settings,
+    /// A declarative roadmap JSON document.
+    Roadmap,
 }
 
 /// One text in the list.
@@ -229,6 +231,7 @@ struct Layout<'a> {
     specs: Vec<String>,
     workflows: Option<String>,
     scale: Option<String>,
+    roadmap: Option<String>,
     /// The evidence schemas the definitions name, read when first asked for.
     schemas: OnceCell<BTreeSet<String>>,
 }
@@ -242,11 +245,20 @@ impl<'a> Layout<'a> {
             .filter_map(|root| relative(repo, &root.root))
             .collect();
         let config = crate::workflow::define::config(repo).unwrap_or_default();
+        let roadmap = match crate::roadmap::load_roadmap_section(repo) {
+            Ok(Some(section)) => {
+                let path = crate::roadmap::normalize_rel_str(&section.path);
+                path.starts_with(".canon/").then_some(path)
+            }
+            Ok(None) => Some(crate::roadmap::DEFAULT_CANON_ROADMAP_PATH.to_string()),
+            Err(_) => None,
+        };
         Layout {
             repo,
             specs,
             workflows: config.root,
             scale: config.scale,
+            roadmap,
             schemas: OnceCell::new(),
         }
     }
@@ -296,6 +308,9 @@ impl<'a> Layout<'a> {
         if definition && self.workflows.as_deref().is_some_and(under) {
             return Some(TextKind::Workflow);
         }
+        if self.roadmap.as_deref() == Some(path) && contained(self.repo, path) {
+            return Some(TextKind::Roadmap);
+        }
         (self.schemas().contains(path) && takes_schema(self.repo, path)).then_some(TextKind::Schema)
     }
 
@@ -315,6 +330,7 @@ impl<'a> Layout<'a> {
         let mut found = BTreeSet::new();
         found.extend([CANON_YAML, POLICY_YAML, paths::PROJECT_FILE].map(str::to_string));
         found.extend(self.scale.clone());
+        found.extend(self.roadmap.clone());
         if let Ok(entries) = std::fs::read_dir(repo.join(paths::CHANGES_DIR)) {
             found.extend(
                 entries
@@ -379,7 +395,7 @@ fn named(repo: &Path, layout: &Layout, id: &str) -> Result<Named, CliError> {
     let Some(kind) = kind else {
         return Err(crate::cli_error::refused(
             "TEXT_NOT_FOUND",
-            format!("`{path}` is no brief, feature file, workflow definition, evidence schema or settings file of this repository"),
+            format!("`{path}` is no brief, feature file, workflow definition, evidence schema, roadmap or settings file of this repository"),
         )
         .field("/id")
         .hint(atip::Hint::text("run `canon texts list` for the ids")));
@@ -646,6 +662,12 @@ fn problems(
                 }
             }
         }
+        TextKind::Roadmap => match crate::roadmap::validate_roadmap_path(repo, path) {
+            Ok(violations) => found.extend(violations),
+            Err(e) => {
+                found.insert(e.message().to_string());
+            }
+        },
         TextKind::Brief => {
             if let (Some(change), Ok(text)) =
                 (brief_change(path), std::fs::read_to_string(repo.join(path)))
@@ -748,7 +770,11 @@ fn put(repo: &Path, args: &TextPutArgs) -> Result<Saved, CliError> {
             )));
         }
     }
-    let (before, _) = problems(repo, &layout, &path, kind);
+    let (before, _) = if kind == TextKind::Roadmap {
+        (BTreeSet::new(), Vec::new())
+    } else {
+        problems(repo, &layout, &path, kind)
+    };
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent).map_err(|e| write_failed(&path, &e))?;
     }
@@ -1095,6 +1121,7 @@ mod tests {
         for path in [
             "canon.yaml",
             ".canon/policy.yaml",
+            ".canon/roadmap.json",
             ".canon/changes/add-login/brief.md",
             ".canon/specs/kind=feature/area=remote/sync.feature",
             "spec/flows/review@2.yaml",

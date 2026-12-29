@@ -142,7 +142,8 @@ impl Operations {
             || call.operation.starts_with("items.")
             || call.operation.starts_with("milestones.")
             || call.operation.starts_with("directives.")
-            || call.operation == "roadmap.check";
+            || call.operation == "roadmap.check"
+            || call.operation == "board";
         if !reads_works {
             return Ok(None);
         }
@@ -151,11 +152,11 @@ impl Operations {
             .as_ref()
             .ok_or_else(|| error("INTERNAL", "this server keeps no works"))?;
         // what is judged from the works, the lines and the roadmaps of other repositories too. A refusal depends on it for some,
-        // so they are waited for; `works get` and `works list` are read too often to be held up
+        // so they are waited for; `works get`, `works list` and `board` are read too often to be held up
         let others = match call.operation {
             "works.open" | "works.describe" | "works.search" | "directives.list"
             | "directives.get" => Others::Awaited,
-            "works.get" | "works.list" => Others::AsHeld,
+            "works.get" | "works.list" | "board" => Others::AsHeld,
             _ => Others::Unasked,
         };
         works

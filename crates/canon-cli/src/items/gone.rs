@@ -605,7 +605,7 @@ impl Texts<'_> {
 /// The milestones that name an item no more, when the repository has a roadmap where the range begins. It refuses nothing,
 /// so a roadmap that does not read costs this notice and says so; what is wrong with it is for `canon roadmap check`.
 fn milestone_notice(sides: &Sides, texts: &mut Texts<'_>) -> Option<Notice> {
-    let Ok(section) = crate::roadmap::load_roadmap_section(texts.repo) else {
+    let Ok(section) = crate::roadmap::load_effective_roadmap_section(texts.repo) else {
         return None;
     };
     let path = crate::roadmap::normalize_rel_str(&section.unwrap_or_default().path);

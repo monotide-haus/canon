@@ -33,6 +33,7 @@ pub mod artifacts;
 pub mod artifacts_prune;
 pub mod authority;
 pub mod authors;
+pub mod board;
 pub mod brief;
 pub mod brief_approve;
 pub mod brief_bind;

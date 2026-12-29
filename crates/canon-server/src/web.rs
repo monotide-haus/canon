@@ -7,6 +7,7 @@
 //! | `GET /web/…` | the pages (`web.html`), which read the path |
 //! | `GET /web/assets/<name>` | a file of the pages |
 //! | `GET /web/api/me` | who is signed in, who may approve, and the repositories |
+//! | `GET /web/api/repos/{owner}/{name}/board` | `board` |
 //! | `GET /web/api/repos/{owner}/{name}/briefs` | `briefs list` |
 //! | `GET /web/api/repos/{owner}/{name}/specs` | `texts list`, feature files only (`{complete, specs}`) |
 //! | `GET /web/api/repos/{owner}/{name}/specs/{id}` | `texts get`, feature files only (`404` for other kinds) |
@@ -675,6 +676,10 @@ impl Pages {
             .filter(|repository| caller.may(repository))
             .ok_or_else(not_found)?;
         match rest {
+            ["board"] if reads => Ok(json_response(
+                200,
+                &self.operation(&repository, caller, "board", json!({}))?,
+            )),
             ["briefs"] if reads => Ok(json_response(
                 200,
                 &self.operation(&repository, caller, "briefs.list", json!({"all": true}))?,
@@ -713,7 +718,7 @@ impl Pages {
                     })
                 },
             ),
-            ["briefs" | "specs" | "scenarios"]
+            ["board" | "briefs" | "specs" | "scenarios"]
             | ["specs" | "changes", _]
             | ["changes", _, "files", _]
             | ["changes", _, "approve"]
