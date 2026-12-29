@@ -83,3 +83,5 @@ User names: `canon gate check`, `--pull-request`, `--diff`, `--change`, `touches
 - `git` 기록으로 누가 파일을 고쳤는지 짐작하는 일.
 - 트리거와 `canon.yaml`의 형식, 면제 규칙.
 - 새 기록이나 새 frontmatter 키.
+
+Approved: journey 2026-12-29T07:09:10Z (approval) — "clean plan review: round 2 approve, no open blocker (review 01MB09XE2DH1DJCPWFVRS6A3VF)" (delegated to orchestrator secretariat under policy sha256:deb3548354b1e366fd199674793adec3bd9305cd469e0430e4a0f80323a06f23 after review 01MB09XE2DH1DJCPWFVRS6A3VF) (code tree 1b096fd202c17571e05e20d8a0bec8cf0f4cae53) (brief sha256:9eff9b55c142b34bf670818eb90f0c6242e75f82951a4577a7171c2737427514)
