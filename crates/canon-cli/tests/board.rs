@@ -546,10 +546,7 @@ fn works_board_01_settled_directive_and_unverified_link_flags() {
     );
 
     // 3) A work whose target item was later removed from docs gets `unverifiedLink: true`.
-    let bad_link_id = shop.opened(
-        "ada",
-        &["design#payment", "--title", "Removed item target"],
-    );
+    let bad_link_id = shop.opened("ada", &["design#payment", "--title", "Removed item target"]);
     write(
         shop.repo(),
         "docs/design.md",
