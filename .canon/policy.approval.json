@@ -1,11 +1,20 @@
 {
-  "policy_digest": "sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "format": 2,
+  "policy_digest": "sha256:1fb56cce376e1a356742f22f3f08b5a92081889355417219884c08eb19e04c93",
   "approved_by": "journey",
-  "approved_at": "2026-12-14T13:24:33Z",
-  "note": "journey approved in guillotine #783: 이 digest로 승인",
+  "approved_at": "2026-12-29T01:30:42Z",
+  "meaning": "approval",
+  "note": "approve a (켜는 날부터 센다)",
   "relay": {
     "role": "orchestrator",
-    "actor": "canon-PER",
-    "tool": "guillotine"
-  }
+    "actor": "canon-owner",
+    "tool": "chat"
+  },
+  "on_behalf_of": "journey",
+  "quoted_from": {
+    "source": "GT-1481",
+    "via": "chat",
+    "exact": "approve a (켜는 날부터 센다)"
+  },
+  "operation_id": "01MAZPQJPY0SV7K0SG63YE9N2Q"
 }
