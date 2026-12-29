@@ -370,6 +370,10 @@
       "batchFailsAt": [{"input":[{"id":"fixture@v1","manifest":"prompt-manifest.json"},{"id":"fixture@v1","manifest":"prompt-manifest.json","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "prompts.create", "arguments": {"id": "fixture@v1", "manifest": "prompt-manifest.json"}}]
     },
+    "ci-runs.add": {
+      "batchFailsAt": [{"input":[{"report":["junit:fixture-report.xml"]},{"report":["junit:fixture-report.xml"],"repo":"fixture-doc.md"}],"index":1}],
+      "ok": [{"operation": "ci-runs.add", "arguments": {"report": ["junit:fixture-report.xml"]}}]
+    },
     "evidence.add-all": {
       "batchFailsAt": [{"input":[{"report":["junit:fixture-report.xml"],"role":"implementer"},{"report":["junit:fixture-report.xml"],"role":"implementer","repo":"fixture-doc.md"}],"index":1}],
       "ok": [{"operation": "evidence.add-all", "arguments": {"report": ["junit:fixture-report.xml"], "role": "implementer"}}]

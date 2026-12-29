@@ -176,9 +176,12 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     for id in ["findings.settle", "workflows.retire"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
+    // 0.74 added `ci-runs add` (`canon-0-74-ci-run-staleness`).
+    assert!(operations.insert("ci-runs.add"), "duplicate ci-runs.add");
+    collections.insert("ci-runs");
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (144, 26, 5)
+        (145, 27, 5)
     );
     assert_eq!(
         tree["data"]["operations"]

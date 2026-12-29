@@ -725,6 +725,13 @@ fn said_by(operation: &str, envelope: &Value) -> Value {
             index.remove("rebuilt");
         }
     }
+    if operation == "ci-runs.add" {
+        if let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut) {
+            if data.contains_key("location") {
+                data.insert("location".into(), Value::String("<made>".into()));
+            }
+        }
+    }
     said
 }
 
