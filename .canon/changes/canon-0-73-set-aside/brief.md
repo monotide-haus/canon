@@ -61,3 +61,5 @@ User names: `canon briefs check`, `canon briefs approve`, `canon.yaml`, `workflo
 
 - 참조가 가리키는 결정이 실제로 있는지 확인하는 일.
 - 「대신하는 결정」 절의 줄. 그 줄은 지금의 규칙이 본다.
+
+Approved: journey 2026-12-29T06:58:49Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MB09DDKN2527H3H76HC2WC3X)" (delegated to orchestrator secretariat under policy sha256:deb3548354b1e366fd199674793adec3bd9305cd469e0430e4a0f80323a06f23 after review 01MB09DDKN2527H3H76HC2WC3X) (code tree 1b096fd202c17571e05e20d8a0bec8cf0f4cae53) (brief sha256:e7169f0510eaa88031baae52813264eed0aa5f0eddefcc07eab70e5ef84a65a1)
