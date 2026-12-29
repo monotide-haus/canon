@@ -98,3 +98,5 @@ User names: `works.get`, `works.list`, `version`, `draftAt`, `movedAt`, `holder.
 - 클라이언트가 답을 간직하는 일, 바뀐 일만 고르는 거르개, 서버가 먼저 알리는 일.
 - `works.get`이 아닌 읽기.
 - 들여온 뒤 요청 하나가 이름을 적은 커밋.
+
+Approved: journey 2026-12-29T06:58:35Z (approval) — "clean plan review: round 1 approve, no open blocker (review 01MB00N7J3YA79HJ5X1V1BZWAD)" (delegated to orchestrator secretariat under policy sha256:deb3548354b1e366fd199674793adec3bd9305cd469e0430e4a0f80323a06f23 after review 01MB00N7J3YA79HJ5X1V1BZWAD) (code tree 1b096fd202c17571e05e20d8a0bec8cf0f4cae53) (brief sha256:08874a1f439bae537f7ae2fe84fd466ea97cfbdbca9e8214db8e18e664c94f68)
