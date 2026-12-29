@@ -1,8 +1,6 @@
 //! Detection of records, progress rows and strategy files that still wait for the 0.58b migration.
 
-use canon_model::envelope::RecordKind;
 use canon_model::paths;
-use canon_model::records::ChangeDecision;
 use canon_store::sqlite_tier::SqliteTier;
 use canon_store::tier::StoredRow;
 use serde_json::Map;
@@ -12,6 +10,7 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use super::approval_state::is_read_by_record;
 use super::approved_lines::collect_approved_lines;
 use super::files::collect_all_files;
 use super::files::collect_json_files;
@@ -113,12 +112,7 @@ fn find_unmigrated_in_tree(root: &Path) -> Result<Option<String>, CliError> {
                         .file_name()
                         .and_then(|n| n.to_str())
                         .unwrap_or_default();
-                    let has_backing = states.iter().any(|s| {
-                        s.change_id.as_str() == slug
-                            && s.state == ChangeDecision::Approved
-                            && s.envelope.schema >= RecordKind::ChangeState.schema_version()
-                    });
-                    if !has_backing {
+                    if !is_read_by_record(&states, slug) {
                         return Ok(Some(rel_slash(root, &brief)));
                     }
                 }

@@ -31,7 +31,6 @@ use std::path::PathBuf;
 
 use self::approvals::chain_change_states;
 use self::approvals::fold_approval_lines;
-use self::approvals::follow_newer_lines;
 use self::progress_rows::upgrade_progress_rows;
 use self::records::upgrade_records;
 use self::references::close_references;
@@ -85,6 +84,8 @@ pub(crate) struct Draft {
     pub(crate) folded_rels: Vec<String>,
     pub(crate) relay_files_removed: usize,
     pub(crate) pre_approval_states: BTreeMap<String, EffectiveApprovalState>,
+    // What the run names and leaves as it is: no plan by itself.
+    pub(crate) kept: Vec<Effect>,
 }
 
 /// Build the complete deterministic 0.58b migration plan without mutating disk.
@@ -97,10 +98,9 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
     upgrade_records(repo, &roots, &mut draft)?;
     let record_upgrades = draft.upgraded_rels.len();
     retire_strategy_files(repo, &mut draft)?;
-    let folded = fold_approval_lines(repo, &roots.ledger, &mut draft)?;
-    chain_change_states(repo, &roots.ledger, &folded.chained, &mut draft)?;
-    follow_newer_lines(repo, &roots.ledger, folded.newer, &mut draft)?;
+    let chained_changes = fold_approval_lines(repo, &roots.ledger, &mut draft)?;
     let brief_approvals_folded = draft.folded_rels.len();
+    chain_change_states(repo, &roots.ledger, &chained_changes, &mut draft)?;
     let references_rewritten = close_references(repo, &roots, &mut draft)?;
     verify_references(&draft.planned_records)?;
 
@@ -120,10 +120,11 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         folded_rels,
         relay_files_removed,
         pre_approval_states,
+        kept,
         ..
     } = draft;
     let ledger = roots.ledger;
-    let mut summary_effects: Vec<Effect> = Vec::new();
+    let mut summary_effects: Vec<Effect> = kept;
 
     // Materialize all modified/new records into `writes_map`. What this loop writes is what the run leaves on disk,
     // so it is also where the migration event's output list comes from: each record written, at its final digest.

@@ -1,6 +1,7 @@
 //! The effective approval of each change before and after the migration, which must be equal.
 
 use canon_ingest::contract::Standing;
+use canon_model::envelope::RecordKind;
 use canon_model::files::brief::BriefRead;
 use canon_model::records::ChangeDecision;
 use canon_model::records::ChangeState;
@@ -9,19 +10,29 @@ use std::path::Path;
 
 use super::plan::EffectiveApprovalState;
 
+/// Whether `slug` holds a record of this format among `states`. Every canon that writes one reads the change by its records
+/// alone, so an `Approved:` line beside them approves nothing and lifts no `reopened`, `deferred` or `dropped`.
+pub(crate) fn is_read_by_record(states: &[ChangeState], slug: &str) -> bool {
+    states.iter().any(|state| {
+        state.change_id.as_str() == slug
+            && state.envelope.schema >= RecordKind::ChangeState.schema_version()
+    })
+}
+
 pub(crate) fn compute_pre_migration_approval_state(
     repo: &Path,
+    states: &[ChangeState],
     slug: &str,
     brief_text: &str,
 ) -> EffectiveApprovalState {
-    let states = crate::change_state::local_states(repo);
     let mut change_states: Vec<&ChangeState> = states
         .iter()
         .filter(|s| s.change_id.as_str() == slug)
         .collect();
     change_states.sort_by_key(|s| s.envelope.at);
 
-    let line = legacy_approval_line(brief_text);
+    let by_record = is_read_by_record(states, slug);
+    let line = legacy_approval_line(brief_text).filter(|_| !by_record);
     let line_at = line.and_then(crate::brief::approved_at);
 
     if let Some(latest_cs) = change_states.last() {
@@ -44,6 +55,9 @@ pub(crate) fn compute_pre_migration_approval_state(
                             latest_cs.brief_read.as_ref(),
                             brief_text,
                         );
+                    }
+                    if by_record {
+                        return EffectiveApprovalState::Unbound;
                     }
                 }
             }

@@ -85,20 +85,20 @@ Feature: migrate lint
   @case:happy
   @flow:canon-0-72-lint.F3
   @migrate.lint.08
-  Scenario: An approval line newer than the record of its change is recorded, and the policy still moves
+  Scenario: An approval line newer than the record of its change is named and approves nothing
     Given a policy with old keys and a change whose approval was folded into a record, with a later Approved line in its brief that an older canon wrote on a branch
-    When canon migrate folds it and then moves the policy with the approval of a person
-    Then a record of that line follows the one before with its approver, date and digest, the policy has a lint section, and a further canon migrate plans nothing
+    When canon migrate runs and then moves the policy with the approval of a person
+    Then the plan names the line as not read and says to run canon briefs approve, the change keeps its records as they were, and the policy has a lint section
 
   # canon: {"schema":1,"at":"2026-12-29T00:56:28Z","actor":{"agent_id":"lint-merge","role":"planner","session_id":"lint-merge-073"}}
   @subject:gate-trust-spine
   @case:edge
   @flow:canon-0-72-lint.F3
   @migrate.lint.09
-  Scenario: An approval line older than the record of its change writes nothing
-    Given a policy with old keys and a change whose approval was folded into a record, with an earlier Approved line in its brief
-    When canon migrate moves the policy with the approval of a person
-    Then the change keeps its one record and the policy has a lint section
+  Scenario: An approval line lifts no record that closed its change
+    Given a change whose record says dropped, deferred or reopened, with a later Approved line in its brief
+    When canon migrate runs and moves the policy with the approval of a person
+    Then the change keeps that one record
 
   # canon: {"schema":1,"at":"2026-12-29T01:17:08Z","actor":{"agent_id":"lint-merge","role":"planner","session_id":"lint-merge-073"}}
   @subject:gate-trust-spine
