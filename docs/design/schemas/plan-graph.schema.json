@@ -11,6 +11,11 @@
     "itemEvents",
     "directiveEvents",
     "settledDirectives",
+    "milestoneBases",
+    "edges",
+    "references",
+    "stopEnds",
+    "moves",
     "storage",
     "offline",
     "databaseAlternatives",
@@ -177,6 +182,171 @@
           },
           "directive": {
             "title": "the directive",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "milestoneBases": {
+      "title": "What a milestone is counted from",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "basis",
+          "theMilestoneNames",
+          "doneWhen"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "basis": {
+            "title": "basis",
+            "type": "string"
+          },
+          "theMilestoneNames": {
+            "title": "the milestone names",
+            "type": "string"
+          },
+          "doneWhen": {
+            "title": "done when",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "edges": {
+      "title": "What waits for what",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "whoWaits",
+          "forWhom",
+          "writtenBy",
+          "aCircleOfThisKind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "whoWaits": {
+            "title": "who waits",
+            "type": "string"
+          },
+          "forWhom": {
+            "title": "for whom",
+            "type": "string"
+          },
+          "writtenBy": {
+            "title": "written by",
+            "type": "string"
+          },
+          "aCircleOfThisKind": {
+            "title": "a circle of this kind",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "references": {
+      "title": "What a reference leads to",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "itIs",
+          "when",
+          "whatFollows"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "itIs": {
+            "title": "it is",
+            "type": "string"
+          },
+          "when": {
+            "title": "when",
+            "type": "string"
+          },
+          "whatFollows": {
+            "title": "what follows",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "stopEnds": {
+      "title": "What ends a stop",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "whatHappened",
+          "ends",
+          "howItIsTold"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "whatHappened": {
+            "title": "what happened",
+            "type": "string"
+          },
+          "ends": {
+            "title": "ends",
+            "type": "string"
+          },
+          "howItIsTold": {
+            "title": "how it is told",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "moves": {
+      "title": "What moves",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "whatWaited",
+          "movesWhen",
+          "to"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "whatWaited": {
+            "title": "what waited",
+            "type": "string"
+          },
+          "movesWhen": {
+            "title": "moves when",
+            "type": "string"
+          },
+          "to": {
+            "title": "to",
             "type": "string"
           }
         }

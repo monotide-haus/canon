@@ -155,6 +155,209 @@
       "directive": "`settled`"
     }
   ],
+  "milestoneBases": [
+    {
+      "id": "items",
+      "basis": "`items`",
+      "theMilestoneNames": "`links.items`",
+      "doneWhen": "every share is earned, and there is at least one"
+    },
+    {
+      "id": "works",
+      "basis": "`works`",
+      "theMilestoneNames": "no item, and works name it or `links.chains` does",
+      "doneWhen": "there is at least one work that was not withdrawn, and all are closed"
+    },
+    {
+      "id": "subjects",
+      "basis": "`subjects`",
+      "theMilestoneNames": "neither, and `links.canon` or `links.changes`",
+      "doneWhen": "all subjects and changes are shipped"
+    },
+    {
+      "id": "release",
+      "basis": "`release`",
+      "theMilestoneNames": "none of these, and `links.release`",
+      "doneWhen": "the tag is there"
+    },
+    {
+      "id": "nothing",
+      "basis": "`nothing`",
+      "theMilestoneNames": "none of these",
+      "doneWhen": "never: it is `unknown`, `nothing_to_count`"
+    }
+  ],
+  "edges": [
+    {
+      "id": "depends-on",
+      "whoWaits": "a milestone",
+      "forWhom": "each milestone of its `dependsOn`",
+      "writtenBy": "the owner of the roadmap: which thing must come first is a judgement",
+      "aCircleOfThisKind": "refused in one roadmap, shown across two"
+    },
+    {
+      "id": "wait",
+      "whoWaits": "a work",
+      "forWhom": "the work, item, milestone or directive of its `wait`",
+      "writtenBy": "whoever works on it, at the moment he is stuck",
+      "aCircleOfThisKind": "refused between works, else shown"
+    },
+    {
+      "id": "block",
+      "whoWaits": "the work that a `block` names",
+      "forWhom": "the work that says it",
+      "writtenBy": "whoever holds the blocking work",
+      "aCircleOfThisKind": "refused"
+    },
+    {
+      "id": "requires",
+      "whoWaits": "a step of a workflow",
+      "forWhom": "each step of its `requires`",
+      "writtenBy": "the author of the workflow",
+      "aCircleOfThisKind": "a problem of `workflows check`"
+    },
+    {
+      "id": "hands-to",
+      "whoWaits": "the step that is handed something",
+      "forWhom": "the step whose `handsTo` names it",
+      "writtenBy": "the author of the workflow",
+      "aCircleOfThisKind": "a problem of `workflows check`"
+    },
+    {
+      "id": "member",
+      "whoWaits": "a milestone",
+      "forWhom": "the open works it is counted by, or that are about its items",
+      "writtenBy": "computed",
+      "aCircleOfThisKind": "shown"
+    },
+    {
+      "id": "held-by-order",
+      "whoWaits": "an open work",
+      "forWhom": "each unfinished milestone that its own milestone depends on, unless the work serves that one too",
+      "writtenBy": "computed",
+      "aCircleOfThisKind": "shown"
+    }
+  ],
+  "references": [
+    {
+      "id": "here",
+      "itIs": "`here`",
+      "when": "the thing is there and not over",
+      "whatFollows": "the edge holds"
+    },
+    {
+      "id": "over",
+      "itIs": "`over`",
+      "when": "the work is closed, the milestone done, the item built, the directive answered",
+      "whatFollows": "nobody waits for it any more"
+    },
+    {
+      "id": "moved",
+      "itIs": "`moved`",
+      "when": "a line says where it went, or an imported work had this id before",
+      "whatFollows": "the edge goes to where it is now, and the answer names both ids"
+    },
+    {
+      "id": "left",
+      "itIs": "`left`",
+      "when": "the work was withdrawn, or the item or milestone dropped",
+      "whatFollows": "the edge holds and is shown with the reason: what was waited for will not come from there"
+    },
+    {
+      "id": "missing",
+      "itIs": "`missing`",
+      "when": "the repository was read to its end and has no such id",
+      "whatFollows": "refused in the repository's own files and in a new line; else shown (`REFERENCE_MISSING`)"
+    },
+    {
+      "id": "not-read",
+      "itIs": "`not_read`",
+      "when": "the repository is not ready, is not on the server, or the caller may not read it",
+      "whatFollows": "nothing is refused; states that rest on it are `unknown`, and only a count is told"
+    },
+    {
+      "id": "outside",
+      "itIs": "`outside`",
+      "when": "it is an address, or `where` and `ref`",
+      "whatFollows": "canon does not look; a line about that number ends it"
+    }
+  ],
+  "stopEnds": [
+    {
+      "id": "settled",
+      "whatHappened": "`works settle` on the stop",
+      "ends": "that stop",
+      "howItIsTold": "`settled`, with who, when, `resolution` and a reference"
+    },
+    {
+      "id": "outside",
+      "whatHappened": "a line `answered` or `nothing` about the number, not older than the stop",
+      "ends": "every `ask` and `wait` on that number, in every repository",
+      "howItIsTold": "`settled`, by the line"
+    },
+    {
+      "id": "computed",
+      "whatHappened": "the work it waits for closes, the item is built, the milestone is done, the directive is done or answered",
+      "ends": "a `wait` on it",
+      "howItIsTold": "`settled`, by that work, item, milestone or directive"
+    },
+    {
+      "id": "blocker",
+      "whatHappened": "the blocking work closes or is withdrawn",
+      "ends": "its `block`s",
+      "howItIsTold": "the blocked work is freed"
+    },
+    {
+      "id": "time",
+      "whatHappened": "`until` passes",
+      "ends": "a `wait` with a time",
+      "howItIsTold": "`over`: it holds nobody up any more, and is listed until somebody settles it"
+    },
+    {
+      "id": "withdrawn",
+      "whatHappened": "the work it waits for is withdrawn",
+      "ends": "nothing",
+      "howItIsTold": "`WAITS_FOR_WITHDRAWN`"
+    }
+  ],
+  "moves": [
+    {
+      "id": "items",
+      "whatWaited": "an item of the work",
+      "movesWhen": "the work delivered its code or text",
+      "to": "`built`, unless another open work is about it"
+    },
+    {
+      "id": "shares",
+      "whatWaited": "a share of a milestone",
+      "movesWhen": "the last of its items is built",
+      "to": "`earned`"
+    },
+    {
+      "id": "milestone",
+      "whatWaited": "the milestone",
+      "movesWhen": "its last share is earned",
+      "to": "`done`, with the time of the last thing it is built by"
+    },
+    {
+      "id": "works",
+      "whatWaited": "a work that waited for this one",
+      "movesWhen": "this one closed",
+      "to": "held up no more, unless another stop stands"
+    },
+    {
+      "id": "dependents",
+      "whatWaited": "a milestone that depends on that milestone",
+      "movesWhen": "that one is done",
+      "to": "its works can be next, and its forecast is computed anew"
+    },
+    {
+      "id": "directives",
+      "whatWaited": "a directive settled into the items",
+      "movesWhen": "each item was built since",
+      "to": "`done`"
+    }
+  ],
   "storage": [
     {
       "id": "events",
@@ -241,7 +444,7 @@
     {
       "id": "open",
       "event": "`open`",
-      "says": "kind, title, targets, list, deliverables, search record, trial, directives, branches, what was not compared, and for a finished result the reason to open it again"
+      "says": "kind, title, targets, list, deliverables, search record, trial, directives, branches, the milestones it names or why none, what was not compared, and for a finished result the reason to open it again"
     },
     {
       "id": "answer",
@@ -269,6 +472,11 @@
       "says": "what was looked for, said after the opening: notes of the search record"
     },
     {
+      "id": "place",
+      "event": "`place`",
+      "says": "the milestones the work serves, or why none; it takes the place of what was said before"
+    },
+    {
       "id": "hand-over",
       "event": "`hand_over`",
       "says": "to whom, the brief, the rows left, the number of the hold; for a take-over the reason"
@@ -276,7 +484,7 @@
     {
       "id": "ask-wait-block",
       "event": "`ask`, `wait`, `block`, and `settle`, which ends one",
-      "says": "whom or what, a reference"
+      "says": "whom, or what canon computes, or `where` and `ref` for something outside, or `until`; `settle` adds `settled_at`, `resolution`, a reference and a note"
     },
     {
       "id": "close",

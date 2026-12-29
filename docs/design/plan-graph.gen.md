@@ -52,6 +52,62 @@
 | <a id="settled-done"></a>none is open or put off, and each item the line names was built since, or something below it was | `done` |
 | <a id="settled-settled"></a>anything else | `settled` |
 
+## What a milestone is counted from
+
+| basis | the milestone names | done when |
+| --- | --- | --- |
+| <a id="milestone-basis-items"></a>`items` | `links.items` | every share is earned, and there is at least one |
+| <a id="milestone-basis-works"></a>`works` | no item, and works name it or `links.chains` does | there is at least one work that was not withdrawn, and all are closed |
+| <a id="milestone-basis-subjects"></a>`subjects` | neither, and `links.canon` or `links.changes` | all subjects and changes are shipped |
+| <a id="milestone-basis-release"></a>`release` | none of these, and `links.release` | the tag is there |
+| <a id="milestone-basis-nothing"></a>`nothing` | none of these | never: it is `unknown`, `nothing_to_count` |
+
+## What waits for what
+
+| who waits | for whom | written by | a circle of this kind |
+| --- | --- | --- | --- |
+| <a id="edge-depends-on"></a>a milestone | each milestone of its `dependsOn` | the owner of the roadmap: which thing must come first is a judgement | refused in one roadmap, shown across two |
+| <a id="edge-wait"></a>a work | the work, item, milestone or directive of its `wait` | whoever works on it, at the moment he is stuck | refused between works, else shown |
+| <a id="edge-block"></a>the work that a `block` names | the work that says it | whoever holds the blocking work | refused |
+| <a id="edge-requires"></a>a step of a workflow | each step of its `requires` | the author of the workflow | a problem of `workflows check` |
+| <a id="edge-hands-to"></a>the step that is handed something | the step whose `handsTo` names it | the author of the workflow | a problem of `workflows check` |
+| <a id="edge-member"></a>a milestone | the open works it is counted by, or that are about its items | computed | shown |
+| <a id="edge-held-by-order"></a>an open work | each unfinished milestone that its own milestone depends on, unless the work serves that one too | computed | shown |
+
+## What a reference leads to
+
+| it is | when | what follows |
+| --- | --- | --- |
+| <a id="reference-here"></a>`here` | the thing is there and not over | the edge holds |
+| <a id="reference-over"></a>`over` | the work is closed, the milestone done, the item built, the directive answered | nobody waits for it any more |
+| <a id="reference-moved"></a>`moved` | a line says where it went, or an imported work had this id before | the edge goes to where it is now, and the answer names both ids |
+| <a id="reference-left"></a>`left` | the work was withdrawn, or the item or milestone dropped | the edge holds and is shown with the reason: what was waited for will not come from there |
+| <a id="reference-missing"></a>`missing` | the repository was read to its end and has no such id | refused in the repository's own files and in a new line; else shown (`REFERENCE_MISSING`) |
+| <a id="reference-not-read"></a>`not_read` | the repository is not ready, is not on the server, or the caller may not read it | nothing is refused; states that rest on it are `unknown`, and only a count is told |
+| <a id="reference-outside"></a>`outside` | it is an address, or `where` and `ref` | canon does not look; a line about that number ends it |
+
+## What ends a stop
+
+| what happened | ends | how it is told |
+| --- | --- | --- |
+| <a id="stop-end-settled"></a>`works settle` on the stop | that stop | `settled`, with who, when, `resolution` and a reference |
+| <a id="stop-end-outside"></a>a line `answered` or `nothing` about the number, not older than the stop | every `ask` and `wait` on that number, in every repository | `settled`, by the line |
+| <a id="stop-end-computed"></a>the work it waits for closes, the item is built, the milestone is done, the directive is done or answered | a `wait` on it | `settled`, by that work, item, milestone or directive |
+| <a id="stop-end-blocker"></a>the blocking work closes or is withdrawn | its `block`s | the blocked work is freed |
+| <a id="stop-end-time"></a>`until` passes | a `wait` with a time | `over`: it holds nobody up any more, and is listed until somebody settles it |
+| <a id="stop-end-withdrawn"></a>the work it waits for is withdrawn | nothing | `WAITS_FOR_WITHDRAWN` |
+
+## What moves
+
+| what waited | moves when | to |
+| --- | --- | --- |
+| <a id="move-items"></a>an item of the work | the work delivered its code or text | `built`, unless another open work is about it |
+| <a id="move-shares"></a>a share of a milestone | the last of its items is built | `earned` |
+| <a id="move-milestone"></a>the milestone | its last share is earned | `done`, with the time of the last thing it is built by |
+| <a id="move-works"></a>a work that waited for this one | this one closed | held up no more, unless another stop stands |
+| <a id="move-dependents"></a>a milestone that depends on that milestone | that one is done | its works can be next, and its forecast is computed anew |
+| <a id="move-directives"></a>a directive settled into the items | each item was built since | `done` |
+
 ## Where each thing is stored
 
 | what | where | why |
@@ -90,14 +146,15 @@
 
 | event | says |
 | --- | --- |
-| <a id="work-event-open"></a>`open` | kind, title, targets, list, deliverables, search record, trial, directives, branches, what was not compared, and for a finished result the reason to open it again |
+| <a id="work-event-open"></a>`open` | kind, title, targets, list, deliverables, search record, trial, directives, branches, the milestones it names or why none, what was not compared, and for a finished result the reason to open it again |
 | <a id="work-event-answer"></a>`answer` | the other work, one of the five answers, a reference, a reason |
 | <a id="work-event-look"></a>`look` | what the second reader of a "separately" found |
 | <a id="work-event-import"></a>`import` | everything another tool knew of a work: title, former ids, repositories, holder, number, draft, brief, questions, waits, how it ended |
 | <a id="work-event-describe"></a>`describe` | of a work that was brought in: what `open` says, without the search record |
 | <a id="work-event-search"></a>`search` | what was looked for, said after the opening: notes of the search record |
+| <a id="work-event-place"></a>`place` | the milestones the work serves, or why none; it takes the place of what was said before |
 | <a id="work-event-hand-over"></a>`hand_over` | to whom, the brief, the rows left, the number of the hold; for a take-over the reason |
-| <a id="work-event-ask-wait-block"></a>`ask`, `wait`, `block`, and `settle`, which ends one | whom or what, a reference |
+| <a id="work-event-ask-wait-block"></a>`ask`, `wait`, `block`, and `settle`, which ends one | whom, or what canon computes, or `where` and `ref` for something outside, or `until`; `settle` adds `settled_at`, `resolution`, a reference and a note |
 | <a id="work-event-close"></a>`close` | the result of each deliverable, the state of each row, the time and commit it was true for, and whether it is the current result |
 | <a id="work-event-withdraw"></a>`withdraw` | the reason |
 
