@@ -18,7 +18,7 @@ Source: 이 저장소의 이슈 #469.
 | "absent, malformed, stale, or fabricated evidence MUST remain a visible gate failure" ([설계](ARCHITECTURE.md#3-every-completion-has-evidence)) | F1. 거짓이거나 읽히지 않는 것은 린트가 아니다. 수준을 낮출 수 없다 | 낡은 증거와 없는 증거는 저장소가 수준을 정한다. 낮춘 수준에서도 보인다. 지금의 `staleness.mode`와 같다 |
 | "a risky effect MUST have the policy-required accountable" ([설계](ARCHITECTURE.md#4-every-risky-action-has-accountable-approval)) | F1. 권한은 린트가 아니다 | 없음 |
 | "Rejected: a level per check." ([0.62 알림 모드](.canon/changes/canon-0-62-advisory-mode/brief.md)) | F1. 규칙마다 수준을 둔다 | 바꾼다. 소유자가 규칙마다 정하는 린트를 청했다. 알림 모드는 기한까지 전체를 낮추는 상한으로 남는다 |
-| "refuse every agent role with" ([사람만 하는 명령](docs/design/cli-commands-0.28.md#how-to-read-the-tables)) | F2, F3. 수준을 바꾸거나 옮긴 정책은 사람이 승인한다 | 없음 |
+| "refuse every agent role with" ([사람만 하는 명령](docs/design/000-cli-commands-0-28.md#how-to-read-the-tables)) | F2, F3. 수준을 바꾸거나 옮긴 정책은 사람이 승인한다 | 없음 |
 
 본은 `lute lint`다. 수준 다섯과 규칙을 적는 두 꼴을 그대로 쓴다. 달리하는 것은 자리다. canon은 정책의 승인이 파일 하나에 걸리므로 정책 안에 절을 둔다.
 

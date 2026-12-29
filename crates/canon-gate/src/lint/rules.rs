@@ -161,7 +161,7 @@ pub const RULES: [RuleSpec; 56] = [
     brief_rule("brief.stray-heading", Level::Error),
     brief_rule("brief.legacy", Level::Warn),
     RuleSpec {
-        since: Some("2026-12-29"),
+        since: Some("2026-12-30"),
         ..brief_rule("brief.set-aside", Level::Warn)
     },
     brief_rule("prose.code-citation", Level::Error),
