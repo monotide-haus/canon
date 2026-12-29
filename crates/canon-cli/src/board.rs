@@ -678,7 +678,7 @@ fn has_unverified_target(place: &Place, items: &Items, lines: &Lines, targets: &
             }
             let known_item = items.items.iter().any(|item| item.id == parsed.item)
                 || items.retired.contains_key(&parsed.item)
-                || !matches!(lines.fate(&parsed.item), Fate::Unknown);
+                || !matches!(lines.fate(&parsed.item), Fate::Here | Fate::Unknown);
             if !known_item {
                 return true;
             }

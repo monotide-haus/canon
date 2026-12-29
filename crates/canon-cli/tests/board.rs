@@ -585,7 +585,7 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
             "--delivered",
             "code=abc1234",
             "--passed",
-            "tests",
+            "tests=ci-100",
         ],
     );
     assert_eq!(closed["ok"], true, "{closed:#}");
