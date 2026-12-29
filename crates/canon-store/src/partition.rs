@@ -300,7 +300,7 @@ pub(crate) fn validate_body_after_envelope(
         PreservationEvent, Review, Run, Scenario, ScenarioState, StrategyItem, Subject, Task,
         Trajectory, WorkflowEvent,
     };
-    use canon_model::{DirectiveEvent, ItemEvent, WorkEvent};
+    use canon_model::{DirectiveEvent, ItemEvent, MilestoneEvent, WorkEvent};
 
     macro_rules! try_deserialize {
         ($ty:ty) => {
@@ -346,6 +346,7 @@ pub(crate) fn validate_body_after_envelope(
         RecordKind::ItemEvent => try_deserialize!(ItemEvent),
         RecordKind::DirectiveEvent => try_deserialize!(DirectiveEvent),
         RecordKind::CiRun => try_deserialize!(CiRunRecord),
+        RecordKind::MilestoneEvent => try_deserialize!(MilestoneEvent),
     }
 }
 

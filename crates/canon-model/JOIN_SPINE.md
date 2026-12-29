@@ -3,7 +3,7 @@
 
 # canon join spine
 
-The eleven keys that join every canon-model record kind together (S1 design D3, extended by s36, 0.30 and 0.58).
+The twelve keys that join every canon-model record kind together (S1 design D3, extended by s36, 0.30, 0.58 and 0.76).
 
 | Key | Grammar | Joins |
 |---|---|---|
@@ -18,3 +18,4 @@ The eleven keys that join every canon-model record kind together (S1 design D3, 
 | `subject_id` | subject slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the durable product-unit identifier | subject ↔ change ↔ scenario |
 | `review_id` | ULID (Crockford base32, 26 chars) — `ulid::Ulid` | finding ↔ review |
 | `event_id` | ULID (Crockford base32, 26 chars) — `ulid::Ulid` | workflow event ↔ handed workflow event (from) ↔ change |
+| `milestone_event_id` | ULID (Crockford base32, 26 chars) — `ulid::Ulid` | milestone event ↔ the state of its milestone |

@@ -797,6 +797,13 @@ ulid_key!(
     joins: "directive event ↔ the state of its directive"
 );
 
+ulid_key!(
+    /// `event_id` of one `milestone_event` record: what a milestone target change or health
+    /// declaration names as its ground.
+    MilestoneEventId,
+    joins: "milestone event ↔ the state of its milestone"
+);
+
 /// `pr`: a GitHub pull-request number. Half of the combined `sha`/`pr`
 /// join-spine row (`["Joins": "reward signals ↔ trajectory"]` on
 /// [`Sha`]) — a positive integer, never a bare `u32` threaded through
@@ -1100,6 +1107,19 @@ mod tests {
             serde_json::Value::String(s)
         );
         ReviewId::parse("not-a-ulid").unwrap_err();
+    }
+
+    #[test]
+    fn milestone_event_id_round_trips_ulid_and_refuses_anything_else() {
+        let id = MilestoneEventId::new();
+        let s: String = id.into();
+        assert_eq!(s.len(), 26);
+        assert_eq!(MilestoneEventId::parse(&s).unwrap(), id);
+        assert_eq!(
+            serde_json::to_value(id).unwrap(),
+            serde_json::Value::String(s)
+        );
+        MilestoneEventId::parse("not-a-ulid").unwrap_err();
     }
 
     #[test]

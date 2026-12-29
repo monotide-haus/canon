@@ -1,0 +1,19 @@
+{
+  "actor": {
+    "agent_id": "impl-1",
+    "role": "implementer",
+    "session_id": "0f3a9c"
+  },
+  "at": "2026-12-29T10:00:00Z",
+  "authority": "unapproved-policy",
+  "decision": "#42",
+  "digest": "sha256:cf44832712a74cbef7caa288c82ea2055400d704837c3cb0e84e8d96478e5aeb",
+  "event": "target_slipped",
+  "event_id": "01M9ZZN98KG7C8RR2WP9J5VPKB",
+  "from": "2027-01-15",
+  "kind": "milestone_event",
+  "milestone_id": "m1-launch",
+  "reason": "upstream dependency slipped by one week",
+  "schema": 1,
+  "to": "2027-01-22"
+}

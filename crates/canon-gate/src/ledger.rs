@@ -213,12 +213,13 @@ const JUDGED: [RecordKind; 10] = [
 ];
 
 /// The kinds whose read problems [`GateContext::load`] does not put in `corpus_violations`.
-const BESIDE_THE_CORPUS: [RecordKind; 8] = [
+const BESIDE_THE_CORPUS: [RecordKind; 9] = [
     RecordKind::Task,
     RecordKind::Run,
     RecordKind::WorkEvent,
     RecordKind::ItemEvent,
     RecordKind::DirectiveEvent,
+    RecordKind::MilestoneEvent,
     RecordKind::Trajectory,
     RecordKind::WorkflowEvent,
     RecordKind::FindingSettlement,
@@ -257,7 +258,10 @@ pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
         .filter(|kind| {
             !matches!(
                 kind,
-                RecordKind::WorkEvent | RecordKind::ItemEvent | RecordKind::DirectiveEvent
+                RecordKind::WorkEvent
+                    | RecordKind::ItemEvent
+                    | RecordKind::DirectiveEvent
+                    | RecordKind::MilestoneEvent
             ) || ctx.judges_every_record()
         })
         .filter_map(|kind| records.ledger_unreadable(kind).ok())

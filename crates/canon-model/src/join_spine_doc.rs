@@ -6,8 +6,8 @@
 //! never silently drift from the types that implement it.
 
 use crate::ids::{
-    ChangeId, RegimeKey, ReviewId, RunId, ScenarioId, Sha, SubjectId, TaskId, WorkId,
-    WorkflowEventId,
+    ChangeId, MilestoneEventId, RegimeKey, ReviewId, RunId, ScenarioId, Sha, SubjectId, TaskId,
+    WorkId, WorkflowEventId,
 };
 
 /// One join-spine table row.
@@ -82,6 +82,11 @@ pub fn rows() -> Vec<JoinSpineRow> {
             grammar: WorkflowEventId::GRAMMAR,
             joins: WorkflowEventId::JOINS,
         },
+        JoinSpineRow {
+            key: "milestone_event_id",
+            grammar: MilestoneEventId::GRAMMAR,
+            joins: MilestoneEventId::JOINS,
+        },
     ]
 }
 
@@ -93,7 +98,7 @@ pub fn render() -> String {
     );
     out.push_str("<!-- Do not hand-edit — edit the GRAMMAR/JOINS on the join-key newtypes in `src/ids.rs` instead. -->\n\n");
     out.push_str("# canon join spine\n\n");
-    out.push_str("The eleven keys that join every canon-model record kind together (S1 design D3, extended by s36, 0.30 and 0.58).\n\n");
+    out.push_str("The twelve keys that join every canon-model record kind together (S1 design D3, extended by s36, 0.30, 0.58 and 0.76).\n\n");
     out.push_str("| Key | Grammar | Joins |\n");
     out.push_str("|---|---|---|\n");
     for row in rows() {
@@ -110,8 +115,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn exactly_eleven_rows() {
-        assert_eq!(rows().len(), 11);
+    fn exactly_twelve_rows() {
+        assert_eq!(rows().len(), 12);
     }
 
     #[test]
