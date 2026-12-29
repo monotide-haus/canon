@@ -835,7 +835,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             }
         }
     }
-    for extra in raw_extras.values() {
+    for extra in raw_extras.milestones.values() {
         for number in &extra.directives {
             let bare = crate::directives::bare(number);
             if !bare.is_empty() {
