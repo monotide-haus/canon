@@ -1,0 +1,27 @@
+{
+  "actor": {
+    "agent_id": "canon-owner",
+    "role": "orchestrator"
+  },
+  "at": "2026-12-29T01:30:42Z",
+  "authority": "decision:GT-1481",
+  "detail": "approved policy `.canon/policy.yaml` (sha256:1fb56cce376e1a356742f22f3f08b5a92081889355417219884c08eb19e04c93) by `journey`",
+  "digest": "sha256:35057f15d37ec73f004395f68fff9425091ce4922085ffbee3118838b7737131",
+  "event_type": "policy assignment",
+  "kind": "preservation_event",
+  "objects": [
+    {
+      "digest": "sha256:1fb56cce376e1a356742f22f3f08b5a92081889355417219884c08eb19e04c93",
+      "ref": ".canon/policy.yaml"
+    }
+  ],
+  "on_behalf_of": "journey",
+  "operation_id": "01MAZPQJPY0SV7K0SG63YE9N2Q",
+  "outcome": "success",
+  "quoted_from": {
+    "exact": "approve a (켜는 날부터 센다)",
+    "source": "GT-1481",
+    "via": "chat"
+  },
+  "schema": 1
+}

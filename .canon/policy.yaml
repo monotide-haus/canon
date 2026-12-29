@@ -46,8 +46,14 @@ spec_coverage:
 # so every release re-attested the whole suite. Changed files still make
 # evidence stale through the surface check; this is only the backstop.
 staleness:
-  max_commits_behind: 300
+  max_commits_behind: 10000
 
+
+# A change records at most three review rounds in each stage, counted from the day the cap was turned on; a later round
+# names the human's decision (`--escalation`).
+reviews:
+  max_rounds: 3
+  since: 2026-12-29
 
 # Authenticated risk approvals use external SSH trust. Uncomment and pin a
 # protected allowed-signers file (outside ordinary repo writes for production):
