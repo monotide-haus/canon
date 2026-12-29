@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b1",
+    "role": "reviewer",
+    "session_id": "86cc2fbd-8b08-4685-932b-1e1c85b5918e",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:43:41.208159007Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:18084cd24a3239cb9188c61fe03cbc204c0e0d35bdd367a2a29688c6d7a2646e",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:brief_set_aside_04_reads_neither_code_nor_replaced_decisions_and_joins_what_goes_on",
+          "junit:brief_set_aside_04_the_label_is_read_in_its_language_and_over_a_list"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "e8943389fed85d16ae43e1d74b5807c0affeaa8f75dbf7c123c540875dc96b60",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-73-set-aside; tests and code read by the reviewer; CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0JY8CR13FX6880K2ZW5Y20",
+  "reviewer": "canon-reviewer-073-b1",
+  "scenario_id": "brief.set-aside.04",
+  "schema": 3,
+  "worktree_dirty": false
+}

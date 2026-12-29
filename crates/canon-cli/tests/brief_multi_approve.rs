@@ -129,6 +129,13 @@ fn policy_approval(repo: &Path) -> Value {
     let obj = value.as_object_mut().unwrap();
     obj.remove("approved_at");
     obj.remove("operation_id");
+    if let Some(history) = obj.get_mut("history").and_then(Value::as_array_mut) {
+        for step in history {
+            if let Some(step) = step.as_object_mut() {
+                step.remove("at");
+            }
+        }
+    }
     value
 }
 
@@ -176,10 +183,13 @@ fn skills_install_69_one_call_approves_several_changes_with_one_answer_and_one_t
         &std::fs::read_to_string(many.path().join(".canon/policy.approval.json")).unwrap(),
     )
     .unwrap();
+    let policy_at = recorded["approved_at"].as_str().unwrap();
+    let policy_sec = chrono::DateTime::parse_from_rfc3339(policy_at)
+        .unwrap()
+        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     assert_eq!(
-        recorded["approved_at"],
-        times[0].as_str(),
-        "the policy approval carries the call's one time"
+        policy_sec, times[0],
+        "the policy approval carries the call's one time ({policy_at})"
     );
     let status: Value = serde_json::from_str(&stdout(&ok(
         many.path(),

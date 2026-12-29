@@ -17,12 +17,13 @@
 //! verdict-ledger check (task 1.3), staleness (task 1.7), and `canon
 //! gate check`'s dispatcher (task 1.9) are S5 wave-2.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
 
 use canon_model::{
     validate_evidence_batch, Change, Divergence, EvidenceRecord, EvidenceViolation, Finding,
-    RecordKind, Review, Scenario, Subject,
+    ProjectId, RecordKind, Review, Scenario, ScenarioId, Subject,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::snapshot::Snapshot;
@@ -31,6 +32,7 @@ use canon_store::tier::StoreError;
 use chrono::{DateTime, Utc};
 
 use crate::derived::Derived;
+use crate::lint::{At, Level, Outcome, RuleId, Settings};
 use crate::policy::PolicyResolution;
 use crate::review_gate::JudgeBriefReview;
 use crate::Violation;
@@ -68,6 +70,12 @@ impl GateCtx {
         Self::from_repo(fixture_dir)
     }
 }
+
+/// When the scenarios of a repository were written.
+pub type ScenarioTimes = BTreeMap<(ProjectId, ScenarioId), DateTime<Utc>>;
+
+/// Reads [`ScenarioTimes`] ([`GateContext::scenario_written`]); a scenario whose file does not say is not in it.
+pub type ScenarioWritten = fn(&GateContext) -> ScenarioTimes;
 
 /// Every piece an S5 wave-2 [`GateCheck`] needs, loaded once per gate
 /// run.
@@ -110,6 +118,9 @@ pub struct GateContext {
     /// author records and the change's ship history are read by canon-cli, which sets this after [`GateContext::load`].
     /// `None` (a context nobody set it on) keeps the evidence rule for every blocker, the stricter one.
     pub judge_brief_review: Option<JudgeBriefReview>,
+    /// When each scenario was written, by the provenance line of its `.feature` file, which canon-cli reads; set as
+    /// [`Self::judge_brief_review`] is, and asked at most once. The scenario index is no answer: it is built again on every machine.
+    pub scenario_written: Option<ScenarioWritten>,
     /// The `(project_id, scenario_id)` of every scenario whose latest generation is a tombstone: the keys
     /// [`without_removed`] dropped from [`GateContext::scenarios`], kept so a reader can tell "a scenario
     /// a feature file used to declare" from "nothing is known about it", including when the corpus is empty
@@ -131,7 +142,7 @@ pub struct GateContext {
     /// `canon divergences list` cannot disagree about which scenarios
     /// are open.
     pub divergences: Vec<Divergence>,
-    /// Subjects, for the `spec_coverage.scope` status filter. Loaded
+    /// Subjects, for the scope of the rules about scenarios. Loaded
     /// HERE rather than read by the check, because this struct is the
     /// documented "loaded once per gate run" seam and a check that
     /// opened its own tier would fork that contract.
@@ -143,7 +154,7 @@ pub struct GateContext {
     /// problems land in `corpus_violations`.
     pub changes: Vec<Change>,
     /// Review attestations and code-review findings, read for
-    /// `spec_coverage.require_review` (issue #2) the same way and for the
+    /// `review-missing` (issue #2) the same way and for the
     /// same reason as the three corpus kinds above: loaded once here,
     /// unfolded, with read problems in `corpus_violations`.
     pub reviews: Vec<Review>,
@@ -162,12 +173,12 @@ pub struct GateContext {
     /// [`crate::FailureClass::MalformedEvidence`] and is
     /// unconditionally in `crate::dispatch::check_set`, so folding
     /// these in would turn a green repo red on upgrade with no policy
-    /// change — the opposite of `spec_coverage` being opt-in. Only an
+    /// change — the opposite of the rules about scenarios being opt-in. Only an
     /// opted-in rule reads this: [`crate::review_gate`] blocks on the
-    /// `Finding` entries when `require_review.block_on_findings` is on,
+    /// `Finding` entries when `open-blocker` is set,
     /// because a finding it cannot read might be an open blocker, and
     /// [`crate::spec_coverage::SpecCoverageCheck`] names the layout violations
-    /// (a file not named by what its body computes) once the section judges the corpus.
+    /// (a file not named by what its body computes) once a rule judges the corpus.
     pub corpus_violations: Vec<(RecordKind, EvidenceViolation)>,
     /// The blocking read problems (`old-layout`, `record-digest-mismatch`, `record-malformed`) of the committed `Review`
     /// and `Finding` records, each tagged with its kind (0.61). Every one is also in `violations`, which the full gate
@@ -184,6 +195,9 @@ pub struct GateContext {
     /// command ([`crate::derived`]). After changing a corpus vector, call
     /// [`GateContext::invalidate_derived`].
     pub derived: Derived,
+    /// What a lint rule judged more leniently than the policy in force says, by rule and what it judged
+    /// ([`GateContext::lint`]). A set: a rule asked twice about one record passed over it once.
+    pub(crate) softened: Mutex<BTreeSet<(RuleId, String)>>,
     pub now: DateTime<Utc>,
 }
 
@@ -203,7 +217,7 @@ impl GateContext {
     /// and threads the result in here.
     ///
     /// The three corpus reads are UNCONDITIONAL — not gated on
-    /// `spec_coverage` being configured. That is deliberate and is the
+    /// a rule about scenarios being set. That is deliberate and is the
     /// same property `risk_routing` already documents
     /// (`crate::coverage`: "A policy diff alone ... tightens coverage
     /// for every existing artifact with zero corpus edits"): adding the
@@ -373,6 +387,7 @@ impl GateContext {
             scenario_states,
             set_aside,
             judge_brief_review: None,
+            scenario_written: None,
             divergences,
             subjects,
             changes,
@@ -385,8 +400,61 @@ impl GateContext {
             review_record_violations,
             code_tree: None,
             derived: Derived::over(records, judges),
+            softened: Mutex::default(),
             now,
         })
+    }
+
+    /// The level at which `rule` is broken for `subject`, written at `at`; `None` where it is not
+    /// ([`crate::LintPolicy::judge`]). `at` is asked only where the time can matter. A subject judged more leniently because it
+    /// is older than an approval is counted in [`Self::softened`].
+    pub fn lint(
+        &self,
+        rule: RuleId,
+        at: impl FnOnce() -> At,
+        subject: &str,
+        breaks: impl Fn(&Settings) -> bool,
+    ) -> Option<Level> {
+        let lint = &self.policy.lint;
+        let Outcome::Broken(now) = lint.judge(rule, At::Now, &breaks) else {
+            return None;
+        };
+        if lint.asks_every_record_alike(rule) {
+            return Some(now);
+        }
+        // `Clear` cannot come of a rule that is broken now.
+        let level = match lint.judge(rule, at(), breaks) {
+            Outcome::Broken(level) => Some(level),
+            Outcome::Spared | Outcome::Clear => None,
+        };
+        if level != Some(now) {
+            self.pass_over(rule, subject);
+        }
+        level
+    }
+
+    /// Count `subject` in [`Self::softened`]: `rule` judged it more leniently than the policy in force says.
+    pub(crate) fn pass_over(&self, rule: RuleId, subject: &str) {
+        self.softened
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert((rule, subject.to_string()));
+    }
+
+    /// How many earlier records among those `ours` takes each rule judged more leniently than the policy in force says, by the
+    /// rules asked so far.
+    pub fn softened(&self, ours: impl Fn(&str) -> bool) -> BTreeMap<RuleId, usize> {
+        let mut counts = BTreeMap::new();
+        for (rule, _) in self
+            .softened
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .filter(|(_, subject)| ours(subject))
+        {
+            *counts.entry(*rule).or_insert(0) += 1;
+        }
+        counts
     }
 
     /// Whether `(project, scenario)` has a committed `scenario_state` (`retired` or `superseded`).
@@ -681,7 +749,8 @@ mod tests {
         review_body["actor"]["role"] = serde_json::json!(7);
         let review_path = plant(&ctx.ledger_root, RecordKind::Review, &review_body);
 
-        let gate_context = GateContext::load(ctx, &SchemaRegistry::load(), fixed_now()).unwrap();
+        let mut gate_context =
+            GateContext::load(ctx, &SchemaRegistry::load(), fixed_now()).unwrap();
         assert!(gate_context.findings.is_empty() && gate_context.reviews.is_empty());
         let tagged: Vec<(RecordKind, &str)> = gate_context
             .corpus_violations
@@ -700,12 +769,9 @@ mod tests {
             "review-corpus problems never reach the always-on ledger check"
         );
 
-        let require_review = crate::RequireReview {
-            scope: crate::RequireReview::DEFAULT_SCOPE.to_vec(),
-            distinct_actor: true,
-            block_on_findings: true,
-        };
-        let blocking = crate::review_gate::malformed_findings(&gate_context, &require_review);
+        gate_context.policy.lint =
+            crate::lint::LintPolicy::always("{ rules: { open-blocker: error } }");
+        let blocking = crate::review_gate::malformed_findings(&gate_context);
         assert_eq!(
             blocking
                 .iter()

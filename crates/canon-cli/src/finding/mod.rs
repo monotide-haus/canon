@@ -58,7 +58,7 @@
 //! change's implementer or evidence actor, and none should: hiding a
 //! defect because nobody else saw it is exactly how a review round looks
 //! cleaner than it was. An open `blocker` the author raised blocks under
-//! `require_review.block_on_findings` like one a reviewer raised.
+//! `open-blocker` like one a reviewer raised.
 //! `--introduced-rev` is not where "the author found it" goes: it names
 //! the commit that introduced the defect, so `--introduced-rev self` is
 //! refused with a pointer to `--actor`.

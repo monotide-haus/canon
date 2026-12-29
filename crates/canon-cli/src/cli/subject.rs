@@ -18,7 +18,7 @@ pub enum SubjectCommand {
     /// Show a subject (read-only)
     #[command(name = "get")]
     Show(SubjectShowArgs),
-    /// Move a subject to another lifecycle state (shipping is evidence-gated; with spec_coverage.require_review, entering its scope is review-gated; shipped → verifying reopens with --reason)
+    /// Move a subject to another lifecycle state (shipping is evidence-gated; with the lint rule review-missing, entering its scope is review-gated; shipped → verifying reopens with --reason)
     Move(SubjectMoveArgs),
 }
 
@@ -101,7 +101,7 @@ pub struct SubjectMoveArgs {
     /// The state to move the subject to (proposed/specced/building/verifying/shipped/retired)
     #[arg(long, value_name = "STATE", value_parser = crate::subject::status_parser())]
     pub to: canon_model::SubjectStatus,
-    /// Move anyway when only the require_review checks (unreviewed-promotion, open-blocker) refuse; the reason is recorded on the subject and `canon gate check` lists the gaps as advisories
+    /// Move anyway when only the review checks (unreviewed-promotion, open-blocker) refuse; the reason is recorded on the subject and `canon gate check` lists the gaps as advisories
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub override_reason: Option<String>,
     /// Why the subject moves (required for shipped → verifying, optional on every other transition); recorded on the subject with the actor

@@ -111,7 +111,8 @@ function brief(over: Partial<Brief> = {}): Brief {
     ],
     findings: [
       {
-        severity: "advisory",
+        level: "warn",
+        fixed: false,
         rule: "prose.long-sentence",
         line: 5,
         message: "a long one",
@@ -120,7 +121,8 @@ function brief(over: Partial<Brief> = {}): Brief {
         blocksApproval: false,
       },
       {
-        severity: "catastrophic",
+        level: "catastrophic",
+        fixed: false,
         rule: "brief.from-a-later-canon",
         line: 7,
         message: "new kind",
@@ -135,7 +137,7 @@ function brief(over: Partial<Brief> = {}): Brief {
   };
 }
 
-test("a brief with a finding severity and a section role it does not know renders every item", () => {
+test("a brief with a finding level and a section role it does not know renders every item", () => {
   const { container } = render(
     createElement(BriefCard, {
       brief: brief(),

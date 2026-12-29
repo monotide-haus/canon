@@ -24,6 +24,13 @@
       "format": "uint32",
       "minimum": 0
     },
+    "history": {
+      "description": "What the approved policies asked over time (0.73), the earliest step first: a record is judged by what was approved\nwhen it was written. Absent while no approval had a `lint` section or a changed `risk_routing` to keep; a `null`\nbreaks the schema, so a history somebody blanked never reads as one that was not there.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PolicyHistoryStep"
+      }
+    },
     "meaning": {
       "description": "What the approver meant by recording this approval (0.58a F2).",
       "anyOf": [
@@ -136,6 +143,121 @@
         "role",
         "actor",
         "tool"
+      ]
+    },
+    "CelSpec": {
+      "description": "A predicate written as raw CEL: the single-key `{cel: \"<expression>\"}` mapping, the one on-disk shape that means\n\"this is a predicate, not a flat value\".",
+      "type": "object",
+      "properties": {
+        "cel": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cel"
+      ]
+    },
+    "FlatOrCel": {
+      "description": "A field that is a flat value or a CEL predicate.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/CelSpec"
+        }
+      ]
+    },
+    "Level": {
+      "description": "What a rule that is broken does, from the least to the most.",
+      "oneOf": [
+        {
+          "description": "Not asked.",
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "description": "In `--json` only.",
+          "type": "string",
+          "const": "hint"
+        },
+        {
+          "description": "Counted in the text, whole in `--json`.",
+          "type": "string",
+          "const": "info"
+        },
+        {
+          "description": "Said, and never holds anything.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Fails the gate and refuses the write.",
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    },
+    "LevelAndOptions": {
+      "description": "A level with the options of its rule.",
+      "type": "object",
+      "properties": {
+        "level": {
+          "$ref": "#/$defs/Level"
+        },
+        "options": {
+          "description": "What the rule asks, by the name of the option.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "level"
+      ]
+    },
+    "PolicyHistoryStep": {
+      "description": "One step of `history`: only what an approval changed.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "Since when it holds, RFC 3339 UTC to the second: the time of the approval, or `1970-01-01T00:00:00Z` for what held\nfrom the beginning.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "exclude_lanes": {
+          "description": "`lint.exclude_lanes`, whole, when it changed.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "risk_routing": {
+          "description": "`risk_routing`, whole, when it changed.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/FlatOrCel"
+          }
+        },
+        "rules": {
+          "description": "Each rule that changed, with every option; `null` for one the policy no longer writes, which has its default again.",
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LevelAndOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "at"
       ]
     },
     "QuotedFrom": {

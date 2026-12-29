@@ -9,8 +9,11 @@
 //! # The record
 //! `.canon/policy.approval.json`, pretty JSON, git-tracked:
 //! `policy_digest` (`sha256:<hex>` over the policy file's exact bytes),
-//! `approved_by`, `approved_at` (RFC3339 UTC) and `note` (`null` when
-//! none). It is a file in the working tree rather than a ledger record:
+//! `approved_by`, `approved_at` (RFC3339 UTC), `note` (`null` when
+//! none) and, once the policy has a `lint` section, `history`: what the
+//! approved policies asked over time ([`canon_gate::lint::history`]), so
+//! that a record is judged by what was approved when it was written.
+//! It is a file in the working tree rather than a ledger record:
 //! one approval is in force at a time, git keeps its history, and the
 //! command writes it directly, with nothing to promote.
 //!
@@ -28,6 +31,7 @@ use std::path::{Path, PathBuf};
 use crate::cli_error::CliErrorExt as _;
 use crate::context::resolve_repo_root;
 use crate::file_schema::{self, File};
+use canon_gate::lint::{next_history, Before, LintProblem};
 use canon_model::files::approval::PolicyApproval;
 use canon_model::{
     paths, Actor, ApprovalRelay, Envelope, PreservationEvent, PreservationEventType,
@@ -36,7 +40,6 @@ use canon_model::{
 use chrono::{SecondsFormat, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 /// What the approval file says about the policy in force.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,17 +53,14 @@ pub enum ApprovalState {
     /// The policy's bytes changed after the recorded approval.
     Changed {
         approval: PolicyApproval,
-        current_digest: String,
+        /// `None` where the approved policy is gone or does not read.
+        current_digest: Option<String>,
     },
     /// The approval file exists but is not a readable approval record.
     Unreadable { detail: String },
 }
 
-/// `sha256:<hex>` over `bytes`, the digest spelling canon uses elsewhere
-/// (`context_pack`, `dispatch`).
-pub fn policy_digest(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
-}
+pub use canon_gate::lint::policy_digest;
 
 /// `Err(POLICY_INVALID)` when `.canon/policy.yaml` under `repo` breaks `policy-yaml.schema.json` (0.57): every path that
 /// approves the policy (`canon policy approve`, and `canon briefs approve` when it approves the policy with the brief)
@@ -69,13 +69,20 @@ pub fn policy_digest(bytes: &[u8]) -> String {
 /// warning `POLICY_UNREADABLE`.
 ///
 /// `Err(CONFIG_INVALID)`, reason `POLICY`, when a `delegation:` entry for `finding-settle` or `workflow-retire` asks for
-/// keys or a condition its act does not take (0.62, [`crate::delegation::refused_in`]), and when `advisory:` is malformed or
-/// asks for a date the mode could not last to ([`crate::advisory::unapprovable`]).
+/// keys or a condition its act does not take (0.62, [`crate::delegation::refused_in`]), when `advisory:` is malformed or
+/// asks for a date the mode could not last to ([`crate::advisory::unapprovable`]), and when an entry of `lint:` is wrong
+/// or a key it replaced is left (0.73). `lint:` is asked before the schema, which knows neither the rules nor their options.
 pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliError> {
     let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) else {
         return Ok(());
     };
-    let violations = file_schema::yaml_violations(File::PolicyYaml, &text);
+    require_valid_text(&text)
+}
+
+/// [`require_valid_policy`] of the policy `text`, which need not be on disk yet.
+pub(crate) fn require_valid_text(text: &str) -> Result<(), crate::cli_error::CliError> {
+    require_sound_lint(text)?;
+    let violations = file_schema::yaml_violations(File::PolicyYaml, text);
     // No document at all has nothing to hold against the schema: it is approved as before (#398), and said.
     if violations.is_none() {
         crate::json_out::warn(
@@ -100,7 +107,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
         )))),
         _ => {}
     }
-    if let Some(problem) = crate::advisory::unapprovable(&text, Utc::now().date_naive()) {
+    if let Some(problem) = crate::advisory::unapprovable(text, Utc::now().date_naive()) {
         return Err(crate::cli_error::refused(
             "CONFIG_INVALID",
             format!(
@@ -117,7 +124,7 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
             crate::served::within(paths::POLICY_FILE)
         ))));
     }
-    let refused = crate::delegation::refused_in(&text);
+    let refused = crate::delegation::refused_in(text);
     if refused.is_empty() {
         return Ok(());
     }
@@ -140,14 +147,72 @@ pub fn require_valid_policy(repo: &Path) -> Result<(), crate::cli_error::CliErro
     )))
 }
 
+/// What is wrong with the `lint` section, one entry after another.
+pub(crate) fn problems_text(problems: &[LintProblem]) -> String {
+    let said: Vec<String> = problems.iter().map(problem_text).collect();
+    said.join("; ")
+}
+
+fn problem_text(problem: &LintProblem) -> String {
+    crate::served::gate_said(problem.to_string())
+}
+
+/// Refuses a policy with a wrong entry under `lint`, or with a key it replaced. A repeated approval asks this too: an
+/// approval written by hand, or by a canon that did not know the section, does not make the entry right.
+fn require_sound_lint(policy: &str) -> Result<(), crate::cli_error::CliError> {
+    // A key written twice anywhere leaves a text that is YAML and reads as no value: every rule in it would be gone
+    // without a word.
+    if let Err(error) = serde_yaml::from_str::<serde_yaml::Value>(policy) {
+        if serde_yaml::from_str::<serde::de::IgnoredAny>(policy).is_ok() {
+            return Err(crate::cli_error::refused(
+                "CONFIG_INVALID",
+                format!(
+                    "{} cannot be approved: it does not read: {error}",
+                    paths::POLICY_FILE
+                ),
+            )
+            .reason("POLICY")
+            .hint(atip::Hint::text(format!(
+                "fix what the message names{}, then approve the policy again",
+                crate::served::within(paths::POLICY_FILE)
+            ))));
+        }
+    }
+    let problems = canon_gate::lint::problems_in(policy);
+    if problems.is_empty() {
+        return Ok(());
+    }
+    Err(crate::cli_error::refused(
+        "CONFIG_INVALID",
+        format!(
+            "the lint rules of {} cannot be approved: {}",
+            paths::POLICY_FILE,
+            problems_text(&problems)
+        ),
+    )
+    .reason("POLICY")
+    .hint(if problems.iter().any(LintProblem::is_old_key) {
+        crate::advisory::migrate_hint("which approves the moved policy with it")
+    } else {
+        atip::Hint::text(format!(
+            "fix or remove each entry the message names{}, then approve the policy again",
+            crate::served::within(paths::POLICY_FILE)
+        ))
+    }))
+}
+
 /// Read the policy and its approval under an already-resolved repo root.
 pub fn approval_state(repo: &Path) -> ApprovalState {
-    let Ok(policy) = canon_store::git_tier::read_counted(&repo.join(paths::POLICY_FILE)) else {
-        return ApprovalState::NoPolicy;
-    };
+    let policy = canon_store::git_tier::read_counted(&repo.join(paths::POLICY_FILE)).ok();
     let text = match canon_store::eio::read_to_string(repo.join(paths::POLICY_APPROVAL_FILE)) {
         Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return ApprovalState::Unapproved,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return if policy.is_some() {
+                ApprovalState::Unapproved
+            } else {
+                ApprovalState::NoPolicy
+            }
+        }
         Err(e) => {
             return ApprovalState::Unreadable {
                 detail: e.to_string(),
@@ -201,8 +266,12 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
             ),
         };
     }
-    let current_digest = policy_digest(&policy);
-    if approval.policy_digest == current_digest {
+    // Never read as an approval without a history: that would judge earlier records by the defaults and say nothing.
+    if let Err(detail) = canon_gate::lint::check_history(&approval) {
+        return ApprovalState::Unreadable { detail };
+    }
+    let current_digest = policy.as_deref().map(policy_digest);
+    if current_digest.as_ref() == Some(&approval.policy_digest) {
         ApprovalState::Approved(approval)
     } else {
         ApprovalState::Changed {
@@ -211,6 +280,9 @@ pub fn approval_state(repo: &Path) -> ApprovalState {
         }
     }
 }
+
+/// What is said in place of the digest of a policy that is approved and cannot be read.
+const GONE: &str = "gone or does not read";
 
 /// [`advisory`] of a policy that changed since its approval, which the approval of a brief leaves as it is.
 pub(crate) fn changed_since_approval_warning(repo: &Path) -> Option<crate::json_out::Warning> {
@@ -234,19 +306,36 @@ pub fn advisory(repo: &Path) -> Option<crate::json_out::Warning> {
             } else {
                 format!(" ({})", paths::POLICY_APPROVAL_FILE)
             };
-            warning("POLICY_NOT_APPROVED", format!("policy not approved: {} has no approval record{record}; {FIX}", crate::served::or(paths::POLICY_FILE, "the policy")))
+            warning(
+                "POLICY_NOT_APPROVED",
+                format!(
+                    "policy not approved: {} has no approval record{record}; {FIX}",
+                    crate::served::or(paths::POLICY_FILE, "the policy")
+                ),
+            )
         }
-        ApprovalState::Changed { approval, current_digest } => warning(
+        ApprovalState::Changed {
+            approval,
+            current_digest,
+        } => warning(
             "POLICY_CHANGED_SINCE_APPROVAL",
             format!(
-                "policy changed since approval: {} is {current_digest}, but `{}` approved {} at {}; {FIX}",
+                "policy changed since approval: {} is {}, but `{}` approved {} at {}; {FIX}",
                 crate::served::or(paths::POLICY_FILE, "the policy"),
+                current_digest.as_deref().unwrap_or(GONE),
                 approval.approved_by,
                 approval.policy_digest,
                 approval.approved_at
             ),
         ),
-        ApprovalState::Unreadable { detail } => warning("POLICY_APPROVAL_UNREADABLE", format!("policy approval unreadable: {} ({detail}); {}", crate::served::or(paths::POLICY_APPROVAL_FILE, "the approval record"), unreadable_hint(&detail, "canon status"))),
+        ApprovalState::Unreadable { detail } => warning(
+            "POLICY_APPROVAL_UNREADABLE",
+            format!(
+                "policy approval unreadable: {} ({detail}); {}",
+                crate::served::or(paths::POLICY_APPROVAL_FILE, "the approval record"),
+                unreadable_hint(&detail, "canon status")
+            ),
+        ),
     }
 }
 
@@ -278,8 +367,9 @@ pub fn closed_failure(repo: &Path) -> Option<(Closed, String)> {
         ApprovalState::Changed { approval, current_digest } => Some((
             Closed::Changed,
             format!(
-                "{} is {current_digest}, but `{}` approved {} at {}; the gate grades the work against the policy in force, so a policy that is not the approved one fails closed (--override-reason does not waive it)",
+                "{} is {}, but `{}` approved {} at {}; the gate grades the work against the policy in force, so a policy that is not the approved one fails closed (--override-reason does not waive it)",
                 paths::POLICY_FILE,
+                current_digest.as_deref().unwrap_or(GONE),
                 approval.approved_by,
                 approval.policy_digest,
                 approval.approved_at
@@ -355,7 +445,7 @@ pub fn violation(repo: &Path) -> Option<canon_gate::Violation> {
     ))
 }
 
-/// `canon policy get`: the policy's digest and what its approval says.
+/// `canon policy get`: the policy's digest, what its approval says, and every lint rule.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PolicyShowReport<'a> {
@@ -374,6 +464,11 @@ pub struct PolicyShowReport<'a> {
     pub relay: Option<&'a ApprovalRelay>,
     /// Why the approval is unreadable.
     pub detail: Option<&'a str>,
+    /// Every lint rule with its level and options, those the policy does not write included, and since when it is so.
+    pub rules: Vec<crate::lint_view::RuleLine>,
+    /// What is wrong with the `lint` section. The rule of a wrong entry is in `rules` at its default.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lint_problems: Vec<String>,
 }
 
 impl crate::reports::Report for PolicyShowReport<'_> {}
@@ -390,6 +485,10 @@ pub struct PolicyApproveReport<'a> {
     /// Set when an agent recorded the approval for the human.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub relay: Option<&'a ApprovalRelay>,
+    /// The policy approved before could not be found, so its lint rules count as turned on by this approval: they judge no
+    /// record written before it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub history_lost: bool,
 }
 
 impl crate::reports::Report for PolicyApproveReport<'_> {}
@@ -409,6 +508,10 @@ pub fn run_show(repo: &Path, json: bool) -> u8 {
         ApprovalState::Changed { approval, .. } => ("changed", Some(approval), None),
         ApprovalState::Unreadable { detail } => ("unreadable", None, Some(detail.as_str())),
     };
+    let lint =
+        canon_gate::PolicyResolution::resolve(&repo, &canon_policy::SchemaRegistry::load()).lint;
+    let rules = crate::lint_view::rules(&lint);
+    let lint_problems: Vec<String> = lint.problems().iter().map(problem_text).collect();
     if json {
         let data = PolicyShowReport {
             policy: paths::POLICY_FILE,
@@ -421,6 +524,8 @@ pub fn run_show(repo: &Path, json: bool) -> u8 {
             note: approval.and_then(|a| a.note.as_deref()),
             relay: approval.and_then(|a| a.relay.as_ref()),
             detail,
+            rules,
+            lint_problems,
         };
         crate::json_out::data("policy get", &data);
         return 0;
@@ -449,6 +554,10 @@ pub fn run_show(repo: &Path, json: bool) -> u8 {
             closed_hint(&repo, closed, "canon policy get")
         );
     }
+    for problem in &lint_problems {
+        println!("gate: fails on the entry {problem}");
+    }
+    print!("{}", crate::lint_view::text(&rules));
     0
 }
 
@@ -501,6 +610,9 @@ pub enum PolicyApprovalError {
         #[source]
         source: std::io::Error,
     },
+    /// The `lint` section has a wrong entry, or a key it replaced is left.
+    #[error("the lint rules of {} cannot be approved: {}", paths::POLICY_FILE, problems_text(.0))]
+    Lint(Vec<LintProblem>),
     /// The approval record cannot be written.
     #[error("cannot write {}: {source}", path.display())]
     WriteApproval {
@@ -534,13 +646,13 @@ pub fn record_with_quote(
         repo,
         by,
         note,
-        &Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+        &Utc::now().to_rfc3339_opts(SecondsFormat::AutoSi, true),
         relay,
         quoted_from,
     )
 }
 
-/// [`record`] at `approved_at` (an RFC 3339 time to the second): `canon briefs
+/// [`record`] at `approved_at` (an RFC 3339 time): `canon briefs
 /// approve` writes the brief and the policy approval with one time.
 pub fn record_at(
     repo: &Path,
@@ -552,31 +664,47 @@ pub fn record_at(
     record_at_with_quote(repo, by, note, approved_at, relay, None)
 }
 
-/// Build the `PolicyApproval` record, durable `OpTarget::File`, and `policy assignment`
-/// `PreservationEvent` without writing anything yet (shared by `policy approve` and
+/// What an approval says beside the policy it covers: who gave it, in which words, and the operation that writes it.
+#[derive(Debug, Clone, Copy)]
+pub struct ApprovalCall<'a> {
+    pub by: &'a str,
+    pub note: Option<&'a str>,
+    /// RFC 3339.
+    pub approved_at: &'a str,
+    pub relay: Option<&'a ApprovalRelay>,
+    pub quoted_from: Option<&'a canon_model::QuotedFrom>,
+    pub operation_id: &'a str,
+    pub idempotency_key: Option<&'a str>,
+}
+
+/// What the rules of the approved policy are compared with, to tell since when each one holds.
+#[derive(Debug, Clone, Copy)]
+pub enum Start<'a> {
+    /// The policy approved last: a rule that differs from it holds from this approval on.
+    LastApproval,
+    /// The policy text `from`, of which the approved one is the migration. A rule that was in it held from the beginning,
+    /// approved or not; where a policy was approved and edited since, a rule the edit changed holds from this approval on.
+    Migration { from: &'a str },
+}
+
+/// An approval of the policy that is ready to be written.
+#[derive(Debug)]
+pub struct PlannedApproval {
+    pub approval: PolicyApproval,
+    pub target: crate::op_journal::OpTarget,
+    pub event: PreservationEvent,
+    /// See [`PolicyApproveReport::history_lost`].
+    pub history_lost: bool,
+}
+
+/// [`plan_approval_of`] the policy file under `repo` against the policy approved last (shared by `policy approve` and
 /// `briefs approve` co-approval on the unified `op_journal`, 0.58b F4/F6).
-#[expect(
-    clippy::too_many_arguments,
-    reason = "shares all approval provenance and op_journal metadata between policy approve and briefs approve"
-)]
 pub fn plan_policy_approval_target(
     repo: &Path,
-    by: &str,
-    note: Option<&str>,
-    approved_at: &str,
-    relay: Option<&ApprovalRelay>,
-    quoted_from: Option<&canon_model::QuotedFrom>,
-    operation_id: &str,
-    idempotency_key: Option<&str>,
-) -> Result<
-    (
-        PolicyApproval,
-        crate::op_journal::OpTarget,
-        PreservationEvent,
-    ),
-    PolicyApprovalError,
-> {
-    if by.trim().is_empty() {
+    call: &ApprovalCall<'_>,
+) -> Result<PlannedApproval, PolicyApprovalError> {
+    // Before the policy is read: a blank approver is the caller's to fix, whatever the policy is.
+    if call.by.trim().is_empty() {
         return Err(PolicyApprovalError::BlankApprover);
     }
     let policy_path = repo.join(paths::POLICY_FILE);
@@ -592,7 +720,34 @@ pub fn plan_policy_approval_target(
             })
         }
     };
-    let digest = policy_digest(&policy);
+    plan_approval_of(repo, &policy, Start::LastApproval, call)
+}
+
+/// Build the `PolicyApproval` record of the policy `policy`, its durable `OpTarget::File` and the `policy assignment`
+/// `PreservationEvent`, without writing anything. The policy need not be on disk yet, so a migration can write it and its
+/// approval in one operation.
+pub fn plan_approval_of(
+    repo: &Path,
+    policy: &[u8],
+    start: Start<'_>,
+    call: &ApprovalCall<'_>,
+) -> Result<PlannedApproval, PolicyApprovalError> {
+    let &ApprovalCall {
+        by,
+        note,
+        approved_at,
+        relay,
+        quoted_from,
+        operation_id,
+        idempotency_key,
+    } = call;
+    if by.trim().is_empty() {
+        return Err(PolicyApprovalError::BlankApprover);
+    }
+    let at_dt = chrono::DateTime::parse_from_rfc3339(approved_at)
+        .map_or_else(|_| Utc::now(), |dt| dt.with_timezone(&Utc));
+    let next = history_after(repo, policy, start, at_dt)?;
+    let digest = policy_digest(policy);
     let on_behalf_of = relay.map(|_| by.to_string());
     let approval = PolicyApproval {
         format: Some(2),
@@ -605,6 +760,7 @@ pub fn plan_policy_approval_target(
         on_behalf_of: on_behalf_of.clone(),
         quoted_from: quoted_from.cloned(),
         operation_id: Some(operation_id.to_string()),
+        history: next.steps,
     };
     let mut body =
         serde_json::to_string_pretty(&approval).expect("a PolicyApproval always serializes");
@@ -624,8 +780,6 @@ pub fn plan_policy_approval_target(
     };
     let relay_source = quoted_from.map(|q| q.source.as_str());
     let authority = crate::authority::for_decision(relay_source);
-    let at_dt = chrono::DateTime::parse_from_rfc3339(approved_at)
-        .map_or_else(|_| Utc::now(), |dt| dt.with_timezone(&Utc));
     let mut ev_env = Envelope::current(RecordKind::PreservationEvent, at_dt, actor);
     ev_env.authority = Some(authority);
     let mut event = PreservationEvent::new(
@@ -645,7 +799,57 @@ pub fn plan_policy_approval_target(
     event.idempotency_key = idempotency_key.map(str::to_string);
     event.on_behalf_of = on_behalf_of;
     event.quoted_from = quoted_from.cloned();
-    Ok((approval, target, event))
+    Ok(PlannedApproval {
+        approval,
+        target,
+        event,
+        history_lost: next.lost,
+    })
+}
+
+/// The history the approval of `policy` at `at` keeps.
+fn history_after(
+    repo: &Path,
+    policy: &[u8],
+    start: Start<'_>,
+    at: chrono::DateTime<Utc>,
+) -> Result<canon_gate::lint::NextHistory, PolicyApprovalError> {
+    let state = approval_state(repo);
+    let approved_text = |digest: &str| crate::code_scopes::approved_bytes(repo, digest);
+    // The text the last approval covers: on disk while the policy did not change since, else in git.
+    let text = match (&state, start) {
+        (ApprovalState::Approved(_), Start::LastApproval) => {
+            canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)).ok()
+        }
+        (ApprovalState::Changed { approval, .. }, _) if approval.history.is_none() => {
+            approved_text(&approval.policy_digest)
+        }
+        _ => None,
+    };
+    let before = match (&state, start) {
+        (
+            ApprovalState::Approved(PolicyApproval {
+                history: Some(steps),
+                ..
+            })
+            | ApprovalState::Changed {
+                approval:
+                    PolicyApproval {
+                        history: Some(steps),
+                        ..
+                    },
+                ..
+            },
+            _,
+        ) => Before::History(steps),
+        // The policy on disk was edited since its approval and the approved text is nowhere: the edit is not taken for
+        // what was approved.
+        (ApprovalState::Changed { .. }, Start::Migration { .. }) if text.is_none() => Before::Lost,
+        (_, Start::Migration { from }) => Before::Text(text.as_deref().unwrap_or(from)),
+        (ApprovalState::NoPolicy | ApprovalState::Unapproved, Start::LastApproval) => Before::Never,
+        (_, Start::LastApproval) => text.as_deref().map_or(Before::Lost, Before::Text),
+    };
+    next_history(&String::from_utf8_lossy(policy), before, at).map_err(PolicyApprovalError::Lint)
 }
 
 pub fn record_at_with_quote(
@@ -657,6 +861,15 @@ pub fn record_at_with_quote(
     quoted_from: Option<&canon_model::QuotedFrom>,
 ) -> Result<PolicyApproval, PolicyApprovalError> {
     record_at_with_options(repo, by, note, approved_at, relay, quoted_from, None)
+        .map(|recorded| recorded.approval)
+}
+
+/// An approval that is on record.
+#[derive(Debug)]
+pub struct Recorded {
+    pub approval: PolicyApproval,
+    /// See [`PolicyApproveReport::history_lost`].
+    pub history_lost: bool,
 }
 
 pub fn record_at_with_options(
@@ -667,7 +880,7 @@ pub fn record_at_with_options(
     relay: Option<&ApprovalRelay>,
     quoted_from: Option<&canon_model::QuotedFrom>,
     idempotency_key: Option<&str>,
-) -> Result<PolicyApproval, PolicyApprovalError> {
+) -> Result<Recorded, PolicyApprovalError> {
     let on_behalf_of = relay.map(|_| by.to_string());
     // Approving what is approved already, by the same approver in the same words and provenance, writes nothing.
     if let ApprovalState::Approved(existing) = approval_state(repo) {
@@ -677,26 +890,31 @@ pub fn record_at_with_options(
             && existing.on_behalf_of == on_behalf_of
             && existing.quoted_from.as_ref() == quoted_from
         {
-            return Ok(existing);
+            return Ok(Recorded {
+                approval: existing,
+                history_lost: false,
+            });
         }
     }
     let op_id = crate::op_journal::new_operation_id();
-    let (approval, target, event) = plan_policy_approval_target(
+    let planned = plan_policy_approval_target(
         repo,
-        by,
-        note,
-        approved_at,
-        relay,
-        quoted_from,
-        &op_id,
-        idempotency_key,
+        &ApprovalCall {
+            by,
+            note,
+            approved_at,
+            relay,
+            quoted_from,
+            operation_id: &op_id,
+            idempotency_key,
+        },
     )?;
     let journal = crate::op_journal::OpJournal::new(
         op_id,
         "policy approve",
         idempotency_key.map(str::to_string),
-        vec![target],
-        Some(&event),
+        vec![planned.target],
+        Some(&planned.event),
     )
     .map_err(|err| PolicyApprovalError::WriteApproval {
         path: repo.join(paths::POLICY_APPROVAL_FILE),
@@ -708,7 +926,10 @@ pub fn record_at_with_options(
             source: std::io::Error::other(err.to_string()),
         }
     })?;
-    Ok(approval)
+    Ok(Recorded {
+        approval: planned.approval,
+        history_lost: planned.history_lost,
+    })
 }
 
 /// `canon policy approve`. Returns the process exit code: `0` written,
@@ -760,6 +981,7 @@ pub fn run_approve_with_options(
                     approved_at: &approval.approved_at,
                     approval: paths::POLICY_APPROVAL_FILE,
                     relay: approval.relay.as_ref(),
+                    history_lost: false,
                 };
                 crate::next::finish(
                     &repo,
@@ -775,6 +997,13 @@ pub fn run_approve_with_options(
     }
     let existing = matching_approval_with_quote(&repo, by, note, relay, quoted_from);
     let unchanged = existing.is_some();
+    if unchanged {
+        if let Ok(text) = canon_store::eio::read_to_string(repo.join(paths::POLICY_FILE)) {
+            if let Err(refusal) = require_sound_lint(&text) {
+                return refusal.emit("canon policy approve", json);
+            }
+        }
+    }
     if !unchanged && !by.trim().is_empty() && repo.join(paths::POLICY_FILE).is_file() {
         if let Err(refusal) = require_valid_policy(&repo) {
             return refusal.emit("canon policy approve", json);
@@ -793,15 +1022,23 @@ pub fn run_approve_with_options(
                 &repo,
                 by,
                 note,
-                &Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+                &Utc::now().to_rfc3339_opts(SecondsFormat::AutoSi, true),
                 relay,
                 quoted_from,
                 idempotency_key,
             )
         },
-        Ok,
+        |approval| {
+            Ok(Recorded {
+                approval,
+                history_lost: false,
+            })
+        },
     ) {
-        Ok(approval) => {
+        Ok(Recorded {
+            approval,
+            history_lost,
+        }) => {
             if unchanged {
                 crate::json_out::mark_unchanged();
                 crate::say!(json, "canon policy approve: {} ({}) already approved by `{}` — unchanged; nothing written", crate::served::or(paths::POLICY_FILE, "the policy"), approval.policy_digest, approval.approved_by);
@@ -820,6 +1057,12 @@ pub fn run_approve_with_options(
                     crate::write_mode::DIRECT
                 );
             }
+            if history_lost {
+                crate::say!(
+                    json,
+                    "the policy approved before is not in git or does not read, so its lint rules count as turned on now: they judge no record written before this approval"
+                );
+            }
             let data = PolicyApproveReport {
                 policy: paths::POLICY_FILE,
                 policy_digest: &approval.policy_digest,
@@ -827,6 +1070,7 @@ pub fn run_approve_with_options(
                 approved_at: &approval.approved_at,
                 approval: paths::POLICY_APPROVAL_FILE,
                 relay: approval.relay.as_ref(),
+                history_lost,
             };
             crate::next::finish(
                 &repo,
@@ -840,6 +1084,7 @@ pub fn run_approve_with_options(
         }
         Err(e) => {
             let code = match &e {
+                PolicyApprovalError::Lint(_) => "CONFIG_INVALID",
                 PolicyApprovalError::WriteApproval { .. } => "POLICY_APPROVAL_FAILED",
                 PolicyApprovalError::NoPolicy { .. } => "POLICY_REQUIRED",
                 PolicyApprovalError::ReadPolicy { source, .. } => {
@@ -881,7 +1126,7 @@ mod tests {
 
     #[test]
     fn approval_tracks_the_policy_bytes() {
-        let dir = repo_with_policy("spec_coverage: {}\n");
+        let dir = repo_with_policy("lint: {}\n");
         assert_eq!(approval_state(dir.path()), ApprovalState::Unapproved);
         assert_eq!(
             run_approve(dir.path(), "alice", Some("first look"), None, false),
@@ -894,7 +1139,7 @@ mod tests {
 
         fs::write(
             dir.path().join(paths::POLICY_FILE),
-            "spec_coverage: { require_evidence: true }\n",
+            "lint: { rules: { review-missing: error } }\n",
         )
         .unwrap();
         assert!(matches!(
@@ -927,12 +1172,62 @@ mod tests {
         ));
     }
 
+    /// The approval of a policy that is not written yet: what the text it replaces asked holds from the beginning, and what an
+    /// unapproved edit of that text changed holds from now.
+    #[test]
+    fn the_approval_of_a_migrated_policy_compares_with_the_text_it_replaces() {
+        let new = b"lint: { rules: { review-missing: error, test-missing: error } }\n";
+        let from = "spec_coverage: { require_review: { block_on_findings: false } }\ntest_targets: { mode: require }\n";
+        let dir = repo_with_policy(from);
+        let at = "2027-01-01T00:00:00Z";
+        let call = ApprovalCall {
+            by: "owner",
+            note: None,
+            approved_at: at,
+            relay: None,
+            quoted_from: None,
+            operation_id: "op",
+            idempotency_key: None,
+        };
+        let steps = |start| {
+            let planned = plan_approval_of(dir.path(), new, start, &call).unwrap();
+            assert_eq!(planned.approval.policy_digest, policy_digest(new));
+            let steps = planned.approval.history.unwrap();
+            steps
+                .into_iter()
+                .map(|step| (step.at, step.rules.into_keys().collect::<Vec<_>>()))
+                .collect::<Vec<_>>()
+        };
+        let both = ["review-missing", "test-missing"]
+            .map(str::to_string)
+            .to_vec();
+        let beginning = "1970-01-01T00:00:00Z".to_string();
+        let migration = Start::Migration { from };
+        assert_eq!(steps(migration), [(beginning.clone(), both.clone())]);
+        assert_eq!(steps(Start::LastApproval), [(at.to_string(), both.clone())]);
+        // Approved as it is, and approved in a text nobody can find any more.
+        let old = serde_json::json!({"policy_digest": policy_digest(from.as_bytes()), "approved_by": "owner", "approved_at": "2026-10-09T00:00:00Z", "note": null});
+        fs::write(
+            dir.path().join(paths::POLICY_APPROVAL_FILE),
+            old.to_string(),
+        )
+        .unwrap();
+        assert_eq!(steps(migration), [(beginning, both.clone())]);
+        fs::write(
+            dir.path().join(paths::POLICY_FILE),
+            format!("{from}# edited\n"),
+        )
+        .unwrap();
+        // The text on disk was edited since and the approved one is nowhere: the edit is not taken for it.
+        assert_eq!(steps(migration), [(at.to_string(), both)]);
+    }
+
     /// format.files.06 (F3, failure path): an approval that breaks `policy-approval.schema.json` reads as unreadable,
     /// never as "changed".
     #[test]
     fn format_files_06_an_approval_breaking_its_schema_is_unreadable_not_changed() {
-        let dir = repo_with_policy("spec_coverage: {}\n");
-        let digest = policy_digest(b"spec_coverage: {}\n");
+        let dir = repo_with_policy("lint: {}\n");
+        let digest = policy_digest(b"lint: {}\n");
         let approval = |digest: &str, at: &str| {
             serde_json::json!({"policy_digest": digest, "approved_by": "alice", "approved_at": at, "note": null})
                 .to_string()
@@ -967,6 +1262,7 @@ mod tests {
             "/../../.canon/policy.yaml"
         ))
         .unwrap();
+        let own = crate::migrate_lint::tests::moved_text(&own).unwrap();
         let levels = [
             PolicyLevel::Light,
             PolicyLevel::Standard,
@@ -977,7 +1273,7 @@ mod tests {
             assert_eq!(run_approve(dir.path(), "alice", None, None, false), 0);
             assert!(dir.path().join(paths::POLICY_APPROVAL_FILE).is_file());
         }
-        let dir = repo_with_policy("staleness:\n  max_commits_behind: lots\n");
+        let dir = repo_with_policy("trust_required: [human]\n");
         let refusal = require_valid_policy(dir.path()).unwrap_err();
         assert_eq!(refusal.code(), "POLICY_INVALID");
         assert_eq!(run_approve(dir.path(), "alice", None, None, false), 2);

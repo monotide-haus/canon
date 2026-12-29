@@ -738,6 +738,8 @@ struct Judged {
     problems: usize,
     /// The workflow triggers the pull request raises and has no open change for.
     triggers: BTreeSet<String>,
+    /// Of each workflow trigger that not every linked change was asked for, who was and who was not.
+    claims: BTreeSet<String>,
     /// The links of this number to another repository, `<change>: <owner>/<name>#<number>`: the repository may have been
     /// renamed, and its old links would then be missing without a word.
     not_counted: BTreeSet<String>,
@@ -753,6 +755,7 @@ impl Judged {
             scenarios: BTreeSet::new(),
             problems: 0,
             triggers: BTreeSet::new(),
+            claims: BTreeSet::new(),
             not_counted: BTreeSet::new(),
         };
         let Some(data) = answer.and_then(|answer| answer.get("data")) else {
@@ -788,11 +791,14 @@ impl Judged {
         judged.triggers = violations
             .iter()
             .filter_map(|violation| violation["subject"].as_str()?.strip_prefix(TRIGGER))
-            .filter(|id| {
-                id.bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            })
+            .filter(|id| is_trigger_id(id))
             .map(str::to_string)
+            .collect();
+        judged.claims = data["triggerClaims"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(claim_line)
             .collect();
         judged.verdict = match data["verdict"].as_str() {
             Some("none") => Verdict::None,
@@ -802,6 +808,51 @@ impl Judged {
         };
         judged
     }
+}
+
+fn is_trigger_id(id: &str) -> bool {
+    id.bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// What the summary says of one of the answer's `triggerClaims`, of nothing but names.
+fn claim_line(claim: &Value) -> Option<String> {
+    let trigger = claim["trigger"].as_str().filter(|id| is_trigger_id(id))?;
+    let named = |changes: &Value| {
+        let mut names = changes
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .filter(|name| ChangeId::parse(*name).is_ok());
+        let listed: Vec<String> = names
+            .by_ref()
+            .take(NAMES)
+            .map(|name| format!("`{name}`"))
+            .collect();
+        let mut said = listed.join(", ");
+        let more = names.count();
+        if more > 0 {
+            said.push_str(&format!(", and {more} more"));
+        }
+        (!listed.is_empty()).then_some(said)
+    };
+    let mut line = format!("`{trigger}`: asked of {}", named(&claim["asked"])?);
+    if let Some(not_asked) = named(&claim["notAsked"]) {
+        line.push_str(&format!(
+            "; not of {not_asked}, whose `touches` names none of the files that raised it"
+        ));
+    }
+    if let Some(before) = named(&claim["answeredBefore"]) {
+        line.push_str(&format!(
+            "; answer older than the files, so `touches` not counted: {before}"
+        ));
+    }
+    if let Some(undated) = named(&claim["undated"]) {
+        line.push_str(&format!(
+            "; dates could not be read, so `touches` not counted: {undated}"
+        ));
+    }
+    Some(line)
 }
 
 fn count(number: usize, one: &str) -> String {
@@ -928,6 +979,12 @@ fn section(number: u64, judged: &Judged, page: &dyn Fn(&str) -> String) -> Strin
         "Workflow triggers no open change answers",
         &judged.triggers,
         |trigger| format!("`{trigger}`"),
+    );
+    list(
+        &mut text,
+        "Workflow triggers asked by the `touches` of the briefs",
+        &judged.claims,
+        str::to_string,
     );
     list(
         &mut text,
@@ -1100,5 +1157,17 @@ mod tests {
             assert_eq!(pull_of(url), widget, "{url}");
         }
         assert_eq!(pull_of("https://github.com/acme/widget/issues/57"), None);
+    }
+
+    #[test]
+    fn gate_claims_09_a_long_list_of_names_says_how_many_it_leaves_out() {
+        let names: Vec<String> = (0..NAMES + 2).map(|n| format!("change-{n}")).collect();
+        let claim = json!({"trigger": "ui", "asked": ["a"], "notAsked": names, "undated": ["b"]});
+        let said = claim_line(&claim).unwrap();
+        assert!(said.contains("`change-49`, and 2 more, whose"), "{said}");
+        assert!(
+            said.ends_with("dates could not be read, so `touches` not counted: `b`"),
+            "{said}"
+        );
     }
 }

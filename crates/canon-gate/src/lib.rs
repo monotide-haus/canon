@@ -47,6 +47,7 @@ pub mod acceptance;
 pub mod alcoa;
 pub mod approval;
 pub mod artifact_store;
+pub mod asked;
 pub mod audit;
 pub mod checkbox;
 pub mod ci_run;
@@ -60,6 +61,7 @@ pub mod freshness;
 pub mod history;
 pub mod hooks;
 pub mod ledger;
+pub mod lint;
 pub mod markers;
 pub mod policy;
 pub mod policy_keys;
@@ -102,15 +104,14 @@ pub use evidence_binding::{
 pub use failure_class::{FailureClass, Violation, FAILURE_CLASSES};
 pub use hooks::{install_hooks, HookEntry, InstallOutcome, PRE_COMMIT_SCRIPT};
 pub use ledger::{latest_verdicts, verdicts_of, CellKey, LedgerCheck, LedgerEntry};
+pub use lint::options::{AuditRate, BindingStrength};
+pub use lint::{LintPolicy, RuleId};
 pub use markers::{
     evidence_note_of, scan_fake_markers, scan_note_text, EvidenceNote, FABRICATION_BLOCKLIST,
 };
 pub use policy::{
-    advisory_in, allowed_signers_path, Advisory, AllowedSignersError, AuditRate, BindingMode,
-    BindingStrength, EvidenceBinding, FromPolicyValue, PolicyDiagnostic, PolicyField,
-    PolicyResolution, PolicyResolveError, ProofMode, RequireAudit, RequireCiRun, RequireProof,
-    RequireReview, ReviewCap, ReviewsPolicy, RiskTierRule, SpecCoverage, StalenessMode,
-    StalenessPolicy,
+    advisory_in, allowed_signers_path, Advisory, AllowedSignersError, FromPolicyValue,
+    PolicyDiagnostic, PolicyField, PolicyResolution, PolicyResolveError, RiskTierRule,
 };
 pub use policy_keys::PolicyKeysCheck;
 pub use promote::{
@@ -121,7 +122,7 @@ pub use report::{GateFailureClass, GateReport, GateViolation};
 pub use review_gate::{
     duplicate_finding_ids, review_advisories, FindingIdConflictCheck, ReviewAdvisory,
 };
-pub use review_round_cap::ReviewRoundCapCheck;
+pub use review_round_cap::{ReviewCap, ReviewRoundCapCheck};
 pub use risk::{
     artifact_changed_paths, collect_advisories, ArtifactPathsError, DsseEnvelopeCheck,
     GateAdvisory, RiskApprovalCheck,

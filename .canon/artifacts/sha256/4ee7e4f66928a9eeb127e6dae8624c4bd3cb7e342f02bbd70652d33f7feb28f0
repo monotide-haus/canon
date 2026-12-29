@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_levels" tests="2" failures="0" errors="0"><testcase name="gate_lint_01_a_hint_of_the_evidence_binding_is_not_in_the_text" classname="canon-cli::lint_levels" /><testcase name="gate_lint_01_every_process_rule_answers_by_its_level" classname="canon-cli::lint_levels" /></testsuite></testsuites>

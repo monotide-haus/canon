@@ -297,7 +297,7 @@ pub(crate) static TABLES: Tables = Tables {
                 Validator {
                     arguments: &["escalation"],
                     code: "REVIEW_ARGUMENT_INVALID",
-                    description: "`--escalation` names the human's decision an over-cap round rests on: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`).",
+                    description: "`--escalation` names the human's decision an over-cap round rests on: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `max_rounds` (`ESCALATION_UNNEEDED`).",
                     rejects: &["canon reviews brief add-login --actor alice --session s1 --round 4 --verdict revise --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --escalation x"],
                 },
             ],

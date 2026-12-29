@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-072",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T06:52:24.416955926Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-lint",
+  "code_tree": "a695073853e6bd1535b1a80b82cffc2752261eca",
+  "digest": "sha256:d384ee2cdc6ff16a62dda12f4fdf0462bf5fc0a351048a517d8cb61ee5dbc22b",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "| 증거 | `evidence-missing`, `evidence-divergent`, `evidence-steps`, `evidence-reverify`, `evidence-role`, `evidence-stale` | `error` |",
+    "prefix": " `blocker-unverified` | `off` |\n",
+    "suffix": "\n| 증거 | `test-missing` | `warn` "
+  },
+  "file_ref": ".canon/changes/canon-0-72-lint/brief.md:54",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAXPQTSSVZPGSMHBYC8KVSR8",
+  "reviewed_sha": "2958e0cc41aff6656f0919197f8ae7f0722c7743",
+  "reviewer": "brief-reviewer-072",
+  "round": 3,
+  "schema": 3,
+  "seq": 5,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "evidence-missing and evidence-divergent are 'error' when not written but today ask only at ship (scope []); without that option default a build could ask them in gate check and catch old records.",
+  "worktree_dirty": true
+}

@@ -1,10 +1,11 @@
-canon 0.72.0
+canon 0.73.0
 policy: .canon/policy.yaml
-  spec_coverage: require_evidence=true scope=<every scenario>
-  require_cases: <none>
-  require_review: scope=verifying, shipped distinct_actor=true block_on_findings=true
+  review-missing: error (distinct_actor: true, scope: ["verifying","shipped"]), default off, from the beginning
+  open-blocker: error (scope: ["verifying","shipped"]), default off, from the beginning
+  blocker-unverified: error (distinct_actor: true, scope: ["verifying","shipped"]), default off, from the beginning
+  evidence-missing: error (scope: all), from the beginning
+  evidence-divergent: error (scope: all), from the beginning
   level: custom
-warning: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 
 subjects (1):
   building (1):

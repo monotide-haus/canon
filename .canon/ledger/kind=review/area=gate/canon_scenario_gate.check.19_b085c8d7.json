@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b3",
+    "role": "reviewer",
+    "session_id": "10d64fd6-ebca-44f5-b129-a8f817a59767",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:50:37.153135328Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:d2ceda85242f343d863cf431194c345bb7de0f0d48bf16930283fe5dc5e2638e",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:lint::tests::gate_check_19_a_malformed_review_missing_fails_the_gate_instead_of_skipping_review"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "b51776a6adc4ff6ef744cc4164a7718648f61581851822cc0c065cff58c6080d",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; specs, tests, and production code verified by independent reviewer (including new lint::tests unit tests for gate.check.11/18/19); CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0KAYK18MXZ6M0B7TY9WE4C",
+  "reviewer": "canon-reviewer-073-b3",
+  "scenario_id": "gate.check.19",
+  "schema": 3,
+  "worktree_dirty": false
+}

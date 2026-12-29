@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::works" tests="1" failures="0" errors="0"><testcase name="server_reads_03_a_kept_answer_about_a_private_work_goes_to_nobody_who_may_not_read_it" classname="canon-server::works" /></testsuite></testsuites>

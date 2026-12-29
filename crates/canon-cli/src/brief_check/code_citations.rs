@@ -14,7 +14,7 @@ use canon_model::paths;
 
 use crate::brief_check::prose::{is_list_item, listed};
 use crate::brief_check::structure::{excerpt, Out};
-use crate::brief_check::{Hit, CODE_CITATION_RULE, RULES};
+use crate::brief_check::{rule_names, Hit, CODE_CITATION_RULE};
 
 /// Programming-language extensions: a path with a directory and one of these is source code, which no `User names:`
 /// line lists. Data files, such as an exported report, are not.
@@ -496,7 +496,7 @@ fn canon_names() -> HashSet<String> {
             .iter()
             .map(|warning| warning.code.to_string()),
     );
-    names.extend(RULES.iter().map(|(rule, _)| (*rule).to_string()));
+    names.extend(rule_names().map(str::to_string));
     option_names(&crate::cli::command(), &mut names);
     names
 }

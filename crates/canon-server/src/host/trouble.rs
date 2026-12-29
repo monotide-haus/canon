@@ -42,7 +42,7 @@ impl From<crate::git::GitError> for Trouble {
 impl From<Failed> for Trouble {
     fn from(failed: Failed) -> Trouble {
         Trouble::Silent(match failed {
-            Failed::Absent => "it does not have what was asked for".to_string(),
+            Failed::Absent(_) => "it does not have what was asked for".to_string(),
             Failed::Unreachable(why) => why,
         })
     }

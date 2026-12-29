@@ -9,7 +9,7 @@ Feature: authoring init
     Given an empty directory
     When canon init runs in it
     Then canon.yaml's plans section configures no source and shows a commented superpowers example naming .canon/changes as canon's own changes dir
-    And .canon/policy.yaml turns spec_coverage on with require_evidence, require_cases [failure] and require_review
+    And .canon/policy.yaml sets the lint rules for evidence, a failure case and an independent review
     And the policy says a human approves it, and so does the init output
     And AGENTS.md holds the canon block, which points at canon status
 

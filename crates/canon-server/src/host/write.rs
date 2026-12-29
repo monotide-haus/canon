@@ -13,7 +13,7 @@ use crate::code::Remote;
 use crate::git::Git;
 use crate::lfs;
 use crate::run::{receipt, Folder, Placed, Repository, StoreError, Writer, RECORDS_REF};
-use crate::store::{history, records_tip, revision, set_aside, unavailable, Note, Store};
+use crate::store::{history, put_on, records_tip, revision, set_aside, unavailable, Note, Store};
 
 // ── a store whose records live on a host ──
 
@@ -286,7 +286,12 @@ impl Store {
                 // whatever fails here, the host has it, and the next request settles it first
                 return self
                     .pins_taken(repository, &folder, pins)
-                    .and_then(|()| self.put_on(repository, made))
+                    .and_then(|()| {
+                        self.exclusive(repository, |folder| {
+                            self.ours.writes(repository, &records_tip(folder)?, made);
+                            put_on(folder, made)
+                        })
+                    })
                     .and_then(|()| forget(&folder, ASIDE))
                     .map_err(|failure| {
                         self.hosting

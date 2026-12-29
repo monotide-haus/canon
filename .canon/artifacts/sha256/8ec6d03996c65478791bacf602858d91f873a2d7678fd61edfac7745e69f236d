@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="test/briefs-render.test.ts" tests="2" failures="0" errors="0"><testcase name="gate.lint.14: findings below error leave the brief free to approve" classname="" /><testcase name="gate.lint.14: the card marks the error that stops the approval, lists the warning and counts what is at info" classname="" /></testsuite></testsuites>

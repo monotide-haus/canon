@@ -1,2 +1,4 @@
-spec_coverage:
-  require_evidence: true
+lint:
+  rules:
+    evidence-missing: { level: error, options: { scope: all } }
+    evidence-divergent: { level: error, options: { scope: all } }

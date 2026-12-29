@@ -48,7 +48,7 @@
 use canon_model::{EvidenceRecord, EvidenceVerdict, TaskId};
 
 use crate::markers::{scan_fake_markers, EvidenceNote};
-use crate::{FailureClass, Violation};
+use crate::{FailureClass, RuleId, Violation};
 
 /// The result of one [`gate_task`] evidence decision (s35: the pure
 /// verdict, no document). `canon-cli` turns [`Approved`](Self::Approved)
@@ -127,6 +127,9 @@ fn aggregate_note(records: &[&EvidenceRecord], latest: &str) -> String {
 /// task is its latest summary. The approved text is [`aggregate_note`]
 /// over every record bound to the task.
 ///
+/// A task without evidence breaks `task-evidence`; the policy is not read here, so the violation has the default level of the
+/// rule and the caller judges it by the one in force.
+///
 /// This function knows NOTHING about the plan document: locating the
 /// row, detecting an already-flipped/absent row, and applying the flip
 /// are the caller's job (via `canon-ingest`'s `PlanWriteBack`, s35).
@@ -155,7 +158,7 @@ pub fn gate_task(
             task_id.to_string(),
             "no matching, non-divergent EvidenceRecord found — missing or malformed evidence is no evidence".to_string(),
         )
-        .process();
+        .lint(RuleId::TASK_EVIDENCE, RuleId::TASK_EVIDENCE.spec().default);
         return TaskFlipDecision::Blocked {
             violations: vec![violation],
         };

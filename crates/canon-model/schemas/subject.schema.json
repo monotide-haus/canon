@@ -90,7 +90,7 @@
       "$ref": "#/$defs/SubjectStatus"
     },
     "status_override": {
-      "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for.",
+      "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for.",
       "anyOf": [
         {
           "$ref": "#/$defs/StatusOverride"
@@ -327,7 +327,7 @@
       ]
     },
     "StatusOverride": {
-      "description": "A recorded waiver of the `spec_coverage.require_review` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
+      "description": "A recorded waiver of the `review-missing` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
       "type": "object",
       "properties": {
         "actor": {

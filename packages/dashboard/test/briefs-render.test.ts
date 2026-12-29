@@ -118,7 +118,8 @@ function brief(over: Partial<Brief> = {}): Brief {
     ],
     findings: [
       {
-        severity: "advisory",
+        level: "warn",
+        fixed: false,
         rule: "prose.long-sentence",
         line: 5,
         message: "a long one",
@@ -127,7 +128,8 @@ function brief(over: Partial<Brief> = {}): Brief {
         blocksApproval: false,
       },
       {
-        severity: "blocker",
+        level: "error",
+        fixed: false,
         rule: "brief.placeholder",
         line: 7,
         message: "TODO",
@@ -170,7 +172,8 @@ test("brief text is shown as text: markup in any field never becomes an element"
     ],
     findings: [
       {
-        severity: "blocker",
+        level: "error",
+        fixed: false,
         rule: HOSTILE,
         line: 1,
         message: HOSTILE,
@@ -276,7 +279,8 @@ test("a coverage blocker does not stop approval and is not drawn red", () => {
     approvable: true,
     findings: [
       {
-        severity: "blocker",
+        level: "error",
+        fixed: false,
         rule: "brief.flow-uncovered",
         line: 10,
         message: "F1",
@@ -554,7 +558,8 @@ test("markdown subset: paragraphs join, lists group, sub-headings, key-sentence 
 });
 
 const advisory = (rule: string, line: number, message: string) => ({
-  severity: "advisory" as const,
+  level: "warn" as const,
+  fixed: false,
   rule,
   line,
   message,
@@ -583,6 +588,58 @@ test("report.dashboard.11: advisories are grouped by rule, with the count, line 
   ]);
   expect(all(groupNodes[0]!, "li").map(text)).toEqual(["line 4: very", "line 9: obviously"]);
   expect(text(groupNodes[0]!.querySelector("h4 [data-slot='badge']")!)).toBe("2");
+});
+
+test("gate.lint.14: the card marks the error that stops the approval, lists the warning and counts what is at info", () => {
+  const at = (level: string, rule: string, over = {}) => ({
+    ...advisory(rule, 4, `${level} text`),
+    level,
+    ...over,
+  });
+  const drawn = card(
+    brief({
+      findings: [
+        at("hint", "prose.length"),
+        at("info", "prose.degree"),
+        at("info", "prose.degree"),
+        at("warn", "brief.section-order"),
+        at("later", "brief.later"),
+        at("error", "brief.section-duplicate", { fixed: true, blocksApproval: true }),
+      ],
+      counts: { blockers: 2, advisories: 1 },
+      approvable: false,
+    }),
+  );
+  // A level this page does not know is read as an error.
+  const rows = all(drawn, "li[data-rule]");
+  expect(rows.map((row) => row.dataset.rule)).toEqual([
+    "brief.section-duplicate",
+    "brief.later",
+    "brief.section-order",
+  ]);
+  expect(rows.map((row) => row.closest(".text-destructive") !== null)).toEqual([
+    true,
+    false,
+    false,
+  ]);
+  const counted = drawn.querySelector<HTMLElement>('section[data-rule-group="prose.degree"]')!;
+  expect(text(counted)).toBe("prose.degree 2");
+  expect(text(drawn)).not.toContain("info text");
+  expect(text(drawn)).not.toContain("prose.length");
+  // The box is held by the one finding that stops the approval.
+  within(drawn).getByRole("checkbox", { description: /^Not approvable yet: 1 blocker / });
+});
+
+test("gate.lint.14: findings below error leave the brief free to approve", () => {
+  const drawn = card(
+    brief({
+      findings: [{ ...advisory("prose.degree", 4, "very"), level: "hint" }],
+      counts: { blockers: 0, advisories: 0 },
+      approvable: true,
+    }),
+  );
+  expect(within(drawn).getByRole<HTMLInputElement>("checkbox").disabled).toBe(false);
+  expect(text(drawn)).toContain("No findings.");
 });
 
 test("report.dashboard.11: the badge sits next to the blocker count and is absent with none", () => {

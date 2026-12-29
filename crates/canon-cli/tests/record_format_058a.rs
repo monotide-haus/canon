@@ -2,6 +2,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 
@@ -130,11 +132,7 @@ fn seed_repo() -> TempDir {
         "canon.yaml",
         "storage:\n  attachments: git\nwrite:\n  promote: auto\n",
     );
-    write_file(
-        r,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_evidence: true\n",
-    );
+    policy::put(r, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     write_file(
         r,
         ".canon/specs/kind=feature/area=auth/login.feature",
@@ -285,7 +283,7 @@ fn format_envelope_01_digest_authority_activity_and_tamper_failure() {
     write_file(
         r,
         ".canon/policy.yaml",
-        "spec_coverage:\n  require_evidence: true\n# edited\n",
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n# edited\n",
     );
     ok(
         r,
@@ -1110,7 +1108,7 @@ fn format_evidence_01_verification_validation_decision_table_and_refusals() {
         ],
     );
     let st = json_of(&ok(r, &["status", "--json"]))["data"].clone();
-    assert_eq!(st["statusVersion"], 5);
+    assert_eq!(st["statusVersion"], 6);
     let subj = st["subjects"]
         .as_array()
         .unwrap()
@@ -1852,7 +1850,7 @@ fn format_consumer_01_mixed_057_058a_fixture_and_caller_audit() {
 
     // 3. `canon status`, `canon query --kind evidence`, `canon briefs get --body`, `canon gate check` all pass.
     let status = json_of(&ok(r, &["status", "--json"]))["data"].clone();
-    assert_eq!(status["statusVersion"], 5);
+    assert_eq!(status["statusVersion"], 6);
     let subj = status["subjects"]
         .as_array()
         .unwrap()

@@ -21,6 +21,7 @@ pub mod line;
 pub mod migrate;
 pub mod moving;
 pub mod oidc;
+pub(crate) mod ours;
 pub mod run;
 pub mod store;
 pub mod uploads;

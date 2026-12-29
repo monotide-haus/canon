@@ -1,0 +1,43 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "brief-reviewer-072",
+    "role": "reviewer",
+    "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+  },
+  "at": "2026-12-28T06:39:58.159694005Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-lint",
+  "code_tree": "ec62fdc269673778c9cfe53f7f413aeb23ae9c91",
+  "digest": "sha256:afdb347fc676925d52b98551eab965a7175092559fe1695cd55b3d602ebaae0c",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- `canon migrate`는 다섯 키를 `lint`로 옮긴 글과 앞뒤의 규칙표를 보인다. 뜻은 같아야 한다. `reviews.since`의 값은 `review-rounds`의 시작이 되고 키는 없어진다.",
+    "prefix": ", 수준, 옵션, 시작을 보인다.\n\n### F3 옮기기\n\n",
+    "suffix": "\n- 옮긴 정책은 사람이 한 번 승인한다. 승인 전에는 옛"
+  },
+  "file_ref": ".canon/changes/canon-0-72-lint/brief.md:85",
+  "first_fixed": {
+    "at": "2026-12-28T06:39:58.159694005Z",
+    "by": {
+      "agent_id": "brief-reviewer-072",
+      "role": "reviewer",
+      "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+    }
+  },
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "9f421fa493d6c60c1c4492913ed62a0ce3a293f0",
+  "resolution_sha": "bde4b4a5e6e0053894a8dc5a7ae62e9ff3beb42a",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAXNZ97ZFR593M0Y8QGZW0CT",
+  "reviewed_sha": "2c3ff03a7488c6a5a05e17c96e4e1bcfe3ee59fc",
+  "reviewer": "brief-reviewer-072",
+  "round": 1,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "The approval of the migrated policy must not count the moved rules as newly turned on or tightened (only reviews.since gives a start), or records caught before the migration pass after it and F3's same-violations acceptance fails.",
+  "worktree_dirty": true
+}

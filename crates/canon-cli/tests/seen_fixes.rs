@@ -8,6 +8,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -15,7 +17,7 @@ use std::process::{Command, Output};
 use serde_json::Value;
 use tempfile::TempDir;
 
-const POLICY: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const POLICY: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 const SCENARIOS: [&str; 2] = ["shop.cart.01", "shop.cart.02"];
 const FEATURE: &str = ".canon/specs/kind=feature/area=shop/cart.feature";
 
@@ -67,6 +69,16 @@ fn ok(repo: &Path, args: &[&str]) -> Output {
 fn json_of(out: &Output) -> Value {
     serde_json::from_slice(&out.stdout)
         .unwrap_or_else(|e| panic!("stdout is not JSON ({e}): {}", text(out)))
+}
+
+/// The policy where the reviewer may be the author.
+fn nobody_compared() -> String {
+    let own = "{ level: error, options: { distinct_actor: false } }";
+    let mut policy = POLICY.to_string();
+    for rule in ["review-missing", "blocker-unverified"] {
+        policy = policy.replace(&format!("{rule}: error"), &format!("{rule}: {own}"));
+    }
+    policy
 }
 
 /// A commit that changes the code, and its sha.
@@ -215,7 +227,7 @@ fn fixture() -> TempDir {
             &format!("  @flow:a.F1\n  @{id}\n"),
         );
     }
-    std::fs::write(repo.join(".canon/policy.yaml"), POLICY).unwrap();
+    policy::put(repo, POLICY);
     evidence(repo, "first run");
     for id in SCENARIOS {
         review(repo, id, "rev-0", "s-rev-0", &[]);
@@ -637,11 +649,7 @@ fn gate_fix_look_11_the_same_review_is_written_again_once_a_blocker_was_closed_a
 fn gate_fix_look_12_without_distinct_actor_the_look_may_be_the_closers_own() {
     let dir = fixture();
     let repo = dir.path();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        POLICY.replace("{}", "{ distinct_actor: false }"),
-    )
-    .unwrap();
+    policy::put(repo, nobody_compared());
     raise(repo, 1, &[]);
     commit(repo, "fixed");
     let fixer = ["--actor", "fixer", "--session", "s-fixer"];
@@ -1054,8 +1062,8 @@ fn gate_fix_look_22_whoever_looked_does_not_record_the_first_new_evidence() {
     }
     let dir = fixture();
     let repo = dir.path();
-    let policy = POLICY.replace("{}", "{ distinct_actor: false }");
-    std::fs::write(repo.join(".canon/policy.yaml"), policy).unwrap();
+    let policy = nobody_compared();
+    policy::put(repo, policy);
     closed_by_another(repo);
     review(repo, SCENARIOS[0], "dev", "s-dev", &[]);
     for id in SCENARIOS {
@@ -1391,11 +1399,7 @@ fn finding_closer_13_an_independent_reviewer_and_ones_own_finding_are_not_refuse
     created("4", "should-fix", "rev-0", "s-rev-0");
     allowed(4, &[], &["--session", "s-impl"]);
     // Where the policy asks for no reviewer apart from the author, nobody is compared.
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        POLICY.replace("{}", "{ distinct_actor: false }"),
-    )
-    .unwrap();
+    policy::put(repo, nobody_compared());
     raise(repo, 5, &[]);
     allowed(5, &[], &["--session", "s-impl"]);
 }

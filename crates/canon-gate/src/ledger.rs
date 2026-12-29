@@ -236,7 +236,7 @@ pub(crate) struct UnreadFile {
 
 /// Every such file of the ledger and the archive that no other check names, for [`GateContext::unread_files`]: the gate
 /// answers for each record it could not read, once. The spec corpus and what stands on it (scenarios, divergences,
-/// subjects, changes and their states) are judged, and their files named, under a `spec_coverage` section alone: without
+/// subjects, changes and their states) are judged, and their files named, under a lint rule about scenarios alone: without
 /// one nothing is said of them.
 pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
     let records = ctx.records();
@@ -271,6 +271,7 @@ pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
     let beside = archived
         .iter()
         .map(|violation| (violation, archive.as_deref()));
+    let caps_rounds = ctx.policy.lint.is_written(crate::RuleId::REVIEW_ROUNDS);
     let cap = crate::review_round_cap::cap(&ctx.policy).ok().flatten();
     let judges_corpus = crate::spec_coverage::judges_corpus(ctx);
     held.chain(beside)
@@ -289,12 +290,16 @@ pub(crate) fn read_unread_files(ctx: &GateContext) -> Vec<UnreadFile> {
                     | RecordKind::Change
                     | RecordKind::ChangeState
             );
-            // a round cap names the reviews and findings it cannot read, the archive's findings under a start time only
-            let capped = cap.as_ref().is_some_and(|cap| match kind {
-                RecordKind::Review => true,
-                RecordKind::Finding => below.is_none() || cap.since.is_some(),
-                _ => false,
-            });
+            // a round cap, at `off` too, names the reviews and findings it cannot read, the archive's findings under a
+            // start time only
+            let capped = caps_rounds
+                && match kind {
+                    RecordKind::Review => true,
+                    RecordKind::Finding => {
+                        below.is_none() || cap.as_ref().is_some_and(|cap| cap.since.is_some())
+                    }
+                    _ => false,
+                };
             // the checks that name a file read the corpus alone
             let named_elsewhere = capped
                 || below.is_none()
@@ -410,7 +415,7 @@ mod tests {
 
     use super::*;
     use crate::context::GateCtx;
-    use crate::policy::{PolicyField, PolicyResolution, StalenessPolicy};
+    use crate::policy::PolicyResolution;
     use crate::{set_aside::SetAside, Derived};
     use std::collections::BTreeSet;
 
@@ -438,20 +443,7 @@ mod tests {
 
     fn empty_policy() -> PolicyResolution {
         PolicyResolution {
-            trust_required: BTreeMap::new(),
-            trust_sample: BTreeMap::new(),
-            staleness: StalenessPolicy {
-                mode: crate::policy::StalenessMode::Require,
-                max_commits_behind: PolicyField::Flat(50),
-                surface_scoped: PolicyField::Flat(true),
-            },
-            risk_routing: BTreeMap::new(),
-            risk_tiers: BTreeMap::new(),
-            spec_coverage: None,
-            evidence_binding: None,
-            reviews: None,
-            test_targets: crate::policy::TestTargetsMode::default(),
-            diagnostics: Vec::new(),
+            ..PolicyResolution::default()
         }
     }
 
@@ -482,6 +474,8 @@ mod tests {
             scenario_states: Vec::new(),
             set_aside: SetAside::default(),
             judge_brief_review: None,
+            scenario_written: None,
+            softened: std::sync::Mutex::default(),
             strategy_items: Vec::new(),
             promoted_operations: BTreeSet::new(),
             code_tree: None,
@@ -538,7 +532,7 @@ mod tests {
 
     /// s44: the three spec-corpus reads `GateContext::load` performs are
     /// unconditional, so a malformed `kind=scenario` row exists in every
-    /// gate run whether or not `spec_coverage` is configured. It MUST
+    /// gate run whether or not such a rule is set. It MUST
     /// NOT reach this check. If it did, widening the read would turn a
     /// green repo red on upgrade with no policy change — the precise
     /// opposite of the opt-in guarantee.

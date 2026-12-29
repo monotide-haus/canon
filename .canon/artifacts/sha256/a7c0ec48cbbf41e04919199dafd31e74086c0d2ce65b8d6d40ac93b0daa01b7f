@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::migrate_pins" tests="1" failures="0" errors="0"><testcase name="migrate_pins_05_a_legacy_review_finds_its_scenario_in_the_file_it_lived_in" classname="canon-cli::migrate_pins" /></testsuite></testsuites>

@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -25,7 +27,7 @@ mod support;
 
 const CANON_YAML: &str = "storage:\n  mode: local\n  attachments: git\n";
 
-const POLICY: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\nstaleness:\n  max_commits_behind: 2\n";
+const POLICY: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    evidence-stale: { level: error, options: { max_commits_behind: 2 } }\n";
 
 const BRIEF_AT: &str = "2026-02-01T00:00:00Z";
 const IN_WINDOW: &str = "2026-02-02T00:00:00Z";
@@ -79,7 +81,7 @@ fn repo() -> TempDir {
     std::fs::write(dir.path().join("canon.yaml"), CANON_YAML).unwrap();
     std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
     std::fs::write(dir.path().join(".canon/format"), "0.58\n").unwrap();
-    std::fs::write(dir.path().join(".canon/policy.yaml"), POLICY).unwrap();
+    policy::put(dir.path(), POLICY);
     dir
 }
 
@@ -533,8 +535,8 @@ fn change_drop_10_the_scenarios_only_a_closed_change_made_are_set_aside_and_its_
         body["data"]["statusVersion"]
             .as_u64()
             .or(body["data"]["status_version"].as_u64()),
-        Some(5),
-        "statusVersion is 5"
+        Some(6),
+        "statusVersion is 6"
     );
 }
 

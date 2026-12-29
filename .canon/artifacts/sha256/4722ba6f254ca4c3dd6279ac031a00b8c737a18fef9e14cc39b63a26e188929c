@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::ledger_naming" tests="2" failures="0" errors="0"><testcase name="ledger_naming_23_a_misnamed_divergence_is_a_layout_violation_that_gate_check_names" classname="canon-cli::ledger_naming" /><testcase name="ledger_naming_23b_a_misnamed_finding_is_named_once" classname="canon-cli::ledger_naming" /></testsuite></testsuites>

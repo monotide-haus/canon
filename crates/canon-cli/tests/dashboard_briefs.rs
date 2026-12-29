@@ -473,7 +473,7 @@ fn report_dashboard_05_lists_only_live_unapproved_briefs_with_sections_and_findi
         .as_array()
         .unwrap()
         .iter()
-        .filter(|f| f["severity"] == "blocker")
+        .filter(|f| f["level"] == "error")
         .collect();
     assert!(advisories.is_empty(), "{ready}");
 
@@ -483,7 +483,7 @@ fn report_dashboard_05_lists_only_live_unapproved_briefs_with_sections_and_findi
         .as_array()
         .unwrap()
         .iter()
-        .find(|f| f["severity"] == "blocker" && f["blocksApproval"] == true)
+        .find(|f| f["level"] == "error" && f["blocksApproval"] == true)
         .expect("a blocker that blocks approval");
     assert!(
         finding["rule"].as_str().unwrap().starts_with("brief."),
@@ -524,8 +524,8 @@ fn report_dashboard_11_lists_the_advisory_findings_of_a_brief_without_blockers()
         .collect();
     assert_eq!(key.len(), 1, "{ready}");
     assert_eq!(
-        (key[0]["severity"].as_str(), key[0]["section"].as_str()),
-        (Some("advisory"), Some("acceptance"))
+        (key[0]["level"].as_str(), key[0]["section"].as_str()),
+        (Some("warn"), Some("acceptance"))
     );
     assert_eq!(
         key[0]["line"].as_u64(),
@@ -533,10 +533,7 @@ fn report_dashboard_11_lists_the_advisory_findings_of_a_brief_without_blockers()
         "{}",
         key[0]
     );
-    let advisories = findings
-        .iter()
-        .filter(|f| f["severity"] == "advisory")
-        .count() as u64;
+    let advisories = findings.iter().filter(|f| f["level"] == "warn").count() as u64;
     assert!(advisories >= 1);
     assert_eq!(
         ready["counts"],

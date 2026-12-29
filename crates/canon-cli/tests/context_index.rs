@@ -50,7 +50,7 @@ fn context_capability_39_kinds_are_every_record_kind_under_its_user_facing_name(
     assert_eq!(names(&doc["kinds"]), expected);
     assert_eq!(names(&doc["cel"]), expected);
     assert!(expected.contains("evidence") && !expected.contains("evidence_record"));
-    assert_eq!(doc["capabilityVersion"], 6);
+    assert_eq!(doc["capabilityVersion"], 7);
 }
 
 /// context.capability.39: the families are every artifact family in order.

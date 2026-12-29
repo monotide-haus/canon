@@ -177,9 +177,11 @@ fn prepare(fixture: &Fixture, reviewing: bool) -> String {
     if reviewing {
         let policy = work.join(".canon/policy.yaml");
         let text = fs::read_to_string(&policy).expect("read the policy");
-        let asked = "  require_cases: [failure]\n";
-        assert!(text.contains(asked), "{text}");
-        let text = text.replacen(asked, &format!("{asked}  require_review: {{}}\n"), 1);
+        let cases = "    case-missing: ";
+        assert!(text.contains(cases), "{text}");
+        let reviews =
+            "    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n";
+        let text = text.replacen(cases, &format!("{reviews}{cases}"), 1);
         fs::write(&policy, text).expect("write the policy");
         let approval =
             json!({"approver": "sam", "note": "yes", "relayedVia": "chat", "relayRef": "chat:9"});
@@ -610,6 +612,7 @@ fn works_of(folder: &Path) -> String {
         }],
         repeat: false,
         seen: Vec::new(),
+        asks: false,
     };
     serde_json::to_string(&place).expect("it serializes")
 }
@@ -3117,11 +3120,26 @@ const WRITES: &[&str] = &[
 /// The records every schema example speaks of, as canon's own test of the examples makes them: subject `demo`, change
 /// `add-login`, scenario `auth.login.01`, one finding, and the workflow `delivery@1.0.0` with `build` done.
 fn story(work: &Path, _reviewed: &str) {
+    story_under(work, "");
+}
+
+/// [`story`] with one more line of rules in the policy, which a person approves before the first record: a rule asks nothing
+/// of a scenario written before its approval.
+fn story_under(work: &Path, rule: &str) {
     let run = |operation: &str, role: &str, actor: &str, input: Value| {
         let (code, answer) = canon(work, &[], operation, role, actor, &input);
         assert_eq!(code, 0, "canon {operation} {input}: {answer}");
     };
     run("init", "planner", "plan", json!({"noHarness": true}));
+    let policy = work.join(".canon/policy.yaml");
+    let text = fs::read_to_string(&policy).expect("read the policy");
+    let rules = "lint:\n  rules:\n";
+    assert!(text.contains(rules), "{text}");
+    let text = text.replacen(rules, &format!("{rules}{rule}"), 1);
+    fs::write(&policy, text).expect("write the policy");
+    let approval =
+        json!({"approver": "sam", "note": "yes", "relayedVia": "chat", "relayRef": "chat:9"});
+    run("policy.approve", "orchestrator", "lead", approval);
     let settings = work.join("canon.yaml");
     let config = fs::read_to_string(&settings).expect("read canon.yaml");
     let workflows = "workflows:\n  root: workflows\n  scale: workflows-scale/1.0.0.yaml\n  triggers:\n    - id: ui-surface\n      paths: [\"ui/**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n      waive_roles: [\"reviewer\"]\n";
@@ -3681,8 +3699,11 @@ fn logged_in(records: fn(&Path, &str)) -> (Moved, Server) {
 
 /// The story with a gate violation of several kinds: a building subject's scenario without evidence or a failure case and
 /// with an unknown `@proof` tag, a key the policy does not have, and a roadmap outside the repository.
-fn violations(work: &Path, reviewed: &str) {
-    story(work, reviewed);
+fn violations(work: &Path, _reviewed: &str) {
+    story_under(
+        work,
+        "    proof-level: { level: error, options: { scope: [building] } }\n",
+    );
     let edit = |path: &str, from: &str, to: &str| {
         let path = work.join(path);
         let text = fs::read_to_string(&path).expect("read the file");
@@ -3702,11 +3723,7 @@ fn violations(work: &Path, reviewed: &str) {
         let (code, answer) = canon(work, &[], operation, "orchestrator", "lead", &input);
         assert_eq!(code, 0, "canon {operation} {input}: {answer}");
     }
-    edit(
-        ".canon/policy.yaml",
-        "spec_coverage:\n",
-        "bogus: true\nspec_coverage:\n  require_proof: {scope: [building]}\n",
-    );
+    edit(".canon/policy.yaml", "lint:\n", "bogus: true\nlint:\n");
     edit(
         "canon.yaml",
         "storage:\n",

@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use canon_model::paths;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::brief::BriefStatus;
-use crate::context::SpecCoverageSurface;
 use crate::json_out::{Report, Warning};
 use crate::role::Role;
 use crate::stale_list::StaleEvidence;
@@ -36,9 +36,13 @@ pub struct StatusReport {
     /// Scenario ids (latest generation) whose `@subject:` tag is absent.
     pub unowned: Vec<String>,
     /// Audit obligations and refutations (0.15 D3). Omitted when
-    /// `require_audit` is off and no latest audit is refuted.
+    /// `audit-missing` is off and no latest audit is refuted.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub audits: Option<AuditSummary>,
+    /// What the lint rules of the policy say of the repository (0.73): `canon status` itself fills it, for a policy with a
+    /// `lint` section; absent when no rule says anything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lint: Option<LintStanding>,
     /// References of findings, evidence and subjects to a source nothing committed holds
     /// (0.30 `record-links`), in all and per kind of reference. Absent when they were not
     /// checked: a run that stopped early, or sources that could not be read (a warning says).
@@ -46,7 +50,8 @@ pub struct StatusReport {
     pub dangling_references: Option<crate::references::DanglingSummary>,
     /// The files this run read, as the ledger's readers saw them (0.50): the sorted repository-relative paths, and `digest`, the sha256 of
     /// their lines `<path> <sha256 of the bytes read>`. The same repository state gives the same digest; a read file that changes changes it,
-    /// a file nothing read does not. A file that could not be read is not in it. Select `inputs.digest` alone with `--fields`.
+    /// a file nothing read does not. A file that could not be read is not in it, nor what canon keeps for itself under `.canon/index/`.
+    /// Select `inputs.digest` alone with `--fields`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inputs: Option<StatusInputs>,
     /// Where the records are kept (0.51): `canon status` itself fills it; absent where canon.yaml cannot be read.
@@ -94,9 +99,29 @@ pub struct StatusReport {
 }
 
 impl Report for StatusReport {
-    /// 1.3 (0.70): the optional `subjects[].staleEvidence`; 1.2 (0.62): the optional `danglingReferences.settled` and
+    /// 1.4 (0.73): the optional `lint`, `policy.lint` and `audits.warned`; 1.3 (0.70): the optional `subjects[].staleEvidence`; 1.2 (0.62): the optional `danglingReferences.settled` and
     /// `advisoryMode`; 1.1 (0.51): the optional `storage`.
-    const SCHEMA_VERSION: &'static str = "1.3";
+    const SCHEMA_VERSION: &'static str = "1.4";
+}
+
+/// [`StatusReport::lint`]. What a rule says at `info` or `hint` is `canon gate check`'s alone to tell.
+#[derive(Debug, Clone, Default, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LintStanding {
+    /// What `canon gate check` fails on, of the rules at `error`.
+    pub violations: Vec<LintLine>,
+    /// How many warnings each rule at `warn` has.
+    pub warned: BTreeMap<String, usize>,
+}
+
+/// One violation of a lint rule.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct LintLine {
+    pub rule: &'static str,
+    pub level: canon_gate::lint::Level,
+    pub subject: String,
+    pub message: String,
 }
 
 /// Where the records are kept (0.51).
@@ -124,14 +149,16 @@ impl StatusStorage {
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AuditSummary {
-    /// In-scope scenarios `spec_coverage.require_audit` sampled (0 when
-    /// it is off).
+    /// In-scope scenarios `audit-missing` sampled (0 below `warn`).
     pub sampled: usize,
     /// Sampled scenarios whose latest audit is `confirmed`.
     pub confirmed: usize,
     /// Sampled scenarios still owing an audit: none recorded, or the
-    /// latest is `indeterminate`.
+    /// latest is `indeterminate`. Empty at `warn`, which only counts them ([`Self::warned`]).
     pub owed: Vec<AuditEntry>,
+    /// How many sampled scenarios owe an audit `audit-missing` only warns of (0.73); absent when none does.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub warned: usize,
     /// Every scenario whose latest audit is `refuted` (`false-success`),
     /// sampled or not.
     pub refuted: Vec<AuditEntry>,
@@ -153,9 +180,9 @@ pub struct AuditEntry {
 pub struct PolicyStatus {
     /// Whether `.canon/policy.yaml` exists.
     pub present: bool,
-    /// The effective `spec_coverage` section, keyed like `policy.yaml`
-    /// (the same shape `canon context --json` prints); `null` when absent.
-    pub spec_coverage: Option<SpecCoverageSurface>,
+    /// The rules the policy's `lint` section writes (0.73); absent without the section.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lint: Option<Vec<crate::lint_view::RuleLine>>,
     /// The policy's level (0.16 D3, [`crate::policy_level::detect`]):
     /// `light`, `standard`, `strict`, or `custom`; `null` when the
     /// policy is absent.
@@ -185,7 +212,7 @@ pub struct SubjectSummary {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub accepted_divergences: Vec<String>,
     /// Counted scenarios with a qualifying review under the
-    /// `require_review` rule (any current signed review when it is off).
+    /// rule `review-missing` (any current signed review when it is off).
     pub reviewed: usize,
     /// Counted scenarios whose only signed reviews are stale: pinned to a
     /// spec or evidence that has since changed (0.15 D1).
@@ -193,7 +220,7 @@ pub struct SubjectSummary {
     /// Counted scenarios whose latest reviews are all `indeterminate` or
     /// `unavailable` (0.15 D4).
     pub unsigned_reviews: usize,
-    /// Whether `require_review` covers this subject's status or the next
+    /// Whether `review-missing` covers this subject's status or the next
     /// one on the chain, i.e. whether its reviews are due now.
     pub review_due: bool,
     /// Open blocker findings on the subject's adopted changes.
@@ -224,7 +251,7 @@ pub struct SubjectSummary {
     /// what the `verifying → shipped` guard would refuse it on
     /// ([`crate::subject::shipped_gate_gaps`], the same checks), one
     /// phrase per failure class: `<n> <class> (first: <subject>)`; a
-    /// `spec_coverage.require_ci_run` violation adds its reason:
+    /// violation of the rule `ci-run` adds its reason:
     /// `<n> <class>: <reason> (first: <subject>)` (0.40), and for any
     /// other subject whose status that policy's scope covers, it is the
     /// only source. Status then names the reopen command (shipped; the
@@ -232,6 +259,14 @@ pub struct SubjectSummary {
     /// make. Omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub red: Vec<String>,
+    /// What the rules at `warn` say of the subject where [`Self::red`] is what they say at `error`: counted in
+    /// [`StatusReport::lint`], not part of the report by itself.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub told: Vec<canon_gate::Violation>,
+    /// Whether an unapproved brief holds the subject back (`brief-unapproved` at `error`). Not part of the report.
+    #[serde(skip)]
+    pub brief_holds: bool,
     /// Whether a red `shipped` subject has to be reopened: something other than a brief review is missing. Not part of the report.
     #[serde(skip)]
     pub reopens: bool,
@@ -319,13 +354,15 @@ pub struct StatusInputs {
 }
 
 impl StatusInputs {
-    /// From what the run read (`canon_store::eio::tap::finish`): the files under `repo`, sorted by their relative path.
+    /// From what the run read (`canon_store::eio::tap::finish`): the files under `repo`, sorted by their relative path. What is
+    /// kept under [`paths::INDEX_DIR`] is derived from them, and is there or not by what ran before.
     pub(crate) fn of(repo: &Path, read: BTreeMap<PathBuf, String>) -> Self {
         let root = std::path::absolute(repo).unwrap_or_else(|_| repo.to_path_buf());
         let mut lines: Vec<(String, String)> = read
             .into_iter()
             .filter_map(|(path, sha)| {
-                path.strip_prefix(&root).ok().map(|relative| {
+                let relative = path.strip_prefix(&root).ok()?;
+                (!relative.starts_with(paths::INDEX_DIR)).then(|| {
                     (
                         relative
                             .components()
@@ -455,4 +492,29 @@ pub enum StepActor {
 )]
 fn is_zero(n: &usize) -> bool {
     *n == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// atip.release050.18: the code trees kept between calls are read or not by what ran before and by the age of the files, so
+    /// they are none of the inputs.
+    #[test]
+    fn what_canon_keeps_for_itself_is_no_input() {
+        let repo = Path::new("/repo");
+        let read = |paths: &[&str]| {
+            let read = paths.iter().map(|path| (repo.join(path), "0".repeat(64)));
+            StatusInputs::of(repo, read.collect())
+        };
+        let alone = read(&["canon.yaml", ".canon/policy.yaml"]);
+        let beside = read(&[
+            "canon.yaml",
+            ".canon/policy.yaml",
+            paths::CODE_TREE_FILE,
+            paths::CODE_INDEX_FILE,
+        ]);
+        assert_eq!(beside.files, [".canon/policy.yaml", "canon.yaml"]);
+        assert_eq!(beside.digest, alone.digest);
+    }
 }

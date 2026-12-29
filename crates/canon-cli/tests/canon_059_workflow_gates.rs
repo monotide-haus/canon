@@ -1979,7 +1979,7 @@ briefs:
     assert!(
         findings
             .iter()
-            .any(|f| f["rule"] == "brief.conditional-ref" && f["severity"] == "blocker"),
+            .any(|f| f["rule"] == "brief.conditional-ref" && f["level"] == "error"),
         "expected brief.conditional-ref blocker: {bdoc}"
     );
 

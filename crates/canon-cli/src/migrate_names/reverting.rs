@@ -449,6 +449,7 @@ pub fn run_revert(
         log.line(safe_plan.commit_hint());
         let report = MigrateReport {
             steps: log.into_lines(),
+            policy: None,
             backup_dir: Some(relative),
             index_records_written: None,
             index: None,
@@ -492,6 +493,7 @@ pub fn run_revert(
             "migrate-revert",
             &MigrateReport {
                 steps: log.into_lines(),
+                policy: None,
                 backup_dir: Some(relative),
                 index_records_written: None,
                 index: None,

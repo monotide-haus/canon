@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::import" tests="1" failures="0" errors="0"><testcase name="server_import_03_a_token_that_runs_out_meanwhile_is_replaced" classname="canon-server::import" /></testsuite></testsuites>

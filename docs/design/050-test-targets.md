@@ -6,9 +6,9 @@ working tree, or on a server the commit that was named.
 ## Two ways a record names its test {#test-targets-names}
 
 - **By file.** The report named a test file, or `--test-file` did. The file must be there and hold the recorded
-  symbol. A record that fails this is `stale-evidence`, whatever `test_targets` says. In a `.rs` file, a symbol that is
+  symbol. A record that fails this is `stale-evidence`, whatever the level of `test-missing` is. In a `.rs` file, a symbol that is
   the case's own function name is also matched as a whole word, so that `adds_items` renamed to `adds_items_twice` is
-  noticed. That is a finding the check did not have before 0.68, so it follows `test_targets` like a name that is gone.
+  noticed. That is a finding the check did not have before 0.68, so it follows `test-missing` like a name that is gone.
   `canon evidence add` records no symbol for a name as short as `adds`.
 - **By name only.** A `cargo nextest` JUnit report names no file. The gate reads the stored report, takes the package
   from the case's `classname` (`package`, `package::binary`) and looks for the function among the `.rs` files of that
@@ -60,16 +60,17 @@ record is the way past both.
 ## What is reported {#test-targets-severity}
 
 ```yaml
-test_targets:
-  mode: require   # `warn` is the default
+lint:
+  rules:
+    test-missing: error   # `warn` is the default
 ```
 
-Under `warn` the scenarios whose named test is gone are the `missing_tests` advisory and the check passes. Under
-`require` each is `stale-evidence`. Records whose test cannot be told are the `untold_tests` advisory under both.
+At `warn` the scenarios whose named test is gone are the `missing_tests` advisory and the check passes. At
+`error` each is `stale-evidence`. Records whose test cannot be told are the `untold_tests` advisory at both.
 
 The default is `warn` because such records passed every release before 0.68: a repository must not turn red at an
 upgrade for something it was never told. It reads the list, records fresh evidence or retires the scenario, and then
-asks for `require`.
+asks for `error`.
 
 ## Not done: filling in the file {#test-targets-intake}
 

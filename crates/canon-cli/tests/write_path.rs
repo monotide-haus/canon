@@ -5,6 +5,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -938,17 +940,13 @@ fn scenario_records_without_at(repo: &Path) -> Vec<String> {
 }
 
 /// A repo with two scenarios in two `.feature` files, indexed, whose
-/// `game.shop` file is then deleted; `spec_coverage` grades every
+/// `game.shop` file is then deleted; the evidence rules grade every
 /// scenario for evidence.
 fn repo_with_a_deleted_scenario() -> tempfile::TempDir {
     let dir = init_repo();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     ok(
         repo,
         &[
@@ -1106,11 +1104,7 @@ fn inventory_sync_47_an_unrefreshable_root_fails_the_gate_the_ship_guard_and_sta
     let dir = init_repo();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     ok(
         repo,
         &[

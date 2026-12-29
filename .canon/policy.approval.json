@@ -1,10 +1,10 @@
 {
   "format": 2,
-  "policy_digest": "sha256:deb3548354b1e366fd199674793adec3bd9305cd469e0430e4a0f80323a06f23",
+  "policy_digest": "sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
   "approved_by": "journey",
-  "approved_at": "2026-12-29T05:26:06Z",
+  "approved_at": "2026-12-29T07:11:55.473143553Z",
   "meaning": "approval",
-  "note": "아. 저거 캐논.. 낡은 증거쪽.. 커밋 기준으로하니까...그.. 너무 빨리 낡아서. 증거 다시 밀어넣는다고 문제가 막 생기더라. 이거 일단 다들 상한 쫙 올리고.",
+  "note": "옮기고 일곱 곳에서 낮춘다",
   "relay": {
     "role": "orchestrator",
     "actor": "canon-owner",
@@ -14,7 +14,103 @@
   "quoted_from": {
     "source": "chat:2026-12-29",
     "via": "chat",
-    "exact": "아. 저거 캐논.. 낡은 증거쪽.. 커밋 기준으로하니까...그.. 너무 빨리 낡아서. 증거 다시 밀어넣는다고 문제가 막 생기더라. 이거 일단 다들 상한 쫙 올리고."
+    "exact": "옮기고 일곱 곳에서 낮춘다"
   },
-  "operation_id": "01MB046M33CHFCC3N5M1V7GZWG"
+  "operation_id": "01MB0A8C2HVMSYZNS4BDK3879K",
+  "history": [
+    {
+      "at": "1970-01-01T00:00:00Z",
+      "rules": {
+        "blocker-unverified": {
+          "level": "error",
+          "options": {
+            "distinct_actor": true,
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        },
+        "case-missing": {
+          "level": "error",
+          "options": {
+            "cases": [
+              "failure"
+            ],
+            "scope": [
+              "building",
+              "verifying"
+            ]
+          }
+        },
+        "evidence-divergent": {
+          "level": "error",
+          "options": {
+            "scope": [
+              "building",
+              "verifying"
+            ]
+          }
+        },
+        "evidence-missing": {
+          "level": "error",
+          "options": {
+            "scope": [
+              "building",
+              "verifying"
+            ]
+          }
+        },
+        "evidence-stale": {
+          "level": "error",
+          "options": {
+            "max_commits_behind": 10000,
+            "surface_scoped": true
+          }
+        },
+        "evidence-steps": {
+          "level": "error",
+          "options": {
+            "scope": [
+              "building",
+              "verifying"
+            ]
+          }
+        },
+        "open-blocker": {
+          "level": "error",
+          "options": {
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        },
+        "review-missing": {
+          "level": "error",
+          "options": {
+            "distinct_actor": true,
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        }
+      },
+      "exclude_lanes": [
+        "process"
+      ]
+    },
+    {
+      "at": "2026-12-29T00:00:00Z",
+      "rules": {
+        "review-rounds": {
+          "level": "error",
+          "options": {
+            "max_rounds": 3
+          }
+        }
+      }
+    }
+  ]
 }

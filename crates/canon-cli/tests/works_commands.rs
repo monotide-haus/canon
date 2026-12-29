@@ -6,6 +6,7 @@ mod hermetic;
 #[path = "support/works_shop.rs"]
 mod works_shop;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Output, Stdio};
 
@@ -2960,4 +2961,157 @@ fn works_open_31_a_search_record_that_is_not_whole_or_late_for_the_work_is_refus
     shop.ok("ada", &["works", "withdraw", &id, "--reason", "not needed"]);
     let call = [&searched[..], &["--closest", "code=src/session.rs"]].concat();
     shop.refused("ada", &call, "WORK_STATE_CONFLICT");
+}
+
+/// The `version` of each work in the list, by its id.
+fn versions(shop: &Shop) -> BTreeMap<String, String> {
+    let list = shop.ok("reader", &["works", "list", "--all"]);
+    let text = |value: &Value| value.as_str().unwrap().to_string();
+    let works = list["works"].as_array().unwrap().iter();
+    works
+        .map(|work| (text(&work["id"]), text(&work["version"])))
+        .collect()
+}
+
+#[test]
+fn works_list_07_a_version_moves_with_everything_works_get_shows() {
+    let shop = shop();
+    let other = shop.opened("bo", &["design#payment"]);
+    let id = shop.opened("ada", &["design#login"]);
+    let draft = |text: &str| shop.list("draft", [text.to_string()]);
+    let mut had = versions(&shop);
+    assert_eq!(versions(&shop), had, "a list moves nothing");
+    let mut moves = |who: &str, args: &[&str]| {
+        shop.ok(who, args);
+        let now = versions(&shop);
+        assert_ne!(now[&id], had[&id], "{args:?}");
+        assert_eq!(now[&other], had[&other], "{args:?}");
+        had = now;
+    };
+    let ask = ["works", "ask", &id, "--whom", "sam", "--note", "which?"];
+    moves("ada", &ask);
+    let save = ["works", "save", &id, "--file", &draft("half done")];
+    moves("ada", &save);
+    // in the same second, of the same length
+    let save = ["works", "save", &id, "--file", &draft("done half")];
+    moves("ada", &save);
+    moves("ada", &["works", "release", &id, "--note", "for today"]);
+    moves("bo", &["works", "claim", &id]);
+    let take = ["works", "take-over", &id, "--reason", "bo is away"];
+    moves("ada", &take);
+}
+
+#[test]
+fn works_list_10_a_saved_draft_moves_the_time_of_the_draft_and_the_version_of_its_work_alone() {
+    let shop = shop();
+    // of a work of another tool: the draft its file brought
+    let brought = json!({
+        "id": "w1", "title": "Refunds", "openedAt": "2026-10-01T10:00:00Z", "forRepositories": [], "lastNumber": 1,
+        "draft": {"by": "bo", "at": "2026-10-02T10:00:00Z", "text": "so far\n"}
+    });
+    write(shop.repo(), ".home/works.ndjson", &format!("{brought}\n"));
+    let import = ["works-import", "--file", ".home/works.ndjson"];
+    shop.ok("importer", &import);
+    let id = shop.opened("ada", &["design#login"]);
+    let rows = || -> BTreeMap<String, Value> {
+        let list = shop.ok("reader", &["works", "list"]);
+        let rows = list["works"].as_array().unwrap().clone().into_iter();
+        rows.map(|row| (row["id"].as_str().unwrap().to_string(), row))
+            .collect()
+    };
+    let before = rows();
+    assert_eq!(before["w1"]["draftAt"], "2026-10-02T10:00:00Z");
+    assert!(before[&id].get("draftAt").is_none(), "{:#}", before[&id]);
+    let draft = shop.list("draft", ["half done".to_string()]);
+    let saved = shop.ok("ada", &["works", "save", &id, "--file", &draft]);
+    let after = rows();
+    assert_eq!(after[&id]["draftAt"], saved["at"], "{:#}", after[&id]);
+    let shown = shop.ok("reader", &["works", "get", &id]);
+    assert_eq!(after[&id]["draftAt"], shown["draft"]["at"]);
+    assert_ne!(after[&id]["version"], before[&id]["version"]);
+    assert_eq!(after[&id]["movedAt"], before[&id]["movedAt"]);
+    assert_eq!(after["w1"], before["w1"]);
+}
+
+#[test]
+fn works_list_08_a_later_call_of_the_holder_moves_no_version_and_his_silence_does() {
+    let shop = shop();
+    let id = shop.opened("ada", &["design#login"]);
+    let seen = || {
+        let list = shop.ok("reader", &["works", "list"]);
+        list["works"][0]["holder"]["seen"].clone()
+    };
+    let (before, version) = (seen(), versions(&shop));
+    shop.silence(2);
+    assert_ne!(seen(), before);
+    assert_eq!(versions(&shop), version);
+    shop.silence(25);
+    assert_ne!(versions(&shop)[&id], version[&id]);
+}
+
+#[test]
+fn works_list_09_a_version_moves_when_something_beside_the_work_changes_its_answer() {
+    let shop = shop();
+    let repo = shop.repo();
+    let id = shop.opened("ada", &["design#login"]);
+    let branched = shop.opened("bo", &["design#payment", "--branch", "pay"]);
+    let first = versions(&shop);
+    // another clone opened a work on the same item
+    let open =
+        json!({"event": "open", "work_kind": "fix", "title": "Lock", "targets": ["design#login"]});
+    shop.record("theirs", 1, &open);
+    let second = versions(&shop);
+    assert_ne!(second[&id], first[&id]);
+    assert_eq!(second[&branched], first[&branched]);
+
+    let changed = ["items", "mark", "design#login", "changed"];
+    let decision = ["--decision", "decision:issue-8"];
+    shop.ok("cy", &[&changed[..], &decision].concat());
+    let third = versions(&shop);
+    assert_ne!(third[&id], second[&id]);
+    assert_eq!(third[&branched], second[&branched]);
+
+    git(repo, &["checkout", "-q", "-b", "pay"]);
+    write(repo, "src/pay.rs", "fn pay() {}\n");
+    git(repo, &["add", "src/pay.rs"]);
+    git(repo, &["commit", "-qm", "pay"]);
+    git(repo, &["checkout", "-q", "main"]);
+    git(repo, &["merge", "-q", "--no-ff", "--no-edit", "pay"]);
+    let last = versions(&shop);
+    assert_eq!(last[&id], third[&id]);
+    assert_ne!(last[&branched], third[&branched]);
+}
+
+#[test]
+fn works_list_09_standing_same_line_moves_version_and_shows_in_works_get() {
+    let shop = shop();
+    let id = shop.opened("ada", &["design#login"]);
+    let before = versions(&shop);
+    shop.ok(
+        "cy",
+        &[
+            "items",
+            "mark",
+            "design#payment",
+            "changed",
+            "--decision",
+            "decision:issue-9",
+        ],
+    );
+    let mid = versions(&shop);
+    shop.ok(
+        "cy",
+        &[
+            "items",
+            "replace",
+            "design#payment",
+            "--same",
+            "design#login",
+        ],
+    );
+    let after = versions(&shop);
+    assert_ne!(after[&id], before[&id]);
+    assert_ne!(after[&id], mid[&id]);
+    let shown = shop.ok("reader", &["works", "get", &id]);
+    assert_eq!(shown["notLookedAtSince"], json!(["design#login"]));
 }

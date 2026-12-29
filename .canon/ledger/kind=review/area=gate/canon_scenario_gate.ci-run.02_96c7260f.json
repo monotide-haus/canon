@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b3",
+    "role": "reviewer",
+    "session_id": "10d64fd6-ebca-44f5-b129-a8f817a59767",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:50:37.988953218Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:5c211cd1aa39ad491fde0d6d5aff184e349ebf4e3413aacf55db45362963c0a3",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_ci_run_02_a_newer_record_of_a_person_is_no_ci_run"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "09cb921a27cb917610dfede368f44090cc52d21d57f779d4a4149740a5e163f6",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; specs, ci_evidence.rs tests, and canon-gate ci_run code verified by independent reviewer; CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0KAZD5WK18TZ1M7EXJ9S71",
+  "reviewer": "canon-reviewer-073-b3",
+  "scenario_id": "gate.ci-run.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

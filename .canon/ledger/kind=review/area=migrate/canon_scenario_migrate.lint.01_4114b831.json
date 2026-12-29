@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b1",
+    "role": "reviewer",
+    "session_id": "86cc2fbd-8b08-4685-932b-1e1c85b5918e",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:43:41.774390810Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:91be310bf6f346ab0a90b242480c813836e19ff902cdfaa3950afe48daf240a1",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:migrate_lint_01_a_policy_of_every_old_key_gives_the_same_verdicts_after_the_move"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "14a40e35b64d9aaa58d37c71ee625ec09bfa27f42e7e2ae76347cc5e01106f11",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; tests and code read by the reviewer; CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0JY8YE0HVGFR5MVHCX7MR0",
+  "reviewer": "canon-reviewer-073-b1",
+  "scenario_id": "migrate.lint.01",
+  "schema": 3,
+  "worktree_dirty": false
+}

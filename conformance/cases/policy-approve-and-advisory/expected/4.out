@@ -1,2 +1,2 @@
-canon policy approve: .canon/policy.yaml (4c9645a9) approved by `alice` — wrote .canon/policy.approval.json — written directly; nothing to promote
+canon policy approve: .canon/policy.yaml (aa13b08b) approved by `alice` — wrote .canon/policy.approval.json — written directly; nothing to promote
 next: canon subjects create --id <id> --domain <domain> --title "<title>" --actor <unit> --session <session> — no subject exists yet; a subject is the unit status, review and shipping track

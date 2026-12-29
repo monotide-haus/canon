@@ -35,7 +35,7 @@ use std::sync::{Mutex, OnceLock};
 
 use canon_model::{
     ChangeId, DivergenceStatus, EvidenceJudgmentKind, EvidenceRecord, EvidenceViolation, ProjectId,
-    ScenarioId, SubjectId,
+    RecordKind, ScenarioId, SubjectId,
 };
 use canon_store::fold::fold_latest_by_key;
 use canon_store::snapshot::Snapshot;
@@ -44,7 +44,6 @@ use chrono::{DateTime, Utc};
 use crate::context::GateContext;
 use crate::failure_class::Violation;
 use crate::ledger::{CellKey, LedgerEntry};
-use crate::policy::StalenessMode;
 use crate::review_gate::BriefReview;
 
 /// The three values the store's supersession rule orders a record by: its
@@ -321,6 +320,11 @@ pub struct Derived {
     archived_scenario_lines: OnceLock<Option<canon_store::evidence_files::ScenarioLines>>,
     archived_reviews: OnceLock<crate::history::Archived<canon_model::Review>>,
     archived_findings: OnceLock<crate::history::Archived<canon_model::Finding>>,
+    archived_subjects: OnceLock<crate::history::Archived<canon_model::Subject>>,
+    archived_changes: OnceLock<crate::history::Archived<canon_model::Change>>,
+    scenario_times: OnceLock<crate::context::ScenarioTimes>,
+    /// [`crate::asked::claimed_at`] of every subject.
+    subject_claims: OnceLock<BTreeMap<canon_model::SubjectId, chrono::DateTime<chrono::Utc>>>,
     /// What [`GateContext::judge_brief_review`] said of each blocker closed `fixed` it was asked about, by the finding's
     /// position in `ctx.findings`: asked at most once per finding, and only for one that evidence has not settled.
     pub(crate) brief_reviews: Mutex<HashMap<usize, Option<BriefReview>>>,
@@ -572,23 +576,50 @@ impl GateContext {
             .get_or_init(|| crate::history::read_archived_findings(self))
     }
 
-    /// What [`crate::staleness::StalenessCheck`] reports for this context under `staleness.mode`: the cells it
-    /// degrades under `require`; under `warn` those git gave no answer about, the others being advisories (see
-    /// [`Self::staleness_advisories`]); nothing under `off`, which does not run the check at all.
-    pub fn staleness_violations(&self) -> &[Violation] {
-        match self.policy.staleness.mode {
-            StalenessMode::Require => self.commit_staleness(),
-            StalenessMode::Warn => &self.commit_staleness()[..self.staleness().unanswered],
-            StalenessMode::Off => &[],
-        }
+    pub(crate) fn archived_subject_list(&self) -> &crate::history::Archived<canon_model::Subject> {
+        self.derived
+            .archived_subjects
+            .get_or_init(|| crate::history::read_archived_kind(self, RecordKind::Subject))
     }
 
-    /// What `staleness.mode: warn` reports as an advisory instead of violations; empty in the other modes.
-    pub fn staleness_advisories(&self) -> &[Violation] {
-        match self.policy.staleness.mode {
-            StalenessMode::Warn => &self.commit_staleness()[self.staleness().unanswered..],
-            StalenessMode::Require | StalenessMode::Off => &[],
+    pub(crate) fn archived_change_list(&self) -> &crate::history::Archived<canon_model::Change> {
+        self.derived
+            .archived_changes
+            .get_or_init(|| crate::history::read_archived_kind(self, RecordKind::Change))
+    }
+
+    /// What [`GateContext::scenario_written`] reads.
+    pub(crate) fn scenario_times(&self) -> &crate::context::ScenarioTimes {
+        self.derived
+            .scenario_times
+            .get_or_init(|| self.scenario_written.map_or_default(|read| read(self)))
+    }
+
+    pub(crate) fn subject_claims(
+        &self,
+    ) -> &BTreeMap<canon_model::SubjectId, chrono::DateTime<chrono::Utc>> {
+        self.derived
+            .subject_claims
+            .get_or_init(|| crate::asked::claims(self))
+    }
+
+    /// The stale cells that block: those of `evidence-stale` at `error`, and at every level but `off` those git gave no
+    /// answer about. The others are [`Self::staleness_advisories`]. At `off` nothing is read.
+    pub fn staleness_violations(&self) -> &[Violation] {
+        if !self.asks_about_commits() {
+            return &[];
         }
+        let found = self.staleness();
+        &found.violations[..found.blocking]
+    }
+
+    /// The stale cells `evidence-stale` tells of at a level below `error`.
+    pub fn staleness_advisories(&self) -> &[Violation] {
+        if !self.asks_about_commits() {
+            return &[];
+        }
+        let found = self.staleness();
+        &found.violations[found.blocking..found.told]
     }
 
     /// The cells of passing evidence whose base commit git could not read, counted by reason (0.39): the same
@@ -596,14 +627,14 @@ impl GateContext {
     /// `off` nothing is read, so nothing is unread.
     pub fn staleness_unresolvable(&self) -> &crate::staleness::Unresolvable {
         static NONE: crate::staleness::Unresolvable = crate::staleness::Unresolvable::none();
-        if self.policy.staleness.mode == StalenessMode::Off {
+        if !self.asks_about_commits() {
             return &NONE;
         }
         &self.staleness().unresolvable
     }
 
-    /// The stale cells by commits whatever `staleness.mode` says, computed once. For the risk check, which judges an
-    /// approval against the commits in every mode: it never reads the mode-filtered
+    /// The stale cells by commits whatever the level of `evidence-stale`, computed once. For the risk check, which judges an
+    /// approval against the commits in every mode: it never reads the level-filtered
     /// [`Self::staleness_violations`].
     pub(crate) fn commit_staleness(&self) -> &[Violation] {
         &self.staleness().violations

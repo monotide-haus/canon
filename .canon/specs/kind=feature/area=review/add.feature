@@ -89,7 +89,7 @@ Feature: review scenario
   @case:failure
   @review.add.09
   Scenario: A review from a session that attested the scenario's evidence does not count under distinct_actor
-    Given evidence attested from session sess-impl and require_review.distinct_actor on
+    Given evidence attested from session sess-impl and review-missing at error with distinct_actor
     When another actor id adds a review from the same session
     Then the subject cannot enter verifying, and unreviewed-promotion names the session and the session rule
     And a review by that reviewer from its own session lets the subject through
@@ -100,7 +100,7 @@ Feature: review scenario
   @review.add.10
   Scenario: A session on only one side leaves the actor rule in charge
     Given a session on the evidence or on the review, but not on both
-    When the subject moves into require_review scope
+    When the subject moves into the scope of review-missing
     Then a review by another actor counts, as it did before sessions were recorded
 
   # canon: {"schema":1,"at":"2026-10-10T19:30:45Z","actor":{"agent_id":"canon"}}
@@ -191,7 +191,7 @@ Feature: review scenario
   @case:edge
   @review.add.28
   Scenario: A review pins its scenario's own digest, so a sibling's edit never stales it
-    Given require_review over a .feature file with a Background and two scenarios, each attested and reviewed with its scenario digest pinned
+    Given review-missing at error over a .feature file with a Background and two scenarios, each attested and reviewed with its scenario digest pinned
     When a third scenario is appended to the file and synced
     Then the first two reviews stay current and only the new scenario lacks a review
     And editing one scenario's steps stales only that scenario's review, naming the scenario's digest
@@ -459,7 +459,7 @@ Feature: review scenario
   @flow:canon-0-61-5-true-messages.F2
   @review.add.106
   Scenario: The gate names only the review that clears a scenario
-    Given `require_review`, a scenario with no review and one whose review is no longer current
+    Given `review-missing` at `error`, a scenario with no review and one whose review is no longer current
     When `canon gate check` runs
     Then the line of each names `canon reviews scenario` and not `canon reviews change`
     And a new review of the scenario clears its line

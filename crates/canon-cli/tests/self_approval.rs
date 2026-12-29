@@ -775,7 +775,7 @@ fn gate_self_approval_13_briefs_check_blocks_unattributed_edit_in_delegated_repo
         .iter()
         .find(|f| f["rule"] == "brief.unattributed")
         .unwrap_or_else(|| panic!("expected brief.unattributed finding in {body}"));
-    assert_eq!(unattr["severity"], "blocker", "{body}");
+    assert_eq!(unattr["level"], "error", "{body}");
     assert!(
         unattr["hint"]
             .as_str()

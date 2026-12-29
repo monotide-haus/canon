@@ -1,4 +1,4 @@
-canon subjects move: review guard for building → verifying (spec_coverage.require_review, scope: verifying, shipped)
+canon subjects move: review guard for building → verifying
 canon subjects move:   ran unreviewed-promotion — every owned scenario needs a signed review, current with the spec and evidence it pinned, by an actor, and from a session, other than its evidence's
 canon subjects move:   ran open-blocker — 1 adopted change(s) checked for open blocker findings
 canon: SUBJECT_INVALID: open-blocker c-cart#1.1 — building → verifying: blocker finding by `reviewer-2` on change `c-cart` (subject `cart`) is closed `fixed` but not re-verified: 1 evidenced scenario(s) (`cart.add.01`) have no evidence recorded after the finding was closed `fixed` (<ts>); record the evidence again with `canon evidence add-all` and one --report for each test report of the suite (junit:, cucumber: or swift-testing: followed by its path; add --project when the repo has several spec roots); a scenario review stays current when the verdict and the checks are the same, and a changed verdict or check stales it

@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "policy_digest": "sha256:a44b1380aea6d9e119c505fb90f4a1584fe88fec48a0d85cb222b6c772d23aef",
+  "approved_by": "Ana",
+  "approved_at": "2026-10-09T00:00:00Z",
+  "meaning": "approval",
+  "note": "the policy of the fixture",
+  "history": []
+}

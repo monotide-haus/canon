@@ -1,16 +1,58 @@
-//! Gathering the verdicts: every violation the gate finds in a repository, before advisory mode is asked.
+//! Gathering the verdicts: every violation the gate finds in a repository, whatever its level and before advisory mode is asked.
 
 use std::cell::OnceCell;
 use std::path::Path;
 
+use std::collections::BTreeMap;
+
+use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::GateContext;
-use canon_model::{ChangeId, RecordKind};
+use canon_model::{ChangeId, Envelope, RecordKind};
+use serde::Serialize;
 
 use crate::pull_request::Scope;
 use crate::record_scope::Elsewhere;
 
-/// Opt-in policy gate (`spec_coverage.disallow_dangling_references: true`, 0.60 F3):
-/// fails closed on any non-retired unresolved committed ledger reference using `crate::references`.
+/// The references of records to a source nothing committed holds, by the name of the reference.
+struct Dangling<'a> {
+    ctx: &'a GateContext,
+    sources: crate::references::Sources,
+    /// How many, and the strictest level one of them is told at.
+    found: BTreeMap<String, (usize, Level)>,
+}
+
+impl Dangling<'_> {
+    /// Adds what `records` name, each judged by when it was written.
+    fn add<'r, T: Serialize + 'r>(
+        &mut self,
+        kind: RecordKind,
+        records: impl IntoIterator<Item = &'r T>,
+        envelope: impl Fn(&T) -> &Envelope,
+    ) {
+        for record in records {
+            let mut summary = crate::references::DanglingSummary::default();
+            crate::references::summarize(&self.sources, kind, [record], &mut summary);
+            for (key, count) in summary.by_reference {
+                let at = envelope(record).at;
+                let named = format!("{key} {at}");
+                let level = self.ctx.lint(
+                    RuleId::REFERENCE_DANGLING,
+                    || At::Record(at),
+                    &named,
+                    |_| true,
+                );
+                if let Some(level) = level {
+                    let (all, strictest) = self.found.entry(key).or_insert((0, level));
+                    *all += count;
+                    *strictest = level.max(*strictest);
+                }
+            }
+        }
+    }
+}
+
+/// `reference-dangling` (0.60 F3): any non-retired unresolved committed ledger reference, found by `crate::references`.
+/// References that cannot be looked up are a violation at every level but `off`.
 /// With a `scope`, only the references of the records that belong to it.
 fn dangling_reference_violations(
     repo: &Path,
@@ -18,14 +60,8 @@ fn dangling_reference_violations(
     scope: Option<&Scope>,
     elsewhere: Option<&Elsewhere>,
 ) -> Vec<canon_gate::Violation> {
-    let enabled = matches!(
-        &ctx.policy.spec_coverage,
-        Some(canon_gate::SpecCoverage::Active {
-            disallow_dangling_references: true,
-            ..
-        })
-    );
-    if !enabled {
+    let rule = RuleId::REFERENCE_DANGLING;
+    if ctx.policy.lint.now(rule).level == Level::Off {
         return Vec::new();
     }
     let told = elsewhere.map_or_default(|of| of.ids.clone());
@@ -36,60 +72,54 @@ fn dangling_reference_violations(
                 canon_gate::FailureClass::MalformedEvidence,
                 "dangling_references",
                 format!(
-                    "cannot load committed reference sources while `spec_coverage.disallow_dangling_references` is enabled: {error}"
+                    "cannot load committed reference sources, which `{rule}` looks references up in: {error}"
                 ),
             )];
         }
     };
-    let mut summary = crate::references::DanglingSummary::default();
-    crate::references::summarize(
-        &sources,
-        canon_model::RecordKind::Finding,
+    let mut dangling = Dangling {
+        ctx,
+        sources,
+        found: BTreeMap::new(),
+    };
+    dangling.add(
+        RecordKind::Finding,
         ctx.findings
             .iter()
             .filter(|finding| scope.is_none_or(|scope| scope.holds_change(&finding.change_id))),
-        &mut summary,
+        |finding| &finding.envelope,
     );
-    crate::references::summarize(
-        &sources,
-        canon_model::RecordKind::Evidence,
+    dangling.add(
+        RecordKind::Evidence,
         ctx.evidence
             .iter()
             .chain(&ctx.audits)
             .filter(|record| scope.is_none_or(|scope| scope.holds_evidence(record))),
-        &mut summary,
+        |record| &record.envelope,
     );
-    crate::references::summarize(
-        &sources,
-        canon_model::RecordKind::Subject,
+    dangling.add(
+        RecordKind::Subject,
         canon_gate::spec_coverage::latest_subjects(ctx)
             .into_iter()
             .filter(|subject| scope.is_none_or(|scope| scope.holds(subject.subject_id.as_str()))),
-        &mut summary,
+        |subject| &subject.envelope,
     );
-    crate::references::summarize(
-        &sources,
-        canon_model::RecordKind::ScenarioState,
+    dangling.add(
+        RecordKind::ScenarioState,
         ctx.scenario_states
             .iter()
             .filter(|state| scope.is_none_or(|scope| scope.holds(state.scenario_id.as_str()))),
-        &mut summary,
+        |state| &state.envelope,
     );
-    if summary.count == 0 {
-        return Vec::new();
-    }
-    summary
-        .by_reference
+    dangling
+        .found
         .into_iter()
-        .map(|(key, count)| {
-            canon_gate::Violation::new(
-                canon_gate::FailureClass::MalformedEvidence,
-                key.clone(),
-                format!(
-                    "{count} unresolved committed ledger reference(s) for `{key}`; `spec_coverage.disallow_dangling_references` forbids dangling references"
-                ),
-            )
-            .process()
+        .map(|(key, (count, level))| {
+            let detail = format!(
+                "{count} unresolved committed ledger reference(s) for `{key}`; `reference-dangling` forbids dangling references"
+            );
+            canon_gate::Violation::new(canon_gate::FailureClass::MalformedEvidence, key, detail)
+                .lint(rule, level)
         })
         .collect()
 }
@@ -110,9 +140,10 @@ pub(crate) struct Asked<'a> {
     pub judge_records: bool,
 }
 
-/// Every violation the gate finds in the repository at `repo`, before advisory mode is asked: what `canon gate check` fails
-/// on, or warns of, and what `canon status` counts in the last days of the mode. With it, the waived requirements and the
-/// chore gaps behind the violations that ask for evidence.
+/// Every violation the gate finds in the repository at `repo`, whatever its level and before advisory mode is asked: what
+/// `canon gate check` fails on, or warns of, and what `canon status` counts in the last days of the mode. With it, the
+/// waived requirements, the chore gaps behind the violations that ask for evidence, and who a trigger was asked of where
+/// not every change was.
 pub(crate) fn collect_violations(
     repo: &Path,
     gate_context: &GateContext,
@@ -122,6 +153,7 @@ pub(crate) fn collect_violations(
     Vec<canon_gate::Violation>,
     Vec<crate::workflow::commands::WaivedRequirement>,
     Vec<crate::reverify::Gap>,
+    Vec<crate::gate::GateTriggerClaim>,
 ) {
     let &Asked {
         release,
@@ -162,8 +194,13 @@ pub(crate) fn collect_violations(
         let ours = |chore: &Option<ChangeId>| {
             scope.is_none_or(|scope| chore.as_ref().is_none_or(|chore| scope.holds_change(chore)))
         };
-        let (violations, gaps) =
-            crate::reverify::violations_by_chore(repo, gate_context, code_tree, subject);
+        let (violations, gaps) = crate::reverify::violations_by_chore(
+            repo,
+            gate_context,
+            code_tree,
+            subject,
+            subject.status,
+        );
         reverify.extend(
             violations
                 .into_iter()
@@ -186,7 +223,7 @@ pub(crate) fn collect_violations(
             .flat_map(|check| check.run(gate_context))
             .collect(),
     );
-    let (workflows, waived) = crate::workflow::commands::gate_violations_with_scope(
+    let (workflows, waived, claims) = crate::workflow::commands::gate_violations_with_scope(
         repo,
         gate_context,
         elsewhere,
@@ -224,5 +261,5 @@ pub(crate) fn collect_violations(
         found.retain(|violation| scope.judges(violation));
     }
     crate::served::violations(&mut found);
-    (found, waived, chore_gaps)
+    (found, waived, chore_gaps, claims)
 }

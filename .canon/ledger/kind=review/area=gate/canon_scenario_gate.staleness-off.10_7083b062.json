@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b4",
+    "role": "reviewer",
+    "session_id": "24bd14dc-0510-43ae-b224-22eaa60eec30",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:52:53.260556643Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:1963638a7b4ac269e1e57e1f635bd038385e804d674c8b6b3f682df6d815d5e6",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_staleness_off_10_canon_context_prints_the_staleness_mode"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "81608d5df61a40ea176ec284610c02e2b112fa473c490172c9300c89ba4bb29e",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; tests and code read by the reviewer (format/staleness-off lint migration); CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0KF3GC42XXXAEPJG5ZNRTR",
+  "reviewer": "canon-reviewer-073-b4",
+  "scenario_id": "gate.staleness-off.10",
+  "schema": 3,
+  "worktree_dirty": false
+}

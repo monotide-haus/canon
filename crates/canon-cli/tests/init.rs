@@ -82,10 +82,10 @@ fn init_scaffolds_a_working_config_in_a_fresh_repo() {
 
     let policy = std::fs::read_to_string(dir.path().join(".canon/policy.yaml")).unwrap();
     for line in [
-        "spec_coverage:",
-        "require_evidence: true",
-        "require_cases: [failure]",
-        "require_review: {}",
+        "lint:",
+        "evidence-missing: { level: error, options: { scope: all } }",
+        "case-missing: { level: error, options: { cases: [failure] } }",
+        "review-missing: error",
     ] {
         assert!(
             policy.contains(line),
@@ -562,6 +562,7 @@ fn init_starter_policy_makes_the_gate_report_an_unevidenced_scenario() {
         stdout(&empty),
         stderr(&empty)
     );
+    approve_policy(dir.path());
 
     let scenario = run_canon(
         &[
@@ -587,6 +588,12 @@ fn init_starter_policy_makes_the_gate_report_an_unevidenced_scenario() {
 
 // ── starter policy levels (0.16 D3) ──
 
+/// A rule judges what is written after a person approved it (0.73).
+fn approve_policy(dir: &Path) {
+    let out = run_canon(&["policy", "approve", "--approver", "owner"], dir);
+    assert!(out.status.success(), "{}", stderr(&out));
+}
+
 fn status_level(dir: &Path) -> serde_json::Value {
     let out = run_canon(&["status", "--json"], dir);
     assert!(out.status.success(), "{}", stderr(&out));
@@ -604,9 +611,8 @@ fn policy_keys(dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// authoring.init.30: the default level is strict; its bytes are the
-/// 0.15 starter under one level line (pinned byte for byte by
-/// `init::tests::strict_starter_policy_is_the_pre_level_starter_under_one_level_line`).
+/// authoring.init.30: the default level is strict, whose rules the starter writes
+/// under a level line.
 #[test]
 fn authoring_init_30_default_init_writes_the_strict_starter_under_a_level_line() {
     let dir = tempfile::tempdir().unwrap();
@@ -620,12 +626,15 @@ fn authoring_init_30_default_init_writes_the_strict_starter_under_a_level_line()
     assert_eq!(
         policy_keys(dir.path()),
         [
-            "spec_coverage:",
-            "  require_evidence: true",
-            "  require_cases: [failure]",
-            "  require_review: {}",
-            "reviews:",
-            "  max_rounds: 3"
+            "lint:",
+            "  rules:",
+            "    evidence-missing: { level: error, options: { scope: all } }",
+            "    evidence-divergent: { level: error, options: { scope: all } }",
+            "    review-rounds: { level: error, options: { max_rounds: 3 } }",
+            "    case-missing: { level: error, options: { cases: [failure] } }",
+            "    review-missing: error",
+            "    open-blocker: error",
+            "    blocker-unverified: error"
         ]
     );
     assert_eq!(status_level(dir.path()), "strict");
@@ -657,15 +666,16 @@ fn authoring_init_31_light_starter_requires_evidence_only() {
     assert_eq!(
         policy_keys(dir.path()),
         [
-            "spec_coverage:",
-            "  require_evidence: true",
-            "reviews:",
-            "  max_rounds: 3"
+            "lint:",
+            "  rules:",
+            "    evidence-missing: { level: error, options: { scope: all } }",
+            "    evidence-divergent: { level: error, options: { scope: all } }",
+            "    review-rounds: { level: error, options: { max_rounds: 3 } }"
         ]
     );
     for line in [
-        "  # require_cases: [failure]",
-        "  # require_review: {}",
+        "    # case-missing: { level: error, options: { cases: [failure] } }",
+        "    # review-missing: error",
         "canon policy approve --approver <who>",
     ] {
         assert!(
@@ -673,6 +683,7 @@ fn authoring_init_31_light_starter_requires_evidence_only() {
             "the light starter is missing `{line}`: {policy}"
         );
     }
+    approve_policy(dir.path());
 
     let scenario = run_canon(
         &[
@@ -717,14 +728,15 @@ fn authoring_init_32_standard_starter_adds_a_failure_case() {
     assert_eq!(
         policy_keys(dir.path()),
         [
-            "spec_coverage:",
-            "  require_evidence: true",
-            "  require_cases: [failure]",
-            "reviews:",
-            "  max_rounds: 3"
+            "lint:",
+            "  rules:",
+            "    evidence-missing: { level: error, options: { scope: all } }",
+            "    evidence-divergent: { level: error, options: { scope: all } }",
+            "    review-rounds: { level: error, options: { max_rounds: 3 } }",
+            "    case-missing: { level: error, options: { cases: [failure] } }"
         ]
     );
-    for line in ["  # strict:\n", "  # require_review: {}\n"] {
+    for line in ["    # strict:\n", "    # review-missing: error\n"] {
         assert!(policy.contains(line), "the standard starter must say how to raise it to strict and that a human approves the edit; missing {line:?}: {policy}");
     }
 

@@ -310,6 +310,7 @@ pub fn read_from_records(
 pub fn tell(conn: &Connection, actor: &str, session: &str, said: &str) -> Result<(), DbError> {
     conn.prepare_cached("INSERT INTO notice (actor, session, said) VALUES (?1, ?2, ?3)")?
         .execute([actor, session, said])?;
+    super::note::waits_for(actor, session);
     Ok(())
 }
 
@@ -341,14 +342,20 @@ pub fn called(conn: &Connection, caller: &Caller, now: DateTime<Utc>) -> Result<
     if noted {
         seen(conn, &caller.actor, &caller.session, now)?;
     }
+    Ok(Called {
+        noted,
+        told: untold(conn, caller)?,
+    })
+}
+
+/// What the session of `caller` has not been told yet; it counts as told from here on.
+pub fn untold(conn: &Connection, caller: &Caller) -> Result<Vec<String>, DbError> {
+    super::note::heard(&caller.actor, &caller.session);
     let waiting: bool = conn
         .prepare_cached("SELECT EXISTS (SELECT 1 FROM notice WHERE actor = ?1 AND session = ?2)")?
         .query_row([&caller.actor, &caller.session], |row| row.get(0))?;
     if !waiting {
-        return Ok(Called {
-            noted,
-            told: Vec::new(),
-        });
+        return Ok(Vec::new());
     }
     let mut told = conn
         .prepare("DELETE FROM notice WHERE actor = ?1 AND session = ?2 RETURNING id, said")?
@@ -357,10 +364,7 @@ pub fn called(conn: &Connection, caller: &Caller, now: DateTime<Utc>) -> Result<
         })?
         .collect::<Result<Vec<_>, _>>()?;
     told.sort_unstable();
-    Ok(Called {
-        noted,
-        told: told.into_iter().map(|(_, said)| said).collect(),
-    })
+    Ok(told.into_iter().map(|(_, said)| said).collect())
 }
 
 /// The works of `repository` that `caller` holds.

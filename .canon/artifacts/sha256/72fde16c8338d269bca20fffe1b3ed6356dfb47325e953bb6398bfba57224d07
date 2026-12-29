@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_briefs" tests="1" failures="0" errors="0"><testcase name="brief_set_aside_03_a_repository_without_a_pattern_is_not_asked" classname="canon-cli::lint_briefs" /></testsuite></testsuites>

@@ -5,6 +5,7 @@ use super::report::{BriefSkipped, HeldBrief};
 use crate::advisory::Tolerance;
 use crate::brief::Carried;
 use crate::cli_error::CliError;
+use canon_gate::lint::{At, RuleId};
 use canon_gate::{FailureClass, GateContext, Violation};
 use canon_model::{Actor, BriefOverride, ProjectId, ScenarioId, TaskId, WaivedViolation};
 use std::path::Path;
@@ -117,7 +118,7 @@ impl BriefRefusal {
 }
 
 /// Prints `refusals` (0.16 M7, module doc). `Err(1)` when they refuse
-/// the attestation; with `--override-reason` they are printed as waived, and under advisory mode `tolerance` takes each.
+/// the attestation; with `--override-reason` they are printed as waived; below `error`, and under advisory mode, `tolerance` takes each.
 pub(crate) fn report_brief_refusals(
     args: &EvidenceArgs,
     refusals: &[BriefRefusal],
@@ -128,7 +129,7 @@ pub(crate) fn report_brief_refusals(
         return Ok(());
     }
     if args.override_reason.is_none() {
-        if tolerance.on().is_some() {
+        if !tolerance.refuses(RuleId::BRIEF_UNAPPROVED)? {
             return allow_briefs(refusals, tolerance);
         }
         let lines = refusals
@@ -147,13 +148,18 @@ pub(crate) fn report_brief_refusals(
     Ok(())
 }
 
-/// Lets each brief refusal through under advisory mode.
+/// Lets each brief refusal through by the level of `brief-unapproved`, or under advisory mode.
 pub(crate) fn allow_briefs(
     refusals: &[BriefRefusal],
     tolerance: &mut Tolerance<'_>,
 ) -> Result<(), CliError> {
     for refusal in refusals {
-        tolerance.allow(refusal.error(), &refusal.violation.subject)?;
+        tolerance.judge(
+            RuleId::BRIEF_UNAPPROVED,
+            At::Now,
+            refusal.error(),
+            &refusal.violation.subject,
+        )?;
     }
     Ok(())
 }

@@ -424,6 +424,20 @@ fn remove_if_exists_durable(path: &Path) -> Result<(), OpJournalError> {
     }
 }
 
+/// Whether an operation of `command` stopped and [`reconcile_ops`] has not run over it since.
+pub(crate) fn is_left(repo: &Path, command: &str) -> bool {
+    std::fs::read_dir(repo.join(OPS_DIR_REL))
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .any(|entry| {
+            std::fs::read(entry.path())
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<OpJournal>(&bytes).ok())
+                .is_some_and(|journal| journal.command == command)
+        })
+}
+
 /// Step 0: Reconcile any unfinished op-journals and staged preservation events before
 /// checking idempotency or starting a new write.
 pub fn reconcile_ops(repo: &Path) -> Result<ReconcileSummary, OpJournalError> {

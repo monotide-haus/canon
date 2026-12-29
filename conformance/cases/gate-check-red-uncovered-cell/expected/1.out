@@ -4,7 +4,7 @@ uncovered-cell (2):
   uncovered-cell cart.add.01 — policy-required cell 'reviewer' has no matching-role evidence record
   uncovered-cell cart.add.02 — policy-required cell 'reviewer' has no matching-role evidence record
 
-advisory: spec_coverage is off — 2 scenario(s) are not checked for evidence; see .canon/policy.yaml
+advisory: no lint rule asks for evidence — 2 scenario(s) are not checked for it; see .canon/policy.yaml
 
 advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 

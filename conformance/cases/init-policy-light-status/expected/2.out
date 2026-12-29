@@ -1,9 +1,9 @@
-canon 0.72.0
+canon 0.73.0
 policy: .canon/policy.yaml
-  spec_coverage: require_evidence=true scope=<every scenario>
-  require_cases: <none>
-  require_review: <absent>
-  level: light — raise it by uncommenting `require_cases: [failure]` (standard) and `require_review: {}` (strict) in .canon/policy.yaml and changing its level line; a human approves the edit with `canon policy approve --approver <who>`
+  review-rounds: error (max_rounds: 3), default off, not approved yet
+  evidence-missing: error (scope: all), not approved yet
+  evidence-divergent: error (scope: all), not approved yet
+  level: light — raise it by adding `case-missing: { level: error, options: { cases: [failure] } }` (standard) and `review-missing`, `open-blocker` and `blocker-unverified` at `error` (strict) under `lint.rules` in .canon/policy.yaml and changing its level line; a human approves the edit with `canon policy approve --approver <who>`
 warning: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
 
 subjects (0):

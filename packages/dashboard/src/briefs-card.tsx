@@ -20,6 +20,7 @@ import { BriefSection } from "./briefs-body";
 import {
   advisoryText,
   blockedText,
+  errorsOf,
   groupAdvisories,
   languageText,
   relayText,
@@ -35,10 +36,15 @@ import {
 /** A mark at the head of a line: as wide as the selection box, so the words start where the title does. */
 const MARK = "mt-1 size-3 shrink-0";
 
-/** A finding that is not an advisory: red when it stops the approval, muted when it only gates shipping. */
+/** A finding at `error` (or a level this page does not know): red when it stops the approval, muted when it only gates shipping. */
 function FindingRow({ finding }: { finding: Finding }) {
-  const gates = finding.severity === "blocker" && !finding.blocksApproval;
   const Mark = finding.blocksApproval ? OctagonX : TriangleAlert;
+  const label =
+    finding.level === "error"
+      ? finding.blocksApproval
+        ? "blocker"
+        : "blocker, gates shipping"
+      : finding.level || "blocker";
   return (
     <li
       data-rule={finding.rule}
@@ -49,10 +55,7 @@ function FindingRow({ finding }: { finding: Finding }) {
     >
       <Mark aria-hidden="true" className={MARK} />
       <div className="min-w-0">
-        <span className="font-semibold">
-          {gates ? "blocker, gates shipping" : finding.severity}
-        </span>{" "}
-        <InlineCode>{finding.rule}</InlineCode>
+        <span className="font-semibold">{label}</span> <InlineCode>{finding.rule}</InlineCode>
         {` line ${finding.line}: ${finding.message}`}
         {finding.hint ? <div className="text-muted-foreground">{finding.hint}</div> : null}
       </div>
@@ -60,7 +63,8 @@ function FindingRow({ finding }: { finding: Finding }) {
   );
 }
 
-function Advisories({ group }: { group: RuleGroup }) {
+/** The findings of one rule: how many, and each of them unless they are only counted. */
+function Advisories({ group, isCounted = false }: { group: RuleGroup; isCounted?: boolean }) {
   return (
     <section data-rule-group={group.rule} className="flex flex-col gap-1">
       <h4 className="flex flex-wrap items-center gap-2 font-semibold">
@@ -69,36 +73,44 @@ function Advisories({ group }: { group: RuleGroup }) {
           {group.findings.length}
         </Badge>
       </h4>
-      <ul className="flex flex-col gap-2 text-muted-foreground">
-        {group.findings.map((finding, index) => (
-          <li key={index} data-rule={finding.rule}>
-            {`line ${finding.line}: ${finding.message}`}
-            {finding.hint ? <div>{finding.hint}</div> : null}
-          </li>
-        ))}
-      </ul>
+      {isCounted ? null : (
+        <ul className="flex flex-col gap-2 text-muted-foreground">
+          {group.findings.map((finding, index) => (
+            <li key={index} data-rule={finding.rule}>
+              {`line ${finding.line}: ${finding.message}`}
+              {finding.hint ? <div>{finding.hint}</div> : null}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
-/** The findings, blockers first, then the advisories grouped by rule. */
+/** The findings, blockers first, then the advisories grouped by rule, then the count of each rule at `info`. */
 function Checks({ findings }: { findings: Finding[] }) {
-  const others = findings
-    .filter((f) => f.severity !== "advisory")
-    .sort((a, b) => Number(b.blocksApproval) - Number(a.blocksApproval));
+  const errors = errorsOf(findings).sort(
+    (a, b) => Number(b.blocksApproval) - Number(a.blocksApproval),
+  );
+  const advisories = groupAdvisories(findings);
+  const counted = groupAdvisories(findings, "info");
+  const isClean = errors.length + advisories.length + counted.length === 0;
   return (
     <section className="flex flex-col gap-3 wrap-anywhere">
       <h3 className="text-sm/6 font-semibold">Checks</h3>
-      {findings.length === 0 ? <p className="text-muted-foreground">No findings.</p> : null}
-      {others.length > 0 ? (
+      {isClean ? <p className="text-muted-foreground">No findings.</p> : null}
+      {errors.length > 0 ? (
         <ul className="flex flex-col gap-2">
-          {others.map((finding, index) => (
+          {errors.map((finding, index) => (
             <FindingRow key={index} finding={finding} />
           ))}
         </ul>
       ) : null}
-      {groupAdvisories(findings).map((group) => (
+      {advisories.map((group) => (
         <Advisories key={group.rule} group={group} />
+      ))}
+      {counted.map((group) => (
+        <Advisories key={group.rule} group={group} isCounted />
       ))}
     </section>
   );

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::subject" tests="1" failures="0" errors="0"><testcase name="an_override_records_the_reason_and_gate_check_lists_an_advisory" classname="canon-cli::subject" /></testsuite></testsuites>

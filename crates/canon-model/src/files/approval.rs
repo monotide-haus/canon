@@ -1,8 +1,12 @@
 //! The approval files: `.canon/policy.approval.json` (0.15 D5) and a change's `approval-relay.json` (0.50, #167).
 
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::files::lint::LevelAndOptions;
+use crate::files::policy_yaml::FlatOrCel;
 use crate::files::DIGEST_PATTERN;
 use crate::{ApprovalMeaning, ApprovalRelay, QuotedFrom};
 
@@ -43,6 +47,33 @@ pub struct PolicyApproval {
     /// Unified operation journal ULID linking this approval to its `policy assignment` `preservation_event` (0.58b F6).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation_id: Option<String>,
+    /// What the approved policies asked over time (0.73), the earliest step first: a record is judged by what was approved
+    /// when it was written. Absent while no approval had a `lint` section or a changed `risk_routing` to keep; a `null`
+    /// breaks the schema, so a history somebody blanked never reads as one that was not there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Vec<PolicyHistoryStep>")]
+    pub history: Option<Vec<PolicyHistoryStep>>,
+}
+
+/// One step of `history`: only what an approval changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyHistoryStep {
+    /// Since when it holds, RFC 3339 UTC to the second: the time of the approval, or `1970-01-01T00:00:00Z` for what held
+    /// from the beginning.
+    #[schemars(extend("format" = "date-time"))]
+    pub at: String,
+    /// Each rule that changed, with every option; `null` for one the policy no longer writes, which has its default again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rules: BTreeMap<String, Option<LevelAndOptions>>,
+    /// `lint.exclude_lanes`, whole, when it changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Vec<String>")]
+    pub exclude_lanes: Option<Vec<String>>,
+    /// `risk_routing`, whole, when it changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "BTreeMap<String, FlatOrCel<bool>>")]
+    pub risk_routing: Option<BTreeMap<String, serde_json::Value>>,
 }
 
 /// Legacy 0.57 entry of `approval-relay.json`: `{digest, ref}` with no `format` field.

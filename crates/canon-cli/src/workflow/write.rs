@@ -14,6 +14,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use canon_gate::lint::{At, RuleId};
 use canon_model::files::canon_yaml::WorkflowTrigger;
 use canon_model::files::workflow::{AnswerType, EvidenceSpec, ScaleFile, VerifyMode};
 use canon_model::{
@@ -595,7 +596,14 @@ fn write_event(
                 step,
                 done.evidence,
                 true,
-                &mut |refusal| tolerance.allow(refusal, &step_subject(change, effective, step)),
+                &mut |refusal| {
+                    tolerance.judge(
+                        RuleId::WORKFLOW_STEP,
+                        At::Now,
+                        refusal,
+                        &step_subject(change, effective, step),
+                    )
+                },
             )?;
             check_role(&step.role, done.workflow_role, step, "role")?;
             check_handoff(
@@ -626,7 +634,12 @@ fn write_event(
             if !step.skippable && !left_out && ctx.is_selected(change, effective, &step.id)? {
                 let needed = why_needed(repo, &ctx, change, effective, step, &progress);
                 let refusal = super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_NOT_SKIPPABLE", format!("step `{}` of `{}` is not skippable (its definition says `skippable: false`) and the change's scale level selects it{needed}", step.id, effective.workflow)).field("/step").hint(atip::Hint::text(format!("do the step and record it: `canon workflows done {} --workflow {} --step {}`", change.as_str(), effective.workflow, step.id)));
-                tolerance.allow(refusal, &step_subject(change, effective, step))?;
+                tolerance.judge(
+                    RuleId::WORKFLOW_STEP,
+                    At::Now,
+                    refusal,
+                    &step_subject(change, effective, step),
+                )?;
             }
             event.event = WorkflowEventKind::Skip;
             fill_step(&mut event, effective, step);
@@ -733,22 +746,28 @@ fn write_event(
                     }
                 }
             }
-            let verify_digest = if let Some(verify_ev) =
-                step.verify.as_ref().and_then(|v| v.evidence.as_ref())
-            {
-                let enforce_required = verify.verdict == VerifyVerdict::Pass;
-                check_evidence(
-                    repo,
-                    &ctx,
-                    verify_ev,
-                    step,
-                    verify.evidence,
-                    enforce_required,
-                    &mut |refusal| tolerance.allow(refusal, &step_subject(change, effective, step)),
-                )?
-            } else {
-                None
-            };
+            let verify_digest =
+                if let Some(verify_ev) = step.verify.as_ref().and_then(|v| v.evidence.as_ref()) {
+                    let enforce_required = verify.verdict == VerifyVerdict::Pass;
+                    check_evidence(
+                        repo,
+                        &ctx,
+                        verify_ev,
+                        step,
+                        verify.evidence,
+                        enforce_required,
+                        &mut |refusal| {
+                            tolerance.judge(
+                                RuleId::WORKFLOW_STEP,
+                                At::Now,
+                                refusal,
+                                &step_subject(change, effective, step),
+                            )
+                        },
+                    )?
+                } else {
+                    None
+                };
             event.event = WorkflowEventKind::Verify;
             fill_step(&mut event, effective, step);
             event.verdict = Some(verify.verdict);
@@ -1241,7 +1260,12 @@ fn check_handoff(
             if !asked.is_empty() && !senders.iter().any(|(w, _)| released.contains(w)) {
                 let listed = names(asked);
                 let refusal = super::define::refusal("WORKFLOW_HANDOFF_REQUIRED", "WORKFLOW_HANDOFF_MISSING", format!("step `{}` of `{}` receives a handoff from {listed}; its first `done` in change `{}` must name the handing `done` event with --from", step.id, effective.workflow, change.as_str())).field("/from").hint(atip::Hint::text("pass --from <event-id>: the handing step's current `done` (`canon workflows status <handing change>` prints it)"));
-                tolerance.allow(refusal, &step_subject(change, effective, step))?;
+                tolerance.judge(
+                    RuleId::WORKFLOW_STEP,
+                    At::Now,
+                    refusal,
+                    &step_subject(change, effective, step),
+                )?;
             }
         }
         return Ok(());

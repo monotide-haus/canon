@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_migrate" tests="1" failures="0" errors="0"><testcase name="migrate_lint_05_an_old_section_that_does_not_read_is_refused_and_named" classname="canon-cli::lint_migrate" /></testsuite></testsuites>

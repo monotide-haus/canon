@@ -1,11 +1,13 @@
 //! 0.15 D3 and 0.23 D1 through the real binary: a record binds exactly the
 //! files its own write names (nothing is carried forward), and an external
 //! evaluator's audit (`evidence audit`) is recorded beside the declared
-//! verdict, sampled by `spec_coverage.require_audit`, and turns a refuted
+//! verdict, sampled by `audit-missing`, and turns a refuted
 //! success into `false-success`.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 mod support;
@@ -212,7 +214,7 @@ fn status_json(repo: &Path) -> serde_json::Value {
 }
 
 fn write_policy(repo: &Path, yaml: &str) {
-    write(repo, ".canon/policy.yaml", yaml.as_bytes());
+    policy::put(repo, yaml);
 }
 
 /// evidence.add.40 / .41 (0.23 D1): a re-attest binds exactly the files its
@@ -588,7 +590,7 @@ fn expected_sample(seed: &str, rate: f64, ids: &[&str]) -> Vec<String> {
 /// is `uncovered-cell` with an audit detail, an indeterminate audit still
 /// owes one, and a confirmed audit clears it.
 #[test]
-fn require_audit_samples_deterministically_and_owes_until_confirmed() {
+fn a_sampled_audit_picks_deterministically_and_owes_until_confirmed() {
     let dir = setup();
     let repo = dir.path();
     let ids = [
@@ -604,7 +606,7 @@ fn require_audit_samples_deterministically_and_owes_until_confirmed() {
     }
     write_policy(
         repo,
-        "spec_coverage:\n  require_audit:\n    rate: 0.5\n    seed: canon-0.15\n    scope: []\n",
+        "lint:\n  rules:\n    audit-missing: { level: error, options: { rate: 0.5, seed: canon-0.15, scope: all } }\n",
     );
     let expected = expected_sample("canon-0.15", 0.5, &ids);
     assert!(
@@ -624,9 +626,11 @@ fn require_audit_samples_deterministically_and_owes_until_confirmed() {
         report["data"]["audits"]["sampled"].as_u64(),
         Some(expected.len() as u64)
     );
+    let rule = &report["data"]["policy"]["lint"][0];
+    assert_eq!(rule["rule"], "audit-missing");
     assert_eq!(
-        report["data"]["policy"]["spec_coverage"]["require_audit"],
-        serde_json::json!({"rate": 0.5, "seed": "canon-0.15", "scope": []})
+        rule["options"],
+        serde_json::json!({"rate": 0.5, "seed": "canon-0.15", "scope": "all"})
     );
 
     let gate = canon(repo, &["gate", "check"]);
@@ -668,12 +672,15 @@ fn require_audit_samples_deterministically_and_owes_until_confirmed() {
 /// gate.check.63: `scope` defaults to `[verifying, shipped]`, and `rate`
 /// bounds are inclusive — 0 samples nothing, 1 samples every scenario.
 #[test]
-fn require_audit_scope_defaults_to_claimed_done_subjects_and_rate_is_inclusive() {
+fn the_audit_scope_defaults_to_claimed_done_subjects_and_rate_is_inclusive() {
     let dir = setup();
     let repo = dir.path();
     subject_at(repo, "run", "building");
     scenario(repo, "game.run.01", Some("run"));
-    write_policy(repo, "spec_coverage:\n  require_audit:\n    rate: 1\n");
+    write_policy(
+        repo,
+        "lint:\n  rules:\n    audit-missing: { level: error, options: { rate: 1 } }\n",
+    );
     ok(repo, &["gate", "check"]);
 
     ok(
@@ -708,32 +715,48 @@ fn require_audit_scope_defaults_to_claimed_done_subjects_and_rate_is_inclusive()
         text(&ship)
     );
 
-    write_policy(repo, "spec_coverage:\n  require_audit:\n    rate: 0\n");
+    write_policy(
+        repo,
+        "lint:\n  rules:\n    audit-missing: { level: error, options: { rate: 0 } }\n",
+    );
     ok(repo, &["gate", "check"]);
 }
 
-/// gate.check.64: a malformed `require_audit` poisons the
-/// whole `spec_coverage` section.
+/// gate.check.64: a wrong `audit-missing` fails the gate and names its entry.
 #[test]
-fn a_malformed_require_audit_poisons_spec_coverage() {
+fn a_malformed_audit_rule_fails_the_gate() {
     let dir = setup();
     let repo = dir.path();
     scenario(repo, "game.run.01", None);
-    for yaml in [
-        "require_audit:\n    rate: 1.5\n",
-        "require_audit:\n    seed: x\n",
-        "require_audit:\n    rate: 0.5\n    sample: 3\n",
-        "require_audit:\n    rate: \"0.5\"\n",
-        "require_audit:\n    rate: 0.5\n    scope: [done]\n",
-        "require_audit: null\n",
+    for (rule, entry) in [
+        ("{ level: error, options: { rate: 1.5 } }", ".options.rate"),
+        ("{ level: error, options: { seed: x } }", ".options.rate"),
+        (
+            "{ level: error, options: { rate: 0.5, sample: 3 } }",
+            ".options.sample",
+        ),
+        (
+            "{ level: error, options: { rate: \"0.5\" } }",
+            ".options.rate",
+        ),
+        (
+            "{ level: error, options: { rate: 0.5, scope: [done] } }",
+            ".options.scope",
+        ),
+        ("null", ""),
     ] {
-        write_policy(repo, &format!("spec_coverage:\n  {yaml}"));
+        write_policy(
+            repo,
+            &format!("lint:\n  rules:\n    audit-missing: {rule}\n"),
+        );
         let gate = canon(repo, &["gate", "check"]);
-        assert_eq!(gate.status.code(), Some(1), "{yaml}: {}", text(&gate));
+        assert_eq!(gate.status.code(), Some(1), "{rule}: {}", text(&gate));
         let out = text(&gate);
         assert!(
-            out.contains("uncovered-cell spec_coverage"),
-            "{yaml}: {out}"
+            out.contains(&format!(
+                "uncovered-cell lint.rules.audit-missing{entry} — "
+            )),
+            "{rule}: {out}"
         );
     }
 }

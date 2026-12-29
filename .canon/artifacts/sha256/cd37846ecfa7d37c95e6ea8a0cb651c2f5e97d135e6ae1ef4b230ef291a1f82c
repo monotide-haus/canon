@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_writes" tests="1" failures="0" errors="0"><testcase name="policy_lint_05_an_unapproved_cap_refuses_new_rounds_and_judges_no_earlier_one" classname="canon-cli::lint_writes" /></testsuite></testsuites>

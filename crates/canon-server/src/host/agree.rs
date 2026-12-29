@@ -319,8 +319,11 @@ impl Store {
         Ok(())
     }
 
-    /// Put the folder on the commit `to`, which the host holds.
+    /// Put the folder on the commit `to`, which the host holds and no write that ends now made.
     pub(crate) fn put_on(&self, repository: &Repository, to: &str) -> Result<(), StoreError> {
-        self.exclusive(repository, |folder| crate::store::put_on(folder, to))
+        self.exclusive(repository, |folder| {
+            self.ours.takes(repository, to);
+            crate::store::put_on(folder, to)
+        })
     }
 }

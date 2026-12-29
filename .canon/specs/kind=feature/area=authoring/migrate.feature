@@ -48,7 +48,7 @@ Feature: canon migrate
   @case:happy
   @authoring.migrate.07
   Scenario: Reviews pinned before the move stay current after the spec root moves into .canon
-    Given require_review and a review written before 0.15 pinned to a commit where the scenario sat under specs/
+    Given the rule review-missing at error and a review written before 0.15 pinned to a commit where the scenario sat under specs/
     When canon migrate is committed and moves the root to .canon/specs
     Then canon.yaml names root .canon/specs with former_roots [specs], and gate check, which was red before, passes
 

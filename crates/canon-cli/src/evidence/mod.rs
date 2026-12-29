@@ -76,7 +76,7 @@
 //! registered checks execute here either — `canon_gate::check_set` is
 //! `coverage`, `ledger`, `staleness`, `trust-ladder` and (under
 //! `--release`) `release-trust-required`, and `canon tasks done` runs NONE
-//! of them: an attestation older than the staleness policy allows, one
+//! of them: an attestation older than `evidence-stale` allows, one
 //! whose trust-ladder tag is below what `policy.yaml` requires for the
 //! surface, and one whose surface carries an open `Divergence` all flip
 //! the row exactly the same. Those checks guard `canon gate check`'s

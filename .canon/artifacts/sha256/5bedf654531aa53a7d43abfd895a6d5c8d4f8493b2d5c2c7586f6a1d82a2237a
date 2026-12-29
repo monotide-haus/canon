@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::live_proof" tests="1" failures="0" errors="0"><testcase name="gate_proof_05_the_ship_guard_refuses_and_an_override_does_not_waive_it" classname="canon-cli::live_proof" /></testsuite></testsuites>

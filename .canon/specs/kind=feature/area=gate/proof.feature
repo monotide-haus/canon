@@ -7,8 +7,8 @@ Feature: gate proof
   @case:happy
   @flow:canon-0-56-live-proof.F1
   @gate.proof.01
-  Scenario: With require_proof: {} a verifying subject's @proof:live scenario whose newest evidence is live passes gate check
-    Given require_proof: {} and a verifying subject whose @proof:live scenario's newest evidence is live with an environment
+  Scenario: With proof-level at error a verifying subject's @proof:live scenario whose newest evidence is live passes gate check
+    Given proof-level at error and a verifying subject whose @proof:live scenario's newest evidence is live with an environment
     When gate check runs
     Then it reports no violation
 
@@ -19,7 +19,7 @@ Feature: gate proof
   @flow:canon-0-56-live-proof.F1
   @gate.proof.02
   Scenario: A @proof:live scenario whose only evidence is package is an uncovered-cell live_proof_missing
-    Given require_proof: {} and a verifying subject whose @proof:live scenario's only evidence is package
+    Given proof-level at error and a verifying subject whose @proof:live scenario's only evidence is package
     When gate check runs
     Then it reports an uncovered-cell with reason live_proof_missing for the scenario
 
@@ -52,7 +52,7 @@ Feature: gate proof
   @flow:canon-0-56-live-proof.F1
   @gate.proof.05
   Scenario: Under mode: require with shipped in scope the ship guard refuses a live_proof_missing scenario and --override-reason does not waive it
-    Given require_proof: {} with shipped in scope and a subject with a live_proof_missing scenario
+    Given proof-level at error with shipped in scope and a subject with a live_proof_missing scenario
     When canon subjects move --to shipped runs with and without --override-reason
     Then both are refused naming live_proof_missing
 
@@ -63,7 +63,7 @@ Feature: gate proof
   @flow:canon-0-56-live-proof.F1
   @gate.proof.06
   Scenario: A @proof:stack scenario whose newest evidence is live passes gate check
-    Given require_proof: {} and a @proof:stack scenario whose newest evidence is live with an environment
+    Given proof-level at error and a @proof:stack scenario whose newest evidence is live with an environment
     When gate check runs
     Then it reports no violation
 
@@ -74,7 +74,7 @@ Feature: gate proof
   @flow:canon-0-56-live-proof.F1
   @gate.proof.07
   Scenario: A @proof:stack scenario whose newest evidence is package is an uncovered-cell stack_proof_missing
-    Given require_proof: {} and a @proof:stack scenario whose newest evidence is package
+    Given proof-level at error and a @proof:stack scenario whose newest evidence is package
     When gate check runs
     Then it reports an uncovered-cell with reason stack_proof_missing for the scenario
 
@@ -130,7 +130,7 @@ Feature: gate proof
   @gate.proof.13
   Scenario: A newer package record after a live one reopens a @proof:live scenario
     Given a @proof:live scenario with a live record and then a newer package record
-    When gate check runs under require_proof: {}
+    When gate check runs under proof-level at error
     Then the scenario is a live_proof_missing again
 
   # canon: {"schema":1,"at":"2026-12-15T07:05:27Z","actor":{"agent_id":"canon-implementer-liveproof","role":"implementer","session_id":"01a27878-c756-748f-be26-746397f1b60f"}}
@@ -139,8 +139,8 @@ Feature: gate proof
   @case:happy
   @flow:canon-0-56-live-proof.F3
   @gate.proof.14
-  Scenario: require_proof with mode: warn lists the cell as a proof_missing advisory and gate check exits 0
-    Given require_proof: { mode: warn } and a @proof:live scenario with only package evidence
+  Scenario: proof-level at warn lists the cell as a proof_missing advisory and gate check exits 0
+    Given proof-level at warn and a @proof:live scenario with only package evidence
     When gate check runs
     Then it exits 0 with one proof_missing advisory for the scenario and no violation
 
@@ -150,10 +150,10 @@ Feature: gate proof
   @case:failure
   @flow:canon-0-56-live-proof.F3
   @gate.proof.15
-  Scenario: A malformed require_proof (mode: maybe, an unknown key, a scope outside the statuses, null) fails gate check naming spec_coverage and the allowed keys or values
-    Given a policy whose require_proof has mode: maybe, an unknown key, a scope outside the statuses, or null
+  Scenario: A malformed proof-level (level maybe, an unknown option, a scope outside the statuses, null) fails gate check naming the entry and the allowed options or values
+    Given a policy whose rule proof-level has the level maybe, an unknown option, a scope outside the statuses, or null
     When gate check runs on each
-    Then it exits 1 naming spec_coverage and the allowed keys or values
+    Then it exits 1 naming the entry and the allowed options or values
 
   # canon: {"schema":1,"at":"2026-12-15T07:05:55Z","actor":{"agent_id":"canon-implementer-liveproof","role":"implementer","session_id":"01a27878-c756-748f-be26-746397f1b60f"}}
   @subject:gate-trust-spine
@@ -161,8 +161,8 @@ Feature: gate proof
   @case:happy
   @flow:canon-0-56-live-proof.F3
   @gate.proof.16
-  Scenario: With no require_proof section a @proof:live scenario with package evidence passes as in 0.55
-    Given a policy with no require_proof section and a @proof:live scenario with package evidence
+  Scenario: Without proof-level a @proof:live scenario with package evidence passes as in 0.55
+    Given a policy without proof-level and a @proof:live scenario with package evidence
     When gate check runs and the subject is moved to shipped
     Then neither reports a proof violation, as in 0.55
 
@@ -183,10 +183,10 @@ Feature: gate proof
   @case:edge
   @flow:canon-0-56-live-proof.F1
   @gate.proof.18
-  Scenario: require_proof judges only in-scope scenarios outside exclude_lanes that have declared evidence and ignores an audit record
-    Given require_proof: {} with an excluded lane, a @proof:live scenario with no evidence, one with only an audit record, and one out of scope
+  Scenario: proof-level judges only in-scope scenarios outside exclude_lanes that have declared evidence and ignores an audit record
+    Given proof-level at error with an excluded lane, a @proof:live scenario with no evidence, one with only an audit record, and one out of scope
     When gate check runs
-    Then none is a require_proof violation: the scenario with no evidence is left to require_evidence
+    Then none is a proof-level violation: the scenario with no evidence is left to evidence-missing
 
   # canon: {"schema":1,"at":"2026-12-15T07:06:42Z","actor":{"agent_id":"canon-implementer-liveproof","role":"implementer","session_id":"01a27878-c756-748f-be26-746397f1b60f"}}
   @subject:gate-trust-spine
@@ -194,10 +194,10 @@ Feature: gate proof
   @case:happy
   @flow:canon-0-56-live-proof.F1
   @gate.proof.19
-  Scenario: canon context lists the proof levels and the require_proof policy line
-    Given a policy with require_proof
+  Scenario: canon context lists the proof levels and the proof-level line of the policy
+    Given a policy with proof-level
     When canon context and canon status run
-    Then context lists the proof levels package, stack and live and a require_proof line with its scope and mode, and status prints the same line
+    Then context lists the proof levels package, stack and live and a proof-level line with its level and scope, and status prints the same line
 
   # canon: {"schema":1,"at":"2026-12-15T07:07:09Z","actor":{"agent_id":"canon-implementer-liveproof","role":"implementer","session_id":"01a27878-c756-748f-be26-746397f1b60f"}}
   @subject:gate-trust-spine
@@ -216,7 +216,7 @@ Feature: gate proof
   @case:failure
   @flow:canon-0-56-live-proof.F1
   @gate.proof.20
-  Scenario: A hand-written @proof tag outside package, stack and live is a proof_tag_invalid violation under require_proof, and the fixed tag passes
-    Given require_proof: {} and a scenario hand-tagged @proof:lvie with package evidence
+  Scenario: A hand-written @proof tag outside package, stack and live is a proof_tag_invalid violation under proof-level, and the fixed tag passes
+    Given proof-level at error and a scenario hand-tagged @proof:lvie with package evidence
     When gate check runs, then the tag is fixed to @proof:live and recorded live
     Then the first run reports an uncovered-cell proof_tag_invalid naming lvie, and the second passes

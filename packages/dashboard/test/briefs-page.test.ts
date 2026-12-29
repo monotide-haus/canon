@@ -70,7 +70,8 @@ function brief(changeId: string, over: Partial<Brief> = {}): Brief {
 function advised(changeId: string, advisories: number): Brief {
   return brief(changeId, {
     findings: Array.from({ length: advisories }, (_, index) => ({
-      severity: "advisory",
+      level: "warn",
+      fixed: false,
       rule: "prose.long-sentence",
       line: index + 1,
       message: "a long one",
@@ -290,7 +291,8 @@ test("report.dashboard.28: the list at the top says which briefs can be approved
       approvable: false,
       findings: [
         {
-          severity: "blocker",
+          level: "error",
+          fixed: false,
           rule: "brief.placeholder",
           line: 7,
           message: "TODO",
@@ -384,7 +386,8 @@ test("report.dashboard.20: of three waiting briefs the two approvable ones are a
     findings: [
       ...waiting.findings,
       {
-        severity: "blocker",
+        level: "error",
+        fixed: false,
         rule: "brief.placeholder",
         line: 7,
         message: "TODO",
@@ -502,7 +505,8 @@ test("report.dashboard.21: markup in a brief is text, Approve waits, and a refus
     ],
     findings: [
       {
-        severity: "advisory",
+        level: "warn",
+        fixed: false,
         rule: "prose.evaluative",
         line: 1,
         message: SCRIPT,

@@ -84,6 +84,8 @@ pub(crate) struct Draft {
     pub(crate) folded_rels: Vec<String>,
     pub(crate) relay_files_removed: usize,
     pub(crate) pre_approval_states: BTreeMap<String, EffectiveApprovalState>,
+    // What the run names and leaves as it is: no plan by itself.
+    pub(crate) kept: Vec<Effect>,
 }
 
 /// Build the complete deterministic 0.58b migration plan without mutating disk.
@@ -118,10 +120,11 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         folded_rels,
         relay_files_removed,
         pre_approval_states,
+        kept,
         ..
     } = draft;
     let ledger = roots.ledger;
-    let mut summary_effects: Vec<Effect> = Vec::new();
+    let mut summary_effects: Vec<Effect> = kept;
 
     // Materialize all modified/new records into `writes_map`. What this loop writes is what the run leaves on disk,
     // so it is also where the migration event's output list comes from: each record written, at its final digest.

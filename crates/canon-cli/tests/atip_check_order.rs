@@ -935,7 +935,7 @@ fn atip_checkorder_11_the_field_of_each_kind_of_rule_follows_the_contracts_table
     assert_answer(
         &empty("canon migrate --note x", &implementer),
         "INPUT_INVALID",
-        "/relayedVia",
+        "/approver",
     );
     // forbids: the first name of `then` the call gives, in the rule's order, not the call's.
     assert_answer(

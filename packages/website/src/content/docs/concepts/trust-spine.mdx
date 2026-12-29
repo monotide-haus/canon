@@ -27,15 +27,15 @@ migration:
 
 | Class | Meaning |
 |---|---|
-| `uncovered-cell` | A policy-required evidence cell (role × artifact) has no matching record at all — or, when `spec_coverage` is on, a scenario in the spec corpus that no evidence attests to, carries an open divergence, or whose latest verdict is `Divergent`. The detail string names which. |
-| `unreviewed-promotion` | An artifact's `reviewed` lifecycle tag has no matching ledger review-record — or, with `spec_coverage.require_review` on, an in-scope scenario has no qualifying `Review` (none at all, or only reviews by its own evidence actor). |
+| `uncovered-cell` | A policy-required evidence cell (role × artifact) has no matching record at all — or, where a [lint rule](#spec-coverage-the-worklist) asks it, a scenario in the spec corpus that no evidence attests to, carries an open divergence, or whose latest verdict is `Divergent`. The detail string names which. |
+| `unreviewed-promotion` | An artifact's `reviewed` lifecycle tag has no matching ledger review-record — or, with the lint rule `review-missing` on, an in-scope scenario has no qualifying `Review` (none at all, or only reviews by its own evidence actor). |
 | `trust-below-required` | The artifact's trust level is below `policy.yaml`'s `trust_required` — release-scoped only (`canon gate check --release`). |
-| `stale-evidence` | A passing record degraded to stale: its declared surface (`--surface-ref`: a path pattern read from the repository root, so `src/`, `src` and `src/**` all cover `src/a.rs`) changed since its `evidence_sha`, or HEAD moved past `staleness.max_commits_behind`. Only while `staleness.mode` is `require`, the default. Only ever degrades an already-green record. Also: a file bound to a latest evidence record whose bytes are gone from both the artifact store and the working tree. Also, in every mode: the newest evidence of a scenario was recorded for other steps (`Given`/`When`/`Then`, tables, `Examples`) than the scenario has now (`reason` `steps_changed`); a changed title, description or tag does not count. |
+| `stale-evidence` | A passing record degraded to stale: its declared surface (`--surface-ref`: a path pattern read from the repository root, so `src/`, `src` and `src/**` all cover `src/a.rs`) changed since its `evidence_sha`, or HEAD moved past `max_commits_behind`. Only while the lint rule `evidence-stale` is at `error`, the default. Only ever degrades an already-green record. Also: a file bound to a latest evidence record whose bytes are gone from both the artifact store and the working tree. Also, in every mode: the newest evidence of a scenario was recorded for other steps (`Given`/`When`/`Then`, tables, `Examples`) than the scenario has now (`reason` `steps_changed`); a changed title, description or tag does not count. |
 | `malformed-evidence` | A candidate record doesn't parse, is misfiled, or carries an unparseable interim tag. Malformed evidence is no evidence. |
 | `flagged` | The human-only `flagged` overlay is set — never green regardless of any passing evidence. |
 | `unevidenced-flip` | `canon tasks done <n> --parent <change>` was asked to flip a checkbox with no matching, non-`Divergent` `EvidenceRecord`. |
 | `fabricated-evidence` | The evidence note attached to a flip contains a blocklisted marker (`"would pass"`, `"TBD"`, `"n/a"`) as a whole word — never inside a path, a file name, a URL or a longer word — or a bare `verified` claim with no attached command result. |
-| `open-blocker` | With `spec_coverage.require_review` on, a review finding whose latest version is severity `blocker` and disposition `open`, on a change adopted by an in-scope subject. The subject string is `<change_id>#<round>.<seq>`. |
+| `open-blocker` | With the lint rule `open-blocker` on, a review finding whose latest version is severity `blocker` and disposition `open`, on a change adopted by an in-scope subject. The subject string is `<change_id>#<round>.<seq>`. |
 | `false-success` | A scenario's latest audit record (`canon evidence audit`) is `refuted`: an external evaluator found a counterexample. Always on, whatever the policy or sampling, and it overrides any declared faithful verdict until a newer audit (`confirmed` or `indeterminate`) clears it. The detail names the evaluator, its version, its sha256 and the counterexample paths. |
 | `old-layout` | A record file named by the 0.29 rule (an `area=` level, a 12-hex digest, `kind=evidence_record/`) sits in the ledger. Canon never uses it for a verdict; `canon migrate` renames it. Always on. |
 | `record-digest-mismatch` | A committed record's `digest` does not match the digest canon computes again from its content (RFC 8785 canonical JSON). |
@@ -44,39 +44,44 @@ migration:
 | `approval-envelope-malformed` | A stored DSSE approval envelope is structurally corrupt or carries the wrong `payloadType`. |
 | `approval-signature-invalid` | A stored DSSE approval envelope fails its Ed25519 signature, signer, key, meaning or operation-binding check. |
 | `finding-id-conflict` | Two or more distinct findings share the same `(change, round, seq)` id in the ledger. |
-| `review-round-cap` | With `reviews.max_rounds` set, an open change (not deferred, dropped or shipped) holds a review round past the limit of a stage (the cap, or with `reviews.since` at least one past its rounds before that time), plan (plan reviews and plan-stage findings) or code (code-stage findings), that no escalated record (`--escalation`) at that round or later covers. One violation per change, stage and round, subject `<change>#plan.<round>` or `<change>#code.<round>`; a malformed `reviews:` section or a `policy.yaml` that does not parse is one violation, subject `reviews`; a review or finding record that cannot be read (an archived one always, a ledger one no other check names) is one violation, subject the record. The ship guard refuses it, and a status override does not waive it. |
+| `review-round-cap` | With the lint rule `review-rounds` on, an open change (not deferred, dropped or shipped) holds a review round past the limit of a stage (the cap, or at least one past the rounds it had when the cap was approved), plan (plan reviews and plan-stage findings) or code (code-stage findings), that no escalated record (`--escalation`) at that round or later covers. One violation per change, stage and round, subject `<change>#plan.<round>` or `<change>#code.<round>`; a `policy.yaml` that does not parse is one violation; a review or finding record that cannot be read (an archived one always, a ledger one no other check names) is one violation, subject the record. The ship guard refuses it, and a status override does not waive it. |
 
 ## Spec coverage: the worklist
 
 Coverage and the verdict ledger both enumerate from evidence, so a
 `.feature` scenario that is specced and never touched is invisible to
 them — there is no record to group. That is the one case a spec-driven
-tool most needs to catch, so `spec_coverage` inverts the direction: it
-starts from the Scenario corpus `canon inventory sync` indexed and
-left-joins evidence onto it. What falls out is a worklist. An
+tool most needs to catch, so the lint rules about scenarios invert the direction: they
+start from the Scenario corpus `canon inventory sync` indexed and
+left-join evidence onto it. What falls out is a worklist. An
 unimplemented spec and a mismatched one are both work items, and both
 report as `uncovered-cell` with a detail naming which.
 
-It is **off unless a repo opts in.** A spec-driven team writes specs
-before it implements them, so a check that were on by default would go
-red the moment the workflow started working. An absent section derives
-zero violations:
+A **lint rule** has a level in the policy: `off`, `hint`, `info`, `warn` or `error`. Only `error`
+fails the gate or refuses a write. Records that are false or do not read always block; no level
+reaches them. A rule you turn on judges the records written after a person approved it, so the
+work done before it stays as it was:
 
 ```yaml
 # .canon/policy.yaml
-spec_coverage:
-  require_evidence: true
-  scope: [building, verifying]
+lint:
   exclude_lanes: [process]
-  require_cases: [failure]
+  rules:
+    evidence-missing: { level: error, options: { scope: [building, verifying] } }
+    evidence-divergent: { level: error, options: { scope: [building, verifying] } }
+    case-missing: { level: error, options: { cases: [failure] } }
+    prose.sentence-length: off
 ```
+
+`canon policy get` lists every rule with its level, its options and since when it holds.
+A policy from before 0.73 has other keys: `canon migrate` moves them.
 
 `scope` narrows what can *block* to scenarios linked — via their
 `@subject:<id>` Gherkin tag — to a Subject in one of those
 [lifecycle states](/concepts/canon/). An area with no Subject at
 `building` or `verifying` blocks nothing, which is what keeps a partly
 specced repo honest: the unspecced parts are visibly absent rather than
-silently green. Leave `scope` out and every scenario is in scope.
+silently green. `scope: all` takes every scenario.
 
 `exclude_lanes` takes a second, independent cut after `scope`. A
 scenario's **lane** — its `@lane:<value>` tag, carried onto the indexed
@@ -89,7 +94,7 @@ vocabulary enum. A `process` rule has no code surface and can never be
 `faithful` from a test, so listing it here keeps a real rule out of a
 number it would only pollute. Absent, nothing is excluded.
 
-`require_cases` closes the gap evidence presence cannot see: a surface
+`case-missing` closes the gap evidence presence cannot see: a surface
 whose every scenario is attested but all of them describe the golden
 path. A scenario's **case** — its `@case:<value>` tag — says which path
 of the behavior it specifies: `happy`, `failure` (a refusal, error, or
@@ -101,28 +106,26 @@ surface is reported as `uncovered-cell`; `canon subjects move <id>
 case, so an unclassified corpus reports every surface rather than
 passing. Absent, nothing is required.
 
-A present-but-malformed section is never silently equivalent to an absent
-one — it is reported and then fails the check, so a typo (or a
-non-slug lane, or a malformed `require_review`) cannot quietly disable the gate.
+A wrong entry is never silently equivalent to an absent one: a rule or option
+canon does not know is reported and fails the check, so a typo cannot quietly
+disable the gate.
 
 ### Independent review
 
 Evidence says a test exists; it does not say anyone other than its
-author looked at the work. `require_review` (absent by default — nothing
-changes until a repo sets it) asks for that second look before a
-subject is claimed done:
+author looked at the work. Three rules, `off` until a repo sets them, ask
+for that second look before a subject is claimed done:
 
 ```yaml
-spec_coverage:
-  require_evidence: true
-  require_review:                 # `{}` takes every default
-    scope: [verifying, shipped]   # default; [] = every scenario
-    distinct_actor: true          # default
-    block_on_findings: true       # default
+lint:
+  rules:
+    review-missing: error       # a scenario needs an independent review
+    open-blocker: error         # an open blocker finding holds the subject
+    blocker-unverified: error   # so does a fix nobody looked at
 ```
 
-Every scenario whose subject is in `require_review.scope` (independent of
-`spec_coverage.scope`; `exclude_lanes` still exempts) needs a `Review`
+Every scenario whose subject is in the rule's `scope` (`[verifying, shipped]` by
+default; `exclude_lanes` still exempts) needs a `Review`
 record — `canon reviews scenario <id> --project <root>
 --actor <who> --role reviewer --upstream-ref <ref>
 --session <session>`, which writes directly (there is nothing to promote).
@@ -170,7 +173,7 @@ pins, 0.28's `migrate` rewrites a 0.27 install's hook commands and canon
 scripts to the 0.28 spellings and replaces the full skill projection with
 the stub (see [CLI reference](/cli/#upgrading-to-049)).
 
-With `block_on_findings`, review findings (`canon findings create
+With `open-blocker` at `error`, review findings (`canon findings create
 --severity blocker|should-fix|note`) are read at their latest version per
 `(change_id, round, seq)`. An open `blocker` on a change an in-scope
 subject adopted is `open-blocker` until it is closed — `fixed` with
@@ -192,7 +195,7 @@ the brief's contract as it is now, by a reviewer who did not write it.
 
 ### Review round cap
 
-`reviews: { max_rounds: <n> }` in `.canon/policy.yaml` caps the review
+The lint rule `review-rounds` with `max_rounds: <n>` caps the review
 rounds of each change, per stage: the plan stage counts plan reviews
 (`canon reviews brief`) and plan-stage findings together, the code stage
 counts code-stage findings. `canon reviews brief` and `canon findings
@@ -201,19 +204,18 @@ create` refuse a round past the cap (`REVIEW_ROUND_CONFLICT`, reason
 Past the cap the open P0/P1 findings go to the human, and the next round is
 recorded with `--escalation <ref>` naming that decision
 (`GT-<number>`, `MEM-<id>` or an `https://` URL); an escalation on a
-round within the cap is refused (`ESCALATION_UNNEEDED`). Without
-`reviews:` no round is capped.
+round within the cap is refused (`ESCALATION_UNNEEDED`). While the
+rule is `off`, no round is capped.
 
-`reviews.since` gives the cap a start time, for a repository that sets a cap
-after it has recorded rounds: a date (00:00 UTC) or an RFC 3339 time that is not
-later than now. Only a round recorded at or after it can break the cap. The
+The cap starts when it is approved, so a repository can set one after it has
+recorded rounds. Only a round recorded after that can break the cap. The
 limit of a stage is the larger of `max_rounds` and one past the highest round
 recorded before the start, so with a cap of 3 a stage at round 5 ends at 6.
 
 `canon gate check` reports each over-cap round no escalated record covers
 as `review-round-cap`, subject `<change>#plan.<round>` or
-`<change>#code.<round>`; a malformed `reviews:` section or a policy that does
-not parse is one violation, subject `reviews`. Deferred and dropped changes
+`<change>#code.<round>`; a policy that does not parse is one
+violation. Deferred and dropped changes
 and changes that already shipped are not judged. `canon subjects move
 --to shipped` refuses a subject whose change holds one, and
 `--override-reason` does not waive it.
@@ -230,7 +232,7 @@ review waivers: 1 advisory(ies) — not failing the gate:
 ```
 
 `canon context` lists the finding severities, dispositions, Review
-fields, and the active `require_review` setting.
+fields, and the lint rules the policy sets.
 
 ## Audits: an outside check on success
 
@@ -261,11 +263,14 @@ A `refuted` latest audit is `false-success` everywhere, and
 them:
 
 ```yaml
-spec_coverage:
-  require_audit:
-    rate: 0.1                    # required, in [0, 1]
-    seed: "2026-q4"              # optional; default ""
-    scope: [verifying, shipped]  # default; [] = every scenario
+lint:
+  rules:
+    audit-missing:
+      level: error
+      options:
+        rate: 0.1                    # required, in [0, 1]
+        seed: "2026-q4"              # optional; default ""
+        scope: [verifying, shipped]  # default
 ```
 
 A scenario is sampled iff the first 8 bytes of
@@ -274,8 +279,7 @@ big-endian u64, are below `rate · 2^64` (compared exactly against
 `ceil(rate · 2^64)`: rate 0 samples nothing, rate 1 everything).
 `exclude_lanes` applies. A sampled in-scope scenario whose latest audit is
 missing or `indeterminate` is `uncovered-cell`, and the ship guard
-refuses it when `scope` covers `shipped`. A malformed `require_audit`
-makes the whole `spec_coverage` section unusable. `canon status` shows
+refuses it when `scope` covers `shipped`. `canon status` shows
 sampled, confirmed, owed and refuted counts.
 
 ## A record binds what its own write names
@@ -316,15 +320,17 @@ never hides one. A `faithful` verdict is refused when any bound case
 failed. Whether the gate cares about strength is a policy switch:
 
 ```yaml
-experimental:
-  evidence_binding:
-    mode: warn          # off (default) | warn | require
-    strength: artifact  # artifact (any bound file) | report (a passing case)
-    case: [failure]     # optional: only these scenarios are held
+lint:
+  rules:
+    evidence-binding:
+      level: warn             # off is the default
+      options:
+        strength: artifact    # artifact (any bound file) | report (a passing case)
+        cases: [failure]      # optional: only these scenarios are held
 ```
 
 `warn` lists scenarios below `strength` after the gate result without
-failing it; `require` makes each an `uncovered-cell`. Canon still cannot
+failing it; `error` makes each an `uncovered-cell`. Canon still cannot
 tell whether a bound test truly exercises the scenario — binding narrows
 the trust gap, it does not close it.
 

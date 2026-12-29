@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_gate::policy::SpecCoverage;
+use canon_gate::lint::{At, Options, RuleId};
 use canon_gate::{GateContext, GateCtx};
 use canon_model::{
     Actor, ApprovalRelay, Envelope, ProjectId, RecordKind, RoleId, ScenarioDecision, ScenarioId,
@@ -732,14 +732,14 @@ fn execute(
 
         if !remaining_active.is_empty() {
             let target_cases = live_by_id.get(scenario_id).map_or(&[][..], Vec::as_slice);
-            let policy_cases: Vec<String> = match &ctx.policy.spec_coverage {
-                Some(SpecCoverage::Active { require_cases, .. }) => require_cases.clone(),
-                _ => Vec::new(),
+            let policy_cases: &[String] = match &ctx.policy.lint.now(RuleId::CASE_MISSING).options {
+                Options::CaseMissing { cases, .. } => cases,
+                _ => &[],
             };
             let surface_uses_cases = !target_cases.is_empty()
                 || remaining_active.iter().any(|(_, tags)| !tags.is_empty());
             let required: Vec<String> = if !policy_cases.is_empty() {
-                policy_cases
+                policy_cases.to_vec()
             } else if surface_uses_cases {
                 vec!["failure".to_string()]
             } else {
@@ -767,7 +767,7 @@ fn execute(
                             "; a canon server judges each element of an `--input` batch alone, so name the ones with that case last",
                         ),
                     )));
-                    tolerance.allow(refusal, id)?;
+                    tolerance.judge(RuleId::CASE_MISSING, At::Now, refusal, id)?;
                 }
             }
         }

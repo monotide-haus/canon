@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b1",
+    "role": "reviewer",
+    "session_id": "86cc2fbd-8b08-4685-932b-1e1c85b5918e",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:43:41.774390810Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:21ac0bfcc9d563b24cf3312c132ff4b549a5f3780137f536f67bd532fb00f6ca",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_lint_11_advisory_mode_lowers_error_until_its_date"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "a323be9cb808881a6953906b0e564a5d221427699ddf76f3da46e697803bd240",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; tests and code read by the reviewer; CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0JY8YE0HVGFR5MVHCX7MR0",
+  "reviewer": "canon-reviewer-073-b1",
+  "scenario_id": "gate.lint.11",
+  "schema": 3,
+  "worktree_dirty": false
+}

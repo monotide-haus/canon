@@ -731,7 +731,7 @@ fn context_status_88_status_counts_the_scenarios_a_brief_holds() {
         .is_none());
     assert_eq!(
         json(&ok(repo, &["status", "--json"]))["data"]["statusVersion"],
-        5
+        6
     );
 
     // An approved brief in the 0.30 format holds scenarios too (every scenario answers to an approved change); a plain approved one holds none.

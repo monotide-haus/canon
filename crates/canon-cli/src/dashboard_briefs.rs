@@ -212,7 +212,8 @@ pub fn list(repo: &Path) -> Reply {
             .findings
             .iter()
             .map(|f| BriefFinding {
-                severity: f.severity,
+                level: f.level,
+                fixed: f.fixed,
                 rule: f.rule.clone(),
                 line: f.line,
                 message: f.excerpt.clone(),
@@ -270,7 +271,9 @@ pub struct UnreadableBrief {
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BriefFinding {
-    pub severity: crate::brief_check::Severity,
+    pub level: canon_gate::lint::Level,
+    /// The rule takes no level: the brief is false or does not read, or its writer had no right.
+    pub fixed: bool,
     pub rule: String,
     pub line: usize,
     /// The excerpt the finding points at.
@@ -347,7 +350,10 @@ pub struct DashboardBriefsReport {
     pub unreadable: Vec<UnreadableBrief>,
 }
 
-impl crate::json_out::Report for DashboardBriefsReport {}
+impl crate::json_out::Report for DashboardBriefsReport {
+    /// 2.0 (0.73): a finding has a `level` and says whether it is `fixed`, and has no `severity`.
+    const SCHEMA_VERSION: &'static str = "2.0";
+}
 
 /// The `POST /api/briefs/approve` body: one name and answer, and either the
 /// one brief of the single form (`changeId` + `sha256`) or the `briefs` of

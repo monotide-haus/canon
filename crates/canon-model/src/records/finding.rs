@@ -328,7 +328,7 @@ pub struct Finding {
     )]
     pub stage: Option<FindingStage>,
     /// The escalation an over-cap round rests on (0.61, `--escalation`): set only on a finding whose round is past the
-    /// policy's `reviews.max_rounds`. A close carries it, so a closed over-cap finding never reads as unescalated.
+    /// policy's `max_rounds`. A close carries it, so a closed over-cap finding never reads as unescalated.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",

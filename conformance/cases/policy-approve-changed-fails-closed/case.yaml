@@ -1,10 +1,10 @@
-description: "0.15 D5 tamper: a policy edited after its approval (`.canon/policy.approval.json` records `alice` approving the digest of `require_evidence: true`, the file now says `false`) 0.22 D3 fails closed: `canon gate check` reports a `policy changed since approval` violation naming the current and the approved digest (exit 1) and `canon status` still warns (exit 0); `canon policy approve --by <who>` re-approves the current bytes (exit 0) and the gate no longer reports the violation (it has nothing else to examine, so it is `unverifiable`, exit 1)"
+description: "0.15 D5 tamper: a policy edited after its approval (`.canon/policy.approval.json` records `alice` approving the digest of `evidence-missing` at `error`, the file now says `warn`) 0.22 D3 fails closed: `canon gate check` reports a `policy changed since approval` violation naming the current and the approved digest (exit 1) and `canon status` still warns (exit 0); `canon policy approve --by <who>` re-approves the current bytes (exit 0) and the gate no longer reports the violation (it has nothing else to examine, so it is `unverifiable`, exit 1)"
 steps:
   - args: [gate, check]
     exit: 1
   - args: [status]
     exit: 0
-  - args: [policy, approve, --approver, bob, --note, re-approved after the require_evidence change]
+  - args: [policy, approve, --approver, bob, --note, re-approved after the evidence-missing change]
     exit: 0
   - args: [gate, check]
     exit: 1

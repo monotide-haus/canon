@@ -198,7 +198,7 @@ Record one code-review finding as a durable record.
 | `canon findings settle` | none | none | 파괴적 (미리보기 후 `--commit --plan-digest`): Settle committed findings whose change or review is gone | `canon findings settle --json` |
 {/* canon:generated cli-findings end */}
 
-`canon findings settle`은 finding이 가리키는 change나 review가 사라졌음을 기록한다. 옵션 없이 실행하면 그런 finding을 사라진 대상과 함께 digest로 보여 준다. `--commit --plan-digest <digest> --reason "<이유>" --approver <이름>`을 붙이면 finding마다 settlement 하나를 기록한다. finding과 disposition은 바뀌지 않으므로 열린 blocker는 계속 막는다. `canon status`는 settle한 참조를 dangling 참조와 따로 세고, `canon findings list`와 `canon query`는 이유와 승인자를 보여 주며, `spec_coverage.disallow_dangling_references`는 settle한 참조를 세지 않는다. settlement는 그것이 적은 참조에만 적용되고, 대상이 돌아오면 효력이 없다. 결정은 사람이 한다. `acts: [finding-settle]`과 `requires: approver-reading`을 가진 `delegation:` 항목이 있으면 role이 `--delegated`로 실행할 수 있다.
+`canon findings settle`은 finding이 가리키는 change나 review가 사라졌음을 기록한다. 옵션 없이 실행하면 그런 finding을 사라진 대상과 함께 digest로 보여 준다. `--commit --plan-digest <digest> --reason "<이유>" --approver <이름>`을 붙이면 finding마다 settlement 하나를 기록한다. finding과 disposition은 바뀌지 않으므로 열린 blocker는 계속 막는다. `canon status`는 settle한 참조를 dangling 참조와 따로 세고, `canon findings list`와 `canon query`는 이유와 승인자를 보여 주며, `reference-dangling`는 settle한 참조를 세지 않는다. settlement는 그것이 적은 참조에만 적용되고, 대상이 돌아오면 효력이 없다. 결정은 사람이 한다. `acts: [finding-settle]`과 `requires: approver-reading`을 가진 `delegation:` 항목이 있으면 role이 `--delegated`로 실행할 수 있다.
 
 ### `canon gate`
 
@@ -263,7 +263,7 @@ Record who approved the gate's policy (.canon/policy.yaml) and which bytes.
 | 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
 |---|---|---|---|---|
 | `canon policy approve` | none | `--approver <NAME>` | 쓰기: Approve the current .canon/policy.yaml (written directly; nothing to promote) | `canon policy approve --approver alice --note "reviewed the starter policy" --json` |
-| `canon policy get` | none | none | 읽기: Show the policy's digest and its approval (who, when, which bytes) | `canon policy get --json` |
+| `canon policy get` | none | none | 읽기: Show the policy's digest, its approval (who, when, which bytes) and every lint rule | `canon policy get --json` |
 {/* canon:generated cli-policy end */}
 
 ### `canon prompts`
@@ -346,7 +346,7 @@ Create and manage subjects (durable product units).
 | `canon subjects adopt` | `<id>` | `--change <CHANGE_ID>` | 쓰기: Link an imported plan change to a subject (adopting it under another subject adds that subject; a change may belong to several) | `canon subjects adopt demo --change add-login --json` |
 | `canon subjects create` | none | `--id <ID>`, `--domain <NAME>`, `--title <TEXT>` | 쓰기: Author a new subject at status `proposed` | `canon subjects create --id payments --domain dev --title Payments --json` |
 | `canon subjects get` | `<id>` | none | 읽기: Show a subject (read-only) | `canon subjects get demo --json` |
-| `canon subjects move` | `<id>` | `--to <STATE>` | 쓰기: Move a subject to another lifecycle state (shipping is evidence-gated; with spec_coverage.require_review, entering its scope is review-gated; shipped → verifying reopens with --reason) | `canon subjects move demo --to specced --json` |
+| `canon subjects move` | `<id>` | `--to <STATE>` | 쓰기: Move a subject to another lifecycle state (shipping is evidence-gated; with the lint rule review-missing, entering its scope is review-gated; shipped → verifying reopens with --reason) | `canon subjects move demo --to specced --json` |
 | `canon subjects unadopt` | `<id>` | `--change <CHANGE_ID>` | 쓰기: Take a change back out of a subject (the mirror of adopt; refused for a change whose brief is approved) | `canon subjects unadopt demo --change add-login --json` |
 {/* canon:generated cli-subjects end */}
 

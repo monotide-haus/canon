@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -25,7 +27,7 @@ mod support;
 
 const CANON_YAML: &str = "storage:\n  mode: local\n  attachments: git\n";
 
-const REQUIRE_REVIEW: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const REQUIRE_REVIEW: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 
 /// Makes `repo` a git work tree with one commit, which every revision-bound
 /// write needs.
@@ -54,7 +56,7 @@ fn repo() -> TempDir {
     git_seed(dir.path());
     std::fs::write(dir.path().join("canon.yaml"), CANON_YAML).unwrap();
     std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
-    std::fs::write(dir.path().join(".canon/policy.yaml"), REQUIRE_REVIEW).unwrap();
+    policy::put(dir.path(), REQUIRE_REVIEW);
     dir
 }
 

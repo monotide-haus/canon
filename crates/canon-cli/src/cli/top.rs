@@ -50,19 +50,19 @@ pub struct MigrateArgs {
     pub repo: crate::cli::RepoArgs,
     #[command(flatten)]
     pub safety: crate::cli::SafetyArgs,
-    /// With --commit, record the human's answer to a plan that re-binds `Approved:` lines on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit such a plan only with it
+    /// With --commit, record the human's answer to a plan that re-binds `Approved:` lines or moves the policy into `lint` on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit such a plan only with it
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub relayed_via: Option<String>,
-    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines
+    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits
     #[arg(long, value_name = "REF", value_parser = crate::relay::parse_relay_ref)]
     pub relay_ref: Option<String>,
     /// With --relayed-via, the agent's actor id (default: the CANON_ACTOR environment variable)
     #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
     pub actor: Option<String>,
-    /// With --relayed-via, who the human is
+    /// Who approves the plan: required to commit one that moves the policy into `lint`, and with --relayed-via
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub approver: Option<String>,
-    /// With --relayed-via, the human's answer as they gave it
+    /// With --approver, what they said; with --relayed-via, their answer as they gave it
     #[arg(long, value_name = "TEXT")]
     pub note: Option<String>,
     /// Roll back an unfinished (or uncommitted) 0.58b migration using `.canon/migrate/journal.json`

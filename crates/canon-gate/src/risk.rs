@@ -773,7 +773,7 @@ mod tests {
 
     use super::*;
     use crate::context::GateCtx;
-    use crate::policy::{PolicyField, PolicyResolution, StalenessPolicy};
+    use crate::policy::PolicyResolution;
     use canon_model::{Actor, Envelope, RecordKind, RoleId, ScenarioId, Sha, TaskId};
     use chrono::{DateTime, Utc};
 
@@ -955,20 +955,8 @@ mod tests {
                 ledger_root: "/tmp/repo/.canon/ledger".into(),
             },
             policy: PolicyResolution {
-                trust_required: BTreeMap::new(),
-                trust_sample: BTreeMap::new(),
-                staleness: StalenessPolicy {
-                    mode: crate::policy::StalenessMode::Require,
-                    max_commits_behind: PolicyField::Flat(50),
-                    surface_scoped: PolicyField::Flat(true),
-                },
-                risk_routing: BTreeMap::new(),
                 risk_tiers,
-                spec_coverage: None,
-                evidence_binding: None,
-                reviews: None,
-                test_targets: crate::policy::TestTargetsMode::default(),
-                diagnostics: Vec::new(),
+                ..PolicyResolution::default()
             },
             evidence,
             audits: Vec::new(),
@@ -986,6 +974,8 @@ mod tests {
             scenario_states: Vec::new(),
             set_aside: crate::set_aside::SetAside::default(),
             judge_brief_review: None,
+            scenario_written: None,
+            softened: std::sync::Mutex::default(),
             strategy_items: Vec::new(),
             promoted_operations: BTreeSet::new(),
             code_tree: None,

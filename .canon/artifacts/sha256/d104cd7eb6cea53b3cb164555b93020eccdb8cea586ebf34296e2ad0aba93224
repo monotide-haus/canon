@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_migrate" tests="1" failures="0" errors="0"><testcase name="migrate_lint_09_an_approval_line_lifts_no_record_that_closed_the_change" classname="canon-cli::lint_migrate" /></testsuite></testsuites>

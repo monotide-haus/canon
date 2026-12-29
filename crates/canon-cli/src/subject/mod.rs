@@ -26,15 +26,15 @@
 //! # `verifying → shipped` is evidence-gated, fail-closed
 //! That ONE transition additionally requires the subject to own at least
 //! one scenario, and every scenario it owns to carry a latest
-//! NON-`Divergent` verdict in the ledger; with `spec_coverage.
-//! require_cases`, each owned feature surface must also specify a
+//! NON-`Divergent` verdict in the ledger; with
+//! `case-missing`, each owned feature surface must also specify a
 //! scenario of every required case; and no owned scenario may have a
 //! `refuted` latest audit (`false-success`) or, under
-//! `spec_coverage.require_audit`, an audit still owed. A subject owns the scenarios
+//! `audit-missing`, an audit still owed. A subject owns the scenarios
 //! whose `@subject:<id>` Gherkin tag `canon inventory sync` indexed onto
 //! `Scenario.subject_id` — read through
 //! [`canon_gate::spec_coverage::subject_scenarios`], the same join the
-//! gate's `spec_coverage.scope` and `canon report`'s Subjects panel use.
+//! gate's rules and `canon report`'s Subjects panel use.
 //! Verdicts resolve by REUSING [`canon_gate::latest_verdicts`] over a
 //! [`canon_gate::GateContext`] loaded exactly as `canon gate check`
 //! loads it (never a second verdict fold). A violation prints by failure
@@ -62,13 +62,13 @@
 //! whatever the policy says, as status reports the brief whatever the
 //! policy says.
 //!
-//! # `spec_coverage.require_review` guards every transition into its scope
-//! With the policy present (issue #2), a transition whose target status
-//! `require_review.scope` covers also runs
+//! # The review rules guard every transition into their scope
+//! With `review-missing`, `open-blocker` or `blocker-unverified` on (issue #2), a transition whose target status
+//! the scope of the rule covers also runs
 //! [`canon_gate::review_gate::subject_guard`]: every owned scenario needs
 //! a qualifying review, and no adopted change may carry an open blocker
 //! finding. A refusal exits `1` with the record unchanged, like the ship
-//! gate. With `block_on_findings`, a Finding row the ledger read refused
+//! gate. Where the policy writes a rule about blockers, a Finding row the ledger read refused
 //! is a `malformed-evidence` refusal naming its file
 //! ([`canon_gate::review_gate::malformed_findings`]), never waivable.
 //! So is evidence of the ledger that does not read

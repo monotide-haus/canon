@@ -58,17 +58,16 @@ pub fn check_set(release: bool) -> Vec<Box<dyn GateCheck>> {
         Box::new(ChangeStateChainCheck),
         Box::new(ScenarioStateCheck),
         Box::new(crate::review_gate::FindingIdConflictCheck),
-        // Silent unless `policy.yaml` declares `reviews:` (0.61).
+        // Silent unless the policy sets `review-rounds` (0.61).
         Box::new(crate::review_round_cap::ReviewRoundCapCheck),
         Box::new(StalenessCheck),
         Box::new(TestTargetCheck),
         Box::new(TrustLadderCheck),
-        // Silent unless `policy.yaml` declares `spec_coverage:` — see
+        // Silent unless the policy sets a rule about scenarios — see
         // that module's doc for why it is a separate check rather than
         // an arm of `CoverageCheck`.
         Box::new(crate::spec_coverage::SpecCoverageCheck),
-        // Experimental, silent unless `experimental.evidence_binding`
-        // is present (and only fails the gate in `mode: require`).
+        // Silent unless the policy sets `evidence-binding`.
         Box::new(crate::evidence_binding::EvidenceBindingCheck),
         // 0.14 D4: every attachment on a latest evidence record must
         // still be provable from the artifact store (or, for records

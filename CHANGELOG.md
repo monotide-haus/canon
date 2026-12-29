@@ -2,6 +2,58 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.73.0 (2026-12-30)
+
+Every lint rule has a level, `off`, `hint`, `info`, `warn` or `error`, in one section of the policy (`canon-0-72-lint`).
+
+A server answers `works get` without a new canon while nothing the answer stands on has moved, `works list` says which works to read again, and an import asks for the commits its records name many at a time (`canon-0-73-server-load`, #476, #488).
+
+A workflow trigger asks the linked changes whose `touches` names the files that raised it, not every one (`canon-0-73-trigger-paths`, #484).
+
+### Before you upgrade
+
+- **Upgrade canon on every machine, in CI and on the server first. Then move the policy.** An older canon fails `canon gate check` on the key `lint`.
+- `canon migrate` moves `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental.evidence_binding` into `lint`. It shows each rule before and after and writes nothing. A person then runs `canon migrate --commit --plan-digest <digest> --approver <name>`, which writes the policy and its approval together. The lines of an old key go with the comments among them, every other byte of the file stays, and `lint` is written with the comments `canon init` puts there. A brief it leaves in the old format does not hold the move up. An `Approved:` line beside the records of its change approves nothing: the run names a newer one and goes on, where it was refused with `APPROVAL_STATE_CHANGED`. An agent that records a person's answer adds `--note`, `--relayed-via`, `--relay-ref` and `--actor`, as for `canon policy approve`.
+- The moved policy asks for the same as before, and what was a violation stays one. One case changes, and the preview says so: with `spec_coverage.scope` and nothing but `require_proof: { mode: warn }`, a scenario that names a subject without a record becomes a warning.
+- Whoever runs a canon server moves the policy of each repository with `canon-server migrate --repository <owner/name> --approver <name> --note "<their words>" --relayed-via <tool> --relay-ref <source>`; the approval says that their answer was passed on. Without `--approver` the command, like `canon-server import`, finishes everything else and warns with `POLICY_MIGRATION_WAITS`.
+- `canon migrate-revert` does not take back a policy that a person approved. Restore `.canon/policy.yaml` and `.canon/policy.approval.json` from git.
+- What the server keeps of `works get` asks for nothing to be moved, in either direction: it is in the server's memory and ends with it, and no record, setting or table of the database changes for it. On 0.72 again, a client that compares `version` reads by `movedAt`, since 0.72 does not send it.
+- **A check of a pull request with several changes can ask fewer of them.** Where every file that raised a trigger is in the `touches` of a change that may leave others out, a change that names none of them is not asked, and its waivers and steps do not answer that trigger. Such a change still owes the trigger's workflow, or answered after each of those files was first changed in the range, its answer being as old as the required workflow completed longest ago; an older waiver or finished step leaves nobody out, and neither does a change whose subjects are all shipped or a shallow clone that cannot date the files. Where no brief lists a path, the same changes are asked as before.
+
+### Added
+
+- `lint` in `.canon/policy.yaml`: `lint.rules` gives a rule a level and its options, and `lint.exclude_lanes` names the scenario lanes left out. The rules are listed in `canon skills get canon-policy`.
+- A rule judges the records written after a person approved it. One you turn on or tighten leaves the earlier records alone.
+- Only what a person approved changes what is asked. After an edit nobody approved, writes and moves go by the rules approved last. A policy nobody approved asks no rule for less than its default.
+- `canon policy get` lists every rule with its level, its options and since when it holds. `canon context` shows the same under `policy.lint`.
+- `brief.set-aside` (`warn`): `canon briefs check` tells of a line that writes down a discarded option (`Rejected:`, 「버린 안:」, 「却下案:」) and names no decision, or nothing but the decision. A decision is named by a match of `workflows.patterns` in `canon.yaml`; a repository that declares none is not asked. Briefs approved before 2026-12-30 are left alone (`canon-0-73-set-aside`, #486).
+- `version` in each row of `canon works list --json`. It is another one once `canon works get` shows you something else of that work, so whoever follows many works reads only those whose value moved. Unlike `movedAt` it moves with a saved draft, a claim, a take-over and a release, and when another work or an item changes the answer. The last call of a holder, `holder.seen`, does not move it (#476).
+- `draftAt` in the same row: when the last draft of the work was saved, as `canon works get` shows it. Whoever asks only for that no longer reads every work (#476).
+- `canon gate check --diff` says who a trigger was asked of where it left a change out or a change's answer was older than its files or could not be dated, in text and as `data.triggerClaims` (`trigger`, `asked`, `notAsked`, `answeredBefore`, `undated`); the summary of the check on GitHub names them too.
+
+### Changed
+
+- A policy with a key written twice is wrong, wherever the key is: `canon gate check` and the writes say so, and `canon policy approve` refuses it.
+- Removing `.canon/policy.yaml` beside `.canon/policy.approval.json` fails closed, as an edit of the policy does.
+- An approval of the policy records its time with the fraction of a second. A time of its history more than a day ahead of now makes the approval unreadable.
+- `canon init` writes the levels `light`, `standard` and `strict` as `lint` rules. Until a person approves that policy, its rules judge no record.
+- The text of `canon context` names the lint rules the policy sets instead of `staleness`, `spec_coverage`, `experimental.evidence_binding` and `reviews`.
+- `canon migrate` takes `--approver` and `--note` without `--relayed-via`.
+- The violations of `ci-run` and `proof-level` begin with the name of the rule instead of `spec_coverage.require_ci_run` and `spec_coverage.require_proof`.
+- `canon status --json` is `statusVersion` 6: `policy.lint` lists the rules the policy writes, in place of `policy.spec_coverage`. The text shows a line for each rule.
+- `canon context --json` is `capabilityVersion` 7: `policy.lint` replaces `policy.staleness`, `policy.spec_coverage`, `policy.evidence_binding` and `policy.reviews`.
+- A canon server keeps the answers of `works get`, at most 64 MiB of them, and gives one again byte for byte until its work, another work on the same items, an item, a roadmap it asked, the settings or the code moved, or the day in UTC ended. The last call of the holder is always the present one. What a token may not read, no kept answer tells it (#476).
+- `canon-server import` asks for the commits that records name in fetches of up to 256 instead of one by one. A commit the code host lacks is left out, and the others are still asked for together. `missingCommits` says the same as before (#488).
+- A trigger raised by a range is asked of the changes whose brief's `touches` names one of its files. A file that no change which may leave others out names is asked of every change, as before. A change whose brief does not read, one that started the workflow and one whose own `touches` holds it to the trigger are still asked. An unmet trigger names `touches:` as the way to say whose files they are (#484).
+
+### Removed
+
+- The policy keys `reviews`, `staleness`, `test_targets`, `spec_coverage` and `experimental`. canon reads neither them nor a `lint` section beside them: `canon gate check` fails with one violation that names the keys and `canon migrate`, grades no rule until they are gone, and a write that a rule judges is refused with `CONFIG_INVALID`.
+
+### Fixed
+
+- `canon-server import` gets a new credential for each call of the code host. An import that took longer than an hour ended when the token of the GitHub App did (#488).
+
 ## 0.72.0 (2026-12-29)
 
 A pull request that raises a workflow trigger and links no open change no longer passes (`canon-0-72-unlinked-pull-request`, #480).

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::works_commands" tests="1" failures="0" errors="0"><testcase name="works_list_07_a_version_moves_with_everything_works_get_shows" classname="canon-cli::works_commands" /></testsuite></testsuites>

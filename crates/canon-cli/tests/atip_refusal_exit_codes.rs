@@ -602,7 +602,7 @@ fn atip_codeexit_01_a_subject_move_the_gate_refuses_for_another_rule_is_subject_
 /// `POLICY_APPROVAL_STALE`: a policy edited after its approval refuses a ship (the `subject-ship-allowed` repo, as `policy_fail_closed`).
 #[test]
 fn atip_codeexit_01_a_policy_edited_after_its_approval_refuses_the_ship_with_exit_2() {
-    let policy = "spec_coverage:\n  require_cases: [failure]\n  require_review: {}\n";
+    let policy = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    case-missing: { level: error, options: { cases: [failure] } }\n";
     let dir = case_repo("subject-ship-allowed");
     let repo = dir.path();
     std::fs::write(repo.join(".canon/policy.yaml"), policy).unwrap();
@@ -618,11 +618,7 @@ fn atip_codeexit_01_a_policy_edited_after_its_approval_refuses_the_ship_with_exi
         ],
         None,
     );
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_cases: []\n",
-    )
-    .unwrap();
+    std::fs::write(repo.join(".canon/policy.yaml"), "lint: {}\n").unwrap();
     refused(
         repo,
         None,

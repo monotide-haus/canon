@@ -1,4 +1,4 @@
-description: "`canon subject status <id> --to shipped` from `verifying` exits 1 when `spec_coverage.require_cases` names a case none of the subject-owned scenarios of a surface carries, even with every scenario evidenced"
+description: "`canon subject status <id> --to shipped` from `verifying` exits 1 when `case-missing` names a case none of the subject-owned scenarios of a surface carries, even with every scenario evidenced"
 steps:
   - args: [subjects, move, checkout, --to, shipped]
     exit: 2

@@ -5,7 +5,6 @@ use std::fmt::Write as _;
 use canon_gate::policy::subject_status_name;
 use canon_model::SubjectStatus;
 
-use crate::context::SpecCoverageSurface;
 use crate::status::report::{StatusReport, StepActor, SubjectSummary};
 use crate::status::steps::{awaits_brief, reopen_command};
 use crate::status::{DISPLAY_ORDER, NEXT_LIMIT};
@@ -14,73 +13,18 @@ use crate::status::{DISPLAY_ORDER, NEXT_LIMIT};
 pub fn render(report: &StatusReport) -> String {
     let mut out = String::new();
     let _ = writeln!(out, "canon {}", report.canon_version);
-    match (&report.policy.present, &report.policy.spec_coverage) {
-        (false, _) => {
+    match &report.policy.lint {
+        _ if !report.policy.present => {
             let _ = writeln!(out, "policy: absent");
         }
-        (true, None) => {
-            let _ = writeln!(out, "policy: .canon/policy.yaml (no spec_coverage section)");
-        }
-        (true, Some(SpecCoverageSurface::Invalid { invalid })) => {
-            let _ = writeln!(
-                out,
-                "policy: .canon/policy.yaml (spec_coverage INVALID — {invalid})"
-            );
-        }
-        (
-            true,
-            Some(SpecCoverageSurface::Active {
-                require_evidence,
-                scope,
-                exclude_lanes,
-                require_cases,
-                require_review,
-                require_audit,
-                require_ci_run,
-                require_proof,
-            }),
-        ) => {
+        Some(rules) => {
             let _ = writeln!(out, "policy: .canon/policy.yaml");
-            let mut coverage = format!(
-                "require_evidence={require_evidence} scope={}",
-                list_or(scope, "<every scenario>")
-            );
-            if !exclude_lanes.is_empty() {
-                let _ = write!(coverage, " exclude_lanes={}", exclude_lanes.join(", "));
+            for rule in rules {
+                let _ = writeln!(out, "  {rule}");
             }
-            let _ = writeln!(out, "  spec_coverage: {coverage}");
-            let _ = writeln!(out, "  require_cases: {}", list_or(require_cases, "<none>"));
-            let _ = match require_review {
-                Some(rr) => writeln!(
-                    out,
-                    "  require_review: scope={} distinct_actor={} block_on_findings={}",
-                    list_or(&rr.scope, "<every scenario>"),
-                    rr.distinct_actor,
-                    rr.block_on_findings
-                ),
-                None => writeln!(out, "  require_review: <absent>"),
-            };
-            if let Some(ra) = require_audit {
-                let _ = writeln!(
-                    out,
-                    "  require_audit: {}",
-                    crate::context::require_audit_line(ra)
-                );
-            }
-            if let Some(rc) = require_ci_run {
-                let _ = writeln!(
-                    out,
-                    "  require_ci_run: {}",
-                    crate::context::require_ci_run_line(rc)
-                );
-            }
-            if let Some(rp) = require_proof {
-                let _ = writeln!(
-                    out,
-                    "  require_proof: {}",
-                    crate::context::require_proof_line(rp)
-                );
-            }
+        }
+        None => {
+            let _ = writeln!(out, "policy: .canon/policy.yaml (no lint section)");
         }
     }
     if let Some(level) = report.policy.level {
@@ -397,7 +341,7 @@ pub fn render(report: &StatusReport) -> String {
             "audits: {} sampled, {} confirmed, {} owed, {} refuted",
             audits.sampled,
             audits.confirmed,
-            audits.owed.len(),
+            audits.owed.len() + audits.warned,
             audits.refuted.len()
         );
         for entry in audits.owed.iter().chain(&audits.refuted) {
@@ -415,6 +359,27 @@ pub fn render(report: &StatusReport) -> String {
                 "  {label}: {} ({}{evaluator})",
                 entry.scenario, entry.state
             );
+        }
+    }
+    if let Some(lint) = &report.lint {
+        let _ = writeln!(out);
+        if !lint.violations.is_empty() {
+            let _ = writeln!(
+                out,
+                "lint: `canon gate check` fails on {} violation(s)",
+                lint.violations.len()
+            );
+            for line in &lint.violations {
+                let _ = writeln!(out, "  {}: {} — {}", line.rule, line.subject, line.message);
+            }
+        }
+        if !lint.warned.is_empty() {
+            let counts: Vec<String> = lint
+                .warned
+                .iter()
+                .map(|(rule, count)| format!("{rule} {count}"))
+                .collect();
+            let _ = writeln!(out, "lint warnings: {}", counts.join(", "));
         }
     }
     let _ = writeln!(out);
@@ -453,14 +418,6 @@ fn reason_word(reason: crate::brief::Reason) -> &'static str {
         crate::brief::Reason::Tagged => "tagged",
         crate::brief::Reason::Approved => "approved",
         crate::brief::Reason::Chore => "chore",
-    }
-}
-
-fn list_or(values: &[String], empty: &str) -> String {
-    if values.is_empty() {
-        empty.to_string()
-    } else {
-        values.join(", ")
     }
 }
 

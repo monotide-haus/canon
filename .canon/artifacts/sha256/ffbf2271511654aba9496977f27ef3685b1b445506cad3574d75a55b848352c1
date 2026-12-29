@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::review_round_cap" tests="1" failures="0" errors="0"><testcase name="review_round_cap_12_an_unusable_start_time_fails_the_gate_and_refuses_both_writes" classname="canon-cli::review_round_cap" /></testsuite></testsuites>

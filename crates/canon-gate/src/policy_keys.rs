@@ -1,12 +1,13 @@
-//! `policy-keys`: an unknown top-level `policy.yaml` key fails the gate, and so does a malformed `advisory:` section (0.62).
+//! `policy-keys`: an unknown top-level `policy.yaml` key fails the gate, and so do a malformed `advisory:` section (0.62) and each
+//! wrong entry of `lint:` and the keys it replaced (0.73).
 //!
 //! `PolicyResolution::resolve` records each key outside
 //! [`KNOWN_TOP_LEVEL_KEYS`] as a [`PolicyDiagnostic::UnknownKey`] and
 //! keeps resolving every known key. This check is that diagnostic's
-//! owning check, the same pattern `spec_coverage`/`evidence_binding`/
-//! `risk_tiers` use for a present-but-invalid section: an
+//! owning check, the same pattern
+//! `risk_tiers` uses for a present-but-invalid section: an
 //! `uncovered-cell` violation naming the key, so a typo like
-//! `spec_coverag:` never reads as "not opted in".
+//! `risk_tier:` never reads as "not opted in".
 
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
@@ -45,6 +46,16 @@ impl GateCheck for PolicyKeysCheck {
                     "advisory",
                     format!("`advisory` is present but invalid ({detail}); fix it or remove it — a broken section never switches advisory mode on"),
                 )),
+                // Neither is a wrong level softened by a level.
+                PolicyDiagnostic::InvalidLint(problem) => Some(Violation::new(
+                    FailureClass::UncoveredCell,
+                    problem.entry.clone(),
+                    if problem.is_old_key() {
+                        problem.detail.clone()
+                    } else {
+                        format!("{}; fix it or remove it — with a wrong entry nobody can tell what the policy asks", problem.detail)
+                    },
+                )),
                 _ => None,
             })
             .collect()
@@ -77,12 +88,10 @@ mod tests {
 
     #[test]
     fn an_unknown_top_level_key_is_an_uncovered_cell_naming_it_and_the_known_keys() {
-        let violations = run_with(
-            "trust_required:\n  test-run: agent\nspec_coverag:\n  require_evidence: true\n",
-        );
+        let violations = run_with("trust_required:\n  test-run: agent\nrisk_tier:\n  high: {}\n");
         assert_eq!(violations.len(), 1, "{violations:?}");
         assert_eq!(violations[0].class, FailureClass::UncoveredCell);
-        assert_eq!(violations[0].subject, "spec_coverag");
+        assert_eq!(violations[0].subject, "risk_tier");
         assert!(
             violations[0]
                 .detail
@@ -107,10 +116,50 @@ mod tests {
     }
 
     #[test]
+    fn a_wrong_lint_entry_is_one_violation_that_no_level_reaches() {
+        let violations = run_with(
+            "lint: { rules: { ci-run: loud, audit-missing: error, task-evidence: warn } }\n",
+        );
+        let subjects: Vec<&str> = violations.iter().map(|v| v.subject.as_str()).collect();
+        assert_eq!(
+            subjects,
+            ["lint.rules.audit-missing.options.rate", "lint.rules.ci-run"]
+        );
+        assert!(violations.iter().all(|v| !v.is_lint()));
+    }
+
+    /// migrate.lint.02: an old key is one violation that names it and the way out, whatever stands in it or beside it.
+    #[test]
+    fn migrate_lint_02_old_keys_are_one_violation_and_nothing_of_them_is_read() {
+        let section = "lint: { rules: { ci-run: loud, evidence-missing: { level: error, options: { scope: all } } } }\n";
+        for (policy, subject) in [
+            ("reviews: { max_rounds: 0 }\n", "reviews"),
+            ("staleness: { mode: loud }\n", "staleness"),
+            ("test_targets: null\n", "test_targets"),
+            (
+                "spec_coverage: { require_evidenc: true }\n",
+                "spec_coverage",
+            ),
+            ("experimental: {}\n", "experimental"),
+            (
+                &format!("{section}reviews: {{ max_rounds: 3 }}\n"),
+                "reviews",
+            ),
+            ("staleness: {}\nreviews: {}\n", "reviews, staleness"),
+        ] {
+            let violations = run_with(policy);
+            assert_eq!(violations.len(), 1, "{policy}: {violations:?}");
+            assert_eq!(violations[0].subject, subject);
+            assert!(violations[0].detail.contains("`canon migrate`"));
+            assert!(!violations[0].is_lint());
+        }
+    }
+
+    #[test]
     fn gate_advisory_04_a_malformed_advisory_section_fails_the_gate_and_is_not_process() {
         let violations = run_with("advisory: { until: 2026-01-15 }\n");
         assert_eq!(violations.len(), 1, "{violations:?}");
         assert_eq!(violations[0].subject, "advisory");
-        assert!(!violations[0].is_process());
+        assert!(!violations[0].is_lint());
     }
 }

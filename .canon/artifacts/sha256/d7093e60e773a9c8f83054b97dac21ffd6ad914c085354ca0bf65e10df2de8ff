@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::subject" tests="1" failures="0" errors="0"><testcase name="require_review_refuses_entering_its_scope_without_a_review" classname="canon-cli::subject" /></testsuite></testsuites>

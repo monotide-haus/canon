@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server" tests="2" failures="0" errors="0"><testcase name="run::kept::tests::server_reads_07_the_names_that_are_remembered_have_a_bound_too" classname="canon-server" /><testcase name="run::kept::tests::server_reads_07_what_was_not_used_for_longest_goes_first_and_the_bound_holds" classname="canon-server" /></testsuite></testsuites>

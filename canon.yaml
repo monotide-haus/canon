@@ -35,7 +35,7 @@ items:
 # join.
 #
 # s47: a SECOND root, and the first that describes canon itself. Until
-# now `platformer` was the only one, so `spec_coverage` — the check that
+# now `platformer` was the only one, so spec coverage — the check that
 # starts from the Scenario corpus and reports a spec nobody attested to
 # — could only ever measure a demo browser game. canon shipped a gate it
 # had no corpus to point at itself. `.canon/specs/` is that corpus (at

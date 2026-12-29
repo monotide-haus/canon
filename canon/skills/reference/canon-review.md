@@ -4,7 +4,7 @@ Evidence says a test exists and what verdict it recorded. It does not say
 that anyone other than the author looked at the work. Canon records that
 second look as two ledger kinds — a **Finding** per issue a reviewer
 raises, and a **Review** per scenario a reviewer signs off — and the
-opt-in `spec_coverage.require_review` policy makes `canon gate check` and
+opt-in lint rules `review-missing`, `open-blocker` and `blocker-unverified` make `canon gate check` and
 `canon subjects move` hold a subject until both are in order.
 
 Both records are attestations: canon never checks a finding's summary
@@ -173,7 +173,7 @@ canon findings settle --commit --plan-digest <digest> \
   `PLAN_STALE`.
 - canon cannot tell why a source is missing: one that exists only on another branch is listed too. Read the preview.
 - `canon status` counts settled references apart (`danglingReferences.settled`), `canon findings list` and `canon query`
-  show the reason and the approver, and `spec_coverage.disallow_dangling_references` no longer counts them.
+  show the reason and the approver, and `reference-dangling` no longer counts them.
 - A settlement covers only the references it names. Once the source returns, the reference resolves again and the
   settlement has no effect; another reference of the finding, or a new finding on the same source, is dangling.
 - In a repository whose `.gitignore` ignores `.canon/ledger/*`, add `!.canon/ledger/kind=finding_settlement/`: an ignored
@@ -185,7 +185,7 @@ Record it like any other finding, at the moment you find it and before
 review, with `--actor` set to your own id; never ask
 the reviewer to record it later under theirs. Nothing refuses a finding
 whose reviewer is also the implementer, and an open `blocker` the author
-raised blocks under `block_on_findings` exactly like a reviewer's.
+raised blocks under `open-blocker` exactly like a reviewer's.
 `--introduced-rev` names the commit that introduced the defect, not who
 found it: `--introduced-rev self` is a usage error (exit 2) that points at
 `--actor`.
@@ -196,7 +196,7 @@ The canonical list of these severity names is `docs/cli/canon.cli.json`.
 
 | Severity | Meaning |
 |---|---|
-| `blocker` | Must be resolved before the work is claimed done. With `require_review`, an open blocker on an adopted change fails the gate (`open-blocker`). |
+| `blocker` | Must be resolved before the work is claimed done. Where the rule `open-blocker` is at `error`, an open blocker on an adopted change fails the gate. |
 | `should-fix` | Worth fixing; may be scheduled for later. Never blocks the gate. |
 | `note` | An observation; no obligation. |
 
@@ -291,7 +291,7 @@ invariants and checks against the diff with `canon reviews change
 <slug>`, in place of `reviews scenario`. The review pins the chore's brief
 (the digest of its contract, what an approval binds), so an edit of the contract stales it,
 and `--to shipped` refuses a chore with no signed, current change-level
-review (`spec_coverage.require_review.distinct_actor` asks it of a reviewer
+review (`distinct_actor` of `review-missing` asks it of a reviewer
 and session that did not attest the subject's evidence). `reviews change` takes a
 chore's slug and refuses a feature change.
 
@@ -414,25 +414,25 @@ the brief as it is now, the one of the change recorded last counts, whatever its
 change may be open, also of a review that read an older text (`deferred` and a finding still in staging count as open); the planner closes it as `fixed`, or a reviewer closes it as `rejected`. Since 0.53 the entry's scope (`kinds`, `untouched`, `when`) is read first: a brief outside it is `SCOPE_KINDS`, `SCOPE_UNDECLARED`, `SCOPE_UNTOUCHED` or `SCOPE_WHEN`, whatever its review says. A plan review never counts as a chore's sign-off, never
 replaces one in the ledger or the archive, and `canon query --kind review --change <id>` lists it with its `plan`.
 
-## The `require_review` policy (opt-in)
+## The review rules (opt-in)
 
 ```yaml
 # .canon/policy.yaml
-spec_coverage:
-  require_evidence: true
-  require_review:                 # absent = nothing changes, byte for byte
-    scope: [verifying, shipped]   # default; [] = every scenario
-    distinct_actor: true          # default
-    block_on_findings: true       # default
+lint:
+  rules:
+    review-missing: error         # a scenario needs an independent review
+    open-blocker: error           # an open blocker finding holds the subject
+    blocker-unverified: error     # so does a fix nobody looked at
+    # with options, at their defaults:
+    # review-missing: { level: error, options: { scope: [verifying, shipped], distinct_actor: true } }
 ```
 
-`require_review: {}` takes every default.
+All three are `off` when the policy does not write them. The levels and the other rules: `canon-policy`.
 
 - **`scope`** — the subject statuses whose scenarios need a review. A
   scenario is in scope when its `@subject:<id>` subject is in one of
-  them; `[]` means every scenario. It is independent of
-  `spec_coverage.scope`. `spec_coverage.exclude_lanes` also exempts
-  scenarios from review.
+  them; `all` means every scenario. Each rule has a `scope` of its own.
+  `lint.exclude_lanes` also exempts scenarios from review.
 - **`distinct_actor`** — a review only counts when both its `reviewer`
   and its actor (`--actor`) differ from every actor on that
   scenario's evidence records, and, when the review carries a session,
@@ -442,15 +442,9 @@ spec_coverage:
   records written before sessions were recorded count by actor alone. canon
   compares what each caller gave and authenticates no one: a process that names another actor, under a session it set
   itself, passes. The rule stops a mistake, not intent.
-- **`block_on_findings`** — fail on open blocker findings (below).
 
-A malformed `require_review` (an unknown key, an unknown status, `null`,
-a non-mapping) poisons the whole `spec_coverage` section: `canon gate
-check` reports it invalid rather than treating it as off, the same as a
-malformed `require_cases`.
-
-Canon's own `.canon/policy.yaml` enables `require_review: {}`, and so does
-the starter policy `canon init` writes.
+Canon's own `.canon/policy.yaml` sets all three at `error`, and so does
+the `strict` starter policy `canon init` writes.
 
 ## How it meets the gate
 
@@ -495,20 +489,20 @@ counting: a current signed review failing only `distinct_actor`, then a
 stale review, then non-signed outcomes.
 
 ```
-unreviewed-promotion world.demo.01 — no review record for this scenario; spec_coverage.require_review wants an independent review (`canon reviews scenario`) once its subject is claimed done
+unreviewed-promotion world.demo.01 — no review record for this scenario; `review-missing` wants an independent review (`canon reviews scenario`) once its subject is claimed done
 ```
 
 or, when the only reviews are self-reviews:
 
 ```
-unreviewed-promotion world.demo.01 — every review of this scenario is by an actor that also attested its evidence (`impl-agent`); spec_coverage.require_review.distinct_actor wants a reviewer other than the evidence actor
+unreviewed-promotion world.demo.01 — every review of this scenario is by an actor that also attested its evidence (`impl-agent`); `distinct_actor` wants a reviewer other than the evidence actor
 ```
 
 or, when another actor id reviewed from a session that attested the
 evidence:
 
 ```
-unreviewed-promotion world.demo.01 — every review of this scenario is by an actor that also attested its evidence (`impl-agent`) or from a session that did (`sess-impl`); spec_coverage.require_review.distinct_actor wants a reviewer other than the evidence actor, in a session other than any evidence session
+unreviewed-promotion world.demo.01 — every review of this scenario is by an actor that also attested its evidence (`impl-agent`) or from a session that did (`sess-impl`); `distinct_actor` wants a reviewer other than the evidence actor, in a session other than any evidence session
 ```
 
 or, when the scenario's spec, its evidence, or both changed after the
@@ -529,7 +523,7 @@ A non-signed review is a gap even without `distinct_actor`.
 
 ### `open-blocker`
 
-With `block_on_findings`, a Finding whose latest version is severity
+With `open-blocker` at `error`, a Finding whose latest version is severity
 `blocker` and disposition `open`, on a change listed in an in-scope
 subject's `change_ids` (`canon subjects adopt`). The subject string is
 `<change_id>#<round>.<seq>`:
@@ -576,7 +570,7 @@ be who raised the finding, and it is no new round.
   of a review that lies before the close beside the time of the close. When the
   commit you review does not contain the fix, the review is recorded, counts, and
   warns with `REVIEW_FIX_ABSENT`: check that you read the fix.
-- It is asked where `require_review` and `block_on_findings` are on, of blockers
+- It is asked where `blocker-unverified` is at `error`, of blockers
   closed by canon 0.68 or later (`first_fixed` in the closing record). With
   `distinct_actor: false` nobody is compared. `--override-reason` waives it.
 
@@ -613,17 +607,17 @@ review waivers: 1 advisory(ies) — not failing the gate:
 
 ## The status guard
 
-With `require_review` present, `canon subjects move <id> --to <state>`
+With `review-missing` or `open-blocker` at `error`, `canon subjects move <id> --to <state>`
 prints on stderr which review checks it ran or skipped:
 
 ```stderr
-stderr: canon subjects move: review guard for building → verifying (spec_coverage.require_review, scope: verifying, shipped)
+stderr: canon subjects move: review guard for building → verifying
   ran unreviewed-promotion — every owned scenario needs a signed review, current with the spec and evidence it pinned, by an actor, and from a session, other than its evidence's
   ran open-blocker — 1 adopted change(s) checked for open blocker findings
 ```
 
 A target status outside the scope prints `skipped unreviewed-promotion —
-`specced` is not in require_review.scope`. A transition into an in-scope
+`specced` is not in the scope of `review-missing`. A transition into an in-scope
 status with gaps prints the violations, exits 2, leaves the record
 unchanged, and names `--override-reason`.
 
@@ -639,7 +633,7 @@ violation(s) above: <reason>`. A blank or multi-line reason exits 2. The
 waiver covers only what it recorded, and clears on the subject's next
 status write, so it never outlives the status it was granted for.
 
-Without `require_review`, the guard prints nothing and changes nothing.
+Without them, the guard prints nothing and changes nothing.
 
 ## Vocabulary in `canon context`
 
@@ -647,7 +641,5 @@ Without `require_review`, the guard prints nothing and changes nothing.
 `findingSeverities` (`blocker`, `should-fix`, `note`),
 `findingDispositions` (`open`, `fixed`, `rejected`, `deferred`),
 `reviewFields` (the Review kind's fields), and `requireReview` (the
-active policy summary, or absent). The `spec_coverage` summary appends
-` require_review=(scope=... distinct_actor=... block_on_findings=...)`
-when set. Read it before authoring findings or reviews rather than
+active policy summary, or absent). Read it before authoring findings or reviews rather than
 guessing the enums.

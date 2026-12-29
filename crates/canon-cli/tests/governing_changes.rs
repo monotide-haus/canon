@@ -717,7 +717,7 @@ fn context_status_86_status_lists_a_brief_per_governing_change_with_state_and_re
     change(repo, "s", "draft-one", false);
 
     let board = status(repo);
-    assert_eq!(board["statusVersion"], 5);
+    assert_eq!(board["statusVersion"], 6);
     let s = subject(&board, "s");
     let rows: Vec<(String, String, String)> = s["briefs"]
         .as_array()

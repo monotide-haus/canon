@@ -273,6 +273,34 @@ impl Repo {
         doc
     }
 
+    /// Moves the old keys of the policy into `lint`, as the person who approves the plan: until then no rule is graded.
+    fn move_policy(&self) {
+        for _ in 0..4 {
+            self.commit_all("before the policy");
+            let (preview, _) = self.json(&["migrate"]);
+            let digest = preview["data"]["planDigest"]
+                .as_str()
+                .unwrap_or_else(|| panic!("no plan: {preview}"));
+            let (doc, out) = self.json(&[
+                "migrate",
+                "--commit",
+                "--plan-digest",
+                digest,
+                "--approver",
+                "owner",
+            ]);
+            assert!(
+                out.status.success() && doc["ok"] == true,
+                "the policy did not move: {doc}\n{}",
+                text(&out.stderr)
+            );
+            if preview["data"]["policy"].is_object() {
+                return;
+            }
+        }
+        panic!("the policy was never planned");
+    }
+
     /// Runs the 0.58b format cutover pass after the 0.29 -> 0.30 structural migration pass.
     fn migrate_058b(&self) {
         // Temporarily stash `_staging` (the 0.29 fixture holds one staged divergence that
@@ -1032,6 +1060,7 @@ fn ledger_migrate_06b_judgements_and_records_are_what_0_29_gave() {
     let repo = Repo::old();
     repo.migrate();
     repo.migrate_058b();
+    repo.move_policy();
 
     let (gate, _) = repo.json(&["gate", "check"]);
     let found: BTreeSet<_> = violations(&gate).into_iter().collect();
@@ -1248,6 +1277,7 @@ fn ledger_migrate_07_pre_0_23_reviews_keep_their_standing() {
     let (path, _) = review_of(&repo, "auth.login.01");
     assert_eq!(fs::read(path).unwrap(), fixture_bytes(".canon/ledger/kind=review/area=auth/root__auth.login.01__78c4ae0b565453a98ac671ab231ac18ea07db208__83a30eec3002.json"));
     repo.migrate_058b();
+    repo.move_policy();
     let (gate, _) = repo.json(&["gate", "check"]);
     let advisory = gate["data"]["advisories"]
         .as_array()
@@ -1289,6 +1319,7 @@ fn ledger_migrate_13_stale_and_uncheckable_reviews_are_left_and_listed() {
         assert_eq!(fs::read(path).unwrap(), fixture_bytes(fixture), "{id} was rewritten");
     }
     repo.migrate_058b();
+    repo.move_policy();
     let (gate, _) = repo.json(&["gate", "check"]);
     let advisory = gate["data"]["advisories"]
         .as_array()

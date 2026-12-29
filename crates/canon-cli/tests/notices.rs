@@ -111,12 +111,12 @@ fn milestones_notices_01_a_replaced_decision_without_a_record_is_shown_and_the_r
         .filter(|finding| finding["rule"] == "brief.replaced-decision")
         .map(|finding| {
             (
-                finding["severity"].as_str().unwrap(),
+                finding["level"].as_str().unwrap(),
                 finding["excerpt"].as_str().unwrap(),
             )
         })
         .collect();
-    assert_eq!(findings, shown.map(|line| ("advisory", line)));
+    assert_eq!(findings, shown.map(|line| ("warn", line)));
     assert_eq!(check["data"]["counts"]["blockers"], 0, "{check}");
 
     for args in [

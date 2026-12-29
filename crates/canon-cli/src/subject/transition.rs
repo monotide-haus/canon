@@ -2,16 +2,17 @@
 
 use super::report::report_subject_warning;
 use super::ship::{
-    divergent_cells, reopen_violation, review_checks, ship_standing, ShipReads, ADVISORY_HINT,
+    asks_review, divergent_cells, reopen_violation, review_checks, ship_standing, ShipReads,
+    ADVISORY_HINT,
 };
 use super::show::report_review_guard;
 use super::status::{is_valid_transition, parse_status, status_str};
 use super::{find_subject, Actor};
 use crate::cli_error::CliErrorExt as _;
 use crate::context::{resolve_canon_yaml, resolve_repo_root};
-use canon_gate::review_gate::active_require_review;
+use canon_gate::lint::{At, Level};
 use canon_gate::spec_coverage::subject_change_ids;
-use canon_gate::{GateContext, GateCtx, PolicyResolution, SpecCoverage, Violation};
+use canon_gate::{GateContext, GateCtx, PolicyResolution, Violation};
 use canon_model::{
     RecordKind, Reopen, StatusOverride, StatusReason, SubjectId, SubjectStatus, WaivedViolation,
 };
@@ -25,8 +26,9 @@ use std::path::Path;
 /// [`ship_gate_violations`], the brief check ([`brief_gap`]) and
 /// the unrefreshable-index check ([`crate::inventory::unrefreshable_roots`],
 /// unwaivable),
-/// and for a target `require_review.scope` covers, the review guard
-/// (module doc). On any violation it prints each by failure class and
+/// and for a target the scope of a review rule covers, the review guard
+/// (module doc). A violation whose rule is below `error` stops nothing: at `warn`
+/// it is warned once the subject is moved. On any other it prints each by failure class and
 /// exits `1` with the record UNCHANGED (fail closed), unless every
 /// violation is a review check or the brief check and `override_reason`
 /// waives them. The reopen `shipped → verifying` (0.18 D3) needs
@@ -134,14 +136,14 @@ pub fn run_move(
     // A reopen moves a subject back to fix its gaps, so the review guard
     // that gates moving forward into its scope does not run on it;
     // shipping again runs it.
-    let reviews = !reopens
-        && match &policy.spec_coverage {
-            Some(SpecCoverage::Active {
-                require_review: Some(rr),
-                ..
-            }) => rr.covers(target),
-            _ => false,
-        };
+    let reviews = !reopens && asks_review(&policy.lint, target);
+    // Advisory mode (0.62) and the levels of the rules. Where no level can be told, nothing is judged by a default.
+    let mut tolerance = crate::advisory::Tolerance::of(&repo);
+    if reviews || !policy.lint.problems().is_empty() {
+        if let Err(error) = tolerance.levels() {
+            return error.emit("canon subjects move", json);
+        }
+    }
     let gate_context = if ships || reviews || reopens {
         match GateContext::load(GateCtx::from_repo(&repo), &schemas, Utc::now())
             .map_err(|e| e.to_string())
@@ -187,15 +189,12 @@ pub fn run_move(
         .collect();
 
     // The brief checks of a reopen and a ship run only with the context loaded.
-    let states: &[canon_model::ChangeState] = gate_context
-        .as_ref()
-        .map_or_default(|ctx| ctx.change_states.as_slice());
     let code_tree = crate::reverify::CodeTreeMemo::lazy();
     // With several briefs to approve, the one call that answers them all.
     let mut approve_call: Option<String> = None;
     let mut blocking = Vec::new();
-    if reopens {
-        let gap = reopen_violation(&repo, states, &subject, &judged);
+    if let (true, Some(ctx)) = (reopens, &gate_context) {
+        let gap = reopen_violation(&repo, ctx, &subject, &judged);
         approve_call = gap.as_ref().and_then(|gap| gap.call.clone());
         blocking.extend(gap.map(|gap| gap.violation));
     }
@@ -211,9 +210,7 @@ pub fn run_move(
                     violation
                 }),
             );
-            let (rr, exclude_lanes) =
-                active_require_review(ctx).expect("`reviews` implies an active require_review");
-            let (unwaivable, gaps) = review_checks(ctx, rr, exclude_lanes, &subject);
+            let (unwaivable, gaps) = review_checks(ctx, &subject, target);
             blocking.extend(unwaivable);
             waivable.extend(gaps);
         }
@@ -244,6 +241,18 @@ pub fn run_move(
         waivable.extend(standing.reviews);
         brief_gap = standing.brief;
     }
+    // Below `error` a rule holds nothing back: what it finds is no refusal, and needs no override and no answer.
+    let mut told: Vec<Violation> = Vec::new();
+    told.extend(blocking.extract_if(.., |violation| !violation.blocks()));
+    if brief_gap
+        .as_ref()
+        .is_some_and(|gap| !gap.violation.blocks())
+    {
+        told.extend(brief_gap.take().map(|gap| gap.violation));
+    }
+    if approve_call.is_some() && blocking.is_empty() {
+        approve_call = None;
+    }
     for violation in &mut waivable {
         violation.detail = format!(
             "{} → {}: {}",
@@ -252,6 +261,8 @@ pub fn run_move(
             violation.detail
         );
     }
+    told.extend(waivable.extract_if(.., |violation| !violation.blocks()));
+    told.retain(|violation| violation.level() == Some(Level::Warn));
     approve_call = approve_call.or_else(|| brief_gap.as_ref().and_then(|gap| gap.call.clone()));
     let review_gaps = !waivable.is_empty();
     // Whether a scenario lacks its review or a blocker is still open: a blocker closed `fixed` names its own step.
@@ -266,7 +277,12 @@ pub fn run_move(
         Some(ctx) if ships || reopens => judged
             .iter()
             .filter_map(|change| {
-                crate::brief::brief_of(&repo, states, &subject, std::slice::from_ref(change))
+                crate::brief::brief_of(
+                    &repo,
+                    &ctx.change_states,
+                    &subject,
+                    std::slice::from_ref(change),
+                )
             })
             .filter_map(|brief| crate::brief::carried(ctx, &brief))
             .collect(),
@@ -277,15 +293,15 @@ pub fn run_move(
     // guard's, stays as the gate wrote it until the check words both.
     crate::served::violations(&mut blocking);
     crate::served::violations(&mut waivable);
+    crate::served::violations(&mut told);
 
     // Advisory mode (0.62): the move is made when only process reasons stand against it. One reason of another kind
     // refuses it with every reason named, as without the mode. What `--override-reason` waives stays an override.
-    let mut tolerance = crate::advisory::Tolerance::of(&repo);
     let overridden = override_reason.is_some();
     let only_process = blocking
         .iter()
         .chain(waivable.iter().filter(|_| !overridden))
-        .all(Violation::is_process);
+        .all(Violation::is_lint);
     let anything = !blocking.is_empty() || (!overridden && !waivable.is_empty());
     if anything && only_process && tolerance.on().is_some() {
         let mut passed = std::mem::take(&mut blocking);
@@ -295,7 +311,10 @@ pub fn run_move(
         for violation in passed {
             let cause = crate::gate_refusal::Cause::of_class(violation.class, violation.line());
             let refusal = crate::gate_refusal::refusal(vec![cause], ADVISORY_HINT);
-            if let Err(error) = tolerance.allow(refusal, &violation.subject) {
+            let judged = violation.rule().map_or(Ok(()), |rule| {
+                tolerance.judge(rule, At::Now, refusal, &violation.subject)
+            });
+            if let Err(error) = judged {
                 return error.emit("canon subjects move", json);
             }
         }
@@ -458,6 +477,7 @@ pub fn run_move(
     match registry.persist(&subject) {
         Ok(_) => {
             tolerance.say("canon subjects move");
+            crate::gate_refusal::warn("canon subjects move", &told);
             crate::brief::say_carried("canon subjects move", &carried);
             let pending: Vec<crate::json_out::Warning> = pending_note
                 .iter()

@@ -1,5 +1,6 @@
 //! Writing one checked approval: the brief's `Approved:` line, the policy approval and the journal records.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use canon_model::ApprovalRelay;
@@ -167,19 +168,22 @@ pub(crate) fn write_one(
     }
     let mut pres_event: Option<canon_model::PreservationEvent> = None;
     if co_approve_policy {
-        let (_pol, pol_target, event) = crate::policy_approval::plan_policy_approval_target(
+        let planned = crate::policy_approval::plan_policy_approval_target(
             repo,
-            &checked.by,
-            Some(&checked.note),
-            effective_when,
-            relay,
-            checked.quoted_from.as_ref(),
-            &op_id,
-            idempotency_key,
+            &crate::policy_approval::ApprovalCall {
+                by: &checked.by,
+                note: Some(&checked.note),
+                // the history of the policy needs the whole time, by which a record lies before or after
+                approved_at: &at_dt.to_rfc3339_opts(chrono::SecondsFormat::AutoSi, true),
+                relay,
+                quoted_from: checked.quoted_from.as_ref(),
+                operation_id: &op_id,
+                idempotency_key,
+            },
         )
         .map_err(|e| refuse("POLICY_APPROVAL_FAILED", &e.to_string()))?;
-        targets.push(pol_target);
-        pres_event = Some(event);
+        targets.push(planned.target);
+        pres_event = Some(planned.event);
     }
     if let Some(approved) = &line {
         let brief_rel = checked
@@ -211,6 +215,10 @@ pub(crate) fn write_one(
         crate::op_journal::OpJournalError::JournalMismatch { .. } => e.into_cli_error(),
         other => refuse("BRIEF_WRITE_FAILED", &other.to_string()),
     })?;
+    if !checked.warned.is_empty() {
+        let rules: BTreeSet<&str> = checked.warned.iter().map(|f| f.rule.as_str()).collect();
+        crate::json_out::warn("BRIEF_INVALID", format!("canon briefs approve: {} is approved with {} finding(s) at warn ({}); `canon briefs check {}` shows them", checked.brief, checked.warned.len(), rules.into_iter().collect::<Vec<_>>().join(", "), checked.change.as_str()));
+    }
 
     Ok((
         Approved {
@@ -224,6 +232,7 @@ pub(crate) fn write_one(
             relay: answer,
             delegation: checked.delegation,
             reference_waivers: checked.waivers,
+            findings: checked.warned,
         },
         co_approve_policy,
     ))
@@ -246,5 +255,6 @@ pub(crate) fn already(
         relay: answer,
         delegation: checked.delegation,
         reference_waivers: checked.waivers,
+        findings: Vec::new(),
     }
 }

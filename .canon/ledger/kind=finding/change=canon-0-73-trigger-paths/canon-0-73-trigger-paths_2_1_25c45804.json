@@ -1,0 +1,24 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "canon-owner/TriggerWords",
+    "role": "reviewer"
+  },
+  "at": "2026-12-29T07:06:03.610915877Z",
+  "authority": "policy:sha256:deb3548354b1e366fd199674793adec3bd9305cd469e0430e4a0f80323a06f23",
+  "change_id": "canon-0-73-trigger-paths",
+  "code_tree": "1b096fd202c17571e05e20d8a0bec8cf0f4cae53",
+  "digest": "sha256:903d801ce82e38fb3caf89515f55ffe5f026a1f4b4d7a4851a94ea327614da48",
+  "disposition": "open",
+  "kind": "finding",
+  "review_id": "01MB09XE2DH1DJCPWFVRS6A3VF",
+  "reviewed_sha": "d2c7fb344a301104565112dbad9974cd16b1c0c0",
+  "reviewer": "canon-owner/TriggerWords",
+  "round": 2,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "49,65: 이 줄은 사람의 자료나 자격을 새로 지우거나 끝내지 않는다. 왜냐하면 폐기·미룸·출시 상태와 면제 기록을 읽어 이번 관문 판정에 셀지만 정할 뿐이기 때문이다: 폐기·미룬 변경은 후보에서 건너뛰고, 모두 출시된 변경의 touches는 남을 빼지 않으며, 묻지 않는 변경의 면제와 답은 이번 판정에만 세지 않고 기록은 그대로 남는다 (crates/canon-cli/src/workflow/commands/demands.rs:159, 519-521, 614-628)",
+  "worktree_dirty": false
+}

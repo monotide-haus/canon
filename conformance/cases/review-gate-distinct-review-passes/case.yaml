@@ -1,4 +1,4 @@
-description: "A review by an actor other than the evidence actor satisfies `require_review`: `canon subject status <id> --to verifying` exits 0 and `canon gate check` is clean (exit 0)"
+description: "A review by an actor other than the evidence actor satisfies `review-missing`: `canon subject status <id> --to verifying` exits 0 and `canon gate check` is clean (exit 0)"
 steps:
   - args: [subjects, move, cart, --to, verifying]
     exit: 0

@@ -110,9 +110,9 @@ Feature: context capability
   @case:failure
   @context.capability.11
   Scenario: A malformed coverage policy reads as invalid, never as not enforced
-    Given a policy whose spec_coverage lists a required case that is not a kebab-case slug
+    Given a policy whose rule case-missing lists a required case that is not a kebab-case slug
     When the capability surface is resolved
-    Then spec_coverage reads INVALID and names the offending value
+    Then the policy section names the wrong option of case-missing and the offending value
     And the policy is reported unclean rather than as a repository that never opted in
 
   # canon: {"schema":1,"at":"2026-10-10T15:35:48Z","actor":{"agent_id":"canon"}}

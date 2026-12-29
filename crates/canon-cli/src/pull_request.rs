@@ -369,9 +369,9 @@ impl Scope {
         if self.of_another_change(subject) {
             return false;
         }
-        // `<area>.<surface>`, unless it is a section of the policy (`experimental.evidence_binding`).
+        // `<area>.<surface>`, unless it is an entry of the policy (`lint.rules.ci-run`).
         match subject.split_once('.') {
-            Some((area, _)) if area != "experimental" => self.surfaces.contains(subject),
+            Some((area, _)) if area != "lint" => self.surfaces.contains(subject),
             _ => true,
         }
     }
@@ -489,7 +489,7 @@ mod tests {
             "shared",
             "policy",
             "staleness",
-            "experimental.evidence_binding",
+            "lint.rules.review-rounds.options.max_rounds",
             "workflow release@1.2.0",
             "workflow .canon/workflows/release.yaml",
             "workflows",

@@ -3,9 +3,7 @@ canon gate check: 1 violation(s)
 uncovered-cell (1):
   uncovered-cell cart.add.02 — latest evidence is attested but experimental evidence binding requires artifact — bind it with `canon evidence add --artifact <path>` or `--report <junit|cucumber>:<path>`
 
-advisory: spec_coverage is off — 2 scenario(s) are not checked for evidence; see .canon/policy.yaml
-
-advisory: policy not approved: .canon/policy.yaml has no approval record (.canon/policy.approval.json); a human reviews it and runs `canon policy approve --approver <who>`
+advisory: no lint rule asks for evidence — 2 scenario(s) are not checked for it; see .canon/policy.yaml
 
 advisory: canon could not look up a test of 1 scenario(s) or task(s): a report that names no file and is not cargo's, or a test the text of the tree does not settle — not counted as found, not failing the gate
 

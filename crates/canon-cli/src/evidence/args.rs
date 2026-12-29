@@ -193,7 +193,7 @@ pub struct EvidenceArgs {
     /// that carries none.
     pub role: RoleId,
     /// The attesting session, recorded as `actor.session_id`. Under
-    /// `require_review.distinct_actor` a review from this session does
+    /// `distinct_actor` of `review-missing` a review from this session does
     /// not count for the scenario.
     pub session_id: Option<SessionId>,
     /// Optional authenticated approval. A complete approval additionally

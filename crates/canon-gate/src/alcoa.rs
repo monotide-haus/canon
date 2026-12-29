@@ -118,22 +118,12 @@ fn summarize_complete(ctx: &GateContext, judged: impl Fn(&str) -> bool) -> Compl
         .collect();
 
     let scenarios = latest_scenarios(ctx);
-    let exclude_lanes: BTreeSet<&str> = match ctx.policy.spec_coverage.as_ref() {
-        Some(crate::policy::SpecCoverage::Active { exclude_lanes, .. }) => {
-            exclude_lanes.iter().map(String::as_str).collect()
-        }
-        _ => BTreeSet::new(),
-    };
+    let now = ctx.policy.lint.settings_at(crate::lint::At::Now);
 
     let mut total = 0;
     let mut unverified = 0;
     for scenario in scenarios {
-        if !judged(scenario.scenario_id.as_str())
-            || scenario
-                .lane
-                .as_ref()
-                .is_some_and(|l| exclude_lanes.contains(l.as_str()))
-        {
+        if !judged(scenario.scenario_id.as_str()) || crate::asked::is_excluded(now, scenario) {
             continue;
         }
         total += 1;
@@ -148,7 +138,7 @@ fn summarize_complete(ctx: &GateContext, judged: impl Fn(&str) -> bool) -> Compl
     CompleteSummary {
         total_scenarios: total,
         unverified_scenarios: unverified,
-        spec_coverage_configured: ctx.policy.spec_coverage.is_some(),
+        spec_coverage_configured: crate::spec_coverage::asks_for_evidence(ctx),
     }
 }
 

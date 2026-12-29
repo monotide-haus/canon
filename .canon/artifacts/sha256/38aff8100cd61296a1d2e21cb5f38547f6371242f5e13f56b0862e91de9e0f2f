@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server" tests="1" failures="0" errors="0"><testcase name="checks::tests::gate_claims_09_a_long_list_of_names_says_how_many_it_leaves_out" classname="canon-server" /></testsuite><testsuite name="canon-server::github" tests="1" failures="0" errors="0"><testcase name="gate_claims_09_the_check_names_who_was_asked_and_fails_until_they_did_the_steps" classname="canon-server::github" /></testsuite></testsuites>

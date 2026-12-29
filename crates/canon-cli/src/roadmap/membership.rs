@@ -298,6 +298,7 @@ pub(crate) fn bring(place: &Place, items: &Items) -> Result<(), CliError> {
             params![place.here, now],
         )
         .map_err(DbError::from)?;
+    crate::works::note::roadmap();
     Ok(())
 }
 
@@ -489,6 +490,11 @@ impl<'p> Roadmaps<'p> {
         .hint(atip::Hint::text(
             "`canon milestones list` shows the milestones of a repository; name one of another as `<owner/name>:<id>`",
         )))
+    }
+
+    /// The repositories whose roadmaps were asked.
+    pub(crate) fn asked(&self) -> impl Iterator<Item = &String> {
+        self.read.keys()
     }
 
     fn ensure(&mut self, repository: &str) -> Result<(), CliError> {

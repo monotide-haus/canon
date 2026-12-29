@@ -1,0 +1,31 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "brief-reviewer-072",
+    "role": "reviewer"
+  },
+  "at": "2026-12-28T06:52:23.972074484Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-lint",
+  "code_tree": "a695073853e6bd1535b1a80b82cffc2752261eca",
+  "digest": "sha256:c072b39281e500055beb71eda28628dbf4fdcbb45600b3e204d80e3656c10038",
+  "disposition": "open",
+  "file_quote": {
+    "exact": "- `canon policy approve`가 앞 승인과 견주어, 바뀐 규칙의 새 값과 그 승인 시각을 승인 기록에 덧붙인다. 사람은 날짜를 적지 않는다.",
+    "prefix": "isory`가 정하지 않는다.\n\n### F2 이전 기록\n\n",
+    "suffix": "\n- 기록은 적을 때 승인돼 있던 값으로 판정하고, 지금 "
+  },
+  "file_ref": ".canon/changes/canon-0-72-lint/brief.md:83",
+  "introduced_unknown": true,
+  "kind": "finding",
+  "review_id": "01MAXPQTSSVZPGSMHBYC8KVSR8",
+  "reviewed_sha": "2958e0cc41aff6656f0919197f8ae7f0722c7743",
+  "reviewer": "brief-reviewer-072",
+  "round": 3,
+  "schema": 3,
+  "seq": 4,
+  "severity": "should_fix",
+  "stage": "plan",
+  "summary": "The approval history keeps the values of rules; lint.exclude_lanes and risk_routing also change what is caught. Unless they are kept there, removing an excluded lane newly catches old records.",
+  "worktree_dirty": true
+}

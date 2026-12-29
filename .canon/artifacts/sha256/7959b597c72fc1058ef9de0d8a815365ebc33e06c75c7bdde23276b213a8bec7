@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::item_rows" tests="1" failures="0" errors="0"><testcase name="server_reads_09_an_answer_judged_by_the_age_of_a_record_says_nothing_of_what_it_stands_on" classname="canon-cli::item_rows" /></testsuite><testsuite name="canon-server" tests="1" failures="0" errors="0"><testcase name="run::kept::tests::server_reads_09_an_answer_ends_with_the_day_in_utc" classname="canon-server" /></testsuite></testsuites>

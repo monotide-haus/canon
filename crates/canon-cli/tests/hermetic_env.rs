@@ -60,10 +60,13 @@ fn every_test_file_starts_canon_through_the_hermetic_command() {
             .unwrap()
             .display()
             .to_string();
-        if !["mod hermetic;", "use crate::hermetic;", "crate::hermetic::"]
-            .iter()
-            .any(|way| text.contains(way))
-        {
+        let ways = [
+            "mod hermetic;",
+            "use crate::hermetic;",
+            "crate::hermetic::",
+            "lint_repo::hermetic::",
+        ];
+        if !ways.iter().any(|way| text.contains(way)) {
             problems.push(format!("{name}: starts the binary but declares no `mod hermetic;` (support/hermetic.rs; a shared module takes `crate::hermetic`)"));
         }
         for line in lines

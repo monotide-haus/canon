@@ -31,6 +31,7 @@ fn main() -> ExitCode {
     } else {
         answer(args)
     };
+    canon_cli::works::note::say();
     #[cfg(debug_assertions)]
     count_reads_for_test();
     code
@@ -43,6 +44,7 @@ fn answer(args: Vec<OsString>) -> ExitCode {
     if let Ok(code) = std::panic::catch_unwind(move || run(args)) {
         code
     } else {
+        canon_cli::works::note::everything();
         let message = PANIC
             .lock()
             .map(|mut slot| slot.take())

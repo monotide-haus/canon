@@ -2506,8 +2506,7 @@ fn gate_advisory_06_a_brief_approval_never_switches_the_mode_on() {
     assert_eq!(policy_approval(r), before);
     assert_eq!(advisory_on(r), false);
 
-    // Nor does it under a policy that holds a key twice, which the reader of the held keys cannot read: the brief stands
-    // approved and the changed policy is left to `canon policy approve`.
+    // A policy that holds a key twice does not read, so no level can be told: the brief is not approved either.
     std::fs::write(
         r.join(".canon/policy.yaml"),
         format!(
@@ -2529,9 +2528,7 @@ fn gate_advisory_06_a_brief_approval_never_switches_the_mode_on() {
             "--json",
         ],
     );
-    assert!(twice.status.success(), "{}", text(&twice));
-    let answer: serde_json::Value = serde_json::from_slice(&twice.stdout).unwrap();
-    assert_eq!(answer["data"]["policyApproved"], false, "{answer}");
+    assert_eq!(code(&twice), "CONFIG_INVALID", "{}", text(&twice));
     assert_eq!(policy_approval(r), before);
     assert_eq!(advisory_on(r), false);
     std::fs::write(
@@ -3410,7 +3407,7 @@ fn gate_risk_words_02_a_brief_with_no_touches_key_gets_an_advisory_and_no_blocke
     assert_eq!(code, Some(0), "{report}");
     let missing = found(&report, "brief.touches-missing");
     assert_eq!(missing.len(), 1, "{report}");
-    assert_eq!(missing[0]["severity"], "advisory", "{report}");
+    assert_eq!(missing[0]["level"], "warn", "{report}");
     assert_eq!(read(r, "a"), brief(), "the check writes no value");
     // no entry keeps anything out: nothing is asked
     let plain = repo_with(None);
@@ -4436,7 +4433,7 @@ fn gate_persons_approval_04_a_reopened_change_takes_a_delegated_approval() {
 fn a_later_revise_of_a_lower_round_is_the_last_review() {
     let dir = repo_with(None);
     let r = dir.path();
-    std::fs::write(r.join(".canon/policy.yaml"), "spec_coverage: {}\n").unwrap();
+    std::fs::write(r.join(".canon/policy.yaml"), "lint: {}\n").unwrap();
     set_policy(r, &scoped(LATER));
     put(r, "a", &untouching(&[]));
     review_id(&plan_review(r, "a", "rev-1", "1", "revise"));

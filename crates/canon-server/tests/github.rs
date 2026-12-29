@@ -327,9 +327,11 @@ fn ask_reviews(fixture: &Fixture) {
     let work = fixture.work();
     let policy = work.join(".canon/policy.yaml");
     let text = fs::read_to_string(&policy).unwrap();
-    let cases = "  require_cases: [failure]\n";
+    let cases = "    case-missing: ";
     assert!(text.contains(cases), "{text}");
-    let asking = text.replacen(cases, &format!("{cases}  require_review: {{}}\n"), 1);
+    let reviews =
+        "    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n";
+    let asking = text.replacen(cases, &format!("{reviews}{cases}"), 1);
     fs::write(&policy, asking).unwrap();
     let approval =
         json!({"approver": "sam", "note": "yes", "relayedVia": "chat", "relayRef": "chat:9"});
@@ -1305,4 +1307,70 @@ fn server_github_10_a_link_to_another_repository_is_named_and_does_not_count() {
     let summary = held.runs[0]["output"]["summary"].as_str().unwrap();
     let named = format!("{CHANGE}: acme/former#1");
     assert!(summary.contains(&named), "{summary}");
+}
+
+/// A second change of the fixture's subject, whose `touches` lists the code. The first change lists no path.
+fn list_the_code(fixture: &Fixture) {
+    let work = fixture.work();
+    let made = json!({"id": "api", "subject": "sign-in", "title": "The API", "actor": "plan"});
+    let (code, answer) = canon(&work, &[], "changes.create", "planner", "plan", &made);
+    assert_eq!(code, 0, "{answer}");
+    let brief = "---\ntouches: [\"src/**\"]\n---\n# The API\n\n## Intent\n\nWords.\n";
+    fs::write(work.join(".canon/changes/api/brief.md"), brief).unwrap();
+    git(&work, &["add", "-A"]);
+    git(
+        &work,
+        &["commit", "-q", "-m", "canon: a change lists the code"],
+    );
+    let host = fixture.host().display().to_string();
+    git(&work, &["push", "-q", &host, "main"]);
+}
+
+#[test]
+fn gate_claims_09_the_check_names_who_was_asked_and_fails_until_they_did_the_steps() {
+    let mut server = Server::prepare_with(|fixture| {
+        ask_a_workflow(fixture);
+        list_the_code(fixture);
+    });
+    let head = server.fixture.reviewed.clone();
+    let main = server.fixture.main.clone();
+    server.github.held().bases.insert(1, main);
+    server.start();
+    server.link("changes.link", 1);
+    let url = format!("https://github.com/{REPOSITORY}/pull/1");
+    let linked = json!({"id": "api", "url": url});
+    server.act(REPOSITORY, "changes.link", "implementer", "impl", linked);
+    server.wait_for(&head, "failure", "Fail: 1 problem in 2 changes");
+    let said = server.github.held().runs.last().unwrap()["output"]["summary"].to_string();
+    let claim = "`product-code`: asked of `api`; not of `sign-in-page`, whose `touches` names none";
+    assert!(said.contains(claim), "{said}");
+    assert!(!said.contains("src/lib.rs"), "{said}");
+
+    let done = json!({"change": "api", "workflow": "delivery@1.0.0", "step": "build", "workflowRole": "implementer"});
+    server.act(REPOSITORY, "workflows.done", "implementer", "impl", done);
+    server.wait_for(&head, "success", "Pass: 2 changes");
+
+    // The pull request gets code written after that answer: it cannot have seen it, so `api` leaves nobody out.
+    let work = server.fixture.work();
+    git(&work, &["switch", "-q", "--detach", "main"]);
+    fs::write(work.join("src/lib.rs"), "pub fn sign_out() {}\n").unwrap();
+    let written = ["--date", "2099-01-01T00:00:00Z"];
+    let code = ["commit", "-q", "-a", "-m", "code the answer never saw"];
+    git(&work, &[&code[..], &written].concat());
+    let later = git(&work, &["rev-parse", "HEAD"]);
+    git(&work, &["switch", "-q", "main"]);
+    let host = server.fixture.host().display().to_string();
+    let pull = format!("{later}:refs/pull/1/head");
+    git(&work, &["push", "-q", "-f", &host, &pull]);
+    let base = git(&work, &["rev-parse", "main"]);
+    let mut held = server.github.held();
+    held.pulls = vec![(1, later.clone())];
+    held.bases.insert(1, base);
+    drop(held);
+    let delivered = server.deliver("later", "pull_request", &pull_request(1));
+    assert_eq!(delivered, 202);
+    server.wait_for(&later, "failure", "Fail: 1 problem in 2 changes");
+    let said = server.github.held().runs.last().unwrap()["output"]["summary"].to_string();
+    let claim = "asked of `api`, `sign-in-page`; answer older than the files, so `touches` not counted: `api`";
+    assert!(said.contains(claim), "{said}");
 }

@@ -8,6 +8,8 @@ use std::process::{Command, Output, Stdio};
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 mod support;
@@ -24,7 +26,7 @@ use tempfile::TempDir;
 
 const RECORDS_REF: &str = "refs/canon/records";
 const POLICY: &str =
-    "spec_coverage:\n  require_evidence: true\nstaleness:\n  max_commits_behind: 1\n";
+    "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n";
 const REPORT: &str =
     r#"<testsuite><testcase classname="core" name="core.engine.01 runs"/></testsuite>"#;
 const PULL_57: &str = "https://github.com/acme/app/pull/57";
@@ -178,7 +180,7 @@ fn world() -> World {
         ],
     );
 
-    write(&local, ".canon/policy.yaml", POLICY);
+    policy::put(&local, POLICY);
     for (id, subject) in [("core.engine.01", "engine"), ("app.screen.01", "screen")] {
         let mut parts = id.split('.');
         let (area, surface) = (parts.next().unwrap(), parts.next().unwrap());
@@ -437,7 +439,7 @@ fn git_that_fails(dir: &Path, when: &str) -> std::ffi::OsString {
 
 /// Where git gives no answer about the commit of a record, whether it is asked about the commit itself or about what came
 /// after it, a server says neither pass nor fail, and never pass: also where a stale cell is only listed
-/// (`staleness.mode: warn`).
+/// (`evidence-stale: warn`).
 #[cfg(unix)]
 #[test]
 fn server_code_a_git_that_gives_no_answer_on_a_named_commit_is_unverifiable() {
@@ -449,13 +451,15 @@ fn server_code_a_git_that_gives_no_answer_on_a_named_commit_is_unverifiable() {
     assert_eq!(judged.verdict(), (Some(0), "pass"), "{judged:?}");
 
     let first = &world.first;
-    for mode in ["", "  mode: warn\n"] {
-        write(
+    for level in ["error", "warn"] {
+        policy::put(
             &world.server,
-            ".canon/policy.yaml",
-            &format!("{POLICY}{mode}"),
+            POLICY.replace(
+                "evidence-stale: { level: error",
+                &format!("evidence-stale: {{ level: {level}"),
+            ),
         );
-        if !mode.is_empty() {
+        if level == "warn" {
             // git answers, and the cell that is two commits behind is only listed
             let listed = gate(&world.server, Some(&world.last), &["--pull-request", "57"]);
             assert_eq!(listed.verdict(), (Some(0), "pass"), "{listed:?}");
@@ -474,7 +478,7 @@ fn server_code_a_git_that_gives_no_answer_on_a_named_commit_is_unverifiable() {
             .output()
             .expect("spawn canon");
             let judged = Judged::of(&out);
-            let asked = format!("{mode}{when}: {judged:?}");
+            let asked = format!("{level}, {when}: {judged:?}");
             assert_eq!(judged.verdict(), (Some(1), "unverifiable"), "{asked}");
             assert_eq!(judged.data["clean"], false, "{asked}");
             assert_eq!(

@@ -12,6 +12,8 @@ use tempfile::TempDir;
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 
 fn canon_bin() -> &'static str {
     env!("CARGO_BIN_EXE_canon")
@@ -542,11 +544,7 @@ fn roadmap_coverage_hygiene_01_clean_repo_passes_both_policy_gates() {
         "storage:\n  mode: local\n  attachments: git\n",
     )
     .expect("write canon.yaml");
-    std::fs::write(
-        root.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: false\n  scope: [building, verifying]\n  disallow_unowned: true\n  disallow_dangling_references: true\n",
-    )
-    .expect("write policy");
+    policy::put(root, "lint:\n  rules:\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    scenario-unowned: error\n    reference-dangling: error\n");
     let feat_dir = root.join(".canon/specs/kind=feature/area=billing");
     std::fs::create_dir_all(&feat_dir).expect("mkdir feature");
     std::fs::write(
@@ -640,11 +638,7 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
     run_git(root, &["commit", "-m", "drop change dir"]);
 
     // Baseline (both flags off): passes under scope [building, verifying].
-    std::fs::write(
-        root.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n  scope: [building, verifying]\n",
-    )
-    .expect("write baseline policy");
+    policy::put(root, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: [building, verifying] } }\n    evidence-divergent: { level: error, options: { scope: [building, verifying] } }\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n");
     let baseline = run_canon(root, &["gate", "check", "--json"]);
     assert!(
         baseline.status.success(),
@@ -652,12 +646,8 @@ fn roadmap_coverage_hygiene_02_unowned_and_dangling_fail_when_enabled() {
         String::from_utf8_lossy(&baseline.stdout)
     );
 
-    // Enable both `disallow_unowned: true` and `disallow_dangling_references: true`.
-    std::fs::write(
-        root.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n  scope: [building, verifying]\n  disallow_unowned: true\n  disallow_dangling_references: true\n",
-    )
-    .expect("write strict policy");
+    // Set `scenario-unowned` and `reference-dangling` to `error`.
+    policy::put(root, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: [building, verifying] } }\n    evidence-divergent: { level: error, options: { scope: [building, verifying] } }\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    scenario-unowned: error\n    reference-dangling: error\n");
     let strict = run_canon(root, &["gate", "check", "--json"]);
     assert!(!strict.status.success(), "expected gate failure");
     let doc = parse_json(&strict);

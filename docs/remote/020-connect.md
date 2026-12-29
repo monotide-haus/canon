@@ -10,6 +10,15 @@ Put only repositories that trust each other on one server.
 
 Merge or finish open work on `.canon/` first: the import takes one commit, by default the tip of the default branch.
 
+Then hold the default branch still until the pointer of step 2 is merged, because the import does not see what lands after its commit. An announcement does not stop a pull request that merges by itself: a dependency bot's, for example, lands as soon as its last check passes. List those on GitHub and turn the setting off, or make them drafts:
+
+```sh
+gh pr list --limit 1000 --json number,title,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | "\(.number) \(.title)"'
+gh pr merge <number> --disable-auto
+```
+
+Run the import where the server runs:
+
 ```sh
 canon-server import --config /etc/canon/canon-server.yaml --repository acme/widget
 ```
@@ -23,7 +32,7 @@ The server fetches the code, takes `canon.yaml`, `.canon/`, the spec and workflo
 | `leftInProduct` | folders that `canon.yaml` names (`plans.sources`, `learn.root`, `learn.demotion.strategies_root`) outside `.canon/`, with the number of their files that were not imported. They stay in the product and are not on the server. `evidence add --task` finds a task in the plan of the commit `--rev` names; `runs create --task` and `tasks done` look at the tip of the default branch |
 | `otherBranches` | branches with records (under `.canon/`, or in a spec or workflow root outside it) that the imported commit and its history lack: how many, and the changes they belong to |
 | `migrated` | what `canon migrate` did to the record files. A record kept once that stood in two places is counted, and a file removed because its name is not that of its content and a file of the right name is byte-equal to it is named |
-| `warnings` | `RECORD_MISNAMED` for each record file whose name is not that of its content and that no file of the right name equals: it is imported as it is, and `canon gate check` reports it. An evidence file of that sort stops the import, which names it: restore the file in the product repository under its right name (from git history), or remove it, push, and import again |
+| `warnings` | `RECORD_MISNAMED` for each record file whose name is not that of its content and that no file of the right name equals: it is imported as it is, and `canon gate check` reports it. An evidence file of that sort stops the import, which names it: restore the file in the product repository under its right name (from git history), or remove it, push, and import again. `POLICY_MIGRATION_WAITS` when the policy has keys from before `lint`: the import is complete, and [a person approves the move](110-upgrade.md) afterwards |
 | `missingCommits` | commits a record names and the code host does not have; evidence for them keeps its verdict, and `canon gate check` warns that it could not be checked |
 
 Attached files that lie in git LFS are fetched from the git host the records come from, and each must have the hash its pointer names. A file that is not there stops the import, which names it: push it with `git lfs push --all <remote>` from a checkout that has it, and import again.

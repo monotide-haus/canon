@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/step.rs"]
 mod step;
 mod support;
@@ -23,7 +25,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 const FEATURE: &str = ".canon/specs/kind=feature/area=shop/cart.feature";
-const REQUIRE_REVIEW: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const REQUIRE_REVIEW: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 const REPORT_A: &str =
     r#"<testsuite><testcase classname="cart" name="shop.cart.01 adds"/></testsuite>"#;
 const REPORT_B: &str =
@@ -103,7 +105,7 @@ fn repo() -> TempDir {
     git(r, &["config", "user.name", "t"]);
     git(r, &["config", "user.email", "t@example.com"]);
     ok(r, &["init", "--repo", ".", "--no-policy"]);
-    write(r, ".canon/policy.yaml", REQUIRE_REVIEW);
+    policy::put(r, REQUIRE_REVIEW);
     write(r, FEATURE, &feature());
     write(r, "src/lib.rs", "pub fn cart() {}\n");
     write(r, "a.xml", REPORT_A);

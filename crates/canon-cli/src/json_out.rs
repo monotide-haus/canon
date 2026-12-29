@@ -655,6 +655,29 @@ pub fn data<R: Report>(command: &str, data: &R) {
     print_success(command, data, None, Value::Null);
 }
 
+/// [`data`], and where the document shows a value of it: the first byte, and the first one after it. `hide` puts a text of the
+/// same length that has no byte in common with the value in its place. `None` when `data` does not show it.
+pub(crate) fn data_showing<R: Report>(
+    command: &str,
+    data: &mut R,
+    hide: impl FnOnce(&mut R),
+) -> Option<(usize, usize)> {
+    const BEFORE: &str = r#"{"ok":true,"data":"#;
+    let text = success_text(command, data, None, Value::Null);
+    print_landed(&text);
+    let shown = serde_json::to_string(data).ok()?;
+    hide(data);
+    let hidden = serde_json::to_string(data).ok()?;
+    let is_there = text.strip_prefix(BEFORE)?.starts_with(&shown);
+    if !is_there || shown.len() != hidden.len() {
+        return None;
+    }
+    let differs = |at: &usize| shown.as_bytes()[*at] != hidden.as_bytes()[*at];
+    let first = (0..shown.len()).find(differs)?;
+    let last = (0..shown.len()).rfind(differs)?;
+    Some((BEFORE.len() + first, BEFORE.len() + last + 1))
+}
+
 /// Prints a write's success envelope with the steps that follow it ([`crate::next`]).
 pub fn data_with_next<R: Report>(command: &str, data: &R, after: &After) {
     data_with_next_and_meta(command, data, after, Value::Null);

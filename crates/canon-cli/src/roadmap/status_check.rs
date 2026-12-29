@@ -3,7 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_gate::review_gate::{open_blockers, review_gap};
+use canon_gate::asked::is_excluded;
+use canon_gate::lint::{At, Level, RuleId};
+use canon_gate::review_gate::{open_blockers, review_gap, wants_distinct_actor};
 use canon_gate::spec_coverage::{latest_scenarios, latest_subjects, subject_change_ids};
 use canon_gate::GateContext;
 use canon_model::files::canon_yaml::RoadmapSection;
@@ -566,17 +568,9 @@ fn check_ledger_drift(
 }
 
 fn compute_live_subjects(ctx: &GateContext) -> BTreeMap<String, LiveSubjectCounts> {
-    let exclude_lanes: &[String] = match &ctx.policy.spec_coverage {
-        Some(canon_gate::SpecCoverage::Active { exclude_lanes, .. }) => exclude_lanes.as_slice(),
-        _ => &[],
-    };
-    let distinct_actor = match &ctx.policy.spec_coverage {
-        Some(canon_gate::SpecCoverage::Active {
-            require_review: Some(rr),
-            ..
-        }) => rr.distinct_actor,
-        _ => false,
-    };
+    let now = ctx.policy.lint.settings_at(At::Now);
+    let review = RuleId::REVIEW_MISSING;
+    let distinct_actor = now.rule(review).level != Level::Off && wants_distinct_actor(now, review);
     let evidenced_keys = canon_gate::spec_coverage::evidenced_scenarios(ctx);
     let blockers = open_blockers(ctx);
     let all_scenarios = latest_scenarios(ctx);
@@ -590,11 +584,7 @@ fn compute_live_subjects(ctx: &GateContext) -> BTreeMap<String, LiveSubjectCount
             .iter()
             .copied()
             .filter(|sc| {
-                sc.subject_id.as_ref() == Some(&subject.subject_id)
-                    && !sc
-                        .lane
-                        .as_ref()
-                        .is_some_and(|lane| exclude_lanes.contains(lane))
+                sc.subject_id.as_ref() == Some(&subject.subject_id) && !is_excluded(now, sc)
             })
             .collect();
         let mut evidenced = 0u64;

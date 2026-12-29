@@ -3,6 +3,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -10,8 +12,8 @@ use std::process::{Command, Output};
 use serde_json::Value;
 use tempfile::TempDir;
 
-const WARN: &str = "staleness:\n  mode: off\nspec_coverage:\n  require_evidence: false\n";
-const REQUIRE: &str = "staleness:\n  mode: off\nspec_coverage:\n  require_evidence: false\ntest_targets:\n  mode: require\n";
+const WARN: &str = "lint:\n  rules:\n    evidence-stale: off\n";
+const REQUIRE: &str = "lint:\n  rules:\n    evidence-stale: off\n    test-missing: error\n";
 
 fn run(repo: &Path, args: &[&str]) -> Output {
     hermetic::canon()
@@ -62,7 +64,7 @@ fn repo(policy: &str, lib: &str, ids: &[&str]) -> TempDir {
         "canon.yaml",
         "storage:\n  mode: local\n  attachments: git\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\nwrite:\n  promote: auto\n",
     );
-    write(repo, ".canon/policy.yaml", policy);
+    policy::put(repo, policy);
     write(
         repo,
         ".gitignore",
@@ -437,21 +439,16 @@ fn gate_deleted_test_04_under_require_a_missing_test_is_stale_evidence() {
 
 #[test]
 fn gate_deleted_test_05_a_value_canon_does_not_know_fails_the_check() {
-    for section in ["test_targets:\n  mode: block\n", "test_targets:\n"] {
-        // Written after the approval: `policy approve` refuses such a file itself.
+    for level in ["block", "null"] {
         let dir = repo(WARN, "", &[]);
-        write(
-            dir.path(),
-            ".canon/policy.yaml",
-            &format!("{WARN}{section}"),
-        );
+        policy::put(dir.path(), format!("{WARN}    test-missing: {level}\n"));
         let (passed, report) = gate(dir.path());
-        assert!(!passed, "{section}: {report}");
+        assert!(!passed, "{level}: {report}");
         assert!(
             violations(&report)
                 .iter()
-                .any(|line| line.starts_with("uncovered-cell test_targets — ")),
-            "{section}: {report}"
+                .any(|line| line.starts_with("uncovered-cell lint.rules.test-missing — ")),
+            "{level}: {report}"
         );
     }
 }

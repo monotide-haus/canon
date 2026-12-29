@@ -956,7 +956,7 @@ fn a_server_s_advisories_and_warnings_name_no_file_of_a_folder() {
     for status in ["specced", "building"] {
         ok(r, &["subjects", "move", "s", "--to", status]);
     }
-    // A policy nobody approved, with no `spec_coverage` section and code scopes that match nothing.
+    // A policy nobody approved, with no `lint` section and code scopes that match nothing.
     std::fs::write(
         &policy,
         "code_scopes:\n  shop: [\"nowhere/**\"]\n  nothing: [\"src/**\"]\n",

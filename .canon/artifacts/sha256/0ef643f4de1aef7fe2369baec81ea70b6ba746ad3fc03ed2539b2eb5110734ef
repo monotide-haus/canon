@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="gate_claims_14_an_answer_older_than_any_listed_file_leaves_nobody_out" classname="canon-cli::workflows" /></testsuite></testsuites>

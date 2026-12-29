@@ -12,10 +12,11 @@ const STRAY: &str = "brief.stray-heading";
 fn brief_codecite_16_approved_committed_briefs_get_no_draft_blocker() {
     use canon_cli::{
         brief::approval_of,
-        brief_check::{evaluate_with_approval, prose_tally, RepoRules},
+        brief_check::{evaluate_with_approval, prose_tally, References, RepoRules},
         brief_words::Words,
         language::resolve,
     };
+    use canon_gate::lint::LintPolicy;
     let changes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.canon/changes");
     let (mut read, mut wrong) = (0, Vec::new());
     for dir in [changes.join("archive"), changes] {
@@ -33,6 +34,9 @@ fn brief_codecite_16_approved_committed_briefs_get_no_draft_blocker() {
             let rules = RepoRules {
                 language: &language,
                 words: &Words::default(),
+                references: &References::default(),
+                lint: &LintPolicy::default(),
+                approved_at: None,
             };
             let report =
                 evaluate_with_approval(&text, rules, None, None, Some(approval), true, &|| false);

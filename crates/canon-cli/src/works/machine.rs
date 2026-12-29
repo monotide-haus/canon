@@ -14,7 +14,11 @@ use crate::context::resolve_repo_root;
 
 pub(crate) fn run_index(args: &WorksIndexArgs) -> u8 {
     let repo = resolve_repo_root(&args.repo);
-    match Place::indexed(&repo, args.afresh) {
+    let indexed = Place::indexed(&repo, args.afresh).and_then(|indexed| {
+        super::note::holding(indexed.0.db.conn())?;
+        Ok(indexed)
+    });
+    match indexed {
         Ok((place, indexed, changed)) => {
             let report = WorksIndexReport {
                 repository: place.here,

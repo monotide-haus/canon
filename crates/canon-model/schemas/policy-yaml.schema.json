@@ -87,11 +87,11 @@
         "$ref": "#/$defs/DelegationEntry"
       }
     },
-    "experimental": {
-      "description": "Experimental, opt-in features; parsed into [`ExperimentalSection`].",
+    "lint": {
+      "description": "The level and the options of each lint rule (0.73); parsed into [`LintSection`]. Kept as YAML, `null` included, so\n`lint: null` is a malformed section and never reads as absent.",
       "anyOf": [
         {
-          "$ref": "#/$defs/ExperimentalSection"
+          "$ref": "#/$defs/LintSection"
         },
         {
           "type": "null"
@@ -104,18 +104,6 @@
       "anyOf": [
         {
           "$ref": "#/$defs/QuerySection"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
-    },
-    "reviews": {
-      "description": "The review round cap (0.61); parsed into [`ReviewsSection`]. Kept as YAML, `null` included, so `reviews: null`\nis a malformed section and never reads as absent.",
-      "anyOf": [
-        {
-          "$ref": "#/$defs/ReviewsSection"
         },
         {
           "type": "null"
@@ -139,7 +127,7 @@
       "description": "Which risk keys route to the coverage check.",
       "type": "object",
       "additionalProperties": {
-        "$ref": "#/$defs/FlatOrCel4"
+        "$ref": "#/$defs/FlatOrCel3"
       }
     },
     "risk_tiers": {
@@ -162,34 +150,6 @@
       "format": "uint32",
       "default": null,
       "minimum": 0
-    },
-    "spec_coverage": {
-      "description": "Spec coverage, review, audit, CI-run and proof requirements; parsed into [`SpecCoverageSection`].",
-      "anyOf": [
-        {
-          "$ref": "#/$defs/SpecCoverageSection"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
-    },
-    "staleness": {
-      "description": "When evidence goes stale.",
-      "$ref": "#/$defs/StalenessSection"
-    },
-    "test_targets": {
-      "description": "What a test that evidence names by name only, and that is gone, does (0.68); parsed into\n[`TestTargetsSection`]. Kept as YAML, `null` included, so `test_targets: null` is a malformed section.",
-      "anyOf": [
-        {
-          "$ref": "#/$defs/TestTargetsSection"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null
     },
     "trust_required": {
       "description": "The trust level an evidence kind needs (`test-run: agent`).",
@@ -367,68 +327,6 @@
         "requires"
       ]
     },
-    "EvidenceBindingSection": {
-      "description": "`experimental.evidence_binding`.",
-      "type": "object",
-      "properties": {
-        "case": {
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        },
-        "lane": {
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        },
-        "mode": {
-          "description": "`off` (the default), `warn` or `require`.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        },
-        "scope": {
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        },
-        "strength": {
-          "description": "`artifact` (the default) or `report`.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        }
-      },
-      "additionalProperties": false
-    },
-    "ExperimentalSection": {
-      "description": "`experimental:`.",
-      "type": "object",
-      "properties": {
-        "evidence_binding": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/EvidenceBindingSection"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        }
-      },
-      "additionalProperties": false
-    },
     "FilesystemCapability": {
       "description": "How far an adapter may touch the filesystem.",
       "type": "string",
@@ -465,19 +363,6 @@
       "description": "A field that is a flat value or a CEL predicate.",
       "anyOf": [
         {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        {
-          "$ref": "#/$defs/CelSpec"
-        }
-      ]
-    },
-    "FlatOrCel4": {
-      "description": "A field that is a flat value or a CEL predicate.",
-      "anyOf": [
-        {
           "type": "boolean"
         },
         {
@@ -492,6 +377,75 @@
         "feature",
         "chore"
       ]
+    },
+    "Level": {
+      "description": "What a rule that is broken does, from the least to the most.",
+      "oneOf": [
+        {
+          "description": "Not asked.",
+          "type": "string",
+          "const": "off"
+        },
+        {
+          "description": "In `--json` only.",
+          "type": "string",
+          "const": "hint"
+        },
+        {
+          "description": "Counted in the text, whole in `--json`.",
+          "type": "string",
+          "const": "info"
+        },
+        {
+          "description": "Said, and never holds anything.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Fails the gate and refuses the write.",
+          "type": "string",
+          "const": "error"
+        }
+      ]
+    },
+    "LevelAndOptions": {
+      "description": "A level with the options of its rule.",
+      "type": "object",
+      "properties": {
+        "level": {
+          "$ref": "#/$defs/Level"
+        },
+        "options": {
+          "description": "What the rule asks, by the name of the option.",
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "level"
+      ]
+    },
+    "LintSection": {
+      "description": "`lint:`.",
+      "type": "object",
+      "properties": {
+        "exclude_lanes": {
+          "description": "The scenario lanes that the rules about scenarios leave out, as kebab slugs.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rules": {
+          "description": "The rules the policy sets, by name: a level, or a level with options. A rule that is not here has its default.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/RuleEntry"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "NetworkCapability": {
       "description": "How far an adapter may reach the network.",
@@ -516,144 +470,12 @@
       },
       "additionalProperties": false
     },
-    "RequireAuditSection": {
-      "description": "`spec_coverage.require_audit`.",
-      "type": "object",
-      "properties": {
-        "rate": {
-          "description": "The share of in-scope scenarios sampled, 0 to 1.",
-          "type": "number",
-          "format": "double",
-          "maximum": 1.0,
-          "minimum": 0.0
-        },
-        "scope": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "default": null,
-          "items": {
-            "type": "string"
-          }
-        },
-        "seed": {
-          "type": "string",
-          "default": ""
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "rate"
-      ]
-    },
-    "RequireCiRunSection": {
-      "description": "`spec_coverage.require_ci_run`.",
-      "type": "object",
-      "properties": {
-        "min_cases": {
-          "description": "The fewest cases a run may have run, 1 or more. Untyped so a `null`, a `0`, a negative number and a\nnon-integer are each refused by name.",
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint64",
-          "default": null,
-          "minimum": 1
-        },
-        "scope": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "default": null,
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    "RequireProofSection": {
-      "description": "`spec_coverage.require_proof`.",
-      "type": "object",
-      "properties": {
-        "mode": {
-          "description": "`require` (the default) or `warn`. Untyped so a `null`, a number and an unknown word are each refused by name.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        },
-        "scope": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "default": null,
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    "RequireReviewSection": {
-      "description": "`spec_coverage.require_review`.",
-      "type": "object",
-      "properties": {
-        "block_on_findings": {
-          "type": "boolean",
-          "default": true
-        },
-        "distinct_actor": {
-          "type": "boolean",
-          "default": true
-        },
-        "scope": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "default": null,
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
     "ReviewHolds": {
       "description": "`delegation[].review_holds` (0.68): under `this-text` a plan review counts for the text it read, under `later-edits`\nfor every later edit of the brief too, until its change ends, as an approval does. An edit that adds a risk still\nneeds a new review.",
       "type": "string",
       "enum": [
         "this-text",
         "later-edits"
-      ]
-    },
-    "ReviewsSection": {
-      "description": "`reviews:` (0.61). Strict: an unknown key, a missing `max_rounds` or one that is not a whole number of at least 1, and\na `since` that names no time or a time later than now are each a malformed section, which the gate reports and the two round-taking write commands refuse.",
-      "type": "object",
-      "properties": {
-        "max_rounds": {
-          "description": "The highest review round a change may record in one stage (plan, code) without an escalation, 1 or more.\nUntyped so a `0`, a negative number, a fraction and a string are each refused by name.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 1
-        },
-        "since": {
-          "description": "The cap's start time (0.61.5): a date `YYYY-MM-DD` (00:00 UTC of that day) or an RFC 3339 date-time with `Z` or an\noffset, not later than now. Only a round recorded at or after it can break the cap, and a stage's limit is the\nlarger of `max_rounds` and one past the highest round recorded before it. Untyped so a number, a `null` and an\nunknown word are each refused by name.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "max_rounds"
       ]
     },
     "RiskTierSection": {
@@ -719,6 +541,17 @@
       },
       "additionalProperties": false
     },
+    "RuleEntry": {
+      "description": "One entry of `lint.rules`, as the schema describes it. canon-gate reads the YAML itself, to name what is wrong.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Level"
+        },
+        {
+          "$ref": "#/$defs/LevelAndOptions"
+        }
+      ]
+    },
     "SecretsCapability": {
       "description": "How an adapter may hold secrets.",
       "type": "string",
@@ -727,154 +560,6 @@
         "brokered",
         "direct"
       ]
-    },
-    "SpecCoverageSection": {
-      "description": "`spec_coverage:`. Strict: a misspelled key in an opt-in, security-adjacent section is loud, never ignored.",
-      "type": "object",
-      "properties": {
-        "disallow_dangling_references": {
-          "description": "`true`: fail closed on any non-retired unresolved committed ledger reference (0.60).",
-          "type": "boolean",
-          "default": false
-        },
-        "disallow_unowned": {
-          "description": "`true`: fail closed on any non-excluded scenario with no owning `subject_id` (0.60).",
-          "type": "boolean",
-          "default": false
-        },
-        "exclude_lanes": {
-          "description": "Scenario lanes excluded, as kebab slugs.",
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        },
-        "require_audit": {
-          "description": "As `require_review`.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RequireAuditSection"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "require_cases": {
-          "description": "`@case:` values every feature surface must carry, as kebab slugs.",
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        },
-        "require_ci_run": {
-          "description": "As `require_review`.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RequireCiRunSection"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "require_evidence": {
-          "type": "boolean",
-          "default": false
-        },
-        "require_proof": {
-          "description": "As `require_review`.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RequireProofSection"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "require_review": {
-          "description": "Kept as YAML until resolved, so `require_review: {}` (every default) and an explicit `null` can be told apart\nfrom a malformed body.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/RequireReviewSection"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "scope": {
-          "description": "Subject statuses whose scenarios are in scope; empty is every scenario.",
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    "StalenessSection": {
-      "description": "`staleness:`.",
-      "type": "object",
-      "properties": {
-        "max_commits_behind": {
-          "description": "Evidence further behind `HEAD` than this many commits is stale (default 50).",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/FlatOrCel3"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "mode": {
-          "description": "`off`, `warn` or `require` (the default). Untyped so a wrong value is diagnosed by the gate and never\ndiscards the rest of the file.",
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        },
-        "surface_scoped": {
-          "description": "Whether only a change to the files a scenario covers makes its evidence stale.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/FlatOrCel4"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "TestTargetsMode": {
-      "description": "`test_targets.mode`: under `warn` a test that is gone is the `missing_tests` advisory of `canon gate check`; under\n`require` it is `stale-evidence`.",
-      "type": "string",
-      "enum": [
-        "warn",
-        "require"
-      ]
-    },
-    "TestTargetsSection": {
-      "description": "`test_targets:` (0.68).",
-      "type": "object",
-      "properties": {
-        "mode": {
-          "$ref": "#/$defs/TestTargetsMode"
-        }
-      },
-      "additionalProperties": false
     },
     "Touch": {
       "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",

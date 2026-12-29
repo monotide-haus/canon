@@ -7,7 +7,7 @@ use std::path::Path;
 #[cfg(doc)]
 use crate::context::resolve::summarize_field;
 use crate::context::resolve::{require_review_line, resolve_surface};
-use crate::context::surface::{ContextReport, PolicyFieldSurface, ReviewsSurface};
+use crate::context::surface::{ContextReport, PolicyFieldSurface};
 use crate::context::ContextOptions;
 
 /// Phase 2, JSON mode (design D5): `serde_json::to_string_pretty`, no
@@ -26,7 +26,7 @@ pub fn render_json(surface: &ContextReport) -> String {
 /// prompt injection, never a full schema dump (ported from the donor's
 /// `context_outline`). It opens with a short header: a pointer to `canon
 /// status` (this outline says what CAN be authored, never where the repo
-/// stands) and, when no `spec_coverage` section is in force, the policy
+/// stands) and, when the policy asks nothing of a scenario, the policy
 /// warning, then a blank line before `capabilityVersion:`.
 pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> String {
     let want = |name: &str| fields.is_none_or(|f| f.iter().any(|x| x == name));
@@ -124,13 +124,6 @@ pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> Str
         let _ = writeln!(out, "policy:");
         write_field_map(&mut out, "trust_required", &surface.policy.trust_required);
         write_field_map(&mut out, "trust_sample", &surface.policy.trust_sample);
-        let _ = writeln!(
-            out,
-            "  staleness: mode={} max_commits_behind={} surface_scoped={}",
-            surface.policy.staleness.mode,
-            render_field_compact(&surface.policy.staleness.max_commits_behind),
-            render_field_compact(&surface.policy.staleness.surface_scoped),
-        );
         write_field_map(&mut out, "risk_routing", &surface.policy.risk_routing);
         let _ = writeln!(out, "  risk_tiers ({}):", surface.policy.risk_tiers.len());
         for (name, tier) in &surface.policy.risk_tiers {
@@ -143,34 +136,22 @@ pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> Str
                 tier.min_human_approvals
             );
         }
-        let _ = match &surface.policy.spec_coverage {
-            Some(section) => writeln!(out, "  spec_coverage: {}", section.outline()),
-            // Printed even when absent: "this repo has not opted in" is the
-            // fact an author most needs before writing a `.feature` file.
-            None => writeln!(
-                out,
-                "  spec_coverage: <absent — spec-corpus coverage is not enforced here>"
-            ),
-        };
-        if let Some(section) = &surface.policy.evidence_binding {
-            let _ = writeln!(
-                out,
-                "  experimental.evidence_binding: {}",
-                section.outline()
-            );
+        let lint = &surface.policy.lint;
+        // Printed even when nothing is set: what the defaults hold is the fact an author needs before writing.
+        let _ = writeln!(
+            out,
+            "  lint ({} rules set, the others at their default; `canon policy get` lists all):",
+            lint.set.len()
+        );
+        if !lint.exclude_lanes.is_empty() {
+            let _ = writeln!(out, "    exclude_lanes: {}", lint.exclude_lanes.join(", "));
         }
-        match &surface.policy.reviews {
-            Some(ReviewsSurface::Active { max_rounds, since }) => {
-                let since = since
-                    .as_ref()
-                    .map_or_else(String::new, |since| format!(" since={since}"));
-                let _ = writeln!(out, "  reviews: max_rounds={max_rounds}{since}");
-            }
-            Some(ReviewsSurface::Invalid { invalid }) => {
-                let _ = writeln!(out, "  reviews: <invalid: {invalid}>");
-            }
-            // Absent like `experimental.evidence_binding`: no line, and no round is capped.
-            None => {}
+        for line in lint
+            .rules
+            .iter()
+            .filter(|line| lint.set.contains(line.rule))
+        {
+            let _ = writeln!(out, "    {line}");
         }
         let _ = writeln!(out, "  clean: {}", surface.policy.clean);
         let _ = writeln!(out, "  diagnostics ({}):", surface.policy.diagnostics.len());

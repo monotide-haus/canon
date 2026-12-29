@@ -647,7 +647,7 @@ mod tests {
         assert_eq!(only_scenario(repo.path()).case.as_deref(), Some("failure"));
 
         // A case the repo never declared must not count toward
-        // `require_cases`: dropped, with a named diagnostic, and the
+        // `case-missing`: dropped, with a named diagnostic, and the
         // re-synced record no longer carries the old case.
         write_feature_with_tags(
             &repo.path().join(paths::SPECS_DIR),

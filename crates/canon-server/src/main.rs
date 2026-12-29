@@ -27,7 +27,7 @@ const USAGE: &str = "usage: canon-server <command> --config <file>, the command 
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
 --records-token-file <file>] [--leave <branch>]...]; export --repository <owner/name> --out <dir>; backup --out <dir>; \
 restore --repository <owner/name> --from <dir>; publish --repository <owner/name>; \
-migrate --repository <owner/name>; create --repository <owner/name> [--closed]; \
+migrate --repository <owner/name> [--approver <name> --note <text> --relayed-via <tool> --relay-ref <source>]; create --repository <owner/name> [--closed]; \
 import-works --repository <owner/name> --input <file> [--dry-run]; open --repository <owner/name>; archive [--repository <owner/name>] [--refill]; \
 replaced --repository <owner/name> [--confirmed <commit> --by <name>]; tokens <create|list|revoke> [--name <host>] \
 [--repositories <owner/name,owner/*|*>] [--read-only]; github-app --name <name>; check (takes no --config); --version";
@@ -80,6 +80,33 @@ impl Args {
     fn need<'a>(&'a self, name: &'a str) -> Result<&'a str, String> {
         self.get(name)
             .ok_or_else(|| format!("{} needs --{name}; {USAGE}", self.command))
+    }
+
+    /// The answer of a person that `migrate` passes on: all of its options or none.
+    fn approval(&self) -> Result<Option<migrate::Approval<'_>>, String> {
+        const OPTIONS: [&str; 4] = ["approver", "note", "relayed-via", "relay-ref"];
+        let given = OPTIONS.map(|name| self.get(name).filter(|value| !value.trim().is_empty()));
+        if let [Some(approver), Some(note), Some(relayed_via), Some(relay_ref)] = given {
+            return Ok(Some(migrate::Approval {
+                approver,
+                note,
+                relayed_via,
+                relay_ref,
+            }));
+        }
+        if OPTIONS.iter().all(|name| self.get(name).is_none()) {
+            return Ok(None);
+        }
+        let missing: Vec<String> = OPTIONS
+            .iter()
+            .zip(given)
+            .filter(|(_, value)| value.is_none())
+            .map(|(name, _)| format!("--{name}"))
+            .collect();
+        Err(format!(
+            "the approval of a policy lacks {}: it names who approved, their own words, the tool they were asked with and where they answered; nothing was changed",
+            missing.join(", ")
+        ))
     }
 
     fn repository(&self) -> Result<Repository, String> {
@@ -379,8 +406,14 @@ fn command(args: &Args) -> Result<Value, String> {
         }
         "migrate" => {
             let repository = args.repository()?;
-            migrate::migrate(&parts(&config)?.store, &config.canon, &repository)
-                .map_err(|problem| problem.to_string())
+            let approval = args.approval()?;
+            migrate::migrate(
+                &parts(&config)?.store,
+                &config.canon,
+                &repository,
+                approval.as_ref(),
+            )
+            .map_err(|problem| problem.to_string())
         }
         "archive" => {
             let parts = parts(&config)?;

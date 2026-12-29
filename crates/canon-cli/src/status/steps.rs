@@ -2,8 +2,10 @@
 
 use std::collections::BTreeSet;
 
+use canon_gate::asked::covers;
+use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::policy::subject_status_name;
-use canon_gate::review_gate::{review_gap, BriefStep, Look};
+use canon_gate::review_gate::{subject_guard, BriefStep, Look};
 use canon_gate::review_round_cap::{plan_review_ids, stage_of};
 use canon_gate::spec_coverage::{subject_change_ids, subject_scenarios};
 use canon_gate::{audit, GateContext};
@@ -15,7 +17,7 @@ use crate::brief::BriefStatus;
 use crate::role::Role;
 use crate::status::render::review_breakdown;
 use crate::status::report::{NextStep, StepActor, SubjectSummary};
-use crate::status::subjects::{counted, next_status, review_rule, Joins};
+use crate::status::subjects::{counted, next_status, review_target, Joins};
 
 /// `canon subjects move <id> --to verifying --reason …`: the reopen command
 /// status names for a red shipped subject (0.18 D3).
@@ -97,12 +99,12 @@ fn flow_step(
 /// The briefs the subject answers for that wait for the human (module doc):
 /// enforced and not approved, among its governing changes and, with none, its
 /// newest adopted change ([`SubjectSummary::briefs`]). A pending draft is not
-/// one of them.
+/// one of them. None where `brief-unapproved` is below `error`.
 fn blocking(summary: &SubjectSummary) -> Vec<&BriefStatus> {
     summary
         .briefs
         .iter()
-        .filter(|brief| brief.enforced && !brief.approved)
+        .filter(|brief| summary.brief_holds && brief.enforced && !brief.approved)
         .collect()
 }
 
@@ -516,8 +518,13 @@ pub(crate) fn subject_steps(
         });
     }
 
+    // Only what holds the subject back is a step: a rule below `error` does not.
+    let holds = |rule: RuleId| ctx.policy.lint.now(rule).level.blocks();
     if attested {
-        if let Some(first) = counted.iter().find(|s| !joins.verdict_state(s).0) {
+        if let Some(first) = counted
+            .iter()
+            .find(|s| holds(RuleId::EVIDENCE_MISSING) && !joins.verdict_state(s).0)
+        {
             next.push(NextStep {
                 actor: StepActor::Agent,
                 role: Some(Role::Implementer),
@@ -538,6 +545,7 @@ pub(crate) fn subject_steps(
         let other: Vec<&Scenario> = counted
             .iter()
             .copied()
+            .filter(|_| holds(RuleId::EVIDENCE_STEPS))
             .filter(|s| canon_gate::freshness::evidence_of_other_steps(ctx, s).is_some())
             .collect();
         if let Some(first) = other.first() {
@@ -564,10 +572,11 @@ pub(crate) fn subject_steps(
                 });
             }
         }
-        if let Some(first) = counted
-            .iter()
-            .find(|s| joins.verdict_state(s).1 && !canon_gate::acceptance::is_accepted(ctx, s))
-        {
+        if let Some(first) = counted.iter().find(|s| {
+            holds(RuleId::EVIDENCE_DIVERGENT)
+                && joins.verdict_state(s).1
+                && !canon_gate::acceptance::is_accepted(ctx, s)
+        }) {
             next.push(NextStep {
                 actor: StepActor::Agent,
                 role: Some(Role::Implementer),
@@ -581,9 +590,14 @@ pub(crate) fn subject_steps(
         }
     }
 
-    for (role, blocker) in
-        blocker_fixers(ctx, &joins.blockers_of(&subject_change_ids(ctx, subject)))
-    {
+    // A policy that says nothing of open blockers still has them closed before the subject moves on.
+    let blocker = RuleId::OPEN_BLOCKER;
+    let open = if holds(blocker) || !ctx.policy.lint.is_written(blocker) {
+        joins.blockers_of(&subject_change_ids(ctx, subject))
+    } else {
+        Vec::new()
+    };
+    for (role, blocker) in blocker_fixers(ctx, &open) {
         next.push(NextStep {
             actor: StepActor::Agent,
             role: Some(role),
@@ -611,11 +625,16 @@ pub(crate) fn subject_steps(
 
     // One review is the look at a fix and the scenario's own: named once.
     let looks = look_steps(id, summary);
-    if summary.review_due {
-        let distinct_actor = review_rule(ctx).is_some_and(|rr| rr.distinct_actor);
+    let review_target = review_target(ctx, status).filter(|_| holds(RuleId::REVIEW_MISSING));
+    if let Some(target) = review_target {
+        let unreviewed: BTreeSet<String> = subject_guard(ctx, subject, target)
+            .into_iter()
+            .filter(|v| v.rule() == Some(RuleId::REVIEW_MISSING) && v.blocks())
+            .map(|v| v.subject)
+            .collect();
         if let Some(first) = counted
             .iter()
-            .find(|s| joins.verdict_state(s).0 && review_gap(ctx, s, distinct_actor).is_some())
+            .find(|s| joins.verdict_state(s).0 && unreviewed.contains(s.scenario_id.as_str()))
         {
             next.push(NextStep {
                 actor: StepActor::Agent,
@@ -644,17 +663,19 @@ pub(crate) fn subject_steps(
     }
 
     // Audits (0.15 D3): a refuted latest audit always blocks; an owed
-    // sampled audit blocks once `require_audit` covers this status or
+    // sampled audit blocks once the scope of `audit-missing` holds this status or
     // the next one — the same rule the ship guard applies.
-    let audit_target = audit::active_require_audit(ctx)
-        .and_then(|(ra, _)| {
-            [Some(status), next_status(status)]
-                .into_iter()
-                .flatten()
-                .find(|s| ra.covers(*s))
+    let now = ctx.policy.lint.settings_at(At::Now);
+    let audit_target = [Some(status), next_status(status)]
+        .into_iter()
+        .flatten()
+        .find(|status| {
+            now.rule(RuleId::AUDIT_MISSING).level != Level::Off
+                && covers(now, RuleId::AUDIT_MISSING, Some(*status))
         })
         .unwrap_or(status);
-    let audit_gaps = audit::subject_audit_gaps(ctx, &subject.subject_id, audit_target);
+    let mut audit_gaps = audit::subject_audit_gaps(ctx, subject, audit_target);
+    audit_gaps.retain(canon_gate::Violation::blocks);
     let owned = subject_scenarios(ctx, &subject.subject_id);
     let project_of = |scenario: &str| {
         owned

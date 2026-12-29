@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_migrate" tests="1" failures="0" errors="0"><testcase name="migrate_lint_04_the_preview_shows_both_sides_and_the_move_keeps_comments_and_the_start_of_the_cap" classname="canon-cli::lint_migrate" /></testsuite></testsuites>

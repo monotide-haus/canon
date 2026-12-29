@@ -1,6 +1,6 @@
 //! The files canon users write or commit beside the ledger (0.57, #237): the brief's frontmatter and sections
-//! ([`brief`]), `canon.yaml` ([`canon_yaml`]), `.canon/policy.yaml` ([`policy_yaml`]), the approval files
-//! ([`approval`]) and the workflow and scale definitions (0.58, [`workflow`]).
+//! ([`brief`]), `canon.yaml` ([`canon_yaml`]), `.canon/policy.yaml` ([`policy_yaml`], its `lint` section [`lint`]), the
+//! approval files ([`approval`]) and the workflow and scale definitions (0.58, [`workflow`]).
 //!
 //! Each type here is the one its reader parses the file (or a section of it) with, and the committed
 //! `schemas/{brief,canon-yaml,policy-yaml,policy-approval,approval-relay}.schema.json` are generated from it
@@ -16,6 +16,7 @@ pub mod allowed_signers;
 pub mod approval;
 pub mod brief;
 pub mod canon_yaml;
+pub mod lint;
 pub mod policy_yaml;
 pub mod workflow;
 

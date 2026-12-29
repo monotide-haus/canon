@@ -1,6 +1,6 @@
 {
-  "policy_digest": "sha256:6105250ca5b6fe06d67d0342f24d3458a5831469d54f1ad4533cf360bc19570e",
+  "policy_digest": "sha256:1242385507ec21abfb88c7e098e79b1395aa5bc46a8c2225c2d132ab3d143c17",
   "approved_by": "alice",
   "approved_at": "2026-10-09T00:00:00Z",
-  "note": "approved require_evidence: true"
+  "note": "approved evidence-missing: error"
 }

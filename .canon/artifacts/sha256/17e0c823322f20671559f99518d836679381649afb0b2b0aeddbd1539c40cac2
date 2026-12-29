@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::ci_evidence" tests="1" failures="0" errors="0"><testcase name="gate_ci_run_06_an_unknown_code_tree_is_code_tree_unknown" classname="canon-cli::ci_evidence" /></testsuite></testsuites>

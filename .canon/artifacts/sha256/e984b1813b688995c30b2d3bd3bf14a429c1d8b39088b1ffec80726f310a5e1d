@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_history" tests="1" failures="0" errors="0"><testcase name="gate_lint_10_the_read_back_lists_every_rule" classname="canon-cli::lint_history" /></testsuite><testsuite name="canon-cli::lint_levels" tests="1" failures="0" errors="0"><testcase name="gate_lint_10_the_gate_names_each_rule_below_its_default" classname="canon-cli::lint_levels" /></testsuite></testsuites>

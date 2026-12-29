@@ -141,7 +141,7 @@ fn check(repo: &Path, change: &str) -> Output {
     run(repo, &["briefs", "check", change, "--json"])
 }
 
-/// `(rule, severity)` of the three rules' findings in a `briefs check --json` answer.
+/// `(rule, level)` of the three rules' findings in a `briefs check --json` answer.
 fn refs_findings(out: &Output) -> Vec<(String, String)> {
     let body = json_of(out);
     body["data"]["findings"]
@@ -152,7 +152,7 @@ fn refs_findings(out: &Output) -> Vec<(String, String)> {
         .map(|f| {
             (
                 f["rule"].as_str().unwrap_or_default().to_string(),
-                f["severity"].as_str().unwrap_or_default().to_string(),
+                f["level"].as_str().unwrap_or_default().to_string(),
             )
         })
         .collect()
@@ -220,7 +220,7 @@ fn authoring_brief_refs_01_a_brief_with_none_of_the_citations_has_three_blockers
     let found = refs_findings(&out);
     for rule in REFS {
         assert!(
-            found.contains(&(rule.to_string(), "blocker".to_string())),
+            found.contains(&(rule.to_string(), "error".to_string())),
             "{rule}: {found:?}"
         );
     }
@@ -376,7 +376,7 @@ fn authoring_brief_refs_05_a_module_the_map_does_not_list_is_a_blocker_naming_it
     let out = check(r, "add-login");
     assert_eq!(
         refs_findings(&out),
-        [("brief.module-place".to_string(), "blocker".to_string())]
+        [("brief.module-place".to_string(), "error".to_string())]
     );
     let body = json_of(&out);
     let found = finding(&body, "brief.module-place");
@@ -392,7 +392,7 @@ fn authoring_brief_refs_05_a_module_the_map_does_not_list_is_a_blocker_naming_it
     write_brief(r, "add-login", &brief_text(&none, SOURCE, ""));
     assert_eq!(
         refs_findings(&check(r, "add-login")),
-        [("brief.module-place".to_string(), "blocker".to_string())]
+        [("brief.module-place".to_string(), "error".to_string())]
     );
 }
 
@@ -416,7 +416,7 @@ fn authoring_brief_refs_06_a_list_of_imports_of_the_form_repo_at_sha_colon_path_
 fn authoring_brief_refs_07_an_imports_that_is_a_bare_none_or_has_no_reason_is_a_blocker() {
     let dir = repo(ALL_THREE);
     let r = dir.path();
-    let blocked = [("brief.imports".to_string(), "blocker".to_string())];
+    let blocked = [("brief.imports".to_string(), "error".to_string())];
     for imports in [
         "imports: none\n",
         "imports: { none: \"\" }\n",
@@ -484,7 +484,7 @@ fn authoring_brief_refs_08_a_renamed_design_anchor_is_a_blocker_on_an_unapproved
     let out = check(r, "add-login");
     assert_eq!(
         refs_findings(&out),
-        [("brief.design-ref".to_string(), "advisory".to_string())]
+        [("brief.design-ref".to_string(), "warn".to_string())]
     );
     assert_eq!(blockers(&out), 0);
     assert_eq!(json_of(&out)["data"]["approved"], true);
@@ -492,7 +492,7 @@ fn authoring_brief_refs_08_a_renamed_design_anchor_is_a_blocker_on_an_unapproved
     let out = check(r, "add-search");
     assert_eq!(
         refs_findings(&out),
-        [("brief.design-ref".to_string(), "blocker".to_string())]
+        [("brief.design-ref".to_string(), "error".to_string())]
     );
     let body = json_of(&out);
     assert_eq!(
@@ -510,7 +510,7 @@ fn authoring_brief_refs_08_a_renamed_design_anchor_is_a_blocker_on_an_unapproved
     .expect("design file");
     let out = check(r, "add-login");
     assert!(
-        refs_findings(&out).contains(&("brief.module-place".to_string(), "advisory".to_string())),
+        refs_findings(&out).contains(&("brief.module-place".to_string(), "warn".to_string())),
         "{}",
         String::from_utf8_lossy(&out.stdout)
     );
@@ -552,7 +552,7 @@ fn authoring_brief_refs_09_an_approved_brief_with_no_citations_stays_clean_until
     let found = refs_findings(&out);
     for rule in REFS {
         assert!(
-            found.contains(&(rule.to_string(), "blocker".to_string())),
+            found.contains(&(rule.to_string(), "error".to_string())),
             "{rule}: {found:?}"
         );
     }
@@ -674,7 +674,7 @@ fn at(rev: &str, anchor: &str) -> String {
     format!("docs/design/x.md@{rev}#{anchor}")
 }
 
-/// `(rule, severity, hint)` of the design findings of the brief now.
+/// `(rule, level, hint)` of the design findings of the brief now.
 fn design_findings(repo: &Path) -> Vec<(String, String, String)> {
     let body = json_of(&check(repo, "add-login"));
     body["data"]["findings"]
@@ -691,7 +691,7 @@ fn design_findings(repo: &Path) -> Vec<(String, String, String)> {
         })
         .map(|f| {
             let text = |key: &str| f[key].as_str().unwrap_or_default().to_string();
-            (text("rule"), text("severity"), text("hint"))
+            (text("rule"), text("level"), text("hint"))
         })
         .collect()
 }
@@ -699,7 +699,7 @@ fn design_findings(repo: &Path) -> Vec<(String, String, String)> {
 fn rules(found: &[(String, String, String)]) -> Vec<(&str, &str)> {
     found
         .iter()
-        .map(|(rule, severity, _)| (rule.as_str(), severity.as_str()))
+        .map(|(rule, level, _)| (rule.as_str(), level.as_str()))
         .collect()
 }
 
@@ -717,7 +717,7 @@ fn passes(repo: &Path) {
 /// The hint of the one design blocker of the brief, raised by `rule`.
 fn blocked_by(repo: &Path, rule: &str) -> String {
     let found = design_findings(repo);
-    assert_eq!(rules(&found), [(rule, "blocker")], "{found:?}");
+    assert_eq!(rules(&found), [(rule, "error")], "{found:?}");
     assert_eq!(check(repo, "add-login").status.code(), Some(1));
     found[0].2.clone()
 }
@@ -1399,7 +1399,7 @@ fn authoring_design_pin_21_a_swapped_or_removed_pin_keeps_the_approval_and_draws
         let text = std::fs::read_to_string(&path).expect("brief");
         std::fs::write(&path, format!("{text}\n{approval}\n")).expect("brief");
     };
-    let advisory = |rule: &'static str| (rule, "advisory");
+    let advisory = |rule: &'static str| (rule, "warn");
     let still_approved = || {
         let out = check(r, "add-login");
         assert_eq!(blockers(&out), 0);
@@ -1497,7 +1497,7 @@ fn paths(globs: &[&str]) -> String {
     format!("briefs:\n  require_refs:\n    design:\n      paths: {globs:?}\n")
 }
 
-/// `(severity, hint)` of the design path findings of the brief now.
+/// `(level, hint)` of the design path findings of the brief now.
 fn path_findings(repo: &Path) -> Vec<(String, String)> {
     json_of(&check(repo, "add-login"))["data"]["findings"]
         .as_array()
@@ -1506,7 +1506,7 @@ fn path_findings(repo: &Path) -> Vec<(String, String)> {
         .filter(|f| f["rule"] == "brief.design-path")
         .map(|f| {
             let text = |key: &str| f[key].as_str().unwrap_or_default().to_string();
-            (text("severity"), text("hint"))
+            (text("level"), text("hint"))
         })
         .collect()
 }
@@ -1520,8 +1520,8 @@ fn a_design_path_that_matches_no_tracked_file_is_named_and_blocks_nothing() {
     // The path that matches the tracked file is not named.
     let found = path_findings(r);
     assert_eq!(found.len(), 1, "{found:?}");
-    let (severity, hint) = &found[0];
-    assert_eq!(severity, "advisory");
+    let (level, hint) = &found[0];
+    assert_eq!(level, "warn");
     assert!(
         hint.contains(&format!("`{BRACED}`")) && hint.contains("does not expand braces"),
         "{hint}"

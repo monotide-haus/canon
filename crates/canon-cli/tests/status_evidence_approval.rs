@@ -459,7 +459,7 @@ fn format_files_05_status_warns_on_a_broken_relay_file_and_approve_without_a_ref
 fn format_files_11_briefs_approve_refuses_an_unapproved_policy_that_breaks_its_schema() {
     let dir = repo();
     let repo = dir.path();
-    let policy = b"staleness:\n  max_commits_behind: lots\n";
+    let policy = b"trust_required: [human]\n";
     std::fs::write(repo.join(".canon/policy.yaml"), policy).unwrap();
     let approval_file = repo.join(".canon/policy.approval.json");
     let brief = std::fs::read(brief_path(repo)).unwrap();
@@ -684,8 +684,8 @@ fn atip_release050_18_a_file_nothing_read_leaves_the_digest_and_an_unreadable_fi
     let first = status(repo)["data"]["inputs"].clone();
     std::fs::write(repo.join("unrelated.txt"), "nothing reads this").unwrap();
     assert_eq!(
-        status(repo)["data"]["inputs"]["digest"],
-        first["digest"],
+        status(repo)["data"]["inputs"],
+        first,
         "a file nothing read does not change it"
     );
     // The stored copy of the report is read when the evidence totals are computed; with every copy gone it is not in `files`.

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::evidence_audit" tests="1" failures="0" errors="0"><testcase name="a_sampled_audit_picks_deterministically_and_owes_until_confirmed" classname="canon-cli::evidence_audit" /></testsuite></testsuites>

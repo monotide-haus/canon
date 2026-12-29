@@ -11,6 +11,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 
@@ -27,7 +29,7 @@ const WHOLE_READ: &str = "CANON_TEST_WHOLE_READ";
 const DIGEST_OF_E: &str = "<digest of e>";
 
 const YAML: &str = "storage:\n  mode: local\n  attachments: git\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\n    - id: web\n      root: web/specs\nwrite:\n  promote: auto\n";
-const POLICY: &str = "spec_coverage:\n  require_evidence: true\n  require_review: {}\n";
+const POLICY: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
 
 const BRIEF: &str = "# Change\n\n\
 ## Intent\n\nChange\n\nVisitors lose their cart when they switch devices.\n\n\
@@ -415,8 +417,8 @@ fn share_an_unmarked_fix(repo: &Path) {
             ok(repo, &["subjects", "move", subject, "--to", status]);
         }
     }
-    let policy = "spec_coverage:\n  require_evidence: true\n  require_review:\n    block_on_findings: true\n";
-    std::fs::write(repo.join(".canon/policy.yaml"), policy).unwrap();
+    let policy = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n";
+    policy::put(repo, policy);
     ok(
         repo,
         &["policy", "approve", "--approver", "Ana", "--note", "Go"],
@@ -587,7 +589,7 @@ fn fixture() -> TempDir {
             "root",
         ],
     );
-    std::fs::write(r.join(".canon/policy.yaml"), POLICY).unwrap();
+    policy::put(r, POLICY);
     std::fs::write(r.join(".canon/changes/a/tasks.md"), "- [ ] 1 Do it\n").unwrap();
     for (scenario, project, _) in SCENARIOS {
         ok(r, &add(scenario, project, "first run", "impl"));

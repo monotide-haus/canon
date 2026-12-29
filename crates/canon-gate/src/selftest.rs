@@ -70,6 +70,8 @@ use canon_model::approval::{
     ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, DsseEnvelope, DsseSignature,
     RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
 };
+use canon_model::files::approval::PolicyApproval;
+use canon_model::paths::{POLICY_APPROVAL_FILE, POLICY_FILE};
 use canon_model::{
     Actor, AuditResult, ChangeDecision, ChangeId, ChangeState, Envelope, EvidenceApproval,
     EvidenceAudit, EvidenceRecord, EvidenceVerdict, Finding, FindingSeverity, FlaggedOverlay,
@@ -81,12 +83,14 @@ use canon_store::git::GitCall;
 use canon_store::git_tier::GitTier;
 use canon_store::storage::LEDGER_ROOT;
 use canon_store::tier::{RawWrite, Tier};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
+use sha2::{Digest as _, Sha256};
 
 use crate::checkbox::gate_task;
 use crate::context::{GateContext, GateCtx};
 use crate::dispatch::check_set;
 use crate::failure_class::FailureClass;
+use crate::lint::{next_history, Before};
 use crate::markers::EvidenceNote;
 
 /// A scratch directory for one selftest fixture, deleted best-effort on
@@ -134,9 +138,41 @@ fn envelope(role: &str) -> Envelope {
 }
 
 fn write_policy_yaml(dir: &Path, contents: &str) {
-    let canon_dir = dir.join(".canon");
-    std::fs::create_dir_all(&canon_dir).expect("create fixture .canon/ dir");
-    std::fs::write(canon_dir.join("policy.yaml"), contents).expect("write fixture policy.yaml");
+    write_policy_always_in_force(dir, contents);
+}
+
+/// Writes the policy `contents` under the repository `dir` with an approval that says it always held. Without one a lint rule
+/// judges no record that is there already, so a fixture of old records would show nothing.
+///
+/// # Panics
+/// On a policy whose lint rules are wrong, and where the files cannot be written.
+pub fn write_policy_always_in_force(dir: &Path, contents: &str) {
+    let history = next_history(contents, Before::Never, DateTime::UNIX_EPOCH)
+        .expect("the lint rules of a fixture policy")
+        .steps;
+    let approval = PolicyApproval {
+        format: Some(2),
+        policy_digest: format!("sha256:{:x}", Sha256::digest(contents)),
+        approved_by: "owner".to_string(),
+        approved_at: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
+        meaning: None,
+        note: None,
+        relay: None,
+        on_behalf_of: None,
+        quoted_from: None,
+        operation_id: None,
+        history,
+    };
+    let approval = serde_json::to_vec_pretty(&approval).expect("serialize the fixture approval");
+    for (file, bytes) in [
+        (POLICY_FILE, contents.as_bytes()),
+        (POLICY_APPROVAL_FILE, approval.as_slice()),
+    ] {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().expect("a file of .canon/"))
+            .expect("create fixture .canon/ dir");
+        std::fs::write(path, bytes).expect("write a fixture policy file");
+    }
 }
 
 /// Insert an extra raw-JSON companion key (`class` — the ONE field
@@ -322,7 +358,7 @@ fn build_flagged(dir: &Path) {
 }
 
 fn build_open_blocker(dir: &Path) {
-    write_policy_yaml(dir, "spec_coverage:\n  require_review: {}\n");
+    write_policy_yaml(dir, "lint: { rules: { review-missing: error, open-blocker: error, blocker-unverified: error } }\n");
     let change_id = ChangeId::parse("selftest-open-blocker").expect("valid ChangeId");
     let subject = Subject::new(
         Envelope::new(
@@ -667,7 +703,10 @@ fn build_finding_id_conflict(dir: &Path) {
 }
 
 fn build_review_round_cap(dir: &Path) {
-    write_policy_yaml(dir, "reviews:\n  max_rounds: 3\n");
+    write_policy_yaml(
+        dir,
+        "lint: { rules: { review-rounds: { level: error, options: { max_rounds: 3 } } } }\n",
+    );
     let change_id = ChangeId::parse("selftest-round-cap").expect("valid ChangeId");
     let tier = GitTier::new(ledger_root(dir));
     for round in [4, 5] {
@@ -704,6 +743,7 @@ fn run_check_fixture(build: fn(&Path), now: DateTime<Utc>) -> BTreeSet<(FailureC
     check_set(true)
         .iter()
         .flat_map(|check| check.run(&gate_context))
+        .filter(crate::Violation::blocks)
         .map(|v| v.pair())
         .collect()
 }

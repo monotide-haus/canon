@@ -2,10 +2,18 @@
 //! checker for a change's PRD brief ([`crate::brief_template`]).
 //!
 //! # Findings
-//! Each finding carries a namespaced rule id ([`RULES`]), a severity, the
-//! section key, a line, an excerpt and a hint. Exit `0` clean (advisories
-//! allowed), `2` blocker findings, `1` an operational error with a stable
-//! string `error.code`.
+//! Each finding carries a namespaced rule id, a level, the section key, a
+//! line, an excerpt and a hint. Exit `0` without a finding at `error`, `1`
+//! with one or with an operational error with a stable string `error.code`.
+//!
+//! The rules and their defaults are the `brief.*` and `prose.*` rows of
+//! [`canon_gate::lint::RULES`]; the policy gives each one a level. A rule of
+//! [`FIXED_BRIEF_RULES`] takes none and its finding says `fixed`: the brief is
+//! false or does not read, or its writer had no right. An approved brief is
+//! judged by what was approved when it was approved, a draft by the policy in
+//! force. Below, a blocker is a rule at `error` by default, an advisory one at
+//! `warn`. `info` is counted in the text, `hint` is in `--json` only, and a rule
+//! at `off` is not asked.
 //!
 //! - **Blockers (structure, `brief.*`)**: a missing, duplicated or
 //!   out-of-order section; a flow with no steps or a duplicate step id;
@@ -26,7 +34,7 @@
 //! - **Blockers of a draft (0.62)**: a brief that is neither approved nor shipped cites no code
 //!   (`prose.code-citation`: file names, paths, dotted and snake-case names, names with parentheses, and camel-case
 //!   names in code; canon's own names and those the one `User names:` line lists pass) and keeps every `##` heading
-//!   inside a contract section (`brief.stray-heading`). No waiver clears either on a draft.
+//!   inside a contract section (`brief.stray-heading`). No waiver clears either on a draft while its rule blocks.
 //! - **Advisories (prose, `prose.*`)**: closed per-language phrase lists
 //!   (evaluative, connective, contrast, colloquial, degree, and the stock
 //!   AI vocabulary `prose.ai-vocabulary`), sentence and paragraph length,
@@ -57,6 +65,8 @@
 //!   `zh` text gets the structure rules and no prose rule but `prose.code-citation`; `ja` text gets the Japanese lists, `prose.ja-ending` (one style per section) and `prose.ja-wording`. The
 //!   sentence rules read no `Source: <path>` or `Approved:` line; `prose.code-citation` reads every contract line, so
 //!   of those it skips only the one `Source:` line above the first section and canon's approval line.
+//! - **`brief.set-aside` (advisory)**: a line that sets an option aside names no decision, or nothing but the
+//!   decision (0.73). A decision is a word that matches `workflows.patterns`; without a pattern the rule is not asked.
 //! - **`brief.legacy` (advisory)**: a brief with fewer than two known section
 //!   headings (every brief before 0.19) is read as before; no other rule
 //!   applies to it.
@@ -76,8 +86,9 @@
 //! # Waivers
 //! The frontmatter's `waive` list waives one rule in one section; each entry
 //! has `rule`, `section`, `reason` and optionally `match`, and the reason is
-//! required. The output lists every waiver, with the severity of the rule it
-//! waives. There is no global switch. With `match: "<text>"` only the rule's
+//! required. The output lists every waiver, with the level of the rule it
+//! waives. Waivers come first and what is left takes its level, so a waiver of a
+//! rule at `off` matches nothing. With `match: "<text>"` only the rule's
 //! findings in that section whose matched text (`Finding::matched`, the
 //! phrase, date or value the rule matched) or excerpt contains `<text>` are
 //! cleared, never the hint (an effective date is waived with `match: "<the
@@ -88,7 +99,7 @@
 //! it is read. A finding about the whole brief (no section: the total of
 //! `prose.length`) is waived with the section key `brief`. The frontmatter is
 //! outside the contract (0.62), so a waiver added after the approval keeps it.
-//! No waiver clears `prose.code-citation` or `brief.stray-heading` on a draft.
+//! No waiver clears `prose.code-citation` or `brief.stray-heading` on a draft while the rule is at `error`.
 //!
 //! # Flow coverage
 //! The flow rules read scenarios through [`flow_scenarios`], the one
@@ -109,13 +120,15 @@
 use std::borrow::Cow;
 use std::path::Path;
 
+use canon_gate::lint::{At, Level, LintPolicy, Outcome, RuleId, FIXED_BRIEF_RULES, RULES};
 use canon_ingest::contract;
+use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::brief_refs::{RefFinding, Refs};
 use crate::brief_template::ChangeKind;
-use crate::brief_words::{self, Words};
+use crate::brief_words::Words;
 use crate::cli_error::CliError;
 use crate::language::{Language, Resolved};
 
@@ -124,6 +137,7 @@ mod commands;
 mod flow;
 mod load;
 mod prose;
+mod set_aside;
 mod structure;
 mod wording;
 
@@ -138,12 +152,14 @@ pub use flow::{
 };
 pub(crate) use flow::{flow_indexes_over, TaggedScenario};
 pub use load::{
-    check, check_for, check_text, check_to_read, guard_blockers, parse_sections, status_report,
+    check, check_for, check_text, check_to_read, parse_sections, ship_violations, status_report,
     BriefSection, Checked, FlowStep, Phase,
 };
 pub(crate) use load::{check_change_for, resolve_change};
 pub use prose::prose_tally;
 use prose::{lengths, prose, scope_of, section_tally};
+use set_aside::set_aside_rules;
+pub use set_aside::References;
 pub(crate) use structure::excerpt;
 use structure::{
     apply_waivers, chore_rules, coverage, flow_and_detail, placeholders, sections, structure,
@@ -153,71 +169,82 @@ use structure::{
 /// Exit code for blocker findings (D4: a finding is exit 1).
 const EXIT_BLOCKERS: u8 = crate::cli_error::EXIT_FAILED;
 
-/// A finding's severity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum Severity {
-    Blocker,
-    Advisory,
+/// The rules of [`FIXED_BRIEF_RULES`] that block. The rest of them only tell, and what a delegated approval asks reads them.
+const FIXED_BLOCKERS: [&str; 6] = [
+    "brief.section-duplicate",
+    "brief.flow-duplicate-id",
+    "brief.waiver-invalid",
+    "brief.frontmatter-invalid",
+    OLD_FORMAT_RULE,
+    UNATTRIBUTED_RULE,
+];
+
+/// The name of every rule a finding or a waiver may carry: the brief rules of the table of the lint rules, and those that
+/// take no level.
+pub(crate) fn rule_names() -> impl Iterator<Item = &'static str> {
+    RULES
+        .iter()
+        .map(|spec| spec.id.as_str())
+        .filter(|name| name.starts_with("brief.") || name.starts_with("prose."))
+        .chain(FIXED_BRIEF_RULES)
 }
 
-impl Severity {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Severity::Blocker => "blocker",
-            Severity::Advisory => "advisory",
+/// The level of `rule` where no policy says one, and whether none can: `None` for a name that is no rule of a brief.
+fn default_level(rule: &str) -> Option<(Level, bool)> {
+    if FIXED_BRIEF_RULES.contains(&rule) {
+        let level = if FIXED_BLOCKERS.contains(&rule) {
+            Level::Error
+        } else {
+            Level::Warn
+        };
+        return Some((level, true));
+    }
+    rule_names()
+        .any(|name| name == rule)
+        .then(|| RuleId::parse(rule))
+        .flatten()
+        .map(|rule| (rule.spec().default, false))
+}
+
+/// What gives the rules of one brief their levels: the policy, and when the brief was written.
+#[derive(Debug, Clone, Copy)]
+struct Levels<'a> {
+    lint: &'a LintPolicy,
+    at: At,
+}
+
+impl Levels<'_> {
+    /// The level of `rule` for this brief, `off` where it is not asked; `None` for a name that is no rule of a brief.
+    fn of(self, rule: &str) -> Option<Level> {
+        let (level, fixed) = default_level(rule)?;
+        if fixed {
+            return Some(level);
+        }
+        match self.lint.judge(RuleId::parse(rule)?, self.at, |_| true) {
+            Outcome::Broken(level) => Some(level),
+            Outcome::Clear | Outcome::Spared => Some(Level::Off),
         }
     }
-}
 
-/// Every rule id and its severity. A waiver names one of these.
-pub const RULES: [(&str, Severity); 45] = [
-    ("brief.section-missing", Severity::Blocker),
-    ("brief.section-duplicate", Severity::Blocker),
-    ("brief.section-order", Severity::Blocker),
-    ("brief.placeholder", Severity::Blocker),
-    ("brief.flow-no-steps", Severity::Blocker),
-    ("brief.flow-duplicate-id", Severity::Blocker),
-    ("brief.detail-mismatch", Severity::Blocker),
-    ("brief.flow-uncovered", Severity::Blocker),
-    ("brief.flow-no-failure", Severity::Blocker),
-    ("brief.chore-section", Severity::Blocker),
-    ("brief.chore-category", Severity::Blocker),
-    ("brief.chore-empty", Severity::Blocker),
-    ("brief.waiver-invalid", Severity::Blocker),
-    ("brief.frontmatter-invalid", Severity::Blocker),
-    ("brief.old-format", Severity::Blocker),
-    ("brief.design-ref", Severity::Blocker),
-    ("brief.conditional-ref", Severity::Blocker),
-    ("brief.module-place", Severity::Blocker),
-    ("brief.imports", Severity::Blocker),
-    ("brief.stray-heading", Severity::Blocker),
-    ("brief.unattributed", Severity::Blocker),
-    ("brief.legacy", Severity::Advisory),
-    (brief_words::DELETION_RULE, Severity::Advisory),
-    (brief_words::CONTACT_RULE, Severity::Advisory),
-    (brief_words::NO_KIND_RULE, Severity::Advisory),
-    (brief_words::TOUCHES_MISSING_RULE, Severity::Advisory),
-    (REPLACED_RULE, Severity::Advisory),
-    (crate::brief_refs::PINS_CHANGED_RULE, Severity::Advisory),
-    (crate::brief_refs::DESIGN_PATH_RULE, Severity::Advisory),
-    ("prose.evaluative", Severity::Advisory),
-    ("prose.connective", Severity::Advisory),
-    ("prose.contrast", Severity::Advisory),
-    ("prose.colloquial", Severity::Advisory),
-    ("prose.degree", Severity::Advisory),
-    ("prose.sentence-length", Severity::Advisory),
-    ("prose.paragraph-length", Severity::Advisory),
-    ("prose.key-sentence", Severity::Advisory),
-    ("prose.code-citation", Severity::Blocker),
-    ("prose.parenthetical", Severity::Advisory),
-    ("prose.decision-history", Severity::Advisory),
-    ("prose.ai-vocabulary", Severity::Advisory),
-    ("prose.ko-ending", Severity::Advisory),
-    ("prose.ja-ending", Severity::Advisory),
-    ("prose.ja-wording", Severity::Advisory),
-    ("prose.length", Severity::Advisory),
-];
+    /// `findings` at their levels, less those of a rule that is not asked. A finding made below the default of its rule (a
+    /// citation of an approved brief that no longer holds) stays at or below that.
+    fn grade(self, mut findings: Vec<Finding>) -> Vec<Finding> {
+        findings.retain_mut(|finding| {
+            let (Some(level), Some((default, _))) =
+                (self.of(&finding.rule), default_level(&finding.rule))
+            else {
+                return true;
+            };
+            finding.level = if finding.level < default {
+                level.min(finding.level)
+            } else {
+                level
+            };
+            finding.level != Level::Off
+        });
+        findings
+    }
+}
 
 /// The blocker rules that grade the scenarios against the brief rather than
 /// the brief itself. They gate shipping; `canon briefs approve` ignores them,
@@ -234,31 +261,27 @@ const CODE_CITATION_RULE: &str = "prose.code-citation";
 /// A `##` heading no contract section holds.
 const STRAY_HEADING_RULE: &str = "brief.stray-heading";
 
-/// The blockers of a draft only: an approved or shipped brief skips them, and a draft takes no waiver of them.
+/// The rules of a draft only: an approved or shipped brief skips them, and a draft takes no waiver of one that blocks it.
 fn is_draft_rule(rule: &str) -> bool {
     [CODE_CITATION_RULE, STRAY_HEADING_RULE].contains(&rule.trim())
 }
 
-/// Whether `finding` is one of the two a code name raises on a draft: the citation, and a waiver of its rule, which a draft
+/// Whether `finding` is one of the two a code name blocks a draft with: the citation, and a waiver of its rule, which a draft
 /// does not take. A standing approving review lets both by at approval (0.62.3).
 pub(crate) fn names_code(finding: &Finding) -> bool {
-    finding.rule == CODE_CITATION_RULE
+    finding.level.blocks() && finding.rule == CODE_CITATION_RULE
         || (finding.rule == "brief.waiver-invalid"
             && finding.excerpt.starts_with("rule prose.code-citation "))
-}
-
-fn severity_of(rule: &str) -> Option<Severity> {
-    RULES
-        .iter()
-        .find(|(id, _)| *id == rule)
-        .map(|(_, severity)| *severity)
 }
 
 /// One finding.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct Finding {
     pub rule: String,
-    pub severity: Severity,
+    /// `error` stops the check; `warn` is said, `info` is counted and `hint` is here only.
+    pub level: Level,
+    /// The rule takes no level: it says that the brief is false or does not read, or that its writer had no right.
+    pub fixed: bool,
     /// The section key the finding is in; `None` for a whole-brief finding.
     pub section: Option<String>,
     pub line: usize,
@@ -277,15 +300,15 @@ struct Hit {
     hint: String,
 }
 
-/// One waiver comment, with the severity of the rule it waives and
-/// whether it matched a finding.
+/// One `waive` entry, with the level of the rule it waives and whether it
+/// matched a finding.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct Waiver {
     pub rule: String,
     pub section: String,
     pub reason: String,
     pub line: usize,
-    pub severity: Option<Severity>,
+    pub level: Level,
     pub applied: bool,
     /// `match="<text>"`: the waiver clears only the findings whose excerpt or
     /// matched text contains it; `None` clears the rule in the whole section.
@@ -296,8 +319,21 @@ pub struct Waiver {
 /// The finding counts `canon status` shows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Counts {
+    /// The findings at `error`.
     pub blockers: usize,
+    /// The findings at `warn`.
     pub advisories: usize,
+    /// The findings at `info`, when there are any.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub info: usize,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde calls it with a reference"
+)]
+const fn is_zero(count: &usize) -> bool {
+    *count == 0
 }
 
 /// What reading a brief found.
@@ -325,33 +361,33 @@ pub struct Evaluation {
 
 impl Evaluation {
     pub fn counts(&self) -> Counts {
-        let blockers = self
-            .findings
-            .iter()
-            .filter(|f| f.severity == Severity::Blocker)
-            .count();
+        let at = |level| self.findings.iter().filter(|f| f.level == level).count();
         Counts {
-            blockers,
-            advisories: self.findings.len() - blockers,
+            blockers: at(Level::Error),
+            advisories: at(Level::Warn),
+            info: at(Level::Info),
         }
     }
 
-    fn has(&self, rules: &[&str]) -> bool {
+    /// Whether a finding of one of `rules` blocks.
+    fn blocked_by(&self, rules: &[&str]) -> bool {
         self.findings
             .iter()
-            .any(|f| rules.contains(&f.rule.as_str()))
+            .any(|f| f.level.blocks() && rules.contains(&f.rule.as_str()))
     }
 }
 
+/// `found` before a policy gives its rule a level.
 fn finding_of(found: RefFinding) -> Finding {
-    let severity = if found.advisory {
-        Severity::Advisory
-    } else {
-        severity_of(found.rule).expect("every emitted rule is in RULES")
-    };
+    let (default, fixed) = default_level(found.rule).expect("every emitted rule is a rule");
     Finding {
         rule: found.rule.to_string(),
-        severity,
+        level: if found.advisory {
+            default.min(Level::Warn)
+        } else {
+            default
+        },
+        fixed,
         section: None,
         line: found.line,
         excerpt: found.excerpt,
@@ -374,15 +410,23 @@ pub fn evaluate(
     let rules = RepoRules {
         language: resolved,
         words: &Words::default(),
+        references: &References::default(),
+        lint: &LintPolicy::default(),
+        approved_at: None,
     };
     evaluate_with_approval(text, rules, flows, refs, None, false, &|| false)
 }
 
-/// What a repository's settings read a brief by: its language, and the words a delegated approval asks about.
+/// What a repository reads a brief by: its language, the words a delegated approval asks about, what names a decision, the
+/// levels of its rules, and when the brief was approved. An approved brief is judged by what was approved then, a draft by
+/// the policy in force.
 #[derive(Debug, Clone, Copy)]
 pub struct RepoRules<'a> {
     pub language: &'a Resolved,
     pub words: &'a Words,
+    pub references: &'a References,
+    pub lint: &'a LintPolicy,
+    pub approved_at: Option<DateTime<Utc>>,
 }
 
 /// Like [`evaluate`], using an authoritative `approval_override` (e.g. from `change_state`
@@ -400,10 +444,17 @@ pub fn evaluate_with_approval(
     let RepoRules {
         language: resolved,
         words,
+        references,
+        lint,
+        approved_at,
     } = rules;
     let language = &resolved.language;
     let approval = approval_override.unwrap_or_else(|| crate::brief::approval_of(text));
     let approved = approval.covers_text() || (carries && approval.approved());
+    let levels = Levels {
+        lint,
+        at: approved_at.filter(|_| approved).map_or(At::Now, At::Record),
+    };
     // The contract is laid out over `\n` line endings, so every rule reads the same lines.
     let unix: Cow<'_, str> = if text.contains('\r') {
         Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
@@ -448,8 +499,12 @@ pub fn evaluate_with_approval(
             "a pre-0.19 brief is read as before; the structure and prose rules do not apply to it. `canon changes create` writes the PRD format".to_string(),
         );
         word_rules(&mut out, text, &brief, words);
-        let (mut findings, waivers) =
-            apply_waivers(out.findings, brief.frontmatter.as_ref(), false);
+        let (mut findings, waivers) = apply_waivers(
+            levels.grade(out.findings),
+            brief.frontmatter.as_ref(),
+            false,
+            levels,
+        );
         replaced_findings(&mut findings, text, language);
         return Evaluation {
             findings,
@@ -525,6 +580,7 @@ pub fn evaluate_with_approval(
     code_citations(&mut out, text, &brief, &layout);
     touches_rules(&mut out, &brief, words);
     word_rules(&mut out, text, &brief, words);
+    set_aside_rules(&mut out, text, &secs, language, references);
     let open_questions = secs.iter().find(|s| s.key == "questions").map_or(0, |s| {
         s.body().iter().filter(|l| !is_none_answer(&l.text)).count()
     });
@@ -534,15 +590,16 @@ pub fn evaluate_with_approval(
         .map(|s| s.key.clone())
         .collect();
 
+    let graded = levels.grade(out.findings);
     // `shipped` reads the ledger, so it is asked only when the answer matters.
-    let touches_draft_rule = out.findings.iter().any(|f| is_draft_rule(&f.rule))
+    let touches_draft_rule = graded.iter().any(|f| is_draft_rule(&f.rule))
         || brief
             .frontmatter
             .iter()
             .flat_map(|f| f.waivers.iter())
             .any(|w| w.rule.as_deref().is_some_and(is_draft_rule));
     let draft = touches_draft_rule && !approved && !shipped();
-    let (mut findings, waivers) = apply_waivers(out.findings, brief.frontmatter.as_ref(), draft);
+    let (mut findings, waivers) = apply_waivers(graded, brief.frontmatter.as_ref(), draft, levels);
     if !draft {
         findings.retain(|f| !is_draft_rule(&f.rule));
     }
@@ -586,8 +643,13 @@ fn replaced_findings(findings: &mut Vec<Finding>, text: &str, language: &Languag
 }
 
 /// The citations of pinned files in `text` that fail and no waiver clears, judged as on a brief not yet approved, a
-/// citation that names no commit included: what keeps a new approval of an approved brief from being recorded.
-pub(crate) fn failing_pins(repo: &Path, path: &Path, text: &str) -> Result<Vec<Finding>, CliError> {
+/// citation that names no commit included, at the levels of `lint`: what keeps a new approval of an approved brief from being recorded.
+pub(crate) fn failing_pins(
+    repo: &Path,
+    path: &Path,
+    text: &str,
+    lint: &LintPolicy,
+) -> Result<Vec<Finding>, CliError> {
     let Some(refs) = Refs::load(repo, path, false)? else {
         return Ok(Vec::new());
     };
@@ -600,7 +662,15 @@ pub(crate) fn failing_pins(repo: &Path, path: &Path, text: &str) -> Result<Vec<F
         .filter(|f| f.failed_pin)
         .map(finding_of)
         .collect();
-    Ok(apply_waivers(found, brief.frontmatter.as_ref(), false).0)
+    let levels = Levels { lint, at: At::Now };
+    let (mut found, _) = apply_waivers(
+        levels.grade(found),
+        brief.frontmatter.as_ref(),
+        false,
+        levels,
+    );
+    found.retain(|finding| finding.level.blocks());
+    Ok(found)
 }
 
 /// Whether `text` is a chore brief ([`canon_ingest::brief::is_chore`]).

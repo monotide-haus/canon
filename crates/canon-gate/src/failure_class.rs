@@ -2,7 +2,7 @@
 //! eleven strings every wave-2 check (coverage/D3a, verdict-ledger/D3b,
 //! staleness, trust-ladder promotion, the flag ratchet,
 //! `gated-task-completion`'s checkbox-flip guard,
-//! `spec_coverage.require_review`'s open-blocker rule, and the audit
+//! the open-blocker rule, and the audit
 //! check's false-success rule) emits, grep-stable
 //! like `tools/parity.py::FAILURE_CLASSES`
 //! (the donor parity-harness audit's static-gate notes §3.1) —
@@ -23,8 +23,11 @@
 //! and `malformed-evidence` (here) are deliberately distinct strings
 //! for exactly that reason.).
 
+use canon_model::files::lint::Level;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::lint::RuleId;
 
 /// The trust-spine gate's ten closed failure classes (design
 /// decision 9). Renaming a variant's [`FailureClass::as_str`] value is
@@ -45,7 +48,7 @@ pub enum FailureClass {
     /// is a violation"). [`crate::trust_ladder::TrustRung::classify`]
     /// already produces the `UnreviewedPromotion` rung this class
     /// names; S5 wave-2's trust-ladder check (task 1.4/1.9) emits the
-    /// violation. `spec_coverage.require_review` (issue #2) emits it
+    /// violation. The rule `review-missing` (issue #2) emits it
     /// too, for a scenario whose subject is claimed done without a
     /// qualifying review; the detail says which rule failed.
     UnreviewedPromotion,
@@ -57,9 +60,7 @@ pub enum FailureClass {
     /// A passing evidence record has degraded to stale — its surface
     /// changed since the record was produced, or HEAD is beyond the
     /// `max_commits_behind` ceiling (D3b/A3, spec.md "Staleness
-    /// detection"). [`crate::policy::PolicyResolution::staleness`]'s
-    /// schema is ready; S5 wave-2's staleness check (task 1.7) reads
-    /// it.
+    /// detection"): the rule `evidence-stale`.
     StaleEvidence,
     /// A candidate evidence record does not parse / is missing a
     /// required field (§7 "malformed evidence is no evidence") — this
@@ -86,17 +87,16 @@ pub enum FailureClass {
     FabricatedEvidence,
     /// An open `blocker` [`canon_model::Finding`] (latest version per
     /// `(change_id, round, seq)`) sits on a change adopted by a subject
-    /// `spec_coverage.require_review` puts in scope (issue #2), joined
+    /// the rule `open-blocker` puts in scope (issue #2), joined
     /// from both sides: the subject's `change_ids` or the change's
-    /// `subject_ids` (0.18 D4). Silent unless that policy is present with
-    /// `block_on_findings`.
+    /// `subject_ids` (0.18 D4). Silent while the rule is off.
     OpenBlocker,
     /// A scenario's latest AUDIT record (`canon evidence add --kind
     /// audit`, 0.15 D3) is `refuted`: an external evaluator found its
     /// declared success false. A declared `faithful` verdict does not
     /// override it — only a newer audit does. Always on: a refuted
     /// audit is a recorded fact, whether or not
-    /// `spec_coverage.require_audit` sampled the scenario.
+    /// `audit-missing` sampled the scenario.
     FalseSuccess,
     /// A record file named by the 0.29 rule (an `area=` level, a 12-hex
     /// digest, `kind=evidence_record/`) sits in the ledger. Canon 0.30
@@ -122,8 +122,8 @@ pub enum FailureClass {
     /// Two or more distinct findings (different `Finding::identity_key()`) share the
     /// same `(change_id, round, seq)` id in the active ledger (`finding-id-conflict`).
     FindingIdConflict,
-    /// An open change holds a review round past the policy's `reviews.max_rounds` in one stage (plan, code) that no
-    /// escalated record at that round or later covers, or the `reviews:` section is malformed (0.61, `review-round-cap`).
+    /// An open change holds a review round past `max_rounds` of the rule `review-rounds` in one stage (plan, code) that no
+    /// escalated record at that round or later covers, or what the policy says of the cap does not read (0.61, `review-round-cap`).
     ReviewRoundCap,
 }
 
@@ -224,9 +224,10 @@ pub struct Violation {
     /// A reader groups on it and never reads it back out of `detail`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// Whether the violation says that a process step is missing from a true record: the only kind advisory mode (0.62)
-    /// turns into a warning. `false` unless the site that found it says so with [`Violation::process`], so a new check
-    /// blocks until someone decides otherwise.
+    /// The lint rule the violation is of and the level it was found at. A violation without one is fixed: no level reaches it.
+    #[serde(skip)]
+    lint: Option<(RuleId, Level)>,
+    /// A process problem of no rule, which advisory mode may still turn into a warning.
     #[serde(skip)]
     process: bool,
     /// The step the violation asks for, where the check can name it (0.68).
@@ -248,6 +249,7 @@ impl Violation {
             subject: subject.into(),
             detail: detail.into(),
             reason: None,
+            lint: None,
             process: false,
             step: None,
         }
@@ -284,16 +286,51 @@ impl Violation {
         self
     }
 
-    /// The violation marked as a missing process step. Never for a record that is false or unreadable (integrity), nor
-    /// for one whose writer had no right to it (authority).
+    /// Whether the violation is of a lint rule.
+    pub fn is_lint(&self) -> bool {
+        self.lint.is_some()
+    }
+
+    /// The violation as a process problem no rule's level reaches: a trigger of a pull request no change answers (#480).
     pub fn process(mut self) -> Self {
         self.process = true;
         self
     }
 
-    /// Whether advisory mode may turn the violation into a warning.
+    /// Whether advisory mode may turn the violation into a warning: one of a lint rule, and a [`Self::process`] one. A check
+    /// that says neither blocks until someone decides otherwise.
     pub fn is_process(&self) -> bool {
-        self.process
+        self.process || self.is_lint()
+    }
+
+    /// The violation as one of the lint rule `rule`, broken at `level`: a true record whose process or shape falls short.
+    pub fn lint(mut self, rule: RuleId, level: Level) -> Self {
+        self.lint = Some((rule, level));
+        self
+    }
+
+    /// The lint rule; `None` for a violation no level reaches.
+    pub fn rule(&self) -> Option<RuleId> {
+        self.lint.map(|(rule, _)| rule)
+    }
+
+    /// The level the rule was broken at.
+    pub fn level(&self) -> Option<Level> {
+        self.lint.map(|(_, level)| level)
+    }
+
+    /// Whether the violation fails the gate and refuses a write: a fixed one, and one of a rule at `error`.
+    pub fn blocks(&self) -> bool {
+        self.level().is_none_or(Level::blocks)
+    }
+
+    /// The violation as advisory mode says it: at `warn` where its rule was broken at `error`.
+    #[must_use]
+    pub fn lowered(mut self) -> Self {
+        if let Some((_, level)) = &mut self.lint {
+            *level = (*level).min(Level::Warn);
+        }
+        self
     }
 
     /// The grep-stable wire line: `"{class} {subject} — {detail}"`
@@ -319,11 +356,15 @@ mod tests {
 
     /// gate.advisory.08: a check that does not say otherwise blocks, whatever its class.
     #[test]
-    fn gate_advisory_08_a_new_violation_of_every_class_is_not_process() {
+    fn gate_advisory_08_a_new_violation_of_every_class_is_of_no_rule() {
         for class in FailureClass::ALL {
             let violation = Violation::new(class, "s", "d").with_reason("r");
-            assert!(!violation.is_process(), "{}", class.as_str());
-            assert!(violation.process().is_process());
+            assert!(
+                !violation.is_lint() && violation.blocks(),
+                "{}",
+                class.as_str()
+            );
+            assert!(violation.lint(RuleId::CI_RUN, Level::Warn).is_lint());
         }
     }
 

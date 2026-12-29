@@ -348,6 +348,39 @@ fn problems(answer: &Value) -> Vec<(u64, &str)> {
 /// The serving process looks at the git host at its start and every minute, and fetches a repository it does not have. A
 /// closed one whose records are on the host and whose folder is not in place yet must stay the business of who makes it.
 #[test]
+fn an_approval_that_does_not_say_how_it_was_relayed_is_refused_before_anything_moves() {
+    let place = Place::new();
+    let migrate = ["migrate", "--repository", WORK];
+    for (given, missing) in [
+        (
+            &["--approver", "Ada", "--note", "yes"][..],
+            "lacks --relayed-via, --relay-ref:",
+        ),
+        (
+            &[
+                "--approver",
+                "Ada",
+                "--relayed-via",
+                "chat",
+                "--relay-ref",
+                "chat:9",
+            ],
+            "lacks --note:",
+        ),
+        (
+            &["--note", "yes", "--relayed-via", "chat", "--relay-ref", " "],
+            "lacks --approver, --relay-ref:",
+        ),
+    ] {
+        let refused = place.refused(&[&migrate[..], given].concat());
+        let said = refused["error"].as_str().unwrap();
+        assert!(said.contains(missing), "{said}");
+    }
+    let mut data = fs::read_dir(place.folder("data")).unwrap();
+    assert!(data.next().is_none(), "the store was opened");
+}
+
+#[test]
 fn server_moving_a_closed_repository_is_not_opened_by_the_server_that_runs_while_it_is_made() {
     for restores in [false, true] {
         let mut place = Place::hosted();

@@ -30,7 +30,7 @@ Feature: gate deleted-test
   @case:happy
   @flow:canon-0-66-deleted-tests.F2
   @gate.deleted-test.04
-  Scenario: Under test_targets.mode require a missing test is stale-evidence
+  Scenario: Under test-missing at error a missing test is stale-evidence
     Given a step
 
   # canon: {"schema":1,"at":"2026-12-25T17:02:27Z","actor":{"agent_id":"canon-deleted-tests","session_id":"01a2ae1d-7e1c-7797-90df-19c467802dd5"}}
@@ -38,5 +38,5 @@ Feature: gate deleted-test
   @case:failure
   @flow:canon-0-66-deleted-tests.F2
   @gate.deleted-test.05
-  Scenario: A test_targets value canon does not know fails the check
+  Scenario: A test-missing level canon does not know fails the check
     Given a step

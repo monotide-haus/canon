@@ -11,7 +11,8 @@ use crate::context::resolve_repo_root;
 use crate::gate::evidence_staging_dir;
 use crate::record_scope::Scope;
 use canon_gate::history::archived_findings;
-use canon_gate::review_gate::{active_require_review, closed_after_reading, session_attested};
+use canon_gate::lint::{Level, LintPolicy, Options, RuleId};
+use canon_gate::review_gate::{closed_after_reading, session_attested};
 use canon_gate::{GateContext, GateCtx};
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{
@@ -191,7 +192,7 @@ pub(crate) fn first_fixed(
 /// The refusal of a `rejected` or `deferred` close of another's blocker by the session that recorded evidence of what the blocker is
 /// about (0.68, #440), whatever role it declares: it would drop the objection to its own work. `None` when the close may go on: below
 /// `blocker`, with no session to compare, for a blocker of one's own, and where the policy asks for no reviewer apart from the author
-/// (`require_review` with `distinct_actor`).
+/// (`distinct_actor` of `review-missing` and `blocker-unverified`).
 fn dismisses_own_blocker(
     repo: &Path,
     args: &FindingCloseArgs,
@@ -210,7 +211,7 @@ fn dismisses_own_blocker(
         Ok(read) => read,
         Err(e) => return Some(e),
     };
-    if !active_require_review(&ctx).is_some_and(|(rr, _)| rr.distinct_actor)
+    if !asks_distinct_actor(&ctx.policy.lint)
         || !session_attested(&ctx, &staged, existing, session)
         || raised_by(&ctx, existing, session, &args.actor_id)
     {
@@ -229,6 +230,26 @@ fn dismisses_own_blocker(
         )))
         .field("/session"),
     )
+}
+
+/// Whether a review rule the policy asks, at whatever level, wants a reviewer apart from the author.
+fn asks_distinct_actor(lint: &LintPolicy) -> bool {
+    [RuleId::REVIEW_MISSING, RuleId::BLOCKER_UNVERIFIED]
+        .map(|rule| lint.now(rule))
+        .into_iter()
+        .any(|setting| {
+            setting.level != Level::Off
+                && matches!(
+                    setting.options,
+                    Options::ReviewMissing {
+                        distinct_actor: true,
+                        ..
+                    } | Options::BlockerUnverified {
+                        distinct_actor: true,
+                        ..
+                    }
+                )
+        })
 }
 
 /// Whether `session` raised `finding`, by the record that raised it: a close carries the session of whoever closed. A record with no

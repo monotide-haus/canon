@@ -1,0 +1,37 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b2",
+    "role": "reviewer",
+    "session_id": "5c69bdb2-aac0-4826-8982-38f8f763fa95",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:46:33.930900667Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:24ab29445addf5d28298369a322939ae09181f082f95fe04954a235e993de593",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_claims_12_an_answer_that_cannot_be_dated_leaves_nobody_out"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "726cd8a8453bca2fd5de321fd62fccce22972c9573d8792f693c1dd137678d37",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-73-trigger-paths; tests and code read by the reviewer; CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0K3H2BRGM5Y7J3CF9BN1DP",
+  "reviewer": "canon-reviewer-073-b2",
+  "scenario_id": "gate.claims.12",
+  "schema": 3,
+  "worktree_dirty": false
+}

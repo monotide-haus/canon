@@ -10,6 +10,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 mod support;
@@ -535,7 +537,7 @@ fn atip_codestored_03_a_broken_dispatch_manifest_is_corrupt_and_mending_it_lets_
 }
 
 const POLICY_WITH_REVIEW: &str =
-    "spec_coverage:\n  require_cases: [failure]\n  require_review: {}\n";
+    "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    case-missing: { level: error, options: { cases: [failure] } }\n";
 
 fn copy_dir(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
@@ -558,7 +560,7 @@ fn approved_repo() -> TempDir {
             .join("../../conformance/cases/subject-ship-allowed/repo"),
         dir.path(),
     );
-    fs::write(dir.path().join(".canon/policy.yaml"), POLICY_WITH_REVIEW).unwrap();
+    policy::put(dir.path(), POLICY_WITH_REVIEW);
     ok(
         dir.path(),
         &[

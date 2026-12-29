@@ -3696,6 +3696,13 @@ steps:
   - {id: shoot, title: Shoot, evidence: {required: false, kind: path}, next: [read]}
   - {id: read, title: Read, requires: [], evidence: {required: false, kind: path}, next: []}
 ";
+const NOTE: &str = "schema: workflow/1
+id: note
+version: 1.0.0
+title: Note
+steps:
+  - {id: jot, title: Jot, evidence: {required: false, kind: path}, next: []}
+";
 
 /// `apps/**` requires `ui@1.0.0`, which the workflow role `lead` may waive.
 const UI_TRIGGER: &str = "  triggers:
@@ -6150,4 +6157,616 @@ fn workflow_skip_06_a_step_that_loses_no_independent_verify_is_not_warned_of() {
         .map(|warning| &warning["pointer"])
         .collect();
     assert_eq!(warned_of, ["/steps/1"], "{body}");
+}
+
+// ------------------------------------------------------------------------------------------------ claims (0.73)
+
+/// [`ui_repo`] with the change of each of `briefs` (id, `touches`), in a range that begins before them.
+fn claims_repo(briefs: &[(&str, &str)]) -> (TempDir, String) {
+    let dir = ui_repo("");
+    let r = dir.path();
+    let base = head(r);
+    for (id, touches) in briefs {
+        create_change(r, id);
+        write_brief(r, id, touches);
+    }
+    (dir, base)
+}
+
+/// The open steps of `ui@1.0.0` a check holds against `changes`, as subjects.
+fn ui_steps(changes: &[&str]) -> Vec<String> {
+    changes
+        .iter()
+        .flat_map(|change| {
+            ["shoot", "read"].map(|step| format!("workflow {change}:ui@1.0.0:{step}"))
+        })
+        .collect()
+}
+
+/// `triggerClaims` of a check: null when every change was asked.
+fn claims(out: &Output) -> Value {
+    json(out)["data"]["triggerClaims"].clone()
+}
+
+/// The claims of trigger `ui` that asked `asked` and not `not_asked`.
+fn ui_claims(asked: &[&str], not_asked: &[&str]) -> Value {
+    serde_json::json!([{"trigger": "ui", "asked": asked, "notAsked": not_asked}])
+}
+
+/// gate.claims.02 (F1, failure path): a file no change lists is asked of every change.
+#[test]
+fn gate_claims_02_a_file_that_no_change_lists_is_asked_of_every_change() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("b", "\"**/b.txt\"")]);
+    let r = dir.path();
+    write(r, "apps/a.txt", "a\n");
+    write(r, "apps/shared.txt", "shared\n");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    let found = demands(&out);
+    assert_eq!(subjects(&found), ui_steps(&["a", "b"]), "{}", text(&out));
+    assert!(
+        all_say(
+            &found,
+            "`apps/shared.txt` is in the `touches:` of no open change"
+        ),
+        "{found:?}"
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+}
+
+/// gate.claims.03 (F1): a change that lists no path is left out when the others list every file, and only then.
+#[test]
+fn gate_claims_03_a_change_that_lists_no_path_is_left_out_only_when_others_list_every_file() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("c", "")]);
+    let r = dir.path();
+    write(r, "apps/a.txt", "a\n");
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+    assert!(
+        all_say(&demands(&out), "asked of `a`, whose brief's `touches:`"),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(claims(&out), ui_claims(&["a"], &["c"]), "{}", text(&out));
+    let range = format!("{base}..HEAD");
+    let (_, said) = read_text(r, &["gate", "check", "--diff", &range]);
+    assert!(
+        said.contains("ui: asked of `a`; not of `c`, whose `touches` names none"),
+        "{said}"
+    );
+    let alone = run(r, &["gate", "check", "--change", "c", "--diff", &range]);
+    assert_eq!(
+        subjects(&demands(&alone)),
+        ui_steps(&["c"]),
+        "{}",
+        text(&alone)
+    );
+    assert!(claims(&alone).is_null(), "{}", text(&alone));
+
+    write(r, "apps/other.txt", "other\n");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "c"]),
+        "{}",
+        text(&out)
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+}
+
+/// gate.claims.04 (F1, failure path): a wide `touches` takes nothing from a change that lists the file, and whoever it
+/// takes the file from nobody is asked in its place.
+#[test]
+fn gate_claims_04_a_wide_touches_takes_nothing_from_a_change_that_lists_the_file() {
+    let briefs = [("a", "\"**/*.txt\""), ("b", "\"**/b.txt\""), ("c", "")];
+    let (dir, base) = claims_repo(&briefs);
+    let r = dir.path();
+    write(r, "apps/b.txt", "b\n");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "b"]),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        claims(&out),
+        ui_claims(&["a", "b"], &["c"]),
+        "{}",
+        text(&out)
+    );
+
+    let (dir, base) = claims_repo(&briefs);
+    let r = dir.path();
+    write(r, "apps/other.txt", "other\n");
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+    assert_eq!(
+        claims(&out),
+        ui_claims(&["a"], &["b", "c"]),
+        "{}",
+        text(&out)
+    );
+}
+
+/// gate.claims.05 (F1): a change that started the workflow, or whose own `touches` holds it to the trigger, stays asked.
+#[test]
+fn gate_claims_05_a_change_that_started_the_workflow_keeps_being_asked_for_it() {
+    let (dir, base) = claims_repo(&[
+        ("a", "\"**/a.txt\""),
+        ("b", "\"server/**\""),
+        ("d", "\"apps/d.txt\""),
+    ]);
+    let r = dir.path();
+    assert_ok(&done_in(r, "b", "ui@1.0.0", "shoot", None));
+    write(r, "apps/a.txt", "a\n");
+    let out = pr_check(r, &base);
+    let mut expected = ui_steps(&["a"]);
+    expected.push("workflow b:ui@1.0.0:read".to_string());
+    expected.extend(ui_steps(&["d"]));
+    let found = demands(&out);
+    let mut held = subjects(&found);
+    held.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(held, expected, "{}", text(&out));
+    assert_eq!(claims(&out), ui_claims(&["a"], &["b"]), "{}", text(&out));
+
+    // A waiver for one pull request, however old, still releases `e` from what its own brief lists: it is left out.
+    let dir = ui_repo("");
+    let r = dir.path();
+    create_change(r, "e");
+    write_brief(r, "e", "\"apps/e.txt\"");
+    assert_ok(&waive_with(r, "e", "ui", &["--one-pr"]));
+    commit(r);
+    let base = head(r);
+    edit_brief(r, "e");
+    new_change(r, "a");
+    write_brief(r, "a", "\"**/a.txt\"");
+    write(r, "apps/a.txt", "a\n");
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+    assert_eq!(claims(&out), ui_claims(&["a"], &["e"]), "{}", text(&out));
+}
+
+/// gate.claims.06 (F1, failure path): what a dropped or a finished change lists takes no file from the open ones.
+#[test]
+fn gate_claims_06_a_closed_or_finished_change_takes_no_file_from_the_others() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("c", ""), ("gone", "\"**/*.txt\"")]);
+    let r = dir.path();
+    let dropped = ["changes", "drop", "gone", "--approver", "Ana"];
+    ok(
+        r,
+        &[&dropped[..], &["--reason", "not built", "--ref", "chat 1"]].concat(),
+    );
+    write(r, "apps/x.txt", "x\n");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "c"]),
+        "{}",
+        text(&out)
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+
+    let dir = ui_repo("");
+    let r = dir.path();
+    create_change(r, "done");
+    write_brief(r, "done", "\"**/*.txt\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "done", "ui@1.0.0", step, None));
+    }
+    commit(r);
+    let base = head(r);
+    edit_brief(r, "done");
+    new_change(r, "a");
+    write_brief(r, "a", "\"**/a.txt\"");
+    new_change(r, "c");
+    write(r, "apps/x.txt", "x\n");
+    commit_dated(r, "2099-01-01T00:00:00Z");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "c"]),
+        "{}",
+        text(&out)
+    );
+
+    // The same of a check of the pull request the two are linked to, which asks a linked change finished or not.
+    let dir = ui_repo("");
+    let r = dir.path();
+    create_change(r, "done");
+    write_brief(r, "done", "\"apps/**\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "done", "ui@1.0.0", step, None));
+    }
+    commit(r);
+    let base = head(r);
+    new_change(r, "new");
+    link_to_five(r, &["done", "new"]);
+    write(r, "apps/screen.ts", "screen\n");
+    commit_dated(r, "2099-01-01T00:00:00Z");
+    let out = linked_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["new"]),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        claims(&out),
+        outdated_claims(&["done", "new"], &["done"]),
+        "{}",
+        text(&out)
+    );
+
+    // A finished change with no answer to the trigger owes it nothing either: here its waiver was for one pull request.
+    let dir = ui_repo("");
+    let r = dir.path();
+    write(r, "workflows/note/1.0.0.yaml", NOTE);
+    ok(r, &["workflows", "lock"]);
+    create_change(r, "done");
+    write_brief(r, "done", "\"apps/**\"");
+    assert_ok(&done_in(r, "done", "note@1.0.0", "jot", None));
+    assert_ok(&waive_with(r, "done", "ui", &["--one-pr"]));
+    commit(r);
+    let base = head(r);
+    edit_brief(r, "done");
+    new_change(r, "new");
+    write(r, "apps/screen.ts", "screen\n");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["new"]),
+        "{}",
+        text(&out)
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+}
+
+/// gate.claims.07 (F1, failure path): a change whose brief does not read is asked, and a path an edit took from an approved
+/// brief is still its change's.
+#[test]
+fn gate_claims_07_a_brief_that_does_not_read_is_asked_and_a_removed_path_is_still_its_changes() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("u", "nonsense")]);
+    let r = dir.path();
+    write(r, "apps/a.txt", "a\n");
+    let out = pr_check(r, &base);
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["a", "u"]),
+        "{}",
+        text(&out)
+    );
+    assert!(claims(&out).is_null(), "{}", text(&out));
+
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("c", "\"**/c.txt\"")]);
+    let r = dir.path();
+    ok(
+        r,
+        &[
+            "briefs",
+            "approve",
+            "c",
+            "--approver",
+            "Owner",
+            "--note",
+            "approved",
+        ],
+    );
+    let path = r.join(".canon/changes/c/brief.md");
+    let approved = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(
+        &path,
+        approved.replace("touches: [\"**/c.txt\"]", "touches: []"),
+    )
+    .unwrap();
+    write(r, "apps/c.txt", "c\n");
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["c"]), "{}", text(&out));
+    assert_eq!(claims(&out), ui_claims(&["c"], &["a"]), "{}", text(&out));
+}
+
+/// gate.claims.08 (F1, failure path): neither a waiver nor the steps of a change that is not asked meet the trigger.
+#[test]
+fn gate_claims_08_an_answer_of_a_change_that_is_not_asked_meets_no_trigger() {
+    let (dir, base) = claims_repo(&[("a", "\"**/a.txt\""), ("b", "\"server/**\"")]);
+    let r = dir.path();
+    write(r, "apps/a.txt", "a\n");
+    waive_ui(r, "b");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+    assert_eq!(waivers_named(&out), [""; 0]);
+
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "b", "ui@1.0.0", step, None));
+    }
+    let out = pr_check(r, &base);
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["a"]), "{}", text(&out));
+
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "a", "ui@1.0.0", step, None));
+    }
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+}
+
+/// Links each of `changes` to the pull request 5 of `acme/shop`.
+fn link_to_five(r: &Path, changes: &[&str]) {
+    for change in changes {
+        let url = "https://github.com/acme/shop/pull/5";
+        ok(r, &["changes", "link", change, "--url", url]);
+    }
+}
+
+/// Commit, then the check of the pull request 5 over `<base>..HEAD`.
+fn linked_check(r: &Path, base: &str) -> Output {
+    commit(r);
+    let range = format!("{base}..HEAD");
+    let asked = ["gate", "check", "--pull-request", "acme/shop#5", "--diff"];
+    run(r, &[&asked[..], &[&range]].concat())
+}
+
+/// Commits what is there as written at `date`, the author date of the commit.
+fn commit_dated(r: &Path, date: &str) {
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "dated", "--date", date]);
+}
+
+/// The claims of trigger `ui` that asked every change of `asked`, those of `before` having answered before the files.
+fn outdated_claims(asked: &[&str], before: &[&str]) -> Value {
+    serde_json::json!([{"trigger": "ui", "asked": asked, "notAsked": [], "answeredBefore": before}])
+}
+
+/// gate.claims.10 (F1, failure path): a waiver given before the files were changed leaves nobody out, whichever way the
+/// check is called, and the answer says whose it is.
+#[test]
+fn gate_claims_10_an_answer_older_than_the_files_leaves_nobody_out() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    create_change(r, "w");
+    write_brief(r, "w", "\"**/*.txt\"");
+    waive_ui(r, "w");
+    commit(r);
+    let base = head(r);
+    edit_brief(r, "w");
+    new_change(r, "n");
+    write(r, "apps/x.txt", "x\n");
+    commit_dated(r, "2099-01-01T00:00:00Z");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["n"]), "{}", text(&out));
+    assert_eq!(
+        claims(&out),
+        outdated_claims(&["n", "w"], &["w"]),
+        "{}",
+        text(&out)
+    );
+    assert!(
+        all_say(
+            &demands(&out),
+            "the answer of `w` is older than the first change of `apps/x.txt`"
+        ),
+        "{}",
+        text(&out)
+    );
+    let range = format!("{base}..HEAD");
+    let (_, said) = read_text(r, &["gate", "check", "--diff", &range]);
+    assert!(
+        said.contains("answer older than the files, so `touches` not counted: `w`"),
+        "{said}"
+    );
+
+    link_to_five(r, &["w", "n"]);
+    let out = linked_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["n"]), "{}", text(&out));
+}
+
+/// gate.claims.11 (F1): an answer given after the files were first changed leaves others out, also once the base branch,
+/// which changed one of them after the answer, was merged in. The answer is from before the range, so nothing but the
+/// files it lists says whom it serves.
+#[test]
+fn gate_claims_11_an_answer_after_the_first_change_still_releases_after_a_merge_of_the_base() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    write(r, "apps/a.txt", "1\n2\n3\n4\n5\n");
+    create_change(r, "a");
+    write_brief(r, "a", "\"**/a.txt\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "a", "ui@1.0.0", step, None));
+    }
+    commit(r);
+    let base = head(r);
+    git(r, &["switch", "-q", "-c", "work"]);
+    write(r, "apps/a.txt", "one\n2\n3\n4\n5\n");
+    commit_dated(r, "2020-01-01T00:00:00Z");
+    edit_brief(r, "a");
+    new_change(r, "c");
+    commit(r);
+
+    git(r, &["switch", "-q", "main"]);
+    write(r, "apps/a.txt", "1\n2\n3\n4\nfive\n");
+    commit(r);
+    git(r, &["switch", "-q", "work"]);
+    git(r, &["merge", "-q", "--no-edit", "main"]);
+
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(claims(&out), ui_claims(&["a"], &["c"]), "{}", text(&out));
+}
+
+/// gate.claims.12 (F1, failure path): where git cannot date the files, as in a shallow clone, an answer leaves nobody out.
+#[test]
+fn gate_claims_12_an_answer_that_cannot_be_dated_leaves_nobody_out() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    create_change(r, "a");
+    write_brief(r, "a", "\"**/a.txt\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "a", "ui@1.0.0", step, None));
+    }
+    commit(r);
+    let base = head(r);
+    write(r, "apps/a.txt", "a\n");
+    commit_dated(r, "2020-01-01T00:00:00Z");
+    edit_brief(r, "a");
+    new_change(r, "c");
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out));
+    assert_eq!(claims(&out), ui_claims(&["a"], &["c"]), "{}", text(&out));
+
+    // the first commit of the repository, which the range does not reach, made its boundary
+    let first = Command::new("git")
+        .args(["rev-list", "--max-parents=0", "HEAD"])
+        .current_dir(r)
+        .output()
+        .expect("spawn git");
+    std::fs::write(r.join(".git/shallow"), first.stdout).unwrap();
+    let out = pr_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(subjects(&demands(&out)), ui_steps(&["c"]), "{}", text(&out));
+    assert_eq!(
+        claims(&out),
+        serde_json::json!([{"trigger": "ui", "asked": ["a", "c"], "notAsked": [], "undated": ["a"]}]),
+        "{}",
+        text(&out)
+    );
+    assert!(
+        all_say(
+            &demands(&out),
+            "the dates could not be read to say whether the answer of `a` is newer"
+        ),
+        "{}",
+        text(&out)
+    );
+    let range = format!("{base}..HEAD");
+    let (_, said) = read_text(r, &["gate", "check", "--diff", &range]);
+    assert!(
+        said.contains("dates could not be read, so `touches` not counted: `a`"),
+        "{said}"
+    );
+}
+
+/// Waits, and returns a second in git's form that is later than every record made before the call and earlier than every
+/// one made after it.
+fn a_second_between() -> String {
+    std::thread::sleep(std::time::Duration::from_millis(2100));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    format!("@{} +0000", now - 1)
+}
+
+/// gate.claims.14 (F1, failure path): an answer that is newer than one listed file and older than another, added later,
+/// leaves nobody out.
+#[test]
+fn gate_claims_14_an_answer_older_than_any_listed_file_leaves_nobody_out() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    create_change(r, "old");
+    write_brief(r, "old", "\"apps/**\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "old", "ui@1.0.0", step, None));
+    }
+    commit(r);
+    let base = head(r);
+    new_change(r, "new");
+    link_to_five(r, &["old", "new"]);
+    write(r, "apps/a.txt", "a\n");
+    commit_dated(r, "2020-01-01T00:00:00Z");
+    write(r, "apps/b.txt", "b\n");
+    commit_dated(r, "2099-01-01T00:00:00Z");
+    let out = linked_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["new"]),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        claims(&out),
+        outdated_claims(&["new", "old"], &["old"]),
+        "{}",
+        text(&out)
+    );
+    assert!(
+        all_say(
+            &demands(&out),
+            "the answer of `old` is older than the first change of `apps/b.txt`"
+        ),
+        "{}",
+        text(&out)
+    );
+}
+
+/// gate.claims.15 (F1, failure path): of two required workflows, one done before the files changed and one after, the
+/// old one dates the answer.
+#[test]
+fn gate_claims_15_one_fresh_workflow_does_not_vouch_for_an_old_one() {
+    let dir = bare();
+    let r = dir.path();
+    append_config(
+        r,
+        "workflows:\n  root: workflows\n  triggers:\n    - id: ui\n      paths: [\"apps/**\"]\n      require_workflows: [\"ui@1.0.0\", \"note@1.0.0\"]\n      waive_roles: [lead]\n",
+    );
+    write(r, "workflows/delivery/1.0.0.yaml", DELIVERY);
+    write(r, "workflows/ui/1.0.0.yaml", UI);
+    write(r, "workflows/note/1.0.0.yaml", NOTE);
+    ok(r, &["workflows", "lock"]);
+    create_change(r, "old");
+    write_brief(r, "old", "\"apps/**\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "old", "ui@1.0.0", step, None));
+    }
+    let between = a_second_between();
+    assert_ok(&done_in(r, "old", "note@1.0.0", "jot", None));
+    commit(r);
+    let base = head(r);
+    new_change(r, "new");
+    link_to_five(r, &["old", "new"]);
+    write(r, "apps/screen.ts", "screen\n");
+    commit_dated(r, &between);
+    let out = linked_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        claims(&out),
+        outdated_claims(&["new", "old"], &["old"]),
+        "{}",
+        text(&out)
+    );
+}
+
+/// gate.claims.16 (F1): steps done after a waiver date the answer, and an answer given in the second the file was written
+/// has seen it.
+#[test]
+fn gate_claims_16_the_newest_answer_counts_also_in_the_second_of_the_commit() {
+    for waived_first in [true, false] {
+        let dir = ui_repo("");
+        let r = dir.path();
+        create_change(r, "w");
+        write_brief(r, "w", "\"**/a.txt\"");
+        let between = waived_first.then(|| {
+            waive_ui(r, "w");
+            a_second_between()
+        });
+        assert_ok(&done_in(r, "w", "ui@1.0.0", "shoot", None));
+        let read = assert_ok(&done_in(r, "w", "ui@1.0.0", "read", None));
+        let answered = &read["data"]["event"]["at"].as_str().unwrap()[..19];
+        let written = between.unwrap_or_else(|| format!("{answered}Z"));
+        commit(r);
+        let base = head(r);
+        edit_brief(r, "w");
+        new_change(r, "c");
+        write(r, "apps/a.txt", "a\n");
+        commit_dated(r, &written);
+        let out = pr_check(r, &base);
+        assert_eq!(out.status.code(), Some(0), "{waived_first} {}", text(&out));
+        assert_eq!(claims(&out), ui_claims(&["w"], &["c"]), "{}", text(&out));
+    }
 }

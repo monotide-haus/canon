@@ -407,8 +407,8 @@ const matrix: MatrixRow[] = [
         source: "Trust spine",
         href: "/concepts/trust-spine/",
         note: {
-          en: "Required by the default strict starter policy, from an actor other than the evidence author (spec_coverage.require_review)",
-          ko: "기본 strict 스타터 policy가 요구하며, 증거 작성자가 아닌 다른 행위자의 리뷰여야 함 (spec_coverage.require_review)",
+          en: "Required by the default strict starter policy, from an actor other than the evidence author (review-missing)",
+          ko: "기본 strict 스타터 policy가 요구하며, 증거 작성자가 아닌 다른 행위자의 리뷰여야 함 (review-missing)",
         },
       },
       {

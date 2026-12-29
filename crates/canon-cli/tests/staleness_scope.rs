@@ -4,6 +4,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 use std::path::Path;
@@ -800,12 +802,11 @@ fn ids(list: &Value) -> std::collections::BTreeSet<String> {
         .collect()
 }
 
-fn set_policy(repo: &Path, staleness: &str) {
-    write(
-        repo,
-        ".canon/policy.yaml",
-        &format!("staleness:\n{staleness}"),
-    );
+/// `evidence-stale` at `level`, with one commit behind allowed.
+fn set_policy(repo: &Path, level: &str) {
+    policy::put(repo, format!(
+        "lint: {{ rules: {{ evidence-stale: {{ level: {level}, options: {{ max_commits_behind: 1 }} }} }} }}\n"
+    ));
 }
 
 /// gate.staleness-scope.23: both commands name every changed path under the declared surface, and a text the first three.
@@ -848,7 +849,7 @@ fn gate_staleness_scope_23_both_commands_list_a_changed_declared_surface_with_it
 fn gate_staleness_scope_24_commits_past_the_ceiling_are_listed_with_the_code_paths() {
     let dir = project_owned(1, 1, &["src/a.rs", "src/b.rs"]);
     let repo = dir.path();
-    set_policy(repo, "  max_commits_behind: 1\n");
+    set_policy(repo, "error");
     commit_all(repo, "policy");
     let base = head(repo);
     add_evidence_ok(repo, 1, "");
@@ -890,7 +891,7 @@ fn gate_staleness_scope_24_a_repository_below_the_top_of_its_work_tree_lists_its
     let repo = &top.path().join("app");
     std::fs::rename(dir.path(), repo).unwrap();
     std::fs::rename(repo.join(".git"), top.path().join(".git")).unwrap();
-    set_policy(repo, "  max_commits_behind: 1\n");
+    set_policy(repo, "error");
     commit_all(top.path(), "a directory below the top");
     let base = head(repo);
     add_evidence_ok(repo, 1, "");
@@ -940,12 +941,12 @@ fn gate_staleness_scope_15_evidence_the_code_did_not_move_under_is_not_listed() 
     assert_eq!(ids(&gate_list(repo, &[])), expected);
 }
 
-/// gate.staleness-scope.16: `staleness.mode: warn` marks each group, and `off` lists none.
+/// gate.staleness-scope.16: `evidence-stale: warn` marks each group, and `off` lists none.
 #[test]
 fn gate_staleness_scope_16_warn_marks_its_groups_and_off_lists_none() {
     let dir = project_owned(1, 1, &["src/a.rs"]);
     let repo = dir.path();
-    set_policy(repo, "  mode: warn\n  max_commits_behind: 1\n");
+    set_policy(repo, "warn");
     commit_all(repo, "policy");
     add_evidence_ok(repo, 1, "src");
     commit_all(repo, "evidence");
@@ -964,13 +965,13 @@ fn gate_staleness_scope_16_warn_marks_its_groups_and_off_lists_none() {
     for args in [&["status"][..], &["gate", "check"][..]] {
         let out = printed(repo, args, 0);
         assert_eq!(
-            out.matches("src/a.rs (staleness.mode: warn)\n").count(),
+            out.matches("src/a.rs (evidence-stale: warn)\n").count(),
             2,
             "{out}"
         );
     }
 
-    set_policy(repo, "  mode: off\n  max_commits_behind: 1\n");
+    set_policy(repo, "off");
     assert_eq!(status_list(repo), Value::Null);
     assert_eq!(gate_list(repo, &[]), Value::Null);
 }

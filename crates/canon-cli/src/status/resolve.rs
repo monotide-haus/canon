@@ -5,7 +5,7 @@ use std::path::Path;
 
 use canon_gate::review_gate::open_blockers;
 use canon_gate::spec_coverage::{latest_scenarios, latest_subjects, subject_change_ids};
-use canon_gate::{latest_verdicts, GateContext, GateCtx, PolicyResolution, SpecCoverage};
+use canon_gate::{latest_verdicts, GateContext, GateCtx, PolicyResolution};
 use canon_model::{ChangeId, ProjectId, Scenario, ScenarioId, Subject};
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
@@ -16,13 +16,13 @@ use crate::next::Scope;
 use crate::role::Role;
 use crate::status::assemble::{
     advisory_state, attach_replacements, audit_summary, code_warnings, dangling_references, finish,
-    record_warnings,
+    gate_findings, lint_standing, record_warnings,
 };
 use crate::status::report::{NextStep, StatusReport, StepActor, SubjectSummary};
 use crate::status::steps::{awaits_brief, project_flag, subject_steps, StepInputs};
 use crate::status::subjects::{rank, summarize, Derived, Joins};
 use crate::status::totals::junit_index;
-use crate::status::{policy_diagnosis, DISPLAY_ORDER, NEXT_ORDER};
+use crate::status::{policy_diagnosis, policy_step, DISPLAY_ORDER, NEXT_ORDER};
 
 /// Build the report for an already-resolved repo root. The caller has
 /// refreshed a stale scenario index (a writer that reports does, first);
@@ -149,9 +149,13 @@ fn resolve_with(
     }
     crate::brief_findings::attach(&mut ctx);
     let code_tree = crate::reverify::CodeTreeMemo::kept();
-    let advisory_mode = whole
-        .then(|| advisory_state(repo, &mut ctx, &code_tree))
-        .flatten();
+    let mode = whole.then(|| crate::advisory::mode(repo, ctx.now));
+    let found = mode
+        .as_ref()
+        .and_then(|mode| gate_findings(repo, &mut ctx, &code_tree, mode));
+    let advisory_mode = mode
+        .as_ref()
+        .and_then(|mode| advisory_state(&ctx, mode, found.as_deref()));
     if ctx.set_aside.history_unavailable() {
         warnings.push(Warning::new(
             "CHANGE_HISTORY_MISSING",
@@ -261,6 +265,13 @@ fn resolve_with(
         crate::stale_list::attach(repo, &ctx, &derived.code_tree, &stale_cells, &mut summaries);
     }
 
+    let lint = found.as_deref().filter(|_| ctx.policy.lint.is_section());
+    let lint = lint.and_then(|found| {
+        let told = summaries.iter().flat_map(|(_, summary)| &summary.told);
+        let is_softened = matches!(mode, Some(crate::advisory::Mode::On(_)));
+        lint_standing(found, told, is_softened)
+    });
+
     let unowned: Vec<&Scenario> = scenarios
         .iter()
         .copied()
@@ -350,24 +361,17 @@ fn resolve_with(
             next,
         );
         report.advisory_mode = advisory_mode;
+        report.lint = lint;
         return report;
     }
 
     // ── next: global rules ──
-    // An unusable `spec_coverage` makes `canon gate check` refuse, so it
-    // blocks every subject: repair it first, and suggest no status move.
-    let policy_blocks = match &ctx.policy.spec_coverage {
-        Some(SpecCoverage::Invalid { detail }) => {
-            next.push(NextStep {
-                actor: StepActor::Agent,
-                role: Some(Role::Orchestrator),
-                command: "canon gate check".into(),
-                why: format!("fix `spec_coverage` in {} ({detail}); the gate refuses until it parses, so no subject is suggested to move on", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
-            });
-            true
-        }
-        _ => false,
-    };
+    // Where nobody can tell what the rules ask, `canon gate check` refuses, so it blocks every subject: repair it first, and
+    // suggest no status move.
+    let policy_blocks = !ctx.policy.lint.problems().is_empty();
+    if policy_blocks {
+        next.push(policy_step(&ctx.policy));
+    }
     for (id, tagged) in &dangling {
         warnings.push(Warning::new("SCENARIO_SUBJECT_UNKNOWN", format!("{} scenario(s) are tagged `@subject:{id}` but no subject `{id}` exists (first: {})", tagged.len(), tagged[0])));
         next.push(NextStep {
@@ -504,6 +508,7 @@ fn resolve_with(
         next,
     );
     report.advisory_mode = advisory_mode;
+    report.lint = lint;
     report.dangling_references = dangling_references;
     if next_of.is_none() {
         report.roadmap = crate::roadmap::status_summary(repo, &ctx);

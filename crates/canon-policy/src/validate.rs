@@ -100,6 +100,11 @@ impl CompiledPolicy {
     pub fn kind(&self) -> RecordKind {
         self.kind
     }
+
+    /// Whether its value for the same record can be another one later: `age_days` is the only function that is told the time.
+    pub fn reads_the_time(&self) -> bool {
+        self.source.contains("age_days")
+    }
 }
 
 /// Parses `source`, then type-checks it against `bindings` (design D3).

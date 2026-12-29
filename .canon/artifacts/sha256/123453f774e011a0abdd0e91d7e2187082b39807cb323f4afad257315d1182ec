@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_migrate" tests="1" failures="0" errors="0"><testcase name="migrate_lint_07_init_writes_the_lint_section_and_no_old_key" classname="canon-cli::lint_migrate" /></testsuite></testsuites>

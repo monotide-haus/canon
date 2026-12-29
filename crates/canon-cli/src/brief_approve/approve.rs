@@ -211,6 +211,7 @@ pub fn approve_all_with(
                     error: None,
                     delegation: None,
                     reference_waivers: Vec::new(),
+                    findings: Vec::new(),
                 },
                 None,
             ));
@@ -237,6 +238,7 @@ pub fn approve_all_with(
                     error: None,
                     delegation: done.delegation.clone(),
                     reference_waivers: done.reference_waivers.clone(),
+                    findings: done.findings.clone(),
                 },
                 Some(done),
             ));
@@ -273,6 +275,7 @@ pub fn approve_all_with(
                         error: None,
                         delegation: done.delegation.clone(),
                         reference_waivers: done.reference_waivers.clone(),
+                        findings: done.findings.clone(),
                     },
                     Some(done),
                 ));
@@ -288,6 +291,7 @@ pub fn approve_all_with(
                         error: Some(e.message().to_string()),
                         delegation: None,
                         reference_waivers: Vec::new(),
+                        findings: Vec::new(),
                     },
                     None,
                 ));

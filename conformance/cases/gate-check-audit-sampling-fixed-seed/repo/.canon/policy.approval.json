@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "policy_digest": "sha256:e1919f94aa99a7c2723367cd320c3d1c66a3906fab2751eb1db95984be0ce341",
+  "approved_by": "Ana",
+  "approved_at": "2026-10-09T00:00:00Z",
+  "meaning": "approval",
+  "note": "the policy of the fixture",
+  "history": [
+    {
+      "at": "1970-01-01T00:00:00Z",
+      "rules": {
+        "audit-missing": {
+          "level": "error",
+          "options": {
+            "rate": 0.5,
+            "scope": "all",
+            "seed": "canon-0.15"
+          }
+        }
+      }
+    }
+  ]
+}

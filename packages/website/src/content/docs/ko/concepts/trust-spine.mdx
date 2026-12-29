@@ -25,15 +25,15 @@ description: canon gate가 태스크 완료를 자가 보고에서 증거 기반
 
 | 클래스 | 의미 |
 |---|---|
-| `uncovered-cell` | 정책상 요구되는 증거 셀(역할 × 아티팩트)에 대응하는 레코드가 아예 없음 — 또는 `spec_coverage`가 켜진 경우, 스펙 코퍼스의 시나리오 중 어떤 증거도 없거나, 열린 divergence를 갖거나, 최신 판정이 `Divergent`인 것. 어느 쪽인지는 detail 문자열이 밝힙니다. |
-| `unreviewed-promotion` | 아티팩트의 `reviewed` 라이프사이클 태그에 대응하는 레저 리뷰-레코드가 없음 — 또는 `spec_coverage.require_review`가 켜진 경우, 범위 안 시나리오에 유효한 `Review`가 없음(아예 없거나, 그 시나리오의 증거를 남긴 액터 본인의 리뷰뿐임). |
+| `uncovered-cell` | 정책상 요구되는 증거 셀(역할 × 아티팩트)에 대응하는 레코드가 아예 없음 — 또는 [lint 규칙](#스펙-커버리지-해야-할-일-목록)이 묻는 경우, 스펙 코퍼스의 시나리오 중 어떤 증거도 없거나, 열린 divergence를 갖거나, 최신 판정이 `Divergent`인 것. 어느 쪽인지는 detail 문자열이 밝힙니다. |
+| `unreviewed-promotion` | 아티팩트의 `reviewed` 라이프사이클 태그에 대응하는 레저 리뷰-레코드가 없음 — 또는 lint 규칙 `review-missing`이 켜진 경우, 범위 안 시나리오에 유효한 `Review`가 없음(아예 없거나, 그 시나리오의 증거를 남긴 액터 본인의 리뷰뿐임). |
 | `trust-below-required` | 아티팩트의 트러스트 레벨이 `policy.yaml`의 `trust_required`보다 낮음 — release 스코프 전용(`canon gate check --release`). |
-| `stale-evidence` | 통과했던 레코드가 stale로 저하됨: `evidence_sha` 이후 선언된 표면(`--surface-ref`: 저장소 루트에서 시작하는 경로 패턴이라 `src/`, `src`, `src/**`가 모두 `src/a.rs`를 덮음)이 변경됐거나, HEAD가 `staleness.max_commits_behind`를 넘어섬. 이미 green인 레코드만 저하시킴. `staleness.mode`가 기본값 `require`일 때만 해당함. 또한: 최신 증거 레코드에 묶인 파일의 바이트가 아티팩트 저장소와 작업 트리 양쪽에서 모두 사라진 경우. 그리고 모드와 상관없이, 시나리오의 최신 증거가 지금과 다른 단계(`Given`/`When`/`Then`, 표, `Examples`)로 남긴 것인 경우(`reason` `steps_changed`). 제목, 설명, 태그만 바뀐 것은 세지 않음. |
+| `stale-evidence` | 통과했던 레코드가 stale로 저하됨: `evidence_sha` 이후 선언된 표면(`--surface-ref`: 저장소 루트에서 시작하는 경로 패턴이라 `src/`, `src`, `src/**`가 모두 `src/a.rs`를 덮음)이 변경됐거나, HEAD가 `max_commits_behind`를 넘어섬. 이미 green인 레코드만 저하시킴. lint 규칙 `evidence-stale`이 기본값 `error`일 때만 해당함. 또한: 최신 증거 레코드에 묶인 파일의 바이트가 아티팩트 저장소와 작업 트리 양쪽에서 모두 사라진 경우. 그리고 모드와 상관없이, 시나리오의 최신 증거가 지금과 다른 단계(`Given`/`When`/`Then`, 표, `Examples`)로 남긴 것인 경우(`reason` `steps_changed`). 제목, 설명, 태그만 바뀐 것은 세지 않음. |
 | `malformed-evidence` | 후보 레코드가 파싱되지 않거나, 잘못된 위치에 있거나, 파싱 불가능한 임시 태그를 가짐. 잘못된 형식의 증거는 증거가 아님. |
 | `flagged` | 사람만 설정 가능한 `flagged` 오버레이가 켜짐 — 어떤 통과 증거가 있어도 절대 green이 되지 않음. |
 | `unevidenced-flip` | `canon tasks done <n> --parent <change>`가 대응하는 non-`Divergent` `EvidenceRecord` 없이 체크박스 플립을 요청받음. |
 | `fabricated-evidence` | 플립에 첨부된 증거 노트에 차단 대상 마커(`"would pass"`, `"TBD"`, `"n/a"`)가 독립된 단어로 있거나(경로, 파일 이름, URL, 더 긴 단어 안에 든 것은 해당하지 않음), 첨부된 커맨드 결과 없이 `verified`만 주장함. |
-| `open-blocker` | `spec_coverage.require_review`가 켜진 경우, 범위 안 subject가 adopt한 change에 최신 버전 기준 severity `blocker`, disposition `open`인 리뷰 finding이 있음. subject 문자열은 `<change_id>#<round>.<seq>`입니다. |
+| `open-blocker` | lint 규칙 `open-blocker`가 켜진 경우, 범위 안 subject가 adopt한 change에 최신 버전 기준 severity `blocker`, disposition `open`인 리뷰 finding이 있음. subject 문자열은 `<change_id>#<round>.<seq>`입니다. |
 | `false-success` | 시나리오의 최신 audit 레코드(`canon evidence audit`)가 `refuted`: 외부 평가자가 반례를 찾음. 정책이나 샘플링과 무관하게 항상 켜져 있으며, 더 새로운 audit(`confirmed` 또는 `indeterminate`)이 해소할 때까지 선언된 faithful 판정보다 우선합니다. 상세에는 평가자, 버전, sha256, 반례 경로가 나옵니다. |
 | `old-layout` | 0.29 규칙(`area=` 단계, 12자리 16진 다이제스트, `kind=evidence_record/`)으로 이름 붙은 레코드 파일이 레저에 있음. canon은 이 파일을 판정에 쓰지 않으며 `canon migrate`가 이름을 바꿈. 항상 켜짐. |
 | `record-digest-mismatch` | 커밋된 레코드의 `digest`가 내용에서 다시 계산한 다이제스트(RFC 8785 정규 JSON)와 다름. |
@@ -42,38 +42,44 @@ description: canon gate가 태스크 완료를 자가 보고에서 증거 기반
 | `approval-envelope-malformed` | 저장된 DSSE 승인 봉투의 구조가 깨졌거나 `payloadType`이 틀림. |
 | `approval-signature-invalid` | 저장된 DSSE 승인 봉투가 Ed25519 서명, 서명자, 키, 의미, 연산 결속 검사 중 하나를 통과하지 못함. |
 | `finding-id-conflict` | 서로 다른 finding 둘 이상이 레저에서 같은 `(change, round, seq)` id를 가짐. |
-| `review-round-cap` | `reviews.max_rounds`가 설정된 경우, 열린 change(deferred·dropped가 아니고 출시되지 않은 것)의 한 단계, 즉 plan(plan 리뷰와 plan 단계 finding) 또는 code(code 단계 finding)에 한도(상한, `reviews.since`가 있으면 그 전 라운드보다 하나 뒤까지)를 넘는 리뷰 라운드가 있고 그 라운드나 그 뒤 라운드의 escalation 기록(`--escalation`)이 그것을 덮지 않음. change·단계·라운드마다 위반 하나이며 subject는 `<change>#plan.<round>` 또는 `<change>#code.<round>`입니다. 형식이 잘못된 `reviews:` 섹션이나 파싱되지 않는 `policy.yaml`은 subject `reviews`인 위반 하나이고, 읽을 수 없는 리뷰·finding 레코드(아카이브의 것은 항상, 레저의 것은 다른 검사가 지목하지 않을 때)는 그 레코드를 subject로 하는 위반 하나입니다. 출시 가드가 이를 거부하며, 상태 override로도 면제되지 않습니다. |
+| `review-round-cap` | lint 규칙 `review-rounds`가 켜진 경우, 열린 change(deferred·dropped가 아니고 출시되지 않은 것)의 한 단계, 즉 plan(plan 리뷰와 plan 단계 finding) 또는 code(code 단계 finding)에 한도(상한. 상한을 승인할 때 이미 지난 단계는 그때의 라운드보다 하나 뒤까지)를 넘는 리뷰 라운드가 있고 그 라운드나 그 뒤 라운드의 escalation 기록(`--escalation`)이 그것을 덮지 않음. change·단계·라운드마다 위반 하나이며 subject는 `<change>#plan.<round>` 또는 `<change>#code.<round>`입니다. 파싱되지 않는 `policy.yaml`은 위반 하나이고, 읽을 수 없는 리뷰·finding 레코드(아카이브의 것은 항상, 레저의 것은 다른 검사가 지목하지 않을 때)는 그 레코드를 subject로 하는 위반 하나입니다. 출시 가드가 이를 거부하며, 상태 override로도 면제되지 않습니다. |
 
 ## 스펙 커버리지: 해야 할 일 목록
 
 커버리지와 판정 레저는 둘 다 증거에서 출발해 열거하므로, 스펙만 써두고
 아무도 손대지 않은 `.feature` 시나리오는 두 검사 모두에게 보이지
 않습니다 — 묶을 레코드 자체가 없기 때문입니다. 스펙 주도 도구가 가장
-잡아야 할 경우가 바로 그것이라, `spec_coverage`는 방향을 뒤집습니다:
+잡아야 할 경우가 바로 그것이라, 시나리오에 대한 lint 규칙은 방향을 뒤집습니다:
 `canon inventory sync`가 인덱싱한 Scenario 코퍼스에서 출발해 증거를
 left join합니다. 그 결과가 곧 해야 할 일 목록입니다. **미구현 스펙과
 미스매치 스펙은 둘 다 작업 항목**이며, 둘 다 `uncovered-cell`로
 보고되고 어느 쪽인지는 detail이 밝힙니다.
 
-**옵트인하지 않으면 꺼져 있습니다.** 스펙 주도 팀은 구현보다 스펙을
-먼저 쓰므로, 기본값이 켜짐이면 그 방식대로 일하기 시작하는 순간 게이트가
-빨개집니다. 섹션이 없으면 위반은 0건입니다:
+**lint 규칙**마다 정책에 수준이 있습니다: `off`, `hint`, `info`, `warn`, `error`.
+게이트를 실패시키고 쓰기를 거부하는 것은 `error`뿐입니다. 거짓이거나 읽히지 않는
+기록은 수준과 상관없이 항상 막습니다. 규칙을 켜면 사람이 승인한 뒤에 쓴 기록부터
+판정하므로, 전에 한 일은 그대로입니다:
 
 ```yaml
 # .canon/policy.yaml
-spec_coverage:
-  require_evidence: true
-  scope: [building, verifying]
+lint:
   exclude_lanes: [process]
-  require_cases: [failure]
+  rules:
+    evidence-missing: { level: error, options: { scope: [building, verifying] } }
+    evidence-divergent: { level: error, options: { scope: [building, verifying] } }
+    case-missing: { level: error, options: { cases: [failure] } }
+    prose.sentence-length: off
 ```
+
+`canon policy get`은 모든 규칙의 수준과 옵션, 언제부터 적용됐는지를 보여 줍니다.
+0.73 전의 정책은 키가 다릅니다. `canon migrate`가 옮깁니다.
 
 `scope`는 무엇이 *차단할 수 있는지*를, Gherkin `@subject:<id>` 태그로
 Subject에 연결된 시나리오 중 해당 [라이프사이클
 상태](/ko/concepts/canon/)에 있는 것으로 좁힙니다. `building`이나
 `verifying` 상태의 Subject가 없는 영역은 아무것도 차단하지 않으며, 이것이
 부분적으로만 스펙이 있는 리포를 정직하게 유지합니다 — 스펙이 없는 부분은
-조용히 green이 되는 대신 눈에 띄게 비어 있습니다. `scope`를 생략하면 모든
+조용히 green이 되는 대신 눈에 띄게 비어 있습니다. `scope: all`이면 모든
 시나리오가 대상입니다.
 
 `exclude_lanes`는 `scope` 다음에 적용되는 두 번째 독립 필터입니다.
@@ -87,7 +93,7 @@ Subject에 연결된 시나리오 중 해당 [라이프사이클
 없으므로, 여기에 올려두면 실제 규칙이 오염시킬 뿐인 숫자 밖에 머무릅니다.
 생략하면 아무것도 제외되지 않습니다.
 
-`require_cases`는 증거 존재 여부로는 보이지 않는 빈틈을 막습니다: 모든
+`case-missing`은 증거 존재 여부로는 보이지 않는 빈틈을 막습니다: 모든
 시나리오에 증거가 붙어 있지만 전부 골든패스만 설명하는 표면입니다.
 시나리오의 **case** — `@case:<value>` 태그 — 는 그 시나리오가 동작의 어느
 경로를 명세하는지 말합니다: `happy`, `failure`(거부·오류·차단된 동작),
@@ -98,28 +104,25 @@ Subject에 연결된 시나리오 중 해당 [라이프사이클
 채우지 않으므로, 분류되지 않은 코퍼스는 통과하지 않고 모든 표면이
 보고됩니다. 생략하면 아무것도 요구하지 않습니다.
 
-섹션이 있는데 형식이 잘못된 경우는 섹션이 없는 것과 결코 같지
-않습니다 — 보고된 뒤 검사를 실패시키므로, 오타(또는 slug가 아닌 lane,
-형식이 잘못된 `require_review`)가 게이트를 조용히 꺼버릴 수 없습니다.
+잘못 적은 항목은 적지 않은 것과 같지 않습니다. canon이 모르는 규칙이나
+옵션은 보고되고 검사를 실패시키므로, 오타가 게이트를 조용히 꺼버릴 수 없습니다.
 
 ### 독립 리뷰
 
 증거는 테스트가 있다는 것을 말할 뿐, 작성자 아닌 누군가가 그 작업을
-들여다봤다는 것은 말하지 않습니다. `require_review`(기본값은 없음 — 레포가
-설정하기 전까지는 아무것도 바뀌지 않습니다)는 subject를 완료라고 주장하기
-전에 그 두 번째 확인을 요구합니다:
+들여다봤다는 것은 말하지 않습니다. 세 규칙은 subject를 완료라고 주장하기
+전에 그 두 번째 확인을 요구합니다. 레포가 켜기 전에는 `off`입니다:
 
 ```yaml
-spec_coverage:
-  require_evidence: true
-  require_review:                 # `{}`이면 전부 기본값
-    scope: [verifying, shipped]   # 기본값; [] = 모든 시나리오
-    distinct_actor: true          # 기본값
-    block_on_findings: true       # 기본값
+lint:
+  rules:
+    review-missing: error       # 시나리오에 독립 리뷰가 필요함
+    open-blocker: error         # 열린 blocker finding이 subject를 막음
+    blocker-unverified: error   # 아무도 보지 않은 수정도 막음
 ```
 
-subject가 `require_review.scope`에 있는 모든 시나리오(`spec_coverage.scope`와는
-독립적이며, `exclude_lanes`는 여기서도 제외합니다)는 `Review` 레코드가
+subject가 규칙의 `scope`(기본값 `[verifying, shipped]`)에 있는 모든 시나리오
+(`exclude_lanes`는 여기서도 제외합니다)는 `Review` 레코드가
 필요합니다 — `canon reviews scenario <scenario-id> --project <root>
 --actor <who> --role reviewer --rev <rev> --upstream-ref <ref>
 --session <session>`(`--rev` 기본값은 `HEAD`). 리뷰는 바로 기록되므로 promote할 것이 없습니다.
@@ -154,7 +157,7 @@ subject가 `require_review.scope`에 있는 모든 시나리오(`spec_coverage.s
 git 밖이거나 커밋이 아직 없으면 `COMMIT_REQUIRED`입니다. 시나리오가 여럿이면 `--input`
 배열로 한 번에 기록합니다(전부 검증된 뒤에야 쓰기 시작).
 
-`block_on_findings`이면 리뷰 finding(`canon findings create --severity
+`open-blocker`가 `error`이면 리뷰 finding(`canon findings create --severity
 blocker|should-fix|note`)은 `(change_id, round, seq)`별 최신 버전으로
 읽힙니다. 범위 안 subject가 adopt한 change에 열린 `blocker`가 있으면, 닫힐
 때까지 — `--resolution-rev <rev>`와 함께 `fixed`, 또는 `rejected`나
@@ -176,7 +179,7 @@ brief 리뷰에서 나온 blocker(`--review`가 `canon reviews brief` 기록을 
 
 ### 리뷰 라운드 상한
 
-`.canon/policy.yaml`의 `reviews: { max_rounds: <n> }`은 change마다 단계별
+lint 규칙 `review-rounds`의 `max_rounds: <n>`은 change마다 단계별
 리뷰 라운드 수에 상한을 둡니다. plan 단계는 plan 리뷰(`canon reviews
 brief`)와 plan 단계 finding을 함께 세고, code 단계는 code 단계 finding을
 셉니다. `canon reviews brief`와 `canon findings create`는 상한을 넘는
@@ -185,18 +188,17 @@ brief`)와 plan 단계 finding을 함께 세고, code 단계는 code 단계 find
 사람에게 올라가고, 다음 라운드는 그 결정을 가리키는 `--escalation <ref>`
 (`GT-<number>`, `MEM-<id>`, `https://` URL)와 함께 기록합니다.
 상한 안의 라운드에 붙인 escalation은 거부됩니다(`ESCALATION_UNNEEDED`).
-`reviews:`가 없으면 라운드 상한도 없습니다.
+규칙이 `off`이면 라운드 상한도 없습니다.
 
-`reviews.since`는 상한의 시작 시각입니다. 이미 라운드를 기록해 온 저장소가
-상한을 켤 때 씁니다. 날짜(그날 00:00 UTC)나 RFC 3339 시각을 받으며, 지금보다
-뒤일 수 없습니다. 그 시각부터 기록한 라운드만 상한을 어길 수 있습니다. 단계의
+상한은 승인한 때부터 적용됩니다. 그래서 이미 라운드를 기록해 온 저장소도
+상한을 켤 수 있습니다. 그 뒤에 기록한 라운드만 상한을 어길 수 있습니다. 단계의
 한도는 `max_rounds`와 시작 전 가장 높은 라운드에 1을 더한 값 중 큰 쪽입니다.
 상한이 3이면 5라운드까지 간 단계는 6라운드에서 끝납니다.
 
 `canon gate check`는 escalation 기록이 덮지 않은 상한 초과 라운드마다
 `review-round-cap`을 보고하며, subject는 `<change>#plan.<round>` 또는
-`<change>#code.<round>`입니다. 형식이 잘못된 `reviews:` 섹션이나 파싱되지
-않는 정책은 subject `reviews`인 위반 하나입니다. deferred·dropped change와
+`<change>#code.<round>`입니다. 파싱되지 않는 정책은 위반
+하나입니다. deferred·dropped change와
 이미 출시된 change는 판정하지 않습니다. `canon subjects move --to
 shipped`는 이런 위반이 있는 change의 subject를 거부하며,
 `--override-reason`으로도 면제되지 않습니다.
@@ -211,8 +213,8 @@ review waivers: 1 advisory(ies) — not failing the gate:
   waived unreviewed-promotion world.demo.01 — no review record ... [waiver: subject `demo-subject` moved to verifying by `lead`: reviewer out until Monday]
 ```
 
-`canon context`는 finding severity, disposition, Review 필드, 현재
-`require_review` 설정을 나열합니다.
+`canon context`는 finding severity, disposition, Review 필드, 정책이
+켠 lint 규칙을 나열합니다.
 
 ## Audit: 성공에 대한 외부 확인
 
@@ -240,11 +242,14 @@ divergent, indeterminate → not-applicable)이 실립니다. audit은 선언
 샘플링합니다:
 
 ```yaml
-spec_coverage:
-  require_audit:
-    rate: 0.1                    # 필수, [0, 1]
-    seed: "2026-q4"              # 선택; 기본값 ""
-    scope: [verifying, shipped]  # 기본값; [] = 모든 시나리오
+lint:
+  rules:
+    audit-missing:
+      level: error
+      options:
+        rate: 0.1                    # 필수, [0, 1]
+        seed: "2026-q4"              # 선택; 기본값 ""
+        scope: [verifying, shipped]  # 기본값
 ```
 
 시나리오는 `sha256(seed || 0x00 || project_id || 0x00 || scenario_id)`의
@@ -252,8 +257,8 @@ spec_coverage:
 샘플에 들어갑니다(`ceil(rate · 2^64)`와 정확히 비교: rate 0은 아무것도,
 rate 1은 전부). `exclude_lanes`가 적용됩니다. 샘플된 범위 안 시나리오의
 최신 audit이 없거나 `indeterminate`이면 `uncovered-cell`이고, `scope`가
-`shipped`를 포함하면 ship 가드도 거부합니다. `require_audit`이 잘못되면
-`spec_coverage` 섹션 전체를 쓸 수 없게 됩니다. `canon status`는 sampled,
+`shipped`를 포함하면 ship 가드도 거부합니다.
+`canon status`는 sampled,
 confirmed, owed, refuted 개수를 보여줍니다.
 
 ## 기록은 자기 쓰기가 가리킨 파일만 묶습니다
@@ -301,15 +306,17 @@ canon evidence add --scenario cart.add.01 --class test-run --ref "npm test" --ro
 판정은 거부됩니다. 게이트가 강도를 볼지는 policy 스위치로 정합니다:
 
 ```yaml
-experimental:
-  evidence_binding:
-    mode: warn          # off(기본) | warn | require
-    strength: artifact  # artifact(묶인 파일) | report(통과한 케이스)
-    case: [failure]     # 선택: 이 시나리오만 대상
+lint:
+  rules:
+    evidence-binding:
+      level: warn             # 기본값은 off
+      options:
+        strength: artifact    # artifact(묶인 파일) | report(통과한 케이스)
+        cases: [failure]      # 선택: 이 시나리오만 대상
 ```
 
 `warn`은 `strength`에 못 미치는 시나리오를 게이트 결과 뒤에 나열하지만
-실패시키지 않고, `require`는 각각을 `uncovered-cell`로 보고합니다. 묶인
+실패시키지 않고, `error`는 각각을 `uncovered-cell`로 보고합니다. 묶인
 테스트가 정말 그 시나리오를 검증하는지는 여전히 canon이 알 수 없습니다 —
 바인딩은 신뢰의 빈틈을 좁힐 뿐 메우지는 않습니다.
 

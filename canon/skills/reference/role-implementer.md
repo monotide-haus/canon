@@ -602,7 +602,7 @@ canon evidence add --input '[{"scenario":"auth.login.01","class":"test-run","ref
    writes nothing and `error.field` names it (`/1/case`).
    `canon schema scenarios.create --json` shows `input` (its limits and a complete `example`); `canon schema scenarios.create --schemas --json` gives `Input`, the schema of one document.
    (`scenarios create --from` is gone.) When the gate asks for a missing case
-   (`require_cases`), add a new scenario; never retag an existing one. Every
+   (`case-missing`), add a new scenario; never retag an existing one. Every
    bug fix adds or extends a scenario. Canon indexes added, edited or deleted
    `.feature` files itself; run `inventory sync` only when a command prints
    `NOT refreshed` (a format violation or a duplicate id: it names each

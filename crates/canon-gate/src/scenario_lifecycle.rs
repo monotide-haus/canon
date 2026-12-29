@@ -5,7 +5,7 @@
 //!   [`FailureClass::MalformedEvidence`] whenever `.canon/ledger/kind=scenario_state/` holds two
 //!   or more distinct records for one `(project_id, scenario_id)` (a fork across branches) or any
 //!   supersession cycle across `superseded_by` edges.
-//! - [`TestTargetCheck`] runs unconditionally (independent of `staleness.mode` and `code_tree`,
+//! - [`TestTargetCheck`] runs unconditionally (independent of the level of `evidence-stale` and `code_tree`,
 //!   mirroring [`crate::artifact_store::ArtifactStoreCheck`]). It walks the latest winning
 //!   `Faithful` evidence record per `(subject, role)` cell, skipping undeclared/tombstoned,
 //!   `set_aside`, and `scenario_state`-closed scenarios. For every attachment carrying
@@ -15,9 +15,9 @@
 //!   holds ([`canon_store::code_commit`]).
 //! - [`test_targets`] (0.68, `docs/design/050-test-targets.md`) judges what the file rule cannot: a case
 //!   whose report named no file, looked up by name in the tree ([`crate::test_tree`]), and a Rust
-//!   symbol that survives only inside a longer word. Under `test_targets.mode: require` what is
-//!   missing is a violation of [`TestTargetCheck`]; under `warn`, and for what cannot be told under
-//!   both, `canon gate check` says it as an advisory.
+//!   symbol that survives only inside a longer word. What is missing is a violation of the lint rule
+//!   `test-missing` ([`TestTargetCheck`]), at its level; what cannot be told, `canon gate check`
+//!   says as an advisory.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Component, Path, PathBuf};
@@ -36,7 +36,7 @@ use crate::artifact_store::working_tree_path;
 use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::{PolicyDiagnostic, TestTargetsMode};
+use crate::lint::{At, Level, RuleId};
 use crate::spec_coverage::latest_scenario;
 use crate::test_tree::{Look, TestTree};
 
@@ -199,8 +199,8 @@ pub fn validate_scenario_states(states: &[ScenarioState]) -> Vec<Violation> {
 }
 
 /// Unconditional check that the tests behind every latest passing (`Faithful`) evidence cell are
-/// still in the repository: the bound `test_file` and `test_symbol` (#285), and, where
-/// `test_targets.mode` is `require`, what [`test_targets`] finds missing.
+/// still in the repository: the bound `test_file` and `test_symbol` (#285), and, unless
+/// `test-missing` is off, what [`test_targets`] finds missing.
 #[derive(Debug)]
 pub struct TestTargetCheck;
 
@@ -210,35 +210,14 @@ impl GateCheck for TestTargetCheck {
     }
 
     fn run(&self, ctx: &GateContext) -> Vec<Violation> {
-        let mut violations: Vec<Violation> = ctx
-            .policy
-            .diagnostics
-            .iter()
-            .filter_map(|diagnostic| match diagnostic {
-                PolicyDiagnostic::InvalidSection {
-                    section: "test_targets",
-                    detail,
-                } => Some(Violation::new(
-                    FailureClass::UncoveredCell,
-                    "test_targets",
-                    format!(
-                        "`test_targets` is present but invalid ({detail}); fix it or remove it"
-                    ),
-                )),
-                _ => None,
-            })
-            .collect();
-        if ctx.policy.test_targets == TestTargetsMode::Require {
-            for (subject, tests) in &test_targets(ctx).missing {
-                violations.extend(tests.iter().map(|test| {
-                    Violation::new(
-                        FailureClass::StaleEvidence,
-                        subject.clone(),
-                        format!("{test} — the backing test was deleted or renamed; re-run and re-attest with `canon evidence add`, or retire/supersede the scenario"),
-                    )
-                }));
-            }
-        }
+        let mut violations: Vec<Violation> = missing_tests(ctx).into_iter().map(|(subject, test, level)| {
+            Violation::new(
+                FailureClass::StaleEvidence,
+                subject,
+                format!("{test} — the backing test was deleted or renamed; re-run and re-attest with `canon evidence add`, or retire/supersede the scenario"),
+            )
+            .lint(RuleId::TEST_MISSING, level)
+        }).collect();
         let repo = &ctx.ctx.repo;
         let canonical_repo = repo.canonicalize().ok();
         let mut content_cache: HashMap<PathBuf, Option<String>> = HashMap::new();
@@ -379,14 +358,45 @@ fn latest_active_green_records(ctx: &GateContext) -> Vec<(String, &EvidenceRecor
     .collect()
 }
 
-/// What the latest passing records say of tests in the part `test_targets.mode` decides about (0.68): what the file
+/// What the latest passing records say of tests in the part `test-missing` decides about (0.68): what the file
 /// rule of [`TestTargetCheck`] passes.
 #[derive(Debug, Default)]
 pub struct TargetFindings {
-    /// By subject: each test its records name that is not there, as a clause naming it.
-    pub missing: BTreeMap<String, BTreeSet<String>>,
+    /// By subject: each test its records name that is not there, as a clause naming it, with when the newest of those records
+    /// was written.
+    pub missing: BTreeMap<String, BTreeMap<String, DateTime<Utc>>>,
     /// Subjects with a test canon could not look up.
     pub untold: BTreeSet<String>,
+}
+
+impl TargetFindings {
+    fn miss(&mut self, subject: &str, test: String, at: DateTime<Utc>) {
+        let newest = self
+            .missing
+            .entry(subject.to_string())
+            .or_default()
+            .entry(test)
+            .or_insert(at);
+        *newest = at.max(*newest);
+    }
+}
+
+/// The tests of [`TargetFindings::missing`] with their subject, each at the level `test-missing` has for the evidence that
+/// names it. At `off` no tree is read.
+pub fn missing_tests(ctx: &GateContext) -> Vec<(&str, &str, Level)> {
+    if ctx.policy.lint.now(RuleId::TEST_MISSING).level == Level::Off {
+        return Vec::new();
+    }
+    test_targets(ctx)
+        .missing
+        .iter()
+        .flat_map(|(subject, tests)| tests.iter().map(move |(test, at)| (subject, test, *at)))
+        .filter_map(|(subject, test, at)| {
+            // The rule has no option: when the evidence was recorded is all it turns on.
+            let level = ctx.lint(RuleId::TEST_MISSING, || At::Record(at), subject, |_| true)?;
+            Some((subject.as_str(), test.as_str(), level))
+        })
+        .collect()
 }
 
 /// [`TargetFindings`] of `ctx`, found once: the tree is listed and read once for every record together.
@@ -400,7 +410,7 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
     let green = latest_active_green_records(ctx);
     let mut found = TargetFindings::default();
     // The cases that are named by name only, and the reports that say whose they are, each read once.
-    let mut by_name: Vec<(&str, &str, &str)> = Vec::new();
+    let mut by_name: Vec<(&str, &str, &str, DateTime<Utc>)> = Vec::new();
     let mut reports: HashMap<&str, Option<CargoReport>> = HashMap::new();
     let mut texts: HashMap<&str, Option<String>> = HashMap::new();
     for (subject, record) in &green {
@@ -423,19 +433,17 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
                     .as_deref()
                     .is_some_and(|text| text.contains(symbol) && !has_word(text, symbol))
                 {
-                    found
-                        .missing
-                        .entry(subject.clone())
-                        .or_default()
-                        .insert(format!(
-                        "bound test target `{symbol}` is only part of a longer word in `{rel_path}`"
-                    ));
+                    found.miss(
+                        subject,
+                        format!("bound test target `{symbol}` is only part of a longer word in `{rel_path}`"),
+                        record.envelope.at,
+                    );
                 }
             } else if format == ReportFormat::Junit {
                 reports.entry(&attachment.sha256).or_insert_with(|| {
                     report_bytes(repo, attachment).and_then(|b| read_report(&b))
                 });
-                by_name.push((subject, case, &attachment.sha256));
+                by_name.push((subject, case, &attachment.sha256, record.envelope.at));
             } else {
                 found.untold.insert(subject.clone());
             }
@@ -444,8 +452,8 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
     if by_name.is_empty() {
         return found;
     }
-    let tree = TestTree::read(repo, by_name.iter().map(|&(_, case, _)| case));
-    for (subject, case, sha256) in by_name {
+    let tree = TestTree::read(repo, by_name.iter().map(|&(_, case, _, _)| case));
+    for (subject, case, sha256, at) in by_name {
         let report = reports.get(sha256).and_then(Option::as_ref);
         match look_up(tree.as_ref(), report, case) {
             (Look::Found, _) => {}
@@ -453,13 +461,11 @@ fn find_targets(ctx: &GateContext) -> TargetFindings {
                 found.untold.insert(subject.to_string());
             }
             (Look::Gone, package) => {
-                found
-                    .missing
-                    .entry(subject.to_string())
-                    .or_default()
-                    .insert(format!(
-                        "test `{case}` of package `{package}` is nowhere in the tree"
-                    ));
+                found.miss(
+                    subject,
+                    format!("test `{case}` of package `{package}` is nowhere in the tree"),
+                    at,
+                );
             }
         }
     }

@@ -13,14 +13,22 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        sudo apt-get update -qq
+        # A mirror that stalls ends no apt call: one held a job for 24 minutes. Each call gets 90 seconds, three times.
+        apt() {
+          for turn in 1 2 3; do
+            if sudo timeout -k 5 90 apt-get "$@"; then return 0; fi
+            echo "::warning::apt-get $1 failed or stalled (turn $turn of 3)"
+          done
+          return 1
+        }
+        apt update -qq
         if [ -z "$(apt-get indextargets --format '$(ORIGIN)' | grep -x Ubuntu || true)" ]; then
           . /etc/os-release
           echo "::warning::apt read no Ubuntu index on this runner; adding archive.ubuntu.com for $VERSION_CODENAME"
           printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: %s %s-updates %s-security\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
             "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" \
             | sudo tee /etc/apt/sources.list.d/ubuntu-archive.sources > /dev/null
-          sudo apt-get update -qq
+          apt update -qq
         fi
-        sudo apt-get install -y -qq valgrind > /dev/null
+        apt install -y -qq valgrind > /dev/null
         valgrind --version

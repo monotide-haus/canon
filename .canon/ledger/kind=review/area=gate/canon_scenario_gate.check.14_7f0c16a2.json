@@ -1,0 +1,77 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b3",
+    "role": "reviewer",
+    "session_id": "10d64fd6-ebca-44f5-b129-a8f817a59767",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:50:37.153135328Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:2664b9ebc50aca9dd28f177977d274745071f924e4237be17f4d5cb8f98313b7",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:spec_coverage::tests::a_blocker_on_a_shared_change_gates_every_subject_it_belongs_to",
+          "junit:spec_coverage::tests::a_dangling_subject_link_is_reported_rather_than_skipped",
+          "junit:spec_coverage::tests::a_distinct_review_passes_and_an_excluded_lane_needs_none",
+          "junit:spec_coverage::tests::a_divergent_latest_verdict_is_mismatched_work",
+          "junit:spec_coverage::tests::a_new_blocker_after_an_unreviewed_only_waiver_is_a_violation",
+          "junit:spec_coverage::tests::a_new_unreviewed_scenario_after_a_waiver_is_a_violation",
+          "junit:spec_coverage::tests::a_pinned_review_counts_only_while_its_spec_and_evidence_are_current",
+          "junit:spec_coverage::tests::a_plan_review_is_not_a_chores_change_review",
+          "junit:spec_coverage::tests::a_resolved_divergence_is_not_mismatched_work",
+          "junit:spec_coverage::tests::a_resynced_scenario_is_judged_once_on_its_latest_generation",
+          "junit:spec_coverage::tests::a_review_by_the_evidence_actor_counts_only_without_distinct_actor",
+          "junit:spec_coverage::tests::a_review_from_an_evidence_session_does_not_count_and_a_missing_session_never_matches",
+          "junit:spec_coverage::tests::a_review_pinned_before_0_23_does_not_count_until_migrated",
+          "junit:spec_coverage::tests::a_review_pinned_before_any_evidence_turns_stale_when_evidence_arrives",
+          "junit:spec_coverage::tests::a_scenario_with_no_evidence_is_reported",
+          "junit:spec_coverage::tests::a_section_without_an_evidence_rule_is_also_silent",
+          "junit:spec_coverage::tests::a_spec_pin_is_compared_like_for_like",
+          "junit:spec_coverage::tests::a_surface_with_only_happy_scenarios_is_reported_for_the_missing_case",
+          "junit:spec_coverage::tests::a_waived_subjects_recorded_gaps_are_advisories_not_violations",
+          "junit:spec_coverage::tests::absent_exclude_lanes_preserves_existing_coverage_behavior",
+          "junit:spec_coverage::tests::an_absent_policy_section_derives_nothing_even_with_an_unevidenced_corpus",
+          "junit:spec_coverage::tests::an_evidenced_scenario_is_clean",
+          "junit:spec_coverage::tests::an_excluded_failure_scenario_does_not_satisfy_its_surface",
+          "junit:spec_coverage::tests::an_excluded_lane_is_out_of_scope_after_subject_scope",
+          "junit:spec_coverage::tests::an_in_scope_scenario_without_a_review_is_unreviewed_promotion",
+          "junit:spec_coverage::tests::an_open_divergence_on_an_evidenced_scenario_is_mismatched_work",
+          "junit:spec_coverage::tests::an_unlinked_scenario_is_out_of_scope_only_when_a_scope_is_configured",
+          "junit:spec_coverage::tests::an_unlisted_lane_remains_in_scope",
+          "junit:spec_coverage::tests::an_unreadable_finding_blocks_as_malformed_evidence_naming_its_file",
+          "junit:spec_coverage::tests::evidence_without_a_project_id_does_not_cover_a_scenario",
+          "junit:spec_coverage::tests::invalidating_a_context_makes_the_next_read_see_a_changed_corpus",
+          "junit:spec_coverage::tests::one_scenario_is_never_double_counted",
+          "junit:spec_coverage::tests::only_a_latest_open_blocker_on_an_in_scope_subjects_change_is_open_blocker",
+          "junit:spec_coverage::tests::only_a_signed_latest_review_per_reviewer_qualifies",
+          "junit:spec_coverage::tests::review_add_20_a_record_without_its_own_digest_is_pinned_by_its_files_source_digest",
+          "junit:spec_coverage::tests::scope_narrows_to_subjects_in_the_named_statuses",
+          "junit:spec_coverage::tests::subject_scenarios_follow_the_latest_tag_generation",
+          "junit:spec_coverage::tests::the_indexed_joins_match_a_scan_of_the_latest_generations",
+          "junit:spec_coverage::tests::the_latest_scenario_generation_decides_its_case",
+          "junit:spec_coverage::tests::untagged_scenarios_satisfy_no_required_case",
+          "junit:spec_coverage::tests::without_a_review_rule_it_reads_neither_reviews_nor_findings"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "0211577e23f3077219a21ecebadfdce23e26c6f6b50ebe0c3ab75d81366db689",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; specs, tests, and production code verified by independent reviewer (including new lint::tests unit tests for gate.check.11/18/19); CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0KAYK18MXZ6M0B7TY9WE4C",
+  "reviewer": "canon-reviewer-073-b3",
+  "scenario_id": "gate.check.14",
+  "schema": 3,
+  "worktree_dirty": false
+}

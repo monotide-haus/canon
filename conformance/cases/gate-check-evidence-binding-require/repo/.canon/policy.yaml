@@ -1,4 +1,3 @@
-experimental:
-  evidence_binding:
-    mode: require
-    strength: artifact
+lint:
+  rules:
+    evidence-binding: { level: error, options: { strength: artifact } }

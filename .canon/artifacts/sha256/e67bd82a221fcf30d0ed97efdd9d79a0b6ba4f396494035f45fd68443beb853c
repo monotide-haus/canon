@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::subject" tests="2" failures="0" errors="0"><testcase name="gate_check_40_an_old_review_does_not_count_and_every_surface_names_what_clears_it" classname="canon-cli::subject" /><testcase name="gate_check_40_the_gate_refuses_a_verifying_subject_whose_review_predates_pinning" classname="canon-cli::subject" /></testsuite></testsuites>

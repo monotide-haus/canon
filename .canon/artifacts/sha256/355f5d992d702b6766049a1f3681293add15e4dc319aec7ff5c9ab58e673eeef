@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="gate_claims_07_a_brief_that_does_not_read_is_asked_and_a_removed_path_is_still_its_changes" classname="canon-cli::workflows" /></testsuite></testsuites>

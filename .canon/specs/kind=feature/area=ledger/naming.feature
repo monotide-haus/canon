@@ -223,7 +223,7 @@ Feature: ledger naming
   @flow:canon-0-30-ledger-naming.F1
   @ledger.naming.23
   Scenario: A divergence file whose name is not the one its body computes is a layout violation, reported and not read
-    Given a promoted divergence whose file name says another round than its body, in a repo whose policy turns `spec_coverage` on
+    Given a promoted divergence whose file name says another round than its body, in a repo whose policy sets a lint rule that judges the corpus
     When the reads scan the divergence kind and `canon gate check` runs
     Then the divergence is skipped and not counted, and `canon gate check` lists the file among its violations, with the name its body computes, and exits 1
-    And with no `spec_coverage` section `canon gate check` stays green, while `canon status` says `canon query --kind divergence` reports the file
+    And with no such rule `canon gate check` stays green, while `canon status` says `canon query --kind divergence` reports the file

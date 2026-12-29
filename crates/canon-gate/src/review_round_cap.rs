@@ -1,4 +1,4 @@
-//! `review-round-cap` (0.61): a review round past the policy's `reviews.max_rounds` needs an escalation.
+//! `review-round-cap` (0.61): a review round past the `max_rounds` of the lint rule `review-rounds` needs an escalation.
 //!
 //! Rounds are counted per change and per stage. The plan stage's rounds are the rounds of the change's plan reviews and
 //! of its plan-stage findings together; the code stage's are the rounds of its code-stage findings. A finding's stage is
@@ -7,13 +7,14 @@
 //!
 //! An escalated record (a plan review with `plan.escalation`, a finding with `escalation`) at round R covers every
 //! over-cap round of its change and stage up to and including R. Each over-cap round no escalated record covers is one
-//! violation, subject `<change>#<stage>.<round>`. A `policy.yaml` that does not parse, or a malformed `reviews:` section,
+//! violation, subject `<change>#<stage>.<round>`. A `policy.yaml` that does not parse, or an unusable setting of the cap,
 //! is one violation, subject `reviews` ([`cap`] is the one judgement of both, which the write commands share): whether a
-//! cap is set cannot be told, so the check never reads it as none.
+//! cap is set cannot be told, so the check never reads it as none. (In the full gate a wrong entry of `lint:` is named by
+//! [`crate::policy_keys`].)
 //!
 //! Rounds are never judged on part of the history: an archived review record that cannot be read, or a review or finding
 //! record of the ledger that does not read, is a violation. In the full gate, a ledger record another check already names
-//! (a blocking record problem, a layout problem under `spec_coverage`, an unreadable finding under `block_on_findings`) is
+//! (a blocking record problem, a layout problem, an unreadable finding while the policy writes a blocker rule) is
 //! left to it, so each bad record is named once; the archive, which no other check reads, is always named here. The ship
 //! guard ([`change_violations`]) reads no other check, so for it every such record is a violation of this class.
 //!
@@ -22,9 +23,10 @@
 //! `canon-cli` drops the violations of a shipped change ([`violation_change`] names the change of each) and judges a change
 //! it cannot tell about as open.
 //!
-//! Without `reviews:` (and with a policy that parses) the check reports nothing and reads no review history.
+//! Without the rule (and with a policy that parses) the check reports nothing and reads no review history. A policy that
+//! writes the rule at `off` caps nothing, and a record that does not read still blocks.
 //!
-//! `reviews.since` (0.61.5) gives the cap a start time. A round's time is when its record was first written, a superseded
+//! The approval that turned the cap on, or lowered it, is its start time. A round's time is when its record was first written, a superseded
 //! version included. The limit of a stage ([`Limit`]) is then the larger of the cap and one past its highest round
 //! recorded before the start, so an earlier round is never past it, and a stage that had reached the cap ends one round
 //! later. The gate, the ship guard, the write commands and the delegation hints all take the limit from here.
@@ -32,13 +34,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::{ChangeId, Finding, FindingStage, RecordKind, Review, ReviewId};
-use chrono::SecondsFormat;
+use chrono::{DateTime, SecondsFormat, Utc};
 
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::{PolicyDiagnostic, PolicyResolution, ReviewCap, ReviewsPolicy};
+use crate::lint::{At, Level, LintProblem, Options, RuleId, Setting, Since};
+use crate::policy::{PolicyDiagnostic, PolicyResolution};
 
-/// The subject of the violation a malformed `reviews:` section gives.
+/// The review round cap of a policy: at most `max_rounds` rounds in each stage of a change without an escalation, and, with
+/// `since`, only rounds recorded at or after that time judged ([`Limit`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReviewCap {
+    pub max_rounds: u32,
+    pub since: Option<DateTime<Utc>>,
+}
+
+/// The subject of the violation a cap that cannot be read gives.
 pub const SECTION_SUBJECT: &str = "reviews";
 
 /// Why the review round cap cannot be read from a policy.
@@ -46,13 +57,14 @@ pub const SECTION_SUBJECT: &str = "reviews";
 pub enum CapUnreadable {
     /// `policy.yaml` does not parse (or cannot be read): whether it sets a cap cannot be told.
     Policy(String),
-    /// The `reviews:` section is malformed ([`ReviewsPolicy::Invalid`]).
+    /// What sets the cap is wrong: an entry of `lint`, or an old key that is left beside it.
     Section(String),
 }
 
 /// The cap `policy` sets, the one judgement the gate, the ship guard and the two round-taking write commands share:
-/// `Ok(None)` when the policy parses and has no `reviews:` (or there is no policy file), `Err` when the file does not
-/// parse or the section is malformed. An unparsable file never turns the cap off.
+/// `Ok(None)` when the policy parses and `review-rounds` is off (or there is no policy file), `Err` when the file does not
+/// parse or what sets the rule is wrong. An unparsable file never turns the cap off. The level is not told: a cap at
+/// `warn` or lower is a cap, and who asks judges the round by the level.
 pub fn cap(policy: &PolicyResolution) -> Result<Option<ReviewCap>, CapUnreadable> {
     if let Some(detail) = policy
         .diagnostics
@@ -66,11 +78,44 @@ pub fn cap(policy: &PolicyResolution) -> Result<Option<ReviewCap>, CapUnreadable
     {
         return Err(CapUnreadable::Policy(detail));
     }
-    match &policy.reviews {
-        None => Ok(None),
-        Some(ReviewsPolicy::Active(cap)) => Ok(Some(*cap)),
-        Some(ReviewsPolicy::Invalid { detail }) => Err(CapUnreadable::Section(detail.clone())),
+    if let Some(problem) = wrong_entry(policy) {
+        return Err(CapUnreadable::Section(problem.to_string()));
     }
+    let lint = &policy.lint;
+    let Some(max_rounds) = rounds_of(lint.now(RuleId::REVIEW_ROUNDS)) else {
+        return Ok(None);
+    };
+    // Where the limit began: a change of the level moves nothing, nor does a higher limit that was lowered to this one's.
+    let since = match lint.since_when(|then| {
+        rounds_of(then.rule(RuleId::REVIEW_ROUNDS)).is_some_and(|n| n <= max_rounds)
+    }) {
+        // Without an approval the cap holds what is written now, with no round more; the gate judges a recorded round by
+        // its own time, and passes over it.
+        Since::Beginning | Since::Unapproved => None,
+        Since::Approval(at) => Some(at),
+    };
+    Ok(Some(ReviewCap { max_rounds, since }))
+}
+
+/// The cap `setting` puts on the rounds; none at `off`.
+fn rounds_of(setting: &Setting) -> Option<u32> {
+    match setting.options {
+        Options::ReviewRounds { max_rounds } if setting.level != Level::Off => max_rounds,
+        _ => None,
+    }
+}
+
+/// The problem that leaves it unknown whether there is a cap: the rule's own entry, one that holds the rules, or an old key.
+fn wrong_entry(policy: &PolicyResolution) -> Option<&LintProblem> {
+    const RULE: &str = "lint.rules.review-rounds";
+    policy.lint.problems().iter().find(|problem| {
+        problem.is_old_key()
+            || ["lint", "lint.rules", RULE].contains(&problem.entry.as_str())
+            || problem
+                .entry
+                .strip_prefix(RULE)
+                .is_some_and(|rest| rest.starts_with('.'))
+    })
 }
 
 /// The last round a stage of a change may record without an escalation, and how it was reached.
@@ -98,15 +143,15 @@ impl Limit {
     pub fn named(&self, unit: &str) -> String {
         let ReviewCap { max_rounds, since } = self.cap;
         let Some(since) = since else {
-            return format!("the policy's cap of {max_rounds}{unit} (reviews.max_rounds)");
+            return format!("the policy's cap of {max_rounds}{unit} (`review-rounds`)");
         };
         let since = since.to_rfc3339_opts(SecondsFormat::AutoSi, true);
         match self.earlier {
             Some(earlier) if self.round > max_rounds => format!(
-                "the limit of {}{unit}, one past round {earlier}, the highest recorded before reviews.since {since} (reviews.max_rounds is {max_rounds})",
+                "the limit of {}{unit}, one past round {earlier}, the highest recorded before the cap of {max_rounds} began at {since} (`review-rounds`)",
                 self.round
             ),
-            _ => format!("the policy's cap of {max_rounds}{unit} (reviews.max_rounds, for rounds since reviews.since {since})"),
+            _ => format!("the policy's cap of {max_rounds}{unit} (`review-rounds`, for rounds since {since})"),
         }
     }
 }
@@ -235,28 +280,35 @@ pub fn change_violations(ctx: &GateContext, changes: &[ChangeId]) -> Vec<Violati
 /// One record that holds a round of a change in a stage.
 struct Held {
     round: u32,
+    at: DateTime<Utc>,
     escalated: bool,
     label: String,
 }
 
 fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
     let cap = match cap(&ctx.policy) {
+        // Off, and the records it would read still block where the policy writes it.
+        Ok(None) if ctx.policy.lint.is_written(RuleId::REVIEW_ROUNDS) => None,
         Ok(None) => return Vec::new(),
+        // The full gate names the entry itself.
+        Err(CapUnreadable::Section(_)) if only.is_none() && wrong_entry(&ctx.policy).is_some() => {
+            None
+        }
         Err(CapUnreadable::Policy(detail)) => {
             return vec![Violation::new(
                 FailureClass::ReviewRoundCap,
                 SECTION_SUBJECT,
-                format!("policy.yaml does not parse ({detail}); whether it caps review rounds (reviews.max_rounds) cannot be told, so it is not read as no cap"),
+                format!("policy.yaml does not parse ({detail}); whether it caps review rounds (`review-rounds`) cannot be told, so it is not read as no cap"),
             )]
         }
         Err(CapUnreadable::Section(detail)) => {
             return vec![Violation::new(
                 FailureClass::ReviewRoundCap,
                 SECTION_SUBJECT,
-                format!("policy.yaml's `reviews` section is unusable ({detail}); refusing rather than treating it as no cap"),
+                format!("what policy.yaml says of the review round cap is unusable ({detail}); refusing rather than treating it as no cap"),
             )]
         }
-        Ok(Some(cap)) => cap,
+        Ok(Some(cap)) => Some(cap),
     };
     // A record the rounds could stand on that does not read: the rounds are not judged on what is left. The full gate names a
     // ledger record another check already names through that check alone (each bad record once); the ship guard reads no
@@ -264,7 +316,7 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
     // (tampered, malformed, old layout) included.
     let ship_guard = only.is_some();
     // An old version of a finding tells when its round was recorded, which only a start time asks.
-    let superseded_findings = cap.since.map_or(&[][..], |_| {
+    let superseded_findings = cap.and_then(|cap| cap.since).map_or(&[][..], |_| {
         crate::history::unreadable_archived_findings(ctx)
     });
     let mut out: Vec<Violation> = crate::history::unreadable_archived_reviews(ctx)
@@ -304,6 +356,9 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
                 }),
         )
         .collect();
+    let Some(cap) = cap else {
+        return out;
+    };
     let judged = |change: &ChangeId| {
         only.is_none_or(|changes| changes.contains(change)) && !ctx.set_aside.is_closed(change)
     };
@@ -325,6 +380,7 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
             .or_default()
             .push(Held {
                 round: plan.round,
+                at: review.envelope.at,
                 escalated: plan.escalation.is_some(),
                 label,
             });
@@ -337,6 +393,7 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
             .or_default()
             .push(Held {
                 round: finding.round,
+                at: finding.envelope.at,
                 escalated: finding.escalation.is_some(),
                 label: format!(
                     "finding {}_{}_{}",
@@ -358,19 +415,32 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
             .map(|record| record.round)
             .max()
             .unwrap_or(0);
-        let mut uncovered: BTreeMap<u32, BTreeSet<&str>> = BTreeMap::new();
+        let mut uncovered: BTreeMap<u32, (DateTime<Utc>, BTreeSet<&str>)> = BTreeMap::new();
         for record in &records {
-            if record.round > limit.round && record.round > covered {
-                uncovered
+            if record.round > cap.max_rounds && record.round > covered {
+                let (at, labels) = uncovered
                     .entry(record.round)
-                    .or_default()
-                    .insert(record.label.as_str());
+                    .or_insert_with(|| (record.at, BTreeSet::new()));
+                *at = record.at.min(*at);
+                labels.insert(record.label.as_str());
             }
         }
-        for (round, labels) in uncovered {
+        for (round, (at, labels)) in uncovered {
+            let subject = format!("{}#{}.{round}", change.as_str(), stage.as_str());
+            if round <= limit.round {
+                ctx.pass_over(RuleId::REVIEW_ROUNDS, &subject);
+                continue;
+            }
+            let level = ctx.lint(
+                RuleId::REVIEW_ROUNDS,
+                || At::Record(at),
+                &subject,
+                |then| rounds_of(then.rule(RuleId::REVIEW_ROUNDS)).is_some_and(|max| round > max),
+            );
+            let Some(level) = level else { continue };
             out.push(Violation::new(
                 FailureClass::ReviewRoundCap,
-                format!("{}#{}.{round}", change.as_str(), stage.as_str()),
+                subject,
                 format!(
                     "{} round {round} of change `{}` is past {} and no escalated record at round {round} or later covers it ({}); the team rule sends the open blockers to the human after round {}: record the next {} round with `--escalation <GT-<number>|MEM-<id>|https://…>` naming the human's decision",
                     stage.as_str(),
@@ -380,7 +450,7 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
                     limit.round,
                     stage.as_str(),
                 ),
-            ).process());
+            ).lint(RuleId::REVIEW_ROUNDS, level));
         }
     }
     out
@@ -453,12 +523,10 @@ mod tests {
     fn a_stage_less_finding_naming_a_plan_review_only_the_archive_holds_is_judged_in_the_plan_stage(
     ) {
         let dir = tempfile::TempDir::new().unwrap();
-        std::fs::create_dir_all(dir.path().join(".canon")).unwrap();
-        std::fs::write(
-            dir.path().join(".canon/policy.yaml"),
-            "reviews:\n  max_rounds: 3\n",
-        )
-        .unwrap();
+        crate::selftest::write_policy_always_in_force(
+            dir.path(),
+            "lint: { rules: { review-rounds: { level: error, options: { max_rounds: 3 } } } }\n",
+        );
         let gate_ctx = GateCtx::from_fixture(dir.path());
         let tier = GitTier::new(&gate_ctx.ledger_root);
         let at = chrono::Utc::now();
@@ -563,7 +631,12 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_archive_of_reviews_that_cannot_be_read_never_passes_the_check() {
-        let (dir, gate_ctx) = fixture("reviews:\n  max_rounds: 3\n");
+        let dir = tempfile::TempDir::new().unwrap();
+        crate::selftest::write_policy_always_in_force(
+            dir.path(),
+            "lint: { rules: { review-rounds: { level: error, options: { max_rounds: 3 } } } }\n",
+        );
+        let gate_ctx = GateCtx::from_fixture(dir.path());
         let tier = GitTier::new(&gate_ctx.ledger_root);
         tier.write(&plan_review_at(4, 0)).unwrap();
         tier.write(&plan_review_at(1, 1)).unwrap();
@@ -583,11 +656,31 @@ mod tests {
         );
     }
 
+    /// The cap is one at every level but `off`, approved or not; without an approval it has no start time, so a stage gets no
+    /// round past it.
+    #[test]
+    fn the_rule_caps_rounds_at_every_level_but_off() {
+        for level in ["hint", "info", "warn", "error", "off"] {
+            let (_dir, gate_ctx) = fixture(&format!(
+                "lint: {{ rules: {{ review-rounds: {{ level: {level}, options: {{ max_rounds: 3 }} }} }} }}\n"
+            ));
+            let policy =
+                PolicyResolution::resolve(&gate_ctx.repo, &canon_policy::SchemaRegistry::load());
+            let cap = cap(&policy).unwrap();
+            assert_eq!(cap.map(|cap| cap.max_rounds), (level != "off").then_some(3));
+            assert!(cap.is_none_or(|cap| cap.since.is_none()), "{level}");
+        }
+        let (_dir, gate_ctx) = fixture("lint: { rules: { review-rounds: error } }\n");
+        let policy =
+            PolicyResolution::resolve(&gate_ctx.repo, &canon_policy::SchemaRegistry::load());
+        assert!(matches!(cap(&policy), Err(CapUnreadable::Section(_))));
+    }
+
     /// PR 323 AR-2: a `policy.yaml` that does not parse cannot say whether it sets a cap, so the check reports it once
     /// (the judgement [`cap`] the write commands share), even with an over-cap round in the ledger.
     #[test]
     fn a_policy_that_does_not_parse_is_one_violation_and_never_no_cap() {
-        let (_dir, gate_ctx) = fixture("reviews: [unclosed\n");
+        let (_dir, gate_ctx) = fixture("lint: [unclosed\n");
         GitTier::new(&gate_ctx.ledger_root)
             .write(&finding(4, 1))
             .unwrap();

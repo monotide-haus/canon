@@ -2,6 +2,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -210,11 +212,7 @@ fn seed_legacy_057_repo() -> TempDir {
         "storage:\n  attachments: git\nwrite:\n  promote: auto\n",
     );
     write_file(r, ".gitignore", ".canon/migrate/\n.canon/progress.db\n");
-    write_file(
-        r,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_evidence: true\n",
-    );
+    policy::put(r, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     write_file(
         r,
         ".canon/specs/kind=feature/area=auth/login.feature",
@@ -498,6 +496,24 @@ fn format_cutover_02_an_unfinished_journal_fails_closed() {
 // ============================================================================
 // F2: Full 0.58b migration
 // ============================================================================
+
+#[test]
+fn format_migrate_regression_a_brief_that_is_only_named_does_not_hold_the_cutover_up() {
+    let dir = seed_legacy_057_repo();
+    let r = dir.path();
+    write_file(
+        r,
+        ".canon/changes/named/brief.md",
+        "---\ntouches: []\n---\n# Names\n\n<!-- canon:hint keep -->\n",
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "a brief"]);
+    let preview = json_of(&ok(r, &["migrate", "--json"]));
+    let digest = preview["data"]["planDigest"].as_str().unwrap();
+    ok(r, &["migrate", "--commit", "--plan-digest", digest]);
+    let format = std::fs::read_to_string(r.join(".canon/format")).unwrap();
+    assert_eq!(format.trim(), "0.58", "{preview:#}");
+}
 
 #[test]
 fn format_migrate_01_preview_and_commit_upgrade_records_refs_approvals_ssh_and_premis() {
@@ -956,7 +972,7 @@ fn format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_
     // A non-owned tracked `.canon/` file altered under a stopped migration.
     let (dir, digest) = stopped_migration("after_first_write");
     let r = dir.path();
-    let altered = "spec_coverage:\n  require_evidence: false\n";
+    let altered = "lint: {}\n";
     write_file(r, ".canon/policy.yaml", altered);
     refuses_journal_mismatch(r, &["--commit", "--plan-digest", &digest]);
     refuses_journal_mismatch(r, &["--abort"]);
@@ -1609,11 +1625,7 @@ fn format_premis_01_four_premis_events_emit_query_reconcile_and_deduplicate_idem
     assert_eq!(q["data"]["records"][0]["event_type"], "policy assignment");
 
     // 2. Crash after promoting preservation_event and before op-journal deletion cleans up without duplicating!
-    write_file(
-        r,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_evidence: false\n",
-    );
+    policy::put(r, "lint: {}\n");
     let crashed = canon_env(
         r,
         &[
@@ -3217,6 +3229,13 @@ fn event_times(repo: &Path) -> Vec<chrono::DateTime<Utc>> {
 fn format_eventtime_01_the_ledger_stage_stamps_its_events_with_the_time_of_the_run() {
     let dir = seed_indexed_057_repo();
     let r = dir.path();
+    // Old keys of the policy are a stage of their own, which waits for a person (0.73).
+    policy::put(
+        r,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n",
+    );
+    git(r, &["add", "-A"]);
+    git(r, &["commit", "-q", "-m", "a policy of 0.73"]);
     let digest = digest_of(&json_of(&ok(r, &["migrate", "--json"])));
     let before = Utc::now();
     ok(

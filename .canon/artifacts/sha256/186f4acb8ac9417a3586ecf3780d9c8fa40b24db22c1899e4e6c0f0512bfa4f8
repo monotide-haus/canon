@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::review_round_cap" tests="1" failures="0" errors="0"><testcase name="review_round_cap_02_a_malformed_section_or_an_unparsable_policy_refuses_both_writes_and_is_one_violation" classname="canon-cli::review_round_cap" /></testsuite></testsuites>

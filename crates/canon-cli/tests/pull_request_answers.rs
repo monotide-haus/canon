@@ -6,6 +6,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 #[path = "support/two_sides.rs"]
@@ -16,7 +18,9 @@ use std::path::{Path, PathBuf};
 
 use canon_cli::gate::{check, Answer, CheckAsked, Reads};
 use canon_cli::links::PullRequestRef;
-use canon_gate::{PolicyResolution, SpecCoverage};
+use canon_gate::lint::RULES;
+use canon_gate::selftest::write_policy_always_in_force;
+use canon_gate::PolicyResolution;
 use canon_model::RecordKind;
 use chrono::{Duration, Utc};
 use serde_json::{json, Value};
@@ -236,113 +240,101 @@ fn workflows(repo: &Path, extra: &str) {
 
 // ------------------------------------------------------------------------------------------------ the policies
 
-/// Every clause of a policy a verdict turns on, held against the subjects that are being verified or have shipped.
-const STRICT: &str = "spec_coverage:
-  require_evidence: true
-  scope: [verifying, shipped]
-  require_cases: [failure]
-  require_review: {}
-  require_audit: {rate: 1}
-  require_ci_run: {scope: [verifying, shipped]}
-  require_proof: {}
-  disallow_unowned: true
-  disallow_dangling_references: true
-reviews: {max_rounds: 1}
-staleness: {mode: require, max_commits_behind: 1}
+/// Every rule of the process and every key a verdict turns on, held against the subjects that are being verified or have
+/// shipped. One policy takes them all: each violation names its rule, so none is hidden behind another.
+const STRICT: &str = "lint:
+  rules:
+    evidence-steps: {level: error, options: {scope: [verifying, shipped]}}
+    evidence-missing: {level: error, options: {scope: [verifying, shipped]}}
+    evidence-divergent: {level: error, options: {scope: [verifying, shipped]}}
+    evidence-reverify: {level: error}
+    evidence-role: {level: error}
+    case-missing: {level: error, options: {scope: [verifying, shipped], cases: [failure]}}
+    review-missing: {level: error, options: {scope: [verifying, shipped]}}
+    open-blocker: {level: error, options: {scope: [verifying, shipped]}}
+    blocker-unverified: {level: error, options: {scope: [verifying, shipped]}}
+    audit-missing: {level: error, options: {rate: 1, scope: [verifying, shipped]}}
+    ci-run: {level: error, options: {scope: [verifying, shipped]}}
+    proof-level: {level: error, options: {scope: [verifying, shipped]}}
+    scenario-unowned: {level: error}
+    reference-dangling: {level: error}
+    review-rounds: {level: error, options: {max_rounds: 1}}
+    evidence-stale: {level: error, options: {max_commits_behind: 1}}
+    test-missing: {level: error}
+    evidence-binding: {level: error, options: {strength: report}}
+    workflow-scale: {level: error}
+    workflow-step: {level: error}
+    workflow-trigger: {level: error}
+    task-evidence: {level: error}
+    brief-unapproved: {level: error}
 risk_tiers:
   high: {rank: 1, paths: [\"**\"], effects: [], min_human_approvals: 1}
+risk_routing: {human: true}
 trust_required: {test-run: human}
-test_targets: {mode: require}
-experimental:
-  evidence_binding: {mode: require, strength: report}
 ";
 
-/// The same clauses held against every scenario there is.
-const EVERYWHERE: &str = "spec_coverage:
-  require_evidence: true
-  require_cases: [failure]
-  require_review: {scope: [], distinct_actor: true, block_on_findings: true}
-  require_audit: {rate: 1, scope: []}
-  require_ci_run: {scope: []}
-  require_proof: {scope: []}
-  disallow_unowned: true
-  disallow_dangling_references: true
-reviews: {max_rounds: 1, since: 2026-01-01}
-staleness: {mode: require, max_commits_behind: 1}
-";
-
-/// One clause at a time, so that none is hidden behind another; each by the field of the policy it sets.
-fn clauses() -> Vec<(&'static str, String)> {
-    let coverage =
-        |clause: &str| format!("spec_coverage:\n  scope: [verifying, shipped]\n  {clause}\n");
-    let mut all = vec![
-        ("no policy", String::new()),
-        ("strict", STRICT.to_string()),
-        ("everywhere", EVERYWHERE.to_string()),
-    ];
-    for clause in [
-        "require_evidence: true",
-        "require_cases: [failure]",
-        "require_review: {}",
-        "require_audit: {rate: 1}",
-        "require_ci_run: {}",
-        "require_proof: {}",
-        "disallow_unowned: true",
-        "disallow_dangling_references: true",
-        "exclude_lanes: [later]",
-        "require_nothing: known",
-    ] {
-        all.push((clause, coverage(clause)));
-    }
-    for clause in [
-        "reviews: {max_rounds: 1}",
-        "reviews: {max_rounds: 1, since: 2026-01-01}",
-        "reviews: {max_rounds: none}",
-        "staleness: {mode: require, max_commits_behind: 1}",
-        "risk_tiers: {high: {rank: 1, paths: [\"**\"], effects: [], min_human_approvals: 1}}",
-        "risk_tiers: known",
-        "risk_routing: {human: true}",
-        "trust_required: {test-run: human}",
-        "test_targets: {mode: require}",
-        "experimental: {evidence_binding: {mode: require, strength: report}}",
-    ] {
-        all.push((clause, format!("{clause}\n")));
-    }
-    all
+/// [`STRICT`] held against every scenario there is.
+fn everywhere() -> String {
+    STRICT.replace("scope: [verifying, shipped]", "scope: all")
 }
 
-/// Fails to compile when the policy gains a field: [`clauses`] and [`STRICT`] are then to set it.
+/// The policies that differ in what a rule is asked about, judged at each of [`STANDS`].
+fn clauses() -> [(&'static str, String); 4] {
+    [
+        ("no policy", String::new()),
+        ("strict", STRICT.to_string()),
+        ("everywhere", everywhere()),
+        (
+            "strict, a lane excluded",
+            STRICT.replace("lint:\n", "lint:\n  exclude_lanes: [later]\n"),
+        ),
+    ]
+}
+
+/// Entries that are wrong: the policy answers for them before any rule does.
+const WRONG: &str = "lint:
+  rules:
+    no-such-rule: error
+    review-rounds: {level: error, options: {max_rounds: none}}
+risk_tiers: known
+";
+
+/// Writes the policy `text` as one no person approved: its lint rules judge no record that is there already, and count
+/// what they pass over.
+fn unapproved(repo: &Path, text: &str) {
+    std::fs::write(repo.join(".canon/policy.yaml"), text).unwrap();
+    let approval = repo.join(".canon/policy.approval.json");
+    if approval.exists() {
+        std::fs::remove_file(approval).unwrap();
+    }
+}
+
+/// Fails to compile when the policy gains a field, and fails when a lint rule of the process is not in [`STRICT`].
 #[expect(
     clippy::unneeded_field_pattern,
     reason = "each field is named so that a new one does not compile"
 )]
-fn every_field_of_the_policy_is_named_above(policy: PolicyResolution) {
+fn every_part_of_the_policy_is_named_above(policy: PolicyResolution) {
     let PolicyResolution {
         trust_required: _,
         // counted by the dashboard, never a verdict
         trust_sample: _,
-        staleness: _,
         risk_routing: _,
         risk_tiers: _,
-        spec_coverage,
-        evidence_binding: _,
-        reviews: _,
-        test_targets: _,
+        lint: _,
         diagnostics: _,
     } = policy;
-    if let Some(SpecCoverage::Active {
-        require_evidence: _,
-        scope: _,
-        exclude_lanes: _,
-        require_cases: _,
-        require_review: _,
-        require_audit: _,
-        require_ci_run: _,
-        require_proof: _,
-        disallow_unowned: _,
-        disallow_dangling_references: _,
-    }) = spec_coverage
-    {}
+    assert_eq!(canon_gate::lint::problems_in(STRICT), []);
+    for spec in &RULES {
+        let rule = spec.id.as_str();
+        if rule.starts_with("brief.") || rule.starts_with("prose.") {
+            continue;
+        }
+        assert!(
+            STRICT.contains(&format!("    {rule}: {{")),
+            "STRICT does not set {rule}"
+        );
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ the entanglements
@@ -725,10 +717,6 @@ fn base() -> (TempDir, String) {
     (dir, head)
 }
 
-fn policy(repo: &Path, text: &str) {
-    std::fs::write(repo.join(".canon/policy.yaml"), text).unwrap();
-}
-
 /// How far the shop and the bank have come, and whether advisory mode let them. The cases stand at the first, where the most
 /// is asked of a change; the clauses of a policy at each.
 const STANDS: [(&str, &str, bool); 3] = [
@@ -737,8 +725,31 @@ const STANDS: [(&str, &str, bool); 3] = [
     ("verifying", "verifying", false),
 ];
 
-/// Holds the cases of `part` to the answer of every record. Of the two policies the first finds no index and the second the
-/// one the first left.
+/// Cases that do not touch each other: each adds findings or divergences of its own, and none changes which records the
+/// pick takes for another. One repository holds them all.
+const APART: [&str; 4] = [
+    "a round past the cap",
+    "a finding without a stage names a review of another",
+    "findings point at what nobody committed, and one is settled",
+    "scenarios of both diverge",
+];
+
+fn named(name: &str) -> &'static Case {
+    CASES.iter().find(|case| case.name == name).unwrap()
+}
+
+/// The repositories to judge, each the cases that tangle it: [`APART`] together, every other case alone.
+fn runs() -> Vec<Vec<&'static Case>> {
+    let together = APART.map(named).to_vec();
+    assert!(together.iter().all(|case| case.picked && !case.ranged));
+    let alone = CASES.iter().filter(|case| !APART.contains(&case.name));
+    std::iter::once(together)
+        .chain(alone.map(|case| vec![case]))
+        .collect()
+}
+
+/// Holds the runs of `part` to the answer of every record, under the policy that asks the most. The first finds no index and
+/// the check of every record the one the check of the picked left.
 fn holds(part: usize) {
     let (base, head) = base();
     let range = format!("{head}..HEAD");
@@ -746,23 +757,24 @@ fn holds(part: usize) {
     for subject in [("shop", shop), ("bank", bank)] {
         stand(base.path(), subject.0, subject.1, advised, None);
     }
+    let policy = everywhere();
     let mut differ = String::new();
-    for case in CASES.iter().skip(part).step_by(PARTS) {
+    for run in runs().iter().skip(part).step_by(PARTS) {
         let dir = TempDir::new().unwrap();
         let r = dir.path();
         copy(base.path(), r);
-        (case.tangle)(r);
+        for case in run {
+            (case.tangle)(r);
+        }
         commit(r);
         settle(r);
-        for (clause, text) in [("strict", STRICT), ("everywhere", EVERYWHERE)] {
-            policy(r, text);
-            let asked = CheckAsked {
-                diff: case.ranged.then_some(range.as_str()),
-                ..CheckAsked::default()
-            };
-            let name = format!("{}; {clause}", case.name);
-            hold(r, asked, case.picked, &name, &mut differ);
-        }
+        write_policy_always_in_force(r, &policy);
+        let asked = CheckAsked {
+            diff: run[0].ranged.then_some(range.as_str()),
+            ..CheckAsked::default()
+        };
+        let name: Vec<&str> = run.iter().map(|case| case.name).collect();
+        hold(r, asked, run[0].picked, &name.join(" + "), &mut differ);
     }
     assert!(differ.is_empty(), "\n{differ}");
 }
@@ -783,12 +795,13 @@ parts! {
     the_picked_records_give_the_answer_of_every_record_2: 1,
 }
 
-/// Each clause of a policy alone, over a repository where every case but the closed change holds at once.
+/// Each clause of a policy, over one repository where every case but the closed change holds at once. A warning, a missing
+/// approval and a wrong entry change how a finding is graded and not what is read, so each is asked once.
 #[test]
 fn each_clause_of_a_policy_gives_the_answer_of_every_record() {
     let (base, _) = base();
     let r = base.path();
-    every_field_of_the_policy_is_named_above(PolicyResolution::resolve(
+    every_part_of_the_policy_is_named_above(PolicyResolution::resolve(
         r,
         &canon_policy::SchemaRegistry::load(),
     ));
@@ -799,23 +812,42 @@ fn each_clause_of_a_policy_gives_the_answer_of_every_record() {
         "scenarios of both diverge",
         "findings point at what nobody committed, and one is settled",
     ] {
-        let case = CASES.iter().find(|case| case.name == name).unwrap();
-        (case.tangle)(r);
+        (named(name).tangle)(r);
     }
     let mut differ = String::new();
-    for (shop, bank, advised) in STANDS {
+    for (index, (shop, bank, advised)) in STANDS.into_iter().enumerate() {
         stand(r, "shop", shop, advised, None);
         stand(r, "bank", bank, advised, None);
         commit(r);
         settle(r);
+        let stood = format!("shop {shop}, bank {bank}, advised {advised}");
         for (clause, text) in clauses() {
-            policy(r, &text);
-            let name = format!("shop {shop}, bank {bank}, advised {advised}; {clause}");
+            policy::put(r, &text);
             let asked = CheckAsked {
                 release: clause == "strict",
                 ..CheckAsked::default()
             };
-            hold(r, asked, true, &name, &mut differ);
+            hold(r, asked, true, &format!("{stood}; {clause}"), &mut differ);
+        }
+        if index > 0 {
+            continue;
+        }
+        for (clause, text, approved) in [
+            (
+                "strict, at warn",
+                STRICT.replace("level: error", "level: warn"),
+                true,
+            ),
+            ("strict, unapproved", STRICT.to_string(), false),
+            ("wrong entries", WRONG.to_string(), false),
+        ] {
+            if approved {
+                write_policy_always_in_force(r, &text);
+            } else {
+                unapproved(r, &text);
+            }
+            let name = format!("{stood}; {clause}");
+            hold(r, CheckAsked::default(), true, &name, &mut differ);
         }
     }
     assert!(differ.is_empty(), "\n{differ}");
@@ -834,7 +866,7 @@ fn records_of_every_kind_that_do_not_read_give_the_answer_of_every_record() {
         copy(base.path(), r);
         stand(r, "shop", "shipped", false, None);
         find(r, "cart-save", 4, 1, |_| {});
-        policy(r, STRICT);
+        policy::put(r, STRICT);
         for (whose, diff) in [(Whose::Theirs, None), (Whose::Ours, Some(range.as_str()))] {
             for kind in RecordKind::ALL {
                 tear(&put(r, root, kind, of(kind, whose)));
@@ -1119,7 +1151,7 @@ fn gate_unlinked_05_advisory_mode_warns_of_the_raised_triggers() {
     let (dir, start) = unlinked(TRIGGERS);
     let r = dir.path();
     let until = (Utc::now() + Duration::days(10)).format("%Y-%m-%d");
-    policy(
+    unapproved(
         r,
         &format!("advisory: {{ until: {until}, reason: record only }}\n"),
     );
@@ -1135,4 +1167,126 @@ fn gate_unlinked_05_advisory_mode_warns_of_the_raised_triggers() {
         "{answer:#}"
     );
     assert_eq!(answer["report"]["advisoryMode"]["warned"], 2);
+}
+
+// ------------------------------------------------------------------------------------------------ whose the files are
+
+#[test]
+fn gate_claims_01_a_trigger_asks_only_the_change_whose_touches_lists_the_files() {
+    let screens = "  triggers:
+    - {id: screens, paths: [\"apps/**\"], require_workflows: [\"delivery@1.0.0\"]}
+";
+    let (dir, _) = unlinked(screens);
+    let r = dir.path();
+    canon(
+        r,
+        &[
+            "subjects", "create", "--id", "shop", "--domain", "dev", "--title", "shop",
+        ],
+    );
+    for (change, touches) in [("screen", "\"**/cart.ts\""), ("server", "\"server/**\"")] {
+        propose(r, change);
+        let brief = two_sides::BRIEF.replacen("touches: []", &format!("touches: [{touches}]"), 1);
+        std::fs::write(r.join(format!(".canon/changes/{change}/brief.md")), brief).unwrap();
+        let url = "https://github.com/acme/shop/pull/5";
+        canon(r, &["changes", "link", change, "--url", url]);
+    }
+    let start = commit(r);
+    change_file(r, &start, "apps/cart.ts");
+    // dated back, so that what is recorded from here on is newer than the file
+    let dated = ["commit", "-q", "--amend", "--no-edit", "--date"];
+    two_sides::git(r, &[&dated[..], &["2020-01-01T00:00:00Z"]].concat());
+    let range = format!("{start}..{}", two_sides::git(r, &["rev-parse", "HEAD"]));
+    let held = |answer: &Value| -> Vec<String> {
+        answer["report"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|violation| violation["subject"].as_str())
+            .filter(|subject| subject.starts_with("workflow "))
+            .map(str::to_string)
+            .collect()
+    };
+    let claims = json!([{"trigger": "screens", "asked": ["screen"], "notAsked": ["server"]}]);
+
+    let answer = asked(r, Some(&range));
+    assert_eq!(answer["report"]["verdict"], "fail", "{answer:#}");
+    assert_eq!(
+        held(&answer),
+        [
+            "workflow screen:delivery@1.0.0:build",
+            "workflow screen:delivery@1.0.0:accept"
+        ],
+        "{answer:#}"
+    );
+    assert_eq!(answer["report"]["triggerClaims"], claims, "{answer:#}");
+
+    for (step, role) in [("build", "implementer"), ("accept", "owner")] {
+        let done = [
+            "workflows",
+            "done",
+            "screen",
+            "--workflow",
+            "delivery@1.0.0",
+        ];
+        let by = ["--workflow-role", role, "--actor", role, "--session", role];
+        canon(r, &[&done[..], &["--step", step], &by].concat());
+    }
+    let answer = asked(r, Some(&range));
+    assert_eq!(answer["report"]["verdict"], "pass", "{answer:#}");
+    assert_eq!(answer["report"]["triggerClaims"], claims, "{answer:#}");
+}
+
+#[test]
+fn gate_claims_13_a_change_of_shipped_subjects_takes_no_file_from_the_others() {
+    let screens = "  triggers:
+    - {id: screens, paths: [\"apps/**\"], require_workflows: [\"delivery@1.0.0\"]}
+";
+    let (dir, _) = unlinked(screens);
+    let r = dir.path();
+    for subject in ["shop", "old"] {
+        let create = ["subjects", "create", "--id", subject, "--domain", "dev"];
+        canon(r, &[&create[..], &["--title", subject]].concat());
+    }
+    for (change, subject, touches) in [
+        ("screen", "old", "\"**/cart.ts\""),
+        ("server", "shop", "\"server/**\""),
+    ] {
+        let create = ["changes", "create", "--id", change, "--subject", subject];
+        canon(r, &[&create[..], &["--title", change]].concat());
+        let brief = two_sides::BRIEF.replacen("touches: []", &format!("touches: [{touches}]"), 1);
+        std::fs::write(r.join(format!(".canon/changes/{change}/brief.md")), brief).unwrap();
+        let url = "https://github.com/acme/shop/pull/5";
+        canon(r, &["changes", "link", change, "--url", url]);
+    }
+    let start = commit(r);
+    let range = change_file(r, &start, "apps/cart.ts");
+    let asked_of = |answer: &Value| -> Vec<String> {
+        answer["report"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|violation| violation["subject"].as_str())
+            .filter(|subject| subject.ends_with(":build"))
+            .map(str::to_string)
+            .collect()
+    };
+
+    let answer = asked(r, Some(&range));
+    assert_eq!(
+        asked_of(&answer),
+        ["workflow screen:delivery@1.0.0:build"],
+        "{answer:#}"
+    );
+
+    stand(r, "old", "shipped", false, Some(&["screen"]));
+    let answer = asked(r, Some(&range));
+    assert_eq!(
+        asked_of(&answer),
+        [
+            "workflow screen:delivery@1.0.0:build",
+            "workflow server:delivery@1.0.0:build"
+        ],
+        "{answer:#}"
+    );
 }

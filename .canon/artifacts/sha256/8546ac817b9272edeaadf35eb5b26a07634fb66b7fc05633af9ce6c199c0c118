@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_records" tests="1" failures="0" errors="0"><testcase name="policy_lint_01_the_gate_passes_over_the_rounds_before_the_cap" classname="canon-cli::lint_records" /></testsuite><testsuite name="canon-cli::lint_writes" tests="1" failures="0" errors="0"><testcase name="policy_lint_01_a_cap_turned_on_holds_only_what_comes_after" classname="canon-cli::lint_writes" /></testsuite></testsuites>

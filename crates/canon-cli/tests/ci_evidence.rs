@@ -1,12 +1,14 @@
 //! `canon-0-40-ci-evidence` through the real binary (F1-F6 of the brief): a batch recorded with `--from-ci` carries the CI run it came
 //! from (`ci`: provider, run, attempt, address, repository, sha, and each report's digest and case counts), every `--report` batch
-//! says how many cases each report held, and `spec_coverage.require_ci_run` accepts only a complete CI record of the code as it
+//! says how many cases each report held, and `ci-run` accepts only a complete CI record of the code as it
 //! stands now.
 //!
 //! Each test is named by the id of the scenario it proves (`evidence.ci-run.NN`, `gate.ci-run.NN`).
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 mod support;
@@ -455,11 +457,7 @@ fn evidence_ci_run_03_the_same_attempt_is_unchanged_and_another_attempt_is_new()
 fn evidence_ci_run_04_a_review_stays_current_when_ci_records_the_same_suite() {
     let dir = shop_repo();
     let repo = dir.path();
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_review:\n    scope: []\n",
-    );
+    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
     write(repo, REPORT, SUITE);
     let first = plain_batch(repo, REPORT, &[]);
     assert_eq!(first.status.code(), Some(0), "{}", text(&first));
@@ -825,13 +823,13 @@ fn gate_repo(policy: &str) -> TempDir {
     }
     ok(repo, &["inventory", "sync"]);
     if !policy.is_empty() {
-        write(repo, ".canon/policy.yaml", policy);
+        policy::put(repo, policy);
     }
     write(repo, REPORT, &suite_of(2));
     dir
 }
 
-const REQUIRE: &str = "spec_coverage:\n  require_ci_run: {}\n";
+const REQUIRE: &str = "lint:\n  rules:\n    ci-run: error\n";
 
 /// The batch of `target/ci/junit.xml` as CI attempt `attempt`.
 fn ci_record(repo: &Path, attempt: &str) {
@@ -1011,8 +1009,7 @@ fn assert_three_readers(policy: &str, reason: &str, class: &str, spoil: impl FnO
         )
     });
     assert!(
-        line.starts_with(class)
-            && line.contains(&format!("spec_coverage.require_ci_run: {reason}")),
+        line.starts_with(class) && line.contains(&format!("ci-run: {reason}")),
         "gate check: {line}"
     );
     assert_eq!(canon(repo, &["gate", "check"]).status.code(), Some(1));
@@ -1034,7 +1031,7 @@ fn assert_three_readers(policy: &str, reason: &str, class: &str, spoil: impl FnO
     );
     assert!(
         text(&refused).contains(&format!("{class} game.run.01"))
-            && text(&refused).contains(&format!("spec_coverage.require_ci_run: {reason}")),
+            && text(&refused).contains(&format!("ci-run: {reason}")),
         "the guard says the same reason: {}",
         text(&refused)
     );
@@ -1053,7 +1050,7 @@ fn gate_ci_run_01_a_complete_ci_record_of_the_current_code_passes() {
     ci_record(repo, "1");
     let gate = canon(repo, &["gate", "check"]);
     assert_eq!(gate.status.code(), Some(0), "{}", text(&gate));
-    assert!(!text(&gate).contains("require_ci_run"), "{}", text(&gate));
+    assert!(!text(&gate).contains("ci-run: "), "{}", text(&gate));
     approve_brief(repo);
     let shipped = ship(repo, &[]);
     assert_eq!(shipped.status.code(), Some(0), "{}", text(&shipped));
@@ -1118,22 +1115,21 @@ fn gate_ci_run_04_a_ci_record_of_a_dirty_work_tree_is_dirty_worktree() {
 #[test]
 fn gate_ci_run_05_min_cases_decides_a_partial_run() {
     let policy =
-        "spec_coverage:\n  require_ci_run:\n    min_cases: 100\n    scope: [verifying, shipped]\n";
+        "lint:\n  rules:\n    ci-run: { level: error, options: { scope: [verifying, shipped], min_cases: 100 } }\n";
     let dir = gate_repo(policy);
     let repo = dir.path();
     write(repo, REPORT, &suite_of(99));
     ci_record(repo, "1");
     let line = gate_line(repo, "game.run.01").expect("a violation");
     assert!(
-        line.starts_with("uncovered-cell")
-            && line.contains("spec_coverage.require_ci_run: short_run"),
+        line.starts_with("uncovered-cell") && line.contains("ci-run: short_run"),
         "{line}"
     );
     approve_brief(repo);
     let refused = ship(repo, &[]);
     assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
     assert!(
-        text(&refused).contains("spec_coverage.require_ci_run: short_run"),
+        text(&refused).contains("ci-run: short_run"),
         "{}",
         text(&refused)
     );
@@ -1182,8 +1178,7 @@ fn gate_ci_run_06_an_unknown_code_tree_is_code_tree_unknown() {
     let line = gate_line(repo, "game.run.01")
         .unwrap_or_else(|| panic!("no violation: {}", text(&canon(repo, &["gate", "check"]))));
     assert!(
-        line.starts_with("uncovered-cell")
-            && line.contains("spec_coverage.require_ci_run: code_tree_unknown"),
+        line.starts_with("uncovered-cell") && line.contains("ci-run: code_tree_unknown"),
         "{line}"
     );
     assert_eq!(canon(repo, &["gate", "check"]).status.code(), Some(1));
@@ -1198,7 +1193,9 @@ fn gate_ci_run_06_an_unknown_code_tree_is_code_tree_unknown() {
 /// gate.ci-run.04 (F4): the policy's scope is what `status` reads too: a verifying subject in `scope: [verifying, shipped]` is red with the reason, no reopen command.
 #[test]
 fn gate_ci_run_04_status_covers_the_configured_scope_and_names_the_reason() {
-    let dir = gate_repo("spec_coverage:\n  require_ci_run:\n    scope: [verifying, shipped]\n");
+    let dir = gate_repo(
+        "lint:\n  rules:\n    ci-run: { level: error, options: { scope: [verifying, shipped] } }\n",
+    );
     let repo = dir.path();
     ci_record(repo, "1");
     assert!(
@@ -1216,52 +1213,52 @@ fn gate_ci_run_04_status_covers_the_configured_scope_and_names_the_reason() {
     let human = text(&canon(repo, &["status"]));
     assert!(human.contains("1 uncovered-cell: no_ci_run"), "{human}");
     let gate = gate_line(repo, "game.run.01").expect("gate check says the same");
-    assert!(
-        gate.contains("spec_coverage.require_ci_run: no_ci_run"),
-        "{gate}"
-    );
+    assert!(gate.contains("ci-run: no_ci_run"), "{gate}");
 }
 
-/// gate.ci-run.07 (F4, failure path): a malformed `require_ci_run` does not switch itself off: it makes `spec_coverage` unusable.
+/// gate.ci-run.07 (F4, failure path): a wrong `ci-run` does not switch itself off: the gate fails and names the entry.
 #[test]
-fn gate_ci_run_07_a_malformed_policy_fails_gate_check_naming_spec_coverage_and_the_key() {
-    for (yaml, key) in [
+fn gate_ci_run_07_a_malformed_policy_fails_gate_check_naming_the_rule_and_the_option() {
+    for (rule, entry) in [
         (
-            "require_ci_run:\n    min_cases: 0\n",
-            "require_ci_run.min_cases",
+            "{ level: error, options: { min_cases: 0 } }",
+            ".options.min_cases",
         ),
         (
-            "require_ci_run:\n    min_cases: -3\n",
-            "require_ci_run.min_cases",
+            "{ level: error, options: { min_cases: -3 } }",
+            ".options.min_cases",
         ),
         (
-            "require_ci_run:\n    min_cases: 1.5\n",
-            "require_ci_run.min_cases",
+            "{ level: error, options: { min_cases: 1.5 } }",
+            ".options.min_cases",
         ),
         (
-            "require_ci_run:\n    min_cases:\n",
-            "require_ci_run.min_cases",
+            "{ level: error, options: { min_cases: null } }",
+            ".options.min_cases",
         ),
         (
-            "require_ci_run:\n    scope: [done]\n",
-            "require_ci_run.scope",
+            "{ level: error, options: { scope: [done] } }",
+            ".options.scope",
         ),
-        ("require_ci_run:\n    sample: 3\n", "sample"),
-        ("require_ci_run:\n", "require_ci_run"),
+        (
+            "{ level: error, options: { sample: 3 } }",
+            ".options.sample",
+        ),
+        ("null", ""),
     ] {
-        let dir = gate_repo(&format!("spec_coverage:\n  {yaml}"));
+        let dir = gate_repo(&format!("lint:\n  rules:\n    ci-run: {rule}\n"));
         let repo = dir.path();
         let gate = canon(repo, &["gate", "check"]);
-        assert_eq!(gate.status.code(), Some(1), "{yaml}: {}", text(&gate));
+        assert_eq!(gate.status.code(), Some(1), "{rule}: {}", text(&gate));
         let out = text(&gate);
         assert!(
-            out.contains("spec_coverage") && out.contains(key),
-            "{yaml}: {out}"
+            out.contains(&format!("uncovered-cell lint.rules.ci-run{entry} — ")),
+            "{rule}: {out}"
         );
     }
     // A well-formed key is what it says, and `min_cases` with a scope is read.
     let dir =
-        gate_repo("spec_coverage:\n  require_ci_run:\n    min_cases: 5\n    scope: [verifying]\n");
+        gate_repo("lint:\n  rules:\n    ci-run: { level: error, options: { scope: [verifying], min_cases: 5 } }\n");
     assert_eq!(canon(dir.path(), &["gate", "check"]).status.code(), Some(0));
 }
 
@@ -1277,8 +1274,7 @@ fn gate_ci_run_08_an_override_reason_does_not_waive_the_ci_check() {
     assert_eq!(refused.status.code(), Some(2), "{}", text(&refused));
     let out = text(&refused);
     assert!(
-        out.contains("spec_coverage.require_ci_run: no_ci_run")
-            && out.contains("--override-reason"),
+        out.contains("ci-run: no_ci_run") && out.contains("--override-reason"),
         "{out}"
     );
     let subject = status(repo)["subjects"]
@@ -1294,70 +1290,67 @@ fn gate_ci_run_08_an_override_reason_does_not_waive_the_ci_check() {
     );
 }
 
+/// `ci-run` among the rules a status report says the policy writes, or null.
+fn ci_run_in(report: &Value) -> Value {
+    let rules = report["policy"]["lint"].as_array();
+    rules
+        .and_then(|rules| rules.iter().find(|line| line["rule"] == "ci-run"))
+        .cloned()
+        .unwrap_or_default()
+}
+
 /// gate.ci-run.09 (F5): `context` and `status` say the requirement in one line, and the level is `custom`.
 #[test]
 fn gate_ci_run_09_context_and_status_name_the_requirement() {
     let policy =
-        "spec_coverage:\n  require_evidence: true\n  require_ci_run:\n    min_cases: 100\n";
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    ci-run: { level: error, options: { min_cases: 100 } }\n";
     let dir = gate_repo(policy);
     let repo = dir.path();
     let report = status(repo);
     assert_eq!(
-        report["policy"]["spec_coverage"]["require_ci_run"],
+        ci_run_in(&report)["options"],
         json!({"scope": ["shipped"], "min_cases": 100}),
         "{report}"
     );
     assert_eq!(report["policy"]["level"], "custom");
     let human = text(&ok(repo, &["status"]));
     assert!(
-        human.contains("\n  require_ci_run: scope=shipped min_cases=100\n"),
+        human.contains("\n  ci-run: error (min_cases: 100, scope: [\"shipped\"])"),
         "{human}"
     );
 
     let context = json_of(&ok(repo, &["context", "--json"]));
+    let rules = &context["data"]["policy"]["lint"]["rules"];
+    let rule = rules.as_array().unwrap().iter();
     assert_eq!(
-        context["data"]["policy"]["spec_coverage"]["require_ci_run"],
+        rule.clone().find(|line| line["rule"] == "ci-run").unwrap()["options"],
         json!({"scope": ["shipped"], "min_cases": 100}),
         "{context}"
     );
     let outline = text(&ok(repo, &["context"]));
     assert!(
-        outline.contains("require_ci_run=(scope=shipped min_cases=100)"),
+        outline.contains("\n    ci-run: error (min_cases: 100, scope: [\"shipped\"])"),
         "{outline}"
     );
 
-    // `{}` is every default: the scope, no minimum.
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_ci_run: {}\n",
-    );
+    // Only a level is every default: the scope, no minimum.
+    policy::put(repo, "lint:\n  rules:\n    ci-run: error\n");
     assert_eq!(
-        status(repo)["policy"]["spec_coverage"]["require_ci_run"],
-        json!({"scope": ["shipped"]})
+        ci_run_in(&status(repo))["options"]["scope"],
+        json!(["shipped"])
     );
 }
 
-/// gate.ci-run.10 (F5, failure path): without the policy there is no line and no key.
+/// gate.ci-run.10 (F5, failure path): without the rule there is no line.
 #[test]
-fn gate_ci_run_10_no_policy_no_require_ci_run_line() {
-    for policy in ["", "spec_coverage:\n  require_evidence: true\n"] {
+fn gate_ci_run_10_no_policy_no_ci_run_line() {
+    for policy in ["", "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n"] {
         let dir = gate_repo(policy);
         let repo = dir.path();
         let report = status(repo);
-        assert!(
-            report["policy"]["spec_coverage"]
-                .get("require_ci_run")
-                .is_none(),
-            "{report}"
-        );
-        assert!(!text(&ok(repo, &["status"])).contains("require_ci_run"));
-        assert!(!text(&ok(repo, &["context"])).contains("require_ci_run"));
-        assert!(
-            json_of(&ok(repo, &["context", "--json"]))["data"]["policy"]["spec_coverage"]
-                .get("require_ci_run")
-                .is_none()
-        );
+        assert!(ci_run_in(&report).is_null(), "{report}");
+        assert!(!text(&ok(repo, &["status"])).contains("ci-run: "));
+        assert!(!text(&ok(repo, &["context"])).contains("ci-run: "));
     }
 }
 

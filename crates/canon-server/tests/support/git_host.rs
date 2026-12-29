@@ -68,6 +68,10 @@ pub struct Manner {
     pub shuts: AtomicBool,
     /// The pushes that arrived.
     pub pushes: AtomicUsize,
+    /// How often a git process came to fetch something or to ask which refs there are.
+    pub visits: AtomicUsize,
+    /// Whether the refusal of a commit the host lacks leaves out which one it is.
+    pub names_none: AtomicBool,
     /// What the file store of git LFS does.
     pub files: Mutex<Files>,
     /// The files that do not come when they are fetched, although the store says it has them.
@@ -162,6 +166,9 @@ impl Host {
             manner.down.store(true, Ordering::SeqCst);
             return broken(request, 503);
         }
+        if query.contains("service=git-upload-pack") {
+            manner.visits.fetch_add(1, Ordering::SeqCst);
+        }
         if let Some((repository, call)) = path.split_once("/info/lfs/") {
             let (repository, call) = (repository.to_string(), call.to_string());
             let bare = root.join(repository.trim_start_matches('/'));
@@ -217,7 +224,14 @@ impl Host {
         cgi.env("CONTENT_LENGTH", body.len().to_string());
         let mut child = cgi.spawn().unwrap();
         child.stdin.take().unwrap().write_all(&body).unwrap();
-        let out = child.wait_with_output().unwrap().stdout;
+        let mut out = child.wait_with_output().unwrap().stdout;
+        if manner.names_none.load(Ordering::SeqCst) {
+            const LACKS: &[u8] = b"not our ref ";
+            if let Some(at) = out.windows(LACKS.len()).position(|some| some == LACKS) {
+                // as long as before, since the line begins with its length
+                out[at + LACKS.len()..][..40].fill(b'-');
+            }
+        }
         if manner.held_fetch.load(Ordering::SeqCst) && out.windows(4).any(|at| at == b"PACK") {
             manner.held.fetch_add(1, Ordering::SeqCst);
             while manner.held_fetch.load(Ordering::SeqCst) {

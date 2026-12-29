@@ -1,0 +1,41 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b1",
+    "role": "reviewer",
+    "session_id": "86cc2fbd-8b08-4685-932b-1e1c85b5918e",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:43:41.774390810Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:c7ab4ab9a872d563184fa20427cb035207ce931ba63e979de022b55212d2f66e",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:gate_lint_02_a_brief_check_says_the_tag_it_let_by",
+          "junit:gate_lint_02_a_reopen_and_a_move_into_a_scope_follow_the_level",
+          "junit:gate_lint_02_a_ship_follows_the_level_of_each_rule_it_asks",
+          "junit:gate_lint_02_a_write_follows_the_level_of_its_rule",
+          "junit:gate_lint_02_every_write_a_rule_judges_is_tried"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "82f2b3bcb5fa6a9f48194153441390ffe2c68ac2084935591ede44a26098a96c",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; tests and code read by the reviewer; CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0JY8YE0HVGFR5MVHCX7MR0",
+  "reviewer": "canon-reviewer-073-b1",
+  "scenario_id": "gate.lint.02",
+  "schema": 3,
+  "worktree_dirty": false
+}

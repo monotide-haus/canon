@@ -537,10 +537,19 @@ impl Plan {
         out
     }
 
-    /// The human lines of a preview: whether it re-binds, the condition, then each brief and review.
+    /// The line of each brief and review left as it is.
+    pub fn kept_lines(&self) -> Vec<String> {
+        self.kept
+            .iter()
+            .map(|k| crate::safety::effect_line(&k.effect))
+            .collect()
+    }
+
+    /// The human lines of a preview: whether it re-binds, the condition, then each brief and review. A plan that
+    /// writes nothing is no plan: it says what it leaves.
     pub fn lines(&self) -> Vec<String> {
-        if self.is_empty() {
-            return Vec::new();
+        if !self.writes() {
+            return self.kept_lines();
         }
         let approvals = self.briefs.iter().filter(|b| b.rebind_approval).count();
         let mut out = vec![if self.rebinds() {
@@ -585,11 +594,7 @@ impl Plan {
                 pin_of(&review.new)
             ));
         }
-        out.extend(
-            self.kept
-                .iter()
-                .map(|k| crate::safety::effect_line(&k.effect)),
-        );
+        out.extend(self.kept_lines());
         out
     }
 }

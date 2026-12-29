@@ -3,13 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_gate::asked::{covers, is_excluded};
+use canon_gate::lint::{At, Level, Options, RuleId};
 use canon_gate::policy::subject_status_name;
 use canon_gate::remedy::{brief_review_step, is_reverify, look_step};
-use canon_gate::review_gate::{active_require_review, review_gap, ReviewGapKind};
+use canon_gate::review_gate::{review_gap, wants_distinct_actor, ReviewGapKind};
 use canon_gate::spec_coverage::{
     case_gaps, latest_scenarios, subject_change_ids, subject_scenarios,
 };
-use canon_gate::{CellKey, GateContext, LedgerEntry, RequireReview, SpecCoverage};
+use canon_gate::{CellKey, GateContext, LedgerEntry};
 use canon_model::{ChangeId, EvidenceVerdict, Finding, Scenario, Subject, SubjectStatus};
 
 use crate::brief::BriefStatus;
@@ -38,16 +40,12 @@ pub(crate) fn next_status(status: SubjectStatus) -> Option<SubjectStatus> {
     }
 }
 
-/// `spec_coverage`'s `exclude_lanes` and `require_cases`, empty when the
-/// section is absent or unusable.
-fn coverage_settings(ctx: &GateContext) -> (&[String], &[String]) {
-    match &ctx.policy.spec_coverage {
-        Some(SpecCoverage::Active {
-            exclude_lanes,
-            require_cases,
-            ..
-        }) => (exclude_lanes, require_cases),
-        _ => (&[], &[]),
+/// The cases `case-missing` holds a subject back for; none below `error`.
+fn required_cases(ctx: &GateContext) -> &[String] {
+    let setting = ctx.policy.lint.now(RuleId::CASE_MISSING);
+    match &setting.options {
+        Options::CaseMissing { cases, .. } if setting.level.blocks() => cases,
+        _ => &[],
     }
 }
 
@@ -83,23 +81,36 @@ impl Joins<'_> {
     }
 }
 
-/// The active `require_review` rule, if any.
-pub(crate) fn review_rule(ctx: &GateContext) -> Option<&RequireReview> {
-    active_require_review(ctx).map(|(rr, _)| rr)
+/// Whether the policy wants a reviewer apart from the author of the evidence.
+pub(crate) fn distinct_reviewer(ctx: &GateContext) -> bool {
+    let now = ctx.policy.lint.settings_at(At::Now);
+    let rule = RuleId::REVIEW_MISSING;
+    now.rule(rule).level != Level::Off && wants_distinct_actor(now, rule)
 }
 
-/// The owned scenarios the gate counts (after `exclude_lanes`).
+/// The status `review-missing` asks for the reviews of a subject at `status` in: the next one on the chain where its scope
+/// holds that, else its own; `None` when neither is in the scope or the rule is below `warn`.
+pub(crate) fn review_target(ctx: &GateContext, status: SubjectStatus) -> Option<SubjectStatus> {
+    let now = ctx.policy.lint.settings_at(At::Now);
+    let rule = RuleId::REVIEW_MISSING;
+    (now.rule(rule).level >= Level::Warn)
+        .then(|| {
+            [next_status(status), Some(status)]
+                .into_iter()
+                .flatten()
+                .find(|status| covers(now, rule, Some(*status)))
+        })
+        .flatten()
+}
+
+/// The owned scenarios the gate counts (after `lint.exclude_lanes`).
 pub(crate) fn counted<'a>(ctx: &'a GateContext, subject: &Subject) -> (Vec<&'a Scenario>, usize) {
-    let (exclude_lanes, _) = coverage_settings(ctx);
+    let now = ctx.policy.lint.settings_at(At::Now);
     let owned = subject_scenarios(ctx, &subject.subject_id);
     let total = owned.len();
     let counted: Vec<&Scenario> = owned
         .into_iter()
-        .filter(|s| {
-            !s.lane
-                .as_ref()
-                .is_some_and(|lane| exclude_lanes.contains(lane))
-        })
+        .filter(|scenario| !is_excluded(now, scenario))
         .collect();
     let excluded = total - counted.len();
     (counted, excluded)
@@ -128,9 +139,7 @@ pub(crate) fn summarize(
     subject: &Subject,
 ) -> SubjectSummary {
     let (counted, excluded) = counted(ctx, subject);
-    let (_, require_cases) = coverage_settings(ctx);
-    let rr = review_rule(ctx);
-    let distinct_actor = rr.is_some_and(|rr| rr.distinct_actor);
+    let distinct_actor = distinct_reviewer(ctx);
 
     let mut evidenced = 0;
     let mut validated = 0;
@@ -159,7 +168,7 @@ pub(crate) fn summarize(
     let gap_count = |kind| gaps.iter().filter(|k| **k == kind).count();
     let changes = subject_change_ids(ctx, subject);
     let open_blockers = joins.blockers_of(&changes).len();
-    let missing_cases: Vec<MissingCase> = case_gaps(counted.iter().copied(), require_cases)
+    let missing_cases: Vec<MissingCase> = case_gaps(counted.iter().copied(), required_cases(ctx))
         .into_iter()
         .map(|gap| MissingCase {
             project_id: gap.project_id.as_str().to_string(),
@@ -167,11 +176,13 @@ pub(crate) fn summarize(
             case: gap.case,
         })
         .collect();
-    let review_due = rr.is_some_and(|rr| {
-        rr.covers(subject.status) || next_status(subject.status).is_some_and(|n| rr.covers(n))
-    });
+    let review_due = review_target(ctx, subject.status).is_some();
     let stale_reviews = gap_count(ReviewGapKind::Stale);
-    let red = gate_red(repo, ctx, derived, subject);
+    // A shipped subject is held to what the ship guard asks, at the level of each rule.
+    let (red, mut told): (Vec<_>, Vec<_>) = gate_red(repo, ctx, derived, subject)
+        .into_iter()
+        .partition(canon_gate::Violation::blocks);
+    told.retain(|violation| violation.level() == Some(Level::Warn));
     let (mut brief_waits, mut look_waits) = if matches!(
         subject.status,
         SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
@@ -276,6 +287,8 @@ pub(crate) fn summarize(
             .map(|c| c.as_str().to_string())
             .collect(),
         red: red_phrases(red),
+        told,
+        brief_holds: ctx.policy.lint.now(RuleId::BRIEF_UNAPPROVED).level.blocks(),
         reopens,
         brief_waits,
         look_waits,
@@ -285,7 +298,7 @@ pub(crate) fn summarize(
             subject.status,
             SubjectStatus::Building | SubjectStatus::Verifying
         ) {
-            crate::reverify::gaps(repo, ctx, &derived.code_tree, subject)
+            crate::reverify::gaps(repo, ctx, &derived.code_tree, subject, subject.status)
         } else {
             Vec::new()
         },
@@ -427,9 +440,9 @@ fn brief_with_findings(
     Some(brief)
 }
 
-/// What makes a subject's gate red ([`SubjectSummary::red`]): for a `shipped` subject the ship guard's own
-/// gaps ([`crate::subject::shipped_gate_gaps`]), for any other subject `spec_coverage.require_ci_run`'s and `require_proof`'s
-/// violations when the policy's scope covers its status ([`canon_gate::ci_run::subject_violations`], the rule
+/// What makes a subject's gate red ([`SubjectSummary::red`]), with what its rules say below `error`: for a `shipped` subject the ship guard's own
+/// gaps ([`crate::subject::shipped_gate_gaps`]), for any other subject the violations of `ci-run` and `proof-level`
+/// when the scope of the rule covers its status ([`canon_gate::ci_run::subject_violations`], the rule
 /// `gate check` applies).
 fn gate_red(
     repo: &Path,
@@ -462,7 +475,7 @@ fn gate_red(
     }
 }
 
-/// [`gate_red`]'s violations grouped by failure class (and, for `require_ci_run`, its reason), one phrase each, in the order
+/// [`gate_red`]'s violations grouped by failure class (and, for `ci-run`, its reason), one phrase each, in the order
 /// the guard reports them.
 fn red_phrases(violations: Vec<canon_gate::Violation>) -> Vec<String> {
     let mut classes: Vec<(&'static str, Option<String>, usize, String)> = Vec::new();

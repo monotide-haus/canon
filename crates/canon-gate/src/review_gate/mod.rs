@@ -1,0 +1,1037 @@
+//! The lint rules `review-missing`, `open-blocker` and `blocker-unverified` (issue #2): "done" needs an independent
+//! review, and no open blocker finding.
+//!
+//! Without this, a subject could reach `verifying`/`shipped` on evidence
+//! its own implementer attested to: `evidence-missing` counts any
+//! evidence record, and `trust_required` keys on an evidence record's
+//! class, so neither notices that nobody else ever looked. This module
+//! is the one place the review rule lives. [`crate::spec_coverage`]'s
+//! check reports it through `canon gate check`, and `canon subjects
+//! move` runs the same per-subject rule ([`subject_guard`]) before it
+//! writes a transition.
+//!
+//! # What counts as a qualifying review
+//! The reviews of the scenario's `(project_id, scenario_id)` are folded to
+//! the LATEST per `reviewer` first, with the store's supersession order
+//! (`at`, then `schema`, then content digest). A reviewer's later review
+//! replaces their earlier one, so a reviewer who signed and then recorded
+//! `indeterminate` no longer counts as signing. One of those latest
+//! reviews must:
+//! - be `signed` (0.15 D4). `indeterminate` and `unavailable` are gaps
+//!   with their own detail, never an approval and never a rejection.
+//! - still match what it pinned (0.15 D1, reshaped by 0.23 D5): the
+//!   scenario's current digest of the kind it pinned — its own
+//!   `scenario_digest` when the record had one at review time, else the
+//!   file-wide `source_digest` — and what the latest evidence per role says
+//!   now, its verdict and the identity of the checks it bound
+//!   ([`crate::freshness`]). Evidence recorded again with the same verdict
+//!   from the same checks leaves the review current. Otherwise it is a
+//!   stale review, and the detail names whether the spec, the evidence, or
+//!   both changed. A review pinned before 0.23 (to evidence record ids, or
+//!   to nothing) is not comparable: it is stale until `canon migrate`
+//!   rewrites it, which it does only for one it can show is still current.
+//! - with `distinct_actor`, have a `reviewer` and an envelope actor that
+//!   both differ from every actor on that scenario's evidence records, and
+//!   when its envelope carries a `session_id`, that session must differ
+//!   from every `session_id` on those evidence records. A record without a
+//!   session never matches one, so records written before sessions were
+//!   recorded keep counting by actor alone.
+//!
+//! Review carries no verdict about the behavior: the `verifying → shipped`
+//! ship gate already refuses missing and `divergent` verdicts, and that
+//! stays the verdict rule.
+//!
+//! # Open blockers
+//! A [`Finding`] is folded to its latest version per natural key
+//! `(change_id, round, seq)` first, with the same supersession rule
+//! `canon report`'s `finding_latest` SQL applies (`version_rank`, which is
+//! [`canon_store::fold::fold_latest_by_key`]'s ordering). A finding that
+//! was raised `open` and later closed as `fixed`/`rejected`/`deferred`
+//! therefore no longer counts. One whose latest version is still `open`
+//! with severity `blocker`, on a change an in-scope subject adopted
+//! ([`subject_change_ids`]: its `change_ids` and every change whose
+//! `subject_ids` names it), is an `open-blocker` violation. A change
+//! shared by several subjects gates each of them.
+//!
+//! # Fixed blockers need re-verification (0.22 D2, #72)
+//! A blocker whose latest disposition is `fixed` keeps blocking, as an
+//! `open-blocker` violation, until every evidenced scenario of each
+//! subject holding its change has an evidence record newer than the
+//! finding's `fixed` record (when it was closed, [`fixed_blockers`]):
+//! evidence recorded before the fix cannot verify it. A finding that
+//! names its scenarios ([`Finding::scenario_ids`], 0.24.1, #87) asks only
+//! those; one that names none asks every evidenced scenario.
+//! [`crate::freshness::scenarios_without_evidence_after`] is that rule. A
+//! scenario review stays current when the new evidence says the same
+//! thing (0.23 D5); the finding's close is the reviewer's step. The chore
+//! trigger (a chore change approved on the subject) reads the same rule
+//! from `canon subjects move`, and asks for one change-level review
+//! instead of a re-review per scenario ([`change_review_gap`]).
+//!
+//! # Somebody else looks at the fix once (0.68, #438)
+//! The same checks passing again leave the old review current, so evidence
+//! alone shipped a fix nobody but its author had read. A blocker whose
+//! record carries [`Finding::first_fixed`] therefore also waits for one
+//! look, before or after the new evidence. Whether a record is that look is
+//! decided once, when it is recorded, from what was on record then
+//! ([`fixes_read`], [`closed_after_reading`]), and written on it
+//! ([`Review::fixes_seen`], `first_fixed.looked`). It is
+//! - a signed review of one scenario the blocker names, or, when it names
+//!   none that is still required, of any scenario of a subject holding its
+//!   change; a review of the change itself (a chore's) is one too;
+//! - or a `fixed` close whose caller declared the reviewer's role and its
+//!   session;
+//! - with `distinct_actor`, by nobody who had by then recorded evidence of
+//!   it, superseded evidence included, or closed the blocker `fixed` without
+//!   the reviewer's role: by actor or session.
+//!
+//! A look once recorded stands, whatever is recorded later. So whoever took
+//! it does not record the first evidence the blocker still waits for: that
+//! would make them the author of what they read. `canon evidence add`
+//! refuses it ([`looks_by`]) until somebody else, or CI, has recorded that
+//! evidence.
+//!
+//! Only the records are compared, never the commits, so a squash merge asks
+//! nothing again. A finding without the mark (closed before 0.68, or by an
+//! older canon) is asked for nothing new.
+//!
+//! # A brief review settles its own blockers (0.61.4, #369)
+//! No test verifies text, so a `fixed` blocker that came out of a brief
+//! review and names no scenario is settled by newer evidence (and, from 0.68,
+//! the look above), or by a later approving brief review, which is a look
+//! itself. [`FixedBlocker::waits`] is the one
+//! answer of both halves: the corpus rule, the subject guard and `canon
+//! status` all read it. The review half needs the brief, its author records
+//! and the change's ship history, which this crate does not read, so it is
+//! asked through [`GateContext::judge_brief_review`], and only once evidence
+//! has not settled the finding.
+//!
+//! A Finding row the ledger read refused (unparseable, schema-invalid,
+//! misfiled) is a `malformed-evidence` violation naming its file, for
+//! every subject, and no waiver covers it. The rule cannot tell whether
+//! the row it could not read is an open blocker, or a newer version that
+//! reopened one, so it fails closed. A Review row the read refused needs
+//! no such rule: dropping it can only remove a review, which leaves its
+//! scenario `unreviewed-promotion`, never cleared.
+//!
+//! # Waivers
+//! `canon subjects move --override-reason` records a
+//! [`StatusOverride`] on the subject listing exactly the violations it
+//! let through, as `(class, subject)` pairs. While the subject stays at
+//! the status the waiver was granted for, a violation matching one of
+//! those pairs is reported as a [`ReviewAdvisory`] naming the waiver.
+//! Anything else stays a violation: a blocker raised after the waiver, or
+//! a scenario tagged to the subject later, was never waived. A waiver is
+//! visible, never silent, and never wider than what it named.
+
+use std::cell::OnceCell;
+use std::collections::{BTreeMap, BTreeSet};
+
+use canon_model::{
+    ChangeId, CheckPin, Finding, FindingDisposition, FindingSeverity, PinnedSpec, RecordKind,
+    Review, Scenario, StatusOverride, Subject, SubjectId, SubjectStatus,
+};
+
+use crate::asked::{asks, at_target, covers, missing_since, status_of};
+use crate::context::{GateCheck, GateContext};
+use crate::failure_class::{FailureClass, Violation};
+use crate::freshness::{current_checks, drift, scenario_evidence, Drift};
+use crate::lint::{At, Level, Options, RuleId, Settings};
+use crate::policy::subject_status_name;
+use crate::spec_coverage::{
+    latest_by_key, latest_scenarios, latest_subjects, names_unread_findings, subject_change_ids,
+    subject_scenarios,
+};
+
+mod fixed;
+
+use fixed::fixed_blocker_violation;
+pub use fixed::{
+    closed_after_reading, fixed_blockers, fixes_read, looks_by, session_attested, waiting_blockers,
+    BriefReview, BriefStep, FixedBlocker, JudgeBriefReview, Look, Waits,
+};
+
+/// One review gap a recorded waiver let through: reported by `canon gate
+/// check` as an advisory, never as a violation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReviewAdvisory {
+    /// The violation this would have been without the waiver.
+    pub violation: Violation,
+    /// The subject whose waiver covers it.
+    pub subject_id: SubjectId,
+    pub waiver: StatusOverride,
+}
+
+impl ReviewAdvisory {
+    /// `<class> <subject> — <detail> [waiver: …]`, the advisory
+    /// counterpart of [`Violation::line`].
+    pub fn line(&self) -> String {
+        format!(
+            "{} [waiver: subject `{}` moved to {} by `{}`: {}]",
+            self.violation.line(),
+            self.subject_id.as_str(),
+            subject_status_name(self.waiver.to),
+            self.waiver.actor.agent_id,
+            self.waiver.reason
+        )
+    }
+}
+
+/// The two halves of one evaluation.
+#[derive(Debug, Default)]
+pub(crate) struct Evaluation {
+    pub violations: Vec<Violation>,
+    pub advisories: Vec<ReviewAdvisory>,
+}
+
+/// Whether the policy asks for a review or about blockers at all.
+fn asks_for_review(ctx: &GateContext) -> bool {
+    [
+        RuleId::REVIEW_MISSING,
+        RuleId::OPEN_BLOCKER,
+        RuleId::BLOCKER_UNVERIFIED,
+    ]
+    .into_iter()
+    .any(|rule| ctx.policy.lint.now(rule).level != Level::Off)
+}
+
+/// Whether `rule` under `settings` wants a reviewer apart from the author.
+pub fn wants_distinct_actor(settings: &Settings, rule: RuleId) -> bool {
+    matches!(
+        settings.rule(rule).options,
+        Options::ReviewMissing {
+            distinct_actor: true,
+            ..
+        } | Options::BlockerUnverified {
+            distinct_actor: true,
+            ..
+        }
+    )
+}
+
+/// Every in-scope advisory `canon gate check` prints below its
+/// violations. `None` when the policy asks for no review.
+pub fn review_advisories(ctx: &GateContext) -> Option<Vec<ReviewAdvisory>> {
+    asks_for_review(ctx).then(|| evaluate(ctx).advisories)
+}
+
+/// The corpus-wide rules `canon gate check` applies: `review-missing`, `open-blocker` and `blocker-unverified`, each
+/// violation at the level of its rule.
+pub(crate) fn evaluate(ctx: &GateContext) -> Evaluation {
+    let subjects: BTreeMap<&str, &Subject> = latest_subjects(ctx)
+        .into_iter()
+        .map(|s| (s.subject_id.as_str(), s))
+        .collect();
+    let statuses: BTreeMap<&str, SubjectStatus> =
+        subjects.iter().map(|(id, s)| (*id, s.status)).collect();
+    // The waiver of `id`'s subject, if it recorded exactly `violation`.
+    let waiver_for = |id: &str, violation: &Violation| {
+        subjects
+            .get(id)
+            .and_then(|s| current_waiver(s))
+            .filter(|w| w.covers(violation.class.as_str(), &violation.subject))
+    };
+
+    let mut outcome = Evaluation::default();
+    if ctx.policy.lint.now(RuleId::REVIEW_MISSING).level != Level::Off {
+        for scenario in latest_scenarios(ctx) {
+            let status = status_of(&statuses, scenario);
+            let Some(violation) = missing_review(
+                ctx,
+                scenario,
+                || At::Record(missing_since(ctx, scenario)),
+                |settings| asks(settings, RuleId::REVIEW_MISSING, scenario, status),
+            ) else {
+                continue;
+            };
+            match scenario
+                .subject_id
+                .as_ref()
+                .and_then(|id| waiver_for(id.as_str(), &violation).map(|w| (id, w)))
+            {
+                Some((subject_id, waiver)) => outcome.advisories.push(ReviewAdvisory {
+                    violation,
+                    subject_id: subject_id.clone(),
+                    waiver: waiver.clone(),
+                }),
+                None => outcome.violations.push(violation),
+            }
+        }
+    }
+    // Never waivable: a waiver names violations by subject, and nobody
+    // can know which subject an unreadable finding belongs to.
+    outcome.violations.extend(malformed_findings(ctx));
+
+    let asks_about_blockers = [RuleId::OPEN_BLOCKER, RuleId::BLOCKER_UNVERIFIED]
+        .into_iter()
+        .any(|rule| ctx.policy.lint.now(rule).level != Level::Off);
+    if !asks_about_blockers {
+        return outcome;
+    }
+    let mut holders: BTreeMap<ChangeId, Vec<&Subject>> = BTreeMap::new();
+    for subject in subjects.values() {
+        for change_id in subject_change_ids(ctx, subject) {
+            holders.entry(change_id).or_default().push(subject);
+        }
+    }
+    // The subjects the scope of `rule` holds under given settings.
+    let holding = |settings: &Settings, rule: RuleId, change: &ChangeId| -> Vec<&Subject> {
+        holders
+            .get(change)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|subject| covers(settings, rule, Some(subject.status)))
+            .collect()
+    };
+    let now = ctx.policy.lint.settings_at(At::Now);
+    let mut found: Vec<(Vec<&Subject>, Violation)> = Vec::new();
+    for finding in open_blockers(ctx) {
+        let rule = RuleId::OPEN_BLOCKER;
+        let level = ctx.lint(
+            rule,
+            || At::Record(finding.envelope.at),
+            &finding_subject(finding),
+            |settings| !holding(settings, rule, &finding.change_id).is_empty(),
+        );
+        if let Some(level) = level {
+            let held = holding(now, rule, &finding.change_id);
+            let violation = open_blocker_violation(finding, &names(&held), level);
+            found.push((held, violation));
+        }
+    }
+    for fixed in fixed_blockers(ctx) {
+        let rule = RuleId::BLOCKER_UNVERIFIED;
+        let change = &fixed.finding.change_id;
+        let waits = |settings: &Settings| {
+            let held = holding(settings, rule, change);
+            let ids: Vec<&SubjectId> = held.iter().map(|s| &s.subject_id).collect();
+            (!ids.is_empty())
+                .then(|| fixed.waits(ctx, &ids, wants_distinct_actor(settings, rule)))
+                .flatten()
+        };
+        let level = ctx.lint(
+            rule,
+            || At::Record(fixed.closed),
+            &fixed.id(),
+            |settings| waits(settings).is_some(),
+        );
+        if let Some((level, waits)) = level.zip(waits(now)) {
+            let held = holding(now, rule, change);
+            let violation = fixed_blocker_violation(ctx, &fixed, &names(&held), &waits, level);
+            found.push((held, violation));
+        }
+    }
+    for (held, violation) in found {
+        // A change can belong to several subjects. Its blocker is waived
+        // only when EVERY in-scope subject holding it recorded that exact
+        // blocker in its waiver.
+        let waived: Option<(&Subject, &StatusOverride)> = held
+            .iter()
+            .map(|s| waiver_for(s.subject_id.as_str(), &violation).map(|w| (*s, w)))
+            .collect::<Option<Vec<_>>>()
+            .and_then(|all| all.into_iter().next());
+        match waived {
+            Some((subject, waiver)) => outcome.advisories.push(ReviewAdvisory {
+                violation,
+                subject_id: subject.subject_id.clone(),
+                waiver: waiver.clone(),
+            }),
+            None => outcome.violations.push(violation),
+        }
+    }
+    outcome
+}
+
+fn names<'s>(subjects: &[&'s Subject]) -> Vec<&'s str> {
+    subjects.iter().map(|s| s.subject_id.as_str()).collect()
+}
+
+/// The violation of `review-missing` for `scenario`, written at `at`; `asked` is whether given settings ask about it.
+fn missing_review(
+    ctx: &GateContext,
+    scenario: &Scenario,
+    at: impl FnOnce() -> At,
+    asked: impl Fn(&Settings) -> bool,
+) -> Option<Violation> {
+    let rule = RuleId::REVIEW_MISSING;
+    let now = wants_distinct_actor(ctx.policy.lint.settings_at(At::Now), rule);
+    let gap = OnceCell::new();
+    let level = ctx.lint(rule, at, scenario.scenario_id.as_str(), |settings| {
+        if !asked(settings) {
+            return false;
+        }
+        let distinct = wants_distinct_actor(settings, rule);
+        if distinct == now {
+            gap.get_or_init(|| review_gap(ctx, scenario, now)).is_some()
+        } else {
+            review_gap(ctx, scenario, distinct).is_some()
+        }
+    })?;
+    Some(gap.into_inner()??.violation.lint(rule, level))
+}
+
+/// The per-subject rules `canon subjects move` applies before moving `subject` to `target`, and `canon status` to one that
+/// is there: every scenario the subject owns needs a qualifying review, and none of its adopted changes
+/// ([`subject_change_ids`]) may carry an open blocker or one whose fix nobody verified, each where the scope of its rule
+/// holds `target`. The same [`review_gap`] and [`open_blockers`] the corpus-wide rule uses, so the guard and `canon gate
+/// check` cannot disagree. A move is judged by the policy in force, a subject at `target` by when its records were written.
+pub fn subject_guard(
+    ctx: &GateContext,
+    subject: &Subject,
+    target: SubjectStatus,
+) -> Vec<Violation> {
+    let subject_id = &subject.subject_id;
+    let mut violations: Vec<Violation> = Vec::new();
+    if ctx.policy.lint.now(RuleId::REVIEW_MISSING).level != Level::Off {
+        violations.extend(
+            subject_scenarios(ctx, subject_id)
+                .into_iter()
+                .filter_map(|scenario| {
+                    missing_review(
+                        ctx,
+                        scenario,
+                        || at_target(subject, target, || missing_since(ctx, scenario)),
+                        |settings| asks(settings, RuleId::REVIEW_MISSING, scenario, Some(target)),
+                    )
+                }),
+        );
+    }
+    let changes: BTreeSet<ChangeId> = subject_change_ids(ctx, subject).into_iter().collect();
+    let names = [subject_id.as_str()];
+    for finding in open_blockers(ctx)
+        .into_iter()
+        .filter(|finding| changes.contains(&finding.change_id))
+    {
+        let rule = RuleId::OPEN_BLOCKER;
+        let level = ctx.lint(
+            rule,
+            || at_target(subject, target, || finding.envelope.at),
+            &finding_subject(finding),
+            |settings| covers(settings, rule, Some(target)),
+        );
+        violations.extend(level.map(|level| open_blocker_violation(finding, &names, level)));
+    }
+    for fixed in fixed_blockers(ctx)
+        .into_iter()
+        .filter(|fixed| changes.contains(&fixed.finding.change_id))
+    {
+        let rule = RuleId::BLOCKER_UNVERIFIED;
+        let waits = |settings: &Settings| {
+            covers(settings, rule, Some(target))
+                .then(|| fixed.waits(ctx, &[subject_id], wants_distinct_actor(settings, rule)))
+                .flatten()
+        };
+        let level = ctx.lint(
+            rule,
+            || at_target(subject, target, || fixed.closed),
+            &fixed.id(),
+            |settings| waits(settings).is_some(),
+        );
+        violations.extend(
+            level
+                .zip(waits(ctx.policy.lint.settings_at(At::Now)))
+                .map(|(level, waits)| fixed_blocker_violation(ctx, &fixed, &names, &waits, level)),
+        );
+    }
+    violations
+}
+
+/// One `malformed-evidence` violation per Finding row the ledger read
+/// refused, named by its ledger file (module doc), when the policy writes
+/// a rule about blockers, at `off` included. Empty otherwise. Both `canon
+/// gate check` and `canon subjects move` refuse on these, and neither lets
+/// `--override-reason` waive them.
+pub fn malformed_findings(ctx: &GateContext) -> Vec<Violation> {
+    if !names_unread_findings(ctx) {
+        return Vec::new();
+    }
+    ctx.corpus_violations
+        .iter()
+        .filter(|(kind, _)| *kind == RecordKind::Finding)
+        .map(|(_, violation)| {
+            Violation::new(
+                FailureClass::MalformedEvidence,
+                violation.subject.clone(),
+                format!(
+                    "unreadable finding record: {} ({}); the policy asks about blockers and nobody can tell whether it is an open one, so the gate fails closed — fix or remove the record",
+                    violation.detail,
+                    violation.class.as_str()
+                ),
+            )
+        })
+        .collect()
+}
+
+/// The waiver a subject's latest record carries, if it was granted for
+/// the status the subject is still at.
+fn current_waiver(subject: &Subject) -> Option<&StatusOverride> {
+    subject
+        .status_override
+        .as_ref()
+        .filter(|w| w.to == subject.status)
+}
+
+/// Why a scenario has no qualifying review (module doc), most actionable
+/// first: `canon status` counts the kinds, the gate reports the detail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReviewGapKind {
+    /// No review record at all.
+    Missing,
+    /// Every latest review is `indeterminate` or `unavailable` (D4).
+    Unsigned,
+    /// Every signed latest review is pinned to a spec or evidence that
+    /// has since changed (D1).
+    Stale,
+    /// A current signed review exists, but none by an actor and session
+    /// other than the evidence's (`distinct_actor`).
+    NotDistinct,
+}
+
+/// One scenario's review gap: its kind and the `unreviewed-promotion`
+/// violation the gate reports for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReviewGap {
+    pub kind: ReviewGapKind,
+    pub violation: Violation,
+}
+
+/// The latest scenario review per `reviewer` of `(project_id, scenario_id)`
+/// (module doc), in reviewer order.
+fn latest_reviews<'a>(ctx: &'a GateContext, scenario: &Scenario) -> Vec<&'a Review> {
+    let key = (scenario.project_id.clone(), scenario.scenario_id.clone());
+    ctx.review_fold()
+        .by_scenario
+        .get(&key)
+        .into_iter()
+        .flatten()
+        .map(|&i| &ctx.reviews[i])
+        .collect()
+}
+
+/// The in-effect reviews: the latest per `(project_id, scenario_id or
+/// change_id, reviewer)`, the fold every review rule reads (module doc).
+pub fn in_effect_reviews(ctx: &GateContext) -> Vec<&Review> {
+    ctx.review_fold()
+        .in_effect
+        .iter()
+        .map(|&i| &ctx.reviews[i])
+        .collect()
+}
+
+/// The in-effect reviews that are still current (0.18 D5): every
+/// [`in_effect_reviews`] entry except a scenario review that no longer
+/// describes its live scenario ([`drift`]). A stale review is superseded:
+/// the gate reads the scenario's newer review in its place, or reports the
+/// gap itself (`unreviewed-promotion`), so nothing the stale one bound is
+/// still claimed. A review whose scenario has no live record to compare it
+/// with is kept, as is a change-level review (its currency is the chore
+/// rule's): dropping either would only ever skip a check. Review artifacts
+/// are re-checked over exactly these ([`crate::artifact_store`]).
+pub fn current_reviews(ctx: &GateContext) -> Vec<&Review> {
+    let current = ctx.derived.current_reviews.get_or_init(|| {
+        let scenarios = ctx.scenario_fold();
+        let mut checks: BTreeMap<
+            (&canon_model::ProjectId, &canon_model::ScenarioId),
+            Vec<CheckPin>,
+        > = BTreeMap::new();
+        let mut current = Vec::new();
+        for &i in &ctx.review_fold().in_effect {
+            let review = &ctx.reviews[i];
+            let Some(scenario_id) = &review.scenario_id else {
+                current.push(i);
+                continue;
+            };
+            let key = (&review.project_id, scenario_id);
+            let Some(&at) = scenarios
+                .by_key
+                .get(&(review.project_id.clone(), scenario_id.clone()))
+            else {
+                current.push(i);
+                continue;
+            };
+            let scenario = &ctx.scenarios[at];
+            let now = checks
+                .entry(key)
+                .or_insert_with(|| current_checks(ctx, scenario));
+            if drift(review.pins.as_ref(), scenario, now).is_none() {
+                current.push(i);
+            }
+        }
+        current
+    });
+    current.iter().map(|&i| &ctx.reviews[i]).collect()
+}
+
+/// The scenarios whose in-effect review predates 0.23 review pinning (it
+/// pins evidence record ids, or nothing), sorted. The gate does not count
+/// such a review; `canon migrate` rewrites it if it can show it is still current.
+pub fn unmigrated_review_scenarios(ctx: &GateContext) -> Vec<String> {
+    let live: BTreeSet<(&canon_model::ProjectId, &canon_model::ScenarioId)> = latest_scenarios(ctx)
+        .into_iter()
+        .map(|s| (&s.project_id, &s.scenario_id))
+        .collect();
+    // A scenario another review already covers is owed nothing: the old
+    // review `canon migrate` left stale beside it is only history.
+    let covered: BTreeSet<(&canon_model::ProjectId, &canon_model::ScenarioId)> =
+        current_reviews(ctx)
+            .into_iter()
+            .filter_map(|r| r.scenario_id.as_ref().map(|id| (&r.project_id, id)))
+            .collect();
+    let ids: BTreeSet<String> = in_effect_reviews(ctx)
+        .into_iter()
+        .filter(|r| {
+            r.scenario_id
+                .as_ref()
+                .is_none_or(|id| !covered.contains(&(&r.project_id, id)))
+        })
+        .filter(|r| r.pins.as_ref().is_none_or(|p| p.checks.is_none()))
+        .filter_map(|r| {
+            r.scenario_id
+                .as_ref()
+                .filter(|id| live.contains(&(&r.project_id, id)))
+                .map(|id| id.as_str().to_string())
+        })
+        .collect();
+    ids.into_iter().collect()
+}
+
+/// The one advisory line `canon gate check`, `canon subjects move` and
+/// `canon status` print about reviews [`unmigrated_review_scenarios`]
+/// names, or `None` when there are none or the policy asks for no
+/// review.
+pub fn unmigrated_review_note(ctx: &GateContext) -> Option<String> {
+    if !asks_for_review(ctx) {
+        return None;
+    }
+    let ids = unmigrated_review_scenarios(ctx);
+    if ids.is_empty() {
+        return None;
+    }
+    let shown = ids
+        .iter()
+        .take(5)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let more = if ids.len() > 5 {
+        format!(", … {} more", ids.len() - 5)
+    } else {
+        String::new()
+    };
+    Some(format!(
+        "{} scenario(s) have a review that predates 0.23 review pinning ({shown}{more}); such a review does not count. `canon migrate` rewrites it only if it can show the review is still current; otherwise review the scenario again (`canon reviews scenario`)",
+        ids.len()
+    ))
+}
+
+/// `Some(gap)` when `scenario` has no qualifying review (module doc),
+/// naming which rule failed. When several latest reviews fail for
+/// different reasons, the one closest to qualifying is reported: a
+/// current signed review failing only `distinct_actor`, then a stale
+/// signed review, then non-signed outcomes.
+pub fn review_gap(
+    ctx: &GateContext,
+    scenario: &Scenario,
+    distinct_actor: bool,
+) -> Option<ReviewGap> {
+    let subject = scenario.scenario_id.as_str();
+    let gap = |kind, detail: String| {
+        Some(ReviewGap {
+            kind,
+            violation: Violation::new(FailureClass::UnreviewedPromotion, subject, detail),
+        })
+    };
+    let reviews = latest_reviews(ctx, scenario);
+    if reviews.is_empty() {
+        return gap(
+            ReviewGapKind::Missing,
+            "no review record for this scenario; `review-missing` wants an independent review (`canon reviews scenario`) once its subject is claimed done".to_string(),
+        );
+    }
+    let now = current_checks(ctx, scenario);
+    let (signed, unsigned): (Vec<&Review>, Vec<&Review>) =
+        reviews.into_iter().partition(|r| r.outcome.is_signed());
+    let mut stale: Vec<(&Review, Drift)> = Vec::new();
+    let mut fresh: Vec<&Review> = Vec::new();
+    for review in signed {
+        match drift(review.pins.as_ref(), scenario, &now) {
+            Some(changed) => stale.push((review, changed)),
+            None => fresh.push(review),
+        }
+    }
+
+    if !fresh.is_empty() {
+        if !distinct_actor {
+            return None;
+        }
+        let evidence = scenario_evidence(ctx, scenario);
+        let evidence_actors: BTreeSet<&str> = evidence
+            .iter()
+            .map(|e| e.envelope.actor.agent_id.as_str())
+            .collect();
+        let evidence_sessions: BTreeSet<&str> = evidence
+            .iter()
+            .filter_map(|e| e.envelope.actor.session_id.as_ref())
+            .map(canon_model::SessionId::as_str)
+            .collect();
+        let distinct_actors = |r: &Review| {
+            !evidence_actors.contains(r.reviewer.as_str())
+                && !evidence_actors.contains(r.envelope.actor.agent_id.as_str())
+        };
+        let distinct_session = |r: &Review| {
+            r.envelope
+                .actor
+                .session_id
+                .as_ref()
+                .is_none_or(|s| !evidence_sessions.contains(s.as_str()))
+        };
+        if fresh
+            .iter()
+            .any(|&r| distinct_actors(r) && distinct_session(r))
+        {
+            return None;
+        }
+        let actors = evidence_actors
+            .iter()
+            .map(|a| format!("`{a}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        // A review by another actor that still failed did so on the session
+        // rule alone; name it, or the operator is told the actors collide
+        // when they do not.
+        let shared_sessions: BTreeSet<&str> = fresh
+            .iter()
+            .filter(|&&r| distinct_actors(r))
+            .filter_map(|r| r.envelope.actor.session_id.as_ref())
+            .map(canon_model::SessionId::as_str)
+            .collect();
+        let detail = if shared_sessions.is_empty() {
+            format!(
+                "every review of this scenario is by an actor that also attested its evidence ({actors}); `distinct_actor` wants a reviewer other than the evidence actor"
+            )
+        } else {
+            let sessions = shared_sessions
+                .iter()
+                .map(|s| format!("`{s}`"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(
+                "every review of this scenario is by an actor that also attested its evidence ({actors}) or from a session that did ({sessions}); `distinct_actor` wants a reviewer other than the evidence actor, in a session other than any evidence session"
+            )
+        };
+        return gap(ReviewGapKind::NotDistinct, detail);
+    }
+
+    if !stale.is_empty() {
+        let who = |keep: &dyn Fn(&Drift) -> bool| {
+            stale
+                .iter()
+                .filter(|(_, d)| keep(d))
+                .map(|(r, _)| format!("`{}`", r.reviewer))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let mut parts = Vec::new();
+        let unmigrated = who(&|d| d.unmigrated);
+        if !unmigrated.is_empty() {
+            parts.push(format!(
+                "review by {unmigrated} predates 0.23 review pinning (it pins evidence records, or nothing) and does not count: `canon migrate` rewrites it only if it can show the review is still current"
+            ));
+        }
+        let moved = stale
+            .iter()
+            .filter(|(_, d)| !d.unmigrated)
+            .map(|(_, d)| d)
+            .collect::<Vec<_>>();
+        if !moved.is_empty() {
+            let scenario_spec = moved.iter().any(|d| d.spec == Some(PinnedSpec::Scenario));
+            let file_spec = moved.iter().any(|d| d.spec == Some(PinnedSpec::File));
+            let evidence = moved.iter().any(|d| d.evidence);
+            let spec_what = match (scenario_spec, file_spec) {
+                (true, false) => Some("the scenario's digest"),
+                (false, true) => Some("the .feature file's source digest"),
+                (true, true) => Some("the scenario's digest, or the .feature file's source digest a file-pinned review saw,"),
+                (false, false) => None,
+            };
+            let changed = match (spec_what, evidence) {
+                (Some(what), true) => format!("its spec and its evidence changed ({what} is not the pinned one, and the latest evidence says a different verdict or names different checks)"),
+                (Some(what), false) => format!("its spec changed ({what} is not the pinned one)"),
+                (None, _) => "its evidence changed (the latest evidence says a different verdict or names different checks than the review saw)".to_string(),
+            };
+            parts.push(format!(
+                "stale review by {}: {changed} since the review",
+                who(&|d| !d.unmigrated)
+            ));
+        }
+        return gap(ReviewGapKind::Stale, format!("{}; a review counts only while what it saw is current — review it again (`canon reviews scenario`)", parts.join("; ")));
+    }
+
+    let outcomes = unsigned
+        .iter()
+        .map(|r| format!("`{}` {}", r.reviewer, r.outcome.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    gap(
+        ReviewGapKind::Unsigned,
+        format!(
+            "no signed review: the latest review recorded no sign-off ({outcomes}); an indeterminate or unavailable review is a gap, never an approval — run the review again and record `--review-outcome signed`"
+        ),
+    )
+}
+
+/// Active ledger findings whose `(change_id, round, seq)` id is shared by two or
+/// more distinct findings (different [`Finding::identity_key()`]). Multiple versions
+/// of the same finding across disposition transitions share one `identity_key()` and
+/// fold into one entry, so they never collide.
+pub fn duplicate_finding_ids(ctx: &GateContext) -> Vec<Violation> {
+    let mut by_id: BTreeMap<(&str, u32, u32), Vec<&Finding>> = BTreeMap::new();
+    let mut max_seq_by_round: BTreeMap<(&str, u32), u32> = BTreeMap::new();
+    for finding in &ctx.findings {
+        let entry = max_seq_by_round
+            .entry((finding.change_id.as_str(), finding.round))
+            .or_insert(0);
+        if finding.seq > *entry {
+            *entry = finding.seq;
+        }
+    }
+    for &i in ctx.finding_fold() {
+        let finding = &ctx.findings[i];
+        by_id
+            .entry((finding.change_id.as_str(), finding.round, finding.seq))
+            .or_default()
+            .push(finding);
+    }
+    let mut violations = Vec::new();
+    for ((change_id, round, seq), mut group) in by_id {
+        if group.len() < 2 {
+            continue;
+        }
+        group.sort_by(|a, b| {
+            a.reviewer
+                .cmp(&b.reviewer)
+                .then_with(|| a.summary.cmp(&b.summary))
+                .then_with(|| a.envelope.at.cmp(&b.envelope.at))
+        });
+        let next_seq = max_seq_by_round
+            .get(&(change_id, round))
+            .copied()
+            .unwrap_or(seq)
+            .saturating_add(1);
+        let details = group
+            .iter()
+            .map(|f| {
+                let severity = match f.severity {
+                    FindingSeverity::Blocker => "blocker",
+                    FindingSeverity::ShouldFix => "should-fix",
+                    FindingSeverity::Note => "note",
+                };
+                format!(
+                    "reviewer `{}` ({}, {}, \"{}\")",
+                    f.reviewer,
+                    severity,
+                    f.disposition().as_str(),
+                    f.summary
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
+        violations.push(Violation::new(
+            FailureClass::FindingIdConflict,
+            format!("{change_id}#{round}.{seq}"),
+            format!(
+                "`{change_id}_{round}_{seq}` is shared by {} distinct findings in the active ledger ({details}); re-record one with `canon findings create --change {change_id} --round {round} --seq {next_seq} ...` and remove its colliding record file",
+                group.len()
+            ),
+        ));
+    }
+    violations
+}
+
+/// Unconditional gate check flagging distinct findings that collide on one
+/// `(change_id, round, seq)` id in the active ledger, regardless of policy
+/// settings or disposition.
+#[derive(Debug)]
+pub struct FindingIdConflictCheck;
+
+impl GateCheck for FindingIdConflictCheck {
+    fn name(&self) -> &'static str {
+        "finding-id-conflict"
+    }
+
+    fn run(&self, ctx: &GateContext) -> Vec<Violation> {
+        duplicate_finding_ids(ctx)
+    }
+}
+
+/// The latest version of every Finding per `(change_id, round, seq)`
+/// whose disposition is still `open` and whose severity is `blocker`,
+/// in natural-key order.
+pub fn open_blockers(ctx: &GateContext) -> Vec<&Finding> {
+    ctx.finding_fold()
+        .iter()
+        .map(|&i| &ctx.findings[i])
+        .filter(|f| {
+            f.severity == FindingSeverity::Blocker && f.disposition() == FindingDisposition::Open
+        })
+        .collect()
+}
+
+/// `<change>#<round>.<seq>`: the subject of a violation about `finding`.
+fn finding_subject(finding: &Finding) -> String {
+    format!(
+        "{}#{}.{}",
+        finding.change_id.as_str(),
+        finding.round,
+        finding.seq
+    )
+}
+
+fn open_blocker_violation(finding: &Finding, subjects: &[&str], level: Level) -> Violation {
+    let subjects = subjects
+        .iter()
+        .map(|s| format!("`{s}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Violation::new(
+        FailureClass::OpenBlocker,
+        finding_subject(finding),
+        format!(
+            "open blocker finding by `{}` on change `{}` (subject {subjects}): {}; fix it and `canon findings close <change>_<n>_<n> --disposition fixed`, or have a reviewer close it as rejected or deferred",
+            finding.reviewer,
+            finding.change_id.as_str(),
+            finding.summary
+        ),
+    )
+    .lint(RuleId::OPEN_BLOCKER, level)
+}
+
+/// The change-level reviews of `change` that are a chore's sign-off: a plan review (0.46, `plan`) is the brief's, never a chore's.
+fn chore_reviews<'a>(ctx: &'a GateContext, change: &ChangeId) -> Vec<&'a Review> {
+    ctx.reviews
+        .iter()
+        .filter(|r| r.change_id.as_ref() == Some(change) && !r.is_plan())
+        .collect()
+}
+
+/// Why a chore change has no qualifying change-level review (0.23 D5), or
+/// `None` when it has one. The reviews of `change` are folded to the latest
+/// per reviewer; one must be `signed`, pin the brief ([`PinnedSpec::Brief`])
+/// in a way `current` accepts, and, with `distinct_actor`, be by a reviewer
+/// and an actor that attested none of the evidence of `subject`'s scenarios,
+/// nor from one of its sessions. Whether a brief pin still stands is the
+/// caller's judgement, since a pin of canon 0.61 may need the brief's history
+/// (0.62): `current` says why one no longer does.
+///
+/// With `on_tree` (0.37), the code tree a chore's approval recorded and that is
+/// still the current one, the review must also have seen that code
+/// ([`Review::code_tree`]): the chore asks for no evidence because the human
+/// approved it over this code, so the review that stands for it is a review of
+/// this code. A review of other code (the chore's code arrived after it, and the
+/// same brief was approved again) no longer counts, nor does one that recorded
+/// no tree.
+pub fn change_review_gap(
+    ctx: &GateContext,
+    subject: &Subject,
+    change: &ChangeId,
+    current: &dyn Fn(&Review) -> Result<(), String>,
+    distinct_actor: bool,
+    on_tree: Option<&str>,
+) -> Option<String> {
+    let reviews = chore_reviews(ctx, change);
+    let reviews: Vec<&Review> = latest_by_key(&reviews, |r| r.reviewer.clone())
+        .into_iter()
+        .copied()
+        .collect();
+    if reviews.is_empty() {
+        return Some(format!(
+            "no review of change `{}` (a chore needs one change-level review)",
+            change.as_str()
+        ));
+    }
+    let (signed, unsigned): (Vec<&Review>, Vec<&Review>) =
+        reviews.into_iter().partition(|r| r.outcome.is_signed());
+    let mut standing: Vec<&Review> = Vec::new();
+    let mut stale: Vec<String> = Vec::new();
+    for review in signed {
+        let judged = match &review.pins {
+            Some(pins) if pins.scenario_digest_scope == PinnedSpec::Brief => current(review),
+            _ => Err("it pins no brief".to_string()),
+        };
+        match judged {
+            Ok(()) => standing.push(review),
+            Err(why) => stale.push(format!("`{}` ({why})", review.reviewer)),
+        }
+    }
+    if standing.is_empty() {
+        if !stale.is_empty() {
+            return Some(format!(
+                "stale review of change `{}` by {}; review the chore again",
+                change.as_str(),
+                stale.join(", ")
+            ));
+        }
+        let outcomes = unsigned
+            .iter()
+            .map(|r| format!("`{}` {}", r.reviewer, r.outcome.as_str()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Some(format!(
+            "no signed review of change `{}`: the latest review recorded no sign-off ({outcomes})",
+            change.as_str()
+        ));
+    }
+    let standing: Vec<&Review> = match on_tree {
+        None => standing,
+        Some(tree) => {
+            let (on_code, other): (Vec<&Review>, Vec<&Review>) = standing
+                .into_iter()
+                .partition(|r| r.code_tree.as_deref() == Some(tree));
+            if on_code.is_empty() {
+                let who = other
+                    .iter()
+                    .map(|r| format!("`{}`", r.reviewer))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                return Some(format!(
+                    "the review of change `{}` by {who} saw other code than the approval it stands on (code tree {tree}): the chore was approved again over code that came after the review; review the chore again",
+                    change.as_str()
+                ));
+            }
+            on_code
+        }
+    };
+    if !distinct_actor {
+        return None;
+    }
+    let evidence: Vec<&canon_model::EvidenceRecord> =
+        crate::spec_coverage::subject_scenarios(ctx, &subject.subject_id)
+            .into_iter()
+            .flat_map(|s| scenario_evidence(ctx, s))
+            .collect();
+    let actors: BTreeSet<&str> = evidence
+        .iter()
+        .map(|e| e.envelope.actor.agent_id.as_str())
+        .collect();
+    let sessions: BTreeSet<&str> = evidence
+        .iter()
+        .filter_map(|e| e.envelope.actor.session_id.as_ref())
+        .map(canon_model::SessionId::as_str)
+        .collect();
+    let independent = |r: &Review| {
+        !actors.contains(r.reviewer.as_str())
+            && !actors.contains(r.envelope.actor.agent_id.as_str())
+            && r.envelope
+                .actor
+                .session_id
+                .as_ref()
+                .is_none_or(|s| !sessions.contains(s.as_str()))
+    };
+    if standing.iter().any(|r| independent(r)) {
+        return None;
+    }
+    Some(format!(
+        "every review of change `{}` is by an actor, or from a session, that also attested the subject's evidence; `distinct_actor` wants an independent reviewer",
+        change.as_str()
+    ))
+}

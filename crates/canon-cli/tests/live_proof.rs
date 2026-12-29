@@ -1,11 +1,13 @@
 //! `canon-0-56-live-proof` through the real binary (F1-F3 of the brief): a scenario tagged `@proof:live` (or `@proof:stack`) closes
-//! only on evidence recorded with `--proof live` (or `stack`) under `spec_coverage.require_proof`, and `canon evidence add`
+//! only on evidence recorded with `--proof live` (or `stack`) under `proof-level`, and `canon evidence add`
 //! records `--proof` and `--environment`.
 //!
 //! Each test is named by the id of the scenario it proves (`gate.proof.NN`).
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/records.rs"]
 mod records;
 mod support;
@@ -29,7 +31,7 @@ const CI_VARIABLES: [&str; 8] = [
 const CI_SHA: &str = "0123456789abcdef0123456789abcdef01234567";
 const REPORT: &str = "target/ci/junit.xml";
 const ENVIRONMENT: &str = "gift-amd64b, serve image sha256:abc";
-const REQUIRE: &str = "spec_coverage:\n  require_proof: {}\n";
+const REQUIRE: &str = "lint:\n  rules:\n    proof-level: error\n";
 
 // ── The binary ──
 
@@ -215,7 +217,7 @@ fn proof_repo(policy: &str, proofs: [Option<&str>; 2]) -> TempDir {
     }
     ok(repo, &["inventory", "sync"]);
     if !policy.is_empty() {
-        write(repo, ".canon/policy.yaml", policy);
+        policy::put(repo, policy);
     }
     dir
 }
@@ -314,9 +316,18 @@ fn run_subject(report: &Value) -> Value {
         .clone()
 }
 
+/// `proof-level` among the rules a status report says the policy writes, or null.
+fn proof_rule_in(report: &Value) -> Value {
+    let rules = report["policy"]["lint"].as_array();
+    rules
+        .and_then(|rules| rules.iter().find(|line| line["rule"] == "proof-level"))
+        .cloned()
+        .unwrap_or_default()
+}
+
 // ── F1: tagging and the gate ──
 
-/// gate.proof.01 (F1): with `require_proof: {}` a verifying subject's `@proof:live` scenario on live evidence passes.
+/// gate.proof.01 (F1): with `proof-level: error` a verifying subject's `@proof:live` scenario on live evidence passes.
 #[test]
 fn gate_proof_01_live_evidence_closes_a_live_scenario() {
     let dir = proof_repo(REQUIRE, [Some("live"), None]);
@@ -325,11 +336,8 @@ fn gate_proof_01_live_evidence_closes_a_live_scenario() {
     record(repo, "game.run.02", &[]);
     let out = gate(repo);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
-    assert!(!text(&out).contains("require_proof"), "{}", text(&out));
-    assert!(
-        status(repo)["policy"]["spec_coverage"]["require_proof"].is_object(),
-        "the policy is on"
-    );
+    assert!(!text(&out).contains("proof-level"), "{}", text(&out));
+    assert!(proof_rule_in(&status(repo)).is_object(), "the policy is on");
 }
 
 /// gate.proof.02 (F1, failure path): the same scenario whose only evidence is package is `live_proof_missing`, in gate check and status.
@@ -344,7 +352,7 @@ fn gate_proof_02_package_evidence_leaves_a_live_scenario_open() {
     let line = gate_line(repo, "game.run.01")
         .unwrap_or_else(|| panic!("no violation line: {}", text(&out)));
     assert!(
-        line.contains("spec_coverage.require_proof: live_proof_missing")
+        line.contains("proof-level: live_proof_missing")
             && line.contains("`package`")
             && line.contains("--proof live --environment"),
         "{line}"
@@ -445,7 +453,7 @@ fn gate_proof_04_a_proof_outside_the_set_is_refused_at_the_scaffold() {
     );
 }
 
-/// gate.proof.05 (F1, failure path): under `mode: require` with `shipped` in scope the guard refuses a `live_proof_missing` scenario and `--override-reason` does not waive it.
+/// gate.proof.05 (F1, failure path): under `proof-level: error` with `shipped` in scope the guard refuses a `live_proof_missing` scenario and `--override-reason` does not waive it.
 #[test]
 fn gate_proof_05_the_ship_guard_refuses_and_an_override_does_not_waive_it() {
     let dir = proof_repo(REQUIRE, [Some("live"), None]);
@@ -463,7 +471,7 @@ fn gate_proof_05_the_ship_guard_refuses_and_an_override_does_not_waive_it() {
         );
         assert!(
             text(&refused).contains("uncovered-cell game.run.01")
-                && text(&refused).contains("spec_coverage.require_proof: live_proof_missing"),
+                && text(&refused).contains("proof-level: live_proof_missing"),
             "{}",
             text(&refused)
         );
@@ -508,10 +516,7 @@ fn gate_proof_07_package_evidence_leaves_a_stack_scenario_open() {
     let out = gate(repo);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     let line = gate_line(repo, "game.run.01").unwrap_or_else(|| panic!("{}", text(&out)));
-    assert!(
-        line.contains("spec_coverage.require_proof: stack_proof_missing"),
-        "{line}"
-    );
+    assert!(line.contains("proof-level: stack_proof_missing"), "{line}");
 }
 
 // ── F2: recording ──
@@ -763,11 +768,11 @@ fn gate_proof_13_a_newer_package_record_reopens_a_live_scenario() {
 
 // ── F3: policy ──
 
-/// gate.proof.14 (F3): `mode: warn` lists one `proof_missing` advisory per scenario and exits 0.
+/// gate.proof.14 (F3): `proof-level: warn` lists one `proof_missing` advisory per scenario and exits 0.
 #[test]
 fn gate_proof_14_warn_mode_lists_advisories_and_passes() {
     let dir = proof_repo(
-        "spec_coverage:\n  require_proof:\n    mode: warn\n",
+        "lint:\n  rules:\n    proof-level: warn\n",
         [Some("live"), Some("stack")],
     );
     let repo = dir.path();
@@ -802,7 +807,7 @@ fn gate_proof_14_warn_mode_lists_advisories_and_passes() {
         "{human}"
     );
 
-    // The same repo under `mode: require` fails; the ship guard does not ask under `warn`.
+    // The same repo under `proof-level: error` fails; the ship guard does not ask under `warn`.
     approve_brief(repo);
     let shipped = ship(repo, &[]);
     assert_eq!(
@@ -813,46 +818,47 @@ fn gate_proof_14_warn_mode_lists_advisories_and_passes() {
     );
 }
 
-/// gate.proof.15 (F3, failure path): a malformed `require_proof` poisons `spec_coverage` and names the allowed keys or values.
+/// gate.proof.15 (F3, failure path): a wrong `proof-level` fails the gate and names the entry with what is allowed there.
 #[test]
-fn gate_proof_15_a_malformed_require_proof_fails_the_gate() {
-    let cases = [
-        ("require_proof:\n    mode: maybe\n", "require"),
-        ("require_proof:\n    mode: off\n", "require"),
-        ("require_proof:\n    mode:\n", "require"),
-        ("require_proof:\n    mode: 3\n", "require"),
-        ("require_proof:\n    scpoe: [verifying]\n", "scope"),
-        ("require_proof:\n    scope: [done]\n", "require_proof.scope"),
-        ("require_proof:\n", "require_proof"),
-    ];
-    for (section, named) in cases {
+fn gate_proof_15_a_malformed_proof_rule_fails_the_gate() {
+    let levels = "off, hint, info, warn, error";
+    for (rule, entry, allowed) in [
+        ("maybe", "", levels),
+        ("null", "", levels),
+        ("3", "", levels),
+        (
+            "{ level: error, options: { scpoe: [verifying] } }",
+            ".options.scpoe",
+            "scope",
+        ),
+        (
+            "{ level: error, options: { scope: [done] } }",
+            ".options.scope",
+            "verifying",
+        ),
+    ] {
         let dir = proof_repo(
-            &format!("spec_coverage:\n  {section}"),
+            &format!("lint:\n  rules:\n    proof-level: {rule}\n"),
             [Some("live"), None],
         );
         let repo = dir.path();
         record_live(repo, "game.run.01");
         let out = gate(repo);
-        assert_eq!(out.status.code(), Some(1), "{section:?}: {}", text(&out));
+        assert_eq!(out.status.code(), Some(1), "{rule:?}: {}", text(&out));
+        let named = format!("uncovered-cell lint.rules.proof-level{entry} — ");
         let line = text(&out)
             .lines()
-            .find(|l| l.contains("uncovered-cell spec_coverage"))
-            .unwrap_or_else(|| panic!("{section:?}: {}", text(&out)))
+            .find(|l| l.contains(&named))
+            .unwrap_or_else(|| panic!("{rule:?}: {}", text(&out)))
             .to_string();
-        assert!(line.contains(named), "{section:?} names `{named}`: {line}");
-        if section.contains("mode:") {
-            assert!(
-                line.contains("warn"),
-                "{section:?} names both values: {line}"
-            );
-        }
+        assert!(line.contains(allowed), "{rule:?} names `{allowed}`: {line}");
     }
 }
 
-/// gate.proof.16 (F3): with no `require_proof` section a `@proof:live` scenario on package evidence passes as in 0.55.
+/// gate.proof.16 (F3): with no `proof-level` a `@proof:live` scenario on package evidence passes as in 0.55.
 #[test]
 fn gate_proof_16_without_the_section_nothing_changes() {
-    for policy in ["", "spec_coverage:\n  require_evidence: true\n"] {
+    for policy in ["", "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n"] {
         let dir = proof_repo(policy, [Some("live"), None]);
         let repo = dir.path();
         record(repo, "game.run.01", &[]);
@@ -864,12 +870,7 @@ fn gate_proof_16_without_the_section_nothing_changes() {
         let shipped = ship(repo, &[]);
         assert_eq!(shipped.status.code(), Some(0), "{}", text(&shipped));
         let report = status(repo);
-        assert!(
-            report["policy"]["spec_coverage"]
-                .get("require_proof")
-                .is_none_or(Value::is_null),
-            "{report}"
-        );
+        assert!(proof_rule_in(&report).is_null(), "{report}");
     }
 }
 
@@ -907,11 +908,11 @@ fn gate_proof_17_status_and_subjects_get_count_the_scenarios_waiting_for_live_ev
     assert!(!text(&ok(repo, &["status"])).contains("@proof:live waiting"));
 }
 
-/// gate.proof.18 (edge): a scenario with no evidence, one in an excluded lane, one out of scope and an audit record are not `require_proof`'s violations.
+/// gate.proof.18 (edge): a scenario with no evidence, one in an excluded lane, one out of scope and an audit record are not `proof-level`'s violations.
 #[test]
 fn gate_proof_18_only_in_scope_scenarios_outside_excluded_lanes_with_declared_evidence_are_judged()
 {
-    // No evidence: `require_evidence` says it, `require_proof` does not.
+    // No evidence: `evidence-missing` says it, `proof-level` does not.
     let dir = proof_repo(REQUIRE, [Some("live"), None]);
     let repo = dir.path();
     record(repo, "game.run.02", &[]);
@@ -947,7 +948,7 @@ fn gate_proof_18_only_in_scope_scenarios_outside_excluded_lanes_with_declared_ev
 
     // `scope` keeps a building subject out; `exclude_lanes` keeps a lane out.
     let dir = proof_repo(
-        "spec_coverage:\n  scope: [verifying]\n  require_proof:\n    scope: [shipped]\n",
+        "lint:\n  rules:\n    evidence-steps: { level: error, options: { scope: [verifying] } }\n    proof-level: { level: error, options: { scope: [shipped] } }\n",
         [Some("live"), None],
     );
     let repo = dir.path();
@@ -959,10 +960,9 @@ fn gate_proof_18_only_in_scope_scenarios_outside_excluded_lanes_with_declared_ev
         "a verifying subject is outside `scope: [shipped]`: {}",
         text(&gate(repo))
     );
-    write(
+    policy::put(
         repo,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  exclude_lanes: [behavior]\n  require_proof: {}\n",
+        "lint:\n  exclude_lanes: [behavior]\n  rules:\n    proof-level: error\n",
     );
     ok(repo, &["inventory", "sync"]);
     let lanes =
@@ -985,11 +985,7 @@ fn gate_proof_18_only_in_scope_scenarios_outside_excluded_lanes_with_declared_ev
         "the behavior lane is excluded: {}",
         text(&gate(repo))
     );
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_proof: {}\n",
-    );
+    policy::put(repo, "lint:\n  rules:\n    proof-level: error\n");
     assert_eq!(
         gate(repo).status.code(),
         Some(1),
@@ -998,11 +994,11 @@ fn gate_proof_18_only_in_scope_scenarios_outside_excluded_lanes_with_declared_ev
     );
 }
 
-/// gate.proof.19 (F1): `context` lists the proof levels and the `require_proof` line, and `status` prints the same line.
+/// gate.proof.19 (F1): `context` lists the proof levels and the rule `proof-level`, and `status` prints its line.
 #[test]
 fn gate_proof_19_context_and_status_name_the_levels_and_the_policy() {
     let dir = proof_repo(
-        "spec_coverage:\n  require_proof:\n    mode: warn\n",
+        "lint:\n  rules:\n    proof-level: warn\n",
         [Some("live"), None],
     );
     let repo = dir.path();
@@ -1012,14 +1008,17 @@ fn gate_proof_19_context_and_status_name_the_levels_and_the_policy() {
         json!(["live", "package", "stack"]),
         "{context}"
     );
-    assert_eq!(
-        context["data"]["policy"]["spec_coverage"]["require_proof"],
-        json!({"scope": ["verifying", "shipped"], "mode": "warn"}),
-        "{context}"
-    );
+    let rules = context["data"]["policy"]["lint"]["rules"].as_array();
+    let shown = rules
+        .unwrap()
+        .iter()
+        .find(|line| line["rule"] == "proof-level");
+    let shown = shown.unwrap();
+    assert_eq!(shown["level"], "warn", "{context}");
+    assert_eq!(shown["options"]["scope"], json!(["verifying", "shipped"]));
     let outline = text(&ok(repo, &["context"]));
     assert!(
-        outline.contains("require_proof=(scope=verifying, shipped mode=warn)"),
+        outline.contains("\n    proof-level: warn (scope: [\"verifying\",\"shipped\"])"),
         "{outline}"
     );
     assert!(
@@ -1028,16 +1027,13 @@ fn gate_proof_19_context_and_status_name_the_levels_and_the_policy() {
     );
     let human = text(&ok(repo, &["status"]));
     assert!(
-        human.contains("\n  require_proof: scope=verifying, shipped mode=warn\n"),
+        human.contains("\n  proof-level: warn (scope: [\"verifying\",\"shipped\"])"),
         "{human}"
     );
-    assert_eq!(
-        status(repo)["policy"]["spec_coverage"]["require_proof"],
-        json!({"scope": ["verifying", "shipped"], "mode": "warn"})
-    );
+    assert_eq!(&proof_rule_in(&status(repo)), shown);
 }
 
-/// gate.proof.20 (F1, failure path): a hand-written `@proof` tag outside the set fails closed under `require_proof`; the fixed tag on live evidence passes.
+/// gate.proof.20 (F1, failure path): a hand-written `@proof` tag outside the set fails closed under `proof-level`; the fixed tag on live evidence passes.
 #[test]
 fn gate_proof_20_a_mistyped_proof_tag_is_a_violation_not_package() {
     let dir = proof_repo(REQUIRE, [None, None]);
@@ -1061,41 +1057,22 @@ fn gate_proof_20_a_mistyped_proof_tag_is_a_violation_not_package() {
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     let line = gate_line(repo, "game.run.01").unwrap_or_else(|| panic!("{}", text(&out)));
     assert!(
-        line.contains("spec_coverage.require_proof: proof_tag_invalid")
+        line.contains("proof-level: proof_tag_invalid")
             && line.contains("@proof:lvie")
             && line.contains("package|stack|live"),
         "{line}"
     );
 
-    // `mode: warn` lists it and passes; without the section nothing changes.
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_proof:\n    mode: warn\n",
-    );
-    let warned = canon(repo, &["gate", "check", "--json"]);
-    assert_eq!(warned.status.code(), Some(0), "{}", text(&warned));
-    let body = json_of(&warned);
-    let items: Vec<String> = body["data"]["advisories"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|a| a["kind"] == "proof_missing")
-        .map(|a| a["items"][0].as_str().unwrap().to_string())
-        .collect();
-    assert!(
-        items.len() == 1 && items[0].contains("proof_tag_invalid"),
-        "{body}"
-    );
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "spec_coverage:\n  require_evidence: true\n",
-    );
+    // What a mistyped tag asks cannot be told, so it fails at `warn` too; without the rule nothing changes.
+    policy::put(repo, "lint:\n  rules:\n    proof-level: warn\n");
+    let line = gate_line(repo, "game.run.01").unwrap();
+    assert!(line.contains("proof_tag_invalid"), "{line}");
+    assert_eq!(gate(repo).status.code(), Some(1));
+    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     assert_eq!(gate(repo).status.code(), Some(0), "{}", text(&gate(repo)));
 
     // The fixed tag on live evidence passes.
-    write(repo, ".canon/policy.yaml", REQUIRE);
+    policy::put(repo, REQUIRE);
     std::fs::write(
         &path,
         std::fs::read_to_string(&path)

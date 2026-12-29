@@ -97,6 +97,23 @@ pub type Computed = (
     Vec<IgnoredTag>,
 );
 
+/// When each scenario of the `.feature` files was written, by its provenance line.
+pub(crate) fn written(ctx: &GateContext) -> canon_gate::context::ScenarioTimes {
+    let roots = crate::inventory::load_spec_roots(&ctx.ctx.repo.join("canon.yaml"));
+    let mut times = canon_gate::context::ScenarioTimes::new();
+    for root in roots.unwrap_or_default() {
+        for path in canon_fmt::util::feature_files(&root.root) {
+            let Some(file) = crate::inventory::feature_file_scan(&path) else {
+                continue;
+            };
+            times.extend(file.scan.created_at.iter().filter_map(|(id, at)| {
+                Some(((root.id.clone(), ScenarioId::parse(id).ok()?), *at))
+            }));
+        }
+    }
+    times
+}
+
 /// Reads the `.feature` files of `repo` and answers [`Computed`] for `closed` (each change with the time its window ends).
 pub fn compute(repo: &Path, closed: &BTreeMap<ChangeId, DateTime<Utc>>) -> Computed {
     let mut set: BTreeMap<(ProjectId, ScenarioId), Vec<ChangeId>> = BTreeMap::new();

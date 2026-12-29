@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_migrate" tests="1" failures="0" errors="0"><testcase name="migrate_lint_01_a_policy_of_every_old_key_gives_the_same_verdicts_after_the_move" classname="canon-cli::lint_migrate" /></testsuite></testsuites>

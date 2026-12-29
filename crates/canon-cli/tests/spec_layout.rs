@@ -8,6 +8,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -158,11 +160,7 @@ fn authoring_init_81_a_fresh_repo_authors_indexes_and_gates_under_canon_specs() 
     assert!(repo.join(FEATURE).is_file());
     ok(repo, &["format", ".canon/specs"]);
 
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     let gate = canon(repo, &["gate", "check"]);
     // The gate is a read command: it grades the new scenario from the specs, in memory, and writes no index record.
     assert!(

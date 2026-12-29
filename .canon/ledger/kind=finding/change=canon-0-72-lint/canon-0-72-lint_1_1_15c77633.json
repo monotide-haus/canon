@@ -1,0 +1,44 @@
+{
+  "activity": "finding-closed",
+  "actor": {
+    "agent_id": "brief-reviewer-072",
+    "role": "reviewer",
+    "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+  },
+  "at": "2026-12-28T06:39:56.417286524Z",
+  "authority": "policy:sha256:042992040c02f1673dbe5ab3c218b1af1413c6be66a0c04ceec1c6199ff4ada2",
+  "change_id": "canon-0-72-lint",
+  "code_tree": "ec62fdc269673778c9cfe53f7f413aeb23ae9c91",
+  "digest": "sha256:85b627fedeee1390e136fb24b79d9367ee66caf8364cce9cf66785fd10b17a79",
+  "disposition": "fixed",
+  "file_quote": {
+    "exact": "- 시작보다 먼저 적은 기록은 위반도 경고도 아니다. `gate check`가 규칙마다 넘어간 수를 한 줄로 말한다.",
+    "prefix": "작은 다시 승인해도 그대로다. 풀린 규칙은 바로 풀린다.\n",
+    "suffix": "\n- 상태를 보는 규칙은 그 상태를 만든 기록의 시각을 본"
+  },
+  "file_ref": ".canon/changes/canon-0-72-lint/brief.md:77",
+  "first_fixed": {
+    "at": "2026-12-28T06:39:56.417286524Z",
+    "by": {
+      "agent_id": "brief-reviewer-072",
+      "role": "reviewer",
+      "session_id": "01a2ba67-075d-76fc-a833-384001355975"
+    },
+    "looked": true
+  },
+  "introduced_unknown": true,
+  "kind": "finding",
+  "resolution_code_tree": "9f421fa493d6c60c1c4492913ed62a0ce3a293f0",
+  "resolution_sha": "bde4b4a5e6e0053894a8dc5a7ae62e9ff3beb42a",
+  "resolution_worktree_dirty": false,
+  "review_id": "01MAXNZ97ZFR593M0Y8QGZW0CT",
+  "reviewed_sha": "2c3ff03a7488c6a5a05e17c96e4e1bcfe3ee59fc",
+  "reviewer": "brief-reviewer-072",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "blocker",
+  "stage": "plan",
+  "summary": "A tightened rule drops every record older than its new start from violations and warnings alike, so what the old setting already caught turns silent: raising evidence-stale from warn to error, or max_commits_behind from 300 to 200, clears every stale record there is. That breaks 'stale evidence MUST remain a visible gate failure' (ARCHITECTURE.md). Older records must still be judged by the level and options approved before.",
+  "worktree_dirty": true
+}

@@ -67,7 +67,7 @@
       "$ref": "#/$defs/FindingDisposition"
     },
     "escalation": {
-      "description": "The escalation an over-cap round rests on (0.61, `--escalation`): set only on a finding whose round is past the\npolicy's `reviews.max_rounds`. A close carries it, so a closed over-cap finding never reads as unescalated.",
+      "description": "The escalation an over-cap round rests on (0.61, `--escalation`): set only on a finding whose round is past the\npolicy's `max_rounds`. A close carries it, so a closed over-cap finding never reads as unescalated.",
       "anyOf": [
         {
           "$ref": "#/$defs/Escalation"

@@ -1,9 +1,7 @@
 risk_routing:
   reviewer: true
-spec_coverage:
-  require_evidence: true
-  scope: [verifying, shipped]
-  require_cases: [failure]
-experimental:
-  evidence_binding:
-    mode: strict
+lint:
+  rules:
+    evidence-missing: { level: error, options: { scope: [verifying, shipped] } }
+    case-missing: { level: error, options: { scope: [verifying, shipped], cases: [failure] } }
+    evidence-binding: strict

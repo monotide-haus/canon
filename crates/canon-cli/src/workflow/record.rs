@@ -11,6 +11,7 @@ use std::cell::OnceCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use canon_gate::lint::{At, RuleId};
 use canon_model::files::canon_yaml::WorkflowTrigger;
 use canon_model::files::workflow::ScaleLevel;
 use canon_model::{
@@ -406,7 +407,7 @@ impl<'a> Context<'a> {
     }
 
     /// `WORKFLOW_SCALE_REQUIRED`: under required mode with a scale file, a change's event or tag before its first
-    /// judgement. `tolerance` lets it pass under advisory mode.
+    /// judgement. `tolerance` answers by the level of `workflow-scale`.
     pub fn check_judged(
         &self,
         change: &ChangeId,
@@ -418,11 +419,11 @@ impl<'a> Context<'a> {
         if progress::latest_judge(&self.change_events(change), None).is_some() {
             return Ok(());
         }
-        tolerance.allow(crate::cli_error::refused("WORKFLOW_SCALE_REQUIRED", format!("change `{}` has no scale judgement yet, and canon.yaml sets `workflows.required: true` with a scale file", change.as_str())).hint(atip::Hint::text(format!("judge the change first: `canon workflows judge {} --level <id> --answer <criterion>=<value>` once per criterion", change.as_str()))), change.as_str())
+        tolerance.judge(RuleId::WORKFLOW_SCALE, At::Now, crate::cli_error::refused("WORKFLOW_SCALE_REQUIRED", format!("change `{}` has no scale judgement yet, and canon.yaml sets `workflows.required: true` with a scale file", change.as_str())).hint(atip::Hint::text(format!("judge the change first: `canon workflows judge {} --level <id> --answer <criterion>=<value>` once per criterion", change.as_str()))), change.as_str())
     }
 
-    /// `WORKFLOW_STEP_OUT_OF_ORDER` when a step `step` requires is pending in `change`. `tolerance` lets it pass under
-    /// advisory mode.
+    /// `WORKFLOW_STEP_OUT_OF_ORDER` when a step `step` requires is pending in `change`. `tolerance` answers by the level
+    /// of `workflow-step`.
     pub fn check_order(
         &self,
         change: &ChangeId,
@@ -446,7 +447,12 @@ impl<'a> Context<'a> {
                 .status(first)
                 .map_or("pending", |s| s.status.as_str());
             let refusal = super::define::refusal("WORKFLOW_STEP_CONFLICT", "WORKFLOW_STEP_OUT_OF_ORDER", format!("step `{}` of `{}` requires `{first}`, which is {status} in change `{}`{}", step.id, effective.workflow, change.as_str(), if pending.len() > 1 { format!(" (also pending: {})", pending[1..].join(", ")) } else { String::new() })).field("/step").hint(atip::Hint::text(format!("settle `{first}` first: `canon workflows done {} --workflow {} --step {first}` (or `canon workflows skip` for a skippable step)", change.as_str(), effective.workflow)));
-            return tolerance.allow(refusal, &step_subject(change, effective, step));
+            return tolerance.judge(
+                RuleId::WORKFLOW_STEP,
+                At::Now,
+                refusal,
+                &step_subject(change, effective, step),
+            );
         }
         Ok(())
     }
@@ -566,9 +572,11 @@ pub fn required() -> CliError {
     crate::cli_error::refused("WORKFLOW_REQUIRED", "canon.yaml sets `workflows.required: true`, so the record must name --workflow <id>@<version> and --step <step-id>").field("/workflow").hint(atip::Hint::text("pass --workflow and --step (`canon workflows status <change>` shows the change's steps)"))
 }
 
-/// Lets a record of `changes` without a tag pass under advisory mode.
+/// Answers a record of `changes` without a tag by the level of `workflow-step`.
 fn allow_untagged(changes: &[ChangeId], tolerance: &mut Tolerance<'_>) -> Result<(), CliError> {
-    tolerance.allow(
+    tolerance.judge(
+        RuleId::WORKFLOW_STEP,
+        At::Now,
         required(),
         changes.first().map_or("record", ChangeId::as_str),
     )

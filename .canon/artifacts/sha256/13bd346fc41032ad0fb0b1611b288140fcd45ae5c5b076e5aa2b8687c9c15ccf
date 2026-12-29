@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_levels" tests="1" failures="0" errors="0"><testcase name="gate_lint_05_a_policy_without_the_section_is_judged_as_before" classname="canon-cli::lint_levels" /></testsuite></testsuites>

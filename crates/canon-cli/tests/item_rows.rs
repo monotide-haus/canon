@@ -3,11 +3,14 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 #[path = "support/works_shop.rs"]
 mod works_shop;
 
 use canon_cli::items::States;
 use canon_cli::works::items::Items;
+use canon_model::works_place::WorksNote;
 use canon_model::{
     ChangeDecision, ChangeId, ChangeState, EvidenceAttachment, EvidenceRecord, EvidenceVerdict,
     ProjectId, RecordKind, ScenarioDecision, ScenarioId, ScenarioState, TaskId,
@@ -16,7 +19,9 @@ use canon_store::store::Store;
 use chrono::SecondsFormat;
 use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
-use works_shop::{envelope, git, review, said, ship, ship_at, ship_changes, shop, write, Shop};
+use works_shop::{
+    envelope, git, review, said, served, ship, ship_at, ship_changes, shop, write, Shop,
+};
 
 const SETTINGS: &str = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/*.md\"}\n    - {id: research, json: research.json, list: /items, item: id, title: title, built_by: scenarios, scenarios: scenarios, open_while: lacks}\n";
 
@@ -674,11 +679,7 @@ fn works_items_12_stale_evidence_is_no_ground_and_a_test_the_gate_only_misses_co
     );
 
     // and refuses it once the policy requires the test
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "test_targets:\n  mode: require\n",
-    );
+    policy::put(repo, "lint:\n  rules:\n    test-missing: error\n");
     let one = item(&shop, "research#1");
     assert_eq!(
         (&one["state"], &one["rowEvidence"]["staleEvidence"]),
@@ -689,11 +690,7 @@ fn works_items_12_stale_evidence_is_no_ground_and_a_test_the_gate_only_misses_co
     assert_eq!(state(&shop, &scenario(1)), "built");
 
     // evidence of code that has moved on is stale too
-    write(
-        repo,
-        ".canon/policy.yaml",
-        "staleness:\n  max_commits_behind: 0\n",
-    );
+    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 0 } }\n");
     assert_eq!(state(&shop, "research#1"), "built");
     write(repo, "src/session.rs", "fn session() { }\n");
     git(repo, &["commit", "-qam", "moved on"]);
@@ -739,4 +736,52 @@ fn works_list_03_an_entry_built_by_the_scenarios_that_shipped_since_is_done() {
         json!({"answer": "yes", "by": [scenario(1)]}),
         "{shown:#}"
     );
+}
+
+#[test]
+fn server_reads_09_an_answer_judged_by_the_age_of_a_record_says_nothing_of_what_it_stands_on() {
+    let shop = unshipped(&json!([entry(1, &["auth.login.01"])]));
+    let id = shop.ok("ada", &["works", "open", "research#1", "--no-claim"])["id"].clone();
+    let id = id.as_str().unwrap();
+    proven(&shop, 1);
+    ship_at(&shop, "2099-01-01T00:00:00Z");
+    let mut place = served(&shop, true);
+    place["asks"] = json!(true);
+    // the note a server gets with the answer, which it keeps only with a ground
+    let write_stale = |field: &str| {
+        let rule = format!("evidence-stale: {{ level: error, options: {{ {field} }} }}");
+        write(
+            shop.repo(),
+            ".canon/policy.yaml",
+            &format!("lint:\n  rules:\n    {rule}\n"),
+        );
+    };
+    let has_ground = || {
+        let out = shop
+            .command("ada", &["works", "get", id, "--json"])
+            .env("CANON_WORKS", place.to_string())
+            .output()
+            .unwrap();
+        let answer: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(answer["data"]["alreadyDone"]["answer"], "yes", "{answer:#}");
+        let mut stderr = String::from_utf8(out.stderr).unwrap();
+        WorksNote::take(&mut stderr).unwrap().answer.is_some()
+    };
+    let flat = "max_commits_behind: 20";
+    write_stale(flat);
+    assert!(has_ground());
+    let by_age = "max_commits_behind: { cel: \"age_days(record.at) > 9000 ? 0 : 20\" }";
+    for field in [
+        by_age,
+        "surface_scoped: { cel: \"age_days(record.at) > 9000\" }",
+    ] {
+        write_stale(field);
+        assert!(!has_ground(), "{field}");
+    }
+    // what was approved before still judges the records written under it
+    for field in [by_age, flat] {
+        write_stale(field);
+        shop.ok("ada", &["policy", "approve", "--approver", "ada"]);
+    }
+    assert!(!has_ground(), "an earlier approval asks by the age");
 }

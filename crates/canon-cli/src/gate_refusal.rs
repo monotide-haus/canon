@@ -15,7 +15,7 @@
 //! name their own code (`SUBJECT_APPROVAL_REQUIRED`, `EVIDENCE_STALE`, `LAYOUT_MIGRATION_REQUIRED`) carry none, and promotion has one situation and
 //! no reason.
 
-use canon_gate::FailureClass;
+use canon_gate::{FailureClass, Violation};
 
 use crate::cli_error::CliError;
 
@@ -96,6 +96,17 @@ impl Cause {
             reason: subject_reason(class),
             message,
         }
+    }
+}
+
+/// Warns each of `violations`, which the level of its rule let `command` past, under the code it would have been refused with.
+pub(crate) fn warn(command: &str, violations: &[Violation]) {
+    for violation in violations {
+        crate::json_out::warn_at(
+            subject_code(violation.class),
+            None,
+            format!("{command}: {}", violation.line()),
+        );
     }
 }
 

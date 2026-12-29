@@ -62,6 +62,7 @@ use canon_model::EvidenceRecord;
 
 use crate::context::{GateCheck, GateContext};
 use crate::failure_class::{FailureClass, Violation};
+use crate::lint::{At, Level, RuleId, Settings};
 
 /// One coverage cell's join-spine identity — a `task_id` (join-spine
 /// table: "task ↔ evidence ↔ trajectory") or a `scenario_id` (join-spine
@@ -143,7 +144,9 @@ impl GateCheck for CoverageCheck {
         // `task_id` nor `scenario_id` are simply not a coverage
         // subject and never enter a group.
         // No `risk_routing` rule, no required cell: nothing to report.
-        if ctx.policy.risk_routing.is_empty() {
+        if ctx.policy.risk_routing.is_empty()
+            || ctx.policy.lint.now(RuleId::EVIDENCE_ROLE).level == Level::Off
+        {
             return Vec::new();
         }
         let mut groups: BTreeMap<CellSubject, Vec<&EvidenceRecord>> = BTreeMap::new();
@@ -169,32 +172,36 @@ impl GateCheck for CoverageCheck {
                 .filter_map(|record| Some((*record, serde_json::to_value(record).ok()?)))
                 .collect();
             for role in ctx.policy.risk_routing.keys() {
-                if !rule_applies_to_any(role, &bodies, ctx) {
-                    // Policy declares this cell irrelevant to this
-                    // artifact (or the predicate itself failed to
-                    // evaluate against every one of its records) — not
-                    // required, not a violation.
+                if has_matching_role_record(role, records) {
                     continue;
                 }
-                if !has_matching_role_record(role, records) {
-                    violations.push(
-                        Violation::new(
-                            FailureClass::UncoveredCell,
-                            subject.as_str(),
-                            format!(
+                // The cell is judged by the routing in force when its newest record was written.
+                let newest = records.iter().map(|record| record.envelope.at).max();
+                let level = ctx.lint(
+                    RuleId::EVIDENCE_ROLE,
+                    || newest.map_or(At::Now, At::Record),
+                    &format!("{}:{role}", subject.as_str()),
+                    // A routing that does not apply (or whose predicate failed to evaluate against every one of the
+                    // records) declares the cell irrelevant to this artifact — not required, not a violation.
+                    |settings| rule_applies_to_any(role, &bodies, settings),
+                );
+                violations.extend(level.map(|level| {
+                    Violation::new(
+                        FailureClass::UncoveredCell,
+                        subject.as_str(),
+                        format!(
                             "policy-required cell '{role}' has no matching-role evidence record"
                         ),
-                        )
-                        .process(),
-                    );
-                }
+                    )
+                    .lint(RuleId::EVIDENCE_ROLE, level)
+                }));
             }
         }
         violations
     }
 }
 
-/// Does `ctx.policy`'s `role` routing rule apply to this artifact —
+/// Does the `role` routing rule of `settings` apply to this artifact —
 /// proven by evaluating it against ANY one of the artifact's OWN
 /// already-submitted records (module doc: a rule can only be
 /// evaluated against a record that exists; there is no synthetic
@@ -206,14 +213,14 @@ impl GateCheck for CoverageCheck {
 fn rule_applies_to_any(
     role: &str,
     bodies: &[(&EvidenceRecord, serde_json::Value)],
-    ctx: &GateContext,
+    settings: &Settings,
 ) -> bool {
-    bodies.iter().any(|(record, json)| {
-        matches!(
-            ctx.policy.risk_routing_for(role, json, record.envelope.at),
-            Ok(Some(true))
-        )
-    })
+    let Some(rule) = settings.risk_routing().get(role) else {
+        return false;
+    };
+    bodies
+        .iter()
+        .any(|(record, json)| matches!(rule.resolve(json, record.envelope.at), Ok(true)))
 }
 
 /// Whether any of this artifact's records was authored by an actor
@@ -237,7 +244,7 @@ mod tests {
 
     use super::*;
     use crate::context::GateCtx;
-    use crate::policy::{PolicyField, PolicyResolution, StalenessPolicy};
+    use crate::policy::{PolicyField, PolicyResolution};
     use crate::{set_aside::SetAside, Derived};
     use std::collections::BTreeSet;
 
@@ -258,25 +265,14 @@ mod tests {
     }
 
     fn policy_with_required_roles(roles: &[&str]) -> PolicyResolution {
-        let risk_routing = roles
+        let risk_routing: BTreeMap<String, PolicyField<bool>> = roles
             .iter()
             .map(|r| (r.to_string(), PolicyField::Flat(true)))
             .collect();
         PolicyResolution {
-            trust_required: BTreeMap::new(),
-            trust_sample: BTreeMap::new(),
-            staleness: StalenessPolicy {
-                mode: crate::policy::StalenessMode::Require,
-                max_commits_behind: PolicyField::Flat(50),
-                surface_scoped: PolicyField::Flat(true),
-            },
+            lint: crate::lint::LintPolicy::always("{}").with_risk_routing(&risk_routing),
             risk_routing,
-            risk_tiers: BTreeMap::new(),
-            spec_coverage: None,
-            evidence_binding: None,
-            reviews: None,
-            test_targets: crate::policy::TestTargetsMode::default(),
-            diagnostics: Vec::new(),
+            ..PolicyResolution::default()
         }
     }
 
@@ -307,6 +303,8 @@ mod tests {
             scenario_states: Vec::new(),
             set_aside: SetAside::default(),
             judge_brief_review: None,
+            scenario_written: None,
+            softened: std::sync::Mutex::default(),
             strategy_items: Vec::new(),
             promoted_operations: std::collections::BTreeSet::new(),
             code_tree: None,

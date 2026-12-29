@@ -13,6 +13,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
@@ -195,11 +197,7 @@ fn context_outline_opens_with_a_status_pointer_and_leaves_json_unchanged() {
     )
     .unwrap();
     std::fs::create_dir_all(repo.path().join(".canon")).unwrap();
-    std::fs::write(
-        repo.path().join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n",
-    )
-    .unwrap();
+    policy::put(repo.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     let path = repo.path().to_string_lossy().into_owned();
 
     let text = stdout(&run_canon(&["context", "--repo", &path]));
@@ -210,7 +208,7 @@ fn context_outline_opens_with_a_status_pointer_and_leaves_json_unchanged() {
         "an enforcing policy gets the pointer alone:\n{text}"
     );
     assert!(
-        text.contains("\n\ncapabilityVersion: 6\n"),
+        text.contains("\n\ncapabilityVersion: 7\n"),
         "the pointer is followed by a blank line and the body:\n{text}"
     );
 
@@ -239,7 +237,7 @@ fn context_outline_opens_with_a_status_pointer_and_leaves_json_unchanged() {
         ],
         "the header adds nothing to JSON"
     );
-    assert_eq!(json["data"]["capabilityVersion"], 6);
+    assert_eq!(json["data"]["capabilityVersion"], 7);
 }
 
 /// 0.14 D7: with no policy file, the header's second line says the gate
@@ -268,5 +266,5 @@ fn context_header_warns_when_no_policy_enforces_coverage() {
             && header[1].contains("`canon gate check`"),
         "{text}"
     );
-    assert_eq!(header[2..], ["", "capabilityVersion: 6"], "{text}");
+    assert_eq!(header[2..], ["", "capabilityVersion: 7"], "{text}");
 }

@@ -8,7 +8,7 @@ Feature: gate staleness off
   @flow:canon-staleness-off.F1
   @gate.staleness-off.01
   Scenario: Under mode off a stale-by-commits cell is not reported and the gate passes with no git on the PATH
-    Given a repository whose green evidence is two commits behind HEAD with max_commits_behind 1 and a surface that a later commit changed, and staleness.mode off
+    Given a repository whose green evidence is two commits behind HEAD with max_commits_behind 1 and a surface that a later commit changed, and evidence-stale at off
     When canon gate check runs with no git on the PATH
     Then no stale-evidence violation is reported and the gate exits 0
 
@@ -19,7 +19,7 @@ Feature: gate staleness off
   @flow:canon-staleness-off.F1
   @gate.staleness-off.02
   Scenario: The same repository with mode absent reports stale-evidence
-    Given the repository of the off scenario with staleness.mode absent
+    Given the repository of the off scenario with evidence-stale at error or absent
     When canon gate check runs
     Then it reports a stale-evidence violation for the cell and exits 1
 
@@ -30,7 +30,7 @@ Feature: gate staleness off
   @flow:canon-staleness-off.F1
   @gate.staleness-off.03
   Scenario: Under mode off a bound file whose bytes are gone still reports stale-evidence
-    Given staleness.mode off and evidence that binds a file whose bytes are gone from the artifact store
+    Given evidence-stale at off and evidence that binds a file whose bytes are gone from the artifact store
     When canon gate check runs
     Then it reports stale-evidence for the cell and exits 1
 
@@ -41,7 +41,7 @@ Feature: gate staleness off
   @flow:canon-staleness-off.F1
   @gate.staleness-off.04
   Scenario: Under mode off status in a depth-1 clone prints no STALENESS_UNRESOLVABLE
-    Given a depth-1 clone of a repository with green evidence and staleness.mode off
+    Given a depth-1 clone of a repository with green evidence and evidence-stale at off
     When canon status runs
     Then no STALENESS_UNRESOLVABLE warning is printed
 
@@ -52,7 +52,7 @@ Feature: gate staleness off
   @flow:canon-staleness-off.F1
   @gate.staleness-off.05
   Scenario: Under mode off an approval made before a commit that changed its paths does not count
-    Given risk_tiers declared, two signed approvals of src/auth, a later commit that changed src/auth, and staleness.mode off
+    Given risk_tiers declared, two signed approvals of src/auth, a later commit that changed src/auth, and evidence-stale at off
     When canon gate check runs
     Then the gate exits 1 with an uncovered-cell violation from the risk tier and no stale-evidence violation
 
@@ -63,7 +63,7 @@ Feature: gate staleness off
   @flow:canon-staleness-off.F2
   @gate.staleness-off.06
   Scenario: Under mode warn the same approval still fails the gate through the risk check
-    Given the repository of the off risk scenario with staleness.mode warn
+    Given the repository of the off risk scenario with evidence-stale at warn
     When canon gate check runs
     Then the gate exits 1 with the same uncovered-cell violation from the risk tier
 
@@ -74,7 +74,7 @@ Feature: gate staleness off
   @flow:canon-staleness-off.F2
   @gate.staleness-off.07
   Scenario: Under mode warn the gate exits 0 and one stale_evidence advisory holds the cell
-    Given the repository of the first off scenario with staleness.mode warn
+    Given the repository of the first off scenario with evidence-stale at warn
     When canon gate check runs
     Then the gate exits 0 and advisories holds one stale_evidence item for the cell
 
@@ -85,7 +85,7 @@ Feature: gate staleness off
   @flow:canon-staleness-off.F2
   @gate.staleness-off.08
   Scenario: Under mode warn a missing bound file still fails the gate
-    Given staleness.mode warn and evidence that binds a file whose bytes are gone
+    Given evidence-stale at warn and evidence that binds a file whose bytes are gone
     When canon gate check runs
     Then it still reports stale-evidence and exits 1
 
@@ -95,8 +95,8 @@ Feature: gate staleness off
   @case:failure
   @flow:canon-staleness-off.F3
   @gate.staleness-off.09
-  Scenario: A mode that is not off, warn or require and an unknown key under staleness each fail the gate with an uncovered-cell violation
-    Given staleness.mode sometimes, and separately a staleness section with the key enabled
+  Scenario: A level that is none of the five and an unknown option of evidence-stale each fail the gate with an uncovered-cell violation
+    Given evidence-stale at sometimes, and separately evidence-stale at off with the option enabled
     When canon gate check runs
     Then each fails with an uncovered-cell violation naming the allowed values or keys
 
@@ -106,7 +106,7 @@ Feature: gate staleness off
   @case:happy
   @flow:canon-staleness-off.F3
   @gate.staleness-off.10
-  Scenario: canon context prints the staleness mode
-    Given staleness.mode warn in policy.yaml
+  Scenario: canon context prints the level of evidence-stale
+    Given evidence-stale at warn in policy.yaml
     When canon context runs
-    Then the policy staleness line and the JSON policy.staleness.mode say warn
+    Then the evidence-stale line and the JSON policy.lint.rules say warn

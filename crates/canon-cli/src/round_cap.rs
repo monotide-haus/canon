@@ -1,13 +1,13 @@
-//! The review round cap at write time (0.61, `reviews.max_rounds`): what `canon reviews brief` and `canon findings
+//! The review round cap at write time (0.61, the rule `review-rounds`): what `canon reviews brief` and `canon findings
 //! create` check about `--round` and `--escalation`, and the shipped-change exemption of the gate's `review-round-cap`.
 //!
 //! The checks run in one order for both commands: the arguments (the shape of `--escalation`, a validator), the policy
 //! ([`read_cap`]), whether the escalation lifts anything ([`check_escalation_needed`], `ESCALATION_UNNEEDED`: it reads the
 //! policy and the arguments alone, so it comes before the identical-repeat path and a repeat never hides it), the
 //! identical-repeat path of the command (`unchanged`), then the cap (`OVER_CAP`), then the backward rule (`BACKWARD`).
-//! Without `reviews:` no review state is read for the cap.
+//! While the rule is off no review state is read for the cap.
 //!
-//! Under a start time (`reviews.since`, 0.61.5) the limit of a stage depends on the rounds recorded before it
+//! Where the rule was turned on later (0.61.5) the limit of a stage depends on the rounds recorded before it
 //! ([`canon_gate::review_round_cap::Limit`]). A round within `max_rounds` is within every limit, so that part of
 //! `ESCALATION_UNNEEDED` stays where it was; for a later round [`escalation_to_store`] reads the rounds and judges the
 //! escalation, still before the identical-repeat path.
@@ -19,6 +19,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use canon_gate::lint::{At, Outcome, RuleId};
 use canon_gate::policy::PolicyResolution;
 use canon_gate::review_round_cap::{
     highest_round, plan_review_ids, violation_change, CapUnreadable, Limit,
@@ -62,26 +63,17 @@ pub fn check_shape(escalation: Option<&str>, code: &'static str) -> Result<(), C
     ))))
 }
 
-/// The cap `.canon/policy.yaml` sets: `None` when the file is absent or has no `reviews:` section. A file that does not
-/// parse, and a malformed `reviews:` section, are `CONFIG_INVALID` with reason `POLICY`: a cap check never runs against a
-/// cap canon could not read, and an unparsable file never turns the cap off. The judgement is the gate's own
+/// The cap `.canon/policy.yaml` sets: `None` when the file is absent or `review-rounds` is off. A file that does not parse and
+/// lint rules that cannot be told are `CONFIG_INVALID` with reason `POLICY`: a round is never checked against a cap canon could
+/// not read, and an unparsable file never turns the cap off. The judgement is the gate's own
 /// ([`canon_gate::review_round_cap::cap`]).
 pub fn read_cap(repo: &Path) -> Result<Option<ReviewCap>, CliError> {
     let policy = PolicyResolution::resolve(repo, &canon_policy::SchemaRegistry::load());
-    let unusable = |detail: String| {
-        crate::cli_error::refused("CONFIG_INVALID", detail)
-            .reason("POLICY")
-            .hint(atip::Hint::text(
-                format!("fix {} so it parses and `reviews` is `{{ max_rounds: <n> }}` with n of 1 or more, and an optional `since` that is a date or an RFC 3339 time not later than now (or remove the section), then run the command again", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
-            ))
-    };
+    crate::advisory::sound(&policy.lint)?;
     canon_gate::review_round_cap::cap(&policy).map_err(|unreadable| match unreadable {
-        CapUnreadable::Policy(detail) => unusable(format!(
-            "{detail}; canon cannot tell whether it caps review rounds (reviews.max_rounds), so nothing was written"
-        )),
-        CapUnreadable::Section(detail) => unusable(format!(
-            "the `reviews` section of .canon/policy.yaml is unusable ({detail}); a round is never checked against a cap canon could not read, so nothing was written"
-        )),
+        CapUnreadable::Policy(detail) | CapUnreadable::Section(detail) => {
+            crate::advisory::unsound(&detail)
+        }
     })
 }
 
@@ -114,9 +106,8 @@ fn unneeded(
     }
     let why = match limit {
         Some(limit) => format!("round {round} is within {}", limit.named("")),
-        None => {
-            "the policy sets no review round cap (no `reviews:` in .canon/policy.yaml)".to_string()
-        }
+        None => "the policy sets no review round cap (no `review-rounds` in .canon/policy.yaml)"
+            .to_string(),
     };
     Err(crate::cli_error::refused(
         code,
@@ -539,8 +530,8 @@ pub struct Ask<'a> {
 }
 
 /// The cap and the backward rule, in that order (module doc), after the identical-repeat path so a retried write stays
-/// `unchanged`. `state` is read only when `cap` is set (`None` otherwise). `tolerance` lets a round past the cap through under
-/// advisory mode, never a backward one.
+/// `unchanged`. `state` is read only when `cap` is set (`None` otherwise). `tolerance` answers a round past the cap
+/// by the level of `review-rounds`, and never a backward one.
 pub fn check(
     ask: &Ask<'_>,
     state: Option<&RoundState>,
@@ -575,7 +566,10 @@ pub fn check(
                 format!("round {highest} or {next}")
             }
         };
-        if round > limit.round && ask.escalation.is_none() {
+        let over = tolerance
+            .levels()?
+            .judge(RuleId::REVIEW_ROUNDS, At::Now, |_| round > limit.round);
+        if matches!(over, Outcome::Broken(_)) && ask.escalation.is_none() {
             // Over the cap and backward too: OVER_CAP is reported (F2 Step 3), and its hint names a round the escalated
             // write can take, never this one, which the next call would refuse as backward.
             let record = match backward_of {
@@ -595,7 +589,12 @@ pub fn check(
                 "the team rule stops at round {} and sends the open P0/P1 findings to the human: escalate to the human, then {record} naming the decision ({ESCALATION_SHAPES})", limit.round
             )));
             // The subject `canon gate check` names the round by.
-            tolerance.allow(refusal, &format!("{id}#{stage}.{round}"))?;
+            tolerance.judge(
+                RuleId::REVIEW_ROUNDS,
+                At::Now,
+                refusal,
+                &format!("{id}#{stage}.{round}"),
+            )?;
         }
         if let Some(highest) = backward_of {
             return Err(crate::cli_error::refused(

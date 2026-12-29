@@ -1,0 +1,38 @@
+{
+  "activity": "scenario-review",
+  "actor": {
+    "agent_id": "canon-reviewer-073-b4",
+    "role": "reviewer",
+    "session_id": "24bd14dc-0510-43ae-b224-22eaa60eec30",
+    "session_origin": "harness"
+  },
+  "at": "2026-12-29T09:52:53.984172068Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "code_tree": "fe8f93b087ce1a9a876590a8a932f580856efa2e",
+  "digest": "sha256:49ac7dab384c12f02824635b61dfa5ce2421f2ece6d461796e276c9499c4de2e",
+  "kind": "review",
+  "pin": "9f2512566b19733a33d3d6f215f98235d980fca2",
+  "pins": {
+    "checks": [
+      {
+        "checks": [
+          "junit:ledger_naming_23_a_misnamed_divergence_is_a_layout_violation_that_gate_check_names",
+          "junit:ledger_naming_23b_a_misnamed_finding_is_named_once"
+        ],
+        "role": "implementer",
+        "verification": "faithful"
+      }
+    ],
+    "scenario_digest": "75a12ec4a91feb5ea74f29cba7f68906efbb6209d65b8b2ff0b795f4103115a0",
+    "scenario_digest_scope": "scenario"
+  },
+  "project_id": "canon",
+  "provenance_ref": {
+    "upstream_ref": "Brief canon-0-72-lint; tests and code read by the reviewer (staleness-scope/ledger-naming lint migration); CI Test run 52481258233 passed at 9f2512566b"
+  },
+  "review_id": "01MB0KF470RKYC5ERW16PH7VSX",
+  "reviewer": "canon-reviewer-073-b4",
+  "scenario_id": "ledger.naming.23",
+  "schema": 3,
+  "worktree_dirty": false
+}

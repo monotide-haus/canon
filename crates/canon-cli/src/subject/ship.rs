@@ -2,12 +2,15 @@
 
 #[cfg(doc)]
 use super::transition::run_move;
-use canon_gate::review_gate::{active_require_review, malformed_findings, subject_guard};
-use canon_gate::spec_coverage::{case_gaps, subject_change_ids, subject_scenarios};
-use canon_gate::{
-    latest_verdicts, FailureClass, GateContext, LedgerEntry, RequireReview, SpecCoverage, Violation,
+use canon_gate::asked::{at_target, claimed_at, covers, is_excluded, missing_since};
+use canon_gate::lint::{At, Level, LintPolicy, RuleId};
+use canon_gate::review_gate::{malformed_findings, subject_guard};
+use canon_gate::spec_coverage::{
+    divergent_at, missing_cases, subject_change_ids, subject_scenarios,
 };
+use canon_gate::{latest_verdicts, FailureClass, GateContext, LedgerEntry, Violation};
 use canon_model::{ChangeId, EvidenceVerdict, Subject, SubjectId, SubjectStatus};
+use chrono::{DateTime, Utc};
 use std::cell::OnceCell;
 use std::path::Path;
 
@@ -29,7 +32,7 @@ pub(crate) struct ShipReads<'a, 'r> {
 }
 
 /// The part of the `verifying → shipped` guard `--override-reason` does not waive, for a subject that answers for the
-/// changes `judged`: evidence of the ledger that does not read, of whatever scenario; [`ship_gate_violations`], the roots
+/// changes `judged`, each violation at the level of its rule: evidence of the ledger that does not read, of whatever scenario; [`ship_gate_violations`], the roots
 /// whose index cannot be refreshed, the brief check, the chores, CI runs, proofs, the review round cap and the workflows.
 fn ship_blocking(
     repo: &Path,
@@ -45,7 +48,7 @@ fn ship_blocking(
             violation
         })
         .collect();
-    blocking.extend(ship_gate_violations(ctx, subject_id));
+    blocking.extend(ship_gate_violations(ctx, subject));
     // The same decision `canon gate check` fails on (0.16 M6): shipping on
     // an index the `.feature` edits are not in would ship ungraded specs.
     blocking.extend(
@@ -55,7 +58,7 @@ fn ship_blocking(
             .iter()
             .map(|root| root.violation(SHIP_PREFIX)),
     );
-    blocking.extend(brief_check_violations(
+    blocking.extend(crate::brief_check::ship_violations(
         repo,
         ctx,
         shared.flow_scenarios,
@@ -89,6 +92,7 @@ fn ship_blocking(
         judged,
         SHIP_PREFIX,
         true,
+        shipping_at(ctx, subject),
     ));
     blocking
 }
@@ -161,8 +165,8 @@ impl ShipStanding {
     }
 }
 
-/// [`ShipStanding`] of `subject`, which answers for the changes `judged`: the one list the move, `canon status` and the red flag of a
-/// shipped subject read. `announce` is false for a caller that moves nothing ([`brief_gap`]).
+/// [`ShipStanding`] of `subject`, which answers for the changes `judged`, whatever the levels: the one list the move, `canon status` and
+/// the red flag of a shipped subject read. `announce` is false for a caller that moves nothing ([`brief_gap`]).
 pub(crate) fn ship_standing(
     repo: &Path,
     ctx: &GateContext,
@@ -172,20 +176,14 @@ pub(crate) fn ship_standing(
     announce: bool,
 ) -> ShipStanding {
     let mut held = ship_blocking(repo, ctx, shared, subject, judged);
-    let mut reviews = Vec::new();
-    if let Some((rr, exclude_lanes)) =
-        active_require_review(ctx).filter(|(rr, _)| rr.covers(SubjectStatus::Shipped))
-    {
-        let (unwaivable, gaps) = review_checks(ctx, rr, exclude_lanes, subject);
-        held.extend(unwaivable);
-        reviews = gaps;
-    }
+    let (unwaivable, reviews) = review_checks(ctx, subject, SubjectStatus::Shipped);
+    held.extend(unwaivable);
     ShipStanding {
         held,
         reviews,
         brief: brief_gap(
             repo,
-            &ctx.change_states,
+            ctx,
             subject,
             judged,
             "verifying → shipped",
@@ -216,12 +214,12 @@ pub(crate) fn ship_refusals(
     }
     let (mut held, waivable) = ship_standing(repo, ctx, shared, subject, &judged, false).split();
     held.extend(waivable);
+    held.retain(Violation::blocks);
     if held.is_empty() {
         return held;
     }
     // Advisory mode lets process reasons past, when nothing else stands against the move.
-    if held.iter().all(Violation::is_process) && crate::advisory::Tolerance::of(repo).on().is_some()
-    {
+    if held.iter().all(Violation::is_lint) && crate::advisory::Tolerance::of(repo).on().is_some() {
         return Vec::new();
     }
     for violation in &mut held {
@@ -267,28 +265,51 @@ fn ship_guard(
     held
 }
 
-/// The `require_review` checks a transition into its scope runs for
+/// The time a ship of `subject` asks what is missing about: now, or, where it is shipped, when that was claimed.
+fn shipping_at(ctx: &GateContext, subject: &Subject) -> At {
+    at_target(subject, SubjectStatus::Shipped, || {
+        claimed_at(ctx, &subject.subject_id).unwrap_or(subject.envelope.at)
+    })
+}
+
+/// Whether a move to `target` asks about reviews or blockers.
+pub(crate) fn asks_review(lint: &LintPolicy, target: SubjectStatus) -> bool {
+    let missing = RuleId::REVIEW_MISSING;
+    reads_findings(lint, target)
+        || (lint.now(missing).level != Level::Off
+            && covers(lint.settings_at(At::Now), missing, Some(target)))
+}
+
+/// Whether the policy writes, at `off` included, a rule about blockers whose scope holds `target`: a finding that does not
+/// read stops the move there.
+fn reads_findings(lint: &LintPolicy, target: SubjectStatus) -> bool {
+    [RuleId::OPEN_BLOCKER, RuleId::BLOCKER_UNVERIFIED]
+        .into_iter()
+        .any(|rule| lint.is_written(rule) && covers(lint.settings_at(At::Now), rule, Some(target)))
+}
+
+/// The review checks a transition to `target` runs for
 /// `subject`: `(unwaivable, waivable)` — every malformed finding
 /// (unwaivable: it might be an open blocker) and [`subject_guard`]'s
 /// review and open-blocker gaps (waivable).
 pub(crate) fn review_checks(
     ctx: &GateContext,
-    rr: &RequireReview,
-    exclude_lanes: &[String],
     subject: &Subject,
+    target: SubjectStatus,
 ) -> (Vec<Violation>, Vec<Violation>) {
-    (
-        malformed_findings(ctx, rr),
-        subject_guard(ctx, rr, exclude_lanes, subject),
-    )
+    let unread = if reads_findings(&ctx.policy.lint, target) {
+        malformed_findings(ctx)
+    } else {
+        Vec::new()
+    };
+    (unread, subject_guard(ctx, subject, target))
 }
 
 /// What the `verifying → shipped` guard would refuse `subject` on, from
 /// `ctx` alone: [`ship_gate_violations`] (ownership, verdicts, cases,
-/// audits, an unreadable scenario kind) and, when `require_review`
-/// covers `shipped`, [`review_checks`], less any review gap the
+/// audits, an unreadable scenario kind) and [`review_checks`], less any review gap the
 /// subject's current waiver recorded (as `canon gate check` reports it
-/// as an advisory). The same functions [`run_move`] runs, so `canon
+/// as an advisory). Each violation has the level of its rule. The same functions [`run_move`] runs, so `canon
 /// status`'s red flag on a shipped subject (0.18 D3) and the ship guard
 /// cannot disagree. The brief and the unrefreshable-index check are not
 /// here: status reports both on their own.
@@ -300,7 +321,7 @@ pub(crate) fn shipped_gate_gaps(
     workflows: &crate::workflow::record::Workflows<'_>,
     subject: &Subject,
 ) -> Vec<Violation> {
-    let mut gaps = ship_gate_violations(ctx, &subject.subject_id);
+    let mut gaps = ship_gate_violations(ctx, subject);
     gaps.extend(crate::reverify::chore_violations(
         repo, ctx, code_tree, subject,
     ));
@@ -322,28 +343,25 @@ pub(crate) fn shipped_gate_gaps(
         &governing.judged(),
         "",
         false,
+        shipping_at(ctx, subject),
     ));
-    if let Some((rr, exclude_lanes)) =
-        active_require_review(ctx).filter(|(rr, _)| rr.covers(SubjectStatus::Shipped))
-    {
-        let (unwaivable, waivable) = review_checks(ctx, rr, exclude_lanes, subject);
-        let waiver = subject
-            .status_override
-            .as_ref()
-            .filter(|waiver| waiver.to == subject.status);
-        gaps.extend(unwaivable);
-        gaps.extend(
-            waivable.into_iter().filter(|v| {
-                !waiver.is_some_and(|waiver| waiver.covers(v.class.as_str(), &v.subject))
-            }),
-        );
-    }
+    let (unwaivable, waivable) = review_checks(ctx, subject, SubjectStatus::Shipped);
+    let waiver = subject
+        .status_override
+        .as_ref()
+        .filter(|waiver| waiver.to == subject.status);
+    gaps.extend(unwaivable);
+    gaps.extend(
+        waivable
+            .into_iter()
+            .filter(|v| !waiver.is_some_and(|waiver| waiver.covers(v.class.as_str(), &v.subject))),
+    );
     gaps
 }
 
-/// `spec_coverage.require_ci_run` when it covers `shipped` (0.40): the one rule `canon gate check` applies
+/// `ci-run` where its scope holds `shipped` (0.40): the one rule `canon gate check` applies
 /// ([`canon_gate::ci_run::scenario_violation`]), as of the code tree `code_tree` holds. `--override-reason`
-/// does not waive it, so it is a blocking gap. `prefix` leads each detail (the guard's transition).
+/// does not waive it. `prefix` leads each detail (the guard's transition).
 fn ci_run_violations(
     repo: &Path,
     ctx: &GateContext,
@@ -362,9 +380,9 @@ fn ci_run_violations(
     .collect()
 }
 
-/// `spec_coverage.require_proof` under `mode: require` when it covers `shipped` (0.56): the one rule
+/// `proof-level` where its scope holds `shipped` (0.56): the one rule
 /// `canon gate check` applies ([`canon_gate::proof::scenario_violation`]). `--override-reason` does not waive
-/// it, so it is a blocking gap. `prefix` leads each detail (the guard's transition).
+/// it. `prefix` leads each detail (the guard's transition).
 fn proof_violations(ctx: &GateContext, subject_id: &SubjectId, prefix: &str) -> Vec<Violation> {
     canon_gate::proof::subject_violations(ctx, subject_id, SubjectStatus::Shipped)
         .into_iter()
@@ -389,18 +407,29 @@ fn proof_violations(ctx: &GateContext, subject_id: &SubjectId, prefix: &str) -> 
 /// - an owned scenario has no ledger verdict;
 /// - an owned scenario's latest verdict (for any authoring role) is
 ///   `Divergent`;
-/// - `spec_coverage.require_cases` is set and an owned feature surface
-///   carries no scenario of a required case (through the SAME
-///   [`case_gaps`] rule `canon gate check` applies), so a subject cannot
+/// - `case-missing` names cases and an owned feature surface
+///   carries no scenario of one (through the SAME
+///   [`missing_cases`] rule `canon gate check` applies), so a subject cannot
 ///   ship on a spec that only describes its golden path;
 /// - an owned scenario's latest audit is `refuted` — `false-success`
-///   (0.15 D3), whatever its declared verdict — or, with
-///   `spec_coverage.require_audit` covering `shipped`, an owned scenario
+///   (0.15 D3), whatever its declared verdict — or, where the scope of
+///   `audit-missing` holds `shipped`, an owned scenario
 ///   in the audit sample still owes an audit (`uncovered-cell`), through
 ///   [`canon_gate::audit::subject_audit_gaps`], the rule `canon gate
 ///   check` applies.
-fn ship_gate_violations(gate_context: &GateContext, subject_id: &SubjectId) -> Vec<Violation> {
+///
+/// `evidence-missing`, `evidence-divergent` and `evidence-steps` are asked of every owned scenario, whatever their scope and the
+/// lanes left out. What is missing is judged by the policy in force where the subject is moved, and by when it was claimed
+/// where it is shipped already.
+fn ship_gate_violations(gate_context: &GateContext, shipping: &Subject) -> Vec<Violation> {
+    let subject_id = &shipping.subject_id;
     let subject = subject_id.as_str();
+    let missing = |id: &str, since: &dyn Fn() -> DateTime<Utc>, detail: String| {
+        let rule = RuleId::EVIDENCE_MISSING;
+        let at = || at_target(shipping, SubjectStatus::Shipped, since);
+        let level = gate_context.lint(rule, at, id, |_| true)?;
+        Some(Violation::new(FailureClass::UncoveredCell, id, detail).lint(rule, level))
+    };
 
     let owned = subject_scenarios(gate_context, subject_id);
     if owned.is_empty() {
@@ -413,74 +442,70 @@ fn ship_gate_violations(gate_context: &GateContext, subject_id: &SubjectId) -> V
         } else {
             format!("no scenario is tagged `@subject:{subject}` — tag its scenarios{} and run `canon inventory sync`; shipping needs evidence, not an empty set", crate::served::within(".canon/specs"))
         };
-        return vec![Violation::new(
-            FailureClass::UncoveredCell,
-            subject,
-            format!("verifying → shipped: {why}"),
-        )
-        .process()];
+        let since = || claimed_at(gate_context, subject_id).unwrap_or(shipping.envelope.at);
+        return missing(subject, &since, format!("verifying → shipped: {why}"))
+            .into_iter()
+            .collect();
     }
 
     let verdicts = latest_verdicts(gate_context);
     // evidence of other steps than the scenario has now is no evidence of it (0.68)
-    let mut violations =
-        canon_gate::freshness::text_violations(gate_context, owned.iter().copied(), SHIP_PREFIX);
+    let mut violations = canon_gate::freshness::text_violations(
+        gate_context,
+        owned.iter().copied(),
+        SHIP_PREFIX,
+        |_, _| true,
+    );
     for scenario in &owned {
         let sid = scenario.scenario_id.as_str().to_string();
         let entries: Vec<&LedgerEntry> = canon_gate::verdicts_of(verdicts, &sid)
             .map(|(_, entry)| entry)
             .collect();
         if entries.is_empty() {
-            violations.push(
-                Violation::new(
-                    FailureClass::UncoveredCell,
-                    sid.clone(),
-                    "verifying → shipped: no ledger verdict for this linked scenario",
-                )
-                .process(),
-            );
+            violations.extend(missing(
+                &sid,
+                &|| missing_since(gate_context, scenario),
+                "verifying → shipped: no ledger verdict for this linked scenario".to_string(),
+            ));
         } else if let Some(divergent) = entries
             .iter()
             .find(|e| e.verdict == EvidenceVerdict::Divergent)
             .filter(|_| !canon_gate::acceptance::is_accepted(gate_context, scenario))
         {
-            violations.push(
+            let rule = RuleId::EVIDENCE_DIVERGENT;
+            let at = || At::Record(divergent_at(gate_context, scenario));
+            let level = gate_context.lint(rule, at, &sid, |_| true);
+            violations.extend(level.map(|level| {
+                let detail = canon_gate::acceptance::divergent_detail(
+                    gate_context,
+                    scenario,
+                    &divergent.agent_id,
+                );
                 Violation::new(
                     FailureClass::UncoveredCell,
                     sid.clone(),
-                    format!(
-                        "verifying → shipped: {}",
-                        canon_gate::acceptance::divergent_detail(
-                            gate_context,
-                            scenario,
-                            &divergent.agent_id
-                        )
-                    ),
+                    format!("verifying → shipped: {detail}"),
                 )
-                .process(),
-            );
+                .lint(rule, level)
+            }));
         }
     }
 
-    if let Some(SpecCoverage::Active {
-        exclude_lanes,
-        require_cases,
-        ..
-    }) = &gate_context.policy.spec_coverage
-    {
-        let counted = owned.iter().copied().filter(|s| {
-            !s.lane
-                .as_ref()
-                .is_some_and(|lane| exclude_lanes.contains(lane))
-        });
-        for gap in case_gaps(counted, require_cases) {
-            let mut violation = gap.violation();
-            violation.detail = format!("verifying → shipped: {}", violation.detail);
-            violations.push(violation);
-        }
-    }
     violations.extend(
-        canon_gate::audit::subject_audit_gaps(gate_context, subject_id, SubjectStatus::Shipped)
+        missing_cases(
+            gate_context,
+            &owned,
+            |settings, scenario| !is_excluded(settings, scenario),
+            |at| at_target(shipping, SubjectStatus::Shipped, || at),
+        )
+        .into_iter()
+        .map(|mut violation| {
+            violation.detail = format!("verifying → shipped: {}", violation.detail);
+            violation
+        }),
+    );
+    violations.extend(
+        canon_gate::audit::subject_audit_gaps(gate_context, shipping, SubjectStatus::Shipped)
             .into_iter()
             .map(|mut violation| {
                 violation.detail = format!("verifying → shipped: {}", violation.detail);
@@ -515,41 +540,6 @@ pub(crate) fn divergent_cells(
         .collect()
 }
 
-/// The `verifying → shipped` brief-structure check (0.19 D2): the blocker
-/// rules of `canon briefs check` over the brief of each change the subject
-/// answers for (`judged`, 0.31), one `unreviewed-promotion` per brief naming
-/// each finding. Not waivable by `--override-reason`: the brief waives its
-/// own findings, one rule in one section (`canon:waive`). Nothing for a
-/// change with no such brief, a pre-0.19 brief, or no blocker.
-fn brief_check_violations(
-    repo: &Path,
-    ctx: &GateContext,
-    flows: &crate::brief_check::FlowScenarios<'_>,
-    subject_id: &SubjectId,
-    judged: &[ChangeId],
-) -> Vec<Violation> {
-    judged
-        .iter()
-        .filter_map(|change| {
-            let findings = crate::brief_check::guard_blockers(repo, ctx, flows, change);
-            if findings.is_empty() {
-                return None;
-            }
-            let listed = findings
-                .iter()
-                .map(|f| format!("{} [{}] line {}", f.rule, f.section.as_deref().unwrap_or("-"), f.line))
-                .collect::<Vec<_>>()
-                .join("; ");
-            let which = if judged.len() == 1 { "the brief".to_string() } else { format!("the brief of `{}`", change.as_str()) };
-            Some(Violation::new(
-                FailureClass::UnreviewedPromotion,
-                subject_id.as_str(),
-                format!("verifying → shipped: {which} has {} blocker finding(s): {listed}; `canon briefs check` shows them", findings.len()),
-            ).with_command(format!("canon briefs check {}", change.as_str())).process())
-        })
-        .collect()
-}
-
 /// The reopen check (0.18 D3, 0.31): `shipped → verifying` needs every
 /// change the subject answers for to be approved now, or to have no brief to
 /// answer. Otherwise it refuses with the same `unreviewed-promotion` the
@@ -557,13 +547,13 @@ fn brief_check_violations(
 /// does not waive it.
 pub(crate) fn reopen_violation(
     repo: &Path,
-    states: &[canon_model::ChangeState],
+    ctx: &GateContext,
     subject: &Subject,
     judged: &[ChangeId],
 ) -> Option<BriefGap> {
     brief_gap(
         repo,
-        states,
+        ctx,
         subject,
         judged,
         "shipped → verifying",
@@ -586,16 +576,22 @@ pub(crate) struct BriefGap {
 /// unapproved brief that is not enforced (nothing to answer) prints an advisory
 /// instead, when `announce` is set: false for a caller that moves nothing. `None`
 /// when every brief is approved or not enforced, or the subject needs none.
-/// `judged` is [`crate::brief::Governing::judged`].
+/// `judged` is [`crate::brief::Governing::judged`]. The violation has the level of `brief-unapproved` in the policy in force; at
+/// `off` no brief is looked at.
 fn brief_gap(
     repo: &Path,
-    states: &[canon_model::ChangeState],
+    ctx: &GateContext,
     subject: &Subject,
     judged: &[ChangeId],
     transition: &str,
     verb: &str,
     announce: bool,
 ) -> Option<BriefGap> {
+    let level = ctx.policy.lint.now(RuleId::BRIEF_UNAPPROVED).level;
+    if level == Level::Off {
+        return None;
+    }
+    let states = &ctx.change_states;
     let id = subject.subject_id.as_str();
     // No adopted change at all: one status with no change, an advisory only.
     let briefs: Vec<crate::brief::BriefStatus> = if judged.is_empty() {
@@ -650,6 +646,6 @@ fn brief_gap(
         id,
         format!("{transition}: {lead} — {named}; a human must answer the brief; {record}"),
     )
-    .process();
+    .lint(RuleId::BRIEF_UNAPPROVED, level);
     Some(BriefGap { violation, call })
 }

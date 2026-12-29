@@ -3,9 +3,11 @@
 //! take-over; `works open` and `works list` say nothing of items ([`Place::enter_without_items`]) and read their lines only
 //! to judge which milestones a work belongs to. `works get` names the changed items that nobody looked at for the work.
 
+use std::collections::HashSet;
 use std::path::Path;
 
 use canon_model::envelope::RecordKind;
+use canon_model::layout::{escape, split_stem};
 use canon_model::{paths, ItemContent, ItemEvent};
 use chrono::{DateTime, Utc};
 use rusqlite::{params, Connection, Params};
@@ -330,6 +332,7 @@ pub(crate) fn of_others(place: &Place, line: &ItemEvent) -> Result<(), CliError>
         return Ok(());
     };
     keep_for_others(place, &lines, &about)?;
+    super::note::anybody();
     Ok(())
 }
 
@@ -361,11 +364,109 @@ fn keep_for_others(place: &Place, lines: &Lines, about: &[About]) -> Result<(), 
     Ok(())
 }
 
+/// Sorted `*.json` filenames under `kind=item_event/` when `works list` can hash them into `version`
+/// without opening any item-line file, or `None` when `works list` should read `Lines` and compute exact
+/// [`not_looked_at`] values.
+///
+/// Returns `None` whenever `place.lines` is already loaded, `kind=item_event/` has a symlink, non-file
+/// entry, shortened component, or non-canonical filename, a lined item is no longer standing (other than
+/// `-` for `SourceDropped`), or any target in `targets` is retired, unparseable, matches a lined item,
+/// or belongs to a source with a `-` entry.
+pub(crate) fn list_item_event_files(place: &Place, targets: &[String]) -> Option<Vec<String>> {
+    if place.lines.get().is_some() {
+        return None;
+    }
+    if targets
+        .iter()
+        .any(|target| place.items.retired.contains_key(target.as_str()))
+    {
+        return None;
+    }
+    let folder = place
+        .repo
+        .join(paths::LEDGER_DIR)
+        .join(format!("kind={}", RecordKind::ItemEvent.as_str()));
+    match std::fs::symlink_metadata(&folder) {
+        Ok(meta) if meta.file_type().is_symlink() || !meta.file_type().is_dir() => return None,
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
+        Err(_) => return None,
+    }
+    let entries = std::fs::read_dir(&folder).ok()?;
+    let mut files = Vec::new();
+    let mut by_item = HashSet::new();
+    let mut dash_sources = HashSet::new();
+    for entry in entries {
+        let entry = entry.ok()?;
+        let kind = entry.file_type().ok()?;
+        if !kind.is_file() {
+            return None;
+        }
+        let name = entry.file_name();
+        let name = name.to_str()?;
+        let Some(stem) = name.strip_suffix(".json") else {
+            continue;
+        };
+        let (key, _digest) = split_stem(stem)?;
+        let mut parts = key.split('_');
+        let (Some(source), Some(item), Some(_event_id), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            return None;
+        };
+        if is_shortened(source) || is_shortened(item) {
+            return None;
+        }
+        files.push(name.to_string());
+        by_item.insert(format!("{source}_{item}"));
+        if item == "-" {
+            dash_sources.insert(source.to_string());
+        }
+    }
+    if by_item.is_empty() {
+        return Some(files);
+    }
+    let standing: HashSet<String> = place
+        .items
+        .items
+        .iter()
+        .filter_map(|item| item_key(&item.id))
+        .collect();
+    if by_item
+        .iter()
+        .any(|key| !key.ends_with("_-") && !standing.contains(key))
+    {
+        return None;
+    }
+    for target in targets {
+        let (source, name) = target.split_once('#')?;
+        let esc_source = escape(source);
+        if dash_sources.contains(&esc_source) {
+            return None;
+        }
+        if by_item.contains(&format!("{esc_source}_{}", escape(name))) {
+            return None;
+        }
+    }
+    files.sort();
+    Some(files)
+}
+
+fn is_shortened(component: &str) -> bool {
+    component.len() == 17
+        && component.starts_with('h')
+        && component[1..]
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn item_key(item: &str) -> Option<String> {
+    let (source, name) = item.split_once('#')?;
+    Some(format!("{}_{}", escape(source), escape(name)))
+}
+
 /// The items of this repository that the work `found` is about and that mean something else since anybody looked for it.
 pub(crate) fn not_looked_at(place: &Place, found: &Found) -> Result<Vec<String>, CliError> {
-    let Some(lines) = lines(place, &place.items)? else {
-        return Ok(Vec::new());
-    };
     let targets = place
         .db
         .conn()
@@ -378,6 +479,12 @@ pub(crate) fn not_looked_at(place: &Place, found: &Found) -> Result<Vec<String>,
                 .collect::<Result<Vec<_>, _>>()
         })
         .map_err(DbError::from)?;
+    if targets.is_empty() {
+        return Ok(Vec::new());
+    }
+    let Some(lines) = lines(place, &place.items)?.filter(|lines| lines.is_any_changed()) else {
+        return Ok(Vec::new());
+    };
     let mut items: Vec<String> = targets
         .iter()
         .flat_map(|(target, opened_at)| moved(lines, target, &found.id, *opened_at))

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::workflows" tests="1" failures="0" errors="0"><testcase name="gate_claims_03_a_change_that_lists_no_path_is_left_out_only_when_others_list_every_file" classname="canon-cli::workflows" /></testsuite></testsuites>

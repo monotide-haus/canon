@@ -1,10 +1,10 @@
-//! `spec_coverage.require_proof` (0.56): the newest declared evidence of a scenario must prove at
+//! The lint rule `proof-level` (0.56): the newest declared evidence of a scenario must prove at
 //! least the level the scenario's `@proof` tag names.
 //!
 //! # What is judged
 //! The levels are the closed, ordered set [`ProofLevel`] (`package < stack < live`); a scenario
 //! with no `@proof` tag is `package`, and a record with no `proof` is `package`. For every
-//! in-scope scenario ([`RequireProof::scope`], then `exclude_lanes`) that has declared evidence,
+//! in-scope scenario (the scope of the rule, then `lint.exclude_lanes`) that has declared evidence,
 //! its newest declared record (the one with the latest `at`; an audit is a separate fold and never
 //! the newest) is read, and the scenario's one violation is:
 //!
@@ -13,28 +13,29 @@
 //! | `live_proof_missing` | `@proof:live` | is not `live`, or names no environment | `uncovered-cell` |
 //! | `stack_proof_missing` | `@proof:stack` | is `package` | `uncovered-cell` |
 //!
-//! A scenario whose `@proof:` tag is outside the set is `proof_tag_invalid` (`uncovered-cell`, no evidence needed).
+//! A scenario whose `@proof:` tag is outside the set is `proof_tag_invalid` (`uncovered-cell`, no evidence
+//! needed). It is no lint: at every level but `off` it blocks.
 //!
 //! `live` evidence also satisfies `stack`. A `package` scenario is never judged here. A scenario
-//! with no declared evidence at all is not judged either: `require_evidence` says it. A newer
+//! with no declared evidence at all is not judged either: `evidence-missing` says it. A newer
 //! `package` record after a `live` one reopens the scenario, as a newer person's record reopens
-//! `require_ci_run`.
+//! `ci-run`.
 //!
 //! # One function, three readers
 //! [`scenario_violation`] is the only place a scenario is judged. `canon gate check`
-//! ([`evaluate`] under `mode: require`, [`advisories`] under `mode: warn`), the `verifying →
+//! ([`evaluate`]), the `verifying →
 //! shipped` guard and `canon status`' red flag ([`subject_violations`]) all call it, so they
 //! cannot disagree. `--override-reason` does not waive it.
 
 use canon_model::{EvidenceRecord, ProofLevel, Scenario, SubjectId, SubjectStatus};
+use chrono::{DateTime, Utc};
 
+use crate::asked::{asks, scenario_at, status_of, statuses};
 use crate::context::GateContext;
 use crate::failure_class::{FailureClass, Violation};
 use crate::freshness::{latest_evidence, scenario_evidence};
-use crate::policy::{ProofMode, RequireProof, SpecCoverage};
-use crate::spec_coverage::{
-    latest_scenarios, latest_subjects, scope_decision, subject_scenarios, ScopeDecision,
-};
+use crate::lint::{At, Level, RuleId};
+use crate::spec_coverage::{latest_scenarios, subject_scenarios};
 
 /// The reason a scenario's newest evidence proves less than its `@proof` tag asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,19 +53,6 @@ impl Gap {
             Gap::LiveProofMissing => "live_proof_missing",
             Gap::StackProofMissing => "stack_proof_missing",
         }
-    }
-}
-
-/// The `require_proof` settings and the `exclude_lanes` they apply with, or `None` when the
-/// policy asks nothing of where the code under test ran.
-pub fn active_require_proof(ctx: &GateContext) -> Option<(&RequireProof, &[String])> {
-    match &ctx.policy.spec_coverage {
-        Some(SpecCoverage::Active {
-            require_proof: Some(require_proof),
-            exclude_lanes,
-            ..
-        }) => Some((&**require_proof, exclude_lanes.as_slice())),
-        _ => None,
     }
 }
 
@@ -103,15 +91,36 @@ pub fn wanted_level(scenario: &Scenario) -> ProofLevel {
 }
 
 /// The violation of `scenario`, when its newest declared evidence proves less than its `@proof`
-/// tag asks. `None` for a scenario with no declared evidence.
-pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Violation> {
+/// tag asks; the record's own time says by which policy. `status` is that of the subject the scope is asked about. `None`
+/// for a scenario with no declared evidence.
+pub fn scenario_violation(
+    ctx: &GateContext,
+    scenario: &Scenario,
+    status: Option<SubjectStatus>,
+) -> Option<Violation> {
+    let rule = RuleId::PROOF_LEVEL;
+    let now = ctx.policy.lint.settings_at(At::Now);
+    if now.rule(rule).level == Level::Off || !asks(now, rule, scenario, status) {
+        return None;
+    }
+    let id = scenario.scenario_id.as_str();
+    let judged = |at: &dyn Fn() -> DateTime<Utc>| {
+        ctx.lint(
+            rule,
+            || At::Record(at()),
+            id,
+            |settings| asks(settings, rule, scenario, status),
+        )
+    };
     if let Some(raw) = &scenario.proof_invalid {
+        judged(&|| scenario_at(ctx, scenario))?;
+        // What the tag asks cannot be told, which no level makes less.
         return Some(
             Violation::new(
                 FailureClass::UncoveredCell,
                 scenario.scenario_id.as_str(),
                 format!(
-                    "spec_coverage.require_proof: proof_tag_invalid — the scenario carries `@proof:{raw}`, which is not one of {}; fix the tag (a typo must not read as `package`)",
+                    "proof-level: proof_tag_invalid — the scenario carries `@proof:{raw}`, which is not one of {}; fix the tag (a typo must not read as `package`)",
                     ProofLevel::allowed()
                 ),
             )
@@ -125,6 +134,7 @@ pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Viol
     let evidence = scenario_evidence(ctx, scenario);
     let latest = latest_evidence(&evidence)?;
     let gap = gap_of(latest, wanted)?;
+    let level = judged(&|| latest.envelope.at)?;
     let record = format!(
         "recorded by `{}` at {}",
         latest.envelope.actor.agent_id,
@@ -145,7 +155,7 @@ pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Viol
             "run the scenario against a real database or service started for the test (or the live installation)"
         }
     };
-    let level = match gap {
+    let proof = match gap {
         Gap::LiveProofMissing => "live",
         Gap::StackProofMissing => "stack",
     };
@@ -154,7 +164,7 @@ pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Viol
         Gap::StackProofMissing => "",
     };
     let detail = format!(
-        "spec_coverage.require_proof: {} — the scenario is tagged `@proof:{level}` and its newest evidence ({record}) is {proved}; {how}, then record it: `canon evidence add --project {} --scenario {} --proof {level}{environment} --class test-run --ref \"<the command>\" --role implementer`",
+        "proof-level: {} — the scenario is tagged `@proof:{proof}` and its newest evidence ({record}) is {proved}; {how}, then record it: `canon evidence add --project {} --scenario {} --proof {proof}{environment} --class test-run --ref \"<the command>\" --role implementer`",
         gap.reason(),
         scenario.project_id.as_str(),
         scenario.scenario_id.as_str(),
@@ -166,78 +176,33 @@ pub fn scenario_violation(ctx: &GateContext, scenario: &Scenario) -> Option<Viol
             detail,
         )
         .with_reason(gap.reason())
-        .process(),
+        .lint(rule, level),
     )
 }
 
-/// Every in-scope scenario's violation, whatever the mode: the cells `canon gate check` fails on
-/// under `mode: require` and lists under `mode: warn`.
-fn judged(ctx: &GateContext, require: &RequireProof, exclude_lanes: &[String]) -> Vec<Violation> {
-    let status: std::collections::BTreeMap<&str, SubjectStatus> = latest_subjects(ctx)
-        .into_iter()
-        .map(|s| (s.subject_id.as_str(), s.status))
-        .collect();
+/// The corpus-wide rule `canon gate check` applies: every in-scope scenario's violation, at the level of the rule.
+pub(crate) fn evaluate(ctx: &GateContext) -> Vec<Violation> {
+    if ctx.policy.lint.now(RuleId::PROOF_LEVEL).level == Level::Off {
+        return Vec::new();
+    }
+    let statuses = statuses(ctx);
     latest_scenarios(ctx)
         .into_iter()
-        .filter(|s| {
-            matches!(
-                scope_decision(&require.scope, s.subject_id.as_ref(), &status),
-                ScopeDecision::InScope
-            )
-        })
-        .filter(|s| !is_excluded(s, exclude_lanes))
-        .filter_map(|scenario| scenario_violation(ctx, scenario))
+        .filter_map(|scenario| scenario_violation(ctx, scenario, status_of(&statuses, scenario)))
         .collect()
 }
 
-/// The corpus-wide rule `canon gate check` fails on: under `mode: require`, every in-scope
-/// scenario's violation; under `mode: warn`, none (see [`advisories`]).
-pub(crate) fn evaluate(
-    ctx: &GateContext,
-    require: &RequireProof,
-    exclude_lanes: &[String],
-) -> Vec<Violation> {
-    match require.mode {
-        ProofMode::Require => judged(ctx, require, exclude_lanes),
-        ProofMode::Warn => Vec::new(),
-    }
-}
-
-/// What `mode: warn` lists as `proof_missing` advisories instead of violations; empty in every
-/// other case.
-pub fn advisories(ctx: &GateContext) -> Vec<Violation> {
-    match active_require_proof(ctx) {
-        Some((require, exclude_lanes)) if require.mode == ProofMode::Warn => {
-            judged(ctx, require, exclude_lanes)
-        }
-        _ => Vec::new(),
-    }
-}
-
-fn is_excluded(scenario: &Scenario, exclude_lanes: &[String]) -> bool {
-    scenario
-        .lane
-        .as_ref()
-        .is_some_and(|lane| exclude_lanes.contains(lane))
-}
-
 /// The rule `canon subjects move <id> --to shipped` applies and `canon status` reads as a
-/// subject's red: under `mode: require`, when `require_proof` covers `target`, every owned
+/// subject's red: when the scope of `proof-level` holds `target`, every owned
 /// scenario's violation. The same [`scenario_violation`] the gate uses.
 pub fn subject_violations(
     ctx: &GateContext,
     subject_id: &SubjectId,
     target: SubjectStatus,
 ) -> Vec<Violation> {
-    let Some((_, exclude_lanes)) = active_require_proof(ctx)
-        .filter(|(require, _)| require.mode == ProofMode::Require && require.covers(target))
-    else {
-        return Vec::new();
-    };
     subject_scenarios(ctx, subject_id)
         .into_iter()
-        .filter(|s| !is_excluded(s, exclude_lanes))
-        .filter_map(|scenario| scenario_violation(ctx, scenario))
+        .filter_map(|scenario| scenario_violation(ctx, scenario, Some(target)))
         .collect()
 }
 
@@ -261,7 +226,6 @@ pub fn live_waiting(ctx: &GateContext, subject_id: &SubjectId) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use canon_model::{Actor, Envelope, EvidenceVerdict, RecordKind, RoleId};
-    use chrono::Utc;
 
     use super::*;
 

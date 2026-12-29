@@ -1,0 +1,56 @@
+{
+  "format": 2,
+  "policy_digest": "sha256:9000a62b8e1f2b5e436e5643567c13b87e53aca69c25b9bae3e68c329e43b613",
+  "approved_by": "Ana",
+  "approved_at": "2026-10-09T00:00:00Z",
+  "meaning": "approval",
+  "note": "the policy of the fixture",
+  "history": [
+    {
+      "at": "1970-01-01T00:00:00Z",
+      "rules": {
+        "blocker-unverified": {
+          "level": "error",
+          "options": {
+            "distinct_actor": true,
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        },
+        "evidence-divergent": {
+          "level": "error",
+          "options": {
+            "scope": "all"
+          }
+        },
+        "evidence-missing": {
+          "level": "error",
+          "options": {
+            "scope": "all"
+          }
+        },
+        "open-blocker": {
+          "level": "error",
+          "options": {
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        },
+        "review-missing": {
+          "level": "error",
+          "options": {
+            "distinct_actor": true,
+            "scope": [
+              "verifying",
+              "shipped"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

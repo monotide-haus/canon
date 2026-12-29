@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::review_round_cap" tests="2" failures="0" errors="0"><testcase name="review_round_cap_01_a_cap_in_policy_is_read_and_enforced_and_without_it_rounds_are_unlimited" classname="canon-cli::review_round_cap" /><testcase name="review_round_cap_01_without_a_cap_the_delegation_hint_counts_plan_reviews_only" classname="canon-cli::review_round_cap" /></testsuite></testsuites>

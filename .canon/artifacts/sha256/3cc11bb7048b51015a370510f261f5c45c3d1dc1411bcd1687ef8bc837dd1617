@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-server::works" tests="1" failures="0" errors="0"><testcase name="server_reads_06_a_branch_that_was_merged_ends_a_kept_answer" classname="canon-server::works" /></testsuite></testsuites>

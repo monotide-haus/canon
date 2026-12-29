@@ -228,7 +228,7 @@ Feature: context status
     Given policies whose level line names a level, whose level line is missing or names no known level, and whose sections match no level
     When status is run on each
     Then the level is the level line's level when it names a known one, even if the sections differ
-    And without a usable level line it is the level the spec_coverage section matches exactly
+    And without a usable level line it is the level the lint rules match exactly
     And a section with any other setting, such as a scope, an audit or a non-default review, is custom
     And --json carries the same level under policy.level, null when there is no policy
 

@@ -47,7 +47,7 @@ produced and decides what counts.
 ## Capabilities and Constraints
 
 - Real today: evidence-gated task completion and spec coverage
-  (`require_evidence`, `require_cases`), subject lifecycle with a
+  (lint rules `evidence-missing`, `case-missing`), subject lifecycle with a
   fail-closed ship gate, SSH-signed risk approvals, session/transcript
   ingest with privacy defaults, tiered storage (Git / SQLite / Postgres /
   R2), role-scoped strategy memory with quarantined learning, report and

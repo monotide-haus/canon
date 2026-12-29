@@ -928,7 +928,7 @@
           {
             "effect": "read",
             "operation": "policy.get",
-            "summary": "Show the policy's digest and its approval (who, when, which bytes)"
+            "summary": "Show the policy's digest, its approval (who, when, which bytes) and every lint rule: its level, its options, since when"
           },
           {
             "effect": "write",
@@ -1125,7 +1125,7 @@
             "effect": "write",
             "on": "item",
             "operation": "subjects.move",
-            "summary": "Move a subject to another lifecycle state (shipping is evidence-gated; with spec_coverage.require_review, entering its scope is review-gated; shipped → verifying reopens with --reason)"
+            "summary": "Move a subject to another lifecycle state (shipping is evidence-gated; with the lint rule review-missing, entering its scope is review-gated; shipped → verifying reopens with --reason)"
           },
           {
             "effect": "write",
@@ -3093,12 +3093,12 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/BriefApproveReport",
-            "schemaVersion": "1.3",
+            "schemaVersion": "1.4",
             "when": "one change is approved"
           },
           {
             "schemaRef": "#/schemas/BriefApproveManyReport",
-            "schemaVersion": "1.3",
+            "schemaVersion": "1.4",
             "when": "several changes are approved in one answer"
           },
           {
@@ -3566,6 +3566,13 @@
                   "null"
                 ]
               },
+              "findings": {
+                "description": "The findings at `warn` the brief was approved with (0.73); omitted when the call wrote nothing or found none.",
+                "items": {
+                  "$ref": "#/schemas/Finding"
+                },
+                "type": "array"
+              },
               "outcome": {
                 "$ref": "#/schemas/Outcome"
               },
@@ -3615,6 +3622,13 @@
               },
               "digest": {
                 "type": "string"
+              },
+              "findings": {
+                "description": "The findings at `warn` the brief was approved with (0.73); omitted when the call wrote nothing or found none.",
+                "items": {
+                  "$ref": "#/schemas/Finding"
+                },
+                "type": "array"
               },
               "policyApproved": {
                 "type": "boolean"
@@ -3802,6 +3816,13 @@
               "digest": {
                 "type": "string"
               },
+              "findings": {
+                "description": "The findings at `warn` the brief was approved with (0.73); omitted when the call wrote nothing or found none.",
+                "items": {
+                  "$ref": "#/schemas/Finding"
+                },
+                "type": "array"
+              },
               "nextOmitted": {
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
@@ -3890,6 +3911,57 @@
             "required": [
               "reviewed",
               "sections"
+            ],
+            "type": "object"
+          },
+          "Finding": {
+            "description": "One finding.",
+            "properties": {
+              "excerpt": {
+                "type": "string"
+              },
+              "fixed": {
+                "description": "The rule takes no level: it says that the brief is false or does not read, or that its writer had no right.",
+                "type": "boolean"
+              },
+              "hint": {
+                "type": "string"
+              },
+              "level": {
+                "$ref": "#/schemas/Level",
+                "description": "`error` stops the check; `warn` is said, `info` is counted and `hint` is here only."
+              },
+              "line": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "matched": {
+                "description": "The phrase, date, path or value the rule matched, as its own field so\n`match=` never depends on the 80-character excerpt or the hint's wording.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rule": {
+                "type": "string"
+              },
+              "section": {
+                "description": "The section key the finding is in; `None` for a whole-brief finding.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "rule",
+              "level",
+              "fixed",
+              "section",
+              "line",
+              "excerpt",
+              "hint"
             ],
             "type": "object"
           },
@@ -3988,6 +4060,36 @@
               {
                 "const": "skipped",
                 "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
                 "type": "string"
               }
             ]
@@ -4586,7 +4688,8 @@
         "operation": "briefs.check",
         "outputs": [
           {
-            "schemaRef": "#/schemas/BriefCheckReport"
+            "schemaRef": "#/schemas/BriefCheckReport",
+            "schemaVersion": "2.0"
           }
         ],
         "summary": "Read the brief against the rules: blocker and advisory findings (exit 0 clean, 1 blockers, 2 refused)",
@@ -4677,11 +4780,19 @@
             "description": "The finding counts `canon status` shows.",
             "properties": {
               "advisories": {
+                "description": "The findings at `warn`.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "blockers": {
+                "description": "The findings at `error`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "info": {
+                "description": "The findings at `info`, when there are any.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -4699,8 +4810,16 @@
               "excerpt": {
                 "type": "string"
               },
+              "fixed": {
+                "description": "The rule takes no level: it says that the brief is false or does not read, or that its writer had no right.",
+                "type": "boolean"
+              },
               "hint": {
                 "type": "string"
+              },
+              "level": {
+                "$ref": "#/schemas/Level",
+                "description": "`error` stops the check; `warn` is said, `info` is counted and `hint` is here only."
               },
               "line": {
                 "format": "uint",
@@ -4723,14 +4842,12 @@
                   "string",
                   "null"
                 ]
-              },
-              "severity": {
-                "$ref": "#/schemas/Severity"
               }
             },
             "required": [
               "rule",
-              "severity",
+              "level",
+              "fixed",
               "section",
               "line",
               "excerpt",
@@ -4766,6 +4883,36 @@
             ],
             "type": "object"
           },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
+          },
           "Phase": {
             "description": "The phase the flow-coverage rules need.",
             "oneOf": [
@@ -4786,19 +4933,14 @@
               }
             ]
           },
-          "Severity": {
-            "description": "A finding's severity.",
-            "enum": [
-              "blocker",
-              "advisory"
-            ],
-            "type": "string"
-          },
           "Waiver": {
-            "description": "One waiver comment, with the severity of the rule it waives and\nwhether it matched a finding.",
+            "description": "One `waive` entry, with the level of the rule it waives and whether it\nmatched a finding.",
             "properties": {
               "applied": {
                 "type": "boolean"
+              },
+              "level": {
+                "$ref": "#/schemas/Level"
               },
               "line": {
                 "format": "uint",
@@ -4820,16 +4962,6 @@
               },
               "section": {
                 "type": "string"
-              },
-              "severity": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/Severity"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
               }
             },
             "required": [
@@ -4837,7 +4969,7 @@
               "section",
               "reason",
               "line",
-              "severity",
+              "level",
               "applied"
             ],
             "type": "object"
@@ -5184,11 +5316,19 @@
             "description": "The finding counts `canon status` shows.",
             "properties": {
               "advisories": {
+                "description": "The findings at `warn`.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "blockers": {
+                "description": "The findings at `error`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "info": {
+                "description": "The findings at `info`, when there are any.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -7584,8 +7724,15 @@
                 "description": "Whether this finding stops an approval.",
                 "type": "boolean"
               },
+              "fixed": {
+                "description": "The rule takes no level: the brief is false or does not read, or its writer had no right.",
+                "type": "boolean"
+              },
               "hint": {
                 "type": "string"
+              },
+              "level": {
+                "$ref": "#/schemas/Level"
               },
               "line": {
                 "format": "uint",
@@ -7604,13 +7751,11 @@
                   "string",
                   "null"
                 ]
-              },
-              "severity": {
-                "$ref": "#/schemas/Severity"
               }
             },
             "required": [
-              "severity",
+              "level",
+              "fixed",
               "rule",
               "line",
               "message",
@@ -8002,6 +8147,36 @@
             "description": "A ledger record, verbatim: it keeps its own schema (`crates/canon-model/schemas/<kind>.schema.json`), minus anything redacted or left out by `--fields`",
             "type": "object"
           },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
+          },
           "Link": {
             "description": "One link of a change.",
             "properties": {
@@ -8198,14 +8373,6 @@
               "at"
             ],
             "type": "object"
-          },
-          "Severity": {
-            "description": "A finding's severity.",
-            "enum": [
-              "blocker",
-              "advisory"
-            ],
-            "type": "string"
           },
           "Write": {
             "description": "One write.",
@@ -8996,8 +9163,15 @@
                 "description": "Whether this finding stops an approval.",
                 "type": "boolean"
               },
+              "fixed": {
+                "description": "The rule takes no level: the brief is false or does not read, or its writer had no right.",
+                "type": "boolean"
+              },
               "hint": {
                 "type": "string"
+              },
+              "level": {
+                "$ref": "#/schemas/Level"
               },
               "line": {
                 "format": "uint",
@@ -9016,13 +9190,11 @@
                   "string",
                   "null"
                 ]
-              },
-              "severity": {
-                "$ref": "#/schemas/Severity"
               }
             },
             "required": [
-              "severity",
+              "level",
+              "fixed",
               "rule",
               "line",
               "message",
@@ -9464,6 +9636,36 @@
             "description": "A ledger record, verbatim: it keeps its own schema (`crates/canon-model/schemas/<kind>.schema.json`), minus anything redacted or left out by `--fields`",
             "type": "object"
           },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
+          },
           "Link": {
             "description": "One link of a change.",
             "properties": {
@@ -9676,14 +9878,6 @@
               "at"
             ],
             "type": "object"
-          },
-          "Severity": {
-            "description": "A finding's severity.",
-            "enum": [
-              "blocker",
-              "advisory"
-            ],
-            "type": "string"
           },
           "Write": {
             "description": "One write.",
@@ -11222,58 +11416,6 @@
             ],
             "type": "object"
           },
-          "EvidenceBindingSurface": {
-            "anyOf": [
-              {
-                "properties": {
-                  "case": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "lane": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "mode": {
-                    "type": "string"
-                  },
-                  "scope": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "strength": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "mode",
-                  "strength",
-                  "case",
-                  "lane",
-                  "scope"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "invalid": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "invalid"
-                ],
-                "type": "object"
-              }
-            ],
-            "description": "`experimental.evidence_binding`, keyed like `policy.yaml` (`case`,\n`lane`, `scope`; each empty means unfiltered). Untagged like\n[`SpecCoverageSurface`]."
-          },
           "FamilySurface": {
             "description": "One artifact family (the files under `spec/`: ledger, divergences,\ninventory, feature provenance, policy) and the record kinds that share its\nname.",
             "properties": {
@@ -11369,6 +11511,58 @@
             ],
             "type": "object"
           },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
+          },
+          "LintSurface": {
+            "description": "`lint:` (0.73): the lanes left out, and every rule with its level, its options and since when it is so, those the policy\ndoes not set included.",
+            "properties": {
+              "exclude_lanes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "rules": {
+                "items": {
+                  "$ref": "#/schemas/RuleLine"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "exclude_lanes",
+              "rules"
+            ],
+            "type": "object"
+          },
           "Literal": {
             "anyOf": [
               {
@@ -11395,6 +11589,41 @@
               }
             ],
             "description": "A record field's literal value (plugin §7 lineage, from the donor manifest\nlayer's types): the runtime shape [`type_accepts`] judges an authored\nYAML value against a declared [`Type`]. `Map` carries `evidence`'s\n`{kind, ref}` structure (and any other future record-shaped attr)."
+          },
+          "OptionValue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "description": "`all`, or a word such as the strength of a binding.",
+                "type": "string"
+              },
+              {
+                "description": "Statuses, cases or lanes.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "description": "A value decided for each scenario by a CEL expression.",
+                "properties": {
+                  "cel": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cel"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "The shapes the value of an option has in an answer, for the schema: `Options::to_json` writes them."
           },
           "PartitionLayout": {
             "description": "The name layout one record kind's files follow in every store —\ndesign D3's `partition: LayoutDescriptor`, built from\n[`RecordKind::partition_template`] (canon-model's component table — never\na second, hand-written layout table).",
@@ -11481,27 +11710,9 @@
                 },
                 "type": "array"
               },
-              "evidence_binding": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/EvidenceBindingSurface"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "`experimental.evidence_binding`. Skipped when absent (off by\ndefault)."
-              },
-              "reviews": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/ReviewsSurface"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "`reviews:` (0.61), the review round cap. Skipped when absent (no round is capped)."
+              "lint": {
+                "$ref": "#/schemas/LintSurface",
+                "description": "The lint rules (0.73), as `canon policy get` shows them."
               },
               "risk_routing": {
                 "additionalProperties": {
@@ -11514,20 +11725,6 @@
                   "$ref": "#/schemas/RiskTierSurface"
                 },
                 "type": "object"
-              },
-              "spec_coverage": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/SpecCoverageSurface"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "s44's opt-in spec-corpus requirement. `None` (JSON `null`) = the\nsection is absent, which is a DIFFERENT fact from\n`require_evidence: false` and stays distinguishable here: an\nauthor needs to see whether the repo opted in at all."
-              },
-              "staleness": {
-                "$ref": "#/schemas/StalenessSurface"
               },
               "trust_required": {
                 "additionalProperties": {
@@ -11545,10 +11742,9 @@
             "required": [
               "trust_required",
               "trust_sample",
-              "staleness",
               "risk_routing",
               "risk_tiers",
-              "spec_coverage",
+              "lint",
               "clean",
               "diagnostics"
             ],
@@ -11582,94 +11778,6 @@
             ],
             "type": "object"
           },
-          "RequireAuditSurface": {
-            "description": "`spec_coverage.require_audit` in the `policy` section, keyed like\n`policy.yaml` (0.15 D3). `scope` is the resolved status list (the\ndefault `[verifying, shipped]` when the key is omitted); empty means\nevery scenario.",
-            "properties": {
-              "rate": {
-                "type": "number"
-              },
-              "scope": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "seed": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "rate",
-              "seed",
-              "scope"
-            ],
-            "type": "object"
-          },
-          "RequireCiRunSurface": {
-            "description": "`spec_coverage.require_ci_run` in the `policy` section, keyed like\n`policy.yaml` (0.40). `scope` is the resolved status list (the default\n`[shipped]` when the key is omitted); empty means every scenario.\n`min_cases` is omitted when the policy sets none.",
-            "properties": {
-              "min_cases": {
-                "format": "uint64",
-                "minimum": 0,
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "scope": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "scope"
-            ],
-            "type": "object"
-          },
-          "RequireProofSurface": {
-            "description": "`spec_coverage.require_proof` in the `policy` section, keyed like `policy.yaml` (0.56). `scope` is\nthe resolved status list (the default `[verifying, shipped]` when the key is omitted); empty means\nevery scenario. `mode` is `require` or `warn`.",
-            "properties": {
-              "mode": {
-                "type": "string"
-              },
-              "scope": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "scope",
-              "mode"
-            ],
-            "type": "object"
-          },
-          "RequireReviewSurface": {
-            "description": "`spec_coverage.require_review` in the `policy` section, keyed like\n`policy.yaml`. `scope` is the resolved status list (the default\n`[verifying, shipped]` when the key is omitted); empty means every\nscenario.",
-            "properties": {
-              "block_on_findings": {
-                "type": "boolean"
-              },
-              "distinct_actor": {
-                "type": "boolean"
-              },
-              "scope": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "scope",
-              "distinct_actor",
-              "block_on_findings"
-            ],
-            "type": "object"
-          },
           "ResolvedPlugin": {
             "properties": {
               "options": {
@@ -11689,7 +11797,7 @@
             "type": "object"
           },
           "ReviewRequirementSurface": {
-            "description": "The same requirement in the camelCase `review` section.",
+            "description": "What `review-missing` asks for, in the `review` section.",
             "properties": {
               "blockOnFindings": {
                 "type": "boolean"
@@ -11737,7 +11845,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "`spec_coverage.require_review`. `None` = not required here\n(absent, or `spec_coverage` itself is absent or invalid)."
+                "description": "What the rule `review-missing` asks for. `None` = not required here (its level is not `error`)."
               },
               "reviewFields": {
                 "additionalProperties": {
@@ -11754,42 +11862,6 @@
               "requireReview"
             ],
             "type": "object"
-          },
-          "ReviewsSurface": {
-            "anyOf": [
-              {
-                "properties": {
-                  "max_rounds": {
-                    "format": "uint32",
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  "since": {
-                    "description": "The cap's start time (0.61.5), in UTC. Skipped when the policy sets none.",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "max_rounds"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "invalid": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "invalid"
-                ],
-                "type": "object"
-              }
-            ],
-            "description": "`reviews:` (0.61), keyed like `policy.yaml` (`max_rounds`, `since`). Untagged like [`SpecCoverageSurface`]."
           },
           "RiskTierSurface": {
             "properties": {
@@ -11833,119 +11905,86 @@
             ],
             "type": "string"
           },
-          "SpecCoverageSurface": {
-            "anyOf": [
-              {
-                "properties": {
-                  "exclude_lanes": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "require_audit": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/schemas/RequireAuditSurface"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Omitted when the sub-section is absent."
-                  },
-                  "require_cases": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "require_ci_run": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/schemas/RequireCiRunSurface"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Omitted when the sub-section is absent."
-                  },
-                  "require_evidence": {
-                    "type": "boolean"
-                  },
-                  "require_proof": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/schemas/RequireProofSurface"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Omitted when the sub-section is absent."
-                  },
-                  "require_review": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/schemas/RequireReviewSurface"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "`null` when the sub-section is absent."
-                  },
-                  "scope": {
-                    "description": "Empty means every scenario.",
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  }
+          "RuleLine": {
+            "description": "One lint rule as the policy in force sets it, or at its default.",
+            "properties": {
+              "default": {
+                "$ref": "#/schemas/Level",
+                "description": "The level of the rule in a policy that does not write it."
+              },
+              "level": {
+                "$ref": "#/schemas/Level"
+              },
+              "options": {
+                "additionalProperties": {
+                  "$ref": "#/schemas/OptionValue"
                 },
-                "required": [
-                  "require_evidence",
-                  "scope",
-                  "exclude_lanes",
-                  "require_cases",
-                  "require_review"
-                ],
+                "description": "Every option the rule takes, by name, with the value it has.",
                 "type": "object"
               },
+              "rule": {
+                "type": "string"
+              },
+              "since": {
+                "$ref": "#/schemas/RuleSince"
+              }
+            },
+            "required": [
+              "rule",
+              "level",
+              "options",
+              "default",
+              "since"
+            ],
+            "type": "object"
+          },
+          "RuleSince": {
+            "description": "Since when a rule has the level and the options it has now.",
+            "oneOf": [
               {
+                "description": "Always: it judges every record.",
                 "properties": {
-                  "invalid": {
+                  "kind": {
+                    "const": "beginning",
                     "type": "string"
                   }
                 },
                 "required": [
-                  "invalid"
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The policy was approved with them at `at`; an earlier record is judged by what was approved then.",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "approval",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "at"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "No approval covers them yet: they judge what is written now and no earlier record.",
+                "properties": {
+                  "kind": {
+                    "const": "unapproved",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
                 ],
                 "type": "object"
               }
-            ],
-            "description": "`spec_coverage`, keyed like `policy.yaml`. Serialized untagged: an\nactive section is its fields; a present-but-unusable one is\n`{\"invalid\": \"<detail>\"}`."
-          },
-          "StalenessSurface": {
-            "properties": {
-              "max_commits_behind": {
-                "$ref": "#/schemas/PolicyFieldSurface"
-              },
-              "mode": {
-                "description": "`off`, `warn` or `require` (`staleness.mode`; `require` when absent).",
-                "type": "string"
-              },
-              "surface_scoped": {
-                "$ref": "#/schemas/PolicyFieldSurface"
-              }
-            },
-            "required": [
-              "mode",
-              "max_commits_behind",
-              "surface_scoped"
-            ],
-            "type": "object"
+            ]
           },
           "Type": {
             "oneOf": [
@@ -18217,7 +18256,7 @@
             "domain": {
               "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
             },
-            "help": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under require_review.distinct_actor a review from this session does not count",
+            "help": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under `distinct_actor` of the rule `review-missing` a review from this session does not count",
             "name": "session",
             "x-canon": {
               "option": "--session"
@@ -18344,7 +18383,7 @@
             "cli": {
               "valueName": "LEVEL"
             },
-            "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+            "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under the lint rule `proof-level`",
             "name": "proof",
             "possibleValues": [
               "package",
@@ -19283,7 +19322,7 @@
                 "type": "boolean"
               },
               "proof": {
-                "description": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+                "description": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under the lint rule `proof-level`",
                 "enum": [
                   "package",
                   "stack",
@@ -19336,7 +19375,7 @@
                 "type": "string"
               },
               "session": {
-                "description": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under require_review.distinct_actor a review from this session does not count",
+                "description": "The attesting session (recorded as actor.session_id): `--session`, else the CANON_SESSION environment variable, else the harness's own (PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set). A value that differs from the harness's is refused. Under `distinct_actor` of the rule `review-missing` a review from this session does not count",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
@@ -19707,7 +19746,7 @@
             "cli": {
               "valueName": "LEVEL"
             },
-            "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+            "help": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under the lint rule `proof-level`",
             "name": "proof",
             "possibleValues": [
               "package",
@@ -20495,7 +20534,7 @@
                 "type": "boolean"
               },
               "proof": {
-                "description": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under `spec_coverage.require_proof`",
+                "description": "Where the code under test ran (`package`, `stack` or `live`; default `package`): `package` is a test inside one package against fakes or memory stores, `stack` a real database or service started for the test, `live` the real server or device a person uses. On every record. A scenario tagged `@proof:live` (or `@proof:stack`) closes on matching evidence only under the lint rule `proof-level`",
                 "enum": [
                   "package",
                   "stack",
@@ -25041,7 +25080,7 @@
             "cli": {
               "valueName": "REF"
             },
-            "help": "The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it",
+            "help": "The human's decision that lets a round past the policy's review round cap (`review-rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it",
             "name": "escalation",
             "x-canon": {
               "option": "--escalation"
@@ -25285,7 +25324,7 @@
               "escalation"
             ],
             "code": "FINDING_ARGUMENT_INVALID",
-            "description": "`--escalation` names the human's decision an over-cap round rests on: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`)."
+            "description": "`--escalation` names the human's decision an over-cap round rests on: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `max_rounds` (`ESCALATION_UNNEEDED`)."
           }
         ],
         "x-canon": {
@@ -25584,7 +25623,7 @@
                 "type": "string"
               },
               "escalation": {
-                "description": "The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it",
+                "description": "The human's decision that lets a round past the policy's review round cap (`review-rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `escalation`, and a close keeps it; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded in the finding's stage is refused with or without it",
                 "type": "string"
               },
               "fileRef": {
@@ -27425,7 +27464,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/GateCheckReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           }
         ],
         "summary": "Run the coverage/ledger/staleness/trust checks (0 clean, 1 red, 2 usage)",
@@ -27517,7 +27556,7 @@
                 "type": "string"
               },
               "warned": {
-                "description": "How many entries `warnings` has.",
+                "description": "How many entries of `warnings` the mode let pass.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -27643,6 +27682,20 @@
                   "null"
                 ]
               },
+              "lowered": {
+                "description": "The lint rules below their default (0.73), whether or not anything breaks them; absent when none is.",
+                "items": {
+                  "$ref": "#/schemas/GateLowered"
+                },
+                "type": "array"
+              },
+              "passedOver": {
+                "description": "The lint rules that judged earlier records by what was approved when they were written (0.73); absent when none did.",
+                "items": {
+                  "$ref": "#/schemas/GatePassedOver"
+                },
+                "type": "array"
+              },
               "pullRequest": {
                 "anyOf": [
                   {
@@ -27678,6 +27731,13 @@
                 },
                 "type": "array"
               },
+              "triggerClaims": {
+                "description": "The requirements of a `--diff` check that the `touches` of the briefs asked of some changes and not of others\n(0.73); absent when each was asked of all.",
+                "items": {
+                  "$ref": "#/schemas/GateTriggerClaim"
+                },
+                "type": "array"
+              },
               "unverifiable": {
                 "description": "Present (`true`) when nothing was examined, so a vacuous pass does not read as clean, and when what the check asks\nabout could not be read (`reasons`).",
                 "type": [
@@ -27703,7 +27763,7 @@
                 "type": "array"
               },
               "warnings": {
-                "description": "The process problems advisory mode lets pass (0.62), shaped like violations; absent while the mode is off.",
+                "description": "What the lint rules below `error` say (0.73) and the process problems advisory mode lets pass (0.62), shaped like\nviolations; absent when there is none and the mode is off.",
                 "items": {
                   "$ref": "#/schemas/GateViolation"
                 },
@@ -27720,6 +27780,40 @@
               "alcoa"
             ],
             "title": "GateCheckReport",
+            "type": "object"
+          },
+          "GateLowered": {
+            "description": "A lint rule the policy sets below its default.",
+            "properties": {
+              "level": {
+                "$ref": "#/schemas/Level"
+              },
+              "rule": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "rule",
+              "level"
+            ],
+            "type": "object"
+          },
+          "GatePassedOver": {
+            "description": "How many earlier records one lint rule judged more leniently than the policy in force says.",
+            "properties": {
+              "count": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "rule": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "rule",
+              "count"
+            ],
             "type": "object"
           },
           "GatePullRequest": {
@@ -27775,11 +27869,65 @@
             ],
             "type": "object"
           },
+          "GateTriggerClaim": {
+            "description": "Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out, or where a change's\n`touches` did not count for its answer (0.73).",
+            "properties": {
+              "answeredBefore": {
+                "description": "The changes whose `touches` leaves no other change out, their answer being older than the first change of a file it\nnames; absent when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "asked": {
+                "description": "The changes it was asked of.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "notAsked": {
+                "description": "The changes it was not asked of: their `touches` names none of the files that raised it, and other changes name\nevery one.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "trigger": {
+                "description": "The trigger id.",
+                "type": "string"
+              },
+              "undated": {
+                "description": "The changes whose `touches` leaves no other change out, the dates that would say whether their answer is newer\nthan the files it names not being readable; absent when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "trigger",
+              "asked",
+              "notAsked"
+            ],
+            "type": "object"
+          },
           "GateViolation": {
             "description": "One violation of `canon gate check`.",
             "properties": {
               "class": {
                 "type": "string"
+              },
+              "level": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/Level"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The level the rule is broken at: `error` in `violations`, below it in `warnings`."
               },
               "line": {
                 "description": "The grep-stable wire line: `<class> <subject> — <message>`.",
@@ -27790,6 +27938,13 @@
               },
               "reason": {
                 "description": "The name of the violation's reason, for a class that has several: a reader counts on it and never reads it back\nout of `message`. `ship_unproven` is an `open-blocker` an older brief approval would settle, had the history\nproven the ship.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rule": {
+                "description": "The lint rule the violation is of (0.73); absent for one no level reaches.",
                 "type": [
                   "string",
                   "null"
@@ -27917,6 +28072,36 @@
               "unlink"
             ],
             "type": "string"
+          },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
           },
           "Moved": {
             "description": "A setting, a text or a link that was written after the approval of a change of the pull request.",
@@ -28054,7 +28239,7 @@
                 ]
               },
               "warnOnly": {
-                "description": "`true` for a group `staleness.mode: warn` lets pass.",
+                "description": "`true` for a group the level of its rule lets pass.",
                 "type": "boolean"
               }
             },
@@ -34810,7 +34995,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
-            "help": "With --commit, record the human's answer to a plan that re-binds `Approved:` lines on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit such a plan only with it",
+            "help": "With --commit, record the human's answer to a plan that re-binds `Approved:` lines or moves the policy into `lint` on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit such a plan only with it",
             "name": "relayedVia",
             "x-canon": {
               "option": "--relayed-via"
@@ -34823,7 +35008,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$"
             },
-            "help": "With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines",
+            "help": "With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits",
             "name": "relayRef",
             "x-canon": {
               "option": "--relay-ref"
@@ -34851,7 +35036,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
-            "help": "With --relayed-via, who the human is",
+            "help": "Who approves the plan: required to commit one that moves the policy into `lint`, and with --relayed-via",
             "name": "approver",
             "x-canon": {
               "option": "--approver"
@@ -34861,7 +35046,7 @@
             "cli": {
               "valueName": "TEXT"
             },
-            "help": "With --relayed-via, the human's answer as they gave it",
+            "help": "With --approver, what they said; with --relayed-via, their answer as they gave it",
             "name": "note",
             "x-canon": {
               "option": "--note"
@@ -34923,19 +35108,10 @@
           },
           {
             "if": {
-              "name": "approver"
-            },
-            "require": [
-              "relayedVia"
-            ],
-            "rule": "requires"
-          },
-          {
-            "if": {
               "name": "note"
             },
             "require": [
-              "relayedVia"
+              "approver"
             ],
             "rule": "requires"
           },
@@ -34967,6 +35143,12 @@
           "MIGRATION_REQUIRED",
           "MIGRATION_UNAVAILABLE",
           "OWNER_DENIED",
+          "POLICY_APPROVAL_CORRUPT",
+          "POLICY_APPROVAL_DENIED",
+          "POLICY_APPROVAL_UNAVAILABLE",
+          "POLICY_DENIED",
+          "POLICY_INVALID",
+          "POLICY_UNAVAILABLE",
           "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
           "REMOTE_CREDENTIALS_INVALID",
@@ -35006,7 +35188,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/MigrateReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           }
         ],
         "planMemory": {
@@ -35132,7 +35314,7 @@
                 "type": "string"
               },
               "approver": {
-                "description": "With --relayed-via, who the human is",
+                "description": "Who approves the plan: required to commit one that moves the policy into `lint`, and with --relayed-via",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
@@ -35151,7 +35333,7 @@
                 "type": "boolean"
               },
               "note": {
-                "description": "With --relayed-via, the human's answer as they gave it",
+                "description": "With --approver, what they said; with --relayed-via, their answer as they gave it",
                 "type": "string"
               },
               "planDigest": {
@@ -35163,12 +35345,12 @@
                 "type": "boolean"
               },
               "relayRef": {
-                "description": "With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits that re-bind `Approved:` lines",
+                "description": "With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>` like `issue:123`, or an `https://` URL): required for relayed commits",
                 "pattern": "^\\p{White_Space}*[^\\p{White_Space}]+\\p{White_Space}*$",
                 "type": "string"
               },
               "relayedVia": {
-                "description": "With --commit, record the human's answer to a plan that re-binds `Approved:` lines on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit such a plan only with it",
+                "description": "With --commit, record the human's answer to a plan that re-binds `Approved:` lines or moves the policy into `lint` on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`); an agent role may commit such a plan only with it",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
@@ -35316,6 +35498,36 @@
             ],
             "type": "object"
           },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
+          },
           "MigrateReport": {
             "description": "`canon migrate`'s `data`: the plan, the steps it printed and, once it\nrebuilt the scenario index, how many records that wrote.",
             "properties": {
@@ -35385,6 +35597,17 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "policy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PolicyMove"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The old keys of `.canon/policy.yaml` as its `lint` section, when the plan is that move (0.73)."
+              },
               "steps": {
                 "description": "What the run planned, did and noted, one line each.",
                 "items": {
@@ -35413,6 +35636,171 @@
             ],
             "title": "MigrateReport",
             "type": "object"
+          },
+          "MovedRule": {
+            "description": "One rule before and after the move.",
+            "properties": {
+              "after": {
+                "$ref": "#/schemas/RuleSetting"
+              },
+              "before": {
+                "$ref": "#/schemas/RuleSetting"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "since": {
+                "$ref": "#/schemas/RuleSince",
+                "description": "Since when it holds once the move is approved. `unapproved`: from that approval on, because the policy was edited\nafter the approval before."
+              }
+            },
+            "required": [
+              "rule",
+              "before",
+              "after",
+              "since"
+            ],
+            "type": "object"
+          },
+          "OptionValue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "description": "`all`, or a word such as the strength of a binding.",
+                "type": "string"
+              },
+              {
+                "description": "Statuses, cases or lanes.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "description": "A value decided for each scenario by a CEL expression.",
+                "properties": {
+                  "cel": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cel"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "The shapes the value of an option has in an answer, for the schema: `Options::to_json` writes them."
+          },
+          "PolicyMove": {
+            "description": "What moving the old keys does to the policy.",
+            "properties": {
+              "lint": {
+                "description": "The `lint` section that is written; absent when the old keys asked for nothing.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "loosened": {
+                "description": "The one verdict that changes, when this policy meets it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "oldKeys": {
+                "description": "The keys that go.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "rules": {
+                "description": "Each rule the section writes, as the old keys asked for it and as the section does.",
+                "items": {
+                  "$ref": "#/schemas/MovedRule"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "oldKeys",
+              "rules"
+            ],
+            "type": "object"
+          },
+          "RuleSetting": {
+            "description": "A level with every option of its rule.",
+            "properties": {
+              "level": {
+                "$ref": "#/schemas/Level"
+              },
+              "options": {
+                "additionalProperties": {
+                  "$ref": "#/schemas/OptionValue"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "level",
+              "options"
+            ],
+            "type": "object"
+          },
+          "RuleSince": {
+            "description": "Since when a rule has the level and the options it has now.",
+            "oneOf": [
+              {
+                "description": "Always: it judges every record.",
+                "properties": {
+                  "kind": {
+                    "const": "beginning",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The policy was approved with them at `at`; an earlier record is judged by what was approved then.",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "approval",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "at"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "No approval covers them yet: they judge what is written now and no earlier record.",
+                "properties": {
+                  "kind": {
+                    "const": "unapproved",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "ViolationEntry": {
             "description": "One format violation as `--json` shows it.",
@@ -35536,7 +35924,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/MigrateReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           }
         ],
         "planMemory": {
@@ -35741,6 +36129,36 @@
             ],
             "type": "object"
           },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
+          },
           "MigrateReport": {
             "description": "`canon migrate`'s `data`: the plan, the steps it printed and, once it\nrebuilt the scenario index, how many records that wrote.",
             "properties": {
@@ -35810,6 +36228,17 @@
                 "minLength": 1,
                 "type": "string"
               },
+              "policy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PolicyMove"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The old keys of `.canon/policy.yaml` as its `lint` section, when the plan is that move (0.73)."
+              },
               "steps": {
                 "description": "What the run planned, did and noted, one line each.",
                 "items": {
@@ -35838,6 +36267,171 @@
             ],
             "title": "MigrateReport",
             "type": "object"
+          },
+          "MovedRule": {
+            "description": "One rule before and after the move.",
+            "properties": {
+              "after": {
+                "$ref": "#/schemas/RuleSetting"
+              },
+              "before": {
+                "$ref": "#/schemas/RuleSetting"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "since": {
+                "$ref": "#/schemas/RuleSince",
+                "description": "Since when it holds once the move is approved. `unapproved`: from that approval on, because the policy was edited\nafter the approval before."
+              }
+            },
+            "required": [
+              "rule",
+              "before",
+              "after",
+              "since"
+            ],
+            "type": "object"
+          },
+          "OptionValue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "description": "`all`, or a word such as the strength of a binding.",
+                "type": "string"
+              },
+              {
+                "description": "Statuses, cases or lanes.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "description": "A value decided for each scenario by a CEL expression.",
+                "properties": {
+                  "cel": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cel"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "The shapes the value of an option has in an answer, for the schema: `Options::to_json` writes them."
+          },
+          "PolicyMove": {
+            "description": "What moving the old keys does to the policy.",
+            "properties": {
+              "lint": {
+                "description": "The `lint` section that is written; absent when the old keys asked for nothing.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "loosened": {
+                "description": "The one verdict that changes, when this policy meets it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "oldKeys": {
+                "description": "The keys that go.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "rules": {
+                "description": "Each rule the section writes, as the old keys asked for it and as the section does.",
+                "items": {
+                  "$ref": "#/schemas/MovedRule"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "oldKeys",
+              "rules"
+            ],
+            "type": "object"
+          },
+          "RuleSetting": {
+            "description": "A level with every option of its rule.",
+            "properties": {
+              "level": {
+                "$ref": "#/schemas/Level"
+              },
+              "options": {
+                "additionalProperties": {
+                  "$ref": "#/schemas/OptionValue"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "level",
+              "options"
+            ],
+            "type": "object"
+          },
+          "RuleSince": {
+            "description": "Since when a rule has the level and the options it has now.",
+            "oneOf": [
+              {
+                "description": "Always: it judges every record.",
+                "properties": {
+                  "kind": {
+                    "const": "beginning",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The policy was approved with them at `at`; an earlier record is judged by what was approved then.",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "approval",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "at"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "No approval covers them yet: they judge what is written now and no earlier record.",
+                "properties": {
+                  "kind": {
+                    "const": "unapproved",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "ViolationEntry": {
             "description": "One format violation as `--json` shows it.",
@@ -37781,6 +38375,10 @@
               "approvedBy": {
                 "type": "string"
               },
+              "historyLost": {
+                "description": "The policy approved before could not be found, so its lint rules count as turned on by this approval: they judge no\nrecord written before it.",
+                "type": "boolean"
+              },
               "policy": {
                 "type": "string"
               },
@@ -37897,6 +38495,10 @@
               "approvedBy": {
                 "type": "string"
               },
+              "historyLost": {
+                "description": "The policy approved before could not be found, so its lint rules count as turned on by this approval: they judge no\nrecord written before it.",
+                "type": "boolean"
+              },
               "nextOmitted": {
                 "description": "How many further `meta.next` steps were left out past the limit",
                 "minimum": 1,
@@ -37994,7 +38596,7 @@
             "schemaRef": "#/schemas/PolicyShowReport"
           }
         ],
-        "summary": "Show the policy's digest and its approval (who, when, which bytes)",
+        "summary": "Show the policy's digest, its approval (who, when, which bytes) and every lint rule: its level, its options, since when",
         "x-canon": {
           "roles": [
             "orchestrator"
@@ -38068,8 +38670,73 @@
             },
             "type": "object"
           },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
+          },
+          "OptionValue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "description": "`all`, or a word such as the strength of a binding.",
+                "type": "string"
+              },
+              {
+                "description": "Statuses, cases or lanes.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "description": "A value decided for each scenario by a CEL expression.",
+                "properties": {
+                  "cel": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cel"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "The shapes the value of an option has in an answer, for the schema: `Options::to_json` writes them."
+          },
           "PolicyShowReport": {
-            "description": "`canon policy get`: the policy's digest and what its approval says.",
+            "description": "`canon policy get`: the policy's digest, what its approval says, and every lint rule.",
             "properties": {
               "approval": {
                 "type": "string"
@@ -38100,6 +38767,13 @@
                   "null"
                 ]
               },
+              "lintProblems": {
+                "description": "What is wrong with the `lint` section. The rule of a wrong entry is in `rules` at its default.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "note": {
                 "type": [
                   "string",
@@ -38127,6 +38801,13 @@
                 ],
                 "description": "Set when an agent recorded the approval for the human."
               },
+              "rules": {
+                "description": "Every lint rule with its level and options, those the policy does not write included, and since when it is so.",
+                "items": {
+                  "$ref": "#/schemas/RuleLine"
+                },
+                "type": "array"
+              },
               "state": {
                 "description": "`none`, `approved`, `unapproved`, `changed` or `unreadable`.",
                 "type": "string"
@@ -38142,10 +38823,92 @@
               "approvedDigest",
               "note",
               "relay",
-              "detail"
+              "detail",
+              "rules"
             ],
             "title": "PolicyShowReport",
             "type": "object"
+          },
+          "RuleLine": {
+            "description": "One lint rule as the policy in force sets it, or at its default.",
+            "properties": {
+              "default": {
+                "$ref": "#/schemas/Level",
+                "description": "The level of the rule in a policy that does not write it."
+              },
+              "level": {
+                "$ref": "#/schemas/Level"
+              },
+              "options": {
+                "additionalProperties": {
+                  "$ref": "#/schemas/OptionValue"
+                },
+                "description": "Every option the rule takes, by name, with the value it has.",
+                "type": "object"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "since": {
+                "$ref": "#/schemas/RuleSince"
+              }
+            },
+            "required": [
+              "rule",
+              "level",
+              "options",
+              "default",
+              "since"
+            ],
+            "type": "object"
+          },
+          "RuleSince": {
+            "description": "Since when a rule has the level and the options it has now.",
+            "oneOf": [
+              {
+                "description": "Always: it judges every record.",
+                "properties": {
+                  "kind": {
+                    "const": "beginning",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The policy was approved with them at `at`; an earlier record is judged by what was approved then.",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "approval",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "at"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "No approval covers them yet: they judge what is written now and no earlier record.",
+                "properties": {
+                  "kind": {
+                    "const": "unapproved",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
           }
         }
       }
@@ -41982,7 +42745,7 @@
             "cli": {
               "valueName": "REF"
             },
-            "help": "The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `plan.escalation`; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded is refused with or without it",
+            "help": "The human's decision that lets a round past the policy's review round cap (`review-rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `plan.escalation`; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded is refused with or without it",
             "name": "escalation",
             "x-canon": {
               "option": "--escalation"
@@ -42150,7 +42913,7 @@
               "escalation"
             ],
             "code": "REVIEW_ARGUMENT_INVALID",
-            "description": "`--escalation` names the human's decision an over-cap round rests on: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `reviews.max_rounds` (`ESCALATION_UNNEEDED`)."
+            "description": "`--escalation` names the human's decision an over-cap round rests on: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL (reason `ESCALATION_SHAPE`); whether it lifts the round reads the policy's `max_rounds` (`ESCALATION_UNNEEDED`)."
           }
         ],
         "x-canon": {
@@ -42381,7 +43144,7 @@
                 "type": "string"
               },
               "escalation": {
-                "description": "The human's decision that lets a round past the policy's review round cap (`reviews.max_rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `plan.escalation`; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded is refused with or without it",
+                "description": "The human's decision that lets a round past the policy's review round cap (`review-rounds`) be written: one line, the decision ticket `GT-<number>` (`gt-` is recorded as `GT-`), `MEM-<id>` or an `https://` URL. Stored with the actor as `plan.escalation`; refused when the round is within the cap or the policy sets no cap. A round lower than one already recorded is refused with or without it",
                 "type": "string"
               },
               "project": {
@@ -45213,7 +45976,7 @@
             "cli": {
               "valueName": "LEVEL"
             },
-            "help": "Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under `spec_coverage.require_proof` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`",
+            "help": "Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under the lint rule `proof-level` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`",
             "name": "proof",
             "possibleValues": [
               "package",
@@ -45584,7 +46347,7 @@
                 "type": "string"
               },
               "proof": {
-                "description": "Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under `spec_coverage.require_proof` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`",
+                "description": "Optional proof tag: where the scenario must be proven (`package`, `stack` or `live`, ordered `package < stack < live`; a scenario with no tag is `package`). Writes `@proof:<level>`; under the lint rule `proof-level` a `@proof:live` scenario closes only on evidence recorded with `canon evidence add --proof live`",
                 "enum": [
                   "package",
                   "stack",
@@ -49065,6 +49828,7 @@
                 "danglingReferences",
                 "inputs.digest",
                 "inputs.files",
+                "lint",
                 "policy",
                 "recordsMissing",
                 "roadmap",
@@ -49077,7 +49841,7 @@
               "records": ""
             },
             "schemaRef": "#/schemas/StatusReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           }
         ],
         "summary": "Show where this repo stands: subjects by status, their gaps, and the next commands",
@@ -49282,7 +50046,7 @@
                 "type": "integer"
               },
               "owed": {
-                "description": "Sampled scenarios still owing an audit: none recorded, or the\nlatest is `indeterminate`.",
+                "description": "Sampled scenarios still owing an audit: none recorded, or the\nlatest is `indeterminate`. Empty at `warn`, which only counts them ([`Self::warned`]).",
                 "items": {
                   "$ref": "#/schemas/AuditEntry"
                 },
@@ -49296,7 +50060,13 @@
                 "type": "array"
               },
               "sampled": {
-                "description": "In-scope scenarios `spec_coverage.require_audit` sampled (0 when\nit is off).",
+                "description": "In-scope scenarios `audit-missing` sampled (0 below `warn`).",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "warned": {
+                "description": "How many sampled scenarios owe an audit `audit-missing` only warns of (0.73); absent when none does.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -49525,11 +50295,19 @@
             "description": "The finding counts `canon status` shows.",
             "properties": {
               "advisories": {
+                "description": "The findings at `warn`.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "blockers": {
+                "description": "The findings at `error`.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "info": {
+                "description": "The findings at `info`, when there are any.",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -49778,6 +50556,86 @@
             ],
             "type": "object"
           },
+          "Level": {
+            "description": "What a rule that is broken does, from the least to the most.",
+            "oneOf": [
+              {
+                "const": "off",
+                "description": "Not asked.",
+                "type": "string"
+              },
+              {
+                "const": "hint",
+                "description": "In `--json` only.",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "description": "Counted in the text, whole in `--json`.",
+                "type": "string"
+              },
+              {
+                "const": "warn",
+                "description": "Said, and never holds anything.",
+                "type": "string"
+              },
+              {
+                "const": "error",
+                "description": "Fails the gate and refuses the write.",
+                "type": "string"
+              }
+            ]
+          },
+          "LintLine": {
+            "description": "One violation of a lint rule.",
+            "properties": {
+              "level": {
+                "$ref": "#/schemas/Level"
+              },
+              "message": {
+                "type": "string"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "rule",
+              "level",
+              "subject",
+              "message"
+            ],
+            "type": "object"
+          },
+          "LintStanding": {
+            "description": "[`StatusReport::lint`]. What a rule says at `info` or `hint` is `canon gate check`'s alone to tell.",
+            "properties": {
+              "violations": {
+                "description": "What `canon gate check` fails on, of the rules at `error`.",
+                "items": {
+                  "$ref": "#/schemas/LintLine"
+                },
+                "type": "array"
+              },
+              "warned": {
+                "additionalProperties": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "How many warnings each rule at `warn` has.",
+                "type": "object"
+              }
+            },
+            "required": [
+              "violations",
+              "warned"
+            ],
+            "type": "object"
+          },
           "MissingCase": {
             "properties": {
               "case": {
@@ -49799,6 +50657,41 @@
             ],
             "type": "object"
           },
+          "OptionValue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "description": "`all`, or a word such as the strength of a binding.",
+                "type": "string"
+              },
+              {
+                "description": "Statuses, cases or lanes.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "description": "A value decided for each scenario by a CEL expression.",
+                "properties": {
+                  "cel": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cel"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "The shapes the value of an option has in an answer, for the schema: `Options::to_json` writes them."
+          },
           "PolicyStatus": {
             "properties": {
               "level": {
@@ -49808,25 +50701,23 @@
                   "null"
                 ]
               },
+              "lint": {
+                "description": "The rules the policy's `lint` section writes (0.73); absent without the section.",
+                "items": {
+                  "$ref": "#/schemas/RuleLine"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
               "present": {
                 "description": "Whether `.canon/policy.yaml` exists.",
                 "type": "boolean"
-              },
-              "spec_coverage": {
-                "anyOf": [
-                  {
-                    "$ref": "#/schemas/SpecCoverageSurface"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "The effective `spec_coverage` section, keyed like `policy.yaml`\n(the same shape `canon context --json` prints); `null` when absent."
               }
             },
             "required": [
               "present",
-              "spec_coverage",
               "level"
             ],
             "type": "object"
@@ -49931,94 +50822,6 @@
             ],
             "type": "object"
           },
-          "RequireAuditSurface": {
-            "description": "`spec_coverage.require_audit` in the `policy` section, keyed like\n`policy.yaml` (0.15 D3). `scope` is the resolved status list (the\ndefault `[verifying, shipped]` when the key is omitted); empty means\nevery scenario.",
-            "properties": {
-              "rate": {
-                "type": "number"
-              },
-              "scope": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "seed": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "rate",
-              "seed",
-              "scope"
-            ],
-            "type": "object"
-          },
-          "RequireCiRunSurface": {
-            "description": "`spec_coverage.require_ci_run` in the `policy` section, keyed like\n`policy.yaml` (0.40). `scope` is the resolved status list (the default\n`[shipped]` when the key is omitted); empty means every scenario.\n`min_cases` is omitted when the policy sets none.",
-            "properties": {
-              "min_cases": {
-                "format": "uint64",
-                "minimum": 0,
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
-              "scope": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "scope"
-            ],
-            "type": "object"
-          },
-          "RequireProofSurface": {
-            "description": "`spec_coverage.require_proof` in the `policy` section, keyed like `policy.yaml` (0.56). `scope` is\nthe resolved status list (the default `[verifying, shipped]` when the key is omitted); empty means\nevery scenario. `mode` is `require` or `warn`.",
-            "properties": {
-              "mode": {
-                "type": "string"
-              },
-              "scope": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "scope",
-              "mode"
-            ],
-            "type": "object"
-          },
-          "RequireReviewSurface": {
-            "description": "`spec_coverage.require_review` in the `policy` section, keyed like\n`policy.yaml`. `scope` is the resolved status list (the default\n`[verifying, shipped]` when the key is omitted); empty means every\nscenario.",
-            "properties": {
-              "block_on_findings": {
-                "type": "boolean"
-              },
-              "distinct_actor": {
-                "type": "boolean"
-              },
-              "scope": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "scope",
-              "distinct_actor",
-              "block_on_findings"
-            ],
-            "type": "object"
-          },
           "Requires": {
             "description": "What an entry requires of a brief before its role may approve it.",
             "oneOf": [
@@ -50093,6 +50896,87 @@
               "violationsCount"
             ],
             "type": "object"
+          },
+          "RuleLine": {
+            "description": "One lint rule as the policy in force sets it, or at its default.",
+            "properties": {
+              "default": {
+                "$ref": "#/schemas/Level",
+                "description": "The level of the rule in a policy that does not write it."
+              },
+              "level": {
+                "$ref": "#/schemas/Level"
+              },
+              "options": {
+                "additionalProperties": {
+                  "$ref": "#/schemas/OptionValue"
+                },
+                "description": "Every option the rule takes, by name, with the value it has.",
+                "type": "object"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "since": {
+                "$ref": "#/schemas/RuleSince"
+              }
+            },
+            "required": [
+              "rule",
+              "level",
+              "options",
+              "default",
+              "since"
+            ],
+            "type": "object"
+          },
+          "RuleSince": {
+            "description": "Since when a rule has the level and the options it has now.",
+            "oneOf": [
+              {
+                "description": "Always: it judges every record.",
+                "properties": {
+                  "kind": {
+                    "const": "beginning",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "The policy was approved with them at `at`; an earlier record is judged by what was approved then.",
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "approval",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "at"
+                ],
+                "type": "object"
+              },
+              {
+                "description": "No approval covers them yet: they judge what is written now and no earlier record.",
+                "properties": {
+                  "kind": {
+                    "const": "unapproved",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "ScopeExempt": {
             "description": "The scenarios a chore does not ask evidence for by code scope (0.38).",
@@ -50201,100 +51085,6 @@
             ],
             "type": "object"
           },
-          "SpecCoverageSurface": {
-            "anyOf": [
-              {
-                "properties": {
-                  "exclude_lanes": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "require_audit": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/schemas/RequireAuditSurface"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Omitted when the sub-section is absent."
-                  },
-                  "require_cases": {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "require_ci_run": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/schemas/RequireCiRunSurface"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Omitted when the sub-section is absent."
-                  },
-                  "require_evidence": {
-                    "type": "boolean"
-                  },
-                  "require_proof": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/schemas/RequireProofSurface"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Omitted when the sub-section is absent."
-                  },
-                  "require_review": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/schemas/RequireReviewSurface"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "`null` when the sub-section is absent."
-                  },
-                  "scope": {
-                    "description": "Empty means every scenario.",
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "require_evidence",
-                  "scope",
-                  "exclude_lanes",
-                  "require_cases",
-                  "require_review"
-                ],
-                "type": "object"
-              },
-              {
-                "properties": {
-                  "invalid": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "invalid"
-                ],
-                "type": "object"
-              }
-            ],
-            "description": "`spec_coverage`, keyed like `policy.yaml`. Serialized untagged: an\nactive section is its fields; a present-but-unusable one is\n`{\"invalid\": \"<detail>\"}`."
-          },
           "StaleCause": {
             "description": "Why the evidence of a group is stale.",
             "oneOf": [
@@ -50377,7 +51167,7 @@
                 ]
               },
               "warnOnly": {
-                "description": "`true` for a group `staleness.mode: warn` lets pass.",
+                "description": "`true` for a group the level of its rule lets pass.",
                 "type": "boolean"
               }
             },
@@ -50456,7 +51246,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Audit obligations and refutations (0.15 D3). Omitted when\n`require_audit` is off and no latest audit is refuted."
+                "description": "Audit obligations and refutations (0.15 D3). Omitted when\n`audit-missing` is off and no latest audit is refuted."
               },
               "canonVersion": {
                 "type": "string"
@@ -50481,7 +51271,18 @@
                     "type": "null"
                   }
                 ],
-                "description": "The files this run read, as the ledger's readers saw them (0.50): the sorted repository-relative paths, and `digest`, the sha256 of\ntheir lines `<path> <sha256 of the bytes read>`. The same repository state gives the same digest; a read file that changes changes it,\na file nothing read does not. A file that could not be read is not in it. Select `inputs.digest` alone with `--fields`."
+                "description": "The files this run read, as the ledger's readers saw them (0.50): the sorted repository-relative paths, and `digest`, the sha256 of\ntheir lines `<path> <sha256 of the bytes read>`. The same repository state gives the same digest; a read file that changes changes it,\na file nothing read does not. A file that could not be read is not in it, nor what canon keeps for itself under `.canon/index/`.\nSelect `inputs.digest` alone with `--fields`."
+              },
+              "lint": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/LintStanding"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What the lint rules of the policy say of the repository (0.73): `canon status` itself fills it, for a policy with a\n`lint` section; absent when no rule says anything."
               },
               "nextOmitted": {
                 "description": "How many further `meta.next` steps were left out past the limit",
@@ -50811,7 +51612,7 @@
                 "type": "array"
               },
               "red": {
-                "description": "For a `shipped` subject, what makes its gate red now (0.18 D3):\nwhat the `verifying → shipped` guard would refuse it on\n([`crate::subject::shipped_gate_gaps`], the same checks), one\nphrase per failure class: `<n> <class> (first: <subject>)`; a\n`spec_coverage.require_ci_run` violation adds its reason:\n`<n> <class>: <reason> (first: <subject>)` (0.40), and for any\nother subject whose status that policy's scope covers, it is the\nonly source. Status then names the reopen command (shipped; the\nbrief review alone when nothing else is missing) or the CI record to\nmake. Omitted when empty.",
+                "description": "For a `shipped` subject, what makes its gate red now (0.18 D3):\nwhat the `verifying → shipped` guard would refuse it on\n([`crate::subject::shipped_gate_gaps`], the same checks), one\nphrase per failure class: `<n> <class> (first: <subject>)`; a\nviolation of the rule `ci-run` adds its reason:\n`<n> <class>: <reason> (first: <subject>)` (0.40), and for any\nother subject whose status that policy's scope covers, it is the\nonly source. Status then names the reopen command (shipped; the\nbrief review alone when nothing else is missing) or the CI record to\nmake. Omitted when empty.",
                 "items": {
                   "type": "string"
                 },
@@ -50825,11 +51626,11 @@
                 "type": "array"
               },
               "reviewDue": {
-                "description": "Whether `require_review` covers this subject's status or the next\none on the chain, i.e. whether its reviews are due now.",
+                "description": "Whether `review-missing` covers this subject's status or the next\none on the chain, i.e. whether its reviews are due now.",
                 "type": "boolean"
               },
               "reviewed": {
-                "description": "Counted scenarios with a qualifying review under the\n`require_review` rule (any current signed review when it is off).",
+                "description": "Counted scenarios with a qualifying review under the\nrule `review-missing` (any current signed review when it is off).",
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -52712,7 +53513,7 @@
             "type": "string"
           },
           "StatusOverride": {
-            "description": "A recorded waiver of the `spec_coverage.require_review` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
+            "description": "A recorded waiver of the `review-missing` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
             "properties": {
               "actor": {
                 "$ref": "#/schemas/Actor",
@@ -52956,7 +53757,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -53115,7 +53916,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -53762,7 +54563,7 @@
             "type": "string"
           },
           "StatusOverride": {
-            "description": "A recorded waiver of the `spec_coverage.require_review` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
+            "description": "A recorded waiver of the `review-missing` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
             "properties": {
               "actor": {
                 "$ref": "#/schemas/Actor",
@@ -54010,7 +54811,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -54165,7 +54966,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -54610,7 +55411,7 @@
             "type": "string"
           },
           "StatusOverride": {
-            "description": "A recorded waiver of the `spec_coverage.require_review` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
+            "description": "A recorded waiver of the `review-missing` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
             "properties": {
               "actor": {
                 "$ref": "#/schemas/Actor",
@@ -54858,7 +55659,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -55035,7 +55836,7 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
-            "help": "Move anyway when only the require_review checks (unreviewed-promotion, open-blocker) refuse; the reason is recorded on the subject and `canon gate check` lists the gaps as advisories",
+            "help": "Move anyway when only the review checks (unreviewed-promotion, open-blocker) refuse; the reason is recorded on the subject and `canon gate check` lists the gaps as advisories",
             "name": "overrideReason",
             "x-canon": {
               "option": "--override-reason"
@@ -55165,7 +55966,7 @@
             "when": "--input is an array or NDJSON"
           }
         ],
-        "summary": "Move a subject to another lifecycle state (shipping is evidence-gated; with spec_coverage.require_review, entering its scope is review-gated; shipped → verifying reopens with --reason)",
+        "summary": "Move a subject to another lifecycle state (shipping is evidence-gated; with the lint rule review-missing, entering its scope is review-gated; shipped → verifying reopens with --reason)",
         "x-canon": {
           "roles": [
             "orchestrator"
@@ -55411,7 +56212,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -55478,7 +56279,7 @@
                 "type": "string"
               },
               "overrideReason": {
-                "description": "Move anyway when only the require_review checks (unreviewed-promotion, open-blocker) refuse; the reason is recorded on the subject and `canon gate check` lists the gaps as advisories",
+                "description": "Move anyway when only the review checks (unreviewed-promotion, open-blocker) refuse; the reason is recorded on the subject and `canon gate check` lists the gaps as advisories",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
@@ -55672,7 +56473,7 @@
             "type": "string"
           },
           "StatusOverride": {
-            "description": "A recorded waiver of the `spec_coverage.require_review` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
+            "description": "A recorded waiver of the `review-missing` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
             "properties": {
               "actor": {
                 "$ref": "#/schemas/Actor",
@@ -55833,7 +56634,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -56347,7 +57148,7 @@
             "type": "string"
           },
           "StatusOverride": {
-            "description": "A recorded waiver of the `spec_coverage.require_review` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
+            "description": "A recorded waiver of the `review-missing` status guard\n(see [`Subject::status_override`]). `canon gate check` reports a gap\nas an advisory naming this waiver only when it matches one of\n`waived` exactly, and only while the subject stays at `to`. A gap that\nappears later (a new blocker, a newly tagged scenario) is not covered\nand stays a violation.",
             "properties": {
               "actor": {
                 "$ref": "#/schemas/Actor",
@@ -56595,7 +57396,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -56761,7 +57562,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The accountable waiver this record's status transition was let\nthrough under, when `spec_coverage.require_review` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
+                "description": "The accountable waiver this record's status transition was let\nthrough under, when `review-missing` refused it and\nthe operator passed `canon subjects move --override-reason`.\nSkipped when absent, so every subject written without one stays\nbyte-identical on the wire. Each `canon subjects move` write\nclears it and sets it again only when it waives something, so a\nwaiver never outlives the status it was granted for."
               },
               "status_reason": {
                 "anyOf": [
@@ -75746,7 +76547,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkListReport",
-            "schemaVersion": "1.3"
+            "schemaVersion": "1.4"
           }
         ],
         "summary": "List the works of the repository, the last opened first",
@@ -76246,6 +77047,13 @@
                 },
                 "type": "array"
               },
+              "draftAt": {
+                "description": "When the last draft was saved, as `works get` shows it; absent when there is none. `movedAt` does not move with it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "forRepositories": {
                 "description": "The repositories it is for, when that is not the one it was opened in; empty for a work of none.",
                 "items": {
@@ -76395,6 +77203,10 @@
                 "description": "It came from another tool, and nothing says what it is about and delivers: `works describe` does.",
                 "type": "boolean"
               },
+              "version": {
+                "description": "Another one once `works get` shows this caller something else of the work: an event, a draft, a claim, a take-over or a\nrelease, or what another work or an item did to it. Compare it with the one you had; no order is in it. A later `seen` of\nthe holder does not move it, `silent` does.",
+                "type": "string"
+              },
               "waits": {
                 "description": "The questions, waits and blocks that stand, as `works get` shows them.",
                 "items": {
@@ -76405,7 +77217,8 @@
             },
             "required": [
               "id",
-              "state"
+              "state",
+              "version"
             ],
             "type": "object"
           },
@@ -82350,7 +83163,7 @@
           {
             "effect": "read",
             "operation": "policy.get",
-            "summary": "Show the policy's digest and its approval (who, when, which bytes)"
+            "summary": "Show the policy's digest, its approval (who, when, which bytes) and every lint rule: its level, its options, since when"
           }
         ],
         "singleton": true,
@@ -82614,7 +83427,7 @@
             "effect": "write",
             "on": "item",
             "operation": "subjects.move",
-            "summary": "Move a subject to another lifecycle state (shipping is evidence-gated; with spec_coverage.require_review, entering its scope is review-gated; shipped → verifying reopens with --reason)"
+            "summary": "Move a subject to another lifecycle state (shipping is evidence-gated; with the lint rule review-missing, entering its scope is review-gated; shipped → verifying reopens with --reason)"
           },
           {
             "effect": "write",
@@ -83097,7 +83910,7 @@
           {
             "code": "BRIEF_INVALID",
             "fix": "Make brief.md a UTF-8 text file, resolve the blocker findings (`canon briefs check` lists them) or close the open code fence in the brief text, then run the command again.",
-            "meaning": "the brief cannot be used as it stands: a path that is no file or text that is not UTF-8 stands where brief.md belongs, it has blocker findings, or its text cannot take an `Approved:` line",
+            "meaning": "the brief cannot be used as it stands: a path that is no file or text that is not UTF-8 stands where brief.md belongs, it has blocker findings, or its text cannot take an `Approved:` line; findings of a rule the policy keeps at `warn` are a warning with this code, and the brief is approved",
             "reasons": [
               {
                 "fix": "Resolve every blocker finding (`canon briefs check` lists them), then ask the human to approve again.",
@@ -83977,7 +84790,7 @@
               },
               {
                 "fix": "Drop --escalation and run the command again.",
-                "meaning": "`findings create --escalation` was given for a round within the policy's `reviews.max_rounds`, or the policy sets no cap: an escalation is recorded only when it lifts a round past the cap; nothing was written",
+                "meaning": "`findings create --escalation` was given for a round within the policy's `max_rounds`, or the policy sets no cap: an escalation is recorded only when it lifts a round past the cap; nothing was written",
                 "reason": "ESCALATION_UNNEEDED"
               }
             ],
@@ -84998,7 +85811,7 @@
               },
               {
                 "fix": "Drop --escalation and run the command again.",
-                "meaning": "`reviews brief --escalation` was given for a round within the policy's `reviews.max_rounds`, or the policy sets no cap: an escalation is recorded only when it lifts a round past the cap; nothing was written",
+                "meaning": "`reviews brief --escalation` was given for a round within the policy's `max_rounds`, or the policy sets no cap: an escalation is recorded only when it lifts a round past the cap; nothing was written",
                 "reason": "ESCALATION_UNNEEDED"
               }
             ],
@@ -85062,7 +85875,7 @@
           {
             "code": "REVIEW_ROUND_CONFLICT",
             "fix": "Read the reason: past the cap, escalate to the human and record the round with --escalation; backward, record the round the message names.",
-            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`reviews.max_rounds`) refuses: past the cap with no escalation, or lower than a round already recorded in the stage; nothing was written (the reason, `OVER_CAP` or `BACKWARD`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
+            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, or lower than a round already recorded in the stage; nothing was written (the reason, `OVER_CAP` or `BACKWARD`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it",
             "reasons": [
               {
                 "fix": "Record the round the message names: the highest one again (a finding, or a plan review of a digest already reviewed at it) or the next one.",
@@ -85071,7 +85884,7 @@
               },
               {
                 "fix": "Escalate to the human, then record the round again with `--escalation <ref>` naming the decision (`GT-<number>`, `MEM-<id>` or an `https://` URL).",
-                "meaning": "the round is past the policy's `reviews.max_rounds` for its stage and the call names no escalation; the team rule sends the open blockers to the human after the last round",
+                "meaning": "the round is past the policy's `max_rounds` for its stage and the call names no escalation; the team rule sends the open blockers to the human after the last round",
                 "reason": "OVER_CAP"
               }
             ],
@@ -85571,7 +86384,7 @@
               },
               {
                 "fix": "Escalate the open blockers to the human, record the next round of that stage with `--escalation <ref>` naming the decision (`canon reviews brief` or `canon findings create`), then run `canon subjects move` again.",
-                "meaning": "a change the subject answers for holds a review round past the policy's `reviews.max_rounds` that no escalated record covers (`review-round-cap`); a status override does not waive it",
+                "meaning": "a change the subject answers for holds a review round past the policy's `max_rounds` that no escalated record covers (`review-round-cap`); a status override does not waive it",
                 "reason": "REVIEW_ROUND_CAP"
               }
             ],
@@ -86246,6 +87059,11 @@
             "meaning": "`briefs get --body` shows a brief that changed since the plan review a delegated approval of it would rest on (`review_holds: later-edits` in the policy); the message names the review, the sections changed since and the digest the approval names"
           },
           {
+            "code": "BRIEF_INVALID",
+            "fix": "Nothing has to be done for the approval. `canon briefs check <change>` shows the findings; fix them at the next edit of the brief, or waive one with its reason.",
+            "meaning": "the brief cannot be used as it stands: a path that is no file or text that is not UTF-8 stands where brief.md belongs, it has blocker findings, or its text cannot take an `Approved:` line; findings of a rule the policy keeps at `warn` are a warning with this code, and the brief is approved"
+          },
+          {
             "code": "BRIEF_OVERRIDE_ON_RECORD",
             "fix": "Have the human approve the brief with `canon briefs approve`, then attest the evidence again.",
             "meaning": "an evidence record was attested while its brief was not approved, under `--override-reason`; the waiver stays on the record"
@@ -86411,8 +87229,13 @@
             "meaning": "`.canon/policy.yaml` differs from the bytes a human approved; shipping or reopening a subject refuses until it is re-approved or restored, and `--override-reason` does not waive it"
           },
           {
+            "code": "POLICY_MIGRATION_WAITS",
+            "fix": "Whoever runs the server shows the person the rules in the message and, with their answer, runs `canon-server migrate --repository <owner/name> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>`.",
+            "meaning": "a repository on a server has a policy with keys that moved into its `lint` section; a person has to approve the move, and everything else of the migration is done without it"
+          },
+          {
             "code": "POLICY_MISSING",
-            "fix": "Write `.canon/policy.yaml` with a `spec_coverage` section and have the human approve it.",
+            "fix": "Write `.canon/policy.yaml` with a `lint` section and have the human approve it; `canon skills get canon-policy` lists the rules.",
             "meaning": "`.canon/policy.yaml` does not exist, so the gate requires no evidence, failure cases or review"
           },
           {
@@ -86422,13 +87245,13 @@
           },
           {
             "code": "POLICY_SPEC_COVERAGE_ABSENT",
-            "fix": "Add a `spec_coverage` section to `.canon/policy.yaml` and have the human approve it.",
-            "meaning": "the policy has no `spec_coverage` section, so the gate requires no evidence, failure cases or review"
+            "fix": "Add a `lint` section to `.canon/policy.yaml`, with `evidence-missing`, `case-missing` and `review-missing` for these three, and have the human approve it.",
+            "meaning": "the policy has no `lint` section, so the gate requires no evidence, failure cases or review"
           },
           {
             "code": "POLICY_SPEC_COVERAGE_INVALID",
-            "fix": "Fix the `spec_coverage` section of `.canon/policy.yaml`; `canon gate check` reports what is wrong.",
-            "meaning": "the policy's `spec_coverage` section is unusable, so the gate refuses and the review guard cannot read whether review is required"
+            "fix": "Run `canon gate check`, which names the entry; run `canon migrate` for a key that moved.",
+            "meaning": "what the policy asks of the lint rules cannot be told, because an entry of `lint` is wrong or a key it replaced in 0.73 is left, so the gate refuses and the review guard cannot read whether review is required"
           },
           {
             "code": "POLICY_UNREADABLE",
@@ -86473,7 +87296,7 @@
           {
             "code": "REVIEW_ROUND_CONFLICT",
             "fix": "Send the open findings to the human and record the next round with --escalation; after the mode ends `canon gate check` fails on the round.",
-            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`reviews.max_rounds`) refuses: past the cap with no escalation, or lower than a round already recorded in the stage; nothing was written (the reason, `OVER_CAP` or `BACKWARD`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
+            "meaning": "`reviews brief` or `findings create` names a round the policy's review round cap (`review-rounds`) refuses: past the cap with no escalation, or lower than a round already recorded in the stage; nothing was written (the reason, `OVER_CAP` or `BACKWARD`, names which); under advisory mode a missing process step is a warning with this code: the write is made and its record names it"
           },
           {
             "code": "ROLE_UNKNOWN_RECORDED",
@@ -86528,7 +87351,7 @@
           {
             "code": "STALENESS_UNRESOLVABLE",
             "fix": "Read the base commits: in a shallow clone run `git fetch --unshallow`, and check that `git` runs in this repository; a base that is not an ancestor of HEAD (a squash merge, a rebase) is judged as `<base>..HEAD`, so record fresh evidence on the code as it stands to clear it.",
-            "meaning": "some (subject, role) cells of passing evidence could not be checked for staleness against their base commit: it is not in this repository (`base_missing`: a shallow clone, a pruned commit), it is not an ancestor of HEAD (`base_not_ancestor`), or git did not answer (`git_unavailable`); the message counts the cells of each reason and names each with its subject, record and commit (a text names the first three and how many more). `canon gate check` says the same as its `staleness_unresolvable` advisory; verdicts and exit statuses are unchanged. `staleness.mode: off` in `.canon/policy.yaml` asks git nothing, so neither is printed"
+            "meaning": "some (subject, role) cells of passing evidence could not be checked for staleness against their base commit: it is not in this repository (`base_missing`: a shallow clone, a pruned commit), it is not an ancestor of HEAD (`base_not_ancestor`), or git did not answer (`git_unavailable`); the message counts the cells of each reason and names each with its subject, record and commit (a text names the first three and how many more). `canon gate check` says the same as its `staleness_unresolvable` advisory; verdicts and exit statuses are unchanged. `evidence-stale: off` in `.canon/policy.yaml` asks git nothing, so neither is printed"
           },
           {
             "code": "STORAGE_ROWS_NOT_CARRIED",
@@ -86717,7 +87540,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.72.0"
+    "version": "0.73.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

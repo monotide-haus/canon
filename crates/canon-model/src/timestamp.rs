@@ -1,7 +1,7 @@
-//! The two `<TIMESTAMP>` grammars of the options (0.37 `canon-0-37-option-forms`) and of the policy's `reviews.since`: RFC 3339 only, written as
+//! The two `<TIMESTAMP>` grammars of the options (0.37 `canon-0-37-option-forms`) and of the times of a policy's approval: RFC 3339 only, written as
 //! the RFC writes it.
 //!
-//! - a time option (`--expiry`, `--as-of`, `--before`, `--after`, `--since`) and `reviews.since` take a full-date, `YYYY-MM-DD`, read as that day's start in
+//! - a time option (`--expiry`, `--as-of`, `--before`, `--after`, `--since`) take a full-date, `YYYY-MM-DD`, read as that day's start in
 //!   UTC ([`parse`]), or a date-time;
 //! - `--approval-at` takes a date-time only ([`parse_date_time`]): it is signed into the approval payload, and the caller fixes it once,
 //!   for the signature and for the record.

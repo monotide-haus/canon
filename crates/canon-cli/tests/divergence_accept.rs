@@ -7,6 +7,8 @@
 
 #[path = "support/hermetic.rs"]
 mod hermetic;
+#[path = "support/policy.rs"]
+mod policy;
 use std::path::Path;
 use std::process::Output;
 
@@ -370,11 +372,7 @@ fn an_accepted_divergence_ships_and_stays_listed_in_status_and_gate_check() {
     let dir = repo();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    std::fs::write(
-        repo.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n",
-    )
-    .unwrap();
+    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
 
     let before = canon(repo, &["gate", "check"]);
     assert_eq!(before.status.code(), Some(1), "{}", out(&before));
@@ -871,11 +869,7 @@ fn two_records(older_sorts_first: bool) -> (TempDir, String, String) {
     let dir = repo();
     let root = dir.path();
     attest(root, EvidenceVerdict::Faithful);
-    std::fs::write(
-        root.join(".canon/policy.yaml"),
-        "spec_coverage:\n  require_evidence: true\n",
-    )
-    .unwrap();
+    policy::put(root, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
     let older = stored(&divergence(DivergenceStatus::Open, 0));
     let newer = (1..200)
         .map(|minutes| {

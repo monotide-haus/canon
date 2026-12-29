@@ -32,7 +32,6 @@ const ENVELOPE: &[&str] = &[
     "data/note",
     "data/languageNote",
     "data/policy/diagnostics/*",
-    "data/policy/evidence_binding/invalid",
     "data/commands/*/about",
     "data/joinKeys/*",
 ];

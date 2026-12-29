@@ -1233,8 +1233,8 @@ fn next_steps_from_the_subjects_records_are_those_from_every_record() {
     // a step that blocks every subject
     let policy = r.join(".canon/policy.yaml");
     let held = std::fs::read_to_string(&policy).unwrap();
-    assert!(held.contains("require_evidence: true"), "{held}");
-    let invalid = held.replace("require_evidence: true", "require_evidence: 7");
+    assert!(held.contains("review-missing: error"), "{held}");
+    let invalid = held.replace("review-missing: error", "review-missing: 7");
     std::fs::write(&policy, invalid).unwrap();
     agree("with a policy the gate refuses");
     assert!(steps(TAX, Scope::ChangeAlone).contains("canon gate check"));

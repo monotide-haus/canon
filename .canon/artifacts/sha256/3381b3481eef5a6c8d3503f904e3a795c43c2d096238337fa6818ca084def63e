@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="canon"><testsuite name="canon-cli::lint_migrate" tests="1" failures="0" errors="0"><testcase name="migrate_lint_10_a_brief_that_is_left_in_the_old_format_does_not_hold_the_policy_up" classname="canon-cli::lint_migrate" /></testsuite></testsuites>

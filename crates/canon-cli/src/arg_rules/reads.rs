@@ -127,7 +127,7 @@ pub(crate) static TABLES: Tables = Tables {
     rules: &[
         ("gate check", &[Rule::at_most_one(&["pull-request", "change"])]),
         ("ingest-plans", &[Rule::requires("dialect", &["plan-source"]), Rule::requires("plan-source", &["dialect"])]),
-        ("migrate", &[Rule::requires("relayed-via", &["commit"]), Rule::requires("actor", &["relayed-via"]), Rule::requires("approver", &["relayed-via"]), Rule::requires("note", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
+        ("migrate", &[Rule::requires("relayed-via", &["commit"]), Rule::requires("actor", &["relayed-via"]), Rule::requires("note", &["approver"]), Rule::requires("relay-ref", &["relayed-via"])]),
         (
             "query",
             &[

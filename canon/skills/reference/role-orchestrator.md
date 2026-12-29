@@ -323,7 +323,7 @@ canon logout --server https://canon.example.com --json
 ```
 ```text
 # Bring a repo from an earlier canon up to date
-usage: canon migrate [--relayed-via <NAME> (with --commit)] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID> (with --relayed-via)] [--approver <NAME> (with --relayed-via)] [--note <TEXT> (with --relayed-via)] [--abort] [--prune-backup] [--restore-progress]
+usage: canon migrate [--relayed-via <NAME> (with --commit)] [--relay-ref <REF> (with --relayed-via)] [--actor <ACTOR_ID> (with --relayed-via)] [--approver <NAME>] [--note <TEXT> (with --approver)] [--abort] [--prune-backup] [--restore-progress]
 # a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
 ```
 ```bash
@@ -359,7 +359,7 @@ usage: canon plugins sync <ID> [--spec-root <DIR>] [--dry-run]
 canon plugins sync my-plugin --json
 ```
 ```text
-# Show the policy's digest and its approval (who, when, which bytes)
+# Show the policy's digest, its approval (who, when, which bytes) and every lint rule
 usage: canon policy get
 ```
 ```bash
@@ -570,7 +570,7 @@ usage: canon subjects get <ID>
 canon subjects get demo --json
 ```
 ```text
-# Move a subject to another lifecycle state (shipping is evidence-gated; with spec_coverage.require_review, entering its scope is review-gated; shipped → verifying reopens with --reason)
+# Move a subject to another lifecycle state (shipping is evidence-gated; with the lint rule review-missing, entering its scope is review-gated; shipped → verifying reopens with --reason)
 usage: canon subjects move <ID> --to <proposed|specced|building|verifying|shipped|retired> [--override-reason <TEXT>] [--reason <TEXT>] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
 ```
 ```bash
@@ -997,7 +997,7 @@ its preview, never from an old digest.
 | "Edit the policy so the gate passes." | A changed policy fails closed (`POLICY_APPROVAL_STALE`); ask the human to re-approve or restore it from git. |
 | "The reviewer can be me under another label." | The reviewer is a separate process with its own real session id (#39). |
 | "Approve the brief; the human said they are busy." | An answer they did not give is not recorded. If `delegation:` of the approved policy holds an entry for your role, `canon briefs approve --delegated` is the call; otherwise show the brief, ask, and record only an explicit approval with `--relayed-via`. |
-| "Override the refusal to ship." | Fix the gap the refusal names; `--override-reason` waives only the `require_review` gaps and the brief gap, is recorded on the subject, and is for the human's call, not a shortcut. |
+| "Override the refusal to ship." | Fix the gap the refusal names; `--override-reason` waives only the review gaps (`review-missing`, `open-blocker`, `blocker-unverified`) and the brief gap, is recorded on the subject, and is for the human's call, not a shortcut. |
 | "Run the commit now, the preview looked fine earlier." | A bare run previews; `--commit --plan-digest` acts only on the plan you just previewed (`PLAN_STALE` otherwise). Preview again, then act. |
 | "I have corrected this agent before." | A correction repeated across runs belongs in a scenario, the policy or a gate, not more prose. Tell the human. |
 
@@ -1027,7 +1027,7 @@ scenarios it names and, since 0.68, one look at the fix: send a reviewer who
 did not write it to sign one review (`canon-review`, "One look at a fix").
 The refusal names the scenarios and the command; never
 override them. `--override-reason "<why>"` is the one waiver, available to
-every role: it covers only the `require_review` gaps (`unreviewed-promotion`,
+every role: it covers only the review gaps (`unreviewed-promotion`,
 `open-blocker`) and the brief gap, is recorded on the subject, echoed in
 `data.overrides[]` and listed by `canon status` for the human. Use it only
 on the human's word. `canon status` flags a shipped subject whose gate went

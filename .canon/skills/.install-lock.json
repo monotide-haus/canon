@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "canon_version": "0.72.0",
+  "canon_version": "0.73.0",
   "source_commit": "5ce7b7cd1682ded282b2d250bdeedb8f1a4ec90d",
   "source_hash": "sha256:33f972ff12d9ef2fbbbc186b3a503330205f6cdca1667e50e70ecb73045b0eaa",
   "providers": [

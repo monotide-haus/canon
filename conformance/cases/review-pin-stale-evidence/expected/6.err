@@ -1,4 +1,4 @@
-canon subjects move: review guard for verifying → shipped (spec_coverage.require_review, scope: verifying, shipped)
+canon subjects move: review guard for verifying → shipped
 canon subjects move:   ran unreviewed-promotion — every owned scenario needs a signed review, current with the spec and evidence it pinned, by an actor, and from a session, other than its evidence's
 canon subjects move:   ran open-blocker — 1 adopted change(s) checked for open blocker findings
 canon subjects move: advisory: cart's brief is not approved — its adopted change `c-cart` has no brief (no .canon/changes/c-cart/brief.md), so there is no brief to answer and shipping is not refused
