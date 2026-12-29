@@ -172,6 +172,55 @@ const CASES: &[Case] = &[
     }),
     case("evidence-binding", "scope: all", None, |_| {}),
     case("ci-run", "scope: all", APPROVAL, |_| {}),
+    case("ci-run-stale", "", None, |repo| {
+        write(
+            repo,
+            "junit.xml",
+            "<testsuites name=\"nextest-run\"><testsuite name=\"demo\"><testcase classname=\"demo\" name=\"checkout_pay_01_pays\"/><testcase classname=\"demo\" name=\"checkout_pay_02_refused\"/></testsuite></testsuites>",
+        );
+        for scenario in [PAID, REFUSED] {
+            ok(
+                repo,
+                &[
+                    "evidence",
+                    "add",
+                    "--scenario",
+                    scenario,
+                    "--report",
+                    "junit:junit.xml",
+                    "--role",
+                    "implementer",
+                    "--actor",
+                    "impl",
+                    "--session",
+                    "s-impl",
+                    "--promote",
+                ],
+            );
+        }
+        write(
+            repo,
+            "ci-fail.xml",
+            "<testsuites name=\"nextest-run\"><testsuite name=\"demo\"><testcase classname=\"demo\" name=\"checkout_pay_01_pays\"><failure message=\"boom\"/></testcase><testcase classname=\"demo\" name=\"checkout_pay_02_refused\"/></testsuite></testsuites>",
+        );
+        let sha = commit(repo);
+        let out = lint_repo::hermetic::canon()
+            .args(["ci-runs", "add", "--report", "junit:ci-fail.xml", "--from-ci"])
+            .current_dir(repo)
+            .env("GITHUB_ACTIONS", "true")
+            .env("GITHUB_RUN_ID", "1001")
+            .env("GITHUB_RUN_ATTEMPT", "1")
+            .env("GITHUB_SERVER_URL", "https://github.com")
+            .env("GITHUB_REPOSITORY", "acme/demo")
+            .env("GITHUB_SHA", sha.as_str())
+            .env("GITHUB_WORKFLOW", "Test")
+            .env("GITHUB_JOB", "record")
+            .env("GITHUB_EVENT_NAME", "push")
+            .env("GITHUB_REF_NAME", "main")
+            .output()
+            .expect("spawn canon ci-runs add");
+        assert!(out.status.success(), "ci-runs add: {}", text(&out));
+    }),
     case("audit-missing", "rate: 1, scope: all", APPROVAL, |_| {}),
     case(
         "case-missing",
