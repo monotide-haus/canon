@@ -88207,7 +88207,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.73.0"
+    "version": "0.74.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",
