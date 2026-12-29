@@ -82,11 +82,31 @@ fn roadmap_tracking_01_direct_milestone_binding_and_cross_repo_visibility() {
     assert_eq!(ms["milestone"]["progress"]["total"], 1);
     assert_eq!(ms["milestone"]["progress"]["inProgress"], 1);
 
-    // Closing the work completes the milestone.
+    // canon board agrees with milestones get on directly bound works.
+    let board_in_progress = shop.ok("ada", &["board"]);
+    let bm = &board_in_progress["milestones"][0];
+    assert_eq!(bm["id"], "m1-core");
+    assert_eq!(bm["state"], "in_progress", "{bm:#}");
+    assert_eq!(bm["counted"], json!({"what": "works", "named": 1, "finished": 0}));
+    assert!(
+        bm["workIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == work_id.as_str()),
+        "{bm:#}"
+    );
+
+    // Closing the work completes the milestone in both milestones get and canon board.
     close_with(&shop, &work_id, &[]);
     let ms_done = shop.ok("ada", &["milestones", "get", "m1-core"]);
     assert_eq!(ms_done["milestone"]["state"], "done");
     assert_eq!(ms_done["milestone"]["progress"]["pct"], 100);
+    let board_done = shop.ok("ada", &["board"]);
+    let bm_done = &board_done["milestones"][0];
+    assert_eq!(bm_done["state"], "done", "{bm_done:#}");
+    assert_eq!(bm_done["counted"], json!({"what": "works", "named": 1, "finished": 1}));
+    assert!(bm_done["doneAt"].is_string(), "expected doneAt on board: {bm_done:#}");
 
     // Cross-repository visibility via --for-repository and direct cross-repo --milestone.
     let mut server = Server::of(["acme/app".to_string(), "acme/ops".to_string()]);
@@ -148,6 +168,37 @@ fn roadmap_tracking_01_direct_milestone_binding_and_cross_repo_visibility() {
     assert!(
         !listed_ids.contains(&ops_private.as_str()),
         "hidden private cross-repo work must not appear on acme/app list: {listed_ids:?}"
+    );
+
+    // acme/app board also surfaces cross-repo works and counts direct cross-repo milestone bindings.
+    let app_board = server.run("acme/app", "bo", &["board"]);
+    assert_eq!(app_board["ok"], true, "{app_board:#}");
+    let app_ms = &app_board["data"]["milestones"][0];
+    assert_eq!(app_ms["id"], "m1-app");
+    assert_eq!(app_ms["state"], "in_progress", "{app_ms:#}");
+    assert_eq!(
+        app_ms["counted"],
+        json!({"what": "works", "named": 1, "finished": 0}),
+        "{app_ms:#}"
+    );
+    let expected_qualified = format!("acme/ops:{ops_for_ms}");
+    assert!(
+        app_ms["workIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == expected_qualified.as_str()),
+        "expected qualified cross-repo work id {expected_qualified} on board: {app_ms:#}"
+    );
+    let board_work_ids: Vec<&str> = app_board["data"]["works"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w["id"].as_str().unwrap())
+        .collect();
+    assert!(
+        !board_work_ids.contains(&ops_private.as_str()),
+        "hidden private cross-repo work must not leak to acme/app board: {board_work_ids:?}"
     );
 }
 
@@ -472,6 +523,45 @@ fn roadmap_tracking_04_block_validation_cycle_detection_and_required_fields() {
             .iter()
             .any(|v| v["code"] == "ROADMAP_DEPENDENCY_CYCLE"),
         "{cyc_json:#}"
+    );
+
+    // Unified cycle check also catches workflow step `requires` cycles (even though `defs.effective` drops invalid workflows).
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &format!("{SETTINGS}workflows:\n  root: workflows\n"),
+    );
+    write_roadmap(
+        &shop,
+        json!([
+            {
+                "id": "m-clean",
+                "title": "Clean Milestone",
+                "order": 1,
+                "links": {"items": ["design#login"]}
+            }
+        ]),
+    );
+    write(
+        shop.repo(),
+        "workflows/cyclic/1.0.0.yaml",
+        "schema: workflow/1\nid: cyclic\nversion: 1.0.0\ntitle: Cyclic\nsteps:\n  - id: step-a\n    title: Step A\n    requires: [step-b]\n    evidence: {required: false, kind: path}\n    next: [step-b]\n  - id: step-b\n    title: Step B\n    requires: [step-a]\n    evidence: {required: false, kind: path}\n    next: []\n",
+    );
+    let wf_cyc_out = shop.run("ada", &["roadmap", "check", "--json"]);
+    assert!(!wf_cyc_out.status.success(), "{}", said(&wf_cyc_out));
+    let wf_cyc_json: Value = serde_json::from_slice(&wf_cyc_out.stdout).unwrap();
+    assert!(
+        wf_cyc_json["data"]["violations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| {
+                v["code"] == "ROADMAP_DEPENDENCY_CYCLE"
+                    && v["path"]
+                        .as_str()
+                        .is_some_and(|p| p.contains("#/workflows/cyclic@1.0.0"))
+            }),
+        "{wf_cyc_json:#}"
     );
 }
 

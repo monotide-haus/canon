@@ -307,7 +307,9 @@ fn is_milestone_at_risk(milestone: &Value) -> bool {
     if milestone.get("state").and_then(Value::as_str) == Some("done") {
         return false;
     }
-    if milestone.get("late").and_then(Value::as_bool) == Some(true) {
+    if milestone.get("late").and_then(Value::as_bool) == Some(true)
+        || milestone.get("atRisk").and_then(Value::as_bool) == Some(true)
+    {
         return true;
     }
     if milestone.get("state").and_then(Value::as_str) == Some("blocked") {
@@ -355,10 +357,15 @@ fn extract_waiting(repo: &str, data: &Value) -> Vec<Value> {
         .get("delta")
         .and_then(|delta| delta.get("waitingOnOperator"))
         .and_then(Value::as_array)
+        .filter(|items| !items.is_empty())
     {
         return items.iter().map(|item| with_repo(repo, item)).collect();
     }
-    if let Some(items) = data.get("waitingOnOperator").and_then(Value::as_array) {
+    if let Some(items) = data
+        .get("waitingOnOperator")
+        .and_then(Value::as_array)
+        .filter(|items| !items.is_empty())
+    {
         return items.iter().map(|item| with_repo(repo, item)).collect();
     }
     let mut waiting = Vec::new();
@@ -405,56 +412,123 @@ fn fold_hot_sheet(
     repo_waiting: &[Value],
     hot_sheet: &mut PortfolioHotSheet,
 ) {
-    if let Some(sheet) = data.get("hotSheet").and_then(Value::as_object) {
-        if let Some(items) = sheet.get("completed").and_then(Value::as_array) {
-            hot_sheet
-                .completed
-                .extend(items.iter().map(|item| with_repo(repo, item)));
-        }
-        if let Some(items) = sheet.get("atRiskOrBlocked").and_then(Value::as_array) {
-            hot_sheet
-                .at_risk_or_blocked
-                .extend(items.iter().map(|item| with_repo(repo, item)));
-        }
-        if let Some(items) = sheet.get("needsDecision").and_then(Value::as_array) {
-            hot_sheet
-                .needs_decision
-                .extend(items.iter().map(|item| with_repo(repo, item)));
-        }
-        return;
-    }
-    if let Some(completed) = data
-        .get("delta")
-        .and_then(|delta| delta.get("completedSince"))
+    let sheet = data.get("hotSheet").and_then(Value::as_object);
+    let mut completed_added = false;
+    let mut risk_added = false;
+    let mut decision_added = false;
+
+    if let Some(items) = sheet
+        .and_then(|s| s.get("completed"))
         .and_then(Value::as_array)
     {
         hot_sheet
             .completed
-            .extend(completed.iter().map(|item| with_repo(repo, item)));
-    }
-    if let Some(blockers) = data.get("blockers").and_then(Value::as_array) {
-        hot_sheet
-            .at_risk_or_blocked
-            .extend(blockers.iter().map(|item| with_repo(repo, item)));
-    }
-    if let Some(milestones) = data.get("milestones").and_then(Value::as_array) {
-        for milestone in milestones {
-            if is_milestone_at_risk(milestone) {
-                let mut entry = Map::new();
-                entry.insert("repo".to_string(), Value::String(repo.to_string()));
-                entry.insert("source".to_string(), Value::String("milestone".to_string()));
-                for key in ["id", "title", "state"] {
-                    if let Some(val) = milestone.get(key).filter(|v| !v.is_null()) {
-                        entry.insert(key.to_string(), val.clone());
-                    }
+            .extend(items.iter().map(|item| with_repo(repo, item)));
+        completed_added = true;
+    } else if let Some(delta) = data.get("delta").and_then(Value::as_object) {
+        for (kind, key) in [
+            ("work", "completedWorks"),
+            ("milestone", "completedMilestones"),
+        ] {
+            if let Some(items) = delta.get(key).and_then(Value::as_array) {
+                for item in items {
+                    let entry = match item {
+                        Value::String(id) => json!({"repo": repo, "kind": kind, "id": id}),
+                        other => with_repo(repo, other),
+                    };
+                    hot_sheet.completed.push(entry);
+                    completed_added = true;
                 }
-                hot_sheet.at_risk_or_blocked.push(Value::Object(entry));
+            }
+        }
+        if let Some(items) = delta.get("completedSince").and_then(Value::as_array) {
+            for item in items {
+                hot_sheet.completed.push(with_repo(repo, item));
+                completed_added = true;
             }
         }
     }
-    hot_sheet
-        .needs_decision
-        .extend(repo_waiting.iter().cloned());
+    if !completed_added {
+        if let Some(summary) = sheet
+            .and_then(|s| s.get("completed"))
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+        {
+            hot_sheet
+                .completed
+                .push(json!({"repo": repo, "summary": summary}));
+        }
+    }
+
+    if let Some(items) = sheet
+        .and_then(|s| s.get("atRiskOrBlocked"))
+        .and_then(Value::as_array)
+    {
+        hot_sheet
+            .at_risk_or_blocked
+            .extend(items.iter().map(|item| with_repo(repo, item)));
+        risk_added = true;
+    } else {
+        if let Some(blockers) = data.get("blockers").and_then(Value::as_array) {
+            for item in blockers {
+                hot_sheet.at_risk_or_blocked.push(with_repo(repo, item));
+                risk_added = true;
+            }
+        }
+        if let Some(milestones) = data.get("milestones").and_then(Value::as_array) {
+            for milestone in milestones {
+                if is_milestone_at_risk(milestone) {
+                    let mut entry = Map::new();
+                    entry.insert("repo".to_string(), Value::String(repo.to_string()));
+                    entry.insert("source".to_string(), Value::String("milestone".to_string()));
+                    for key in ["id", "title", "state"] {
+                        if let Some(val) = milestone.get(key).filter(|v| !v.is_null()) {
+                            entry.insert(key.to_string(), val.clone());
+                        }
+                    }
+                    hot_sheet.at_risk_or_blocked.push(Value::Object(entry));
+                    risk_added = true;
+                }
+            }
+        }
+    }
+    if !risk_added {
+        if let Some(summary) = sheet
+            .and_then(|s| s.get("atRiskOrBlocked"))
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+        {
+            hot_sheet
+                .at_risk_or_blocked
+                .push(json!({"repo": repo, "summary": summary}));
+        }
+    }
+
+    if let Some(items) = sheet
+        .and_then(|s| s.get("needsDecision"))
+        .and_then(Value::as_array)
+    {
+        hot_sheet
+            .needs_decision
+            .extend(items.iter().map(|item| with_repo(repo, item)));
+        decision_added = true;
+    } else if !repo_waiting.is_empty() {
+        hot_sheet
+            .needs_decision
+            .extend(repo_waiting.iter().cloned());
+        decision_added = true;
+    }
+    if !decision_added {
+        if let Some(summary) = sheet
+            .and_then(|s| s.get("needsDecision"))
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+        {
+            hot_sheet
+                .needs_decision
+                .push(json!({"repo": repo, "summary": summary}));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -643,6 +717,107 @@ mod tests {
         assert_eq!(
             value["hotSheet"]["needsDecision"].as_array().map(Vec::len),
             Some(2)
+        );
+    }
+
+    #[test]
+    fn portfolio_builder_handles_string_hot_sheet_and_real_delta_fields() {
+        let mut builder = PortfolioBuilder::new(Some("7d".into()), 0);
+        builder.push_repo(
+            "acme/alpha",
+            &json!({
+                "health": "at_risk",
+                "summary": {
+                    "worksOpen": 1,
+                    "worksBlocked": 1,
+                    "milestonesTotal": 2,
+                    "milestonesDone": 1,
+                    "milestonesAtRisk": 1,
+                    "milestonesLate": 0
+                },
+                "milestones": [
+                    {"id": "m1", "title": "Done", "state": "done"},
+                    {"id": "m2", "title": "Risk", "state": "in_progress", "atRisk": true}
+                ],
+                "blockers": [],
+                "works": [{
+                    "id": "w2",
+                    "state": "open",
+                    "title": "Waiting work",
+                    "openAsks": [{"to": "operator", "question": "Confirm date?"}]
+                }],
+                "delta": {
+                    "completedWorks": ["w1"],
+                    "completedMilestones": ["m1"],
+                    "waitingOnOperator": []
+                },
+                "hotSheet": {
+                    "completed": "1 work(s) and 1 milestone(s) completed since 2026-12-23T00:00:00Z",
+                    "atRiskOrBlocked": "1 milestone(s) at risk or off track, 0 late, 1 blocked work(s)",
+                    "needsDecision": "1 open ask(s) (0 stale), 0 open directive(s)"
+                }
+            }),
+        );
+        builder.push_repo(
+            "acme/beta",
+            &json!({
+                "health": "ok",
+                "summary": {
+                    "worksOpen": 0,
+                    "worksBlocked": 0,
+                    "milestonesTotal": 0,
+                    "milestonesDone": 0,
+                    "milestonesAtRisk": 0,
+                    "milestonesLate": 0
+                },
+                "milestones": [],
+                "blockers": [],
+                "hotSheet": {
+                    "completed": "0 work(s) and 0 milestone(s) completed",
+                    "atRiskOrBlocked": "0 milestone(s) at risk or off track, 0 late, 0 blocked work(s)",
+                    "needsDecision": "0 open ask(s) (0 stale), 0 open directive(s)"
+                }
+            }),
+        );
+
+        let board = builder.finish();
+        let value = serde_json::to_value(&board).expect("serializes");
+        let completed = value["hotSheet"]["completed"].as_array().expect("completed");
+        assert!(
+            completed
+                .iter()
+                .any(|e| e["repo"] == "acme/alpha" && e["kind"] == "work" && e["id"] == "w1"),
+            "{completed:?}"
+        );
+        assert!(
+            completed
+                .iter()
+                .any(|e| e["repo"] == "acme/alpha" && e["kind"] == "milestone" && e["id"] == "m1"),
+            "{completed:?}"
+        );
+        assert!(
+            completed
+                .iter()
+                .any(|e| e["repo"] == "acme/beta" && e["summary"].is_string()),
+            "{completed:?}"
+        );
+        let at_risk = value["hotSheet"]["atRiskOrBlocked"]
+            .as_array()
+            .expect("atRiskOrBlocked");
+        assert!(
+            at_risk
+                .iter()
+                .any(|e| e["repo"] == "acme/alpha" && e["source"] == "milestone" && e["id"] == "m2"),
+            "{at_risk:?}"
+        );
+        let needs = value["hotSheet"]["needsDecision"]
+            .as_array()
+            .expect("needsDecision");
+        assert!(
+            needs
+                .iter()
+                .any(|e| e["repo"] == "acme/alpha" && e["workId"] == "w2"),
+            "{needs:?}"
         );
     }
 }

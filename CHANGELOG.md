@@ -8,12 +8,12 @@ Direct work-to-milestone binding, schedule-change ledger, unified DAG checks, em
 
 ### Added
 
-- `canon milestones reschedule` and `canon milestones health`: record append-only `milestone_event` records (schema 1) for target-date changes (`target_set`, `target_rescheduled`), declared health (`health_declared`), and completion (`completed`), updating the roadmap target date and reporting `retroactive_target` and `on_time` without rewriting prior targets.
+- `canon milestones reschedule` and `canon milestones health`: record append-only `milestone_event` records (schema 1) for target-date changes (`target_set`, `target_slipped`) and declared health (`health_declared`), updating the roadmap target date and reporting `retroactiveTarget` and `onTime` without rewriting prior targets.
 - `canon works open --milestone` / `canon works describe --milestone`, `--for-repository`, `--ready`, and `canon works close` estimation/actuals telemetry (`--estimate-raw-min`, `--actual-active-min`, `--actual-wait-min`, `--machine-wait-min`, `--blocked-wait-min`, `--actual-subagent-min`, `--wait-split-status`, `--tokens-in`, `--tokens-total`, `--attribution-method`, `--variance-reason`).
 - `canon works calibrate`: empirical Bayes shrinkage from the `0.10` prior toward direct measured estimate-to-actual pairs (from closed works or `--actuals-tsv`), isolating prorated rows and reporting sparse classes explicitly without monetary cost fields.
 - `canon board --since <TIMESTAMP>`: period deltas, scope-separated burn-up counts, stale open asks (`roadmap.stale_ask_hours`), critical-path float, computed risk, transitive root blockers, and a three-line hot-sheet summary.
 - `canon graph audit`: checks forward gaps, backward orphans, and dependency cycles across directives, items, milestones, workflows, and works.
-- `canon-server`: read-only portfolio board endpoint (`GET /v2/board`), mirrored release-tag resolution for release milestones, and `milestones.reschedule` / `milestones.health` support.
+- `canon-server`: read-only portfolio board endpoint (`GET /web/api/board`), mirrored release-tag resolution for release milestones, and `milestones.reschedule` / `milestones.health` support.
 - `canon works block` validation and automatic settling of standing blocks with newly ready work reporting on `canon works close`; cross-repository `dependsOn`, cycle detection, and `roadmap.require_owner` / `roadmap.require_target` checks in `canon roadmap check`; unexplained target-date edit check in `canon gate check --diff`.
 
 ## 0.75.0 (2026-12-29)

@@ -2303,14 +2303,22 @@ fn portfolio_board_aggregates_readable_repos_and_filters_without_leaking() {
         data["waitingOnOperator"].is_array(),
         "waitingOnOperator: {data}"
     );
-    assert!(data["hotSheet"]["completed"].is_array(), "completed: {data}");
+    let completed = data["hotSheet"]["completed"]
+        .as_array()
+        .expect("completed array");
+    let at_risk = data["hotSheet"]["atRiskOrBlocked"]
+        .as_array()
+        .expect("atRiskOrBlocked array");
+    let needs_decision = data["hotSheet"]["needsDecision"]
+        .as_array()
+        .expect("needsDecision array");
     assert!(
-        data["hotSheet"]["atRiskOrBlocked"].is_array(),
-        "atRiskOrBlocked: {data}"
+        !completed.is_empty() && !at_risk.is_empty() && !needs_decision.is_empty(),
+        "real canon board hotSheet summaries must fold into portfolio hotSheet: {data}"
     );
     assert!(
-        data["hotSheet"]["needsDecision"].is_array(),
-        "needsDecision: {data}"
+        completed.iter().any(|e| e["repo"] == REPOSITORY),
+        "expected {REPOSITORY} in hotSheet.completed: {completed:?}"
     );
 
     // Filtered GET /web/api/board?repos=acme/widget returns only the requested repository.

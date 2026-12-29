@@ -315,10 +315,15 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             .iter()
             .map(|m| {
                 if m.repository == place.here {
-                    milestone_works
-                        .entry(m.id.clone())
-                        .or_default()
-                        .push(found.id.clone());
+                    let work_ref = if found.repository == place.here {
+                        found.id.clone()
+                    } else {
+                        format!("{}:{}", found.repository, found.id)
+                    };
+                    let entry = milestone_works.entry(m.id.clone()).or_default();
+                    if !entry.contains(&work_ref) {
+                        entry.push(work_ref);
+                    }
                 }
                 BoardMilestoneRef {
                     repo: Some(m.repository.clone()),
@@ -598,9 +603,25 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             .collect();
         states.ask(all_counted.iter().map(String::as_str));
 
-        let judgements: Vec<Judgement> = milestones_doc
+        let direct_by_milestone = milestones::direct_works_by_milestone(&place)?;
+        let effective_links: Vec<_> = milestones_doc
             .iter()
-            .map(|m| judge(&m.links, &known))
+            .map(|m| {
+                let mut links = m.links.clone();
+                if let Some(direct) = direct_by_milestone.get(&m.id) {
+                    for work_ref in direct {
+                        if !links.works.contains(work_ref) {
+                            links.works.push(work_ref.clone());
+                        }
+                    }
+                }
+                links
+            })
+            .collect();
+
+        let judgements: Vec<Judgement> = effective_links
+            .iter()
+            .map(|links| judge(links, &known))
             .collect();
         if let Some(error) = lookup.failed.take() {
             return Err(error);
@@ -613,20 +634,28 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             .map(|(m, _)| m.id.as_str())
             .collect();
 
-        let work_closed_at: HashMap<&str, DateTime<Utc>> = works
-            .iter()
-            .filter_map(|w| {
-                let dt = w
-                    .closed_at
-                    .as_deref()
-                    .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-                    .map(|d| d.with_timezone(&Utc))?;
-                Some((w.id.as_str(), dt))
-            })
-            .collect();
+        let mut work_closed_at: HashMap<String, DateTime<Utc>> = HashMap::new();
+        for w in &works {
+            let Some(dt) = w
+                .closed_at
+                .as_deref()
+                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+                .map(|d| d.with_timezone(&Utc))
+            else {
+                continue;
+            };
+            if w.repository.as_deref().is_none_or(|r| r == place.here) {
+                work_closed_at.insert(w.id.clone(), dt);
+            }
+            if let Some(repo_name) = &w.repository {
+                work_closed_at.insert(format!("{repo_name}:{}", w.id), dt);
+            }
+        }
 
         let mut built = Vec::with_capacity(milestones_doc.len());
-        for (milestone, judgement) in milestones_doc.iter().zip(judgements) {
+        for ((milestone, eff_links), judgement) in
+            milestones_doc.iter().zip(&effective_links).zip(judgements)
+        {
             let extra = raw_extras.milestones.get(&milestone.id);
             let target = extra.and_then(|e| e.target.clone());
             let owner = extra.and_then(|e| e.owner.clone());
@@ -638,9 +667,9 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                     .as_deref()
                     .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
                     .is_some_and(|d| d < today);
-            let has_work_or_item_links = !milestone.links.items.is_empty()
-                || !milestone.links.works.is_empty()
-                || !milestone.links.chains.is_empty();
+            let has_work_or_item_links = !eff_links.items.is_empty()
+                || !eff_links.works.is_empty()
+                || !eff_links.chains.is_empty();
             let partial = !judgement.not_read.is_empty()
                 || judgement.closed_repositories.is_some()
                 || (uncounted_private > 0 && has_work_or_item_links);
@@ -651,22 +680,27 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 .cloned()
                 .collect();
 
-            // Linked work IDs (from membership + explicit links.works / links.chains).
+            // Linked work IDs (from membership + explicit/direct links.works / links.chains).
             let mut work_ids: Vec<String> = milestone_works
                 .get(&milestone.id)
                 .cloned()
                 .unwrap_or_default();
-            for name in milestone.links.works.iter().chain(&milestone.links.chains) {
+            for name in eff_links.works.iter().chain(&eff_links.chains) {
                 if let Some(seen) = lookup.get(name) {
-                    if !work_ids.contains(&seen.id) {
-                        work_ids.push(seen.id);
+                    let work_ref = if name.contains(':') {
+                        name.clone()
+                    } else {
+                        seen.id
+                    };
+                    if !work_ids.contains(&work_ref) {
+                        work_ids.push(work_ref);
                     }
                 }
             }
 
             // Build typed links.
             let mut links = Vec::new();
-            for item_ref in &milestone.links.items {
+            for item_ref in &eff_links.items {
                 let parsed = ItemRef::parse(item_ref, &place.here);
                 let (st, link_partial) = if parsed.repository == place.here {
                     let j = states.judged(&parsed.item);
@@ -684,7 +718,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                     partial: link_partial,
                 });
             }
-            for wref in &milestone.links.works {
+            for wref in &eff_links.works {
                 let (st, link_partial) = match lookup.get(wref) {
                     Some(seen) => (seen.state.as_str().to_string(), false),
                     None => ("unknown".to_string(), true),

@@ -253,20 +253,26 @@ pub(crate) fn detect_unified_cycles(
     }
 
     // 3. Workflow step `requires` edges (when workflows are configured).
+    // Read `defs.versions` directly because `defs.effective` drops workflows with invalid `requires` cycles.
     if let Ok(defs) = crate::workflow::define::Definitions::load(repo) {
         if defs.configured {
-            for (wf_id, eff) in &defs.effective {
+            for (wf_key, version) in &defs.versions {
+                let Some(wf) = &version.def else {
+                    continue;
+                };
                 let mut wf_graph: BTreeMap<String, Vec<String>> = BTreeMap::new();
-                for step in &eff.steps {
-                    if !step.requires.is_empty() {
-                        wf_graph.insert(step.id.clone(), step.requires.clone());
+                for step in &wf.steps {
+                    if let Some(reqs) = &step.requires {
+                        if !reqs.is_empty() {
+                            wf_graph.insert(step.id.clone(), reqs.clone());
+                        }
                     }
                 }
                 report_cycles(&wf_graph, violations, |_node, path_str| {
                     schema_violation(
                         "ROADMAP_DEPENDENCY_CYCLE",
-                        format!("{rel_label}#/workflows/{wf_id}"),
-                        format!("workflow `{wf_id}` dependency cycle detected: {path_str}"),
+                        format!("{rel_label}#/workflows/{wf_key}"),
+                        format!("workflow `{wf_key}` dependency cycle detected: {path_str}"),
                     )
                 });
             }
