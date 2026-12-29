@@ -3696,6 +3696,13 @@ steps:
   - {id: shoot, title: Shoot, evidence: {required: false, kind: path}, next: [read]}
   - {id: read, title: Read, requires: [], evidence: {required: false, kind: path}, next: []}
 ";
+const NOTE: &str = "schema: workflow/1
+id: note
+version: 1.0.0
+title: Note
+steps:
+  - {id: jot, title: Jot, evidence: {required: false, kind: path}, next: []}
+";
 
 /// `apps/**` requires `ui@1.0.0`, which the workflow role `lead` may waive.
 const UI_TRIGGER: &str = "  triggers:
@@ -6355,6 +6362,7 @@ fn gate_claims_06_a_closed_or_finished_change_takes_no_file_from_the_others() {
     write_brief(r, "a", "\"**/a.txt\"");
     new_change(r, "c");
     write(r, "apps/x.txt", "x\n");
+    commit_dated(r, "2099-01-01T00:00:00Z");
     let out = pr_check(r, &base);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     assert_eq!(
@@ -6377,6 +6385,7 @@ fn gate_claims_06_a_closed_or_finished_change_takes_no_file_from_the_others() {
     new_change(r, "new");
     link_to_five(r, &["done", "new"]);
     write(r, "apps/screen.ts", "screen\n");
+    commit_dated(r, "2099-01-01T00:00:00Z");
     let out = linked_check(r, &base);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     assert_eq!(
@@ -6395,14 +6404,7 @@ fn gate_claims_06_a_closed_or_finished_change_takes_no_file_from_the_others() {
     // A finished change with no answer to the trigger owes it nothing either: here its waiver was for one pull request.
     let dir = ui_repo("");
     let r = dir.path();
-    let note = "schema: workflow/1
-id: note
-version: 1.0.0
-title: Note
-steps:
-  - {id: jot, title: Jot, evidence: {required: false, kind: path}, next: []}
-";
-    write(r, "workflows/note/1.0.0.yaml", note);
+    write(r, "workflows/note/1.0.0.yaml", NOTE);
     ok(r, &["workflows", "lock"]);
     create_change(r, "done");
     write_brief(r, "done", "\"apps/**\"");
@@ -6533,6 +6535,7 @@ fn gate_claims_10_an_answer_older_than_the_files_leaves_nobody_out() {
     edit_brief(r, "w");
     new_change(r, "n");
     write(r, "apps/x.txt", "x\n");
+    commit_dated(r, "2099-01-01T00:00:00Z");
     let out = pr_check(r, &base);
     assert_eq!(out.status.code(), Some(1), "{}", text(&out));
     assert_eq!(subjects(&demands(&out)), ui_steps(&["n"]), "{}", text(&out));
@@ -6545,7 +6548,7 @@ fn gate_claims_10_an_answer_older_than_the_files_leaves_nobody_out() {
     assert!(
         all_say(
             &demands(&out),
-            "the answer of `w` is not newer than `apps/x.txt`"
+            "the answer of `w` is older than the first change of `apps/x.txt`"
         ),
         "{}",
         text(&out)
@@ -6628,8 +6631,142 @@ fn gate_claims_12_an_answer_that_cannot_be_dated_leaves_nobody_out() {
     assert_eq!(subjects(&demands(&out)), ui_steps(&["c"]), "{}", text(&out));
     assert_eq!(
         claims(&out),
-        outdated_claims(&["a", "c"], &["a"]),
+        serde_json::json!([{"trigger": "ui", "asked": ["a", "c"], "notAsked": [], "undated": ["a"]}]),
         "{}",
         text(&out)
     );
+    assert!(
+        all_say(
+            &demands(&out),
+            "the dates could not be read to say whether the answer of `a` is newer"
+        ),
+        "{}",
+        text(&out)
+    );
+    let range = format!("{base}..HEAD");
+    let (_, said) = read_text(r, &["gate", "check", "--diff", &range]);
+    assert!(
+        said.contains("dates could not be read, so `touches` not counted: `a`"),
+        "{said}"
+    );
+}
+
+/// Waits, and returns a second in git's form that is later than every record made before the call and earlier than every
+/// one made after it.
+fn a_second_between() -> String {
+    std::thread::sleep(std::time::Duration::from_millis(2100));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    format!("@{} +0000", now - 1)
+}
+
+/// gate.claims.14 (F1, failure path): an answer that is newer than one listed file and older than another, added later,
+/// leaves nobody out.
+#[test]
+fn gate_claims_14_an_answer_older_than_any_listed_file_leaves_nobody_out() {
+    let dir = ui_repo("");
+    let r = dir.path();
+    create_change(r, "old");
+    write_brief(r, "old", "\"apps/**\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "old", "ui@1.0.0", step, None));
+    }
+    commit(r);
+    let base = head(r);
+    new_change(r, "new");
+    link_to_five(r, &["old", "new"]);
+    write(r, "apps/a.txt", "a\n");
+    commit_dated(r, "2020-01-01T00:00:00Z");
+    write(r, "apps/b.txt", "b\n");
+    commit_dated(r, "2099-01-01T00:00:00Z");
+    let out = linked_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        subjects(&demands(&out)),
+        ui_steps(&["new"]),
+        "{}",
+        text(&out)
+    );
+    assert_eq!(
+        claims(&out),
+        outdated_claims(&["new", "old"], &["old"]),
+        "{}",
+        text(&out)
+    );
+    assert!(
+        all_say(
+            &demands(&out),
+            "the answer of `old` is older than the first change of `apps/b.txt`"
+        ),
+        "{}",
+        text(&out)
+    );
+}
+
+/// gate.claims.15 (F1, failure path): of two required workflows, one done before the files changed and one after, the
+/// old one dates the answer.
+#[test]
+fn gate_claims_15_one_fresh_workflow_does_not_vouch_for_an_old_one() {
+    let dir = bare();
+    let r = dir.path();
+    append_config(
+        r,
+        "workflows:\n  root: workflows\n  triggers:\n    - id: ui\n      paths: [\"apps/**\"]\n      require_workflows: [\"ui@1.0.0\", \"note@1.0.0\"]\n      waive_roles: [lead]\n",
+    );
+    write(r, "workflows/delivery/1.0.0.yaml", DELIVERY);
+    write(r, "workflows/ui/1.0.0.yaml", UI);
+    write(r, "workflows/note/1.0.0.yaml", NOTE);
+    ok(r, &["workflows", "lock"]);
+    create_change(r, "old");
+    write_brief(r, "old", "\"apps/**\"");
+    for step in ["shoot", "read"] {
+        assert_ok(&done_in(r, "old", "ui@1.0.0", step, None));
+    }
+    let between = a_second_between();
+    assert_ok(&done_in(r, "old", "note@1.0.0", "jot", None));
+    commit(r);
+    let base = head(r);
+    new_change(r, "new");
+    link_to_five(r, &["old", "new"]);
+    write(r, "apps/screen.ts", "screen\n");
+    commit_dated(r, &between);
+    let out = linked_check(r, &base);
+    assert_eq!(out.status.code(), Some(1), "{}", text(&out));
+    assert_eq!(
+        claims(&out),
+        outdated_claims(&["new", "old"], &["old"]),
+        "{}",
+        text(&out)
+    );
+}
+
+/// gate.claims.16 (F1): steps done after a waiver date the answer, and an answer given in the second the file was written
+/// has seen it.
+#[test]
+fn gate_claims_16_the_newest_answer_counts_also_in_the_second_of_the_commit() {
+    for waived_first in [true, false] {
+        let dir = ui_repo("");
+        let r = dir.path();
+        create_change(r, "w");
+        write_brief(r, "w", "\"**/a.txt\"");
+        let between = waived_first.then(|| {
+            waive_ui(r, "w");
+            a_second_between()
+        });
+        assert_ok(&done_in(r, "w", "ui@1.0.0", "shoot", None));
+        let read = assert_ok(&done_in(r, "w", "ui@1.0.0", "read", None));
+        let answered = &read["data"]["event"]["at"].as_str().unwrap()[..19];
+        let written = between.unwrap_or_else(|| format!("{answered}Z"));
+        commit(r);
+        let base = head(r);
+        edit_brief(r, "w");
+        new_change(r, "c");
+        write(r, "apps/a.txt", "a\n");
+        commit_dated(r, &written);
+        let out = pr_check(r, &base);
+        assert_eq!(out.status.code(), Some(0), "{waived_first} {}", text(&out));
+        assert_eq!(claims(&out), ui_claims(&["w"], &["c"]), "{}", text(&out));
+    }
 }

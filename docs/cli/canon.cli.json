@@ -27786,7 +27786,7 @@
             "description": "Who a requirement a trigger raises was asked of, where the `touches` of the briefs left a change out, or where a change's\n`touches` did not count for its answer (0.73).",
             "properties": {
               "answeredBefore": {
-                "description": "The changes whose `touches` leaves no other change out, their answer not being newer than the files it names;\nabsent when there is none.",
+                "description": "The changes whose `touches` leaves no other change out, their answer being older than the first change of a file it\nnames; absent when there is none.",
                 "items": {
                   "type": "string"
                 },
@@ -27809,6 +27809,13 @@
               "trigger": {
                 "description": "The trigger id.",
                 "type": "string"
+              },
+              "undated": {
+                "description": "The changes whose `touches` leaves no other change out, the dates that would say whether their answer is newer\nthan the files it names not being readable; absent when there is none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [

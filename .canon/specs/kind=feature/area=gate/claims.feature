@@ -152,7 +152,7 @@ Feature: gate claims
   Scenario: An answer that cannot be dated leaves nobody out
     Given a change that lists the changed file and answered after it was changed, and a change that lists no path
     When the same range is checked in a shallow clone
-    Then both changes are asked, and the answer says whose answer counts for nothing
+    Then both changes are asked, and the answer says that the dates could not be read, not that the answer is older
 
   # canon: {"schema":1,"at":"2026-12-29T02:22:24Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
   @subject:gate-trust-spine
@@ -164,3 +164,36 @@ Feature: gate claims
     Given a change of a shipped subject that lists the changed file, and a change of another subject that lists only files elsewhere
     When the pull request the two are linked to is checked
     Then both changes are asked for the steps of the workflow
+
+  # canon: {"schema":1,"at":"2026-12-29T04:06:10Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-73-trigger-paths.F1
+  @gate.claims.14
+  Scenario: An answer older than any one listed file leaves nobody out
+    Given a finished change that lists every file of the trigger, and a new change that lists no path
+    When the range changes one of them before the answer and adds another after it, and the pull request the two are linked to is checked
+    Then both changes are asked, and the message names the file the answer is older than
+
+  # canon: {"schema":1,"at":"2026-12-29T04:06:11Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:failure
+  @flow:canon-0-73-trigger-paths.F1
+  @gate.claims.15
+  Scenario: One fresh workflow does not vouch for an old one
+    Given a trigger that requires two workflows, and a finished change that did one before the changed file and one after it
+    When the pull request it is linked to with a new change is checked
+    Then both changes are asked, and the answer says that the finished one is older than the file
+
+  # canon: {"schema":1,"at":"2026-12-29T04:06:12Z","actor":{"agent_id":"trigger-paths","role":"planner"}}
+  @subject:gate-trust-spine
+  @lane:behavior
+  @case:edge
+  @flow:canon-0-73-trigger-paths.F1
+  @gate.claims.16
+  Scenario: The newer of a waiver and steps counts, also in the second of the commit
+    Given a change that lists the changed file, and a change that lists no path
+    When the first did the steps after a waiver given before the file was changed, or in the second the file was written
+    Then only the first change is asked, and the check passes

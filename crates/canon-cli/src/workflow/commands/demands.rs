@@ -214,14 +214,23 @@ struct Answer {
 }
 
 /// One change of a pull request before one trigger.
-struct Side<'c> {
+struct Side<'c, 'h> {
     candidate: &'c Candidate,
     answer: Option<Answer>,
     /// Whether the files it lists may leave another change out.
     releases: bool,
-    /// Its answer is all that keeps it from that: it is not known to be newer than the files.
-    outdated: bool,
+    /// Set where its answer is all that keeps it from that.
+    stale: Option<Stale<'h>>,
     asked: bool,
+}
+
+/// Why an answer is not known to cover the files its change lists.
+#[derive(Clone, Copy)]
+enum Stale<'h> {
+    /// It is older than the first change of this file.
+    Older(&'h str),
+    /// The dates to compare could not be read.
+    Undated,
 }
 
 /// What the triggers a pull request fires ask of its changes.
@@ -250,14 +259,21 @@ impl Candidate {
         })
     }
 
-    /// When the files of `hits` it lists were first changed, by `dates`; `None` where one of them has no date.
-    fn first_change(&self, hits: &[String], dates: &BTreeMap<String, i64>) -> Option<i64> {
-        hits.iter()
-            .filter(|file| self.lists(file))
-            .map(|file| dates.get(file).copied())
-            .collect::<Option<Vec<i64>>>()?
-            .into_iter()
-            .min()
+    /// The file of `hits` it lists whose first change, by `dates`, is the latest, with that time: an answer older than it
+    /// has not seen every file. `None` where one of the files it lists has no date.
+    fn last_arrival<'h>(
+        &self,
+        hits: &'h [String],
+        dates: &BTreeMap<String, i64>,
+    ) -> Option<(&'h str, i64)> {
+        let mut last = None;
+        for file in hits.iter().filter(|file| self.lists(file)) {
+            let first = *dates.get(file)?;
+            if last.is_none_or(|(_, at)| first > at) {
+                last = Some((file.as_str(), first));
+            }
+        }
+        last
     }
 
     /// Whether its own `touches` holds it to `trigger`, whatever a range changes.
@@ -289,7 +305,7 @@ fn shipped_only(gate_ctx: &canon_gate::GateContext) -> BTreeSet<ChangeId> {
 /// Who of `sides` a trigger raised by the files `hits` is asked of (0.73): every one while one of the files is named by no
 /// change whose `touches` may leave others out, else those that name one and those whose brief does not read. Returns the
 /// files no such change names.
-fn ask<'h>(sides: &mut [Side<'_>], hits: &'h [String]) -> Vec<&'h str> {
+fn ask<'h>(sides: &mut [Side<'_, '_>], hits: &'h [String]) -> Vec<&'h str> {
     let unlisted: Vec<&str> = hits
         .iter()
         .map(String::as_str)
@@ -304,14 +320,14 @@ fn ask<'h>(sides: &mut [Side<'_>], hits: &'h [String]) -> Vec<&'h str> {
 }
 
 /// The records that settle every step of the `required` workflows as a trigger asks for them (every step selected, a
-/// skip only of a step that lets itself be skipped); `None` while one is open.
+/// skip only of a step that lets itself be skipped), by workflow; `None` while one is open.
 fn steps_answer(
     ctx: &Context<'_>,
     candidate: &Candidate,
     required: &[&str],
-) -> Option<Vec<String>> {
+) -> Option<Vec<Vec<String>>> {
     let level = ctx.level(&candidate.change).ok()?;
-    let mut records = Vec::new();
+    let mut done = Vec::with_capacity(required.len());
     for workflow in required {
         let effective = ctx.defs.effective.get(*workflow)?;
         let all_steps = super::progress::selected(effective, None);
@@ -323,6 +339,7 @@ fn steps_answer(
             level.as_ref(),
             &all_steps,
         );
+        let mut records = Vec::new();
         for step in progress.steps {
             match step.status {
                 StepStatus::Done | StepStatus::NotNeeded => {}
@@ -334,8 +351,23 @@ fn steps_answer(
             records.extend(step.verified_by);
             records.extend(step.verified_roles.into_values());
         }
+        done.push(records);
     }
-    Some(records)
+    Some(done)
+}
+
+/// When the required workflows were done: each by the newest of its records in `done`, all of them by the earliest of
+/// those, so that one fresh workflow does not vouch for an old one.
+fn completed_at(events: &[WorkflowEvent], done: &[Vec<String>]) -> Option<DateTime<Utc>> {
+    done.iter()
+        .filter_map(|records| {
+            events
+                .iter()
+                .filter(|event| records.contains(&event.event_id.to_string()))
+                .map(|event| event.envelope.at)
+                .max()
+        })
+        .min()
 }
 
 /// Whether `candidate` started a workflow or claims a required file: a recorded step or scale judgement, a workflow its
@@ -459,10 +491,11 @@ pub(crate) fn diff_demands(
             .iter()
             .map(|w| w.0.as_str())
             .collect();
-        let mut sides: Vec<Side<'_>> = candidates
+        let mut sides: Vec<Side<'_, '_>> = candidates
             .iter()
             .map(|candidate| {
-                let answer = if candidate.waived.contains(&trigger.id) {
+                let waived = candidate.waived.contains(&trigger.id);
+                let answer = if waived {
                     let waivers: Vec<&WorkflowEvent> = valid_waivers(&ctx.defs, &candidate.events)
                         .filter(|(id, event)| {
                             *id == trigger.id && (event.waived_once.is_none() || is_recorded(event))
@@ -475,43 +508,47 @@ pub(crate) fn diff_demands(
                         at: waivers.iter().map(|event| event.envelope.at).max(),
                     })
                 } else {
-                    steps_answer(ctx, candidate, &required).map(|records| Answer {
+                    steps_answer(ctx, candidate, &required).map(|done| Answer {
                         what: "what is done",
-                        new: records.iter().any(|id| recorded.contains(id)),
-                        at: candidate
-                            .events
-                            .iter()
-                            .filter(|event| records.contains(&event.event_id.to_string()))
-                            .map(|event| event.envelope.at)
-                            .max(),
+                        new: done.iter().flatten().any(|id| recorded.contains(id)),
+                        at: completed_at(&candidate.events, &done),
                     })
                 };
                 // One change has nobody to leave out.
                 let lists = candidates.len() > 1
                     && !candidate.shipped
                     && hits.iter().any(|file| candidate.lists(file));
-                // An answer given before the files were first changed cannot have seen them.
-                let newer = lists
-                    && answer.as_ref().and_then(|a| a.at).is_some_and(|at| {
-                        dates
-                            .get_or_init(|| crate::gate_diff::first_changed(repo, diff))
-                            .as_ref()
-                            .and_then(|dates| candidate.first_change(hits, dates))
-                            .is_some_and(|first| at.timestamp() > first)
-                    });
+                // An answer given before a file was first changed cannot have seen it.
+                let stale = answer.as_ref().filter(|_| lists).and_then(|answer| {
+                    // Steps done after a waiver answer too: the newer of the two counts.
+                    let steps = waived
+                        .then(|| steps_answer(ctx, candidate, &required))
+                        .flatten()
+                        .and_then(|done| completed_at(&candidate.events, &done));
+                    let arrival = dates
+                        .get_or_init(|| crate::gate_diff::first_changed(repo, diff))
+                        .as_ref()
+                        .and_then(|dates| candidate.last_arrival(hits, dates));
+                    match (answer.at.max(steps), arrival) {
+                        (Some(at), Some((_, first))) if at.timestamp() >= first => None,
+                        (Some(_), Some((file, _))) => Some(Stale::Older(file)),
+                        _ => Some(Stale::Undated),
+                    }
+                });
                 // With no answer it releases while it is asked and owes one.
-                let owes = lists && answer.is_none() && !candidate.finished;
+                let releases =
+                    lists && stale.is_none() && (answer.is_some() || !candidate.finished);
                 Side {
                     candidate,
-                    releases: newer || owes,
-                    outdated: lists && answer.is_some() && !newer,
+                    releases,
+                    stale,
                     answer,
                     asked: false,
                 }
             })
             .collect();
         let unlisted = ask(&mut sides, hits);
-        let names = |of: fn(&Side<'_>) -> bool| -> Vec<String> {
+        let names = |of: fn(&Side<'_, '_>) -> bool| -> Vec<String> {
             sides
                 .iter()
                 .filter(|side| of(side))
@@ -519,9 +556,10 @@ pub(crate) fn diff_demands(
                 .collect()
         };
         let asked_names = names(|side| {
-            side.asked && (!side.candidate.finished || side.releases || side.outdated)
+            side.asked && (!side.candidate.finished || side.releases || side.stale.is_some())
         });
-        let answered_before = names(|side| side.outdated);
+        let answered_before = names(|side| matches!(side.stale, Some(Stale::Older(_))));
+        let undated = names(|side| matches!(side.stale, Some(Stale::Undated)));
         let not_asked: Vec<String> = sides
             .iter()
             .filter(|side| {
@@ -533,15 +571,21 @@ pub(crate) fn diff_demands(
         let whose = match unlisted.first() {
             _ if candidates.len() < 2 => String::new(),
             Some(file) => {
-                let older: Vec<&str> = sides
+                let kept: String = sides
                     .iter()
-                    .filter(|side| side.outdated && side.candidate.lists(file))
-                    .map(|side| side.candidate.change.as_str())
+                    .filter(|side| side.candidate.lists(file))
+                    .filter_map(|side| {
+                        let change = side.candidate.change.as_str();
+                        Some(match side.stale? {
+                            Stale::Older(newer) => format!("; the answer of `{change}` is older than the first change of `{newer}`, which its `touches:` lists, so every change is asked"),
+                            Stale::Undated => format!("; the dates could not be read to say whether the answer of `{change}` is newer than the files its `touches:` lists, so every change is asked"),
+                        })
+                    })
                     .collect();
-                if older.is_empty() {
+                if kept.is_empty() {
                     format!("; `{file}` is in the `touches:` of no open change, so every change is asked: list each file in the `touches:` of the brief of the change it is part of, and that change alone is asked")
                 } else {
-                    format!("; the answer of `{}` is not newer than `{file}`, which its `touches:` lists, so every change is asked", older.join("`, `"))
+                    kept
                 }
             }
             None => format!(
@@ -549,12 +593,13 @@ pub(crate) fn diff_demands(
                 asked_names.join("`, `")
             ),
         };
-        if !(not_asked.is_empty() && answered_before.is_empty()) {
+        if !(not_asked.is_empty() && answered_before.is_empty() && undated.is_empty()) {
             demands.claims.push(GateTriggerClaim {
                 trigger: trigger.id.clone(),
                 asked: asked_names,
                 not_asked,
                 answered_before,
+                undated,
             });
         }
         // Each change with an answer: what answers, and whether this pull request recorded any of it.

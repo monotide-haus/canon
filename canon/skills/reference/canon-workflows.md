@@ -209,20 +209,22 @@ change. Whom it asks, the `touches` of the briefs says (0.73):
   slash, and `*.ts` names only the `.ts` files at the root (`**/*.ts` names them at any depth).
 - Where every one of those files is named by a change that may leave others out, a change that names none of them is not
   asked, whether its `touches` lists paths elsewhere or none. Its waivers and steps do not answer the trigger either.
-- A change may leave others out while it still owes the trigger's workflow, or when it answered after the files it names
-  were first changed in the range. The answer is the last record that completed the required steps, or the waiver; the
-  files were first changed at the earliest author date of the range's commits that changed one of them. An older answer
-  cannot have seen them.
-- It may not where git cannot tell that date (a shallow clone, a commit that is missing, a file no commit of the range
-  changed), where every subject of it is shipped, or when it is dropped or deferred.
+- A change may leave others out while it still owes the trigger's workflow, or when it answered after **each** of the
+  files it names among them was first changed in the range. A file was first changed at the earliest author date of the
+  range's commits that changed it. The answer is as old as the required workflow completed longest ago, each completed
+  at its last record; a waiver and steps done after it count as the newer of the two. An answer in the same second as
+  the commit counts. An older answer cannot have seen the file.
+- It may not where git cannot tell that date (a shallow clone, git failing, a file no commit of the range changed),
+  where every subject of it is shipped, or when it is dropped or deferred.
 - A file that no such change names is asked of every change, as before 0.73.
 - A change whose brief's frontmatter or `touches` does not read is always asked.
 - A path taken out of `touches` after an approval or an approving plan review still counts, and so does one added.
 - A wide path such as `**` names every file: that change is asked, a change that names one of the files too, and a change
   that lists no path is left out.
 - A trigger whose `paths` match canon's own briefs or records asks every change while no `touches` names those files.
-- The answer lists, in `data.triggerClaims`, each trigger that left a change out, with who was asked and who was not, and
-  each change whose answer was older than its files (`answeredBefore`); the text form says the same. It is no violation.
+- The answer lists, in `data.triggerClaims`, each trigger that left a change out, with who was asked and who was not,
+  each change whose answer was older than its files (`answeredBefore`) and each whose dates could not be read
+  (`undated`); the text form says the same. It is no violation.
   An unmet trigger names `touches:` as the way to say whose files they are.
 
 Among the changes a trigger asks:

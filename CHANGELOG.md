@@ -8,11 +8,11 @@ A workflow trigger asks the linked changes whose `touches` names the files that 
 
 ### Before you upgrade
 
-- **A check of a pull request with several changes can ask fewer of them.** Where every file that raised a trigger is in the `touches` of a change that may leave others out, a change that names none of them is not asked, and its waivers and steps do not answer that trigger. Such a change still owes the trigger's workflow, or answered after its files were first changed in the range; an older waiver or finished step leaves nobody out, and neither does a change whose subjects are all shipped or a shallow clone that cannot date the files. Where no brief lists a path, the same changes are asked as before.
+- **A check of a pull request with several changes can ask fewer of them.** Where every file that raised a trigger is in the `touches` of a change that may leave others out, a change that names none of them is not asked, and its waivers and steps do not answer that trigger. Such a change still owes the trigger's workflow, or answered after each of those files was first changed in the range, its answer being as old as the required workflow completed longest ago; an older waiver or finished step leaves nobody out, and neither does a change whose subjects are all shipped or a shallow clone that cannot date the files. Where no brief lists a path, the same changes are asked as before.
 
 ### Added
 
-- `canon gate check --diff` says who a trigger was asked of where it left a change out or a change's answer was older than its files, in text and as `data.triggerClaims` (`trigger`, `asked`, `notAsked`, `answeredBefore`); the summary of the check on GitHub names them too.
+- `canon gate check --diff` says who a trigger was asked of where it left a change out or a change's answer was older than its files or could not be dated, in text and as `data.triggerClaims` (`trigger`, `asked`, `notAsked`, `answeredBefore`, `undated`); the summary of the check on GitHub names them too.
 
 ### Changed
 

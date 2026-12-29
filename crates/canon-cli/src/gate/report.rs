@@ -204,10 +204,14 @@ pub struct GateTriggerClaim {
     /// The changes it was not asked of: their `touches` names none of the files that raised it, and other changes name
     /// every one.
     pub not_asked: Vec<String>,
-    /// The changes whose `touches` leaves no other change out, their answer not being newer than the files it names;
-    /// absent when there is none.
+    /// The changes whose `touches` leaves no other change out, their answer being older than the first change of a file it
+    /// names; absent when there is none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub answered_before: Vec<String>,
+    /// The changes whose `touches` leaves no other change out, the dates that would say whether their answer is newer
+    /// than the files it names not being readable; absent when there is none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub undated: Vec<String>,
 }
 
 impl GateTriggerClaim {
@@ -225,6 +229,12 @@ impl GateTriggerClaim {
             line.push_str(&format!(
                 "; answer older than the files, so `touches` not counted: {}",
                 named(&self.answered_before)
+            ));
+        }
+        if !self.undated.is_empty() {
+            line.push_str(&format!(
+                "; dates could not be read, so `touches` not counted: {}",
+                named(&self.undated)
             ));
         }
         line.push('\n');

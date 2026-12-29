@@ -847,6 +847,11 @@ fn claim_line(claim: &Value) -> Option<String> {
             "; answer older than the files, so `touches` not counted: {before}"
         ));
     }
+    if let Some(undated) = named(&claim["undated"]) {
+        line.push_str(&format!(
+            "; dates could not be read, so `touches` not counted: {undated}"
+        ));
+    }
     Some(line)
 }
 
@@ -1157,8 +1162,12 @@ mod tests {
     #[test]
     fn gate_claims_09_a_long_list_of_names_says_how_many_it_leaves_out() {
         let names: Vec<String> = (0..NAMES + 2).map(|n| format!("change-{n}")).collect();
-        let claim = json!({"trigger": "ui", "asked": ["a"], "notAsked": names});
+        let claim = json!({"trigger": "ui", "asked": ["a"], "notAsked": names, "undated": ["b"]});
         let said = claim_line(&claim).unwrap();
         assert!(said.contains("`change-49`, and 2 more, whose"), "{said}");
+        assert!(
+            said.ends_with("dates could not be read, so `touches` not counted: `b`"),
+            "{said}"
+        );
     }
 }
