@@ -544,7 +544,7 @@ static SHARED: Tables = Tables {
                 "01/02/2030",
             ]),
         DomainRow::new(
-            Scope::Arguments(&["board"], "since"),
+            Scope::Arguments(&["board", "query"], "since"),
             Domain::matching(BOARD_SINCE),
         )
         .inside(&[
@@ -573,12 +573,6 @@ static SHARED: Tables = Tables {
             "2030-01-01T00:00:00Z",
             "01/02/2030",
         ]),
-        DomainRow::new(
-            Scope::Arguments(&["milestones health"], "note"),
-            Domain::matching(NOT_BLANK),
-        )
-        .inside(&["review queue growing", " ok "])
-        .outside(&["", "   "]),
         // `--approval-at` is signed into the payload: a date-time, which a date alone is not.
         DomainRow::new(
             Scope::Arguments(

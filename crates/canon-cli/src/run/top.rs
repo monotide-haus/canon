@@ -58,6 +58,18 @@ pub(crate) fn run_query(args: QueryArgs) -> ExitCode {
         fields,
     } = args;
     let repo = repo.as_path();
+    let since = match since.as_deref() {
+        Some(raw) => match crate::board::parse_since(raw) {
+            Ok(spec) => Some(spec.resolve(chrono::Utc::now())),
+            Err(err) => {
+                crate::cli_error::refused("INPUT_INVALID", err)
+                    .field("/since")
+                    .emit("canon query", json);
+                return ExitCode::from(2);
+            }
+        },
+        None => None,
+    };
     let page = page.page();
     if let Err(err) = crate::retention::validate_sensitive(repo, include_sensitive) {
         crate::cli_error::refused("QUERY_ARGUMENT_INVALID", err.to_string())

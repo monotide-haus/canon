@@ -205,6 +205,9 @@ const REFUSALS: &[Row] = &[
     lit("works-index", &["works-index"], "CONFIG_INVALID").setup(BROKEN_CONFIG),
     lit("works-import", &["works-import", "--file", "@missing/works.ndjson", "--actor", "ada", "--session", "s1"], "WORK_FILE_INVALID"),
     lit("works-backup", &["works-backup", "--output", "@missing/works.db"], "WRITE_INVALID"),
+    // milestones events (0.76): the milestone does not exist in the fixture repository.
+    lit("milestones reschedule", &["milestones", "reschedule", "no-such", "--target", "2027-02-15", "--reason", "delay", "--actor", "ada", "--session", "s1"], "MILESTONE_NOT_FOUND"),
+    lit("milestones health", &["milestones", "health", "no-such", "--health", "at-risk", "--note", "queue", "--actor", "ada", "--session", "s1"], "MILESTONE_NOT_FOUND"),
 ];
 
 /// Cases the checks catch that are not fixed: (leaf, check, what is wrong).

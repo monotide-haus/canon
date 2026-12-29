@@ -49,7 +49,7 @@ pub const SITES: &[Site] = &[
     // canon milestones reschedule / health
     site("roadmap/events.rs:parse_target_date:INPUT_INVALID#1", Kind::Domain { command: "milestones reschedule", argument: "target" }),
     site("roadmap/events.rs:reschedule:INPUT_INVALID#1", Kind::Domain { command: "milestones reschedule", argument: "reason" }),
-    site("roadmap/events.rs:health:INPUT_INVALID#1", Kind::Domain { command: "milestones health", argument: "note" }),
+    site("roadmap/events.rs:check_health_note:INPUT_INVALID#1", Kind::Validator { command: "milestones health", arguments: &["note"] }),
     // canon items: neither a count of values nor a word that is no decision is a rule or a domain of the contract
     site("items/replace.rs:check_split:INPUT_INVALID#1", Kind::Validator { command: "items replace", arguments: &["split"] }),
     site("items/say.rs:check_decision:INPUT_INVALID#1", Kind::Validator { command: "items replace", arguments: &["decision"] }),

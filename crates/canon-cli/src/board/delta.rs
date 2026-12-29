@@ -43,12 +43,11 @@ impl SinceSpec {
 /// Parse `--since` accepting either an RFC 3339 date/date-time (`2026-12-23`,
 /// `2026-12-23T00:00:00Z`) or a positive relative shorthand (`7d`, `14d`, `24h`, `2w`).
 pub(crate) fn parse_since(text: &str) -> Result<SinceSpec, String> {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
+    if text.is_empty() {
         return Err("`--since` must not be empty".to_string());
     }
 
-    if let Some(last) = trimmed.chars().last() {
+    if let Some(last) = text.chars().last() {
         let unit_secs = match last {
             'h' | 'H' => Some(3_600_i64),
             'd' | 'D' => Some(86_400_i64),
@@ -56,22 +55,20 @@ pub(crate) fn parse_since(text: &str) -> Result<SinceSpec, String> {
             _ => None,
         };
         if let Some(mult) = unit_secs {
-            let digits = &trimmed[..trimmed.len() - last.len_utf8()];
-            if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+            let digits = &text[..text.len() - last.len_utf8()];
+            if !digits.is_empty()
+                && !digits.starts_with('0')
+                && digits.bytes().all(|b| b.is_ascii_digit())
+            {
                 let qty = digits.parse::<i64>().ok().ok_or_else(|| {
-                    format!("invalid relative duration `{trimmed}`: value out of range")
+                    format!("invalid relative duration `{text}`: value out of range")
                 })?;
-                if qty <= 0 {
-                    return Err(format!(
-                        "relative `--since` duration `{trimmed}` must be greater than zero"
-                    ));
-                }
-                let secs = qty.checked_mul(mult).ok_or_else(|| {
-                    format!("relative `--since` duration `{trimmed}` is too large")
-                })?;
+                let secs = qty
+                    .checked_mul(mult)
+                    .ok_or_else(|| format!("relative `--since` duration `{text}` is too large"))?;
                 if secs > MAX_RELATIVE_DAYS * 86_400 {
                     return Err(format!(
-                        "relative `--since` duration `{trimmed}` exceeds {MAX_RELATIVE_DAYS}d"
+                        "relative `--since` duration `{text}` exceeds {MAX_RELATIVE_DAYS}d"
                     ));
                 }
                 return Ok(SinceSpec::RelativeSeconds(secs));
@@ -79,21 +76,46 @@ pub(crate) fn parse_since(text: &str) -> Result<SinceSpec, String> {
         }
     }
 
-    canon_model::timestamp::parse(trimmed)
+    canon_model::timestamp::parse(text)
         .map(SinceSpec::Absolute)
         .map_err(|err| {
             format!(
-                "invalid `--since` value `{trimmed}` ({err}): expected an RFC 3339 date \
+                "invalid `--since` value `{text}` ({err}): expected an RFC 3339 date \
                  (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand \
                  (`7d`, `14d`, `24h`)"
             )
         })
 }
 
-/// Clap value parser for `BoardArgs::since` returning the validated trimmed string.
+/// Shape-only clap parser for `--since` matching `arg_rules::BOARD_SINCE` exactly; calendar and
+/// range checks run in the stateless validator stage (`arg_rules::semantic`).
+pub fn parse_since_shape_only(text: &str) -> Result<String, String> {
+    if let Some(last) = text.chars().last() {
+        if matches!(last, 'h' | 'H' | 'd' | 'D' | 'w' | 'W') {
+            let digits = &text[..text.len() - last.len_utf8()];
+            if !digits.is_empty()
+                && !digits.starts_with('0')
+                && digits.bytes().all(|b| b.is_ascii_digit())
+            {
+                return Ok(text.to_string());
+            }
+        }
+    }
+    canon_model::timestamp::shape_only(text)
+        .map(|_| text.to_string())
+        .map_err(|err| {
+            format!(
+                "invalid `--since` value `{text}` ({err}): expected an RFC 3339 date \
+                 (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand \
+                 (`7d`, `14d`, `24h`)"
+            )
+        })
+}
+
+/// Full validator for `--since` (shape + calendar/range) used by `arg_rules::semantic`.
 pub fn parse_since_arg(text: &str) -> Result<String, String> {
     parse_since(text)?;
-    Ok(text.trim().to_string())
+    Ok(text.to_string())
 }
 
 /// Find unanswered `ask` stops on open non-hidden works older than `threshold_hours`.

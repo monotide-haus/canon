@@ -626,6 +626,8 @@ fn atip_claim15_03_no_declared_pattern_lists_white_space_and_each_says_it_as_the
     {
         let want = if place.ends_with("--approval-at") {
             canon_cli::arg_rules::DATE_TIME
+        } else if place.ends_with("--since") {
+            canon_cli::arg_rules::BOARD_SINCE
         } else {
             canon_cli::arg_rules::TIMESTAMP
         };

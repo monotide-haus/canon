@@ -286,14 +286,20 @@ fn reschedule(args: &MilestoneRescheduleArgs) -> Result<MilestoneEventReport, Cl
     })
 }
 
-fn health(args: &MilestoneHealthArgs) -> Result<MilestoneEventReport, CliError> {
-    if args.note.trim().is_empty() {
+pub(crate) fn check_health_note(note: &str) -> Result<(), CliError> {
+    if note.trim().is_empty() {
         return Err(refused("INPUT_INVALID", "`--note` must not be empty")
             .field("/note")
             .hint(atip::Hint::text(
                 "add a short note explaining the milestone health",
             )));
     }
+    Ok(())
+}
+
+fn health(args: &MilestoneHealthArgs) -> Result<MilestoneEventReport, CliError> {
+    check_health_note(&args.note)?;
+    let note = args.note.trim();
     let actor = build_actor(&args.author)?;
     let repo = resolve_repo_root(&args.repo);
     let milestones = super::milestones::roadmap(&repo)?.unwrap_or_default();
@@ -303,7 +309,7 @@ fn health(args: &MilestoneHealthArgs) -> Result<MilestoneEventReport, CliError> 
     let health_val: MilestoneHealth = args.health.into();
     let content = MilestoneContent::HealthDeclared {
         health: health_val,
-        note: args.note.clone(),
+        note: note.to_string(),
     };
     let event_name = content.name().to_string();
     let event_id = MilestoneEventId::new();
@@ -326,7 +332,7 @@ fn health(args: &MilestoneHealthArgs) -> Result<MilestoneEventReport, CliError> 
         reason: None,
         decision: None,
         health: Some(health_val),
-        note: Some(args.note.clone()),
+        note: Some(note.to_string()),
         roadmap_updated: false,
     })
 }

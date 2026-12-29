@@ -26,6 +26,7 @@ pub const SITES: &[Site] = &[
     site("run/skills.rs:run_skills_get:INPUT_INVALID#1", Kind::Other("missing the required guide id; the catalog declares it required")),
     site("run/skills.rs:skills_error:SKILLS_ARGUMENT_INVALID#1", Kind::Precondition("the install lock names a provider canon does not know: reads the install lock, so it is no argument of the command line")),
     site("run/top.rs:run_query:QUERY_ARGUMENT_INVALID#1", Kind::Precondition("`--include-sensitive` without `query.allow_sensitive: true` in .canon/policy.yaml: reads the policy file")),
+    site("run/top.rs:run_query:INPUT_INVALID#1", Kind::Validator { command: "query", arguments: &["since"] }),
     site("run/top.rs:run_regime_show:INPUT_INVALID#1", Kind::Domain { command: "regime-show", argument: "hash" }),
     site("run/top.rs:run_retrieve:INPUT_INVALID#1", Kind::Rule { command: "retrieve", rule: "exactlyOne", arguments: &["regime", "domain"] }),
     site("run/top.rs:run_retrieve:INPUT_INVALID#2", Kind::Rule { command: "retrieve", rule: "exactlyOne", arguments: &["regime", "domain"] }),

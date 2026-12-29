@@ -588,9 +588,10 @@ pub fn validate_document(document: &Value) -> Vec<String> {
 
 /// What the examples of `canon works` name and no repository has, and what [`case`] puts there instead: the number of a work, and
 /// the commit that is its result.
-pub const WORKS_EXAMPLES: [(&str, &str); 2] = [
+pub const WORKS_EXAMPLES: [(&str, &str); 3] = [
     ("5ad569a6", "login-work"),
     ("code=3f2a91bc", "code=docs/design.md"),
+    ("7bd0c2f1", "other-work"),
 ];
 
 /// The two items the examples of `canon items` name.
@@ -645,6 +646,24 @@ fn prepare_works(name: &str, repo: &Path, home: &Path) {
         }
         "works claim" => open(work, "ada", "s-1", &["--no-claim"]),
         "works take-over" => open(work, "bo", "s-2", &[]),
+        "works block" => {
+            ok(
+                repo,
+                home,
+                &[
+                    "works",
+                    "open",
+                    "design#sign-in",
+                    "--work",
+                    "other-work",
+                    "--actor",
+                    "cy",
+                    "--session",
+                    "s-3",
+                ],
+            );
+            open(work, "ada", "s-1", &[]);
+        }
         "works look" => {
             open("other-work", "cy", "s-3", &[]);
             let answer = [
@@ -970,6 +989,13 @@ pub fn case(name: &str, base: &Path, home: &Path) -> Case {
             ok(&repo, home, &["inventory", "sync"]);
         }
         "strategies promote" => seed_strategy(&repo, STORY_STRATEGY_ID),
+        "milestones health" | "milestones reschedule" => {
+            put(
+                &repo,
+                "spec/roadmap.json",
+                r#"{"schemaVersion":2,"stages":[{"id":"launch","title":"Launch"}],"milestones":[{"id":"first-release","title":"First release","stage":"launch","order":1,"owner":"canon-owner","priority":"P0","target":"2027-01-15","links":{}}]}"#,
+            );
+        }
         "items replace" | "items defer" | "items mark" => prepare_items(&repo),
         name if name.starts_with("works ") || name == "works-import" => {
             prepare_works(name, &repo, home);

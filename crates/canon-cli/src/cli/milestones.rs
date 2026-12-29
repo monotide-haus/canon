@@ -101,7 +101,7 @@ pub struct MilestoneHealthArgs {
     #[arg(long, value_enum, value_name = "STATE")]
     pub health: MilestoneHealthArg,
     /// Short note explaining the declared health
-    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    #[arg(long, value_name = "TEXT")]
     pub note: String,
     #[command(flatten)]
     pub author: AuthorArgs,
