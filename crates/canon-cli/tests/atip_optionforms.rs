@@ -50,7 +50,7 @@ const DATE_OPTIONS: [(&str, &[&str]); 5] = [
     ("as-of", &["divergences list"]),
     ("before", &["export", "purge"]),
     ("after", &["export"]),
-    ("since", &["board", "query"]),
+    ("since", &["query"]),
 ];
 
 /// The pattern of each option, as `arg_rules` writes it.
