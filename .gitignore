@@ -73,6 +73,7 @@ man-pages/
 !.canon/ledger/kind=directive_event/
 !.canon/ledger/kind=workflow_event/
 !.canon/ledger/kind=divergence/
+!.canon/ledger/kind=milestone_event/
 # The evidence artifact store (0.14): the bytes `canon evidence add
 # --artifact/--report` bound, one file per sha256. Authored on the same
 # argument as the ledger re-includes above -- no source regenerates a

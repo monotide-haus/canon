@@ -544,6 +544,11 @@
             "summary": "The milestones of the roadmap, each with its state computed from what it names, and what is left of it"
           },
           {
+            "collection": "graph",
+            "singleton": true,
+            "summary": "Audit end-to-end lineage across directives, items, subjects, changes, milestones, workflows, works, and releases"
+          },
+          {
             "collection": "skills",
             "summary": "Guides for agents: get, list"
           }
@@ -845,6 +850,12 @@
             "summary": "Promote staged records (evidence, findings, divergences) to the committed ledger"
           },
           {
+            "effect": "read",
+            "on": "collection",
+            "operation": "graph.audit",
+            "summary": "Audit end-to-end lineage across directives, design items, subjects, changes, milestones, workflows, works, and releases"
+          },
+          {
             "effect": "write",
             "operation": "ingest-plans",
             "summary": "Import plans as Change/Task records: canon's own .canon/changes, then the configured external sources (superpowers)"
@@ -925,9 +936,21 @@
             "summary": "Show one milestone: its state, what it was counted from, and what is left, each with what its state stands on"
           },
           {
+            "effect": "write",
+            "on": "item",
+            "operation": "milestones.health",
+            "summary": "Declare the current health of a milestone and record a `milestone_event` in the ledger"
+          },
+          {
             "effect": "read",
             "operation": "milestones.list",
             "summary": "List the milestones of the roadmap with the state of each, computed from what it names"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "milestones.reschedule",
+            "summary": "Set or reschedule a milestone's target date and record a `milestone_event` in the ledger"
           },
           {
             "effect": "write",
@@ -1267,6 +1290,12 @@
             "on": "item",
             "operation": "works.block",
             "summary": "Record what a work keeps from going on"
+          },
+          {
+            "effect": "read",
+            "on": "collection",
+            "operation": "works.calibrate",
+            "summary": "Calibrate raw duration estimates against actuals from closed works or an external TSV file"
           },
           {
             "effect": "write",
@@ -2929,6 +2958,19 @@
               "option": "--directives"
             }
           },
+          {
+            "cli": {
+              "valueName": "TIMESTAMP"
+            },
+            "domain": {
+              "pattern": "^([1-9][0-9]*[hdwHDW]|[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?)$"
+            },
+            "help": "Period window start for delta and burn-up reporting: an RFC 3339 date (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)",
+            "name": "since",
+            "x-canon": {
+              "option": "--since"
+            }
+          },
           "as"
         ],
         "effect": "read",
@@ -2982,14 +3024,18 @@
               "paths": [
                 "asOf",
                 "blockers",
+                "burnup",
+                "delta",
                 "directives",
                 "health",
+                "hotSheet",
                 "layers",
                 "milestones",
                 "questionsWaiting",
                 "repository",
                 "rows",
                 "stages",
+                "staleAsks",
                 "subjects",
                 "summary",
                 "timeline",
@@ -3004,6 +3050,15 @@
           }
         ],
         "summary": "Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot",
+        "validators": [
+          {
+            "arguments": [
+              "since"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "Reads `--since` as a relative window (`<N>h`, `<N>d`, `<N>w`) or an RFC 3339 date/date-time; an RFC 3339 date must exist on the calendar: `2026-02-30` is refused."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -3017,6 +3072,13 @@
       "data": {
         "kind": "schemas",
         "operation": "board",
+        "rejects": [
+          [
+            {
+              "since": "2026-02-30"
+            }
+          ]
+        ],
         "schemas": {
           "AlreadyDone": {
             "description": "Of an open work that nobody holds: whether what it is about is done. Computed from the records each time.",
@@ -3132,6 +3194,126 @@
             ],
             "type": "object"
           },
+          "BoardBurnup": {
+            "description": "Scope-separated burn-up counts for the `--since` window.",
+            "properties": {
+              "addedInWindow": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "completedBefore": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "completedInWindow": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "droppedInWindow": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "remaining": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "since": {
+                "type": "string"
+              },
+              "totalScope": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "since",
+              "totalScope",
+              "completedBefore",
+              "completedInWindow",
+              "addedInWindow",
+              "droppedInWindow",
+              "remaining"
+            ],
+            "type": "object"
+          },
+          "BoardDelta": {
+            "description": "Period delta returned when `canon board --since <TIMESTAMP>` is supplied.",
+            "properties": {
+              "addedWorks": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "completedMilestones": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "completedWorks": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "droppedWorks": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "newlyBlocked": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "newlyUnblocked": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "since": {
+                "type": "string"
+              },
+              "slippedMilestones": {
+                "items": {
+                  "$ref": "#/schemas/BoardSlippedMilestone"
+                },
+                "type": "array"
+              },
+              "until": {
+                "type": "string"
+              },
+              "waitingOnOperator": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "since",
+              "until",
+              "completedWorks",
+              "completedMilestones",
+              "slippedMilestones",
+              "newlyBlocked",
+              "newlyUnblocked",
+              "addedWorks",
+              "droppedWorks",
+              "waitingOnOperator"
+            ],
+            "type": "object"
+          },
           "BoardDirectiveSummary": {
             "description": "Summary counts across evaluated directives.",
             "properties": {
@@ -3216,6 +3398,26 @@
             ],
             "type": "string"
           },
+          "BoardHotSheet": {
+            "description": "Three-line summary always emitted on `canon board`.",
+            "properties": {
+              "atRiskOrBlocked": {
+                "type": "string"
+              },
+              "completed": {
+                "type": "string"
+              },
+              "needsDecision": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "completed",
+              "atRiskOrBlocked",
+              "needsDecision"
+            ],
+            "type": "object"
+          },
           "BoardMilestone": {
             "description": "One milestone evaluated from the single board snapshot.",
             "properties": {
@@ -3231,8 +3433,28 @@
                 },
                 "type": "array"
               },
+              "computedRisk": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ComputedRisk"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "counted": {
                 "$ref": "#/schemas/Counted"
+              },
+              "declaredHealth": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestoneHealth"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "dependsOn": {
                 "items": {
@@ -3249,6 +3471,13 @@
               "doneAt": {
                 "type": [
                   "string",
+                  "null"
+                ]
+              },
+              "freeFloatDays": {
+                "format": "int64",
+                "type": [
+                  "integer",
                   "null"
                 ]
               },
@@ -3269,6 +3498,15 @@
                   "$ref": "#/schemas/BoardMilestoneLink"
                 },
                 "type": "array"
+              },
+              "onCriticalPath": {
+                "type": "boolean"
+              },
+              "onTime": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               },
               "order": {
                 "format": "uint64",
@@ -3295,6 +3533,20 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "rescheduleCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "retroactiveTarget": {
+                "type": "boolean"
+              },
+              "rootBlockers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "stage": {
                 "type": [
                   "string",
@@ -3312,6 +3564,13 @@
               },
               "title": {
                 "type": "string"
+              },
+              "totalFloatDays": {
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
               "unfinishedDependsOn": {
                 "items": {
@@ -3339,6 +3598,9 @@
               "state",
               "late",
               "partial",
+              "rescheduleCount",
+              "retroactiveTarget",
+              "onCriticalPath",
               "remaining",
               "counted"
             ],
@@ -3463,7 +3725,7 @@
             "type": "object"
           },
           "BoardPassthrough": {
-            "description": "A verbatim section passed through from a repository's roadmap or status document, keeping its own schema",
+            "description": "A verbatim passthrough section from roadmap or status JSON (`stages`, `layers`, `rows`, `questionsWaiting`), whose shape is defined by the repository's document",
             "type": [
               "array",
               "object"
@@ -3481,11 +3743,34 @@
                 },
                 "type": "array"
               },
+              "burnup": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BoardBurnup"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "delta": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BoardDelta"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "directives": {
                 "$ref": "#/schemas/BoardDirectives"
               },
               "health": {
                 "$ref": "#/schemas/BoardHealth"
+              },
+              "hotSheet": {
+                "$ref": "#/schemas/BoardHotSheet"
               },
               "layers": {
                 "anyOf": [
@@ -3535,6 +3820,12 @@
                     "type": "null"
                   }
                 ]
+              },
+              "staleAsks": {
+                "items": {
+                  "$ref": "#/schemas/BoardStaleAsk"
+                },
+                "type": "array"
               },
               "subjects": {
                 "items": {
@@ -3588,9 +3879,82 @@
               "unlinkedWorks",
               "timeline",
               "unread",
-              "uncountedPrivate"
+              "uncountedPrivate",
+              "hotSheet"
             ],
             "title": "BoardReport",
+            "type": "object"
+          },
+          "BoardSlippedMilestone": {
+            "description": "One milestone whose target date slipped inside a `--since` period window.",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "from": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "from",
+              "to",
+              "reason",
+              "at"
+            ],
+            "type": "object"
+          },
+          "BoardStaleAsk": {
+            "description": "One open question (`ask`) that has remained unanswered longer than `roadmap.stale_ask_hours`.",
+            "properties": {
+              "ageHours": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "askedAt": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "where": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "workId",
+              "question",
+              "askedAt",
+              "ageHours"
+            ],
             "type": "object"
           },
           "BoardSubject": {
@@ -3983,6 +4347,15 @@
               "directiveBackrefMissing"
             ],
             "type": "object"
+          },
+          "ComputedRisk": {
+            "description": "Schedule risk computed from lateness, float, blockers, declared health, and upstream dependencies.",
+            "enum": [
+              "on_track",
+              "at_risk",
+              "off_track"
+            ],
+            "type": "string"
           },
           "Counted": {
             "description": "What the state of a milestone was counted from, and how much of it there is.",
@@ -4446,6 +4819,11 @@
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
+              },
+              "since": {
+                "description": "Period window start for delta and burn-up reporting: an RFC 3339 date (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)",
+                "pattern": "^([1-9][0-9]*[hdwHDW]|[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?)$",
+                "type": "string"
               }
             },
             "type": "object"
@@ -4511,6 +4889,15 @@
               "note"
             ],
             "type": "object"
+          },
+          "MilestoneHealth": {
+            "description": "Health status declared for a roadmap milestone.",
+            "enum": [
+              "on_track",
+              "at_risk",
+              "off_track"
+            ],
+            "type": "string"
           },
           "MilestoneState": {
             "enum": [
@@ -24774,7 +25161,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "required": true,
             "valueType": "enum",
@@ -25512,7 +25900,8 @@
                   "finding_settlement",
                   "item_event",
                   "directive_event",
-                  "ci_run"
+                  "ci_run",
+                  "milestone_event"
                 ],
                 "type": "string"
               },
@@ -29409,7 +29798,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -31353,6 +31743,292 @@
     },
     {
       "arguments": {
+        "operation": "graph.audit"
+      },
+      "data": {
+        "arguments": [
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "ITEM_SOURCE_INVALID",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROADMAP_INVALID",
+          "ROADMAP_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {}
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "graph.audit",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/GraphAuditReport"
+          }
+        ],
+        "summary": "Audit end-to-end lineage across directives, design items, subjects, changes, milestones, workflows, works, and releases",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "graph.audit",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "graph.audit",
+        "schemas": {
+          "GraphAuditReport": {
+            "description": "Output payload for `canon graph audit`.",
+            "properties": {
+              "backwardOrphans": {
+                "items": {
+                  "$ref": "#/schemas/GraphGap"
+                },
+                "type": "array"
+              },
+              "clean": {
+                "type": "boolean"
+              },
+              "cycles": {
+                "items": {
+                  "$ref": "#/schemas/GraphCycle"
+                },
+                "type": "array"
+              },
+              "forwardGaps": {
+                "items": {
+                  "$ref": "#/schemas/GraphGap"
+                },
+                "type": "array"
+              },
+              "repository": {
+                "type": "string"
+              },
+              "summary": {
+                "$ref": "#/schemas/GraphAuditSummary"
+              },
+              "unknownSources": {
+                "items": {
+                  "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "repository",
+              "clean",
+              "summary",
+              "forwardGaps",
+              "backwardOrphans",
+              "cycles",
+              "unknownSources"
+            ],
+            "title": "GraphAuditReport",
+            "type": "object"
+          },
+          "GraphAuditSummary": {
+            "description": "High-level counts across all 8 plan-graph layers and audit findings.",
+            "properties": {
+              "backwardOrphans": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "changes": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "cycles": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directives": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "forwardGaps": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "items": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestones": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "subjects": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "uncountedPrivate": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unknownSources": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "workflows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "works": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "directives",
+              "items",
+              "subjects",
+              "changes",
+              "milestones",
+              "workflows",
+              "works",
+              "forwardGaps",
+              "backwardOrphans",
+              "cycles",
+              "unknownSources",
+              "uncountedPrivate"
+            ],
+            "type": "object"
+          },
+          "GraphCycle": {
+            "description": "One dependency cycle detected across milestones, work blocks, or workflows.",
+            "properties": {
+              "domain": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "nodes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "domain",
+              "nodes",
+              "message"
+            ],
+            "type": "object"
+          },
+          "GraphGap": {
+            "description": "One forward gap or backward orphan detected during lineage audit.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "message"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "Unread": {
+            "description": "Something a milestone names that could not be read.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "reason"
+            ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "ingest-plans"
       },
       "data": {
@@ -32128,7 +32804,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -39396,6 +40073,10 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "progress": {
+                "$ref": "#/schemas/MilestoneProgress",
+                "description": "Conservation-of-total progress breakdown (`done + in_progress + open + deferred + dropped + unverified + unknown == total`)."
+              },
               "state": {
                 "$ref": "#/schemas/MilestoneState"
               },
@@ -39415,7 +40096,74 @@
               "title",
               "order",
               "state",
-              "counted"
+              "counted",
+              "progress"
+            ],
+            "type": "object"
+          },
+          "MilestoneProgress": {
+            "description": "Conservation-of-total progress breakdown for a milestone.\n\nInvariant: `done + in_progress + open + deferred + dropped + unverified + unknown == total`.",
+            "properties": {
+              "deferred": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "done": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dropped": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "inProgress": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "open": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "pct": {
+                "description": "Integer completion percentage (`0..=100`) over non-dropped scope; absent when active scope is 0.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "total": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unknown": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unverified": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "done",
+              "inProgress",
+              "open",
+              "deferred",
+              "dropped",
+              "unverified",
+              "unknown",
+              "total"
             ],
             "type": "object"
           },
@@ -39498,6 +40246,508 @@
               "name",
               "reason"
             ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "milestones.health"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The `id` of the milestone in the roadmap",
+            "name": "id",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "STATE"
+            },
+            "help": "Declared milestone health: `on-track`, `at-risk` or `off-track`",
+            "name": "health",
+            "possibleValues": [
+              "on-track",
+              "at-risk",
+              "off-track"
+            ],
+            "required": true,
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--health"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$"
+            },
+            "help": "Short note explaining the declared health",
+            "name": "note",
+            "required": true,
+            "x-canon": {
+              "option": "--note"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "MILESTONE_NOT_FOUND",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROADMAP_INVALID",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "health": "at-risk",
+            "id": "first-release",
+            "note": "review queue growing",
+            "session": "s-1"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "item",
+        "operation": "milestones.health",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/MilestoneHealthReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchMilestoneHealthReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Declare the current health of a milestone and record a `milestone_event` in the ledger",
+        "validators": [
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "milestones.health",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "milestones.health",
+        "rejects": [
+          [
+            {
+              "actor": "a b",
+              "health": "at-risk",
+              "id": "first-release",
+              "note": "growing",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "health": "at-risk",
+              "id": "first-release",
+              "note": "growing"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestoneEventReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchMilestoneHealthReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "health": {
+                "description": "Declared milestone health: `on-track`, `at-risk` or `off-track`",
+                "enum": [
+                  "on-track",
+                  "at-risk",
+                  "off-track"
+                ],
+                "type": "string"
+              },
+              "id": {
+                "description": "The `id` of the milestone in the roadmap",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "note": {
+                "description": "Short note explaining the declared health",
+                "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "health",
+              "note",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "MilestoneEventReport": {
+            "description": "Output payload of `canon milestones reschedule` and `canon milestones health`.",
+            "properties": {
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "description": "`target_set`, `target_slipped`, or `health_declared`.",
+                "type": "string"
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "health": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestoneHealth"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestoneId": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roadmapUpdated": {
+                "type": "boolean"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "eventId",
+              "milestoneId",
+              "event",
+              "roadmapUpdated"
+            ],
+            "type": "object"
+          },
+          "MilestoneHealth": {
+            "description": "Health status declared for a roadmap milestone.",
+            "enum": [
+              "on_track",
+              "at_risk",
+              "off_track"
+            ],
+            "type": "string"
+          },
+          "MilestoneHealthReport": {
+            "description": "Output payload of `canon milestones reschedule` and `canon milestones health`.",
+            "properties": {
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "description": "`target_set`, `target_slipped`, or `health_declared`.",
+                "type": "string"
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "health": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestoneHealth"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestoneId": {
+                "type": "string"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roadmapUpdated": {
+                "type": "boolean"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "eventId",
+              "milestoneId",
+              "event",
+              "roadmapUpdated"
+            ],
+            "title": "MilestoneEventReport",
             "type": "object"
           }
         }
@@ -39842,6 +41092,10 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "progress": {
+                "$ref": "#/schemas/MilestoneProgress",
+                "description": "Conservation-of-total progress breakdown (`done + in_progress + open + deferred + dropped + unverified + unknown == total`)."
+              },
               "state": {
                 "$ref": "#/schemas/MilestoneState"
               },
@@ -39861,7 +41115,8 @@
               "title",
               "order",
               "state",
-              "counted"
+              "counted",
+              "progress"
             ],
             "type": "object"
           },
@@ -39888,6 +41143,72 @@
               "milestones"
             ],
             "title": "MilestoneListReport",
+            "type": "object"
+          },
+          "MilestoneProgress": {
+            "description": "Conservation-of-total progress breakdown for a milestone.\n\nInvariant: `done + in_progress + open + deferred + dropped + unverified + unknown == total`.",
+            "properties": {
+              "deferred": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "done": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dropped": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "inProgress": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "open": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "pct": {
+                "description": "Integer completion percentage (`0..=100`) over non-dropped scope; absent when active scope is 0.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "total": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unknown": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "unverified": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "done",
+              "inProgress",
+              "open",
+              "deferred",
+              "dropped",
+              "unverified",
+              "unknown",
+              "total"
+            ],
             "type": "object"
           },
           "MilestoneState": {
@@ -39957,6 +41278,552 @@
               "name",
               "reason"
             ],
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "milestones.reschedule"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The `id` of the milestone in the roadmap",
+            "name": "id",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "TIMESTAMP"
+            },
+            "domain": {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "help": "Target date (`YYYY-MM-DD`) to set or move the milestone to",
+            "name": "target",
+            "required": true,
+            "x-canon": {
+              "option": "--target"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Why the target date was set or moved",
+            "name": "reason",
+            "required": true,
+            "x-canon": {
+              "option": "--reason"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "REF"
+            },
+            "domain": {
+              "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$"
+            },
+            "help": "Decision reference authorizing the reschedule",
+            "name": "decision",
+            "x-canon": {
+              "option": "--decision"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "MILESTONE_NOT_FOUND",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROADMAP_INVALID",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "id": "first-release",
+            "reason": "upstream API delayed",
+            "session": "s-1",
+            "target": "2027-02-15"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "item",
+        "operation": "milestones.reschedule",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/MilestoneRescheduleReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchMilestoneRescheduleReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Set or reschedule a milestone's target date and record a `milestone_event` in the ledger",
+        "validators": [
+          {
+            "arguments": [
+              "target"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "Reads the value as RFC 3339: a date (`2030-01-01`, UTC midnight) or a date-time (`2030-01-01T10:00:00Z`); the date must exist on the calendar: `2026-02-30` is refused."
+          },
+          {
+            "arguments": [
+              "decision"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the decision itself stands there, never the empty place of a printed form, such as `decision:reference`."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "milestones.reschedule",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "milestones.reschedule",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "id": "first-release",
+              "reason": "delayed",
+              "session": "s1",
+              "target": "2026-02-30"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "decision": "decision:reference",
+              "id": "first-release",
+              "reason": "delayed",
+              "session": "s1",
+              "target": "2027-02-15"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "id": "first-release",
+              "reason": "delayed",
+              "session": "s1",
+              "target": "2027-02-15"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "first-release",
+              "reason": "delayed",
+              "target": "2027-02-15"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestoneEventReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchMilestoneRescheduleReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "decision": {
+                "description": "Decision reference authorizing the reschedule",
+                "pattern": "^((decision|evidence):[^<>\\p{White_Space}\\p{Cc}]+|[A-Za-z][A-Za-z0-9+.-]*://[^<>\\p{White_Space}\\p{Cc}]+|([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]+|[0-9a-fA-F]{7,64})$",
+                "type": "string"
+              },
+              "id": {
+                "description": "The `id` of the milestone in the roadmap",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why the target date was set or moved",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "target": {
+                "description": "Target date (`YYYY-MM-DD`) to set or move the milestone to",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "target",
+              "reason",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "MilestoneEventReport": {
+            "description": "Output payload of `canon milestones reschedule` and `canon milestones health`.",
+            "properties": {
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "description": "`target_set`, `target_slipped`, or `health_declared`.",
+                "type": "string"
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "health": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestoneHealth"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestoneId": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roadmapUpdated": {
+                "type": "boolean"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "eventId",
+              "milestoneId",
+              "event",
+              "roadmapUpdated"
+            ],
+            "type": "object"
+          },
+          "MilestoneHealth": {
+            "description": "Health status declared for a roadmap milestone.",
+            "enum": [
+              "on_track",
+              "at_risk",
+              "off_track"
+            ],
+            "type": "string"
+          },
+          "MilestoneRescheduleReport": {
+            "description": "Output payload of `canon milestones reschedule` and `canon milestones health`.",
+            "properties": {
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "event": {
+                "description": "`target_set`, `target_slipped`, or `health_declared`.",
+                "type": "string"
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "health": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/MilestoneHealth"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestoneId": {
+                "type": "string"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roadmapUpdated": {
+                "type": "boolean"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "eventId",
+              "milestoneId",
+              "event",
+              "roadmapUpdated"
+            ],
+            "title": "MilestoneEventReport",
             "type": "object"
           }
         }
@@ -42285,7 +44152,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "required": true,
             "valueType": "enum",
@@ -42431,7 +44299,8 @@
                 "finding",
                 "finding_settlement",
                 "item_event",
-                "directive_event"
+                "directive_event",
+                "milestone_event"
               ],
               "name": "kind"
             },
@@ -42456,7 +44325,8 @@
                 "finding",
                 "finding_settlement",
                 "item_event",
-                "directive_event"
+                "directive_event",
+                "milestone_event"
               ],
               "name": "kind"
             },
@@ -42485,7 +44355,8 @@
                 "finding_settlement",
                 "change_state",
                 "item_event",
-                "directive_event"
+                "directive_event",
+                "milestone_event"
               ],
               "name": "kind"
             },
@@ -42611,6 +44482,7 @@
                 "lineage",
                 "meaning",
                 "migration_summary",
+                "milestone_id",
                 "missing",
                 "objects",
                 "on_behalf_of",
@@ -42873,7 +44745,8 @@
                   "finding_settlement",
                   "item_event",
                   "directive_event",
-                  "ci_run"
+                  "ci_run",
+                  "milestone_event"
                 ],
                 "type": "string"
               },
@@ -42971,13 +44844,13 @@
             "description": "A ledger record of the kind `--kind` names, verbatim: it keeps its own snake_case members (`crates/canon-model/schemas/<kind>.schema.json`), minus anything redacted. `properties` lists the members of every kind; a record has the ones its kind declares",
             "properties": {
               "activity": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run, milestone_event"
               },
               "actor": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run, milestone_event"
               },
               "advisory": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run, milestone_event"
               },
               "answers": {
                 "description": "a member of the records of: workflow_event"
@@ -42995,7 +44868,7 @@
                 "description": "a member of the records of: review"
               },
               "at": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run, milestone_event"
               },
               "attachments": {
                 "description": "a member of the records of: evidence"
@@ -43004,7 +44877,7 @@
                 "description": "a member of the records of: evidence"
               },
               "authority": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run, milestone_event"
               },
               "brief_digest": {
                 "description": "a member of the records of: change_state"
@@ -43061,7 +44934,7 @@
                 "description": "a member of the records of: divergence, preservation_event"
               },
               "digest": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run, milestone_event"
               },
               "directive": {
                 "description": "a member of the records of: directive_event"
@@ -43088,7 +44961,7 @@
                 "description": "a member of the records of: workflow_event"
               },
               "event_id": {
-                "description": "a member of the records of: work_event, workflow_event, item_event, directive_event"
+                "description": "a member of the records of: work_event, workflow_event, item_event, directive_event, milestone_event"
               },
               "event_type": {
                 "description": "a member of the records of: preservation_event"
@@ -43145,7 +45018,7 @@
                 "description": "a member of the records of: finding"
               },
               "kind": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run, milestone_event"
               },
               "lane": {
                 "description": "a member of the records of: scenario"
@@ -43170,6 +45043,9 @@
               },
               "migration_summary": {
                 "description": "a member of the records of: preservation_event"
+              },
+              "milestone_id": {
+                "description": "a member of the records of: milestone_event"
               },
               "missing": {
                 "description": "a member of the records of: finding_settlement"
@@ -43316,7 +45192,7 @@
                 "description": "a member of the records of: task"
               },
               "schema": {
-                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run"
+                "description": "a member of the records of: change, task, scenario, run, work_event, review, divergence, trajectory, strategy_item, evidence, subject, finding, change_state, workflow_event, preservation_event, scenario_state, finding_settlement, item_event, directive_event, ci_run, milestone_event"
               },
               "seq": {
                 "description": "a member of the records of: work_event, finding, workflow_event, finding_settlement, item_event"
@@ -50438,6 +52314,7 @@
               "item_event",
               "directive_event",
               "ci_run",
+              "milestone_event",
               "brief"
             ],
             "repeatable": true,
@@ -50628,6 +52505,7 @@
                     "item_event",
                     "directive_event",
                     "ci_run",
+                    "milestone_event",
                     "brief"
                   ],
                   "type": "string"
@@ -55820,7 +57698,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -56871,7 +58750,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -57720,7 +59600,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -58783,7 +60664,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -59459,7 +61341,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -62462,7 +64345,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -64259,7 +66143,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -65799,7 +67684,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -66770,7 +68656,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -67729,7 +69616,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -68977,7 +70865,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -69930,7 +71819,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -71061,7 +72951,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -73171,6 +75062,7 @@
         "effect": "write",
         "errors": [
           "ACTOR_DENIED",
+          "BLOCK_TARGET_NOT_FOUND",
           "CANON_TIMEOUT",
           "COMMIT_NOT_FOUND",
           "COMMIT_REQUIRED",
@@ -73178,6 +75070,7 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "DEPENDENCY_CYCLE_CONFLICT",
           "LAYOUT_MIGRATION_REQUIRED",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
@@ -73506,6 +75399,353 @@
               "withdrawn"
             ],
             "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works.calibrate"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "valueName": "FILE"
+            },
+            "help": "External TSV file of historical estimates and actuals to calibrate alongside closed works",
+            "name": "actualsTsv",
+            "valueType": "path",
+            "x-canon": {
+              "option": "--actuals-tsv"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {}
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "works.calibrate",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorkCalibrateReport"
+          }
+        ],
+        "summary": "Calibrate raw duration estimates against actuals from closed works or an external TSV file",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works.calibrate",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "works.calibrate",
+        "schemas": {
+          "CalibrationStatus": {
+            "description": "Calibration confidence state for one reference class.",
+            "enum": [
+              "default_tenth",
+              "low_confidence",
+              "calibrated"
+            ],
+            "type": "string"
+          },
+          "DurationQuantiles": {
+            "description": "Empirical duration quantiles (in minutes) across direct observations in a reference class.",
+            "properties": {
+              "p25": {
+                "format": "double",
+                "type": "number"
+              },
+              "p50": {
+                "format": "double",
+                "type": "number"
+              },
+              "p75": {
+                "format": "double",
+                "type": "number"
+              },
+              "p90": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "p25",
+              "p50",
+              "p75",
+              "p90"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actualsTsv": {
+                "description": "External TSV file of historical estimates and actuals to calibrate alongside closed works",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "ReferenceClassCalibration": {
+            "description": "Calibrated metrics for one `(repository, work_kind)` reference class.",
+            "properties": {
+              "activeMin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DurationQuantiles"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "directCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directPairedCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "elapsedMin": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DurationQuantiles"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "flowEfficiencyP50": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "insufficientData": {
+                "type": "boolean"
+              },
+              "noneCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "p50Ratio": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "p85Ratio": {
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "prorataCount": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "prorataRatioP50": {
+                "description": "Auxiliary ratio median computed strictly over `session_prorata` rows; never mixed into `scaleFactor`.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "repository": {
+                "type": "string"
+              },
+              "scaleFactor": {
+                "format": "double",
+                "type": "number"
+              },
+              "shrinkageWeight": {
+                "format": "double",
+                "type": "number"
+              },
+              "status": {
+                "$ref": "#/schemas/CalibrationStatus"
+              },
+              "tokensTotalP50": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "workKind": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "repository",
+              "workKind",
+              "status",
+              "insufficientData",
+              "scaleFactor",
+              "shrinkageWeight",
+              "directCount",
+              "directPairedCount",
+              "prorataCount",
+              "noneCount"
+            ],
+            "type": "object"
+          },
+          "WorkCalibrateReport": {
+            "description": "Output report for `canon works calibrate`.",
+            "properties": {
+              "classes": {
+                "items": {
+                  "$ref": "#/schemas/ReferenceClassCalibration"
+                },
+                "type": "array"
+              },
+              "summary": {
+                "$ref": "#/schemas/WorkCalibrateSummary"
+              }
+            },
+            "required": [
+              "summary",
+              "classes"
+            ],
+            "title": "WorkCalibrateReport",
+            "type": "object"
+          },
+          "WorkCalibrateSummary": {
+            "description": "Top-level rollup counts for a calibration run.",
+            "properties": {
+              "classesCalibrated": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "classesInsufficient": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "classesTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directPairedRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "directRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "noneRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "priorRatio": {
+                "format": "double",
+                "type": "number"
+              },
+              "prorataRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "source": {
+                "type": "string"
+              },
+              "totalRows": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "source",
+              "priorRatio",
+              "totalRows",
+              "directRows",
+              "directPairedRows",
+              "prorataRows",
+              "noneRows",
+              "classesTotal",
+              "classesCalibrated",
+              "classesInsufficient"
+            ],
+            "type": "object"
           }
         }
       }
@@ -74169,6 +76409,157 @@
           },
           {
             "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 4294967295,
+              "minimum": 0
+            },
+            "help": "Actual active hands-on minutes spent on this work",
+            "name": "actualActiveMin",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--actual-active-min"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 4294967295,
+              "minimum": 0
+            },
+            "help": "Actual subagent execution minutes attributed to this work",
+            "name": "actualSubagentMin",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--actual-subagent-min"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 4294967295,
+              "minimum": 0
+            },
+            "help": "Total actual wait minutes spent on this work",
+            "name": "actualWaitMin",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--actual-wait-min"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 4294967295,
+              "minimum": 0
+            },
+            "help": "Portion of wait minutes caused by machine or tool execution (builds, CI, sandboxes)",
+            "name": "machineWaitMin",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--machine-wait-min"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 4294967295,
+              "minimum": 0
+            },
+            "help": "Portion of wait minutes caused by external or human blocks",
+            "name": "blockedWaitMin",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--blocked-wait-min"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "STATUS"
+            },
+            "help": "Whether wait time was split into machine and blocked components (`split` or `unsplit`)",
+            "name": "waitSplitStatus",
+            "possibleValues": [
+              "split",
+              "unsplit"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--wait-split-status"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "minimum": 0
+            },
+            "help": "Input tokens consumed by this work",
+            "name": "tokensIn",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--tokens-in"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "minimum": 0
+            },
+            "help": "Total tokens consumed by this work",
+            "name": "tokensTotal",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--tokens-total"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "help": "How token usage was attributed to this work (`direct` or `session_prorata`)",
+            "name": "attributionMethod",
+            "possibleValues": [
+              "direct",
+              "session_prorata"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--attribution-method"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "help": "Primary reason actual duration diverged from the raw estimate",
+            "name": "varianceReason",
+            "possibleValues": [
+              "scope_change",
+              "upstream_blocked",
+              "review_rework",
+              "env_failure",
+              "under_estimated"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--variance-reason"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -74418,6 +76809,13 @@
               "id": {
                 "type": "string"
               },
+              "newlyReadyWorks": {
+                "description": "Dependent open works that became ready (0 standing blocks, waits, and asks) after this close settled its blocks.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "results": {
                 "items": {
                   "type": "string"
@@ -74451,6 +76849,24 @@
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
+              "actualActiveMin": {
+                "description": "Actual active hands-on minutes spent on this work",
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "actualSubagentMin": {
+                "description": "Actual subagent execution minutes attributed to this work",
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "actualWaitMin": {
+                "description": "Total actual wait minutes spent on this work",
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
               "as": {
                 "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
                 "enum": [
@@ -74460,6 +76876,20 @@
                   "orchestrator"
                 ],
                 "type": "string"
+              },
+              "attributionMethod": {
+                "description": "How token usage was attributed to this work (`direct` or `session_prorata`)",
+                "enum": [
+                  "direct",
+                  "session_prorata"
+                ],
+                "type": "string"
+              },
+              "blockedWaitMin": {
+                "description": "Portion of wait minutes caused by external or human blocks",
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
               },
               "current": {
                 "description": "Show this result first to whoever looks for its items",
@@ -74477,6 +76907,12 @@
                 "description": "A repeat of this call with the same key records nothing new and gives the same answer",
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
+              },
+              "machineWaitMin": {
+                "description": "Portion of wait minutes caused by machine or tool execution (builds, CI, sandboxes)",
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
               },
               "noWait": {
                 "description": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
@@ -74512,6 +76948,37 @@
               "session": {
                 "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "tokensIn": {
+                "description": "Input tokens consumed by this work",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "tokensTotal": {
+                "description": "Total tokens consumed by this work",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "varianceReason": {
+                "description": "Primary reason actual duration diverged from the raw estimate",
+                "enum": [
+                  "scope_change",
+                  "upstream_blocked",
+                  "review_rework",
+                  "env_failure",
+                  "under_estimated"
+                ],
+                "type": "string"
+              },
+              "waitSplitStatus": {
+                "description": "Whether wait time was split into machine and blocked components (`split` or `unsplit`)",
+                "enum": [
+                  "split",
+                  "unsplit"
+                ],
                 "type": "string"
               },
               "work": {
@@ -74598,6 +77065,13 @@
               },
               "id": {
                 "type": "string"
+              },
+              "newlyReadyWorks": {
+                "description": "Dependent open works that became ready (0 standing blocks, waits, and asks) after this close settled its blocks.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "nextOmitted": {
                 "description": "How many further `meta.next` steps were left out past the limit",
@@ -74823,6 +77297,32 @@
           },
           {
             "cli": {
+              "valueName": "MILESTONE_ID"
+            },
+            "help": "Direct milestone binding (`<id>` in this repository's roadmap, or `<owner/name>:<id>` in another). Several times for several",
+            "name": "milestone",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--milestone"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 4294967295,
+              "minimum": 0
+            },
+            "help": "Raw duration estimate in minutes; immutable once recorded",
+            "name": "estimateRawMin",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--estimate-raw-min"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -74892,6 +77392,7 @@
           "LAYOUT_MIGRATION_REQUIRED",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
+          "MILESTONE_NOT_FOUND",
           "OWNER_DENIED",
           "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
@@ -74906,6 +77407,8 @@
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
+          "ROADMAP_INVALID",
+          "ROADMAP_UNAVAILABLE",
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
@@ -75301,6 +77804,12 @@
                 },
                 "type": "array"
               },
+              "estimateRawMin": {
+                "description": "Raw duration estimate in minutes; immutable once recorded",
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
               "forRepository": {
                 "description": "The repository a work is for, `<owner/name>`, or `none` (default: as it came). Several times for several",
                 "items": {
@@ -75326,6 +77835,13 @@
                   "type": "string"
                 },
                 "minItems": 1,
+                "type": "array"
+              },
+              "milestone": {
+                "description": "Direct milestone binding (`<id>` in this repository's roadmap, or `<owner/name>:<id>` in another). Several times for several",
+                "items": {
+                  "type": "string"
+                },
                 "type": "array"
               },
               "offRoadmap": {
@@ -75612,6 +78128,15 @@
                   "null"
                 ]
               },
+              "estimateRawMin": {
+                "description": "Immutable raw duration estimate in minutes recorded at work opening.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "hold": {
                 "description": "The number of the caller's hold; absent when he does not hold the work.",
                 "format": "uint32",
@@ -75830,6 +78355,15 @@
               "closedRepositories": {
                 "description": "How many repositories the caller may not read.",
                 "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "estimateRawMin": {
+                "description": "Immutable raw duration estimate in minutes recorded at work opening.",
+                "format": "uint32",
                 "minimum": 0,
                 "type": [
                   "integer",
@@ -76229,6 +78763,14 @@
               "row"
             ],
             "type": "object"
+          },
+          "AttributionMethod": {
+            "description": "How token usage recorded on a closed work was attributed to it.",
+            "enum": [
+              "direct",
+              "session_prorata"
+            ],
+            "type": "string"
           },
           "Branch": {
             "description": "A branch of the work and the commit that merged it.",
@@ -76723,7 +79265,8 @@
               "finding_settlement",
               "item_event",
               "directive_event",
-              "ci_run"
+              "ci_run",
+              "milestone_event"
             ],
             "type": "string"
           },
@@ -76984,6 +79527,17 @@
             ],
             "type": "object"
           },
+          "VarianceReason": {
+            "description": "Primary reason actual duration diverged from the raw estimate.",
+            "enum": [
+              "scope_change",
+              "upstream_blocked",
+              "review_rework",
+              "env_failure",
+              "under_estimated"
+            ],
+            "type": "string"
+          },
           "Wait": {
             "description": "A question, a wait or a block.",
             "properties": {
@@ -77043,6 +79597,14 @@
             ],
             "type": "object"
           },
+          "WaitSplitStatus": {
+            "description": "Whether wait duration on a closed work was split into machine wait and blocked wait.",
+            "enum": [
+              "split",
+              "unsplit"
+            ],
+            "type": "string"
+          },
           "WorkAnswer": {
             "description": "`answer`: how this work stands to another one that is about the same.",
             "properties": {
@@ -77073,6 +79635,30 @@
           "WorkClosing": {
             "description": "`close`: the result of each deliverable, and the state of each row of the list.",
             "properties": {
+              "actual_active_min": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "actual_subagent_min": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "actual_wait_min": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "as_of": {
                 "anyOf": [
                   {
@@ -77083,9 +79669,35 @@
                   }
                 ]
               },
+              "attribution_method": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/AttributionMethod"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "blocked_wait_min": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "current": {
                 "description": "Whether this is the one result of its items that is shown first.",
                 "type": "boolean"
+              },
+              "machine_wait_min": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
               "results": {
                 "items": {
@@ -77098,6 +79710,42 @@
                   "$ref": "#/schemas/RowOutcome"
                 },
                 "type": "array"
+              },
+              "tokens_in": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "tokens_total": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "variance_reason": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/VarianceReason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "wait_split_status": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WaitSplitStatus"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -77487,6 +80135,15 @@
               "endedAt": {
                 "type": [
                   "string",
+                  "null"
+                ]
+              },
+              "estimateRawMin": {
+                "description": "Immutable raw duration estimate in minutes recorded at work opening.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
                   "null"
                 ]
               },
@@ -77978,6 +80635,15 @@
                 },
                 "type": "array"
               },
+              "estimate_raw_min": {
+                "description": "Immutable raw duration estimate in minutes recorded at work opening (0.76).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "for_repositories": {
                 "description": "The repositories the work is for, as `<owner>/<name>`, when it is not the one it is recorded in; empty for a work of none.",
                 "items": {
@@ -77992,6 +80658,13 @@
                 "description": "The things a work about many things is about: a set, in the order it was given.",
                 "items": {
                   "$ref": "#/schemas/WorkRow"
+                },
+                "type": "array"
+              },
+              "milestones": {
+                "description": "Direct milestone bindings (`<id>` or `<owner/name>:<id>`) declared when opening the work (0.76).",
+                "items": {
+                  "type": "string"
                 },
                 "type": "array"
               },
@@ -78842,6 +81515,14 @@
               "option": "--milestone"
             }
           },
+          {
+            "help": "Only the open works that are ready to start: no standing block, wait or open question",
+            "name": "ready",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--ready"
+            }
+          },
           "repo",
           {
             "default": 100,
@@ -79108,6 +81789,10 @@
               },
               "mine": {
                 "description": "Only what this actor and session hold; on a canon server also what this machine keeps to send later",
+                "type": "boolean"
+              },
+              "ready": {
+                "description": "Only the open works that are ready to start: no standing block, wait or open question",
                 "type": "boolean"
               },
               "receiver": {
@@ -79436,6 +82121,15 @@
                 "description": "When the last draft was saved, as `works get` shows it; absent when there is none. `movedAt` does not move with it.",
                 "type": [
                   "string",
+                  "null"
+                ]
+              },
+              "estimateRawMin": {
+                "description": "Immutable raw duration estimate in minutes recorded at work opening.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
                   "null"
                 ]
               },
@@ -80314,6 +83008,32 @@
             }
           },
           {
+            "cli": {
+              "valueName": "MILESTONE_ID"
+            },
+            "help": "Direct milestone binding (`<id>` in this repository's roadmap, or `<owner/name>:<id>` in another). Several times for several",
+            "name": "milestone",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--milestone"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 4294967295,
+              "minimum": 0
+            },
+            "help": "Raw duration estimate in minutes; immutable once recorded",
+            "name": "estimateRawMin",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--estimate-raw-min"
+            }
+          },
+          {
             "help": "Keep in the records only the id, the state and the times; on a canon server alone",
             "name": "private",
             "valueType": "boolean",
@@ -80414,6 +83134,7 @@
           "LAYOUT_MIGRATION_REQUIRED",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
+          "MILESTONE_NOT_FOUND",
           "OWNER_DENIED",
           "REMOTE_CALL_DENIED",
           "REMOTE_COPY_CONFLICT",
@@ -80428,6 +83149,8 @@
           "REPO_INVALID",
           "REPO_LOCK_UNAVAILABLE",
           "REPO_UNAVAILABLE",
+          "ROADMAP_INVALID",
+          "ROADMAP_UNAVAILABLE",
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
@@ -80746,6 +83469,15 @@
                   "null"
                 ]
               },
+              "estimateRawMin": {
+                "description": "Immutable raw duration estimate in minutes recorded at work opening.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "hold": {
                 "description": "The number of the caller's hold; absent when he does not hold the work.",
                 "format": "uint32",
@@ -80943,6 +83675,12 @@
                 },
                 "type": "array"
               },
+              "estimateRawMin": {
+                "description": "Raw duration estimate in minutes; immutable once recorded",
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
               "forRepository": {
                 "description": "The repository a work is for, `<owner/name>`, or `none`; needed where a repository has records and no code. Several times for several",
                 "items": {
@@ -80977,6 +83715,13 @@
                 "description": "Where nothing was found for a row, `<row>=<place>`; goes with --words",
                 "items": {
                   "pattern": "^(text|code|tests|measurement|review|release|table|decision|rows)=[^\\p{Cc}]*[^\\p{White_Space}\\p{Cc}][^\\p{Cc}]*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "milestone": {
+                "description": "Direct milestone binding (`<id>` in this repository's roadmap, or `<owner/name>:<id>` in another). Several times for several",
+                "items": {
                   "type": "string"
                 },
                 "type": "array"
@@ -81389,6 +84134,15 @@
               "closedRepositories": {
                 "description": "How many repositories the caller may not read.",
                 "format": "uint",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "estimateRawMin": {
+                "description": "Immutable raw duration estimate in minutes recorded at work opening.",
+                "format": "uint32",
                 "minimum": 0,
                 "type": [
                   "integer",
@@ -84299,6 +87053,7 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "DEPENDENCY_CYCLE_CONFLICT",
           "LAYOUT_MIGRATION_REQUIRED",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
@@ -85438,6 +88193,25 @@
     },
     {
       "arguments": {
+        "collection": "graph"
+      },
+      "data": {
+        "collection": "graph",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "read",
+            "on": "collection",
+            "operation": "graph.audit",
+            "summary": "Audit end-to-end lineage across directives, design items, subjects, changes, milestones, workflows, works, and releases"
+          }
+        ],
+        "singleton": true,
+        "summary": "Audit end-to-end lineage across directives, items, subjects, changes, milestones, workflows, works, and releases"
+      }
+    },
+    {
+      "arguments": {
         "collection": "inventory"
       },
       "data": {
@@ -85523,9 +88297,21 @@
             "summary": "Show one milestone: its state, what it was counted from, and what is left, each with what its state stands on"
           },
           {
+            "effect": "write",
+            "on": "item",
+            "operation": "milestones.health",
+            "summary": "Declare the current health of a milestone and record a `milestone_event` in the ledger"
+          },
+          {
             "effect": "read",
             "operation": "milestones.list",
             "summary": "List the milestones of the roadmap with the state of each, computed from what it names"
+          },
+          {
+            "effect": "write",
+            "on": "item",
+            "operation": "milestones.reschedule",
+            "summary": "Set or reschedule a milestone's target date and record a `milestone_event` in the ledger"
           }
         ],
         "summary": "The milestones of the roadmap, each with its state computed from what it names, and what is left of it"
@@ -85987,6 +88773,12 @@
             "summary": "Record what a work keeps from going on"
           },
           {
+            "effect": "read",
+            "on": "collection",
+            "operation": "works.calibrate",
+            "summary": "Calibrate raw duration estimates against actuals from closed works or an external TSV file"
+          },
+          {
             "effect": "write",
             "on": "item",
             "operation": "works.claim",
@@ -86243,6 +89035,13 @@
             "fix": "Read `data.items` to see which items were written, fix the failed item, then run the batch again; items already written are reported `unchanged`.",
             "meaning": "an `--input` batch stopped during execution: an item failed after preflight; `field` identifies its index, `data.items` gives the items' statuses and the failure, and later items were skipped",
             "refused": false,
+            "retryable": false
+          },
+          {
+            "code": "BLOCK_TARGET_NOT_FOUND",
+            "fix": "`canon works list` shows the works there are; pass an existing work id to `--on`.",
+            "meaning": "`works block --on` names a work id that does not exist in this repository; nothing was recorded",
+            "refused": true,
             "retryable": false
           },
           {
@@ -86827,6 +89626,13 @@
             "code": "DEMO_REQUIRED",
             "fix": "Run `canon demo-init` before `canon demo-review`.",
             "meaning": "`demo-review` ran before `demo-init`",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "DEPENDENCY_CYCLE_CONFLICT",
+            "fix": "Inspect the cycle named in the error and settle or remove one of the blocking or waiting edges before retrying.",
+            "meaning": "recording this dependency edge would introduce a dependency cycle across works; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -89950,7 +92756,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.75.0"
+    "version": "0.76.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",
@@ -90150,6 +92956,12 @@
         "kind": "ci_run",
         "partition": "kind=ci_run/{provider}_{run}_{attempt}_{digest8}.json",
         "schema": "crates/canon-model/schemas/ci_run.schema.json",
+        "schemaVersion": 1
+      },
+      {
+        "kind": "milestone_event",
+        "partition": "kind=milestone_event/{milestone_id}_{event}_{event_id}_{digest8}.json",
+        "schema": "crates/canon-model/schemas/milestone_event.schema.json",
         "schemaVersion": 1
       }
     ]

@@ -1,0 +1,25 @@
+{
+  "activity": "finding-raised",
+  "actor": {
+    "agent_id": "roadmap-brief-reviewer",
+    "role": "reviewer"
+  },
+  "at": "2026-12-29T17:06:46.627605992Z",
+  "authority": "policy:sha256:a98f667f8808fd58ebc9845346c4ecee6cbf7e3ca13a1616281b5b86c8990784",
+  "change_id": "canon-0-76-roadmap-tracking",
+  "code_tree": "3631712066bbb4ee0ed2dd9a0f697cfc0cafe60e",
+  "digest": "sha256:6823db55a776210eda05525ff0ea0547bd06fdf424dc2ca1f7e36bc16da66ae9",
+  "disposition": "open",
+  "file_ref": ".canon/changes/canon-0-76-roadmap-tracking/brief.md",
+  "kind": "finding",
+  "review_id": "01MB1C9AZJ8A37WB5R5SRSFM6M",
+  "reviewed_sha": "ffc8091a5f4af039ac8f07dd497817c98fc31c80",
+  "reviewer": "roadmap-brief-reviewer",
+  "round": 1,
+  "schema": 3,
+  "seq": 1,
+  "severity": "note",
+  "stage": "plan",
+  "summary": "F1 step detail says unreadable-roadmap refusal only for readable roadmaps missing the id; docs/design/020-plan-graph.md#work-milestone also requires refusing explicit --milestone when the target roadmap was not read (MILESTONE_NOT_FOUND), so F1 scenarios should cover both.",
+  "worktree_dirty": true
+}
