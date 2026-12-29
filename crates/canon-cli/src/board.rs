@@ -635,10 +635,7 @@ struct ChangeMeta {
 }
 
 /// Read git tags in `repo`; returns `None` on a server or when git tags cannot be listed.
-fn read_git_tags(
-    repo: &Path,
-    needs_tags: bool,
-) -> Option<HashMap<String, Option<DateTime<Utc>>>> {
+fn read_git_tags(repo: &Path, needs_tags: bool) -> Option<HashMap<String, Option<DateTime<Utc>>>> {
     if crate::served::served() {
         return None;
     }
