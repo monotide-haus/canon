@@ -10,6 +10,15 @@ Put only repositories that trust each other on one server.
 
 Merge or finish open work on `.canon/` first: the import takes one commit, by default the tip of the default branch.
 
+Then hold the default branch still until the pointer of step 2 is merged, because the import does not see what lands after its commit. An announcement does not stop a pull request that merges by itself: a dependency bot's, for example, lands as soon as its last check passes. List those on GitHub and turn the setting off, or make them drafts:
+
+```sh
+gh pr list --limit 1000 --json number,title,autoMergeRequest --jq '.[] | select(.autoMergeRequest) | "\(.number) \(.title)"'
+gh pr merge <number> --disable-auto
+```
+
+Run the import where the server runs:
+
 ```sh
 canon-server import --config /etc/canon/canon-server.yaml --repository acme/widget
 ```
