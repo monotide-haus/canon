@@ -32,6 +32,7 @@ Run `just` to list all contributor recipes (defined in `justfile`):
 - `python3 scripts/check-knowledge.py --as-of 2026-12-25`: validate `canon/knowledge-index.json` paths, primary links, and review metadata.
 
 <!-- canon:begin -->
+
 ## Canon
 
 Features in this repo are managed with canon. Start with `canon status`,

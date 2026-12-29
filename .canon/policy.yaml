@@ -29,31 +29,44 @@ trust_required:
 #     paths: ["deploy/**"]
 #     effects: ["destructive-operation", "production-deploy"]
 #     min_human_approvals: 2
-spec_coverage:
-  require_evidence: true
-  scope: [building, verifying]
+#
+# A rule under `lint` has a level: off, hint, info, warn or error. Only error
+# blocks. A rule that is turned on judges the records written after its
+# approval. `canon policy get` lists every rule with its level and options.
+lint:
   exclude_lanes: [process]
-  # Every feature surface must specify at least one failure path; a
-  # surface whose scenarios are all attested golden paths is still red.
-  require_cases: [failure]
-  # Every scenario on a verifying/shipped subject needs a review by an actor
-  # other than its evidence actor, and an open blocker finding on an adopted
-  # change blocks (0.13: canon's own 257 scenarios were reviewed to get here).
-  require_review: {}
+  rules:
+    # A change records at most this many review rounds in each stage (plan,
+    # code). A later round needs an escalation to the human
+    # (`--escalation <ref>` on `canon reviews brief` and `canon findings create`).
+    review-rounds: { level: error, options: { max_rounds: 3 } }
+    # Every scenario of a subject in `verifying` or `shipped` needs a
+    # review (`canon reviews scenario`) by an actor other than its evidence
+    # author. An open blocker finding on an adopted change blocks, and so does
+    # one closed as fixed until new evidence and a review saw the fix.
+    review-missing: error
+    open-blocker: error
+    blocker-unverified: error
+    # Every scenario needs evidence (`canon evidence add`), and none that
+    # contradicts another. `scope: [building, verifying]` instead of `all` asks
+    # it only of scenarios whose subject is in one of those statuses.
+    evidence-missing: { level: error, options: { scope: [building, verifying] } }
+    evidence-divergent: { level: error, options: { scope: [building, verifying] } }
+    evidence-steps: { level: error, options: { scope: [building, verifying] } }
+    evidence-stale: { level: error, options: { max_commits_behind: 10000 } }
+    # Every feature surface (`<area>.<surface>`) needs at least one
+    # `@case:failure` scenario, so no feature is specified by its golden
+    # path alone.
+    case-missing: { level: error, options: { scope: [building, verifying], cases: [failure] } }
 
 # Evidence goes stale past this many commits behind HEAD. The default (50)
 # is smaller than one canon release (0.33: about 60 commits, 0.34: over 100),
 # so every release re-attested the whole suite. Changed files still make
 # evidence stale through the surface check; this is only the backstop.
-staleness:
-  max_commits_behind: 10000
 
 
 # A change records at most three review rounds in each stage, counted from the day the cap was turned on; a later round
 # names the human's decision (`--escalation`).
-reviews:
-  max_rounds: 3
-  since: 2026-12-29
 
 # Authenticated risk approvals use external SSH trust. Uncomment and pin a
 # protected allowed-signers file (outside ordinary repo writes for production):
