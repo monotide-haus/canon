@@ -545,10 +545,15 @@ fn works_board_01_settled_directive_and_unverified_link_flags() {
         ],
     );
 
-    // 3) A work opened on an unknown item gets `unverifiedLink: true`.
+    // 3) A work whose target item was later removed from docs gets `unverifiedLink: true`.
     let bad_link_id = shop.opened(
         "ada",
-        &["design#does-not-exist", "--title", "Unknown item target"],
+        &["design#payment", "--title", "Removed item target"],
+    );
+    write(
+        shop.repo(),
+        "docs/design.md",
+        "# Shop {#shop}\n\n## Login {#login}\n\n### Lockout {#lockout}\n",
     );
 
     let answer = shop.answer("cy", &["board", "--directives", "2001"]);
@@ -580,10 +585,10 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
             "works",
             "close",
             &w_done,
-            "--outcome",
-            "done",
-            "--evidence",
-            "ci#100",
+            "--delivered",
+            "code=abc1234",
+            "--passed",
+            "tests",
         ],
     );
     assert_eq!(closed["ok"], true, "{closed:#}");
@@ -604,11 +609,11 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
             },
             {
                 "id": "m-open",
-                "title": "Signup pending",
+                "title": "Payment pending",
                 "order": 2,
                 "stage": "s1",
-                "lacks": "Missing email verification step.",
-                "links": { "items": ["design#signup"] }
+                "lacks": "Missing refund webhook verification.",
+                "links": { "items": ["design#payment"] }
             }
         ]
     });
@@ -642,7 +647,7 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
     let m_open = milestones.iter().find(|m| m["id"] == "m-open").unwrap();
     assert_eq!(m_open["stage"], "s1", "{m_open:#}");
     assert_eq!(
-        m_open["lacks"], "Missing email verification step.",
+        m_open["lacks"], "Missing refund webhook verification.",
         "{m_open:#}"
     );
     assert!(
