@@ -26,7 +26,7 @@ A `usage:` line shows the syntax and is not itself a command to run (the runnabl
 
 ```text
 # Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot
-usage: canon board [--directives <DIRECTIVE>]*
+usage: canon board [--directives <N>]*
 ```
 ```bash
 canon board --json

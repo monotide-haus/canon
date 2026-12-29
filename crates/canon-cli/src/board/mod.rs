@@ -1026,12 +1026,19 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         timeline,
         unread,
         uncounted_private,
-        stages: raw_extras.stages,
-        layers: status_extras.as_ref().and_then(|e| e.layers.clone()),
-        rows: status_extras.as_ref().and_then(|e| e.rows.clone()),
+        stages: raw_extras.stages.map(BoardPassthrough),
+        layers: status_extras
+            .as_ref()
+            .and_then(|e| e.layers.clone())
+            .map(BoardPassthrough),
+        rows: status_extras
+            .as_ref()
+            .and_then(|e| e.rows.clone())
+            .map(BoardPassthrough),
         questions_waiting: status_extras
             .as_ref()
-            .and_then(|e| e.questions_waiting.clone()),
+            .and_then(|e| e.questions_waiting.clone())
+            .map(BoardPassthrough),
     })
 }
 

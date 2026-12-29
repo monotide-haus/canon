@@ -2920,10 +2920,9 @@
           "repo",
           {
             "cli": {
-              "commaList": true,
-              "valueName": "DIRECTIVE"
+              "valueName": "N"
             },
-            "help": "Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable or comma-separated)",
+            "help": "Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable)",
             "name": "directives",
             "repeatable": true,
             "x-canon": {
@@ -3463,6 +3462,13 @@
             ],
             "type": "object"
           },
+          "BoardPassthrough": {
+            "description": "A verbatim section passed through from a repository's roadmap or status document, keeping its own schema",
+            "type": [
+              "array",
+              "object"
+            ]
+          },
           "BoardReport": {
             "description": "The `canon board` report.",
             "properties": {
@@ -3481,19 +3487,55 @@
               "health": {
                 "$ref": "#/schemas/BoardHealth"
               },
-              "layers": true,
+              "layers": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BoardPassthrough"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "milestones": {
                 "items": {
                   "$ref": "#/schemas/BoardMilestone"
                 },
                 "type": "array"
               },
-              "questionsWaiting": true,
+              "questionsWaiting": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BoardPassthrough"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "repository": {
                 "type": "string"
               },
-              "rows": true,
-              "stages": true,
+              "rows": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BoardPassthrough"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "stages": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BoardPassthrough"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "subjects": {
                 "items": {
                   "$ref": "#/schemas/BoardSubject"
@@ -4389,7 +4431,7 @@
                 "type": "string"
               },
               "directives": {
-                "description": "Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable or comma-separated)",
+                "description": "Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable)",
                 "items": {
                   "type": "string"
                 },
