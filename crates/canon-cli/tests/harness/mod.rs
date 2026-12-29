@@ -828,7 +828,7 @@ pub fn story_argv(name: &str) -> Vec<String> {
 /// Prepare actual report and backup inputs used by the published examples.
 pub fn prepare_report_example(repo: &Path, home: &Path, operation: &str) {
     match operation {
-        "evidence.add-all" => put(
+        "evidence.add-all" | "ci-runs.add" => put(
             repo,
             "test-results.xml",
             "<testsuite><testcase name=\"auth.login.01 signs in\"/></testsuite>",
