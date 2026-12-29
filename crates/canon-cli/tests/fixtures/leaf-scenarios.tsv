@@ -15,6 +15,7 @@ changes.create	authoring.change.01	authoring.change.02,authoring.change.03
 changes.defer	change.drop.01,change.drop.02,change.drop.03,change.drop.29	change.drop.04,change.drop.05,change.drop.06
 changes.drop	change.drop.07	change.drop.08
 changes.reopen	change.drop.18	change.drop.19
+ci-runs.add	gate.ci-run-stale.01	gate.ci-run-stale.02
 completion	context.capability.41	context.capability.42
 context	context.capability.38,context.capability.39	context.capability.40
 context-packs.create	dispatch.manifest.14	dispatch.manifest.15

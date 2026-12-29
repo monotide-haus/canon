@@ -11143,7 +11143,7 @@
             ]
           }
         ],
-        "idempotency": "replay-safe",
+        "idempotency": "appends",
         "input": {
           "batch": true,
           "maxBytes": 8388608,
