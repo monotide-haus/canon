@@ -62,7 +62,7 @@ canon artifacts verify --json
 ```
 ```text
 # Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot
-usage: canon board [--directives <DIRECTIVE>]*
+usage: canon board [--directives <N>]*
 ```
 ```bash
 canon board --json

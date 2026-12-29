@@ -279,6 +279,25 @@ pub struct BoardTimelineEvent {
     pub summary: String,
 }
 
+/// A verbatim section passed through from a repository's roadmap or status document
+/// (`stages`, `layers`, `rows`, `questionsWaiting`), keeping that document's own schema.
+#[derive(Debug, Clone, Serialize)]
+#[serde(transparent)]
+pub struct BoardPassthrough(pub Value);
+
+impl JsonSchema for BoardPassthrough {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "BoardPassthrough".into()
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": ["array", "object"],
+            "description": "A verbatim section passed through from a repository's roadmap or status document, keeping its own schema"
+        })
+    }
+}
+
 /// The `canon board` report.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -297,13 +316,13 @@ pub struct BoardReport {
     pub unread: Vec<Unread>,
     pub uncounted_private: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub stages: Option<Value>,
+    pub stages: Option<BoardPassthrough>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub layers: Option<Value>,
+    pub layers: Option<BoardPassthrough>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub rows: Option<Value>,
+    pub rows: Option<BoardPassthrough>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub questions_waiting: Option<Value>,
+    pub questions_waiting: Option<BoardPassthrough>,
 }
 
 impl Report for BoardReport {}

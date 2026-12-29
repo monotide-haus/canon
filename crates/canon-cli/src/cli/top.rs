@@ -111,8 +111,8 @@ pub struct BoardArgs {
     /// With --json, keep only these members of the board report (comma-separated field paths; `canon schema board --json` lists them under outputs[].fields.paths)
     #[arg(long, value_name = "FIELDS", value_delimiter = ',')]
     pub fields: Vec<String>,
-    /// Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable or comma-separated)
-    #[arg(long = "directives", value_name = "DIRECTIVE", value_delimiter = ',')]
+    /// Additional directive numbers to evaluate and include alongside those referenced by works and milestones (repeatable)
+    #[arg(long = "directives", value_name = "N")]
     pub directives: Vec<String>,
 }
 

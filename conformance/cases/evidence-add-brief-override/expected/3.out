@@ -1,4 +1,4 @@
-canon 0.74.0
+canon 0.75.0
 policy: .canon/policy.yaml
   case-missing: error (cases: ["failure"], scope: all), from the beginning
   level: custom
