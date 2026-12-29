@@ -3,6 +3,8 @@ import {
   ErrorState,
   I18nProvider,
   Presence,
+  SegmentedNav,
+  SegmentedNavLink,
   Skeleton,
   Swap,
   type ErrorStateBack,
@@ -18,21 +20,32 @@ import {
   readBriefs,
   readChange,
   readMe,
+  readScenarios,
+  readSpec,
+  readSpecs,
   type BriefList,
   type ChangeView,
   type Me,
+  type ScenarioLedger,
+  type SpecDetail,
+  type SpecList,
 } from "./web-api";
 import { returnToApproval } from "./web-approve";
 import { ChangePage } from "./web-change";
 import { Briefs, Repositories, repositoryHref } from "./web-list";
+import { scenariosHref, ScenariosPage } from "./web-scenarios";
+import { SpecReader, specsHref, SpecsList } from "./web-specs";
 import { TARGET } from "./web-target";
 
-// The server's pages under `/web/`: the repositories, the briefs of one, and one page per change.
+// The server's pages under `/web/`: repositories, briefs, specs, scenarios, and change or spec detail pages.
 
 type Route =
   | { page: "home" }
   | { page: "briefs"; repository: string }
   | { page: "change"; repository: string; change: string }
+  | { page: "specs"; repository: string }
+  | { page: "spec"; repository: string; id: string }
+  | { page: "scenarios"; repository: string }
   | { page: "none" };
 
 function routeOf(pathname: string): Route {
@@ -41,11 +54,17 @@ function routeOf(pathname: string): Route {
     .split("/")
     .filter(Boolean)
     .map(decodeURIComponent);
-  const [owner, name, changes, change] = parts;
+  const [owner, name, section, item] = parts;
   if (parts.length === 0) return { page: "home" };
   if (parts.length === 2) return { page: "briefs", repository: `${owner}/${name}` };
-  if (parts.length === 4 && changes === "changes")
-    return { page: "change", repository: `${owner}/${name}`, change: change! };
+  if (parts.length === 3 && section === "specs")
+    return { page: "specs", repository: `${owner}/${name}` };
+  if (parts.length === 3 && section === "scenarios")
+    return { page: "scenarios", repository: `${owner}/${name}` };
+  if (parts.length === 4 && section === "changes")
+    return { page: "change", repository: `${owner}/${name}`, change: item! };
+  if (parts.length === 4 && section === "specs")
+    return { page: "spec", repository: `${owner}/${name}`, id: item! };
   return { page: "none" };
 }
 
@@ -61,10 +80,22 @@ type Content =
       /** How often it was asked for: each is a page of its own, which crosses into its place. */
       reads?: number;
     }
+  | { page: "specs"; repository: string; list: SpecList }
+  | { page: "spec"; repository: string; spec: SpecDetail }
+  | { page: "scenarios"; repository: string; ledger: ScenarioLedger }
   | { page: "none" };
 
 async function read(route: Route): Promise<Content> {
   if (route.page === "briefs") return { ...route, list: await readBriefs(route.repository) };
+  if (route.page === "specs") return { ...route, list: await readSpecs(route.repository) };
+  if (route.page === "spec")
+    return {
+      page: "spec",
+      repository: route.repository,
+      spec: await readSpec(route.repository, route.id),
+    };
+  if (route.page === "scenarios")
+    return { ...route, ledger: await readScenarios(route.repository) };
   if (route.page === "change")
     return {
       page: "change",
@@ -77,14 +108,25 @@ async function read(route: Route): Promise<Content> {
 /** Who is signed on, as the header named them last: the next page has it before its own answer. */
 const WHO = "canon.who";
 
+type RepoSection = "briefs" | "specs" | "scenarios";
+
+function sectionOf(route: Route): RepoSection | undefined {
+  if (route.page === "briefs" || route.page === "change") return "briefs";
+  if (route.page === "specs" || route.page === "spec") return "specs";
+  if (route.page === "scenarios") return "scenarios";
+  return undefined;
+}
+
 function Frame({
   who,
   repository,
+  section,
   view,
   children,
 }: {
   who?: string;
   repository?: string;
+  section?: RepoSection;
   /** Which page `children` is: another one crosses into its place. */
   view: string;
   children: ReactNode;
@@ -105,31 +147,58 @@ function Frame({
         >
           Skip to content
         </a>
-        <header className="flex flex-wrap items-center justify-between gap-2 text-xs [view-transition-name:header]">
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 wrap-anywhere">
-            <a className={`font-semibold ${TARGET}`} href="/web/">
-              canon
-            </a>
-            {repository ? (
-              <>
-                <span aria-hidden="true" className="text-muted-foreground">
-                  /
-                </span>
-                <a className={TARGET} href={repositoryHref(repository)}>
-                  {repository}
-                </a>
-              </>
-            ) : null}
-          </nav>
-          <Presence
-            as="span"
-            kind="fade"
-            collapse={false}
-            isVisible={who !== undefined}
-            className="text-muted-foreground"
-          >
-            {who}
-          </Presence>
+        <header className="flex flex-col gap-3 text-xs [view-transition-name:header]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 wrap-anywhere">
+              <a className={`font-semibold ${TARGET}`} href="/web/">
+                canon
+              </a>
+              {repository ? (
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground">
+                    /
+                  </span>
+                  <a className={TARGET} href={repositoryHref(repository)}>
+                    {repository}
+                  </a>
+                </>
+              ) : null}
+            </nav>
+            <Presence
+              as="span"
+              kind="fade"
+              collapse={false}
+              isVisible={who !== undefined}
+              className="text-muted-foreground"
+            >
+              {who}
+            </Presence>
+          </div>
+          {repository && section ? (
+            <SegmentedNav aria-label="Repository views">
+              <SegmentedNavLink
+                className={TARGET}
+                href={repositoryHref(repository)}
+                isCurrent={section === "briefs"}
+              >
+                Briefs
+              </SegmentedNavLink>
+              <SegmentedNavLink
+                className={TARGET}
+                href={specsHref(repository)}
+                isCurrent={section === "specs"}
+              >
+                Specs
+              </SegmentedNavLink>
+              <SegmentedNavLink
+                className={TARGET}
+                href={scenariosHref(repository)}
+                isCurrent={section === "scenarios"}
+              >
+                Scenarios
+              </SegmentedNavLink>
+            </SegmentedNav>
+          ) : null}
         </header>
         <main id="main" tabIndex={-1} className="outline-none">
           {/* The loading shape and the page cross in one cell. The page takes its whole height at once, so that a
@@ -202,16 +271,31 @@ function Unreadable({ route, status, message }: { route: Route; status: number; 
   // what is not there, or not the person's to see, is left by way of the list above it
   const absent = status === 403 || status === 404;
   const noBrief = status === 404 && route.page === "change";
+  const noSpec = status === 404 && route.page === "spec";
   let back: ErrorStateBack | undefined;
   if (absent && route.page === "change")
     back = { href: repositoryHref(route.repository), label: "All briefs" };
-  else if (absent && route.page === "briefs") back = { href: "/web/", label: "All repositories" };
+  else if (absent && route.page === "spec")
+    back = { href: specsHref(route.repository), label: "All specs" };
+  else if (
+    absent &&
+    (route.page === "briefs" || route.page === "specs" || route.page === "scenarios")
+  )
+    back = { href: "/web/", label: "All repositories" };
   return (
     <ErrorState
       size="page"
       kind={FAILURE_KINDS[status] ?? "failed"}
-      title={signedOut ? message : noBrief ? "There is no such brief" : undefined}
-      description={noBrief ? "It may have been renamed or removed." : undefined}
+      title={
+        signedOut
+          ? message
+          : noBrief
+            ? "There is no such brief"
+            : noSpec
+              ? "There is no such spec"
+              : undefined
+      }
+      description={noBrief || noSpec ? "It may have been renamed or removed." : undefined}
       details={signedOut ? undefined : { message }}
       back={back}
       onRetry={openAgain}
@@ -280,6 +364,10 @@ function Web({ route }: { route: Route }) {
     else if (failure) document.body.dataset.status = "error";
     if (content?.page === "change")
       document.title = `${content.change.title ?? content.change.change} · canon`;
+    else if (content?.page === "specs") document.title = `Specs · ${content.repository} · canon`;
+    else if (content?.page === "spec") document.title = `${content.spec.path} · canon`;
+    else if (content?.page === "scenarios")
+      document.title = `Scenarios · ${content.repository} · canon`;
   }, [content, failure]);
   const arrived = content !== undefined;
   useEffect(() => {
@@ -296,6 +384,12 @@ function Web({ route }: { route: Route }) {
     if (content.page === "home") page = <Repositories repositories={me.repositories} />;
     else if (content.page === "briefs")
       page = <Briefs repository={content.repository} me={me} list={content.list} />;
+    else if (content.page === "specs")
+      page = <SpecsList repository={content.repository} list={content.list} />;
+    else if (content.page === "spec")
+      page = <SpecReader repository={content.repository} spec={content.spec} />;
+    else if (content.page === "scenarios")
+      page = <ScenariosPage repository={content.repository} ledger={content.ledger} />;
     else if (content.page === "change")
       page = (
         <ChangePage
@@ -315,6 +409,7 @@ function Web({ route }: { route: Route }) {
       view={view}
       who={me ? (me.email ?? me.name) : (sessionStorage.getItem(WHO) ?? undefined)}
       repository={route.page === "home" || route.page === "none" ? undefined : route.repository}
+      section={sectionOf(route)}
     >
       {page}
     </Frame>

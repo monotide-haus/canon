@@ -2021,3 +2021,106 @@ fn server_workload_05_keys_behind_the_platforms_own_ca_are_read_with_its_file_al
     let answer = server.repos(&pod, "reviewer", "status", None);
     assert_eq!(answer.0, 200, "{}", answer.1);
 }
+
+#[test]
+fn server_web_24_and_25_specs_api_lists_features_only_and_rejects_non_feature_ids() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let ana = setup.issuer.person("sub-ana");
+
+    let list_url = format!("{}/web/api/repos/{REPOSITORY}/specs", server.base);
+    let (status, list_body) = send("GET", &list_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(status, 200, "{list_body}");
+    assert_eq!(list_body["ok"], true);
+    assert_eq!(list_body["data"]["complete"], true);
+    let specs = list_body["data"]["specs"].as_array().expect("specs array");
+    assert!(
+        !specs.is_empty(),
+        "fixture should have at least one feature spec"
+    );
+    assert!(
+        specs.iter().all(|entry| entry["kind"] == "feature"),
+        "non-feature entry leaked: {list_body}"
+    );
+    let first_id = specs[0]["id"].as_str().expect("first spec id");
+    let first_path = specs[0]["path"].as_str().expect("first spec path");
+
+    let spec_url = format!(
+        "{}/web/api/repos/{REPOSITORY}/specs/{first_id}",
+        server.base
+    );
+    let (status, spec_body) = send("GET", &spec_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(status, 200, "{spec_body}");
+    assert_eq!(spec_body["data"]["kind"], "feature");
+    assert_eq!(spec_body["data"]["path"], first_path);
+    assert!(
+        spec_body["data"]["body"]
+            .as_str()
+            .is_some_and(|body| body.contains("Feature:")),
+        "{spec_body}"
+    );
+
+    // Non-feature text (canon.yaml) and unknown id must return 404.
+    for bad_id in ["canon.yaml", ".canon~policy.yaml", "no-such-spec"] {
+        let bad_url = format!("{}/web/api/repos/{REPOSITORY}/specs/{bad_id}", server.base);
+        let (bad_status, bad_body) = send("GET", &bad_url, &[("X-Id-Token", ana.as_str())], None);
+        assert_eq!(bad_status, 404, "{bad_id}: {bad_body}");
+        assert_eq!(
+            bad_body["error"]["code"], "TEXT_NOT_FOUND",
+            "{bad_id}: {bad_body}"
+        );
+    }
+}
+
+#[test]
+fn server_web_26_and_28_scenarios_api_and_access_guards() {
+    let setup = Setup::new();
+    let _fixture = setup.import();
+    let server = setup.start();
+    let ana = setup.issuer.person("sub-ana");
+
+    let scenarios_url = format!("{}/web/api/repos/{REPOSITORY}/scenarios", server.base);
+    let (status, body) = send("GET", &scenarios_url, &[("X-Id-Token", ana.as_str())], None);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["ok"], true);
+    assert!(
+        body["data"]["subjects"]
+            .as_array()
+            .is_some_and(|subjects| !subjects.is_empty()),
+        "{body}"
+    );
+    assert!(
+        body["data"]["scenarios"]
+            .as_array()
+            .is_some_and(|scenarios| !scenarios.is_empty()),
+        "{body}"
+    );
+
+    // Non-read method -> 405 on specs, spec detail, and scenarios.
+    for path in [
+        format!("{REPOSITORY}/specs"),
+        format!("{REPOSITORY}/specs/any"),
+        format!("{REPOSITORY}/scenarios"),
+    ] {
+        let url = format!("{}/web/api/repos/{path}", server.base);
+        let (method_status, method_body) = send(
+            "POST",
+            &url,
+            &[("X-Id-Token", ana.as_str())],
+            Some(&json!({})),
+        );
+        assert_eq!(method_status, 405, "{path}: {method_body}");
+    }
+
+    // Out-of-scope / unknown repository -> 404.
+    for path in ["acme/other/specs", "acme/other/scenarios"] {
+        let url = format!("{}/web/api/repos/{path}", server.base);
+        let (other_status, other_body) = send("GET", &url, &[("X-Id-Token", ana.as_str())], None);
+        assert_eq!(other_status, 404, "{path}: {other_body}");
+    }
+
+    // Unauthenticated API -> 401.
+    let (unauth_status, _) = send("GET", &scenarios_url, &[], None);
+    assert_eq!(unauth_status, 401);
+}

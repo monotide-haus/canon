@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import type { Server } from "bun";
 import type { Browser, Page } from "puppeteer-core";
-import type { BriefList, ChangeView, Me } from "../src/web-api";
+import type {
+  BriefList,
+  ChangeView,
+  Me,
+  ScenarioLedger,
+  SpecDetail,
+  SpecList,
+} from "../src/web-api";
 import { launchBrowser } from "./browser";
 import { atPartStrength, framesUntilStill, watchFromHere, watchFromStart } from "./frames";
 
@@ -22,6 +29,9 @@ interface Api {
   me: Me;
   change: ChangeView;
   briefs: BriefList;
+  specs: SpecList;
+  specById: Record<string, SpecDetail>;
+  scenarios: ScenarioLedger;
   approve: (body: unknown) => Response;
   /** The status the change's call is refused with, when it is. */
   refused?: number;
@@ -133,6 +143,20 @@ beforeAll(async () => {
       }
       if (pathname === "/web/api/repos/acme/widget/briefs")
         return Response.json({ ok: true, data: api.briefs });
+      if (pathname === "/web/api/repos/acme/widget/specs")
+        return Response.json({ ok: true, data: api.specs });
+      if (pathname.startsWith("/web/api/repos/acme/widget/specs/")) {
+        const id = decodeURIComponent(pathname.slice("/web/api/repos/acme/widget/specs/".length));
+        const found = api.specById[id];
+        return found
+          ? Response.json({ ok: true, data: found })
+          : Response.json(
+              { ok: false, error: { code: "TEXT_NOT_FOUND", message: "there is no such spec" } },
+              { status: 404 },
+            );
+      }
+      if (pathname === "/web/api/repos/acme/widget/scenarios")
+        return Response.json({ ok: true, data: api.scenarios });
       if (pathname === CALLS)
         return api.refused
           ? Response.json(
@@ -168,6 +192,9 @@ beforeEach(() => {
     me: APPROVER,
     change: waitingChange(),
     briefs: { complete: true, briefs: [] },
+    specs: { complete: true, specs: [] },
+    specById: {},
+    scenarios: { subjects: [], unowned: [], scenarios: [] },
     approve: () => new Response(null, { status: 500 }),
     expired: 0,
     signedOut: unauthorized,
@@ -760,5 +787,151 @@ test("a page the server refuses says so, offers a reload and does not stay loadi
   await page.waitForSelector('body[data-status="error"]');
   await says(page, "Reload");
   expect(await page.evaluate(() => document.body.innerText.includes("Loading"))).toBe(false);
+  await page.close();
+}, 30_000);
+
+test("server.web.23 repository header navigates between Briefs, Specs and Scenarios", async () => {
+  const page = await open(1200, LIST);
+  const current = () =>
+    page.$eval('nav[aria-label="Repository views"] [aria-current="page"]', (el) =>
+      (el as HTMLElement).innerText.trim(),
+    );
+  expect(await current()).toBe("Briefs");
+  await Promise.all([
+    page.waitForNavigation(),
+    page.click('nav[aria-label="Repository views"] a[href="/web/acme/widget/specs"]'),
+  ]);
+  await page.waitForSelector('body[data-status="ready"]');
+  expect(await current()).toBe("Specs");
+  await Promise.all([
+    page.waitForNavigation(),
+    page.click('nav[aria-label="Repository views"] a[href="/web/acme/widget/scenarios"]'),
+  ]);
+  await page.waitForSelector('body[data-status="ready"]');
+  expect(await current()).toBe("Scenarios");
+  await page.close();
+}, 30_000);
+
+test("server.web.24 and server.web.25 specs list, reader, literal markup and 375px layout", async () => {
+  const id = ".canon~specs~kind:feature~area:auth~login.feature";
+  const body = [
+    "Feature: Sign in",
+    "  @auth.login.01",
+    "  Scenario: Literal markup <script>window.__xss=1</script> stays text",
+    "    Given a reader opens the spec on a phone",
+    "    Then the raw text renders with no sideways overflow",
+  ].join("\n");
+  api.specs = {
+    complete: true,
+    specs: [
+      {
+        id,
+        path: ".canon/specs/kind=feature/area=auth/login.feature",
+        kind: "feature",
+        state: "present",
+        bytes: body.length,
+        sha256: "a1b2c3d4".repeat(8),
+      },
+    ],
+  };
+  api.specById[id] = {
+    id,
+    path: ".canon/specs/kind=feature/area=auth/login.feature",
+    kind: "feature",
+    bytes: body.length,
+    sha256: "a1b2c3d4".repeat(8),
+    body,
+  };
+  const page = await open(375, `${LIST}/specs`);
+  await says(page, "login.feature");
+  await says(page, "a1b2c3d4");
+  await Promise.all([
+    page.waitForNavigation(),
+    page.click('li[data-spec=".canon/specs/kind=feature/area=auth/login.feature"] a'),
+  ]);
+  await page.waitForSelector('body[data-status="ready"]');
+  await says(page, "<script>window.__xss=1</script>");
+  const state = await page.evaluate(() => ({
+    xss: (window as unknown as { __xss?: number }).__xss ?? 0,
+    overflow: document.documentElement.scrollWidth - window.innerWidth,
+  }));
+  expect(state.xss).toBe(0);
+  expect(state.overflow).toBeLessThanOrEqual(0);
+  await page.close();
+
+  const missing = await browser.newPage();
+  await missing.goto(`http://127.0.0.1:${server.port}${LIST}/specs/no-such-spec`);
+  await missing.waitForSelector('body[data-status="error"]');
+  await says(missing, "There is no such spec");
+  await says(missing, "All specs");
+  await missing.close();
+}, 30_000);
+
+test("server.web.26 and server.web.27 scenarios page filters, expands steps and resets empty filter", async () => {
+  api.scenarios = {
+    subjects: [
+      {
+        id: "auth",
+        title: "Authentication",
+        status: "shipped",
+        scenarios: 2,
+        excluded: 0,
+        evidenced: 2,
+        validated: 0,
+        divergent: 0,
+        reviewed: 2,
+        staleReviews: 0,
+        openBlockers: 0,
+      },
+    ],
+    unowned: [],
+    scenarios: [
+      {
+        project_id: "canon",
+        scenario_id: "auth.login.01",
+        title: "Valid sign-in opens the workspace",
+        subject_id: "auth",
+        case: "happy",
+        steps: [
+          { keyword: "Given", text: "a registered person" },
+          { keyword: "When", text: "they sign in" },
+          { keyword: "Then", text: "the workspace loads" },
+        ],
+      },
+      {
+        project_id: "canon",
+        scenario_id: "auth.login.02",
+        title: "Expired token is refused",
+        subject_id: "auth",
+        case: "failure",
+        steps: [{ keyword: "Then", text: "access is refused with 401" }],
+      },
+    ],
+  };
+  const page = await open(1200, `${LIST}/scenarios`);
+  await says(page, "Authentication");
+  await says(page, "2 evidenced");
+  await says(page, "Valid sign-in opens the workspace");
+  // expand steps on first scenario
+  await page.click('li[data-scenario="auth.login.01"] button');
+  await says(page, "the workspace loads");
+  // filter by failure case
+  const buttons = await page.$$('div[role="group"][aria-label="Filter by case"] button');
+  await buttons[2]!.click();
+  await still(page);
+  await says(page, "Expired token is refused");
+  expect(await shows(page, "Valid sign-in opens the workspace")).toBe(false);
+  // search unmatched text -> empty state with reset button
+  await page.type('input[type="search"]', "no-such-scenario-xyz");
+  await says(page, "No matching scenario");
+  await page.click('button:has-text("Reset filters")').catch(async () => {
+    await page.evaluate(() => {
+      const btn = [...document.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes("Reset filters"),
+      );
+      (btn as HTMLButtonElement | undefined)?.click();
+    });
+  });
+  await says(page, "Valid sign-in opens the workspace");
   await page.close();
 }, 30_000);
