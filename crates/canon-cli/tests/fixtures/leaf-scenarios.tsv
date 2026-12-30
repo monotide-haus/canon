@@ -147,6 +147,7 @@ works.settle	works.hold.10	works.hold.13
 works.look	works.open.12	works.open.13
 works.close	works.close.02,works.close.09	works.close.01,works.close.04
 works.searched	works.open.30	works.open.31
+works.align	roadmap.tracking.02	roadmap.tracking.01
 works.withdraw	works.hold.10	works.open.14
 works.calibrate	roadmap.tracking.07	roadmap.tracking.08
 works-index	works.hold.09	works.search.02

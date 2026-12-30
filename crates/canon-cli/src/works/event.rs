@@ -205,6 +205,37 @@ impl Work {
         }
     }
 
+    /// The latest milestone or off-roadmap alignment event recorded on the work, if any.
+    pub fn alignment(&self) -> Option<&canon_model::work_event::WorkAlignment> {
+        self.events
+            .iter()
+            .rev()
+            .find_map(|event| match &event.content {
+                WorkContent::Align(alignment) => Some(alignment),
+                _ => None,
+            })
+    }
+
+    /// The effective direct milestone bindings of the work: the latest `align` event when present, else the opening's.
+    pub fn direct_milestones(&self) -> &[String] {
+        match self.alignment() {
+            Some(alignment) => alignment.milestones.as_slice(),
+            None => self
+                .opening()
+                .map_or(&[], |(_, opening)| opening.milestones.as_slice()),
+        }
+    }
+
+    /// The effective off-roadmap reason of the work: the latest `align` event when present, else the opening's.
+    pub fn off_roadmap(&self) -> Option<&str> {
+        match self.alignment() {
+            Some(alignment) => alignment.off_roadmap.as_deref(),
+            None => self
+                .opening()
+                .and_then(|(_, opening)| opening.off_roadmap.as_deref()),
+        }
+    }
+
     /// Whether it was brought in and nobody has said yet what it is about and delivers.
     pub fn is_undescribed(&self) -> bool {
         self.opening().is_none() && self.import().is_some()
@@ -469,6 +500,9 @@ impl Work {
                     }
                 }
                 WorkContent::Withdraw { reason } => said.push(reason),
+                WorkContent::Align(alignment) => {
+                    said.extend(alignment.off_roadmap.as_deref());
+                }
                 // the words of a search name what was looked for, as in an opening
                 WorkContent::Search { .. } | WorkContent::Private { .. } => {}
             }

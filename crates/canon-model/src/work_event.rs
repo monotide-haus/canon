@@ -39,6 +39,8 @@ pub enum WorkContent {
     Search {
         search: Vec<SearchNote>,
     },
+    /// Milestone or off-roadmap alignment recorded on an open work after opening (0.76.2).
+    Align(WorkAlignment),
     Answer(WorkAnswer),
     Look(WorkLook),
     HandOver(WorkHandOver),
@@ -68,6 +70,7 @@ impl WorkContent {
             WorkContent::Import(_) => "import",
             WorkContent::Describe(_) => "describe",
             WorkContent::Search { .. } => "search",
+            WorkContent::Align(_) => "align",
             WorkContent::Answer(_) => "answer",
             WorkContent::Look(_) => "look",
             WorkContent::HandOver(_) => "hand_over",
@@ -193,6 +196,17 @@ pub struct WorkOpening {
     /// Immutable raw duration estimate in minutes recorded at work opening (0.76).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estimate_raw_min: Option<u32>,
+}
+
+/// `align`: direct milestone bindings or off-roadmap reason recorded on an open work after opening (0.76.2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WorkAlignment {
+    /// Direct milestone bindings (`<id>` or `<owner/name>:<id>`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub milestones: Vec<String>,
+    /// Why the work stands outside any roadmap milestone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_roadmap: Option<String>,
 }
 
 /// `import`: one work as another tool kept it. Who holds it, its draft and its brief are those of that tool.

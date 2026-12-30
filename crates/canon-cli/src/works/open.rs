@@ -866,16 +866,20 @@ fn kept_reason(
     there: Option<&Found>,
     id: &str,
     targets: &[ItemRef],
+    for_repositories: &[String],
 ) -> Result<Option<String>, CliError> {
     let mut roadmaps = Roadmaps::new(place);
+    let default_repo =
+        crate::roadmap::membership::default_roadmap_repo(&place.here, for_repositories);
     if !args.milestone.is_empty() {
-        roadmaps.validate_direct(&place.here, &args.milestone)?;
+        roadmaps.validate_direct(default_repo, &args.milestone)?;
     }
     let membership = roadmaps.judge_with_direct(
         &place.here,
         there.map(|there| there.key),
         id,
         targets,
+        for_repositories,
         &args.milestone,
     )?;
     if args.off_roadmap.is_some() {
@@ -895,7 +899,7 @@ fn kept_reason(
     if membership != Membership::default() {
         return Ok(None);
     }
-    let requiring = roadmaps.requiring(targets);
+    let requiring = roadmaps.requiring(targets, for_repositories);
     if requiring.is_empty() {
         return Ok(None);
     }
@@ -1045,8 +1049,16 @@ pub(crate) fn open(
                 let opening = held.work.opening();
                 opening.is_some_and(|(_, opening)| opening.off_roadmap.is_some())
             });
+    let for_repos = whose.unwrap_or(&[]);
     let off_roadmap = if is_to_judge {
-        kept_reason(&place, args, there.as_ref(), id.as_str(), &asked.targets)?
+        kept_reason(
+            &place,
+            args,
+            there.as_ref(),
+            id.as_str(),
+            &asked.targets,
+            for_repos,
+        )?
     } else {
         None
     };
@@ -1180,7 +1192,11 @@ pub(crate) fn open(
         }),
         not_compared: comparison.not_compared.clone(),
         off_roadmap,
-        milestones: joined(None, &args.milestone),
+        milestones: crate::roadmap::membership::canonical_milestone_refs(
+            &place.here,
+            crate::roadmap::membership::default_roadmap_repo(&place.here, for_repos),
+            &args.milestone,
+        ),
         estimate_raw_min: args.estimate_raw_min,
     });
     let content = if there.is_some() {

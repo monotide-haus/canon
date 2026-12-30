@@ -552,8 +552,7 @@ fn build(args: &GraphAuditArgs) -> Result<GraphAuditReport, CliError> {
         let has_off_roadmap = row
             .found
             .work
-            .opening()
-            .and_then(|(_, o)| o.off_roadmap.as_deref())
+            .off_roadmap()
             .is_some_and(|r| !r.trim().is_empty());
         if !has_milestone && !has_off_roadmap {
             backward_orphans.push(GraphGap {

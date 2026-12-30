@@ -433,6 +433,13 @@ usage: canon workflows waive <CHANGE_ID> --trigger <ID> --workflow-role <NAME> -
 canon workflows waive add-login --trigger ui-surface --workflow-role reviewer --rationale "non-visual copy edit" --actor reviewer-1 --session 7b2e10 --json
 ```
 ```text
+# Bind an open work directly to milestones or record why it is off-roadmap
+usage: canon works align <ID> --actor <ACTOR_ID> (--milestone <MILESTONE_ID> | --off-roadmap <TEXT>) [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works align 5ad569a6 --milestone first-release --actor ada --session s-1 --json
+```
+```text
 # Record a question to a person
 usage: canon works ask <ID> --whom <NAME> --actor <ACTOR_ID> (--ref <TEXT> | --note <TEXT>) [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```

@@ -79,7 +79,7 @@
         "path": "crates/canon-model/schemas/work_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:0a4f6996957440d7067f557131a14d8c7a0c87f9891672fdf1be35fc42b0e908",
+      "schema_digest": "sha256:1d05146c8f037548b46c46afeecd50c5fada9d5ae153b1ce408cbf9b673337c9",
       "decision": "change:canon-0-76-roadmap-tracking"
     },
     {

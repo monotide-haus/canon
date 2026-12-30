@@ -1,6 +1,7 @@
 //! The works of a repository and the items they are about (`docs/design/020-plan-graph.md`).
 
 pub(crate) mod act;
+pub(crate) mod align;
 pub(crate) mod arguments;
 pub(crate) mod claim;
 pub(crate) mod close;

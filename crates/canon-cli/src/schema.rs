@@ -123,6 +123,7 @@ pub const META: &[CommandMeta] = &[
     row("works open", Write, EVERYONE),
     row("works describe", Write, EVERYONE),
     row("works searched", Write, EVERYONE),
+    row("works align", Write, EVERYONE),
     row("works get", Read, EVERYONE)
         .note("notes in `.canon/works.db`, which git ignores, that a session which holds a work called, and that one which lost it was told"),
     row("works list", Read, EVERYONE)

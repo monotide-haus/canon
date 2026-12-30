@@ -29,6 +29,11 @@ pub enum WorkCommand {
         after_help = "Examples:\n  canon works searched 5ad569a6 --closest code=src/session.rs\n  canon works searched 5ad569a6 --looked tests=tests --words tests=lockout\n\nAnybody who may write in the repository can, also while another holds the work. The options are those of `canon works open`."
     )]
     Searched(Box<WorkSearchedArgs>),
+    /// Bind an open work directly to milestones or record why it is off-roadmap
+    #[command(
+        after_help = "Examples:\n  canon works align 5ad569a6 --milestone first-release\n  canon works align 5ad569a6 --off-roadmap \"urgent security hotfix\"\n\nAnybody who may write in the repository can, also while another holds the work or before it is described. A later call replaces the previous direct alignment."
+    )]
+    Align(Box<WorkAlignArgs>),
     /// Show one work: its state, who holds it, its draft and brief, what it waits for, its results
     Get(WorkGetArgs),
     /// List the works of the repository, the last opened first
@@ -281,6 +286,27 @@ pub struct WorkSearchedArgs {
     /// The words used where nothing was found for a row, `<row>=<words>`
     #[arg(long = "words", value_name = "TEXT")]
     pub searched: Vec<String>,
+    #[command(flatten)]
+    pub key: KeyArgs,
+    #[command(flatten)]
+    pub author: AuthorArgs,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct WorkAlignArgs {
+    /// The work: its id, or 8 or more digits of its short number
+    #[arg(id = "id", value_name = "ID")]
+    pub id: String,
+    /// Direct milestone binding (`<id>` in the work's repository roadmap, or `<owner/name>:<id>` in another). Several times for several
+    #[arg(long, value_name = "MILESTONE_ID", value_parser = crate::cli::trimmed)]
+    pub milestone: Vec<String>,
+    /// Why the work stands outside any roadmap milestone; kept and shown by `works get` and `board`
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub off_roadmap: Option<String>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]

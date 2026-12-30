@@ -200,6 +200,7 @@ const REFUSALS: &[Row] = &[
     lit("works settle", &["works", "settle", "5ad569a6", "--note", "done", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works look", &["works", "look", "5ad569a6", "--verdict", "same", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works searched", &["works", "searched", "5ad569a6", "--closest", "code=src/session.rs", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
+    lit("works align", &["works", "align", "5ad569a6", "--off-roadmap", "maintenance", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works close", &["works", "close", "5ad569a6", "--delivered", "code=3f2a91bc", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works withdraw", &["works", "withdraw", "5ad569a6", "--reason", "gone", "--actor", "ada", "--session", "s1"], "WORK_NOT_FOUND"),
     lit("works-index", &["works-index"], "CONFIG_INVALID").setup(BROKEN_CONFIG),

@@ -5,8 +5,8 @@ use std::process::ExitCode;
 use crate::cli::works::{WorksBackupArgs, WorksImportArgs, WorksIndexArgs};
 use crate::cli::WorkCommand;
 use crate::works::{
-    claim, close, describe, get, hand, import, list, look, machine, open, release, save, search,
-    searched, settle, stops, take_over, withdraw,
+    align, claim, close, describe, get, hand, import, list, look, machine, open, release, save,
+    search, searched, settle, stops, take_over, withdraw,
 };
 
 pub fn run(cmd: WorkCommand) -> ExitCode {
@@ -18,6 +18,7 @@ pub fn run(cmd: WorkCommand) -> ExitCode {
             describe::run(id, &args)
         }
         WorkCommand::Searched(args) => searched::run(&args),
+        WorkCommand::Align(args) => align::run(&args),
         WorkCommand::Get(args) => get::run(&args),
         WorkCommand::List(args) => list::run(&args),
         WorkCommand::Claim(args) => claim::run(&args),

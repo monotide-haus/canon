@@ -158,6 +158,8 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         operations.insert("works.searched"),
         "duplicate works.searched"
     );
+    // 0.76.2 added `works align` for direct milestone and off-roadmap alignment on open works.
+    assert!(operations.insert("works.align"), "duplicate works.align");
     // 0.68 added `items replace`, `items defer` and `items mark` (`canon-0-66-milestones`).
     for id in ["items.replace", "items.defer", "items.mark"] {
         assert!(operations.insert(id), "duplicate {id}");
@@ -193,7 +195,7 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     singletons.insert("graph");
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (150, 27, 6)
+        (151, 27, 6)
     );
     assert_eq!(
         tree["data"]["operations"]

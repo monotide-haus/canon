@@ -424,6 +424,7 @@ Who does what about which item, what came of it, and who holds it now.
 
 | 명령 | 피연산자 | 필수 옵션 | 효과 | 예시 |
 |---|---|---|---|---|
+| `canon works align` | `<id>` | `--actor <ACTOR_ID>`, one of `--milestone` or `--off-roadmap` | 쓰기: Bind an open work directly to milestones or record why it is off-roadmap | `canon works align 5ad569a6 --milestone first-release --actor ada --session s-1 --json` |
 | `canon works ask` | `<id>` | `--whom <NAME>`, `--actor <ACTOR_ID>`, one of `--ref` or `--note` | 쓰기: Record a question to a person | `canon works ask 5ad569a6 --whom "the owner" --note "which of the two?" --actor ada --session s-1 --json` |
 | `canon works block` | `<id>` | `--on <NAME>`, `--actor <ACTOR_ID>` | 쓰기: Record what a work keeps from going on | `canon works block 5ad569a6 --on 7bd0c2f1 --actor ada --session s-1 --json` |
 | `canon works calibrate` | none | none | 읽기: Calibrate raw duration estimates against actuals from closed works or an external TSV file | `canon works calibrate --json` |

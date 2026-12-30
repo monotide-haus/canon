@@ -390,6 +390,45 @@ pub(crate) fn parse_milestone_ref<'a>(raw: &'a str, default_repo: &'a str) -> (&
     raw.rsplit_once(':').unwrap_or((default_repo, raw))
 }
 
+/// Real repository names in `for_repositories`, excluding empty entries and the literal sentinel `none`.
+fn real_for_repositories(for_repositories: &[String]) -> impl Iterator<Item = &str> {
+    for_repositories
+        .iter()
+        .map(String::as_str)
+        .filter(|repo| !repo.is_empty() && !repo.eq_ignore_ascii_case("none"))
+}
+
+/// The default roadmap repository for a work recorded in `record` for `for_repositories`: when the work is for a single
+/// real repository, bare `<id>` milestone references resolve against that repository; otherwise against `record`.
+pub(crate) fn default_roadmap_repo<'a>(record: &'a str, for_repositories: &'a [String]) -> &'a str {
+    let mut real = real_for_repositories(for_repositories);
+    match (real.next(), real.next()) {
+        (Some(one), None) => one,
+        _ => record,
+    }
+}
+
+/// Formats explicit milestone references so cross-repository bindings always carry `<owner/name>:<id>`.
+pub(crate) fn canonical_milestone_refs(
+    record: &str,
+    default_repo: &str,
+    direct: &[String],
+) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in direct {
+        let (repo, id) = parse_milestone_ref(raw, default_repo);
+        let formatted = if repo == record {
+            id.to_string()
+        } else {
+            format!("{repo}:{id}")
+        };
+        if !out.contains(&formatted) {
+            out.push(formatted);
+        }
+    }
+    out
+}
+
 /// The roadmaps one run asks, each read once.
 pub(crate) struct Roadmaps<'p> {
     place: &'p Place,
@@ -568,9 +607,9 @@ impl<'p> Roadmaps<'p> {
         Ok(resolved)
     }
 
-    /// The milestones of a work recorded in `record` that is about `targets`, unioned with direct
-    /// `WorkOpening.milestones` bindings (`<id>` or `<owner/name>:<id>`). `key` is the row of one that is there; one that
-    /// is being opened is named by `id` alone.
+    /// The milestones of a work recorded in `record` that is about `targets` and `for_repositories`, unioned with direct
+    /// milestone bindings (`<id>` or `<owner/name>:<id>`). `key` is the row of one that is there; one that is being opened is
+    /// named by `id` alone.
     ///
     /// # Errors
     /// The database cannot be used.
@@ -580,16 +619,19 @@ impl<'p> Roadmaps<'p> {
         key: Option<i64>,
         id: &str,
         targets: &[ItemRef],
+        for_repositories: &[String],
         direct: &[String],
     ) -> Result<Membership, CliError> {
         let items = targets.iter().filter(|target| target.is_item());
+        let default_repo = default_roadmap_repo(record, for_repositories);
         let direct_repos = direct
             .iter()
-            .map(|raw| parse_milestone_ref(raw, record).0)
+            .map(|raw| parse_milestone_ref(raw, default_repo).0)
             .filter(|repo| !repo.is_empty());
         let repositories: BTreeSet<&str> = items
             .clone()
             .map(|target| target.repository.as_str())
+            .chain(real_for_repositories(for_repositories))
             .chain(direct_repos)
             .chain([record])
             .collect();
@@ -618,7 +660,7 @@ impl<'p> Roadmaps<'p> {
             closed += usize::from(roadmap.is_closed);
         }
         for raw in direct {
-            let (repository, mid) = parse_milestone_ref(raw, record);
+            let (repository, mid) = parse_milestone_ref(raw, default_repo);
             if let Some(roadmap) = self.read.get(repository) {
                 if let Some(at) = roadmap.milestones.iter().position(|held| held.id == mid) {
                     found.insert((repository, at));
@@ -646,12 +688,14 @@ impl<'p> Roadmaps<'p> {
             .flat_map(|opening| &opening.targets)
             .map(|target| ItemRef::parse(target, &found.repository))
             .collect();
-        let direct: &[String] = opening.map_or(&[], |opening| opening.milestones.as_slice());
+        let for_repositories = found.work.for_repositories().unwrap_or(&[]);
+        let direct = found.work.direct_milestones();
         let mut membership = self.judge_with_direct(
             &found.repository,
             Some(found.key),
             &found.id,
             &targets,
+            for_repositories,
             direct,
         )?;
         if found.hidden {
@@ -664,17 +708,23 @@ impl<'p> Roadmaps<'p> {
         Ok(membership)
     }
 
-    /// The repositories of `targets` that ask of a work of their items which milestone it belongs to.
-    pub(crate) fn requiring(&self, targets: &[ItemRef]) -> BTreeSet<String> {
+    /// The repositories of `targets` and `for_repositories` that ask of a work which milestone it belongs to.
+    pub(crate) fn requiring(
+        &self,
+        targets: &[ItemRef],
+        for_repositories: &[String],
+    ) -> BTreeSet<String> {
         targets
             .iter()
             .filter(|target| target.is_item())
-            .filter(|target| {
+            .map(|target| target.repository.as_str())
+            .chain(real_for_repositories(for_repositories))
+            .filter(|repository| {
                 self.read
-                    .get(&target.repository)
+                    .get(*repository)
                     .is_some_and(|roadmap| roadmap.require)
             })
-            .map(|target| target.repository.clone())
+            .map(ToString::to_string)
             .collect()
     }
 }

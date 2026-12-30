@@ -215,9 +215,10 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             )
         };
 
-    // Build BoardWork rows, unlinked open works, and timeline events.
+    // Build BoardWork rows, unlinked open works, off-roadmap works, and timeline events.
     let mut works = Vec::with_capacity(work_rows.len());
     let mut unlinked_works: Vec<String> = Vec::new();
+    let mut off_roadmap_works: Vec<String> = Vec::new();
     let mut timeline: Vec<BoardTimelineEvent> = Vec::new();
     let mut milestone_works: HashMap<String, Vec<String>> = HashMap::new();
     let mut blocked_work_ids: HashSet<String> = HashSet::new();
@@ -417,6 +418,13 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             }
         }
 
+        let off_roadmap = found
+            .work
+            .off_roadmap()
+            .map(str::trim)
+            .filter(|r| !r.is_empty())
+            .map(str::to_string);
+
         if state == WorkState::Open {
             let own_blocked = standing_waits.iter().any(|w| w.kind != "block")
                 || !open_asks.is_empty()
@@ -425,7 +433,11 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 blocked_work_ids.insert(found.id.clone());
             }
             if work_milestones.is_empty() {
-                unlinked_works.push(found.id.clone());
+                if off_roadmap.is_some() {
+                    off_roadmap_works.push(found.id.clone());
+                } else {
+                    unlinked_works.push(found.id.clone());
+                }
             }
         }
 
@@ -447,6 +459,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             checkpoint_at,
             open_asks,
             milestones: work_milestones,
+            off_roadmap,
             quiet: quiet_bucket(moved_dt, now),
             waits: standing_waits,
             overdue: overdue_waits,
@@ -1107,6 +1120,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         directives_open: directives.summary.open,
         blockers_total: blockers.len(),
         unlinked_works: unlinked_works.len(),
+        off_roadmap_works: off_roadmap_works.len(),
         open_asks,
         overdue_waits,
         alerts,
@@ -1166,6 +1180,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         directives,
         blockers,
         unlinked_works,
+        off_roadmap_works,
         timeline,
         unread,
         uncounted_private,
