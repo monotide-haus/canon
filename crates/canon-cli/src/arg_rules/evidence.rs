@@ -51,6 +51,8 @@ pub(crate) static TABLES: Tables = Tables {
                 Rule::requires("test-file", &["report"]).help("--test-file names the source test file of a --report."),
                 Rule::requires("command-result", &["summary"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("The captured output backs a --summary."),
                 Rule::requires_in("proof", &["live"], &["environment"]).code("EVIDENCE_ARGUMENT_REQUIRED").help(PROOF_LIVE_NEEDS_ENVIRONMENT),
+                Rule::requires("check-samples", &["check-kind"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("--check-samples requires `--check-kind simulation`."),
+                Rule::requires("check-max-steps", &["check-kind"]).code("EVIDENCE_ARGUMENT_REQUIRED").help("--check-max-steps requires `--check-kind simulation`."),
                 Rule::requires("approver", &["approval-role", "signature-file", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),
                 Rule::requires("approval-role", &["approver", "signature-file", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),
                 Rule::requires("signature-file", &["approver", "approval-role", "approval-at"]).code("EVIDENCE_APPROVAL_REQUIRED").help(APPROVAL_TOGETHER),

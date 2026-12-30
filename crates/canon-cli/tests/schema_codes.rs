@@ -864,6 +864,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("docs_check.rs", &["docs check"]),
     ("query.rs", &["query"]),
     ("retention.rs", &["export", "purge"]),
+    ("review_brief.rs", &["reviews brief"]),
     ("review_surface.rs", &["reviews surface"]),
     (
         "review.rs",

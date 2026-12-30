@@ -141,23 +141,6 @@ pub struct EvidenceCheckInput {
     pub replay_ref: Option<String>,
 }
 
-impl EvidenceCheckInput {
-    pub fn any_set(&self) -> bool {
-        self.kind.is_some()
-            || self.tool.is_some()
-            || self.model_path.is_some()
-            || self.property.is_some()
-            || self.theorem.is_some()
-            || self.samples.is_some()
-            || self.max_steps.is_some()
-            || self.seed.is_some()
-            || self.bound.is_some()
-            || !self.axioms.is_empty()
-            || !self.assumptions.is_empty()
-            || self.replay_ref.is_some()
-    }
-}
-
 /// Resolve [`EvidenceCheckInput`] into an [`EvidenceCheck`], hashing `model_path` bytes into
 /// `model_digest` (from `commit.sha` when `--rev` was named, else from the repository working tree).
 pub(crate) fn resolve_evidence_check(

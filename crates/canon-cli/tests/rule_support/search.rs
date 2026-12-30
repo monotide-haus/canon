@@ -434,21 +434,59 @@ pub fn exercised(rule: &Constraint, given: &Given) -> bool {
     }
 }
 
-/// Finds a call for `goal` among every set of the arguments the rules name (each with every value an `in` list needs),
-/// together with the arguments the command cannot do without (`required`). The smallest wins.
-pub fn solve(doc: &Value, example: &[String], rules: &[Constraint], goal: Goal) -> Option<Found> {
-    let names: Vec<String> = names_of(rules).into_iter().collect();
-    let forced: Vec<String> = arguments(doc)
-        .into_iter()
-        .filter(|argument| argument["required"] == true)
-        .filter_map(|argument| argument["name"].as_str().map(str::to_string))
+/// Connected components of `rules` by shared argument names: each pair `(rule_indices, names)` is independent.
+fn rule_components(rules: &[Constraint]) -> Vec<(Vec<usize>, Vec<String>)> {
+    let mut visited = vec![false; rules.len()];
+    let rule_names: Vec<BTreeSet<String>> = rules
+        .iter()
+        .map(|rule| rule.members().into_iter().map(str::to_string).collect())
+        .collect();
+    let mut components = Vec::new();
+    for start in 0..rules.len() {
+        if visited[start] {
+            continue;
+        }
+        let mut queue = vec![start];
+        visited[start] = true;
+        let mut comp_rules = Vec::new();
+        let mut comp_names = BTreeSet::new();
+        while let Some(idx) = queue.pop() {
+            comp_rules.push(idx);
+            comp_names.extend(rule_names[idx].iter().cloned());
+            for next in 0..rules.len() {
+                if !visited[next] && !rule_names[idx].is_disjoint(&rule_names[next]) {
+                    visited[next] = true;
+                    queue.push(next);
+                }
+            }
+        }
+        comp_rules.sort_unstable();
+        components.push((comp_rules, comp_names.into_iter().collect()));
+    }
+    components
+}
+
+/// Solves one connected component of rules; because `others.len() * 1000 + size` and rule satisfaction decompose additively
+/// across disjoint variable sets, merging every component's optimum yields the global optimum.
+fn solve_component(
+    doc: &Value,
+    example: &[String],
+    all_rules: &[Constraint],
+    comp_rule_indices: &[usize],
+    names: &[String],
+    forced: &[String],
+    goal: Goal,
+) -> Option<Found> {
+    let comp_rules: Vec<Constraint> = comp_rule_indices
+        .iter()
+        .map(|&idx| all_rules[idx].clone())
         .collect();
     let options: Vec<Vec<State>> = names
         .iter()
         .map(|name| {
             let mut states = vec![State::Absent];
             states.extend(
-                candidates(doc, example, rules, name)
+                candidates(doc, example, all_rules, name)
                     .into_iter()
                     .map(State::Given),
             );
@@ -458,6 +496,10 @@ pub fn solve(doc: &Value, example: &[String], rules: &[Constraint], goal: Goal) 
             states
         })
         .collect();
+    if options.iter().any(Vec::is_empty) {
+        return None;
+    }
+    let has_rule = |target: usize| comp_rule_indices.contains(&target);
     let mut best: Option<(usize, Found)> = None;
     let mut chosen: BTreeMap<String, State> = BTreeMap::new();
     let mut counter = vec![0usize; names.len()];
@@ -467,12 +509,19 @@ pub fn solve(doc: &Value, example: &[String], rules: &[Constraint], goal: Goal) 
             chosen.insert(name.clone(), options[at][counter[at]].clone());
         }
         let given = given_of(doc, &chosen);
-        let broken: Vec<usize> = violated(rules, &given);
+        let broken: Vec<usize> = violated(&comp_rules, &given)
+            .into_iter()
+            .map(|local| comp_rule_indices[local])
+            .collect();
         let size = given.len();
         let fits = match goal {
-            Goal::Violate(target) => broken.contains(&target),
-            Goal::Both(a, b) => broken.contains(&a) && broken.contains(&b),
-            Goal::Satisfy(target) => broken.is_empty() && exercised(&rules[target], &given),
+            Goal::Violate(target) => !has_rule(target) || broken.contains(&target),
+            Goal::Both(a, b) => {
+                (!has_rule(a) || broken.contains(&a)) && (!has_rule(b) || broken.contains(&b))
+            }
+            Goal::Satisfy(target) => {
+                broken.is_empty() && (!has_rule(target) || exercised(&all_rules[target], &given))
+            }
         };
         if fits {
             let others: Vec<usize> = match goal {
@@ -504,7 +553,6 @@ pub fn solve(doc: &Value, example: &[String], rules: &[Constraint], goal: Goal) 
                 ));
             }
         }
-        // The next set.
         let mut at = 0;
         loop {
             if at == counter.len() {
@@ -518,6 +566,28 @@ pub fn solve(doc: &Value, example: &[String], rules: &[Constraint], goal: Goal) 
             at += 1;
         }
     }
+}
+
+/// Finds a call for `goal` among every set of the arguments the rules name (each with every value an `in` list needs),
+/// together with the arguments the command cannot do without (`required`). The smallest wins.
+pub fn solve(doc: &Value, example: &[String], rules: &[Constraint], goal: Goal) -> Option<Found> {
+    let forced: Vec<String> = arguments(doc)
+        .into_iter()
+        .filter(|argument| argument["required"] == true)
+        .filter_map(|argument| argument["name"].as_str().map(str::to_string))
+        .collect();
+    let mut assignment = Assignment::new();
+    let mut also_breaks = Vec::new();
+    for (comp_rules, comp_names) in rule_components(rules) {
+        let part = solve_component(doc, example, rules, &comp_rules, &comp_names, &forced, goal)?;
+        assignment.extend(part.assignment);
+        also_breaks.extend(part.also_breaks);
+    }
+    also_breaks.sort_unstable();
+    Some(Found {
+        assignment,
+        also_breaks,
+    })
 }
 
 // ------------------------------------------------------------------------------------- what a sweep asks for

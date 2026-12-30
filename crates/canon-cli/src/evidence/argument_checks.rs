@@ -162,24 +162,19 @@ pub(crate) fn validate_formal_check(
             .map(|(flag, ptr, _)| (*flag, *ptr))
     };
 
-    if validation_set && input.any_set() {
-        let (flag, ptr) = if input.kind.is_some() {
-            ("--check-kind", "/checkKind")
-        } else {
-            first_set(&all_formal).unwrap_or(("--check-kind", "/checkKind"))
-        };
-        return Err(conflict(
-            ptr,
-            format!("{flag} applies to verification evidence, not --validation"),
-        ));
-    }
-
     let Some(kind) = input.kind else {
         if let Some((flag, ptr)) = first_set(&all_formal) {
             return Err(required(ptr, format!("{flag} requires --check-kind")));
         }
         return Ok(ValidatedCheckInput::None);
     };
+
+    if validation_set {
+        return Err(conflict(
+            "/checkKind",
+            "--check-kind applies to verification evidence, not --validation".to_string(),
+        ));
+    }
 
     if kind == EvidenceCheckKind::Test {
         if let Some((flag, ptr)) = first_set(&all_formal) {

@@ -21918,6 +21918,28 @@
             "rule": "requires"
           },
           {
+            "code": "EVIDENCE_ARGUMENT_REQUIRED",
+            "help": "--check-samples requires `--check-kind simulation`.",
+            "if": {
+              "name": "checkSamples"
+            },
+            "require": [
+              "checkKind"
+            ],
+            "rule": "requires"
+          },
+          {
+            "code": "EVIDENCE_ARGUMENT_REQUIRED",
+            "help": "--check-max-steps requires `--check-kind simulation`.",
+            "if": {
+              "name": "checkMaxSteps"
+            },
+            "require": [
+              "checkKind"
+            ],
+            "rule": "requires"
+          },
+          {
             "code": "EVIDENCE_APPROVAL_REQUIRED",
             "help": "The four approval options (`--approver`, `--approval-role`, `--signature-file`, `--approval-at`) go together: giving one needs the other three.",
             "if": {
