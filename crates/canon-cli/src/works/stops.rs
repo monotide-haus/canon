@@ -521,7 +521,7 @@ fn wait_call(args: &WorkWaitArgs) -> Result<(WorkEventReport, bool), CliError> {
 
         let stop = WorkStop {
             what,
-            kind: Some(effective_kind),
+            wait_kind: Some(effective_kind),
             reference: args.reference.clone(),
             note: args.note.clone(),
             until: args.until,
@@ -629,7 +629,7 @@ fn block_call(args: &WorkStopArgs) -> Result<(WorkEventReport, bool), CliError> 
         };
         let stop = WorkStop {
             what,
-            kind: None,
+            wait_kind: None,
             reference: args.reference.clone(),
             note: args.note.clone(),
             until: None,

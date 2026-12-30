@@ -552,8 +552,9 @@ pub struct WorkStop {
     /// What the work waits for, or the work it blocks.
     pub what: String,
     /// Structured kind of a `wait` stop; inferred from `what` when absent on legacy records.
+    /// Named `wait_kind` (not `kind`) because `WorkEvent` flattens both `Envelope` (`kind: "work_event"`) and `WorkContent`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kind: Option<WaitKind>,
+    pub wait_kind: Option<WaitKind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -564,9 +565,9 @@ pub struct WorkStop {
 }
 
 impl WorkStop {
-    /// Effective wait kind: the explicit `kind` when recorded, otherwise inferred from `what`.
+    /// Effective wait kind: the explicit `wait_kind` when recorded, otherwise inferred from `what`.
     pub fn effective_kind(&self) -> WaitKind {
-        self.kind
+        self.wait_kind
             .unwrap_or_else(|| WaitKind::infer_from_what(&self.what))
     }
 }

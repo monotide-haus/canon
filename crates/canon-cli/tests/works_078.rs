@@ -71,7 +71,7 @@ fn track_b_01_all_seven_wait_kinds_and_board_rollup() {
         ],
     );
 
-    // 5. deploy_window
+    // 5. deploy-window
     shop.ok(
         "ada",
         &[
@@ -79,7 +79,7 @@ fn track_b_01_all_seven_wait_kinds_and_board_rollup() {
             "wait",
             &work,
             "--wait-kind",
-            "deploy_window",
+            "deploy-window",
             "--on",
             "next train",
             "--until",
@@ -260,7 +260,7 @@ fn track_b_03_due_wait_auto_settles_on_new_due_and_prerequisite_wait() {
         1
     );
 
-    // Replacing due wait auto-settles previous due wait (still 1 open wait)
+    // Replacing due wait auto-settles previous due wait (still 1 open wait; make it overdue to test prerequisite auto-settle)
     shop.ok(
         "ada",
         &[
@@ -270,15 +270,15 @@ fn track_b_03_due_wait_auto_settles_on_new_due_and_prerequisite_wait() {
             "--wait-kind",
             "due",
             "--until",
-            "2030-02-10T00:00:00Z",
+            "2020-02-10T00:00:00Z",
         ],
     );
     let after_replace = shop.ok("ada", &["works", "get", &work]);
     let waits = after_replace["waits"].as_array().unwrap();
     assert_eq!(waits.len(), 1, "{after_replace:#}");
-    assert_eq!(waits[0]["until"], json!("2030-02-10T00:00:00Z"));
+    assert_eq!(waits[0]["until"], json!("2020-02-10T00:00:00Z"));
 
-    // Adding a prerequisite wait (person) auto-settles the open due wait (still 1 open wait: person)
+    // Adding a prerequisite wait (person) auto-settles the overdue due wait (still 1 open wait: person)
     shop.ok(
         "ada",
         &[
@@ -318,7 +318,7 @@ fn track_b_04_wait_rejections_and_cycle_detection() {
     let a = shop.opened("ada", &["design#login"]);
     let b = shop.opened("cy", &["design#lockout"]);
 
-    // 1. work wait on already-closed work -> INPUT_INVALID
+    // 1. work wait on already-closed work -> WORK_STATE_CONFLICT
     shop.refused(
         "ada",
         &[
@@ -330,7 +330,7 @@ fn track_b_04_wait_rejections_and_cycle_detection() {
             "--on",
             &closed_work,
         ],
-        "INPUT_INVALID",
+        "WORK_STATE_CONFLICT",
     );
 
     // 2. release wait on already-tagged local version -> WORK_EVENT_CONFLICT
@@ -531,7 +531,7 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
             "--verified-at",
             &base_commit,
             "--surface",
-            "repo_test",
+            "repo-test",
             "--requested",
             "login-retry=done:Retry backoff active on 5xx responses",
             "--unmet",
@@ -554,7 +554,7 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
             "--verified-at",
             "https://staging.example.com/healthz",
             "--surface",
-            "user_live",
+            "user-live",
         ],
     );
 
@@ -641,7 +641,7 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
             "--verdict",
             "confirmed",
             "--surface",
-            "user_live",
+            "user-live",
             "--verified-at",
             "https://staging.example.com/healthz",
             "--note",
@@ -735,7 +735,7 @@ fn track_c_03_directive_numbered_demands_and_terminal_states() {
             "--verified-at",
             &commit,
             "--surface",
-            "repo_test",
+            "repo-test",
             "--requested",
             "41/1=done:Implemented login part",
             "--requested",

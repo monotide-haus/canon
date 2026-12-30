@@ -705,6 +705,7 @@ fn surface_review_code_scope_uses_canon_code_commit_and_triple_dot_diff() {
         .as_array()
         .into_iter()
         .flatten()
+        .chain(gate_c["data"]["warnings"].as_array().into_iter().flatten())
         .filter(|v| v["reason"] == "surface-review-stale")
         .collect();
     assert_eq!(
