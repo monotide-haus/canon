@@ -190,7 +190,15 @@ fn works_close_build_without_workflow_is_refused() {
 
     let err = shop.refused(
         "ada",
-        &["works", "close", &work_id, "--delivered", &delivered],
+        &[
+            "works",
+            "close",
+            &work_id,
+            "--delivered",
+            &delivered,
+            "--what-changed",
+            "Implemented login change",
+        ],
         "WORKFLOW_REQUIRED",
     );
     assert!(err["field"].is_null());
@@ -230,6 +238,8 @@ fn works_close_design_documentation_without_workflow_is_refused() {
             &work_id,
             "--delivered",
             "text=docs/design.md",
+            "--what-changed",
+            "Updated payment design spec",
         ],
         "WORKFLOW_REQUIRED",
     );
@@ -253,7 +263,15 @@ fn works_close_fix_survey_and_non_design_doc_are_exempt_without_workflow() {
     let fix_id = fix["id"].as_str().unwrap();
     let closed_fix = shop.answer(
         "ada",
-        &["works", "close", fix_id, "--delivered", &delivered_code],
+        &[
+            "works",
+            "close",
+            fix_id,
+            "--delivered",
+            &delivered_code,
+            "--what-changed",
+            "Applied small login fix",
+        ],
     );
     assert_eq!(closed_fix["ok"], true);
     assert!(closed_fix["meta"].get("warnings").is_none());
@@ -286,6 +304,8 @@ fn works_close_fix_survey_and_non_design_doc_are_exempt_without_workflow() {
             doc_id,
             "--delivered",
             "text=docs/notes.md",
+            "--what-changed",
+            "Updated non-design notes guide",
         ],
     );
     assert_eq!(closed_doc["ok"], true);
@@ -318,6 +338,8 @@ fn works_close_fix_survey_and_non_design_doc_are_exempt_without_workflow() {
             survey_id,
             "--delivered",
             "rows=docs/notes.md",
+            "--what-changed",
+            "Completed existing docs survey",
         ],
     );
     assert_eq!(closed_survey["ok"], true);
@@ -340,6 +362,8 @@ fn works_close_build_passes_once_workflow_started_via_change_flag_or_linked_comm
             &work_a,
             "--delivered",
             &delivered,
+            "--what-changed",
+            "Delivered login work via explicit change",
             "--change",
             "auth-flow",
         ],
@@ -356,7 +380,15 @@ fn works_close_build_passes_once_workflow_started_via_change_flag_or_linked_comm
     let work_b = open_build_work(&shop, "bo", "design#payment");
     let closed_b = shop.answer(
         "bo",
-        &["works", "close", &work_b, "--delivered", &delivered],
+        &[
+            "works",
+            "close",
+            &work_b,
+            "--delivered",
+            &delivered,
+            "--what-changed",
+            "Delivered payment work via linked commit",
+        ],
     );
     assert_eq!(closed_b["ok"], true);
     assert!(closed_b["data"].get("workflowUnstarted").is_none());
@@ -438,6 +470,8 @@ fn works_close_build_refused_when_change_has_illegal_non_skippable_skip() {
             &work_id,
             "--delivered",
             &delivered,
+            "--what-changed",
+            "Attempted close with illegal skip",
             "--change",
             "bad-skip",
         ],
@@ -458,7 +492,15 @@ fn works_close_respects_works_since_cutoff_for_legacy_vs_new_works() {
 
     let closed = shop.answer(
         "ada",
-        &["works", "close", &legacy_work, "--delivered", &delivered],
+        &[
+            "works",
+            "close",
+            &legacy_work,
+            "--delivered",
+            &delivered,
+            "--what-changed",
+            "Closed legacy work opened before cutoff",
+        ],
     );
     assert_eq!(closed["ok"], true);
     assert_eq!(closed["data"]["workflowUnstarted"], true);
@@ -478,7 +520,15 @@ fn works_close_respects_works_since_cutoff_for_legacy_vs_new_works() {
     let new_work = open_build_work(&shop, "bo", "design#payment");
     let err = shop.refused(
         "bo",
-        &["works", "close", &new_work, "--delivered", &delivered],
+        &[
+            "works",
+            "close",
+            &new_work,
+            "--delivered",
+            &delivered,
+            "--what-changed",
+            "Attempted close after cutoff without workflow",
+        ],
         "WORKFLOW_REQUIRED",
     );
     assert!(err["field"].is_null());

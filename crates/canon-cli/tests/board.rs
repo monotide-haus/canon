@@ -584,6 +584,8 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
             &w_done,
             "--delivered",
             "code=docs/design.md",
+            "--what-changed",
+            "Completed login flow milestone",
         ],
     );
     assert_eq!(closed["ok"], true, "{closed:#}");

@@ -145,6 +145,7 @@
 {"id": "non-default-branch", "concept": "mode: record a ci_run for a non-default branch"}
 {"id": "note", "valueName": "TEXT", "concept": "free-text note on a record"}
 {"id": "number", "valueName": "N", "concept": "number of a hold on a work"}
+{"id": "observation-surface", "valueName": "KIND", "concept": "observation boundary where verification or revalidation occurred"}
 {"id": "off-roadmap", "valueName": "TEXT", "concept": "why a work is opened although no milestone applies"}
 {"id": "on", "valueName": "NAME", "concept": "what a work waits for, or the work it keeps from going on"}
 {"id": "one-pr", "concept": "mode: the waiver counts for one pull request only"}

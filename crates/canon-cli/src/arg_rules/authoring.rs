@@ -571,8 +571,7 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works verify 5ad569a6 --verdict confirmed --note ok --actor bo"] },
         ]),
         ("works report", &[
-            Validator { arguments: &["since"], code: "INPUT_INVALID", description: "Reads `--since` as a relative window (`<N>h`, `<N>d`, `<N>w`) or an RFC 3339 date/date-time; an RFC 3339 date must exist on the calendar: `2026-02-30` is refused.", rejects: &["canon works report --since 2026-02-30 --json"] },
-            Validator { arguments: &["until"], code: "INPUT_INVALID", description: super::CALENDAR, rejects: &["canon works report --until 2026-02-30 --json"] },
+            Validator { arguments: &["since", "until"], code: "INPUT_INVALID", description: "Reads `--since` as a relative window (`<N>h`, `<N>d`, `<N>w`) or an RFC 3339 date/date-time and `--until` as RFC 3339; any calendar date must exist on the calendar: `2026-02-30` is refused.", rejects: &["canon works report --since 2026-02-30 --json", "canon works report --until 2026-02-30 --json"] },
             Validator { arguments: &["directive"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon works report --directive directive:41"] },
         ]),
         ("works withdraw", &[

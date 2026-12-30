@@ -1296,6 +1296,8 @@ fn directive_guards_g1_3_close_validates_evidence_decision_and_without_code_refs
             &work,
             "--delivered",
             "code=decision:ADR-42",
+            "--what-changed",
+            "Recorded architecture decision for login",
         ],
     );
     assert_eq!(closed["results"], json!(["code: decision ADR-42"]));
@@ -1343,6 +1345,8 @@ fn directive_guards_g1_3_close_validates_evidence_decision_and_without_code_refs
             ops_work,
             "--delivered",
             "code=acme/app@deadbeef1234",
+            "--what-changed",
+            "Deployed qualified app commit for ops task",
         ],
     );
     assert_eq!(qualified["ok"], true, "{qualified:#}");

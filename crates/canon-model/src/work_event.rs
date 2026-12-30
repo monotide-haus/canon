@@ -1017,7 +1017,7 @@ mod tests {
             json!({"event": "hand_over", "to": "bo", "taken_from": {"agent_id": "ada", "session_id": "s1"}, "reason": "gone"}),
             json!({"event": "ask", "whom": "the owner", "note": "which one?"}),
             json!({"event": "wait", "what": "the release", "until": "2026-12-31T00:00:00Z"}),
-            json!({"event": "wait", "what": "release", "kind": "release", "reference": "acme/shop@1.2.0", "until": "2026-12-31T00:00:00Z"}),
+            json!({"event": "wait", "what": "release", "wait_kind": "release", "reference": "acme/shop@1.2.0", "until": "2026-12-31T00:00:00Z"}),
             json!({"event": "import", "title": "t", "former_ids": ["old_1"], "opened_at": "2026-12-01T10:00:00.123Z", "for_repositories": ["acme/shop"],
                    "holder": {"actor": "bo", "session": "s-1", "number": 4, "seen_at": "2026-12-24T10:00:00Z"}, "shifts": 2,
                    "draft": {"by": "bo", "at": "2026-12-24T10:00:00Z", "text": "so far"},

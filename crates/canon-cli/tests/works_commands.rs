@@ -1185,6 +1185,8 @@ fn works_hold_09_a_lost_database_is_read_again_from_the_records() {
             &first,
             "--delivered",
             &format!("code={commit}"),
+            "--what-changed",
+            "Delivered initial login work before database rebuild",
         ],
     );
     let all = |id: &str| shop.ok("cy", &["works", "get", id, "--events"]);
@@ -1427,6 +1429,8 @@ fn surveyed(shop: &Shop, rows: &[String], open: usize) -> String {
             "rows=docs/design.md",
             "--rows",
             &states,
+            "--what-changed",
+            "Surveyed rows and recorded states",
         ],
     );
     id
@@ -1606,6 +1610,8 @@ fn works_close_04_and_09_every_row_has_a_state_and_the_list_says_when_it_was_tru
         "rows=docs/design.md",
         "--rows",
         &file,
+        "--what-changed",
+        "Recorded final row states for login list",
     ];
     let error = shop.refused("ada", &close, "WORK_ROWS_REQUIRED");
     let message = error["message"].as_str().unwrap();
@@ -2175,6 +2181,8 @@ fn a_private_result_does_not_show_by_the_mark_a_public_one_loses() {
         "close",
         "--delivered",
         "code=docs/design.md",
+        "--what-changed",
+        "Published login design update",
         "--current",
     ];
     let public = shop.on_server(&place, "ada", &["works", "open", "design#login"]);
@@ -2263,7 +2271,8 @@ fn a_work_goes_through_its_life_in_batches() {
         "bo",
         "works close",
         &json!([
-            {"work": one, "delivered": ["code=docs/design.md"]}, {"delivered": ["code=src/session.rs"]}
+            {"work": one, "delivered": ["code=docs/design.md"], "whatChanged": ["Updated login design"]},
+            {"delivered": ["code=src/session.rs"], "whatChanged": ["Updated session implementation"]}
         ]),
     );
     assert_eq!(
@@ -2638,6 +2647,8 @@ fn works_list_03_and_05_a_work_done_by_another_since_it_was_opened_is_named_and_
             &other,
             "--delivered",
             "code=docs/design.md",
+            "--what-changed",
+            "Completed urgent separate login update",
         ],
     );
 

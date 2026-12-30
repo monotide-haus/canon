@@ -708,7 +708,7 @@ pub struct WorkCloseArgs {
     pub verified_at: Option<String>,
     /// Observation boundary where verification occurred (`user-live`, `deploy-shape`, `repo-test`, `internal-metric`)
     #[arg(long, value_enum, value_name = "KIND")]
-    pub surface: Option<ObservationSurfaceArg>,
+    pub observation_surface: Option<ObservationSurfaceArg>,
     /// Commit SHA or bundle digest against which the verification was performed
     #[arg(long, value_name = "REV", value_parser = crate::cli::trimmed)]
     pub basis_rev: Option<String>,
@@ -899,7 +899,7 @@ pub struct WorkVerifyArgs {
     pub verified_at: Option<String>,
     /// Observation boundary where revalidation occurred
     #[arg(long, value_enum, value_name = "KIND")]
-    pub surface: Option<ObservationSurfaceArg>,
+    pub observation_surface: Option<ObservationSurfaceArg>,
     /// Whether callers or calling sites of the changed interface were also inspected
     #[arg(long)]
     pub callers_checked: bool,

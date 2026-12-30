@@ -610,7 +610,7 @@ pub(crate) fn build_closing_narrative(
         unmet.push(parse_unmet_flag(raw)?);
     }
     let mut changed = from_file.changed;
-    let surface = args.surface.map(ObservationSurface::from);
+    let surface = args.observation_surface.map(ObservationSurface::from);
     for summary in &args.what_changed {
         changed.push(ChangeEntry {
             summary: summary.clone(),
@@ -639,7 +639,7 @@ pub(crate) fn build_closing_narrative(
             "/whatChanged",
         )
         .hint(atip::Hint::text(
-            "pass `--what-changed '<what actually changed>'` (with optional `--verified-at <place> --surface <surface>`) or `--no-change-reason '<why no change was needed>'`",
+            "pass `--what-changed '<what actually changed>'` (with optional `--verified-at <place> --observation-surface <surface>`) or `--no-change-reason '<why no change was needed>'`",
         )));
     }
 

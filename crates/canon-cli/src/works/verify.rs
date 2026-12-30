@@ -29,7 +29,7 @@ pub(crate) fn check(args: &WorkVerifyArgs) -> Result<(), CliError> {
 
 fn verify(args: &WorkVerifyArgs) -> Result<(WorkVerifyReport, bool), CliError> {
     let verdict = RevalidationVerdict::from(args.verdict);
-    let surface = args.surface.map(ObservationSurface::from);
+    let surface = args.observation_surface.map(ObservationSurface::from);
     let asked = serde_json::json!({
         "call": "works verify",
         "id": args.id,

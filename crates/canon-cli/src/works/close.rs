@@ -660,11 +660,13 @@ fn read_workflow_events(repo: &Path) -> Result<Vec<WorkflowEvent>, CliError> {
     let read = tier
         .read(&TierQuery::kind(RecordKind::WorkflowEvent))
         .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
-    Ok(read
-        .records
+    read.records
         .iter()
-        .filter_map(|raw| serde_json::from_value::<WorkflowEvent>(raw.0.clone()).ok())
-        .collect())
+        .map(|raw| {
+            serde_json::from_value::<WorkflowEvent>(raw.0.clone())
+                .map_err(|e| crate::read_cause::repo_error(format!("malformed workflow_event record: {e}")))
+        })
+        .collect()
 }
 
 /// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
@@ -807,7 +809,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         "call": "works close", "work": args.work, "delivered": args.delivered, "passed": args.passed,
         "rows": given.as_ref().map(|(_, states)| states), "rev": args.rev, "current": args.current, "number": args.number,
         "whatChanged": args.what_changed, "verifiedAt": args.verified_at,
-        "surface": args.surface.map(|s| canon_model::work_event::ObservationSurface::from(s).as_str()),
+        "observationSurface": args.observation_surface.map(|s| canon_model::work_event::ObservationSurface::from(s).as_str()),
         "basisRev": args.basis_rev, "verifyCommand": args.verify_command, "verifyExitCode": args.verify_exit_code,
         "verifyOutput": args.verify_output, "requested": args.requested, "unmet": args.unmet,
         "noChangeReason": args.no_change_reason, "closingReport": args.closing_report,
@@ -963,6 +965,15 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     };
     if let Some(warning) = workflow_warning {
         crate::json_out::warn_at("WORKFLOW_REQUIRED", Some("/change"), warning);
+    } else if closing.workflow_unstarted == Some(true) {
+        crate::json_out::warn_at(
+            "WORKFLOW_REQUIRED",
+            Some("/change"),
+            format!(
+                "work {} closed without a started workflow (opened before `workflows.works_since`, `workflow_unstarted: true`)",
+                found.id
+            ),
+        );
     }
     let settled_ids: Vec<WorkEventId> = events
         .iter()

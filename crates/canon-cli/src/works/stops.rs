@@ -282,13 +282,12 @@ pub(crate) fn check_wait(args: &WorkWaitArgs) -> Result<(), CliError> {
         (Some(on), _) => on,
         (None, Some(WaitKind::Due)) => "due date",
         (None, _) => {
-            return Err(at(
-                refused(
-                    "INPUT_INVALID",
-                    "`--on` is required unless `--wait-kind due` is given",
-                ),
-                "/on",
+            return Err(refused(
+                "INPUT_INVALID",
+                "`--on` is required unless `--wait-kind due` is given",
             )
+            .reason("VALIDATOR")
+            .field("/on")
             .hint(atip::Hint::text(
                 "pass `--on <what>`, or `--wait-kind due --until <TIMESTAMP>` for a due-date wait",
             )));
@@ -303,13 +302,12 @@ pub(crate) fn check_wait(args: &WorkWaitArgs) -> Result<(), CliError> {
     match effective_kind {
         WaitKind::Due => {
             if args.until.is_none() {
-                return Err(at(
-                    refused(
-                        "INPUT_INVALID",
-                        "a `due` wait requires `--until <TIMESTAMP>`",
-                    ),
-                    "/until",
+                return Err(refused(
+                    "INPUT_INVALID",
+                    "a `due` wait requires `--until <TIMESTAMP>`",
                 )
+                .reason("VALIDATOR")
+                .field("/waitKind")
                 .hint(atip::Hint::text(
                     "pass an RFC 3339 timestamp with `--until`",
                 )));
@@ -317,22 +315,23 @@ pub(crate) fn check_wait(args: &WorkWaitArgs) -> Result<(), CliError> {
         }
         WaitKind::Window => {
             if args.until.is_none() {
-                return Err(at(
-                    refused(
-                        "INPUT_INVALID",
-                        "a `window` wait requires `--until <TIMESTAMP>`",
-                    ),
-                    "/until",
+                return Err(refused(
+                    "INPUT_INVALID",
+                    "a `window` wait requires `--until <TIMESTAMP>`",
                 )
+                .reason("VALIDATOR")
+                .field("/waitKind")
                 .hint(atip::Hint::text(
                     "pass both `--until <TIMESTAMP>` and `--note <TEXT>` for a window wait",
                 )));
             }
             if !note_nonempty {
-                return Err(at(
-                    refused("INPUT_INVALID", "a `window` wait requires `--note <TEXT>`"),
-                    "/note",
+                return Err(refused(
+                    "INPUT_INVALID",
+                    "a `window` wait requires `--note <TEXT>`",
                 )
+                .reason("VALIDATOR")
+                .field("/note")
                 .hint(atip::Hint::text(
                     "describe the window with `--note <TEXT>`",
                 )));
@@ -340,13 +339,12 @@ pub(crate) fn check_wait(args: &WorkWaitArgs) -> Result<(), CliError> {
         }
         WaitKind::Other => {
             if explicit_kind.is_some() && !note_nonempty {
-                return Err(at(
-                    refused(
-                        "INPUT_INVALID",
-                        "an explicit `other` wait requires `--note <TEXT>`",
-                    ),
-                    "/note",
+                return Err(refused(
+                    "INPUT_INVALID",
+                    "an explicit `other` wait requires `--note <TEXT>`",
                 )
+                .reason("VALIDATOR")
+                .field("/note")
                 .hint(atip::Hint::text(
                     "describe why the work is waiting with `--note <TEXT>`",
                 )));
@@ -354,25 +352,23 @@ pub(crate) fn check_wait(args: &WorkWaitArgs) -> Result<(), CliError> {
         }
         WaitKind::Release => {
             let Some(ref_val) = args.reference.as_deref() else {
-                return Err(at(
-                    refused(
-                        "INPUT_INVALID",
-                        "a `release` wait requires `--ref <owner/repo>@<semver>`",
-                    ),
-                    "/ref",
+                return Err(refused(
+                    "INPUT_INVALID",
+                    "a `release` wait requires `--ref <owner/repo>@<semver>`",
                 )
+                .reason("VALIDATOR")
+                .field("/ref")
                 .hint(atip::Hint::text(
                     "pass `--ref <owner/repo>@<major.minor.patch>`",
                 )));
             };
             if parse_release_ref(ref_val).is_none() {
-                return Err(at(
-                    refused(
-                        "INPUT_INVALID",
-                        format!("`{ref_val}` is not `<owner/repo>@<semver>`"),
-                    ),
-                    "/ref",
+                return Err(refused(
+                    "INPUT_INVALID",
+                    format!("`{ref_val}` is not `<owner/repo>@<semver>`"),
                 )
+                .reason("VALIDATOR")
+                .field("/ref")
                 .hint(atip::Hint::text(
                     "name the repository and semantic version, such as `acme/shop@1.2.0`",
                 )));
