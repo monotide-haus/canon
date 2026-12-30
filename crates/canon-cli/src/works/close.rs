@@ -588,10 +588,10 @@ fn candidate_changes(
                                 || (tail.len() >= 7 && sha.starts_with(tail))
                                 || (sha.len() >= 7 && tail.starts_with(*sha)))
                     }),
-                    crate::links::LinkKind::Branch => opening.branches.iter().any(|branch| {
-                        let name = branch.rsplit_once(':').map_or(branch.as_str(), |(_, b)| b);
-                        !name.is_empty() && link.url.ends_with(&format!("/{name}"))
-                    }),
+                    crate::links::LinkKind::Branch => opening
+                        .branches
+                        .iter()
+                        .any(|branch| branch_link_matches(&link.url, branch)),
                     crate::links::LinkKind::PullRequest => false,
                 });
                 if matched {
@@ -603,19 +603,44 @@ fn candidate_changes(
     out
 }
 
-fn read_workflow_events(repo: &Path) -> Vec<WorkflowEvent> {
+fn branch_link_matches(link_url: &str, branch: &str) -> bool {
+    let clean = link_url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(link_url)
+        .trim_end_matches('/');
+    let Some((repo_prefix, link_branch)) = clean
+        .split_once("/tree/")
+        .or_else(|| clean.split_once("/src/branch/"))
+    else {
+        return false;
+    };
+    if link_branch.is_empty() {
+        return false;
+    }
+    if let Some((expected_repo, expected_branch)) = branch.split_once(':') {
+        !expected_branch.is_empty()
+            && link_branch == expected_branch
+            && repo_prefix.ends_with(&format!("/{expected_repo}"))
+    } else {
+        link_branch == branch
+    }
+}
+
+fn read_workflow_events(repo: &Path) -> Result<Vec<WorkflowEvent>, CliError> {
     let ledger_root = repo.join(paths::LEDGER_DIR);
     if !ledger_root.is_dir() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let tier = GitTier::new(ledger_root);
-    let Ok(read) = tier.read(&TierQuery::kind(RecordKind::WorkflowEvent)) else {
-        return Vec::new();
-    };
-    read.records
+    let read = tier
+        .read(&TierQuery::kind(RecordKind::WorkflowEvent))
+        .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
+    Ok(read
+        .records
         .iter()
         .filter_map(|raw| serde_json::from_value::<WorkflowEvent>(raw.0.clone()).ok())
-        .collect()
+        .collect())
 }
 
 /// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
@@ -638,8 +663,9 @@ fn check_workflow_started(
         return Ok(None);
     }
     let candidates = candidate_changes(&place.repo, opening, results, args.change.as_ref());
-    let events = read_workflow_events(&place.repo);
+    let events = read_workflow_events(&place.repo)?;
     let mut defs: Option<crate::workflow::define::Definitions> = None;
+    let mut any_started = false;
 
     for change_id in &candidates {
         let change_events: Vec<WorkflowEvent> = events
@@ -651,7 +677,7 @@ fn check_workflow_started(
             continue;
         }
         if defs.is_none() {
-            defs = crate::workflow::define::Definitions::load(&place.repo).ok();
+            defs = Some(crate::workflow::define::Definitions::load(&place.repo)?);
         }
         if let Some(loaded) = defs.as_ref() {
             let level = loaded
@@ -659,6 +685,7 @@ fn check_workflow_started(
                 .as_ref()
                 .and_then(|s| s.def.as_ref())
                 .and_then(|scale| crate::workflow::progress::judged_level(&change_events, scale));
+            let retirements = crate::workflow::progress::retirements(&change_events);
             let mut workflows: Vec<&str> = change_events
                 .iter()
                 .filter_map(|e| e.workflow.as_deref())
@@ -666,6 +693,9 @@ fn check_workflow_started(
             workflows.sort_unstable();
             workflows.dedup();
             for wf in workflows {
+                if retirements.contains_key(wf) {
+                    continue;
+                }
                 let Some(effective) = loaded.effective.get(wf) else {
                     continue;
                 };
@@ -674,32 +704,24 @@ fn check_workflow_started(
                     if settled.event.event == WorkflowEventKind::Skip
                         && selection.contains(&settled.step.id)
                         && !settled.step.skippable
+                        && settled.step.not_needed_when.is_none()
                     {
-                        let let_through = settled.event.envelope.advisory.as_ref().is_some_and(
-                            |mark| {
-                                mark.passed.iter().any(|passed| {
-                                    passed.reason.as_deref() == Some("WORKFLOW_STEP_NOT_SKIPPABLE")
-                                })
-                            },
-                        );
-                        if !let_through {
-                            return Err(at(
-                                refused(
-                                    "WORKFLOW_STEP_CONFLICT",
-                                    format!(
-                                        "change `{}` skipped non-skippable step `{}` in `{}`",
-                                        change_id.as_str(),
-                                        settled.step.id,
-                                        effective.workflow
-                                    ),
-                                )
-                                .reason("WORKFLOW_STEP_NOT_SKIPPABLE"),
-                                "/change",
+                        return Err(at(
+                            refused(
+                                "WORKFLOW_STEP_CONFLICT",
+                                format!(
+                                    "change `{}` skipped non-skippable step `{}` in `{}`",
+                                    change_id.as_str(),
+                                    settled.step.id,
+                                    effective.workflow
+                                ),
                             )
-                            .hint(atip::Hint::text(
-                                "complete the required step with `canon workflows done` before closing the work",
-                            )));
-                        }
+                            .reason("WORKFLOW_STEP_NOT_SKIPPABLE"),
+                            "/change",
+                        )
+                        .hint(atip::Hint::text(
+                            "complete the required step with `canon workflows done` before closing the work",
+                        )));
                     }
                 }
             }
@@ -709,8 +731,11 @@ fn check_workflow_started(
                 || crate::workflow::waivers::waived_trigger(e).is_some()
         });
         if started {
-            return Ok(None);
+            any_started = true;
         }
+    }
+    if any_started {
+        return Ok(None);
     }
 
     let reason = if candidates.is_empty() {

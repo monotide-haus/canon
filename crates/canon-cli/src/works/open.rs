@@ -988,7 +988,7 @@ pub(crate) fn open(
     let wf_config = crate::workflow::define::config(&place.repo)?;
     let kind = match args.work_kind {
         Some(kind) => WorkKind::from(kind),
-        None if wf_config.required => {
+        None if wf_config.required && !repeat => {
             return Err(at(
                 refused(
                     "WORKFLOW_REQUIRED",
