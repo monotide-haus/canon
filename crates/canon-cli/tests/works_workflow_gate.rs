@@ -697,7 +697,7 @@ steps:
 
 fn clean_chore_brief(frontmatter: &str) -> String {
     format!(
-        "{frontmatter}# Clean up internal helper\n\n## Intent\n\nRemove duplicated formatting helper without changing output.\n\n## Scope\n\n- Internal helper only.\n\n## Acceptance\n\n- Existing test suite passes unchanged.\n\n## Out of scope\n\n- Any user-visible change.\n"
+        "{frontmatter}# Clean up internal helper\n\n## Intent\n\nRemove duplicated formatting helper without changing output.\n\n## Category\n\nrefactor\n\n## Scope\n\n- Internal formatting helper only.\n\n## Invariants\n\n- Public CLI output and exit codes stay identical.\n\n## Checks\n\n- Existing test suite passes unchanged.\n\n## Out of scope\n\n- Any user-visible change.\n"
     )
 }
 
