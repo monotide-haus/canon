@@ -89,3 +89,4 @@ roadmap:
   path: spec/roadmap.json
   status_path: null
   require_present: true
+  works: require
