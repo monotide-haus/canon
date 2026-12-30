@@ -695,7 +695,7 @@ pub struct WorkVerifyReport {
 impl Report for WorkVerifyReport {}
 
 /// One revalidation summary entry rendered inside `canon works report`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RevalidationSummary {
     pub event: String,
