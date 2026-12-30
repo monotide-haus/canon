@@ -89,6 +89,12 @@ use crate::brief_bind::Judge;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 
+pub(crate) use crate::review_surface::check_surface_args;
+pub use crate::review_surface::{
+    parse_surface_slug, run_surface, surface_fidelity_parser, surface_verdict_parser,
+    ReviewSurfaceReport, SurfaceArgs, SurfaceSlugError,
+};
+
 /// `--project`'s `clap` value parser.
 pub fn parse_project_id(s: &str) -> Result<ProjectId, JoinKeyError> {
     ProjectId::parse(s)
@@ -217,7 +223,7 @@ fn fix_absent(repo: &Path, review: &Review, fixed: &FixedBlocker<'_>) -> bool {
 /// Collects all non-empty session ids from the latest evidence of `target_scenarios`
 /// and (when `change` is `Some`) from `change`'s `authors.jsonl`, scenarios bound via
 /// `@flow:<change>.*`, and latest task evidence for `change`.
-fn collect_authoring_sessions(
+pub(crate) fn collect_authoring_sessions(
     repo: &Path,
     ctx: &GateContext,
     change: Option<&ChangeId>,
@@ -894,7 +900,10 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
 }
 
 /// The `review_id` of the stored review `existing` names, when it has one.
-fn stored_review_id(ledger_root: &Path, existing: &crate::retry::Existing) -> Option<String> {
+pub(crate) fn stored_review_id(
+    ledger_root: &Path,
+    existing: &crate::retry::Existing,
+) -> Option<String> {
     let bytes = std::fs::read(ledger_root.join(existing.committed.as_deref()?)).ok()?;
     let body: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     body.get("review_id")
@@ -914,14 +923,17 @@ pub fn plan_verdict_parser(
     )
 }
 
-/// Whether a stored review record is the kind `body` is: a plan review (0.46, `plan`) or not. A reviewer's plan review and chore sign-off of one
-/// change are two subjects of the repeat check, as they are two groups of the gate's fold and of the archive.
-fn same_review_kind(stored: &serde_json::Value, body: &serde_json::Value) -> bool {
-    stored.get("plan").is_some() == body.get("plan").is_some()
+/// Whether a stored review record is the kind `body` is: plan (`plan`), surface (`surface`), or scenario/change.
+/// Different review kinds never supersede each other in repeat detection.
+pub(crate) fn same_review_kind(stored: &serde_json::Value, body: &serde_json::Value) -> bool {
+    (
+        stored.get("plan").is_some(),
+        stored.get("surface").is_some(),
+    ) == (body.get("plan").is_some(), body.get("surface").is_some())
 }
 
 /// The ledger's review directory can be written: made if absent, and not read-only. Refused with nothing written otherwise.
-fn ensure_review_dir(ledger_root: &Path) -> Result<(), CliError> {
+pub(crate) fn ensure_review_dir(ledger_root: &Path) -> Result<(), CliError> {
     let unwritable = |code: &'static str, message: String| {
         crate::cli_error::refused(code, message).hint(atip::Hint::text(crate::served::operators(
             "make the review directory writable, then run the command again; nothing was written",
@@ -982,13 +994,10 @@ pub struct ReviewBriefReport {
     /// The brief's title (its `# ` heading), named beside that digest (0.62.3).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    /// The lines of the brief a delegated approval asks about, each with what answers it (0.63.1).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub asked: Vec<crate::brief_words::AskedLine>,
 }
 
 impl crate::reports::Report for ReviewBriefReport {
-    /// 1.1: `title` (0.62.3). 1.2: `asked` (0.63.1).
+    /// 1.1: `title` (0.62.3). 1.2: `asked` (0.63.1, removed in 0.77.0).
     const SCHEMA_VERSION: &'static str = "1.2";
 }
 
@@ -1211,24 +1220,20 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     )
     .with_review_id(ReviewId::new());
     review.commit_defaulted = crate::served::filled_commit(&args.rev);
-    // An approving review records the pinned citations and the answers it read, beside the touches.
+    // An approving review records the pinned citations and the structural `brief.no-kind` answers it read.
     let approving = args.verdict == canon_model::PlanVerdict::Approve;
     let pins = checked.evaluation.pins.filter(|_| approving);
-    let words = match crate::brief_words::Words::read(&repo) {
-        Ok(words) => words,
-        Err(error) => return error.emit(COMMAND, args.json),
-    };
+    if let Err(error) = crate::brief_words::Words::read(&repo) {
+        return error.emit(COMMAND, args.json);
+    }
     let unix = text.replace("\r\n", "\n").replace('\r', "\n");
     let parsed = canon_ingest::brief::parse(&unix);
-    let asked = crate::brief_words::with_answers(&unix, &parsed, &words);
     let answers = Some(crate::brief_words::answers(&parsed))
         .filter(|answers| approving && !answers.is_empty());
-    let risk_lines = (approving && crate::delegation::reviews_may_hold(&repo))
-        .then(|| crate::brief_words::recorded_lines(&unix, &words, &read.required));
     review.brief_read = Some(canon_model::files::brief::BriefRead {
         pins,
         answers,
-        risk_lines,
+        risk_lines: None,
         ..read
     });
     review.reviewer_provider.clone_from(&args.reviewer_provider);
@@ -1266,7 +1271,6 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         verdict: args.verdict.as_str(),
         digest: digest.clone(),
         title: title.clone(),
-        asked: asked.clone(),
     };
     // An approving review lets the approval of its text by the names in it (0.62.3), so a new one is recorded over none.
     // One already recorded stands: a repeat of it writes nothing and is not refused.
@@ -1293,7 +1297,6 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
             checked.change.as_str(),
             existing.describe()
         );
-        crate::brief_words::say_asked(args.json, &asked);
         let entry = ReviewEntry {
             location: existing.committed,
             deduped: None,
@@ -1370,7 +1373,6 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
         review_id.as_deref().unwrap_or_default(),
         crate::brief_approve::titled(title.as_deref())
     );
-    crate::brief_words::say_asked(args.json, &asked);
     let entry = ReviewEntry {
         location: Some(receipt.location),
         deduped: Some(receipt.deduped),

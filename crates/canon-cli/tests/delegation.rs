@@ -3287,7 +3287,7 @@ const DELETES: &str = "The server issues the session and deletes the saved draft
 
 const KEEPS_DELETION: &str = "    untouched: [deletion]\n";
 
-const ANSWER: &str = "touches: []\nwaive:\n  - rule: brief.deletion-word\n    section: detail\n    match: \"deletes the saved draft\"\n    reason: \"The draft is the visitor's own unsent one\"";
+const NO_KIND_ANSWER: &str = "touches: [src/cart.rs]\nwaive:\n  - rule: brief.no-kind\n    section: brief\n    reason: \"Only a layout change\"";
 
 /// The feature brief with the frontmatter lines `front` and one line about deleting in Step detail.
 fn deleting(front: &str) -> String {
@@ -3418,208 +3418,39 @@ fn gate_risk_words_02_a_brief_with_no_touches_key_gets_an_advisory_and_no_blocke
     );
 }
 
-/// gate.risk-words.03 (F2): every line of the body is read, in any section and in a fence; a comment and the frontmatter are not.
+/// gate.risk-words.03 (0.77.0): prose word-list scanning is removed; deletion/contact words in body prose emit no
+/// `brief.deletion-word` or `brief.contact-word` findings and do not block delegated approval.
 #[test]
-fn gate_risk_words_03_every_body_line_with_a_listed_word_is_quoted() {
-    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
+fn gate_risk_words_03_prose_words_do_not_trigger_word_list_findings() {
+    let dir = repo_with(Some(&scoped("    untouched: [deletion, contact]\n")));
     let r = dir.path();
-    let text = declaring("touches: []\nwaive:\n  - rule: prose.length\n    section: brief\n    reason: \"delete nothing\"")
-        .replace("# Change\n", "# Change that wipes\n")
-        .replace("submits credentials", "wipes the form")
-        .replace("The server issues the session.", "The server issues the session. <!-- then delete -->")
-        .replace("Social sign-in.\n", "Deleting accounts.\n\n## Materials\n\nThe schema it starts from.\n\n```sql\nDROP TABLE carts;\n```\n");
+    let text = declaring("touches: []")
+        .replace(
+            "The server issues the session.",
+            "The server deletes the saved draft and sends an email notification. 30일이 지난 초안을 삭제하고 알림을 발송한다.",
+        );
     put(r, "a", &text);
     let (code, report) = checked(r, "a");
     assert_eq!(code, Some(0), "{report}");
-    let quoted: Vec<(&str, &str)> = found(&report, "brief.deletion-word")
-        .iter()
-        .map(|finding| {
-            (
-                finding["section"].as_str().unwrap_or("brief"),
-                finding["excerpt"].as_str().unwrap(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        quoted,
-        [
-            ("brief", "# Change that wipes"),
-            (
-                "flow",
-                "1. F1 The visitor sees the form → wipes the form → lands on the catalog. ==**Only a valid sign-in opens a session.**==",
-            ),
-            ("out-of-scope", "Deleting accounts."),
-            ("materials", "DROP TABLE carts;"),
-        ],
-        "{report}"
-    );
-}
-
-/// gate.risk-words.04 (F2): `match` is required, so no entry answers a whole section unseen.
-#[test]
-fn gate_risk_words_04_a_waive_entry_without_match_answers_nothing() {
-    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
-    let r = dir.path();
-    put(
-        r,
-        "a",
-        &deleting("touches: []\nwaive:\n  - rule: brief.deletion-word\n    section: detail\n    reason: \"all fine\""),
-    );
-    let (code, report) = checked(r, "a");
-    assert_eq!(code, Some(1), "{report}");
-    assert_eq!(found(&report, "brief.waiver-invalid").len(), 1, "{report}");
-    assert_eq!(found(&report, "brief.deletion-word").len(), 1, "{report}");
-}
-
-/// gate.risk-words.05 (F3): the review says each asked line with the answer that covers it.
-#[test]
-fn gate_risk_words_05_a_review_says_each_asked_line_with_its_answer() {
-    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
-    let r = dir.path();
-    put(r, "a", &deleting(ANSWER));
-    let data = review_at(r, "a", "1");
-    let asked = data["asked"].as_array().expect("asked lines");
-    assert_eq!(asked.len(), 1, "{data}");
-    assert_eq!(asked[0]["section"], "detail", "{data}");
-    assert_eq!(asked[0]["kind"], "deletion", "{data}");
-    assert_eq!(asked[0]["answeredBy"], "waive", "{data}");
-    assert_eq!(
-        asked[0]["reason"], "The draft is the visitor's own unsent one",
-        "{data}"
-    );
-}
-
-/// gate.risk-words.06 (F3): an answer written after the review is outside the contract, so the review stands and did not read it.
-#[test]
-fn gate_risk_words_06_a_waiver_written_after_the_review_is_not_counted() {
-    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
-    let r = dir.path();
-    put(r, "a", &deleting("touches: []"));
-    review_at(r, "a", "1");
-    put(r, "a", &deleting(ANSWER));
-    refused_words(r, "a");
-    review_at(r, "a", "2");
-    approved_under_scope(r, "a");
-}
-
-/// gate.risk-words.07 (F4): answered and reviewed lines pass; where one is asked about, `approver-reading` takes the review too.
-#[test]
-fn gate_risk_words_07_read_answers_are_approved_also_under_approver_reading() {
-    let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
-    let r = dir.path();
-    put(r, "a", &deleting(ANSWER));
-    review_at(r, "a", "1");
-    approved_under_scope(r, "a");
-
-    let reading = scoped(KEEPS_DELETION).replace("clean-plan-review", "approver-reading");
-    let dir = repo_with(Some(&reading));
-    let r = dir.path();
-    put(r, "a", &deleting(ANSWER));
-    let approve = |r: &Path| {
-        run(
-            r,
-            &[
-                "briefs",
-                "approve",
-                "a",
-                "--as",
-                "orchestrator",
-                "--actor",
-                "orch-1",
-                "--session",
-                "orch-session",
-                "--delegated",
-                "--note",
-                "read it",
-                "--json",
-            ],
-        )
-    };
-    let out = approve(r);
-    assert_eq!(reason(&out), "UNANSWERED_WORDS", "{}", text(&out));
-    review_at(r, "a", "1");
-    let out = approve(r);
-    assert!(out.status.success(), "{}", text(&out));
-}
-
-/// gate.risk-words.08 (F4): an entry that keeps only contact for a person asks about no deleting line.
-#[test]
-fn gate_risk_words_08_an_entry_asks_only_about_the_kinds_it_keeps() {
-    let dir = repo_with(Some(&scoped("    untouched: [contact]\n")));
-    let r = dir.path();
-    put(r, "a", &deleting("touches: []"));
+    assert!(found(&report, "brief.deletion-word").is_empty(), "{report}");
+    assert!(found(&report, "brief.contact-word").is_empty(), "{report}");
     review_at(r, "a", "1");
     approved_under_scope(r, "a");
 }
 
-/// gate.risk-words.09 (F5): no answer, a `match` no line holds and paths without a kind are each refused with nothing written.
+/// gate.risk-words.09 (F5): `touches` naming paths without a risk kind is refused until a `brief.no-kind` waive is read
+/// by an approving plan review.
 #[test]
-fn gate_risk_words_09_an_unanswered_line_and_paths_alone_are_refused() {
+fn gate_risk_words_09_paths_alone_without_kind_are_refused() {
     let dir = repo_with(Some(&scoped(KEEPS_DELETION)));
     let r = dir.path();
-    put(r, "a", &deleting("touches: []"));
-    review_at(r, "a", "1");
-    let message = refused_words(r, "a");
-    assert!(
-        message.contains("detail line ") && message.contains("deletes the saved draft"),
-        "{message}"
-    );
-    put(
-        r,
-        "a",
-        &deleting(&ANSWER.replace("deletes the saved draft", "drops the cart")),
-    );
-    review_at(r, "a", "2");
-    refused_words(r, "a");
-
     put(r, "b", &declaring("touches: [src/cart.rs]"));
     review_at(r, "b", "1");
     let message = refused_words(r, "b");
     assert!(message.contains("names paths and no kind"), "{message}");
-    put(
-        r,
-        "b",
-        &declaring("touches: [src/cart.rs]\nwaive:\n  - rule: brief.no-kind\n    section: brief\n    reason: \"Only a layout change\""),
-    );
+    put(r, "b", &declaring(NO_KIND_ANSWER));
     review_at(r, "b", "2");
     approved_under_scope(r, "b");
-}
-
-/// gate.risk-words.10 (F5): the policy's list replaces canon's; an unapproved or unreadable one passes nothing.
-#[test]
-fn gate_risk_words_10_the_policys_list_replaces_canons_and_must_be_approved_and_readable() {
-    let words = |list: &str| {
-        format!(
-            "{}briefs:\n  risk_words:\n    deletion: {list}\n",
-            scoped(KEEPS_DELETION)
-        )
-    };
-    let dir = repo_with(Some(&words("[retires]")));
-    let r = dir.path();
-    put(r, "a", &deleting("touches: []"));
-    put(
-        r,
-        "b",
-        &declaring("touches: []").replace(
-            "The server issues the session.",
-            "The server retires the draft.",
-        ),
-    );
-    review_at(r, "a", "1");
-    review_at(r, "b", "1");
-    assert!(refused_words(r, "b").contains("retires the draft"));
-
-    write_policy(r, &words("[]"));
-    refused_with(r, &["a"], "orchestrator", "orch-1", "POLICY_UNAPPROVED");
-
-    set_policy(r, &words("retires"));
-    let before = state(r);
-    let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
-    assert_eq!(code(&out), "POLICY_INVALID", "{}", text(&out));
-    assert_eq!(state(r), before, "a refused call writes nothing");
-
-    set_policy(r, &words("[retires]"));
-    approved_under_scope(r, "a");
 }
 
 /// gate.risk-words.11 (F6): a person's approval asks about no line.
@@ -3713,7 +3544,7 @@ fn gate_review_session_02_the_review_the_approval_rests_on_decides_under_either_
         let entry = scoped("    untouched: [deletion]\n").replace("clean-plan-review", requires);
         let dir = repo_with(Some(&entry));
         let r = dir.path();
-        put(r, "a", &deleting(ANSWER));
+        put(r, "a", &declaring("touches: [src/cart.rs]"));
         review_at(r, "a", "1");
         review_id(&plan_review_in(r, "a", ("rev-2", "s-late"), "2", "approve"));
         let before = state(r);
@@ -3809,7 +3640,7 @@ fn gate_review_session_07_a_new_approval_after_an_edit_is_judged() {
 /// The brief of `change` has a line about deleting that nothing answers, was reviewed in the session that approves, and that
 /// review left an open blocker.
 fn held_three_ways(r: &Path, change: &str) {
-    put(r, change, &deleting("touches: []"));
+    put(r, change, &declaring("touches: [src/cart.rs]"));
     let in_session = plan_review_in(r, change, ("rev-1", "orch-session"), "1", "approve");
     let review = review_id(&in_session);
     let made = finding(r, change, &review, "1", "1", "blocker");
@@ -3849,7 +3680,7 @@ fn the_refusals_of_a_delegated_approval_come_in_one_order_and_none_is_a_persons(
     refused_with(r, &["a"], "orchestrator", "orch-1", "OPEN_BLOCKER");
     close(r, "a_1_1", "fixed");
     refused_with(r, &["a"], "orchestrator", "orch-1", "UNANSWERED_WORDS");
-    put(r, "a", &deleting(ANSWER));
+    put(r, "a", &declaring(NO_KIND_ANSWER));
     review_id(&plan_review(r, "a", "rev-3", "3", "approve"));
     let out = approve_delegated(r, &["a"], "orchestrator", "orch-1");
     assert!(out.status.success(), "{}", text(&out));
@@ -4192,35 +4023,12 @@ fn gate_review_holds_06_a_later_revise_an_open_blocker_or_an_author_who_reviewed
     refused_for(r, &approve_as_read(r), "SELF_REVIEW", &before);
 }
 
-/// gate.review-holds.07 (F3): a line about deleting that the review read asks for nothing when its section changes.
-#[test]
-fn gate_review_holds_07_a_deleting_line_the_review_read_is_no_new_risk() {
-    let dir = later_with(&deleting("touches: []"));
-    let r = dir.path();
-    put(
-        r,
-        "a",
-        &edited(
-            &deleting("touches: []"),
-            &[(
-                "### F1 Submit\n\n",
-                "### F1 Submit\n\nThe form keeps the typed name.\n\n",
-            )],
-        ),
-    );
-    let out = approve_as_read(r);
-    assert!(out.status.success(), "{}", text(&out));
-}
-
-/// gate.review-holds.08 (F3, failure path): each way an edit adds a risk, with and without a change of the contract; a new review
-/// of the text clears it.
+/// gate.review-holds.08 (F3, failure path): each structural way an edit adds a `touches` risk, with and without a change
+/// of the contract; a new review of the text clears it.
 #[test]
 fn gate_review_holds_08_an_edit_that_adds_a_risk_waits_for_a_new_review() {
-    const DELETING_SCOPE: &str = "Deleting the saved draft.";
-    const SUBMIT: &str = "### F1 Submit\n\n";
     let outcome = (SEES, "finds the saved cart");
-    let above = format!("{SUBMIT}{DELETING_SCOPE}\n\n");
-    let reviewed = untouching(&[("Social sign-in.", DELETING_SCOPE)]);
+    let reviewed = untouching(&[]);
     for (text, names) in [
         (edited(&declaring("touches: [money]"), &[outcome]), "money"),
         (
@@ -4228,14 +4036,6 @@ fn gate_review_holds_08_an_edit_that_adds_a_risk_waits_for_a_new_review() {
             "money",
         ),
         (edited(&brief(), &[outcome]), "`touches`"),
-        (untouching(&[(ISSUES, DELETES)]), "deletes the saved draft"),
-        (
-            untouching(&[(ISSUES, "The server emails the visitor.")]),
-            "emails the visitor",
-        ),
-        // A line the review read under Out of scope, moved into Step detail and copied there.
-        (untouching(&[(SUBMIT, &above)]), "Step detail line"),
-        (edited(&reviewed, &[(SUBMIT, &above)]), "Step detail line"),
     ] {
         let dir = later_with(&reviewed);
         let r = dir.path();
@@ -4258,37 +4058,6 @@ fn gate_review_holds_09_dropping_a_reviewed_risk_releases_nothing() {
     clean(r, "a");
     put(r, "a", &untouching(&[(SEES, "finds the saved cart")]));
     refused_with(r, &["a"], "orchestrator", "orch-1", "SCOPE_UNTOUCHED");
-}
-
-/// gate.review-holds.10 (F3, failure path): a review from before the setting does not say which deleting lines it read.
-#[test]
-fn gate_review_holds_10_a_review_from_before_the_setting_cannot_vouch_for_a_deleting_line() {
-    let dir = repo_with(Some(ENTRY));
-    let r = dir.path();
-    put(r, "a", &deleting("touches: []"));
-    clean(r, "a");
-    set_policy(r, &scoped(LATER));
-    put(
-        r,
-        "a",
-        &edited(
-            &deleting("touches: []"),
-            &[(
-                "### F1 Submit\n\n",
-                "### F1 Submit\n\nThe form keeps the typed name.\n\n",
-            )],
-        ),
-    );
-    let before = state(r);
-    refused_for(r, &approve_as_read(r), "EDITS_NEED_REVIEW", &before);
-
-    put(
-        r,
-        "a",
-        &edited(&deleting("touches: []"), &[(SEES, "finds the saved cart")]),
-    );
-    let out = approve_as_read(r);
-    assert!(out.status.success(), "{}", text(&out));
 }
 
 /// gate.review-holds.13 (F2, edge): without the setting neither record has a member 0.68 brought.
@@ -4531,156 +4300,4 @@ fn a_staged_blocker_holds_the_delegated_approval() {
     assert_eq!(held_by(r), ["a_1_1"]);
     close(r, "a_1_1", "fixed");
     approved_under_scope(r, "a");
-}
-
-/// [`untouching`] with a second step, whose detail ends in the list `items`.
-fn two_steps(items: &str) -> String {
-    untouching(&[
-        (
-            "\n\n## Step detail",
-            "\n2. F2 The visitor leaves → comes back → sees the cart.\n\n## Step detail",
-        ),
-        (
-            "\n\n## Acceptance\n\n",
-            &format!("\n\n### F2 Leave\n\nThe cart stays.\n\n{items}\n\n## Acceptance\n\n- F2: the cart is there.\n"),
-        ),
-    ])
-}
-
-/// The reasons `edits` of the brief `reviewed` are refused with, each on its own; `None` for one that is approved.
-fn judged(reviewed: &str, edits: &[String]) -> Vec<Option<String>> {
-    let dir = later_with(reviewed);
-    let r = dir.path();
-    edits
-        .iter()
-        .map(|edit| {
-            put(r, "a", edit);
-            let shown = json(&ok(r, &["briefs", "get", "a", "--json"]));
-            let entry = &shown["data"]["delegation"][0];
-            assert!(
-                entry["ready"] == false || entry["editsSinceReview"].is_object(),
-                "{entry}"
-            );
-            entry["unmet"].as_str().map(str::to_string)
-        })
-        .collect()
-}
-
-/// A line about deleting is read with what gives it its meaning: the rest of its item, the item it is part of and the step.
-#[test]
-fn a_deleting_line_counts_with_its_item_and_its_step() {
-    let need = Some("EDITS_NEED_REVIEW".to_string());
-    let item = "- The job never\n  deletes drafts.";
-    let reviewed = two_steps(item);
-    let turned = two_steps("- The job always\n  deletes drafts.");
-    let moved = edited(
-        &two_steps("- The job runs at night."),
-        &[("### F1 Submit\n\n", &format!("### F1 Submit\n\n{item}\n\n"))],
-    );
-    assert_eq!(
-        judged(&reviewed, &[turned, moved]),
-        [need.clone(), need.clone()]
-    );
-
-    let parent =
-        |word: &str| two_steps(&format!("- The job {word} does this:\n  - deletes drafts."));
-    assert_eq!(judged(&parent("never"), &[parent("always")]), [need]);
-}
-
-/// The other items of the list, and how the lines wrap, say nothing new about deleting.
-#[test]
-fn an_edit_of_another_item_is_no_new_risk() {
-    let list = |first: &str, second: &str| {
-        two_steps(&format!("1. {first}\n2. {second}\n3. The log stays."))
-    };
-    let reviewed = list("The job runs at night.", "The job never deletes drafts.");
-    let edits = [
-        list("The job runs at noon.", "The job never deletes drafts."),
-        list("The job runs at noon.", "The job never\n   deletes drafts."),
-        list(
-            "The job runs at noon.\n2. It writes a log.",
-            "The job never deletes drafts.",
-        )
-        .replace("2. The job", "3. The job"),
-    ];
-    assert_eq!(judged(&reviewed, &edits), [None, None, None]);
-}
-
-/// A word is found however it is written: in a comment, over a line break, decomposed, with an invisible character, wide.
-#[test]
-fn a_deleting_word_is_found_however_it_is_written() {
-    let edits: Vec<String> = [
-        "<!-- The job deletes the draft after a month. -->",
-        "The job runs a drop\ntable at night.",
-        "The job runs \u{1109}\u{1161}\u{11a8}\u{110c}\u{1166} at night.",
-        "The job de\u{200b}letes the draft.",
-        "The job \u{ff44}\u{ff45}\u{ff4c}\u{ff45}\u{ff54}\u{ff45}s the draft.",
-        "The job de<!-- x -->letes the draft.",
-    ]
-    .iter()
-    .map(|line| untouching(&[("### F1 Submit\n\n", &format!("### F1 Submit\n\n{line}\n\n"))]))
-    .collect();
-    let need = Some("EDITS_NEED_REVIEW".to_string());
-    assert_eq!(judged(&untouching(&[]), &edits), vec![need; edits.len()]);
-}
-
-// ── the words of 0.69 (#434) ──
-
-/// `lines` in the Step detail of a brief under an entry that keeps deletion and contact out, and the lines `briefs check`
-/// quotes of them under each rule.
-fn quoted_under(lines: &[&str]) -> [Vec<String>; 2] {
-    let dir = repo_with(Some(&scoped("    untouched: [deletion, contact]\n")));
-    let r = dir.path();
-    let paragraph = format!("{}\n\nThe server issues the session.", lines.join("\n"));
-    let text = declaring("touches: []").replace("The server issues the session.", &paragraph);
-    put(r, "a", &text);
-    let (code, report) = checked(r, "a");
-    assert_eq!(code, Some(0), "{report}");
-    ["brief.deletion-word", "brief.contact-word"].map(|rule| {
-        found(&report, rule)
-            .iter()
-            .map(|finding| finding["excerpt"].as_str().unwrap().to_string())
-            .collect()
-    })
-}
-
-/// gate.risk-words.15 (F3): the common forms that delete or contact are asked about.
-#[test]
-fn gate_risk_words_15_the_common_forms_of_deleting_and_contacting_are_asked_about() {
-    let deleting = [
-        "30일이 지난 초안을 제거한다.",
-        "해지를 누르면 구독을 끊는다.",
-        "탈퇴한 사람의 기록을 말소한다.",
-        "모든 기기의 세션을 끊는다.",
-        "The user logs out.",
-    ];
-    let contacting = [
-        "가입자에게 결과를 통지한다.",
-        "재고가 떨어지면 담당자에게 SMS를 보낸다.",
-        "The server notifies the owner.",
-    ];
-    let lines: Vec<&str> = deleting.iter().chain(&contacting).copied().collect();
-    let [deletion, contact] = quoted_under(&lines);
-    assert_eq!(deletion, deleting);
-    assert_eq!(contact, contacting);
-}
-
-/// gate.risk-words.14 (F3): a line that only holds the letters of a word, or speaks of an interruption or of finishing, is
-/// not asked about.
-#[test]
-fn gate_risk_words_14_a_line_that_only_holds_the_letters_is_not_asked_about() {
-    let [deletion, contact] = quoted_under(&[
-        "네트워크가 느리면 대응이 끊긴다.",
-        "빌드를 끝내는 단계에서 저장한다.",
-        "The design output is kept, and the log output too.",
-        "A swipe to the left opens the menu.",
-        "We send every row to the report.",
-        "인공지능이 화면을 그린다.",
-        "전화번호를 입력하는 이전화면이 있다.",
-        "보관 기간이 정해지면 값이 더해지고 화면에 남는다.",
-        "The mechanisms stay as they were.",
-        "The job removes the prefix.",
-    ]);
-    assert_eq!(deletion, Vec::<String>::new());
-    assert_eq!(contact, Vec::<String>::new());
 }

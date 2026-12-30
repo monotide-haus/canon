@@ -9,7 +9,7 @@ use canon_gate::asked::covers;
 use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::review_gate::wants_distinct_actor;
 use canon_gate::{GateContext, GateCtx, PolicyResolution};
-use canon_model::{SubjectId, SubjectStatus};
+use canon_model::{StepState, Subject, SubjectId, SubjectStatus, SubjectStepStatus};
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
 use std::path::Path;
@@ -45,10 +45,12 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
         .iter()
         .filter_map(|change| crate::workflow::commands::summary(&shared, change))
         .collect();
+    let steps = project_steps(&subject);
     if json {
         let mut report = SubjectReport::of(&subject);
         report.live_proof_waiting = Some(live_proof_waiting).filter(|n| *n > 0);
         report.workflows = workflows;
+        report.steps = steps;
         crate::json_out::data("subjects get", &report);
     } else {
         println!(
@@ -72,6 +74,30 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
                     .collect::<Vec<_>>()
                     .join(", ")
             );
+        }
+        if let Some(hotfix) = &subject.hotfix {
+            let change = hotfix
+                .change_id
+                .as_ref()
+                .map_or_default(|c| format!(", change: {}", c.as_str()));
+            println!(
+                "  hotfix: prior={}, pir_due={}{change}, reason={}",
+                status_str(hotfix.prior_status),
+                hotfix
+                    .pir_due_at
+                    .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+                hotfix.reason
+            );
+        }
+        if matches!(
+            subject.status,
+            SubjectStatus::Adopted | SubjectStatus::Hotfixed
+        ) {
+            let summary: Vec<String> = steps
+                .iter()
+                .map(|s| format!("{}={}", s.step, step_state_str(s.state)))
+                .collect();
+            println!("  steps: {}", summary.join(", "));
         }
         if let Some(reopen) = &subject.reopen {
             println!("  reopened: {}", reopen.reason);
@@ -155,5 +181,100 @@ pub(crate) fn report_review_guard(
         crate::human_err!("canon subjects move:   skipped open-blocker — {why}");
     } else {
         crate::human_err!("canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings");
+    }
+}
+
+fn step_state_str(state: StepState) -> &'static str {
+    match state {
+        StepState::Done => "done",
+        StepState::Current => "current",
+        StepState::Todo => "todo",
+        StepState::Skipped => "skipped",
+    }
+}
+
+/// Honest step projection for `canon subjects get`: exception states (`adopted`, `hotfixed`)
+/// mark skipped standard-lifecycle steps as [`StepState::Skipped`], never [`StepState::Done`].
+pub(crate) fn project_steps(subject: &Subject) -> Vec<SubjectStepStatus> {
+    let step = |name: &str, state: StepState| SubjectStepStatus {
+        step: name.to_string(),
+        state,
+    };
+    match subject.status {
+        SubjectStatus::Proposed => vec![
+            step("proposed", StepState::Current),
+            step("specced", StepState::Todo),
+            step("building", StepState::Todo),
+            step("verifying", StepState::Todo),
+            step("shipped", StepState::Todo),
+        ],
+        SubjectStatus::Specced => vec![
+            step("proposed", StepState::Done),
+            step("specced", StepState::Current),
+            step("building", StepState::Todo),
+            step("verifying", StepState::Todo),
+            step("shipped", StepState::Todo),
+        ],
+        SubjectStatus::Building => vec![
+            step("proposed", StepState::Done),
+            step("specced", StepState::Done),
+            step("building", StepState::Current),
+            step("verifying", StepState::Todo),
+            step("shipped", StepState::Todo),
+        ],
+        SubjectStatus::Verifying => vec![
+            step("proposed", StepState::Done),
+            step("specced", StepState::Done),
+            step("building", StepState::Done),
+            step("verifying", StepState::Current),
+            step("shipped", StepState::Todo),
+        ],
+        SubjectStatus::Shipped => vec![
+            step("proposed", StepState::Done),
+            step("specced", StepState::Done),
+            step("building", StepState::Done),
+            step("verifying", StepState::Done),
+            step("shipped", StepState::Done),
+        ],
+        SubjectStatus::Adopted => vec![
+            step("proposed", StepState::Skipped),
+            step("specced", StepState::Skipped),
+            step("building", StepState::Skipped),
+            step("verifying", StepState::Skipped),
+            step("adopted", StepState::Current),
+            step("shipped", StepState::Todo),
+        ],
+        SubjectStatus::Hotfixed => {
+            let prior = subject
+                .hotfix
+                .as_ref()
+                .map_or(SubjectStatus::Proposed, |h| h.prior_status);
+            let prior_step = |rank: u8| -> StepState {
+                let prior_rank = match prior {
+                    SubjectStatus::Proposed => 0,
+                    SubjectStatus::Specced => 1,
+                    SubjectStatus::Building => 2,
+                    SubjectStatus::Verifying => 3,
+                    SubjectStatus::Shipped => 4,
+                    SubjectStatus::Adopted | SubjectStatus::Hotfixed | SubjectStatus::Retired => {
+                        return StepState::Skipped
+                    }
+                };
+                if rank <= prior_rank {
+                    StepState::Done
+                } else {
+                    StepState::Skipped
+                }
+            };
+            vec![
+                step("proposed", prior_step(0)),
+                step("specced", prior_step(1)),
+                step("building", prior_step(2)),
+                step("verifying", prior_step(3)),
+                step("hotfixed", StepState::Current),
+                step("pir", StepState::Todo),
+            ]
+        }
+        SubjectStatus::Retired => vec![step("retired", StepState::Done)],
     }
 }

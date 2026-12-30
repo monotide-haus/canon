@@ -23,7 +23,7 @@ in your ids. Use only the arguments on a line; never guess one. Ask `canon schem
 <operation> --json` only for an operation this block does not list, or after an `INPUT_INVALID` refusal.
 
 <!-- canon:generated commands-planner begin -->
-Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `login`, `logout`, `schema`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
+Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `docs check`, `login`, `logout`, `schema`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
 A `usage:` line shows the syntax and is not itself a command to run (the runnable example under it is): `<X>` is a value, `[x]` optional, `a | b` a choice, `(a | b)` exactly one is required, `[--x <V>]*` may repeat, `<X>+` is one or more, `[--a --b <V>]` go together. An argument that is not on the line does not exist: it is refused (`INPUT_INVALID`, reason `UNKNOWN_ARGUMENT`).
 
 ```text
@@ -144,6 +144,13 @@ usage: canon divergences list [--as-of <TIMESTAMP>] [--limit <LIMIT> | --all] [-
 ```
 ```bash
 canon divergences list --as-of 2030-01-01 --json
+```
+```text
+# Lint one or more design documents against the `design-doc/*` structural rules
+usage: canon docs check [<PATH>]* [--section-only] [--supersedes <FILE>]
+```
+```bash
+canon docs check docs/01-design.md --json
 ```
 ```text
 # Create a fresh .feature file for a new area.surface
@@ -783,12 +790,9 @@ key is outside the contract, so a plan review stands, but one that read no `touc
 review does, or, once the brief has been approved, only a new approval by the human. No later edit drops a value an approval or
 approving plan review read. canon never writes a value of `touches` for you: read the brief, then write it.
 
-A delegation whose `untouched` holds `deletion` or `contact` also asks about words (0.63.1). Every body line that holds one
-(`brief.deletion-word`, `brief.contact-word` in `briefs check`) needs an answer: the kind in `touches` when the change does
-that, which leaves the brief to the human, else a `waive` entry with `rule`, `section`, `match` (a text of the line) and
-`reason` (why the line does not newly delete data or contact a person). A `touches` that names paths and no kind
-(`brief.no-kind`) takes a `waive` of `section: brief`. An approving plan review by another session must have read each
-answer (`UNANSWERED_WORDS`), so write them before the review.
+Under a delegation with `untouched`, a `touches` that names paths and no risk kind (`brief.no-kind`) takes a `waive` of
+`section: brief` with a `reason`. An approving plan review by another session must have read that answer (`UNANSWERED_WORDS`),
+so write it before the review.
 A brief outside the entry's scope (`SCOPE_KINDS`, `SCOPE_UNTOUCHED`, `SCOPE_WHEN`) waits for the human.
 
 When no human can answer one of the brief's questions, write the question

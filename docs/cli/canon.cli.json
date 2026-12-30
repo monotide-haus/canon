@@ -549,6 +549,11 @@
             "summary": "Audit end-to-end lineage across directives, items, subjects, changes, milestones, workflows, works, and releases"
           },
           {
+            "collection": "docs",
+            "singleton": true,
+            "summary": "Check design documents against the `design-doc/*` structural rules"
+          },
+          {
             "collection": "skills",
             "summary": "Guides for agents: get, list"
           }
@@ -753,6 +758,12 @@
             "on": "collection",
             "operation": "divergences.resolve",
             "summary": "Directly record a resolved divergence"
+          },
+          {
+            "effect": "read",
+            "on": "collection",
+            "operation": "docs.check",
+            "summary": "Lint one or more design documents against the `design-doc/*` structural rules"
           },
           {
             "effect": "write",
@@ -1040,6 +1051,12 @@
             "on": "collection",
             "operation": "reviews.scenario",
             "summary": "Write one attributed Review record per scenario directly to the ledger, nothing to promote (exactly one provenance ref required). A review pins the scenario's digest and what its latest evidence says (verdict and checks); it counts only while both are unchanged. Each scenario must be indexed, or nothing is written (exit 2)"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "reviews.surface",
+            "summary": "Write one attributed surface Review record directly to the ledger covering a named product surface and one or more subjects (`--subjects`). Pins a meaning-based digest over covered scenarios and briefs plus optional `--code-scope` path globs (`surface-review-stale`); required before `subjects move --to adopted`"
           },
           {
             "effect": "read",
@@ -20833,6 +20850,330 @@
     },
     {
       "arguments": {
+        "operation": "docs.check"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "PATH",
+              "variadic": true
+            },
+            "help": "Markdown design document path(s) to check",
+            "name": "paths",
+            "repeatable": true,
+            "valueType": "path"
+          },
+          {
+            "help": "Skip chapter-level checks (`frontmatter-required`, `chapter-structure`) for a feature-section excerpt",
+            "name": "sectionOnly",
+            "valueType": "boolean",
+            "x-canon": {
+              "option": "--section-only"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "FILE"
+            },
+            "help": "JSON file mapping superseded ground IDs (`{\"old_id\": \"new_id\"}`) for `design-doc/superseded-ground`",
+            "name": "supersedes",
+            "valueType": "path",
+            "x-canon": {
+              "option": "--supersedes"
+            }
+          },
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_INVALID",
+          "DOCS_CHECK_FAILED",
+          "FILE_INVALID",
+          "FILE_NOT_FOUND",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "paths": [
+              "docs/01-design.md"
+            ]
+          }
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "docs.check",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/DocsCheckReport"
+          }
+        ],
+        "summary": "Lint one or more design documents against the `design-doc/*` structural rules",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "docs.check",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "docs.check",
+        "schemas": {
+          "DesignDocFinding": {
+            "description": "One diagnostic finding emitted by the design document linter.",
+            "properties": {
+              "excerpt": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              },
+              "level": {
+                "$ref": "#/schemas/DesignDocLevel"
+              },
+              "line": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "matched": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "rule": {
+                "type": "string"
+              },
+              "section": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "rule",
+              "level",
+              "line",
+              "excerpt",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          },
+          "DesignDocLevel": {
+            "description": "Severity of a design document finding.",
+            "enum": [
+              "error",
+              "warn",
+              "info"
+            ],
+            "type": "string"
+          },
+          "DesignDocReport": {
+            "description": "Full lint report for one design document file.",
+            "properties": {
+              "findings": {
+                "items": {
+                  "$ref": "#/schemas/DesignDocFinding"
+                },
+                "type": "array"
+              },
+              "path": {
+                "type": "string"
+              },
+              "summary": {
+                "$ref": "#/schemas/DesignDocSummary"
+              }
+            },
+            "required": [
+              "path",
+              "summary",
+              "findings"
+            ],
+            "type": "object"
+          },
+          "DesignDocSummary": {
+            "description": "Aggregate counts and extracted provenance for one checked design document.",
+            "properties": {
+              "byRule": {
+                "additionalProperties": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "citedGrounds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "errors": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "featureSections": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "infos": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "parsedDecisions": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "ungroundedDecisions": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "warnings": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "errors",
+              "warnings",
+              "infos",
+              "byRule",
+              "featureSections",
+              "parsedDecisions",
+              "ungroundedDecisions"
+            ],
+            "type": "object"
+          },
+          "DocsCheckReport": {
+            "description": "Aggregate report emitted by `canon docs check`.",
+            "properties": {
+              "byRule": {
+                "additionalProperties": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              "clean": {
+                "type": "boolean"
+              },
+              "errors": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "files": {
+                "items": {
+                  "$ref": "#/schemas/DesignDocReport"
+                },
+                "type": "array"
+              },
+              "filesChecked": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "infos": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "warnings": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "clean",
+              "filesChecked",
+              "errors",
+              "warnings",
+              "infos",
+              "byRule",
+              "files"
+            ],
+            "title": "DocsCheckReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "paths": {
+                "description": "Markdown design document path(s) to check",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "sectionOnly": {
+                "description": "Skip chapter-level checks (`frontmatter-required`, `chapter-structure`) for a feature-section excerpt",
+                "type": "boolean"
+              },
+              "supersedes": {
+                "description": "JSON file mapping superseded ground IDs (`{\"old_id\": \"new_id\"}`) for `design-doc/superseded-ground`",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "evidence.add"
       },
       "data": {
@@ -40273,13 +40614,15 @@
             ]
           },
           "SubjectStatus": {
-            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`. Transitions are policy-gated (CEL) at the CLI/gate layer\n(s35 seam); this enum owns only the closed set and its stable\nsnake_case wire spelling.",
+            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`, plus explicit exception states `adopted` and `hotfixed`.\nTransitions are policy-gated at the CLI/gate layer; this enum owns\nonly the closed set and its stable snake_case wire spelling.",
             "enum": [
               "proposed",
               "specced",
               "building",
               "verifying",
               "shipped",
+              "adopted",
+              "hotfixed",
               "retired"
             ],
             "type": "string"
@@ -44533,6 +44876,7 @@
                 "flagged",
                 "from",
                 "hold",
+                "hotfix",
                 "idempotency_key",
                 "injected_guidance",
                 "introduced_by",
@@ -44618,6 +44962,7 @@
                 "summary",
                 "superseded_by",
                 "supersedes",
+                "surface",
                 "surface_ref",
                 "task_id",
                 "title",
@@ -45069,6 +45414,9 @@
               "hold": {
                 "description": "a member of the records of: work_event"
               },
+              "hotfix": {
+                "description": "a member of the records of: subject"
+              },
               "idempotency_key": {
                 "description": "a member of the records of: preservation_event"
               },
@@ -45323,6 +45671,9 @@
               },
               "supersedes": {
                 "description": "a member of the records of: change_state"
+              },
+              "surface": {
+                "description": "a member of the records of: review"
               },
               "surface_ref": {
                 "description": "a member of the records of: evidence"
@@ -47132,6 +47483,7 @@
           "REVIEW_DENIED",
           "REVIEW_ROUND_CONFLICT",
           "ROLE_INVALID",
+          "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
           "WORKFLOW_LOCK_CONFLICT",
@@ -47253,44 +47605,6 @@
           ]
         ],
         "schemas": {
-          "AskedLine": {
-            "description": "An asked line and what answers it, as `canon reviews brief` shows it to the reviewer.",
-            "properties": {
-              "answeredBy": {
-                "description": "`touches` when the frontmatter declares the kind, `waive` when an entry answers the line, else `none`.",
-                "type": "string"
-              },
-              "kind": {
-                "$ref": "#/schemas/Touch"
-              },
-              "line": {
-                "format": "uint",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "reason": {
-                "description": "The reason of the `waive` entry.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "section": {
-                "type": "string"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "kind",
-              "section",
-              "line",
-              "text",
-              "answeredBy"
-            ],
-            "type": "object"
-          },
           "BatchItem": {
             "description": "One element of a batch, in input order.",
             "properties": {
@@ -47344,13 +47658,6 @@
           "BatchReviewBriefReportReviewBriefReport": {
             "description": "`canon reviews brief` data: [`ReviewReport`] of the one review, with the review's id, round, verdict and the digest it binds.",
             "properties": {
-              "asked": {
-                "description": "The lines of the brief a delegated approval asks about, each with what answers it (0.63.1).",
-                "items": {
-                  "$ref": "#/schemas/AskedLine"
-                },
-                "type": "array"
-              },
               "blobsStored": {
                 "description": "Attached files stored in the artifact store.",
                 "format": "uint",
@@ -47529,13 +47836,6 @@
           "ReviewBriefReport": {
             "description": "`canon reviews brief` data: [`ReviewReport`] of the one review, with the review's id, round, verdict and the digest it binds.",
             "properties": {
-              "asked": {
-                "description": "The lines of the brief a delegated approval asks about, each with what answers it (0.63.1).",
-                "items": {
-                  "$ref": "#/schemas/AskedLine"
-                },
-                "type": "array"
-              },
               "blobsStored": {
                 "description": "Attached files stored in the artifact store.",
                 "format": "uint",
@@ -47650,16 +47950,6 @@
               "location"
             ],
             "type": "object"
-          },
-          "Touch": {
-            "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",
-            "enum": [
-              "deletion",
-              "contact",
-              "hands",
-              "money"
-            ],
-            "type": "string"
           }
         }
       }
@@ -47845,6 +48135,7 @@
           "REVIEW_DENIED",
           "ROLE_INVALID",
           "SPEC_ROOT_NOT_FOUND",
+          "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
           "WORKFLOW_LOCK_CONFLICT",
@@ -48391,6 +48682,7 @@
           "REVIEW_DENIED",
           "ROLE_INVALID",
           "SPEC_ROOT_NOT_FOUND",
+          "SUBJECT_NOT_FOUND",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
           "WORKFLOW_LOCK_CONFLICT",
@@ -48756,6 +49048,790 @@
               "blobsStored"
             ],
             "title": "ReviewReport",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "reviews.surface"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0,
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "Surface identifier (kebab-case slug, e.g. `onboarding`, `checkout-sheet`)",
+            "name": "surface",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "SUBJECT_ID"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "Covered subject ids (repeatable); every subject must exist in the ledger",
+            "name": "subjects",
+            "repeatable": true,
+            "required": true,
+            "x-canon": {
+              "option": "--subjects"
+            }
+          },
+          {
+            "help": "Overall verdict for the surface: `pass` or `reject`",
+            "name": "verdict",
+            "possibleValues": [
+              "pass",
+              "reject"
+            ],
+            "required": true,
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--verdict"
+            }
+          },
+          {
+            "help": "How completely the surface was shown during review: `shown`, `partly`, or `not-shown` (`pass` cannot be paired with `not-shown`)",
+            "name": "fidelity",
+            "possibleValues": [
+              "shown",
+              "partly",
+              "not-shown"
+            ],
+            "required": true,
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--fidelity"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Per-subject verdict override (`<subject-id>=<pass|reject>`); repeatable; subject must be listed in `--subjects`",
+            "name": "except",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--except"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Path globs scoped to this surface (repeatable); modifications matching any glob trigger `surface-review-stale`",
+            "name": "codeScope",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--code-scope"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Reviewer note (one line; required when `--verdict reject` or `--fidelity` is not `shown`)",
+            "name": "note",
+            "x-canon": {
+              "option": "--note"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "PROJECT_ID"
+            },
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "Spec corpus id. Required only when canon.yaml configures more than one spec root",
+            "name": "project",
+            "x-canon": {
+              "option": "--project"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The reviewer's id (recorded as the review's author and as its reviewer). One line of text: the white space around it is trimmed; a control character or line break inside it is refused",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "default": "HEAD",
+            "help": "The commit the reviewer observed, recorded as the review's pin: any git revision; the full sha is recorded",
+            "name": "rev",
+            "x-canon": {
+              "option": "--rev"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The reviewing session (recorded as actor.session_id): `--session`, else CANON_SESSION, else the harness's own",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "reviewerProvider",
+          "reviewerModel",
+          "reviewerHarness",
+          {
+            "cli": {
+              "valueName": "NAME@VERSION"
+            },
+            "help": "The workflow version the record was made in, `<id>@<version>` (with --step); it must be locked. Required with --step, and on every record under canon.yaml `workflows.required: true`. A tag never settles a step: `canon workflows done` does",
+            "name": "workflow",
+            "x-canon": {
+              "option": "--workflow"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "STEP_ID"
+            },
+            "help": "The step of --workflow the record was made in; refused while a step it requires is pending in the change",
+            "name": "step",
+            "x-canon": {
+              "option": "--step"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "ARTIFACTS_DIGEST_INVALID",
+          "ARTIFACTS_STORE_DENIED",
+          "ARTIFACTS_STORE_FAILED",
+          "ARTIFACTS_STORE_INVALID",
+          "ARTIFACTS_STORE_REQUIRED",
+          "ARTIFACTS_STORE_UNAVAILABLE",
+          "BRIEF_DENIED",
+          "BRIEF_INVALID",
+          "BRIEF_NOT_FOUND",
+          "BRIEF_UNAVAILABLE",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "RELAY_DIGEST_STALE",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "REVIEW_ARGUMENT_INVALID",
+          "REVIEW_ARTIFACT_DENIED",
+          "REVIEW_ARTIFACT_INVALID",
+          "REVIEW_ARTIFACT_NOT_FOUND",
+          "REVIEW_ARTIFACT_STALE",
+          "REVIEW_ARTIFACT_UNAVAILABLE",
+          "REVIEW_DENIED",
+          "ROLE_INVALID",
+          "SPEC_ROOT_NOT_FOUND",
+          "SUBJECT_NOT_FOUND",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKFLOW_LOCK_CONFLICT",
+          "WORKFLOW_LOCK_REQUIRED",
+          "WORKFLOW_NOT_FOUND",
+          "WORKFLOW_REQUIRED",
+          "WORKFLOW_RETIRE_CONFLICT",
+          "WORKFLOW_SCALE_REQUIRED",
+          "WORKFLOW_STEP_CONFLICT",
+          "WORKFLOW_STEP_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "alice",
+            "fidelity": "shown",
+            "session": "reviewer-session",
+            "subjects": [
+              "demo"
+            ],
+            "surface": "login",
+            "verdict": "pass"
+          }
+        ],
+        "idempotency": "content-keyed",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "reviews.surface",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/ReviewSurfaceReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchReviewSurfaceReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Write one attributed surface Review record directly to the ledger covering a named product surface and one or more subjects (`--subjects`). Pins a meaning-based digest over covered scenarios and briefs plus optional `--code-scope` path globs (`surface-review-stale`); required before `subjects move --to adopted`",
+        "validators": [
+          {
+            "arguments": [
+              "verdict",
+              "fidelity"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--verdict pass` cannot be paired with `--fidelity not-shown`: a surface that was not shown cannot pass review."
+          },
+          {
+            "arguments": [
+              "verdict",
+              "fidelity",
+              "note"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "`--note` is one non-blank line and is required when `--verdict` is `reject` or `--fidelity` is not `shown`."
+          },
+          {
+            "arguments": [
+              "except",
+              "subjects"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "Each `--except` entry is `<subject-id>=<pass|reject>` naming a subject present in `--subjects` at most once."
+          }
+        ],
+        "x-canon": {
+          "roles": [
+            "reviewer"
+          ]
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "reviews.surface",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "reviews.surface",
+        "rejects": [
+          [
+            {
+              "actor": "alice",
+              "fidelity": "not-shown",
+              "note": "could not launch",
+              "subjects": [
+                "alpha"
+              ],
+              "surface": "login",
+              "verdict": "pass"
+            }
+          ],
+          [
+            {
+              "actor": "alice",
+              "fidelity": "shown",
+              "subjects": [
+                "alpha"
+              ],
+              "surface": "login",
+              "verdict": "reject"
+            },
+            {
+              "actor": "alice",
+              "fidelity": "partly",
+              "subjects": [
+                "alpha"
+              ],
+              "surface": "login",
+              "verdict": "pass"
+            },
+            {
+              "actor": "alice",
+              "fidelity": "shown",
+              "note": " ",
+              "subjects": [
+                "alpha"
+              ],
+              "surface": "login",
+              "verdict": "pass"
+            }
+          ],
+          [
+            {
+              "actor": "alice",
+              "except": [
+                "bad"
+              ],
+              "fidelity": "shown",
+              "subjects": [
+                "alpha"
+              ],
+              "surface": "login",
+              "verdict": "pass"
+            },
+            {
+              "actor": "alice",
+              "except": [
+                "beta=reject"
+              ],
+              "fidelity": "shown",
+              "subjects": [
+                "alpha"
+              ],
+              "surface": "login",
+              "verdict": "pass"
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/BatchReviewSurfaceReportReviewSurfaceReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchReviewSurfaceReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "BatchReviewSurfaceReportReviewSurfaceReport": {
+            "description": "`canon reviews surface` data.",
+            "properties": {
+              "blobsStored": {
+                "description": "Attached files stored in the artifact store.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "codeScopes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "fidelity": {
+                "type": "string"
+              },
+              "meaningDigest": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "reviewId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reviews": {
+                "items": {
+                  "$ref": "#/schemas/ReviewEntry"
+                },
+                "type": "array"
+              },
+              "subjectVerdicts": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "subjects": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "surface": {
+                "type": "string"
+              },
+              "verdict": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "reviews",
+              "blobsStored",
+              "surface",
+              "subjects",
+              "verdict",
+              "fidelity",
+              "meaningDigest"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The reviewer's id (recorded as the review's author and as its reviewer). One line of text: the white space around it is trimmed; a control character or line break inside it is refused",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "codeScope": {
+                "description": "Path globs scoped to this surface (repeatable); modifications matching any glob trigger `surface-review-stale`",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "except": {
+                "description": "Per-subject verdict override (`<subject-id>=<pass|reject>`); repeatable; subject must be listed in `--subjects`",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "fidelity": {
+                "description": "How completely the surface was shown during review: `shown`, `partly`, or `not-shown` (`pass` cannot be paired with `not-shown`)",
+                "enum": [
+                  "shown",
+                  "partly",
+                  "not-shown"
+                ],
+                "type": "string"
+              },
+              "note": {
+                "description": "Reviewer note (one line; required when `--verdict reject` or `--fidelity` is not `shown`)",
+                "type": "string"
+              },
+              "project": {
+                "description": "Spec corpus id. Required only when canon.yaml configures more than one spec root",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "rev": {
+                "default": "HEAD",
+                "description": "The commit the reviewer observed, recorded as the review's pin: any git revision; the full sha is recorded",
+                "type": "string"
+              },
+              "reviewerHarness": {
+                "description": "The harness that ran the reviewer (e.g. omp, codex, claude)",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "reviewerModel": {
+                "description": "The reviewer runtime's model id",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "reviewerProvider": {
+                "description": "The reviewer runtime's provider (e.g. anthropic, openai)",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "session": {
+                "description": "The reviewing session (recorded as actor.session_id): `--session`, else CANON_SESSION, else the harness's own",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "step": {
+                "description": "The step of --workflow the record was made in; refused while a step it requires is pending in the change",
+                "type": "string"
+              },
+              "subjects": {
+                "description": "Covered subject ids (repeatable); every subject must exist in the ledger",
+                "items": {
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "surface": {
+                "description": "Surface identifier (kebab-case slug, e.g. `onboarding`, `checkout-sheet`)",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "verdict": {
+                "description": "Overall verdict for the surface: `pass` or `reject`",
+                "enum": [
+                  "pass",
+                  "reject"
+                ],
+                "type": "string"
+              },
+              "workflow": {
+                "description": "The workflow version the record was made in, `<id>@<version>` (with --step); it must be locked. Required with --step, and on every record under canon.yaml `workflows.required: true`. A tag never settles a step: `canon workflows done` does",
+                "type": "string"
+              }
+            },
+            "required": [
+              "surface",
+              "subjects",
+              "verdict",
+              "fidelity",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "ReviewEntry": {
+            "description": "One review `canon reviews scenario` or `canon reviews change` wrote, or found already written.",
+            "properties": {
+              "deduped": {
+                "description": "Whether an identical record was already stored (a write).",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "location": {
+                "description": "The ledger path of the review record.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reviewId": {
+                "description": "The review id the record carries (0.30): this run's for a review it wrote, the stored\nreview's for one it skipped; absent only for a stored review written before 0.30.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "scenarioId": {
+                "description": "The scenario (or, for `reviews change`, the change) the review is of.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unchanged": {
+                "description": "`true` when an identical review already existed and nothing was written.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "location"
+            ],
+            "type": "object"
+          },
+          "ReviewSurfaceReport": {
+            "description": "`canon reviews surface` data.",
+            "properties": {
+              "blobsStored": {
+                "description": "Attached files stored in the artifact store.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "codeScopes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "fidelity": {
+                "type": "string"
+              },
+              "meaningDigest": {
+                "type": "string"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "reviewId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reviews": {
+                "items": {
+                  "$ref": "#/schemas/ReviewEntry"
+                },
+                "type": "array"
+              },
+              "subjectVerdicts": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "subjects": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "surface": {
+                "type": "string"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "verdict": {
+                "type": "string"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "outcome",
+              "reviews",
+              "blobsStored",
+              "surface",
+              "subjects",
+              "verdict",
+              "fidelity",
+              "meaningDigest"
+            ],
+            "title": "ReviewSurfaceReport",
             "type": "object"
           }
         }
@@ -57634,6 +58710,46 @@
             "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
             "type": "string"
           },
+          "HotfixInfo": {
+            "description": "Exception-status metadata recorded when a subject enters `hotfixed`.",
+            "properties": {
+              "actor": {
+                "$ref": "#/schemas/Actor",
+                "description": "Actor that entered the hotfix state."
+              },
+              "change_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ChangeId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional hotfix change id whose review and evidence must pass for PIR restoration."
+              },
+              "pir_due_at": {
+                "description": "Deadline by which the post-incident review must complete (`<= 7` days from entry).",
+                "format": "date-time",
+                "type": "string"
+              },
+              "prior_status": {
+                "$ref": "#/schemas/SubjectStatus",
+                "description": "Lifecycle status before entering `hotfixed` (restored once PIR completes)."
+              },
+              "reason": {
+                "description": "One-line operator reason for the hotfix.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "prior_status",
+              "pir_due_at",
+              "reason",
+              "actor"
+            ],
+            "type": "object"
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -57919,6 +59035,16 @@
             ],
             "type": "object"
           },
+          "StepState": {
+            "description": "Honest lifecycle step projection for a subject (`done` / `current` / `todo` / `skipped`).",
+            "enum": [
+              "done",
+              "current",
+              "todo",
+              "skipped"
+            ],
+            "type": "string"
+          },
           "StepStatus": {
             "description": "Where one step stands.",
             "oneOf": [
@@ -58010,6 +59136,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "id": {
                 "type": "string"
               },
@@ -58069,6 +59206,13 @@
                   }
                 ],
                 "description": "The note an operator gave the transition that wrote this record\n(`canon subjects move <id> --to <state> --reason`, 0.21.1), on\nany transition; a reopen records it here too, next to\n[`Self::reopen`]. Every `canon subjects move` write clears it\nand sets it again only when given a `--reason`. Skipped when\nabsent, so every other subject stays byte-identical."
+              },
+              "steps": {
+                "description": "`subjects get` only: honest lifecycle step projection (`done` / `current` / `todo` / `skipped`), ensuring\nskipped steps on `adopted` and `hotfixed` subjects are never reported as `done`.",
+                "items": {
+                  "$ref": "#/schemas/SubjectStepStatus"
+                },
+                "type": "array"
               },
               "subject_id": {
                 "$ref": "#/schemas/SubjectId"
@@ -58169,6 +59313,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "id": {
                 "type": "string"
               },
@@ -58229,6 +59384,13 @@
                 ],
                 "description": "The note an operator gave the transition that wrote this record\n(`canon subjects move <id> --to <state> --reason`, 0.21.1), on\nany transition; a reopen records it here too, next to\n[`Self::reopen`]. Every `canon subjects move` write clears it\nand sets it again only when given a `--reason`. Skipped when\nabsent, so every other subject stays byte-identical."
               },
+              "steps": {
+                "description": "`subjects get` only: honest lifecycle step projection (`done` / `current` / `todo` / `skipped`), ensuring\nskipped steps on `adopted` and `hotfixed` subjects are never reported as `done`.",
+                "items": {
+                  "$ref": "#/schemas/SubjectStepStatus"
+                },
+                "type": "array"
+              },
               "subject_id": {
                 "$ref": "#/schemas/SubjectId"
               },
@@ -58262,16 +59424,34 @@
             "type": "object"
           },
           "SubjectStatus": {
-            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`. Transitions are policy-gated (CEL) at the CLI/gate layer\n(s35 seam); this enum owns only the closed set and its stable\nsnake_case wire spelling.",
+            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`, plus explicit exception states `adopted` and `hotfixed`.\nTransitions are policy-gated at the CLI/gate layer; this enum owns\nonly the closed set and its stable snake_case wire spelling.",
             "enum": [
               "proposed",
               "specced",
               "building",
               "verifying",
               "shipped",
+              "adopted",
+              "hotfixed",
               "retired"
             ],
             "type": "string"
+          },
+          "SubjectStepStatus": {
+            "description": "One lifecycle step and its projected state on a subject.",
+            "properties": {
+              "state": {
+                "$ref": "#/schemas/StepState"
+              },
+              "step": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "step",
+              "state"
+            ],
+            "type": "object"
           },
           "WaivedViolation": {
             "description": "One violation a [`StatusOverride`] let through: the gate failure\nclass (`unreviewed-promotion`, `open-blocker`) and the violation's\nsubject (a scenario id, or `<change_id>#<round>.<seq>` for a\nblocker), as `canon gate check` prints them.",
@@ -58663,6 +59843,46 @@
             "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
             "type": "string"
           },
+          "HotfixInfo": {
+            "description": "Exception-status metadata recorded when a subject enters `hotfixed`.",
+            "properties": {
+              "actor": {
+                "$ref": "#/schemas/Actor",
+                "description": "Actor that entered the hotfix state."
+              },
+              "change_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ChangeId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional hotfix change id whose review and evidence must pass for PIR restoration."
+              },
+              "pir_due_at": {
+                "description": "Deadline by which the post-incident review must complete (`<= 7` days from entry).",
+                "format": "date-time",
+                "type": "string"
+              },
+              "prior_status": {
+                "$ref": "#/schemas/SubjectStatus",
+                "description": "Lifecycle status before entering `hotfixed` (restored once PIR completes)."
+              },
+              "reason": {
+                "description": "One-line operator reason for the hotfix.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "prior_status",
+              "pir_due_at",
+              "reason",
+              "actor"
+            ],
+            "type": "object"
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -58971,6 +60191,16 @@
             ],
             "type": "object"
           },
+          "StepState": {
+            "description": "Honest lifecycle step projection for a subject (`done` / `current` / `todo` / `skipped`).",
+            "enum": [
+              "done",
+              "current",
+              "todo",
+              "skipped"
+            ],
+            "type": "string"
+          },
           "StepStatus": {
             "description": "Where one step stands.",
             "oneOf": [
@@ -59066,6 +60296,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "id": {
                 "type": "string"
               },
@@ -59125,6 +60366,13 @@
                   }
                 ],
                 "description": "The note an operator gave the transition that wrote this record\n(`canon subjects move <id> --to <state> --reason`, 0.21.1), on\nany transition; a reopen records it here too, next to\n[`Self::reopen`]. Every `canon subjects move` write clears it\nand sets it again only when given a `--reason`. Skipped when\nabsent, so every other subject stays byte-identical."
+              },
+              "steps": {
+                "description": "`subjects get` only: honest lifecycle step projection (`done` / `current` / `todo` / `skipped`), ensuring\nskipped steps on `adopted` and `hotfixed` subjects are never reported as `done`.",
+                "items": {
+                  "$ref": "#/schemas/SubjectStepStatus"
+                },
+                "type": "array"
               },
               "subject_id": {
                 "$ref": "#/schemas/SubjectId"
@@ -59221,6 +60469,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "id": {
                 "type": "string"
               },
@@ -59281,6 +60540,13 @@
                 ],
                 "description": "The note an operator gave the transition that wrote this record\n(`canon subjects move <id> --to <state> --reason`, 0.21.1), on\nany transition; a reopen records it here too, next to\n[`Self::reopen`]. Every `canon subjects move` write clears it\nand sets it again only when given a `--reason`. Skipped when\nabsent, so every other subject stays byte-identical."
               },
+              "steps": {
+                "description": "`subjects get` only: honest lifecycle step projection (`done` / `current` / `todo` / `skipped`), ensuring\nskipped steps on `adopted` and `hotfixed` subjects are never reported as `done`.",
+                "items": {
+                  "$ref": "#/schemas/SubjectStepStatus"
+                },
+                "type": "array"
+              },
               "subject_id": {
                 "$ref": "#/schemas/SubjectId"
               },
@@ -59314,16 +60580,34 @@
             "type": "object"
           },
           "SubjectStatus": {
-            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`. Transitions are policy-gated (CEL) at the CLI/gate layer\n(s35 seam); this enum owns only the closed set and its stable\nsnake_case wire spelling.",
+            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`, plus explicit exception states `adopted` and `hotfixed`.\nTransitions are policy-gated at the CLI/gate layer; this enum owns\nonly the closed set and its stable snake_case wire spelling.",
             "enum": [
               "proposed",
               "specced",
               "building",
               "verifying",
               "shipped",
+              "adopted",
+              "hotfixed",
               "retired"
             ],
             "type": "string"
+          },
+          "SubjectStepStatus": {
+            "description": "One lifecycle step and its projected state on a subject.",
+            "properties": {
+              "state": {
+                "$ref": "#/schemas/StepState"
+              },
+              "step": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "step",
+              "state"
+            ],
+            "type": "object"
           },
           "WaivedViolation": {
             "description": "One violation a [`StatusOverride`] let through: the gate failure\nclass (`unreviewed-promotion`, `open-blocker`) and the violation's\nsubject (a scenario id, or `<change_id>#<round>.<seq>` for a\nblocker), as `canon gate check` prints them.",
@@ -59570,6 +60854,46 @@
           "ChangeId": {
             "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
             "type": "string"
+          },
+          "HotfixInfo": {
+            "description": "Exception-status metadata recorded when a subject enters `hotfixed`.",
+            "properties": {
+              "actor": {
+                "$ref": "#/schemas/Actor",
+                "description": "Actor that entered the hotfix state."
+              },
+              "change_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ChangeId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional hotfix change id whose review and evidence must pass for PIR restoration."
+              },
+              "pir_due_at": {
+                "description": "Deadline by which the post-incident review must complete (`<= 7` days from entry).",
+                "format": "date-time",
+                "type": "string"
+              },
+              "prior_status": {
+                "$ref": "#/schemas/SubjectStatus",
+                "description": "Lifecycle status before entering `hotfixed` (restored once PIR completes)."
+              },
+              "reason": {
+                "description": "One-line operator reason for the hotfix.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "prior_status",
+              "pir_due_at",
+              "reason",
+              "actor"
+            ],
+            "type": "object"
           },
           "Input": {
             "additionalProperties": false,
@@ -59821,6 +61145,16 @@
             ],
             "type": "object"
           },
+          "StepState": {
+            "description": "Honest lifecycle step projection for a subject (`done` / `current` / `todo` / `skipped`).",
+            "enum": [
+              "done",
+              "current",
+              "todo",
+              "skipped"
+            ],
+            "type": "string"
+          },
           "StepStatus": {
             "description": "Where one step stands.",
             "oneOf": [
@@ -59916,6 +61250,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "id": {
                 "type": "string"
               },
@@ -59976,6 +61321,13 @@
                 ],
                 "description": "The note an operator gave the transition that wrote this record\n(`canon subjects move <id> --to <state> --reason`, 0.21.1), on\nany transition; a reopen records it here too, next to\n[`Self::reopen`]. Every `canon subjects move` write clears it\nand sets it again only when given a `--reason`. Skipped when\nabsent, so every other subject stays byte-identical."
               },
+              "steps": {
+                "description": "`subjects get` only: honest lifecycle step projection (`done` / `current` / `todo` / `skipped`), ensuring\nskipped steps on `adopted` and `hotfixed` subjects are never reported as `done`.",
+                "items": {
+                  "$ref": "#/schemas/SubjectStepStatus"
+                },
+                "type": "array"
+              },
               "subject_id": {
                 "$ref": "#/schemas/SubjectId"
               },
@@ -60010,16 +61362,34 @@
             "type": "object"
           },
           "SubjectStatus": {
-            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`. Transitions are policy-gated (CEL) at the CLI/gate layer\n(s35 seam); this enum owns only the closed set and its stable\nsnake_case wire spelling.",
+            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`, plus explicit exception states `adopted` and `hotfixed`.\nTransitions are policy-gated at the CLI/gate layer; this enum owns\nonly the closed set and its stable snake_case wire spelling.",
             "enum": [
               "proposed",
               "specced",
               "building",
               "verifying",
               "shipped",
+              "adopted",
+              "hotfixed",
               "retired"
             ],
             "type": "string"
+          },
+          "SubjectStepStatus": {
+            "description": "One lifecycle step and its projected state on a subject.",
+            "properties": {
+              "state": {
+                "$ref": "#/schemas/StepState"
+              },
+              "step": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "step",
+              "state"
+            ],
+            "type": "object"
           },
           "WaivedViolation": {
             "description": "One violation a [`StatusOverride`] let through: the gate failure\nclass (`unreviewed-promotion`, `open-blocker`) and the violation's\nsubject (a scenario id, or `<change_id>#<round>.<seq>` for a\nblocker), as `canon gate check` prints them.",
@@ -60117,7 +61487,7 @@
             "cli": {
               "valueName": "STATE"
             },
-            "help": "The state to move the subject to (proposed/specced/building/verifying/shipped/retired)",
+            "help": "The state to move the subject to (proposed/specced/building/verifying/shipped/adopted/hotfixed/retired)",
             "name": "to",
             "possibleValues": [
               "proposed",
@@ -60125,6 +61495,8 @@
               "building",
               "verifying",
               "shipped",
+              "adopted",
+              "hotfixed",
               "retired"
             ],
             "required": true,
@@ -60153,10 +61525,39 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
-            "help": "Why the subject moves (required for shipped → verifying, optional on every other transition); recorded on the subject with the actor",
+            "help": "Why the subject moves (required for shipped → verifying, → adopted, and → hotfixed; optional on every other transition); recorded on the subject with the actor",
             "name": "reason",
             "x-canon": {
               "option": "--reason"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 7,
+              "minimum": 1
+            },
+            "help": "Post-incident review deadline in days when moving to `hotfixed` (1..=7, capped by policy `hotfix.max_pir_days`; defaults to the policy cap)",
+            "name": "pirDays",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--pir-days"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "CHANGE_ID"
+            },
+            "defaultNote": "the repo's only live change",
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "Optional hotfix change id whose evidence and review will be verified on PIR restoration out of `hotfixed`",
+            "name": "change",
+            "x-canon": {
+              "option": "--change"
             }
           },
           {
@@ -60213,6 +61614,7 @@
           "POLICY_APPROVAL_DENIED",
           "POLICY_APPROVAL_STALE",
           "POLICY_APPROVAL_UNAVAILABLE",
+          "POLICY_INVALID",
           "PROMOTION_INVALID",
           "RECORD_CORRUPT",
           "REMOTE_CALL_DENIED",
@@ -60474,6 +61876,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "kind": {
                 "$ref": "#/schemas/RecordKind"
               },
@@ -60558,6 +61971,46 @@
             "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
             "type": "string"
           },
+          "HotfixInfo": {
+            "description": "Exception-status metadata recorded when a subject enters `hotfixed`.",
+            "properties": {
+              "actor": {
+                "$ref": "#/schemas/Actor",
+                "description": "Actor that entered the hotfix state."
+              },
+              "change_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ChangeId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional hotfix change id whose review and evidence must pass for PIR restoration."
+              },
+              "pir_due_at": {
+                "description": "Deadline by which the post-incident review must complete (`<= 7` days from entry).",
+                "format": "date-time",
+                "type": "string"
+              },
+              "prior_status": {
+                "$ref": "#/schemas/SubjectStatus",
+                "description": "Lifecycle status before entering `hotfixed` (restored once PIR completes)."
+              },
+              "reason": {
+                "description": "One-line operator reason for the hotfix.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "prior_status",
+              "pir_due_at",
+              "reason",
+              "actor"
+            ],
+            "type": "object"
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -60577,6 +62030,11 @@
                 ],
                 "type": "string"
               },
+              "change": {
+                "description": "Optional hotfix change id whose evidence and review will be verified on PIR restoration out of `hotfixed`",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
+              },
               "id": {
                 "description": "The subject to move",
                 "pattern": "^[A-Za-z0-9._~:@-]+$",
@@ -60587,8 +62045,14 @@
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
+              "pirDays": {
+                "description": "Post-incident review deadline in days when moving to `hotfixed` (1..=7, capped by policy `hotfix.max_pir_days`; defaults to the policy cap)",
+                "maximum": 7,
+                "minimum": 1,
+                "type": "integer"
+              },
               "reason": {
-                "description": "Why the subject moves (required for shipped → verifying, optional on every other transition); recorded on the subject with the actor",
+                "description": "Why the subject moves (required for shipped → verifying, → adopted, and → hotfixed; optional on every other transition); recorded on the subject with the actor",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
@@ -60602,13 +62066,15 @@
                 "type": "string"
               },
               "to": {
-                "description": "The state to move the subject to (proposed/specced/building/verifying/shipped/retired)",
+                "description": "The state to move the subject to (proposed/specced/building/verifying/shipped/adopted/hotfixed/retired)",
                 "enum": [
                   "proposed",
                   "specced",
                   "building",
                   "verifying",
                   "shipped",
+                  "adopted",
+                  "hotfixed",
                   "retired"
                 ],
                 "type": "string"
@@ -60893,6 +62359,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "kind": {
                 "$ref": "#/schemas/RecordKind"
               },
@@ -60992,13 +62469,15 @@
             "type": "object"
           },
           "SubjectStatus": {
-            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`. Transitions are policy-gated (CEL) at the CLI/gate layer\n(s35 seam); this enum owns only the closed set and its stable\nsnake_case wire spelling.",
+            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`, plus explicit exception states `adopted` and `hotfixed`.\nTransitions are policy-gated at the CLI/gate layer; this enum owns\nonly the closed set and its stable snake_case wire spelling.",
             "enum": [
               "proposed",
               "specced",
               "building",
               "verifying",
               "shipped",
+              "adopted",
+              "hotfixed",
               "retired"
             ],
             "type": "string"
@@ -61276,6 +62755,46 @@
           "ChangeId": {
             "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
             "type": "string"
+          },
+          "HotfixInfo": {
+            "description": "Exception-status metadata recorded when a subject enters `hotfixed`.",
+            "properties": {
+              "actor": {
+                "$ref": "#/schemas/Actor",
+                "description": "Actor that entered the hotfix state."
+              },
+              "change_id": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/ChangeId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Optional hotfix change id whose review and evidence must pass for PIR restoration."
+              },
+              "pir_due_at": {
+                "description": "Deadline by which the post-incident review must complete (`<= 7` days from entry).",
+                "format": "date-time",
+                "type": "string"
+              },
+              "prior_status": {
+                "$ref": "#/schemas/SubjectStatus",
+                "description": "Lifecycle status before entering `hotfixed` (restored once PIR completes)."
+              },
+              "reason": {
+                "description": "One-line operator reason for the hotfix.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "prior_status",
+              "pir_due_at",
+              "reason",
+              "actor"
+            ],
+            "type": "object"
           },
           "Input": {
             "additionalProperties": false,
@@ -61562,6 +63081,16 @@
             ],
             "type": "object"
           },
+          "StepState": {
+            "description": "Honest lifecycle step projection for a subject (`done` / `current` / `todo` / `skipped`).",
+            "enum": [
+              "done",
+              "current",
+              "todo",
+              "skipped"
+            ],
+            "type": "string"
+          },
           "StepStatus": {
             "description": "Where one step stands.",
             "oneOf": [
@@ -61657,6 +63186,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "id": {
                 "type": "string"
               },
@@ -61717,6 +63257,13 @@
                 ],
                 "description": "The note an operator gave the transition that wrote this record\n(`canon subjects move <id> --to <state> --reason`, 0.21.1), on\nany transition; a reopen records it here too, next to\n[`Self::reopen`]. Every `canon subjects move` write clears it\nand sets it again only when given a `--reason`. Skipped when\nabsent, so every other subject stays byte-identical."
               },
+              "steps": {
+                "description": "`subjects get` only: honest lifecycle step projection (`done` / `current` / `todo` / `skipped`), ensuring\nskipped steps on `adopted` and `hotfixed` subjects are never reported as `done`.",
+                "items": {
+                  "$ref": "#/schemas/SubjectStepStatus"
+                },
+                "type": "array"
+              },
               "subject_id": {
                 "$ref": "#/schemas/SubjectId"
               },
@@ -61750,16 +63297,34 @@
             "type": "object"
           },
           "SubjectStatus": {
-            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`. Transitions are policy-gated (CEL) at the CLI/gate layer\n(s35 seam); this enum owns only the closed set and its stable\nsnake_case wire spelling.",
+            "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`, plus explicit exception states `adopted` and `hotfixed`.\nTransitions are policy-gated at the CLI/gate layer; this enum owns\nonly the closed set and its stable snake_case wire spelling.",
             "enum": [
               "proposed",
               "specced",
               "building",
               "verifying",
               "shipped",
+              "adopted",
+              "hotfixed",
               "retired"
             ],
             "type": "string"
+          },
+          "SubjectStepStatus": {
+            "description": "One lifecycle step and its projected state on a subject.",
+            "properties": {
+              "state": {
+                "$ref": "#/schemas/StepState"
+              },
+              "step": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "step",
+              "state"
+            ],
+            "type": "object"
           },
           "SubjectUnadoptReport": {
             "description": "`data` of the subject leaves: the item's `id` (the subject id, ATIP-0018 1.2) and the Subject record, embedded verbatim (it keeps the\nledger record's own schema and snake_case keys).",
@@ -61823,6 +63388,17 @@
               "domain": {
                 "type": "string"
               },
+              "hotfix": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/HotfixInfo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical."
+              },
               "id": {
                 "type": "string"
               },
@@ -61882,6 +63458,13 @@
                   }
                 ],
                 "description": "The note an operator gave the transition that wrote this record\n(`canon subjects move <id> --to <state> --reason`, 0.21.1), on\nany transition; a reopen records it here too, next to\n[`Self::reopen`]. Every `canon subjects move` write clears it\nand sets it again only when given a `--reason`. Skipped when\nabsent, so every other subject stays byte-identical."
+              },
+              "steps": {
+                "description": "`subjects get` only: honest lifecycle step projection (`done` / `current` / `todo` / `skipped`), ensuring\nskipped steps on `adopted` and `hotfixed` subjects are never reported as `done`.",
+                "items": {
+                  "$ref": "#/schemas/SubjectStepStatus"
+                },
+                "type": "array"
               },
               "subject_id": {
                 "$ref": "#/schemas/SubjectId"
@@ -77904,6 +79487,7 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "DIRECTIVE_PART_REQUIRED",
           "ITEM_NOT_FOUND",
           "ITEM_SOURCE_INVALID",
           "LAYOUT_MIGRATION_REQUIRED",
@@ -83684,6 +85268,7 @@
           "CONFIG_INVALID",
           "CONFIG_REQUIRED",
           "CONFIG_UNAVAILABLE",
+          "DIRECTIVE_PART_REQUIRED",
           "ITEM_NOT_FOUND",
           "ITEM_SOURCE_INVALID",
           "LAYOUT_MIGRATION_REQUIRED",
@@ -88601,6 +90186,25 @@
     },
     {
       "arguments": {
+        "collection": "docs"
+      },
+      "data": {
+        "collection": "docs",
+        "kind": "collection",
+        "operations": [
+          {
+            "effect": "read",
+            "on": "collection",
+            "operation": "docs.check",
+            "summary": "Lint one or more design documents against the `design-doc/*` structural rules"
+          }
+        ],
+        "singleton": true,
+        "summary": "Check design documents against the `design-doc/*` structural rules"
+      }
+    },
+    {
+      "arguments": {
         "collection": "evidence"
       },
       "data": {
@@ -89010,6 +90614,12 @@
             "on": "collection",
             "operation": "reviews.scenario",
             "summary": "Write one attributed Review record per scenario directly to the ledger, nothing to promote (exactly one provenance ref required). A review pins the scenario's digest and what its latest evidence says (verdict and checks); it counts only while both are unchanged. Each scenario must be indexed, or nothing is written (exit 2)"
+          },
+          {
+            "effect": "write",
+            "on": "collection",
+            "operation": "reviews.surface",
+            "summary": "Write one attributed surface Review record directly to the ledger covering a named product surface and one or more subjects (`--subjects`). Pins a meaning-based digest over covered scenarios and briefs plus optional `--code-scope` path globs (`surface-review-stale`); required before `subjects move --to adopted`"
           }
         ],
         "summary": "Record an attributed review verdict"
@@ -90091,7 +91701,7 @@
             "reasons": [
               {
                 "fix": "Write `touches` in the brief's frontmatter when it has none, then an independent reviewer reads the brief and records a new plan review (`canon reviews brief <change> --actor <reviewer id> --session <its session> --round <n> --verdict approve|revise`).",
-                "meaning": "the role's entry has `review_holds: later-edits`, and the edits made since the latest plan review need a new one: `touches` lists a value that review did not read, or is or was missing, or a changed section has a passage about deleting or contacting (canon's words or those of `briefs.risk_words`) that it did not have when reviewed, or that stands under another heading or item, or reads otherwise, than then; the message names each",
+                "meaning": "the role's entry has `review_holds: later-edits`, and the edits made since the latest plan review need a new one: `touches` lists a value that review did not read, or is or was missing; the message names each",
                 "reason": "EDITS_NEED_REVIEW"
               },
               {
@@ -90170,8 +91780,8 @@
                 "reason": "SELF_REVIEW"
               },
               {
-                "fix": "Answer each line in the brief's frontmatter (a `waive` entry with `rule`, `section`, `match` and `reason`, or the kind in `touches`, which leaves the brief to a person), then another session records a new plan review and the call runs again; or a person approves with `--approver`.",
-                "meaning": "the entry's `untouched` holds `deletion` or `contact`, and a line of the brief that holds a word of that kind, or a `touches` that names paths and no kind, has no `waive` answer the latest clean plan review read; the message quotes the lines",
+                "fix": "Answer `brief.no-kind` in the brief's frontmatter (a `waive` entry with `rule: brief.no-kind`, `section: brief`, and `reason`, or add the risk kind in `touches`, which leaves the brief to a person), then another session records a new plan review and the call runs again; or a person approves with `--approver`.",
+                "meaning": "the entry has `untouched` and `touches` names paths with no risk kind (`brief.no-kind`) without a `waive` answer the latest clean plan review read",
                 "reason": "UNANSWERED_WORDS"
               },
               {
@@ -90208,6 +91818,13 @@
                 "reason": "NOT_SETTLED_HERE"
               }
             ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "DIRECTIVE_PART_REQUIRED",
+            "fix": "Name the specific numbered sub-part (`<id>/<part>`) in `--directive` instead of the bare parent directive.",
+            "meaning": "the parent directive already has numbered sub-parts on record, so opening a work against the bare parent id is refused; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -90339,6 +91956,21 @@
             "meaning": "a divergence candidate breaks a rule of the gate; nothing was written",
             "refused": true,
             "retryable": false
+          },
+          {
+            "code": "DOCS_CHECK_FAILED",
+            "fix": "Resolve every error finding in data.files, then run `canon docs check` again.",
+            "meaning": "`docs check` ran and its answer is that one or more design documents fail the check; the result is in data",
+            "reasons": [
+              {
+                "fix": "Resolve every error finding in data.files, then run `canon docs check` again.",
+                "meaning": "`docs check` found error-level findings; data.files names each",
+                "reason": "ERRORS"
+              }
+            ],
+            "refused": false,
+            "retryable": false,
+            "verdict": true
           },
           {
             "code": "EVIDENCE_APPROVAL_INVALID",
@@ -90821,6 +92453,11 @@
                 "fix": "Drop the key and pass the flag on the command line.",
                 "meaning": "a document key names an argument that only the command line can set",
                 "reason": "CONTROL_IN_DOCUMENT"
+              },
+              {
+                "fix": "Name the specific directive part (for example `--directive <id>/1`) listed in `error.expected`.",
+                "meaning": "a bare directive number was passed to `works open`, while numbered parts of that directive already exist in the repository database",
+                "reason": "DIRECTIVE_PART_REQUIRED"
               },
               {
                 "fix": "Pass inline JSON, a file path, or `-` with a document on stdin.",
@@ -93317,7 +94954,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.76.3"
+    "version": "0.77.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

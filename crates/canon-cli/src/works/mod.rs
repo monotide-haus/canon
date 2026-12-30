@@ -9,6 +9,7 @@ pub mod compare;
 pub mod db;
 pub(crate) mod describe;
 mod described;
+pub(crate) mod directive_parts;
 pub mod event;
 pub(crate) mod find;
 pub(crate) mod found;

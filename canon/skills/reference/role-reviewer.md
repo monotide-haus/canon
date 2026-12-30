@@ -21,7 +21,7 @@ in your ids. Use only the arguments on a line; never guess one. Ask `canon schem
 <operation> --json` only for an operation this block does not list, or after an `INPUT_INVALID` refusal.
 
 <!-- canon:generated commands-reviewer begin -->
-Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `login`, `logout`, `schema`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
+Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `docs check`, `login`, `logout`, `schema`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
 A `usage:` line shows the syntax and is not itself a command to run (the runnable example under it is): `<X>` is a value, `[x]` optional, `a | b` a choice, `(a | b)` exactly one is required, `[--x <V>]*` may repeat, `<X>+` is one or more, `[--a --b <V>]` go together. An argument that is not on the line does not exist: it is refused (`INPUT_INVALID`, reason `UNKNOWN_ARGUMENT`).
 
 ```text
@@ -121,6 +121,13 @@ usage: canon divergences resolve <SCENARIO_ID> --actor <ACTOR_ID> [--project <PR
 ```
 ```bash
 canon divergences resolve auth.login.01 --actor alice --role reviewer --json
+```
+```text
+# Lint one or more design documents against the `design-doc/*` structural rules
+usage: canon docs check [<PATH>]* [--section-only] [--supersedes <FILE>]
+```
+```bash
+canon docs check docs/01-design.md --json
 ```
 ```text
 # Read one file a change holds, with its bytes
@@ -304,6 +311,13 @@ usage: canon reviews scenario <SCENARIO_ID>+ --actor <ACTOR_ID> (--upstream-ref 
 ```
 ```bash
 canon reviews scenario auth.login.01 --actor alice --original-spec-ref docs/prd.md --role reviewer --session reviewer-session --json
+```
+```text
+# Write one attributed surface Review record directly to the ledger covering a named product surface and one or more subjects (`--subjects`)
+usage: canon reviews surface <NAME> --subjects <SUBJECT_ID> --verdict <pass|reject> --fidelity <shown|partly|not-shown> --actor <ACTOR_ID> [--except <TEXT>]* [--code-scope <TEXT>]* [--note <TEXT>] [--project <PROJECT_ID>] [--rev <REV>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
+```
+```bash
+canon reviews surface login --subjects demo --verdict pass --fidelity shown --actor alice --session reviewer-session --json
 ```
 ```text
 # Validate spec/roadmap.json (v2), and the status snapshot (v3) that `roadmap.status_path` names, against local git history and the canon ledger; reads only

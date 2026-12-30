@@ -254,6 +254,7 @@ pub const COLLECTIONS: &[(&str, bool, Option<&str>)] = &[
     ("roadmap", false, None),
     ("milestones", false, None),
     ("graph", true, None),
+    ("docs", true, None),
     ("skills", false, None),
 ];
 
@@ -401,6 +402,10 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("reviews brief", &["change", "actor", "round", "verdict"]),
     ("reviews change", &["change", "actor"]),
     ("reviews scenario", &["scenarios", "actor"]),
+    (
+        "reviews surface",
+        &["surface", "subjects", "verdict", "fidelity", "actor"],
+    ),
     ("runs create", &["regime"]),
     ("runs end", &["id", "runOutcome"]),
     ("scenarios create", &["id", "title"]),
@@ -866,8 +871,12 @@ fn op_of(root: &mut Command, path: &str, stage: Stage) -> Built<Op> {
     for validator in crate::arg_rules::validators_for(path) {
         let relaxed =
             relaxed.get_or_insert_with(|| crate::arg_rules::relaxed::leaf(cmd.clone(), path));
-        let rejects = validator
-            .rejects
+        let reject_lines = if stage == Stage::Full {
+            validator.rejects
+        } else {
+            &validator.rejects[..validator.rejects.len().min(1)]
+        };
+        let rejects = reject_lines
             .iter()
             .map(|line| document_of(relaxed, path, line))
             .collect::<Built<Vec<_>>>()?;

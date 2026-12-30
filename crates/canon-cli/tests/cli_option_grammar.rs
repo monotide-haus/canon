@@ -54,6 +54,7 @@ const PLACEHOLDERS: &[&str] = &[
     "REVIEW_OUTCOME",
     "RESULT",
     "VERDICT",
+    "FIDELITY",
     "ROLE",
     "CHANGE_KIND",
     "FLOW_ID",
@@ -97,6 +98,7 @@ const NO_REPO: &[&str] = &[
     "regime-show",
     "skills get",
     "skills list",
+    "docs check",
     "login",
     "logout",
 ];
@@ -115,7 +117,8 @@ const REPEATABLE_DIFFERS: &[&str] = &["scenario", "kind", "ref", "digest", "mile
 /// the plan review's `approve|revise`, where `evidence add --verdict` is the evidence's `faithful|not-applicable|divergent`. The leaf keeps the
 /// value name (`VERDICT`) and is left out of the shared value set. `--digest` (`brief approve` repeats it, once per change; `review brief`
 /// takes the one) is in [`REPEATABLE_DIFFERS`].
-const OWN_MEANING: &[(&str, &str)] = &[("verdict", "reviews brief")];
+const OWN_MEANING: &[(&str, &str)] =
+    &[("verdict", "reviews brief"), ("verdict", "reviews surface")];
 
 fn all_options() -> Vec<(String, &'static Value)> {
     let mut out = Vec::new();

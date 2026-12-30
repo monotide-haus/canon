@@ -231,11 +231,32 @@ pub(crate) fn collect_violations(
         changes,
         scope.is_some(),
     );
+    // Exception-status checks: overdue hotfix PIRs (always scoped strictly to the overdue subject)
+    // and meaning-based surface review staleness.
+    let hotfix_pir = canon_gate::exception_status::hotfix_pir_violations(gate_context);
+    let surface_reviews = canon_gate::exception_status::latest_surface_reviews(gate_context);
+    let surface_stale =
+        canon_gate::exception_status::surface_review_stale_violations(repo, gate_context)
+            .into_iter()
+            .filter(|v| {
+                scope.is_none_or(|scope| {
+                    surface_reviews
+                        .get(&v.subject)
+                        .and_then(|r| r.surface.as_ref())
+                        .is_some_and(|sr| {
+                            sr.subjects
+                                .iter()
+                                .any(|subject_id| scope.holds(subject_id.as_str()))
+                        })
+                })
+            });
     // An approval that no longer holds fails closed (0.22 D3); a policy never approved is only an advisory below.
     let mut found: Vec<canon_gate::Violation> = checked
         .into_iter()
         .chain(unrefreshable)
         .chain(reverify)
+        .chain(hotfix_pir)
+        .chain(surface_stale)
         .chain(crate::policy_approval::violation(repo))
         .chain(workflows)
         // The roadmap is of the whole repository, and of no change.

@@ -71,7 +71,7 @@ use std::path::Path;
 // The raw (pre-compile) shapes `policy.yaml` is parsed with are canon-model's (0.57): the committed
 // `policy-yaml.schema.json` is generated from them. The gate keeps its own words for them.
 use canon_model::files::policy_yaml::{
-    FlatOrCel as RawField, PolicyYaml as RawPolicy, TrustLevel, KNOWN_TOP_LEVEL_KEYS,
+    FlatOrCel as RawField, HotfixSection, PolicyYaml as RawPolicy, TrustLevel, KNOWN_TOP_LEVEL_KEYS,
 };
 use canon_model::RecordKind;
 use canon_policy::{bindings_for, compile, BindingSet, SchemaRegistry};
@@ -99,12 +99,15 @@ pub const POLICY_YAML_RELATIVE_PATH: &str = canon_model::paths::POLICY_FILE;
 /// makes.
 pub const POLICY_BINDING_KIND: RecordKind = RecordKind::Evidence;
 
+/// Hard upper bound for `hotfix.max_pir_days` (days).
+pub const MAX_HOTFIX_PIR_DAYS: u32 = 7;
+
 /// The resolved `policy.yaml`, S12 design D2's single shared object:
 /// `canon context`, `canon format`, and `canon gate` all call
 /// [`PolicyResolution::resolve`] and nothing else to obtain policy
 /// data (design decision 3/7's D7 discipline: facts on artifacts,
 /// routing in `policy.yaml`).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct PolicyResolution {
     /// Per-severity (or whatever key vocabulary a repo's `policy.yaml`
     /// declares — canon does not hardcode a severity enum) required
@@ -129,12 +132,28 @@ pub struct PolicyResolution {
     /// diagnostic; the owning gate fails closed for a present malformed
     /// section. These rules are intentionally separate from risk routing.
     pub risk_tiers: BTreeMap<String, RiskTierRule>,
+    /// Maximum allowed hotfix PIR window in days (`1..=MAX_HOTFIX_PIR_DAYS`).
+    pub hotfix_max_pir_days: u32,
     /// `lint:` (0.73): the level and the options of every lint rule, now and as each approval left them. A policy that
     /// still has a key the section replaced ([`crate::lint::OLD_KEYS`]) says nothing here until it is moved.
     pub lint: LintPolicy,
     /// Every load/compile problem `resolve()` encountered — see
     /// [`PolicyDiagnostic`].
     pub diagnostics: Vec<PolicyDiagnostic>,
+}
+
+impl Default for PolicyResolution {
+    fn default() -> Self {
+        Self {
+            trust_required: BTreeMap::new(),
+            trust_sample: BTreeMap::new(),
+            risk_routing: BTreeMap::new(),
+            risk_tiers: BTreeMap::new(),
+            hotfix_max_pir_days: MAX_HOTFIX_PIR_DAYS,
+            lint: LintPolicy::default(),
+            diagnostics: Vec::new(),
+        }
+    }
 }
 
 impl PolicyResolution {
@@ -182,6 +201,7 @@ impl PolicyResolution {
         let risk_routing =
             compile_map(raw.risk_routing, "risk_routing", bindings, &mut diagnostics);
         let risk_tiers = resolve_risk_tiers(raw.risk_tiers, &mut diagnostics);
+        let hotfix_max_pir_days = resolve_hotfix_max_pir_days(raw.hotfix, &mut diagnostics);
         // Judged from the text, as the switch reads it ([`advisory_in`]), so that both call the same section malformed.
         let advisory = raw.advisory.is_some().then(|| {
             canon_store::eio::read_to_string(&policy_path)
@@ -214,9 +234,21 @@ impl PolicyResolution {
             trust_sample,
             risk_routing,
             risk_tiers,
+            hotfix_max_pir_days,
             lint,
             diagnostics,
         }
+    }
+
+    /// Returns the error detail if `.canon/policy.yaml` carried a malformed `hotfix:` section.
+    pub fn hotfix_section_error(&self) -> Option<&str> {
+        self.diagnostics.iter().find_map(|d| match d {
+            PolicyDiagnostic::InvalidSection {
+                section: "hotfix",
+                detail,
+            } => Some(detail.as_str()),
+            _ => None,
+        })
     }
 
     /// The required [`TrustLevel`] for `key` (whatever vocabulary this
@@ -400,6 +432,37 @@ fn compile_map<T>(
             .map(|field| (key, field))
         })
         .collect()
+}
+
+fn resolve_hotfix_max_pir_days(
+    raw: Option<serde_yaml::Value>,
+    diagnostics: &mut Vec<PolicyDiagnostic>,
+) -> u32 {
+    let Some(value) = raw else {
+        return MAX_HOTFIX_PIR_DAYS;
+    };
+    match serde_yaml::from_value::<HotfixSection>(value) {
+        Ok(section) if section.max_pir_days >= 1 && section.max_pir_days <= MAX_HOTFIX_PIR_DAYS => {
+            section.max_pir_days
+        }
+        Ok(section) => {
+            diagnostics.push(PolicyDiagnostic::InvalidSection {
+                section: "hotfix",
+                detail: format!(
+                    "max_pir_days must be between 1 and {MAX_HOTFIX_PIR_DAYS} (got {})",
+                    section.max_pir_days
+                ),
+            });
+            MAX_HOTFIX_PIR_DAYS
+        }
+        Err(err) => {
+            diagnostics.push(PolicyDiagnostic::InvalidSection {
+                section: "hotfix",
+                detail: err.to_string(),
+            });
+            MAX_HOTFIX_PIR_DAYS
+        }
+    }
 }
 
 #[cfg(test)]

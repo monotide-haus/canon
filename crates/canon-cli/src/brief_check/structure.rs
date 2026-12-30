@@ -333,30 +333,6 @@ pub(crate) fn touches_rules(out: &mut Out, brief: &Brief, words: &Words) {
     }
 }
 
-/// The lines a delegated approval asks about (0.63.1), those of a kind `touches` declares left out.
-pub(crate) fn word_rules(out: &mut Out, text: &str, brief: &Brief, words: &Words) {
-    let declared = brief
-        .frontmatter
-        .as_ref()
-        .and_then(|front| front.touches.as_deref())
-        .unwrap_or_default();
-    for line in brief_words::asked(text, brief, words) {
-        if declared.contains(&line.touch) {
-            continue;
-        }
-        let rule = brief_words::rule_of(line.touch);
-        let kind = line.touch.as_str();
-        let section = line.section;
-        out.push(
-            rule,
-            (section != brief_words::WHOLE_BRIEF).then_some(section),
-            line.line,
-            line.text,
-            format!("a delegation that keeps {kind} out asks for an answer to this line: add `{kind}` to `touches` when the change does that, else a `waive` entry with `rule: {rule}`, `section: {section}`, `match: \"<text of the line>\"` and `reason`"),
-        );
-    }
-}
-
 /// Flow-step rules and the detail-to-flow match. Returns the flow ids
 /// (first occurrences, in order) with the line each is on.
 pub(crate) fn flow_and_detail(out: &mut Out, secs: &[Section]) -> Vec<(String, usize)> {
@@ -508,10 +484,10 @@ pub(crate) fn apply_waivers(
             .as_deref()
             .map(str::trim)
             .filter(|r| !r.is_empty());
-        let needle_ok = match &entry.match_text {
-            Some(text) => !text.trim().is_empty(),
-            None => !rule.is_some_and(|(rule, _)| brief_words::needs_match(rule)),
-        };
+        let needle_ok = entry
+            .match_text
+            .as_deref()
+            .is_none_or(|text| !text.trim().is_empty());
         match (rule, section, reason) {
             (Some((rule, level)), Some(section), Some(reason)) if needle_ok && entry.unknown_keys.is_empty() && entry.not_text.is_empty() => {
                 let match_text = entry.match_text.clone();
@@ -535,7 +511,7 @@ pub(crate) fn apply_waivers(
                     if entry.reason.as_deref().is_none_or(|r| r.trim().is_empty()) { ", no reason" } else { "" }
                 )),
                 matched: None,
-                hint: "write each `waive` entry with `rule: <rule-id>` (a known id), `section: <section key or brief>` and `reason: \"<why>\"` that is not empty, and optionally `match: \"<text>\"`, which `brief.deletion-word` and `brief.contact-word` require; no other key".to_string(),
+                hint: "write each `waive` entry with `rule: <rule-id>` (a known id), `section: <section key or brief>` and `reason: \"<why>\"` that is not empty, and optionally `match: \"<text>\"`; no other key".to_string(),
             }),
         }
     }

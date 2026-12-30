@@ -201,7 +201,7 @@
       "dependsOn": [
         "plan-graph-tracking-and-calibration"
       ],
-      "id": "formal-evidence-and-work-due",
+      "id": "exception-status-and-guards",
       "links": {
         "release": {
           "tagPrefix": "v",
@@ -209,6 +209,24 @@
         }
       },
       "order": 13,
+      "owner": "canon-owner",
+      "priority": "P0",
+      "stage": "proof",
+      "target": "2026-12-31",
+      "title": "예외 상태(adopted·hotfixed)와 서피스 리뷰, 구조 기반 문서 린트·지시 가드를 도입한다"
+    },
+    {
+      "dependsOn": [
+        "exception-status-and-guards"
+      ],
+      "id": "formal-evidence-and-work-due",
+      "links": {
+        "release": {
+          "tagPrefix": "v",
+          "version": "0.78.0"
+        }
+      },
+      "order": 14,
       "owner": "canon-owner",
       "priority": "P1",
       "stage": "proof",

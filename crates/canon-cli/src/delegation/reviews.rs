@@ -3,9 +3,7 @@
 use super::scope::out_of_scope;
 use super::standing::{read, reviews_hold};
 use super::touches::{risks, BriefFacts};
-use super::QUOTED_LINES;
 use crate::brief_bind::Judge;
-use crate::brief_words;
 use crate::brief_words::Words;
 use canon_gate::lint::RuleId;
 use canon_gate::GateContext;
@@ -123,11 +121,10 @@ pub(crate) struct NewRisk {
 }
 
 /// The risk the brief `text` was given since a plan review read `read` of it; `None` when it was given none. `changes` are the
-/// edits of its contract: without one only `touches`, which is outside it, can have gained a risk. What can be told is what
-/// `touches` lists and, by `words`, what of a changed section speaks of deleting or contacting and was not in it as it stands.
+/// edits of its contract: without one only `touches`, which is outside it, can have gained a risk.
 pub(crate) fn new_risk(
     text: &str,
-    words: &Words,
+    _words: &Words,
     read: &BriefRead,
     changes: Option<&ContractChanges>,
 ) -> Option<NewRisk> {
@@ -154,40 +151,6 @@ pub(crate) fn new_risk(
                 ));
             }
         }
-    }
-    let mut lines: Vec<brief_words::RiskLine> =
-        brief_words::risk_lines(&text, words, &read.required);
-    lines.retain(|line| {
-        changes.is_some_and(|changes| changes.sections.contains(&line.section))
-            && read.risk_lines.as_ref().is_none_or(|known| {
-                known
-                    .get(&line.section)
-                    .is_none_or(|digests| !digests.contains(&line.digest))
-            })
-    });
-    if !lines.is_empty() {
-        let what = if read.risk_lines.is_some() {
-            "passage(s) about deleting or contacting that review did not read there as they stand"
-        } else {
-            "passage(s) about deleting or contacting in a changed section, and that review, recorded before the policy had `review_holds: later-edits`, does not say which it read"
-        };
-        let mut quoted: Vec<String> = lines
-            .iter()
-            .take(QUOTED_LINES)
-            .map(|line| {
-                format!(
-                    "{} line {} ({}): {}",
-                    line.section,
-                    line.line,
-                    line.touch.as_str(),
-                    crate::brief_check::excerpt(&line.text)
-                )
-            })
-            .collect();
-        if lines.len() > QUOTED_LINES {
-            quoted.push(format!("and {} more", lines.len() - QUOTED_LINES));
-        }
-        why.push(format!("{} {what}: {}", lines.len(), quoted.join("; ")));
     }
     (!why.is_empty()).then(|| NewRisk {
         undeclared,

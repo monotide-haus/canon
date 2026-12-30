@@ -58,7 +58,8 @@ pub use preservation::{
 pub use review::{
     ActDelegation, ApprovalRelay, CheckPin, Escalation, EvidencePin, FindingStage, FirstFixed,
     FixSeen, PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, ProvenanceRef, Review,
-    ReviewArtifact, ReviewOutcome, ReviewOutcomeError, ReviewPins,
+    ReviewArtifact, ReviewOutcome, ReviewOutcomeError, ReviewPins, SurfaceFidelity,
+    SurfaceFidelityError, SurfaceReview, SurfaceVerdict, SurfaceVerdictError,
 };
 pub use run::{
     ContextSnapshot, PolicySnapshot, Run, RunLineage, RunStatus, SkillSnapshot, StrategyRef,
@@ -66,7 +67,10 @@ pub use run::{
 pub use scenario::{Scenario, ScenarioStep, StepOrigin};
 pub use scenario_state::{ScenarioDecision, ScenarioState};
 pub use strategy::{StrategyItem, StrategyPromotionApproval, StrategyRollbackApproval};
-pub use subject::{Reopen, StatusOverride, StatusReason, Subject, SubjectStatus, WaivedViolation};
+pub use subject::{
+    HotfixInfo, Reopen, StatusOverride, StatusReason, StepState, Subject, SubjectStatus,
+    SubjectStepStatus, WaivedViolation,
+};
 pub use task::{Task, TaskStatus};
 pub use trajectory::Trajectory;
 pub use workflow_event::{VerifyVerdict, WorkflowEvent, WorkflowEventKind};

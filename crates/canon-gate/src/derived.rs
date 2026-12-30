@@ -236,6 +236,7 @@ impl ReviewFold {
                 r.scenario_id.clone(),
                 r.change_id.clone(),
                 r.is_plan(),
+                r.surface.as_ref().map(|s| s.surface.clone()),
                 r.reviewer.clone(),
             )
         });

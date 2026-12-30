@@ -811,7 +811,7 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
     let reason = "the private reason";
     let take = json!({"id": id, "reason": reason});
     world.ok("works.take-over", take, call("k3"));
-    let result = "the-private-decision";
+    let result = "ADR-999-private";
     let close = json!({"work": id, "delivered": [format!("text=decision:{result}")]});
     world.ok("works.close", close, call("k4"));
     world.back_up();
@@ -1833,6 +1833,10 @@ fn works_milestone_17_a_fetched_roadmap_is_seen_without_a_write() {
     git(&world.folder(REPOSITORY), &["fetch", "-q", &host, fetched]);
 
     works.catch_up();
+    until("the repository roadmap is read", || {
+        let shown = world.ok("works.get", json!({"id": work}), from_other());
+        shown["milestonesUnknown"].is_null()
+    });
     let shown = world.ok("works.get", json!({"id": work}), from_other());
     assert_eq!(
         shown["milestones"],

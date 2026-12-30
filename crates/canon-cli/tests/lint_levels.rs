@@ -247,6 +247,34 @@ const CASES: &[Case] = &[
     case("reference-dangling", "", None, |repo| {
         plant_finding(repo, ("gone", 1), FindingSeverity::Note, LATER, None);
     }),
+    case("surface-review-stale", "", None, |repo| {
+        write(repo, "src/ui.rs", "pub fn view() {}\n");
+        commit(repo);
+        ok(
+            repo,
+            &[
+                "reviews",
+                "surface",
+                "checkout-screen",
+                "--subjects",
+                SUBJECT,
+                "--verdict",
+                "pass",
+                "--fidelity",
+                "shown",
+                "--code-scope",
+                "src/**",
+                "--actor",
+                "rev-1",
+                "--session",
+                "s-rev-1",
+                "--as",
+                "reviewer",
+            ],
+        );
+        write(repo, "src/ui.rs", "pub fn view() { /* changed */ }\n");
+        commit(repo);
+    }),
     Case {
         shipped: true,
         ..case("workflow-scale", "", APPROVAL, |repo| {

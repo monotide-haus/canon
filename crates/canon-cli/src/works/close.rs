@@ -7,8 +7,10 @@ use canon_model::work_event::{
     AsOf, AttributionMethod, Deliverable, ResultPlace, RowOutcome, RowState, VarianceReason,
     WaitSplitStatus, WorkClosing, WorkOpening, WorkResult, WorkRow, WorkSettlement, WorkState,
 };
-use canon_model::{WorkContent, WorkEventId, WorkId};
+use canon_model::{paths, EvidenceRecord, RecordKind, WorkContent, WorkEventId, WorkId};
 use canon_store::code_commit;
+use canon_store::git_tier::GitTier;
+use canon_store::tier::{Tier, TierQuery};
 use chrono::Utc;
 
 use super::act::{self, Call};
@@ -54,35 +56,184 @@ pub(crate) fn is_elsewhere(value: &str) -> bool {
     is_word && (is_numbered || value.contains("://"))
 }
 
-/// Where a result is, as `--delivered` says it.
-fn place_of(place: &Place, row: Deliverable, value: &str) -> Result<ResultPlace, CliError> {
-    let repo = &place.repo;
-    for (prefix, make) in [
-        (
-            "evidence:",
-            ResultPlace::Evidence as fn(String) -> ResultPlace,
-        ),
-        ("decision:", ResultPlace::Decision),
-    ] {
-        if let Some(reference) = value.strip_prefix(prefix).map(str::trim) {
-            if !reference.is_empty() {
-                return Ok(make(reference.to_string()));
+/// Whether `value` is `<owner>/<name>@<7..=40 hex>`.
+fn is_qualified_commit(value: &str) -> bool {
+    value.split_once('@').is_some_and(|(repository, sha)| {
+        is_repository(repository)
+            && (7..=40).contains(&sha.len())
+            && sha.bytes().all(|b| b.is_ascii_hexdigit())
+    })
+}
+
+/// Whether `reference` matches an existing evidence record in `repo`'s ledger, staging, or archive.
+fn evidence_exists(repo: &Path, reference: &str) -> bool {
+    if reference.is_empty() || reference.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    if (reference.starts_with(".canon/ledger/kind=evidence/")
+        || reference.starts_with(".canon/archive/kind=evidence/"))
+        && is_file(repo, reference)
+    {
+        return true;
+    }
+    let matches_record = |raw: &canon_model::RawRecord| -> bool {
+        if let Ok(resolved) = canon_store::partition::resolve_name(RecordKind::Evidence, &raw.0) {
+            let stem = resolved.stem();
+            if stem == reference || format!("{stem}.json") == reference {
+                return true;
+            }
+        }
+        let Ok(record) = serde_json::from_value::<EvidenceRecord>(raw.0.clone()) else {
+            return false;
+        };
+        if let Some(digest) = record.envelope.digest.as_deref() {
+            if digest == reference {
+                return true;
+            }
+            let hex = digest.strip_prefix("sha256:").unwrap_or(digest);
+            let needle = reference.strip_prefix("sha256:").unwrap_or(reference);
+            if hex == needle || (needle.len() >= 12 && hex.starts_with(needle)) {
+                return true;
+            }
+        }
+        if let Some(sha) = record.evidence_sha.as_ref().map(canon_model::Sha::as_str) {
+            let needle = reference.strip_prefix("sha256:").unwrap_or(reference);
+            if sha == needle || (needle.len() >= 12 && sha.starts_with(needle)) {
+                return true;
+            }
+        }
+        record
+            .run_id
+            .as_ref()
+            .is_some_and(|id| id.to_string() == reference)
+            || record
+                .scenario_id
+                .as_ref()
+                .is_some_and(|id| id.as_str() == reference)
+            || record
+                .task_id
+                .as_ref()
+                .is_some_and(|id| id.as_str() == reference)
+    };
+    let ledger_root = repo.join(paths::LEDGER_DIR);
+    let mut dirs = Vec::new();
+    if ledger_root.is_dir() {
+        dirs.push(ledger_root.clone());
+    }
+    let staging = crate::gate::evidence_staging_dir(&ledger_root);
+    if staging.is_dir() {
+        dirs.push(staging);
+    }
+    for dir in dirs {
+        let tier = GitTier::new(dir);
+        if let Ok(read) = tier.read(&TierQuery::kind(RecordKind::Evidence)) {
+            if read.records.iter().any(matches_record) {
+                return true;
+            }
+        }
+        if let Ok(history) = tier.read_history(RecordKind::Evidence) {
+            if history.records.iter().any(matches_record) {
+                return true;
             }
         }
     }
+    false
+}
+
+/// Whether `reference` is a structured decision reference (not a generic placeholder word).
+fn is_valid_decision_ref(repo: &Path, reference: &str) -> bool {
+    if reference.is_empty() || reference.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    let lower = reference.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "none"
+            | "done"
+            | "ok"
+            | "yes"
+            | "no"
+            | "n/a"
+            | "na"
+            | "wip"
+            | "tbd"
+            | "todo"
+            | "fixed"
+            | "completed"
+            | "unknown"
+            | "placeholder"
+            | "null"
+            | "true"
+            | "false"
+    ) {
+        return false;
+    }
+    if is_elsewhere(reference) || is_file(repo, reference) {
+        return true;
+    }
+    if let Some(num) = reference.strip_prefix('#') {
+        return !num.is_empty() && num.bytes().all(|b| b.is_ascii_digit());
+    }
+    if reference.bytes().all(|b| b.is_ascii_digit()) {
+        return true;
+    }
+    let allowed =
+        |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'#' | b'/');
+    let has_separator = reference
+        .bytes()
+        .any(|b| matches!(b, b'-' | b'_' | b':' | b'#' | b'/'));
+    let has_digit = reference.bytes().any(|b| b.is_ascii_digit());
+    reference
+        .bytes()
+        .next()
+        .is_some_and(|b| b.is_ascii_alphabetic())
+        && reference.bytes().all(allowed)
+        && has_separator
+        && has_digit
+}
+
+/// Where a result is, as `--delivered` says it.
+fn place_of(place: &Place, row: Deliverable, value: &str) -> Result<ResultPlace, CliError> {
+    let repo = &place.repo;
+    if let Some(reference) = value.strip_prefix("evidence:").map(str::trim) {
+        if evidence_exists(repo, reference) {
+            return Ok(ResultPlace::Evidence(reference.to_string()));
+        }
+        return Err(invalid(
+            "/delivered",
+            format!(
+                "the result of `{}`, `{value}`, names no recorded evidence in this repository",
+                row.as_str()
+            ),
+            "record evidence first (`canon evidence add`), then pass its digest, run id, scenario id, or task id as `evidence:<id>`",
+        ));
+    }
+    if let Some(reference) = value.strip_prefix("decision:").map(str::trim) {
+        if is_valid_decision_ref(repo, reference) {
+            return Ok(ResultPlace::Decision(reference.to_string()));
+        }
+        return Err(invalid(
+            "/delivered",
+            format!(
+                "the result of `{}`, `{value}`, is not a structured decision reference",
+                row.as_str()
+            ),
+            "name a structured decision id (such as `decision:ADR-42`, `decision:#12`, `decision:org/repo#7`), a URL, or a file path in the repository",
+        ));
+    }
     let is_id = (7..=64).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_hexdigit());
     if place.is_without_code() {
-        if is_id || is_elsewhere(value) {
+        if is_elsewhere(value) || is_qualified_commit(value) {
             return Ok(ResultPlace::Reference(value.to_string()));
         }
         return Err(invalid(
             "/delivered",
             format!(
-                "the result of `{}`, `{value}`, is no place outside {}, which has no code",
+                "the result of `{}`, `{value}`, is no verifiable reference outside {}, which has no code",
                 row.as_str(),
                 place.here
             ),
-            "name a commit, `<owner/name>#<number>`, an address, `evidence:<id>` or `decision:<reference>`",
+            "name `<owner/name>@<commit>`, `<owner/name>#<number>`, a URL, a recorded `evidence:<id>`, or a structured `decision:<reference>`",
         ));
     }
     if is_id {
@@ -99,7 +250,7 @@ fn place_of(place: &Place, row: Deliverable, value: &str) -> Result<ResultPlace,
             "the result of `{}`, `{value}`, is no commit and no file of this repository",
             row.as_str()
         ),
-        "name a commit that is pushed, a file by its path in the repository, `evidence:<id>` or `decision:<reference>`",
+        "name a commit that is pushed, a file by its path in the repository, a recorded `evidence:<id>`, or a structured `decision:<reference>`",
     ))
 }
 

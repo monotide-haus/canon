@@ -1106,7 +1106,7 @@ fn gate_review_holds_12_the_gate_asks_again_without_the_setting_and_for_a_new_ri
     let fixture = settled_under(&later);
     let repo = fixture.repo();
     edit_untouching(repo, "Deleting the account.");
-    waits_for_review(repo, 3);
+    assert_settled(repo, "prose edit without new touches risk");
 
     // The value alone: the contract is the one the review read.
     let text = std::fs::read_to_string(change_file(repo, "brief.md")).unwrap();

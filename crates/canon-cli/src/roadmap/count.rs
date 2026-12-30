@@ -96,6 +96,19 @@ pub(crate) fn progress_of(judgement: &Judgement) -> MilestoneProgress {
             progress.unknown = judgement.not_read.len();
         }
         Counted::Subjects { named, shipped } => {
+            let unverified = judgement
+                .left
+                .iter()
+                .filter(|left| {
+                    matches!(
+                        left,
+                        Left::Subject {
+                            status: SubjectStatus::Adopted | SubjectStatus::Hotfixed,
+                            ..
+                        }
+                    )
+                })
+                .count();
             let in_progress = judgement
                 .left
                 .iter()
@@ -111,8 +124,9 @@ pub(crate) fn progress_of(judgement: &Judgement) -> MilestoneProgress {
                 .count();
             let remaining = named.saturating_sub(*shipped);
             progress.done = *shipped;
-            progress.in_progress = in_progress.min(remaining);
-            progress.open = remaining.saturating_sub(progress.in_progress);
+            progress.unverified = unverified.min(remaining);
+            progress.in_progress = in_progress.min(remaining.saturating_sub(progress.unverified));
+            progress.open = remaining.saturating_sub(progress.unverified + progress.in_progress);
             progress.unknown = judgement.not_read.len();
         }
         Counted::Release { exists, .. } => {
@@ -581,7 +595,11 @@ fn subjects(links: &Links, known: &Known<'_>) -> Tally {
         named += 1;
         tally.started |= matches!(
             status,
-            SubjectStatus::Building | SubjectStatus::Verifying | SubjectStatus::Shipped
+            SubjectStatus::Building
+                | SubjectStatus::Verifying
+                | SubjectStatus::Shipped
+                | SubjectStatus::Adopted
+                | SubjectStatus::Hotfixed
         );
         if status == SubjectStatus::Shipped {
             shipped += 1;

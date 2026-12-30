@@ -980,6 +980,9 @@ pub(crate) fn open(
     let came = import.map(|import| import.for_repositories.as_slice());
     let whose = target::whose(&place, &args.for_repository, came)?;
     let whose = whose.as_deref();
+    if !repeat {
+        super::directive_parts::require_directive_parts(&place, &args.directive, &args.items)?;
+    }
     target::check_rows(&place, whose, &list)?;
     let targets = target::targets(&place, whose, &args.items)?;
     let kind = args.work_kind.map_or(WorkKind::Fix, WorkKind::from);

@@ -629,6 +629,8 @@ fn subject_status_str(status: SubjectStatus) -> &'static str {
         SubjectStatus::Building => "building",
         SubjectStatus::Verifying => "verifying",
         SubjectStatus::Shipped => "shipped",
+        SubjectStatus::Adopted => "adopted",
+        SubjectStatus::Hotfixed => "hotfixed",
         SubjectStatus::Retired => "retired",
     }
 }

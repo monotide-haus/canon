@@ -1415,6 +1415,7 @@ fn atip_contract11_04_every_reason_canon_emits_is_registered_under_its_code_and_
             "BATCH_UNSUPPORTED",
             "CONSTRAINT",
             "CONTROL_IN_DOCUMENT",
+            "DIRECTIVE_PART_REQUIRED",
             "EMPTY",
             "FILE_REF_UNREADABLE",
             "INVALID_VALUE",

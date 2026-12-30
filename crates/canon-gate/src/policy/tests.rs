@@ -416,7 +416,7 @@ fn an_unknown_top_level_key_is_diagnosed_and_known_keys_still_resolve() {
         .to_string();
     assert_eq!(
             rendered,
-            "risk_tier: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, lint, query, risk_approvals, \
+            "risk_tier: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, hotfix, lint, query, risk_approvals, \
              risk_routing, risk_tiers, schema, trust_required, trust_sample) — the gate refuses rather than ignoring it"
         );
 }

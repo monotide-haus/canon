@@ -495,22 +495,6 @@ fn unanswered(
     };
     let mut open = Vec::new();
     let mut unread = true;
-    for line in brief
-        .asked
-        .iter()
-        .filter(|line| untouched.contains(&line.touch))
-    {
-        if let Some(written) = open_answer(&|answer| brief_words::covers(answer, line)) {
-            unread &= written;
-            open.push(format!(
-                "{} line {} ({}): {}",
-                line.section,
-                line.line,
-                line.touch.as_str(),
-                crate::brief_check::excerpt(&line.text)
-            ));
-        }
-    }
     if brief.no_kind {
         if let Some(written) = open_answer(&|answer| {
             answer.rule == brief_words::NO_KIND_RULE && answer.section == brief_words::WHOLE_BRIEF

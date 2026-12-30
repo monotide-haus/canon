@@ -63,6 +63,17 @@
     "domain": {
       "type": "string"
     },
+    "hotfix": {
+      "description": "Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.\nCleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HotfixInfo"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "kind": {
       "$ref": "#/$defs/RecordKind"
     },
@@ -212,6 +223,46 @@
     "ChangeId": {
       "description": "change slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the directory name under `.canon/changes/` (or an external plan's change) — joins: change ↔ tasks ↔ specs",
       "type": "string"
+    },
+    "HotfixInfo": {
+      "description": "Exception-status metadata recorded when a subject enters `hotfixed`.",
+      "type": "object",
+      "properties": {
+        "actor": {
+          "description": "Actor that entered the hotfix state.",
+          "$ref": "#/$defs/Actor"
+        },
+        "change_id": {
+          "description": "Optional hotfix change id whose review and evidence must pass for PIR restoration.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChangeId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pir_due_at": {
+          "description": "Deadline by which the post-incident review must complete (`<= 7` days from entry).",
+          "type": "string",
+          "format": "date-time"
+        },
+        "prior_status": {
+          "description": "Lifecycle status before entering `hotfixed` (restored once PIR completes).",
+          "$ref": "#/$defs/SubjectStatus"
+        },
+        "reason": {
+          "description": "One-line operator reason for the hotfix.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "prior_status",
+        "pir_due_at",
+        "reason",
+        "actor"
+      ]
     },
     "PassedRefusal": {
       "description": "One refusal advisory mode turned into a warning.",
@@ -382,7 +433,7 @@
       "type": "string"
     },
     "SubjectStatus": {
-      "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`. Transitions are policy-gated (CEL) at the CLI/gate layer\n(s35 seam); this enum owns only the closed set and its stable\nsnake_case wire spelling.",
+      "description": "A `Subject`'s lifecycle (s36 design D1): the states a product unit\nmoves through, `proposed → specced → building → verifying → shipped\n→ retired`, plus explicit exception states `adopted` and `hotfixed`.\nTransitions are policy-gated at the CLI/gate layer; this enum owns\nonly the closed set and its stable snake_case wire spelling.",
       "type": "string",
       "enum": [
         "proposed",
@@ -390,6 +441,8 @@
         "building",
         "verifying",
         "shipped",
+        "adopted",
+        "hotfixed",
         "retired"
       ]
     },

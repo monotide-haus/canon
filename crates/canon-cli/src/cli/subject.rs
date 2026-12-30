@@ -98,15 +98,21 @@ pub struct SubjectMoveArgs {
     /// The subject to move
     #[arg(id = "id", value_name = "ID", value_parser = crate::subject::parse_subject_id)]
     pub subject: SubjectId,
-    /// The state to move the subject to (proposed/specced/building/verifying/shipped/retired)
+    /// The state to move the subject to (proposed/specced/building/verifying/shipped/adopted/hotfixed/retired)
     #[arg(long, value_name = "STATE", value_parser = crate::subject::status_parser())]
     pub to: canon_model::SubjectStatus,
     /// Move anyway when only the review checks (unreviewed-promotion, open-blocker) refuse; the reason is recorded on the subject and `canon gate check` lists the gaps as advisories
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub override_reason: Option<String>,
-    /// Why the subject moves (required for shipped → verifying, optional on every other transition); recorded on the subject with the actor
+    /// Why the subject moves (required for shipped → verifying, → adopted, and → hotfixed; optional on every other transition); recorded on the subject with the actor
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub reason: Option<String>,
+    /// Post-incident review deadline in days when moving to `hotfixed` (1..=7, capped by policy `hotfix.max_pir_days`; defaults to the policy cap)
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=7))]
+    pub pir_days: Option<u32>,
+    /// Optional hotfix change id whose evidence and review will be verified on PIR restoration out of `hotfixed`
+    #[arg(long = "change", value_parser = crate::subject::parse_change_id, value_name = "CHANGE_ID")]
+    pub change_id: Option<ChangeId>,
     /// The invoking actor's id, recorded with an --override-reason waiver or a --reason
     #[arg(long = "actor", default_value = "canon", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
     pub actor_id: String,

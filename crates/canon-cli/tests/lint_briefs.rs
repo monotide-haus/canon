@@ -17,11 +17,9 @@ const LEVELS: [&str; 5] = ["off", "hint", "info", "warn", "error"];
 /// The rules that hold a ship and never an approval.
 const COVERAGE: [&str; 2] = ["brief.flow-uncovered", "brief.flow-no-failure"];
 /// The rules without a level that only tell.
-const TELLING: [&str; 7] = [
+const TELLING: [&str; 5] = [
     "brief.replaced-decision",
     "brief.design-path",
-    "brief.deletion-word",
-    "brief.contact-word",
     "brief.no-kind",
     "brief.touches-missing",
     "brief.pins-changed",
@@ -303,14 +301,6 @@ fn breaking(rule: &str) -> Draft {
         "brief.unattributed" | "brief.touches-missing" => Draft {
             policy: KEEPS,
             ..draft(FEATURE.to_string())
-        },
-        "brief.deletion-word" => Draft {
-            policy: KEEPS,
-            ..swapped(FEATURE, detail, "The server deletes the old session.")
-        },
-        "brief.contact-word" => Draft {
-            policy: KEEPS,
-            ..swapped(FEATURE, detail, "The server sends an email.")
         },
         "brief.no-kind" => Draft {
             policy: KEEPS,

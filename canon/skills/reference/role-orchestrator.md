@@ -21,7 +21,7 @@ in your ids. Use only the arguments on a line; never guess one. Ask `canon schem
 <operation> --json` only for an operation this block does not list, or after an `INPUT_INVALID` refusal.
 
 <!-- canon:generated commands-orchestrator begin -->
-Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `login`, `logout`, `regime-show`, `schema`, `selftest`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
+Every operation takes `--as <ROLE>` and `--json`; `--repo <DIR>` too, except `completion`, `docs check`, `login`, `logout`, `regime-show`, `schema`, `selftest`, `skills get`, `skills list`. `--input <JSON|FILE|->` runs an operation from one JSON document (an array is a batch) and is on every operation. Its keys are the argument names in camelCase, operands included (`id`), singular even when the argument repeats (the value is then an array; `[]` is equivalent to leaving the key out), and a number is a JSON number. An argv integer is `-?(0|[1-9][0-9]*)`: `+1` and `01` are refused. `--fields <FIELDS>` is a comma list of the paths `canon schema <OPERATION> --json` declares under `outputs[].fields.paths`; a path is the record's own key, spelled as the answer spells it.
 A `usage:` line shows the syntax and is not itself a command to run (the runnable example under it is): `<X>` is a value, `[x]` optional, `a | b` a choice, `(a | b)` exactly one is required, `[--x <V>]*` may repeat, `<X>+` is one or more, `[--a --b <V>]` go together. An argument that is not on the line does not exist: it is refused (`INPUT_INVALID`, reason `UNKNOWN_ARGUMENT`).
 
 ```text
@@ -199,6 +199,13 @@ usage: canon divergences list [--as-of <TIMESTAMP>] [--limit <LIMIT> | --all] [-
 ```
 ```bash
 canon divergences list --as-of 2030-01-01 --json
+```
+```text
+# Lint one or more design documents against the `design-doc/*` structural rules
+usage: canon docs check [<PATH>]* [--section-only] [--supersedes <FILE>]
+```
+```bash
+canon docs check docs/01-design.md --json
 ```
 ```text
 # Emit DSSE 1.0.2 JCS statement and PAE bytes for external Ed25519 signing
@@ -606,7 +613,7 @@ canon subjects get demo --json
 ```
 ```text
 # Move a subject to another lifecycle state (shipping is evidence-gated; with the lint rule review-missing, entering its scope is review-gated; shipped → verifying reopens with --reason)
-usage: canon subjects move <ID> --to <proposed|specced|building|verifying|shipped|retired> [--override-reason <TEXT>] [--reason <TEXT>] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+usage: canon subjects move <ID> --to <proposed|specced|building|verifying|shipped|adopted|hotfixed|retired> [--override-reason <TEXT>] [--reason <TEXT>] [--pir-days <N>] [--change <CHANGE_ID>] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
 ```
 ```bash
 canon subjects move demo --to specced --json

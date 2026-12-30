@@ -449,13 +449,18 @@ fn a_subject_status_off_the_chain_lists_the_states_it_may_move_to() {
             "building",
             "verifying",
             "shipped",
+            "adopted",
+            "hotfixed",
             "retired"
         ]
     );
     // A known state that is not the next step names the next steps.
     let e = error_of(dir.path(), &["subjects", "move", "demo", "--to", "shipped"]);
     assert_eq!(e["code"], "SUBJECT_CONFLICT");
-    assert_eq!(strings(&e["expected"]), ["specced", "retired"]);
+    assert_eq!(
+        strings(&e["expected"]),
+        ["specced", "adopted", "hotfixed", "retired"]
+    );
 }
 
 #[test]

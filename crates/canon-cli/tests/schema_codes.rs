@@ -233,6 +233,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "reviews brief",
             "reviews change",
             "reviews scenario",
+            "reviews surface",
             "scenarios retire",
             "scenarios supersede",
             "subjects move",
@@ -514,6 +515,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("works/target.rs", &["works open", "works describe"]),
     ("works/list.rs", &["works list"]),
     ("works/machine.rs", &["works-backup"]),
+    ("works/directive_parts.rs", &["works open"]),
     ("works/open.rs", &["works open", "works describe"]),
     (
         "works/open_state.rs",
@@ -766,7 +768,12 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     (
         "run/review.rs",
-        &["reviews scenario", "reviews change", "reviews brief"],
+        &[
+            "reviews scenario",
+            "reviews change",
+            "reviews brief",
+            "reviews surface",
+        ],
     ),
     // `denied_with_delegation`: the `ACTOR_DENIED` of `brief approve` with the delegated call first.
     ("run/brief.rs", &["briefs approve"]),
@@ -844,11 +851,18 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         &["query", "findings list", "divergences list", "export"],
     ),
     // `ScopeError::to_cli_error`, emitted by `query`.
+    ("docs_check.rs", &["docs check"]),
     ("query.rs", &["query"]),
     ("retention.rs", &["export", "purge"]),
+    ("review_surface.rs", &["reviews surface"]),
     (
         "review.rs",
-        &["reviews scenario", "reviews change", "reviews brief"],
+        &[
+            "reviews scenario",
+            "reviews change",
+            "reviews brief",
+            "reviews surface",
+        ],
     ),
     // The review round cap (0.61): its refusals are built here and emitted by both round-taking commands.
     ("round_cap.rs", &["reviews brief", "findings create"]),
@@ -898,6 +912,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "reviews brief",
             "reviews change",
             "reviews scenario",
+            "reviews surface",
             "scenarios create",
             "scenarios retire",
             "scenarios supersede",

@@ -1,4 +1,4 @@
-canon: SUBJECT_CONFLICT: invalid transition proposed → shipped (allowed: the chain proposed → specced → building → verifying → shipped, shipped → verifying to reopen with --reason, or any non-retired state → retired)
+canon: SUBJECT_CONFLICT: invalid transition proposed → shipped (allowed: proposed → specced → building → verifying → shipped, shipped → verifying to reopen with --reason, → adopted with surface review, → hotfixed with --reason, hotfixed → prior status after PIR, or any non-retired state → retired)
   field: /to
-  expected: specced, retired
-  hint: follow the chain proposed → specced → building → verifying → shipped; `canon subjects move <id>` shows where the subject stands
+  expected: specced, adopted, hotfixed, retired
+  hint: follow the chain proposed → specced → building → verifying → shipped, or use an explicit exception transition (`--to adopted`, `--to hotfixed`, or restore prior status after PIR)

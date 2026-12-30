@@ -36,7 +36,10 @@ pub(crate) fn next_status(status: SubjectStatus) -> Option<SubjectStatus> {
         SubjectStatus::Specced => Some(SubjectStatus::Building),
         SubjectStatus::Building => Some(SubjectStatus::Verifying),
         SubjectStatus::Verifying => Some(SubjectStatus::Shipped),
-        SubjectStatus::Shipped | SubjectStatus::Retired => None,
+        SubjectStatus::Shipped
+        | SubjectStatus::Adopted
+        | SubjectStatus::Hotfixed
+        | SubjectStatus::Retired => None,
     }
 }
 

@@ -270,6 +270,7 @@ const STRICT: &str = "lint:
     workflow-trigger: {level: error}
     task-evidence: {level: error}
     brief-unapproved: {level: error}
+    surface-review-stale: {level: error}
 risk_tiers:
   high: {rank: 1, paths: [\"**\"], effects: [], min_human_approvals: 1}
 risk_routing: {human: true}
@@ -325,6 +326,7 @@ fn every_part_of_the_policy_is_named_above(policy: PolicyResolution) {
         risk_routing: _,
         risk_tiers: _,
         lint: _,
+        hotfix_max_pir_days: _,
         diagnostics: _,
     } = policy;
     assert_eq!(canon_gate::lint::problems_in(STRICT), []);

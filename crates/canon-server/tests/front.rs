@@ -2977,6 +2977,7 @@ const NOT_ON_A_SERVER: &[(&str, &str)] = &[
     ("dashboard", "serves a port of the caller's machine"),
     ("demo-init", "makes a folder on the caller's machine"),
     ("demo-review", "plays a demonstration in a scratch folder"),
+    ("docs.", "checks design documents of a checkout"),
     ("export", "writes a file on the caller's machine"),
     ("gate.install-hooks", "installs git hooks in a checkout"),
     ("ingest-plans", "reads the plan files of a checkout"),
@@ -3109,6 +3110,7 @@ const WRITES: &[&str] = &[
     "reviews.brief",
     "reviews.change",
     "reviews.scenario",
+    "reviews.surface",
     "divergences.accept",
     "evidence.add",
     "evidence.add-all",
@@ -3530,7 +3532,7 @@ fn server_front_24_every_operation_answers_its_schema_example_as_the_folder_does
 
 /// The writes that are about one commit and are refused without its name: nobody but the caller knows which it was. A
 /// brief review and a finding of one take the default branch's tip.
-const NAMES_ITS_COMMIT: [&str; 7] = [
+const NAMES_ITS_COMMIT: [&str; 8] = [
     "ci-runs.add",
     "evidence.add",
     "evidence.add-all",
@@ -3538,6 +3540,7 @@ const NAMES_ITS_COMMIT: [&str; 7] = [
     "findings.create",
     "reviews.change",
     "reviews.scenario",
+    "reviews.surface",
 ];
 
 /// The operations no server runs that the client answers on the caller's own machine, folder or not: an answer may name them.

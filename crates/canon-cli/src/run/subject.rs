@@ -72,6 +72,8 @@ pub fn run(cmd: SubjectCommand) -> ExitCode {
             to,
             override_reason,
             reason,
+            pir_days,
+            change_id,
             actor_id,
             session,
             repo,
@@ -83,6 +85,8 @@ pub fn run(cmd: SubjectCommand) -> ExitCode {
             to,
             override_reason.as_deref(),
             reason.as_deref(),
+            pir_days,
+            change_id.as_ref(),
             crate::subject::Actor {
                 id: &actor_id,
                 session: session.session_id.as_ref(),

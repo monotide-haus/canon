@@ -5,14 +5,15 @@ use super::present_value;
 use super::{Change, Scenario, Task};
 use crate::envelope::{Actor, CanonRecord, Envelope, PassedRefusal, RecordKind};
 use crate::ids::{is_kebab_slug, ChangeId, RoleId, SubjectId};
+use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// A `Subject`'s lifecycle (s36 design D1): the states a product unit
 /// moves through, `proposed → specced → building → verifying → shipped
-/// → retired`. Transitions are policy-gated (CEL) at the CLI/gate layer
-/// (s35 seam); this enum owns only the closed set and its stable
-/// snake_case wire spelling.
+/// → retired`, plus explicit exception states `adopted` and `hotfixed`.
+/// Transitions are policy-gated at the CLI/gate layer; this enum owns
+/// only the closed set and its stable snake_case wire spelling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SubjectStatus {
@@ -21,7 +22,42 @@ pub enum SubjectStatus {
     Building,
     Verifying,
     Shipped,
+    Adopted,
+    Hotfixed,
     Retired,
+}
+
+/// Honest lifecycle step projection for a subject (`done` / `current` / `todo` / `skipped`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StepState {
+    Done,
+    Current,
+    Todo,
+    Skipped,
+}
+
+/// One lifecycle step and its projected state on a subject.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SubjectStepStatus {
+    pub step: String,
+    pub state: StepState,
+}
+
+/// Exception-status metadata recorded when a subject enters `hotfixed`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct HotfixInfo {
+    /// Lifecycle status before entering `hotfixed` (restored once PIR completes).
+    pub prior_status: SubjectStatus,
+    /// Optional hotfix change id whose review and evidence must pass for PIR restoration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_id: Option<ChangeId>,
+    /// Deadline by which the post-incident review must complete (`<= 7` days from entry).
+    pub pir_due_at: DateTime<Utc>,
+    /// One-line operator reason for the hotfix.
+    pub reason: String,
+    /// Actor that entered the hotfix state.
+    pub actor: Actor,
 }
 
 /// Validate a [`Subject`]'s `domain` at parse: SHAPE only — a kebab-case
@@ -119,6 +155,14 @@ pub struct Subject {
     /// Every `canon subjects move` write clears it. Skipped when empty, and an older canon ignores it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub approval_carried: Vec<PassedRefusal>,
+    /// Hotfix exception metadata, present only while `status == SubjectStatus::Hotfixed`.
+    /// Cleared on every transition out of `hotfixed` and skipped when absent so non-hotfix records stay byte-identical.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub hotfix: Option<HotfixInfo>,
 }
 
 /// A recorded transition note (see [`Subject::status_reason`]).
@@ -210,6 +254,7 @@ impl Subject {
             reopen: None,
             status_reason: None,
             approval_carried: Vec::new(),
+            hotfix: None,
         }
     }
 
@@ -412,4 +457,26 @@ mod tests {
         });
         serde_json::from_value::<Subject>(json).unwrap_err();
     }
+
+    round_trip_test!(subject_with_hotfix_round_trips, {
+        let mut s = Subject::new(
+            envelope(RecordKind::Subject),
+            SubjectId::parse("payments").unwrap(),
+            "payments",
+            "billing subject",
+            "dev",
+            SubjectStatus::Hotfixed,
+            RoleId::parse("implementer").unwrap(),
+        );
+        s.hotfix = Some(HotfixInfo {
+            prior_status: SubjectStatus::Shipped,
+            change_id: Some(ChangeId::parse("hotfix-rounding").unwrap()),
+            pir_due_at: DateTime::parse_from_rfc3339("2026-08-01T12:00:00Z")
+                .unwrap()
+                .with_timezone(&Utc),
+            reason: "emergency rounding fix in prod".to_string(),
+            actor: Actor::new_unattributed("oncall"),
+        });
+        s
+    });
 }

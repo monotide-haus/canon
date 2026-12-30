@@ -52,6 +52,7 @@ inventory.sync	inventory.sync.01,inventory.sync.51	inventory.sync.02,inventory.s
 directives.get	directives.items.01	directives.items.02
 directives.list	directives.list.01	directives.list.02
 directives.mark	directives.mark.01	directives.mark.02
+docs.check	authoring.brief-check.01	authoring.brief-check.06
 items.defer	works.items.01	works.items.02
 items.list	works.items.01,works.items.03	works.items.02
 items.mark	works.items.01	works.items.02
@@ -81,6 +82,7 @@ retrieve	retrieve.guidance.01	retrieve.guidance.04
 reviews.brief	review.add.104	review.add.105
 reviews.change	gate.check.103	review.add.99
 reviews.scenario	review.add.80,review.add.20	review.add.02,review.add.21
+reviews.surface	review.add.104	review.add.105
 runs.create	dispatch.manifest.01,dispatch.manifest.03	dispatch.manifest.05,dispatch.manifest.07
 runs.diff	query.read.82	dispatch.manifest.28
 runs.end	dispatch.manifest.25	dispatch.manifest.26,dispatch.manifest.27

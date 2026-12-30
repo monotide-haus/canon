@@ -1,6 +1,6 @@
 //! `canon reviews` — the clap tree of the group.
 
-use canon_model::{ChangeId, ProjectId, RoleId, ScenarioId};
+use canon_model::{ChangeId, ProjectId, RoleId, ScenarioId, SubjectId};
 use clap::{Args, Subcommand};
 use std::path::PathBuf;
 
@@ -12,6 +12,8 @@ pub enum ReviewCommand {
     Change(ReviewChangeArgs),
     /// Record an independent reviewer's verdict on a change's brief (a plan review), bound to the brief's digest as the reviewer read it (`canon briefs get --body`): `approve` or `revise`, in a round. Findings of the review are `canon findings create --review <review id>`. The plan review is what `canon briefs approve --delegated` reads under a policy `delegation:` entry; it is never a chore's sign-off. A digest that is not the brief's now is refused (exit 2) and nothing is written
     Brief(ReviewBriefArgs),
+    /// Write one attributed surface Review record directly to the ledger covering a named product surface and one or more subjects (`--subjects`). Pins a meaning-based digest over covered scenarios and briefs plus optional `--code-scope` path globs (`surface-review-stale`); required before `subjects move --to adopted`
+    Surface(ReviewSurfaceArgs),
 }
 
 /// The flags of `reviews scenario`.
@@ -122,6 +124,59 @@ pub struct ReviewOptions {
     /// Per-file size limit for the artifact store (.canon/artifacts/sha256/), in MiB; a larger file is refused
     #[arg(long, value_name = "N", default_value_t = canon_gate::DEFAULT_MAX_ARTIFACT_MIB, value_parser = crate::cli::safe_min1)]
     pub max_artifact_mib: u64,
+    #[command(flatten)]
+    pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+/// The flags of `reviews surface`.
+#[derive(Debug, Args)]
+pub struct ReviewSurfaceArgs {
+    /// Surface identifier (kebab-case slug, e.g. `onboarding`, `checkout-sheet`)
+    #[arg(id = "surface", value_name = "NAME", value_parser = crate::review::parse_surface_slug)]
+    pub surface: String,
+    /// Covered subject ids (repeatable); every subject must exist in the ledger
+    #[arg(long = "subjects", required = true, value_parser = crate::subject::parse_subject_id, value_name = "SUBJECT_ID")]
+    pub subjects: Vec<SubjectId>,
+    /// Overall verdict for the surface: `pass` or `reject`
+    #[arg(long, value_parser = crate::review::surface_verdict_parser(), value_name = "VERDICT")]
+    pub verdict: canon_model::SurfaceVerdict,
+    /// How completely the surface was shown during review: `shown`, `partly`, or `not-shown` (`pass` cannot be paired with `not-shown`)
+    #[arg(long, value_parser = crate::review::surface_fidelity_parser(), value_name = "FIDELITY")]
+    pub fidelity: canon_model::SurfaceFidelity,
+    /// Per-subject verdict override (`<subject-id>=<pass|reject>`); repeatable; subject must be listed in `--subjects`
+    #[arg(long = "except", value_name = "TEXT")]
+    pub exceptions: Vec<String>,
+    /// Path globs scoped to this surface (repeatable); modifications matching any glob trigger `surface-review-stale`
+    #[arg(long = "code-scope", value_name = "TEXT")]
+    pub code_scopes: Vec<String>,
+    /// Reviewer note (one line; required when `--verdict reject` or `--fidelity` is not `shown`)
+    #[arg(long, value_name = "TEXT")]
+    pub note: Option<String>,
+    /// Spec corpus id. Required only when canon.yaml configures more than one spec root
+    #[arg(long = "project", value_parser = crate::review::parse_project_id, value_name = "PROJECT_ID")]
+    pub project_id: Option<ProjectId>,
+    /// The reviewer's id (recorded as the review's author and as its reviewer). One line of text: the white space around it is trimmed; a control character or line break inside it is refused
+    #[arg(long = "actor", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
+    pub actor_id: String,
+    /// The commit the reviewer observed, recorded as the review's pin: any git revision; the full sha is recorded
+    #[arg(long, value_name = "REV", default_value = crate::git_rev::DEFAULT_REV)]
+    pub rev: String,
+    /// The reviewing session (recorded as actor.session_id): `--session`, else CANON_SESSION, else the harness's own
+    #[arg(long = "session", env = "CANON_SESSION", value_parser = crate::review::parse_session_id, value_name = "SESSION_ID")]
+    pub session_id: Option<canon_model::SessionId>,
+    /// The reviewer runtime's provider (e.g. anthropic, openai)
+    #[arg(long, value_parser = crate::review::parse_runtime_label, value_name = "NAME")]
+    pub reviewer_provider: Option<String>,
+    /// The reviewer runtime's model id
+    #[arg(long, value_parser = crate::review::parse_runtime_label, value_name = "NAME")]
+    pub reviewer_model: Option<String>,
+    /// The harness that ran the reviewer (e.g. omp, codex, claude)
+    #[arg(long, value_parser = crate::review::parse_runtime_label, value_name = "NAME")]
+    pub reviewer_harness: Option<String>,
     #[command(flatten)]
     pub workflow_tag: crate::cli::workflow::WorkflowTagArgs,
     #[command(flatten)]

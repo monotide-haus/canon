@@ -87,6 +87,18 @@
         "$ref": "#/$defs/DelegationEntry"
       }
     },
+    "hotfix": {
+      "description": "Hotfix exception-status policy (`hotfix.max_pir_days`, hard cap 7 days). Kept as YAML, `null` included, so\n`hotfix: null` is a malformed section rather than silently absent.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HotfixSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "lint": {
       "description": "The level and the options of each lint rule (0.73); parsed into [`LintSection`]. Kept as YAML, `null` included, so\n`lint: null` is a malformed section and never reads as absent.",
       "anyOf": [
@@ -368,6 +380,23 @@
         {
           "$ref": "#/$defs/CelSpec"
         }
+      ]
+    },
+    "HotfixSection": {
+      "description": "`hotfix:` policy section configuring hotfix PIR deadline caps.",
+      "type": "object",
+      "properties": {
+        "max_pir_days": {
+          "description": "Maximum allowed post-incident review deadline in days (`1..=7`).",
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 7,
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "max_pir_days"
       ]
     },
     "Kind": {

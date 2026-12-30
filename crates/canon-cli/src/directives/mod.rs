@@ -23,26 +23,53 @@ pub(crate) fn bare(number: &str) -> &str {
     number.trim_start_matches(DIRECTIVE)
 }
 
-/// Refuses numbers that `argument` gives with the prefix `directive:`, which begins a target of a work and no number.
+/// Whether `number` has valid directive number syntax (no `directive:` prefix, no empty or whitespace-bearing segments,
+/// no invalid part suffix such as `/0`, `/01`, or `/-1`).
+pub(crate) fn check_number(argument: &str, number: &str) -> Result<(), CliError> {
+    if number.starts_with(DIRECTIVE) {
+        return Err(refused(
+            "INPUT_INVALID",
+            "a directive is named by its number alone, without `directive:` before it",
+        )
+        .reason("VALIDATOR")
+        .field(argument)
+        .hint(atip::Hint::text(
+            "write the number alone, such as `41`, or `41/2` for the second thing it asks for",
+        )));
+    }
+    let has_empty_segment = number.is_empty() || number.split('/').any(str::is_empty);
+    let has_forbidden_char = number.chars().any(|c| c.is_whitespace() || c.is_control());
+    let bad_part_suffix = number.rsplit_once('/').is_some_and(|(_, part)| {
+        let negative_digits = part
+            .strip_prefix('-')
+            .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()));
+        let zero_or_leading_zero =
+            !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) && part.starts_with('0');
+        negative_digits || zero_or_leading_zero
+    });
+    if has_empty_segment || has_forbidden_char || bad_part_suffix {
+        return Err(refused(
+            "INPUT_INVALID",
+            format!("`{number}` is not a valid directive number"),
+        )
+        .reason("VALIDATOR")
+        .field(argument)
+        .hint(atip::Hint::text(
+            "write a plain directive id or part number such as `41` or `41/2` (no spaces, empty/trailing slashes, or zero/negative part indices)",
+        )));
+    }
+    Ok(())
+}
+
+/// Refuses directive numbers that break directive number syntax.
 pub(crate) fn check_numbers<'n>(
     argument: &str,
     given: impl IntoIterator<Item = &'n String>,
 ) -> Result<(), CliError> {
-    if !given
-        .into_iter()
-        .any(|number| number.starts_with(DIRECTIVE))
-    {
-        return Ok(());
+    for number in given {
+        check_number(argument, number)?;
     }
-    Err(refused(
-        "INPUT_INVALID",
-        "a directive is named by its number alone, without `directive:` before it",
-    )
-    .reason("VALIDATOR")
-    .field(argument)
-    .hint(atip::Hint::text(
-        "write the number alone, such as `41`, or `41/2` for the second thing it asks for",
-    )))
+    Ok(())
 }
 
 /// Whether an id can be `text`.

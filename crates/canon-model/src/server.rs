@@ -113,6 +113,7 @@ const NOT_SERVED: &[&str] = &[
 /// The collections of the caller's own machine and of the removed remote mode.
 const NOT_SERVED_COLLECTIONS: &[&str] = &[
     "context-packs",
+    "docs",
     "prompts",
     "remote",
     "report",

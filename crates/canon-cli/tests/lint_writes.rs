@@ -502,7 +502,7 @@ struct Tagged {
     run: fn(&Path, &[&str]) -> Output,
 }
 
-const TAGGED: [Tagged; 8] = [
+const TAGGED: [Tagged; 9] = [
     Tagged {
         command: "evidence.add",
         before: |_| {},
@@ -556,6 +556,30 @@ const TAGGED: [Tagged; 8] = [
         command: "reviews.scenario",
         before: |_| {},
         run: |repo, tag| reviewed(repo, ["scenario", "shop.cart.01"], tag),
+    },
+    Tagged {
+        command: "reviews.surface",
+        before: |_| {},
+        run: |repo, tag| {
+            let call = [
+                "reviews",
+                "surface",
+                "cart-screen",
+                "--subjects",
+                "s",
+                "--verdict",
+                "pass",
+                "--fidelity",
+                "shown",
+                "--actor",
+                "rev-1",
+                "--session",
+                "s-rev-1",
+                "--as",
+                "reviewer",
+            ];
+            canon(repo, &[&call[..], tag].concat())
+        },
     },
     // Its step is in the frontmatter of the brief.
     Tagged {
