@@ -78660,6 +78660,20 @@
           },
           {
             "cli": {
+              "valueName": "CHANGE_ID"
+            },
+            "defaultNote": "the repo's only live change",
+            "domain": {
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "help": "The change whose started workflow covers this work (optional; also resolved from linked pull requests, evidence, or `changes#` targets)",
+            "name": "change",
+            "x-canon": {
+              "option": "--change"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -78741,6 +78755,8 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WORKFLOW_REQUIRED",
+          "WORKFLOW_STEP_CONFLICT",
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
           "WORK_DESCRIPTION_REQUIRED",
@@ -78931,6 +78947,13 @@
                     "type": "null"
                   }
                 ]
+              },
+              "workflowUnstarted": {
+                "description": "Set to `true` when a qualifying work opened before `workflows.works_since` closed without a started workflow.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -78990,6 +79013,11 @@
                 "maximum": 4294967295,
                 "minimum": 0,
                 "type": "integer"
+              },
+              "change": {
+                "description": "The change whose started workflow covers this work (optional; also resolved from linked pull requests, evidence, or `changes#` targets)",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "type": "string"
               },
               "current": {
                 "description": "Show this result first to whoever looks for its items",
@@ -79205,6 +79233,13 @@
                 },
                 "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
                 "type": "object"
+              },
+              "workflowUnstarted": {
+                "description": "Set to `true` when a qualifying work opened before `workflows.works_since` closed without a started workflow.",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -79513,6 +79548,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WORKFLOW_REQUIRED",
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
           "WORK_ANSWER_INVALID",
@@ -81866,6 +81902,13 @@
                   {
                     "type": "null"
                   }
+                ]
+              },
+              "workflow_unstarted": {
+                "description": "Set to `true` when a qualifying work opened before `workflows.works_since` closed without a started workflow (0.77.1).",
+                "type": [
+                  "boolean",
+                  "null"
                 ]
               }
             },
@@ -85294,6 +85337,7 @@
           "ROLE_INVALID",
           "UPLOAD_NOT_FOUND",
           "UPSTREAM_UNAVAILABLE",
+          "WORKFLOW_REQUIRED",
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
           "WORK_ANSWER_INVALID",
@@ -94954,7 +94998,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.77.0"
+    "version": "0.77.1"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

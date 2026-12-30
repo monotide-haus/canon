@@ -42,8 +42,8 @@ use crate::cli_error::CliError;
 
 pub(crate) use config::restore;
 pub use config::{
-    config, matching_triggers, trigger_matches_path, validate_glob_pattern, validate_triggers,
-    Config,
+    config, matching_triggers, trigger_matches_path, validate_glob_pattern, validate_min_versions,
+    validate_triggers, Config,
 };
 pub use lock::{digest, Lock, LockState, Standing};
 

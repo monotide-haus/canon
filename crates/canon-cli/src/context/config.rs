@@ -194,6 +194,11 @@ pub fn canon_yaml_problems(text: &str) -> Option<(&'static str, String)> {
             {
                 return Some(("CANON_YAML", format!("canon.yaml `{pointer}`: {msg}")));
             }
+            if let Err((pointer, msg)) =
+                crate::workflow::define::validate_min_versions(&section.min_versions)
+            {
+                return Some(("CANON_YAML", format!("canon.yaml `{pointer}`: {msg}")));
+            }
         }
     }
     None

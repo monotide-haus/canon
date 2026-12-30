@@ -244,6 +244,19 @@ pub struct WorkflowsSection {
     /// `exclude_paths`), every workflow in `require_workflows` must run with all steps selected unless waived.
     #[serde(default)]
     pub triggers: Vec<WorkflowTrigger>,
+    /// Optional RFC 3339 cutoff timestamp for `canon works close` workflow-started enforcement (0.77.1).
+    /// When `workflows.required: true`, qualifying works (`build` and `documentation` targeting `design#`)
+    /// opened at or after `works_since` are refused if no workflow has started; works opened before
+    /// `works_since` close while recording `workflow_unstarted: true` and emitting a `WORKFLOW_REQUIRED` warning.
+    /// When omitted, all qualifying works are enforced immediately.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works_since: Option<chrono::DateTime<chrono::Utc>>,
+    /// Optional per-workflow minimum semver floor for newly started workflows (0.77.1).
+    /// Maps `<workflow-id>` to `<semver>` (e.g. `owner-pelago: "2.2.3"`). A change that already has at
+    /// least one non-retire `workflow_event` under an older version finishes on that version; a change
+    /// with no prior event under that version is refused when starting below the floor.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub min_versions: BTreeMap<String, String>,
 }
 
 /// One path-triggered mandatory workflow rule under `workflows.triggers` (0.59).

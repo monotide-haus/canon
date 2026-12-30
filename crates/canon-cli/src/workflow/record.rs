@@ -542,28 +542,54 @@ impl<'a> Context<'a> {
         })
     }
 
-    /// `WORKFLOW_RETIRED` when `change` retired `workflow` and nothing asks for it: a scale level or a trigger that asks for
-    /// the version again takes records for it again, since the gate then asks for its steps.
+    /// `WORKFLOW_RETIRED` when `change` retired `workflow` and nothing asks for it, or when `canon.yaml`
+    /// `workflows.min_versions` sets a higher floor for this workflow id and `change` has no prior event under
+    /// `workflow` (0.77.1). A scale level or a trigger that asks for a retired version takes records for it again,
+    /// since the gate then asks for its steps.
     pub fn check_not_retired(&self, change: &ChangeId, workflow: &str) -> Result<(), CliError> {
         let events = self.change_events(change);
-        let Some(retirement) = progress::retirements(&events).get(workflow).copied() else {
-            return Ok(());
-        };
-        if self.asked_for(change)?.asks(workflow) {
-            return Ok(());
+        if let Some(retirement) = progress::retirements(&events).get(workflow).copied() {
+            if !self.asked_for(change)?.asks(workflow) {
+                let trigger = self
+                    .defs
+                    .config
+                    .triggers
+                    .iter()
+                    .find(|trigger| trigger.require_workflows.iter().any(|w| w.0 == workflow));
+                return Err(retired(
+                    change,
+                    workflow,
+                    retirement.successor.as_deref().unwrap_or_default(),
+                    trigger,
+                ));
+            }
         }
-        let trigger = self
-            .defs
-            .config
-            .triggers
-            .iter()
-            .find(|trigger| trigger.require_workflows.iter().any(|w| w.0 == workflow));
-        Err(retired(
-            change,
-            workflow,
-            retirement.successor.as_deref().unwrap_or_default(),
-            trigger,
-        ))
+        if let Some((id, _)) = workflow.split_once('@') {
+            if let Some(min_ver) = self.defs.config.min_versions.get(id) {
+                let floor = format!("{id}@{min_ver}");
+                if progress::is_newer(workflow, &floor) {
+                    let already_started = events.iter().any(|e| {
+                        e.event != WorkflowEventKind::Retire
+                            && e.workflow.as_deref() == Some(workflow)
+                    });
+                    if !already_started {
+                        return Err(super::define::refusal(
+                            "WORKFLOW_RETIRE_CONFLICT",
+                            "WORKFLOW_RETIRED",
+                            format!(
+                                "change `{}` has not started `{workflow}`, and canon.yaml `workflows.min_versions` requires `{floor}` or newer for new work",
+                                change.as_str()
+                            ),
+                        )
+                        .field("/workflow")
+                        .hint(atip::Hint::text(format!(
+                            "start under `{floor}` or newer: pass `--workflow {floor}`"
+                        ))));
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 }
 

@@ -1110,6 +1110,13 @@
               "type": "null"
             }
           ]
+        },
+        "workflow_unstarted": {
+          "description": "Set to `true` when a qualifying work opened before `workflows.works_since` closed without a started workflow (0.77.1).",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [

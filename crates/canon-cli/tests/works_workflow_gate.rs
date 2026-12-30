@@ -1,0 +1,646 @@
+//! `canon works open` and `canon works close` workflow-started gate under `workflows.required: true` (0.77.1).
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+#[path = "support/works_shop.rs"]
+mod works_shop;
+
+use canon_model::{
+    paths, Actor, ChangeId, Envelope, RecordKind, RoleId, SessionId, WorkflowEvent,
+    WorkflowEventId, WorkflowEventKind,
+};
+use canon_store::git_tier::GitTier;
+use canon_store::tier::Tier;
+use chrono::Utc;
+use works_shop::*;
+
+const WORKFLOW_YAML: &str = r"schema: workflow/1
+id: feature-flow
+version: 1.0.0
+title: Feature workflow
+steps:
+  - id: design
+    title: Design check
+    skippable: false
+    evidence:
+      required: false
+      kind: path
+    next: [build]
+  - id: build
+    title: Build implementation
+    skippable: false
+    requires: [design]
+    evidence:
+      required: false
+      kind: path
+    next: []
+";
+
+const SCALE_YAML: &str = r"schema: scale/1
+version: 1.0.0
+levels:
+  - id: standard
+    title: Standard change
+    criteria:
+      - {id: touches-users, text: Does the change touch what users see?, yes: true}
+    steps: all
+";
+
+fn workflow_shop(works_since: Option<&str>) -> Shop {
+    let shop = shop();
+    let repo = shop.repo();
+    let mut cfg = format!(
+        "{SETTINGS}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n"
+    );
+    if let Some(since) = works_since {
+        cfg.push_str(&format!("  works_since: \"{since}\"\n"));
+    }
+    write(repo, "canon.yaml", &cfg);
+    write(
+        repo,
+        ".canon/workflows/feature-flow/1.0.0.yaml",
+        WORKFLOW_YAML,
+    );
+    write(repo, ".canon/scale.yaml", SCALE_YAML);
+    write(
+        repo,
+        "docs/notes.md",
+        "# Notes {#notes}\n\n## Guide {#guide}\n",
+    );
+    // Add a non-design item source so we can test non-design documentation works too.
+    let cfg_with_notes = format!(
+        "storage: {{ mode: local }}\nitems:\n  sources:\n    - {{id: design, headings: \"docs/design.md\"}}\n    - {{id: notes, headings: \"docs/notes.md\"}}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n{}",
+        works_since
+            .map_or_default(|since| format!("  works_since: \"{since}\"\n"))
+    );
+    write(repo, "canon.yaml", &cfg_with_notes);
+    shop.ok("ada", &["workflows", "lock"]);
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-qm", "enable required workflows"]);
+    shop
+}
+
+fn head_commit(shop: &Shop) -> String {
+    git(shop.repo(), &["rev-parse", "HEAD"])
+}
+
+fn open_build_work(shop: &Shop, actor: &str, item: &str) -> String {
+    let report = shop.ok(
+        actor,
+        &[
+            "works",
+            "open",
+            item,
+            "--work-kind",
+            "build",
+            "--title",
+            "Build feature",
+            "--deliver",
+            &format!("code={actor}"),
+            "--deliver",
+            "text=none",
+            "--deliver",
+            "tests=none",
+            "--deliver",
+            "measurement=none",
+            "--deliver",
+            "review=none",
+            "--deliver",
+            "release=none",
+            "--closest",
+            "code=src/session.rs",
+        ],
+    );
+    report["id"].as_str().unwrap().to_string()
+}
+
+fn start_change_with_workflow(shop: &Shop, actor: &str, slug: &str) {
+    shop.ok(
+        actor,
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "shop-auth",
+            "--domain",
+            "auth",
+            "--title",
+            "Shop Auth",
+        ],
+    );
+    shop.ok(
+        actor,
+        &[
+            "changes",
+            "create",
+            "--id",
+            slug,
+            "--subject",
+            "shop-auth",
+            "--title",
+            "Auth flow",
+        ],
+    );
+    shop.ok(
+        actor,
+        &[
+            "workflows",
+            "judge",
+            slug,
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    shop.ok(
+        actor,
+        &[
+            "workflows",
+            "done",
+            slug,
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+    );
+}
+
+#[test]
+fn works_open_without_work_kind_is_refused_when_workflows_required() {
+    let shop = workflow_shop(None);
+    let err = shop.refused(
+        "ada",
+        &["works", "open", "design#login"],
+        "WORKFLOW_REQUIRED",
+    );
+    assert!(err["field"].is_null());
+    assert!(err["hint"]["text"]
+        .as_str()
+        .is_some_and(|h| h.contains("--work-kind")));
+}
+
+#[test]
+fn works_close_build_without_workflow_is_refused() {
+    let shop = workflow_shop(None);
+    let work_id = open_build_work(&shop, "ada", "design#login");
+    let commit = head_commit(&shop);
+    let delivered = format!("code={commit}");
+
+    let err = shop.refused(
+        "ada",
+        &["works", "close", &work_id, "--delivered", &delivered],
+        "WORKFLOW_REQUIRED",
+    );
+    assert!(err["field"].is_null());
+    assert!(err["hint"]["text"]
+        .as_str()
+        .is_some_and(|h| h.contains("--change")));
+}
+
+#[test]
+fn works_close_design_documentation_without_workflow_is_refused() {
+    let shop = workflow_shop(None);
+    let report = shop.ok(
+        "ada",
+        &[
+            "works",
+            "open",
+            "design#payment",
+            "--work-kind",
+            "documentation",
+            "--title",
+            "Payment design spec",
+            "--deliver",
+            "text=ada",
+            "--deliver",
+            "review=none",
+            "--closest",
+            "text=docs/design.md",
+        ],
+    );
+    let work_id = report["id"].as_str().unwrap().to_string();
+
+    let err = shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work_id,
+            "--delivered",
+            "text=docs/design.md",
+        ],
+        "WORKFLOW_REQUIRED",
+    );
+    assert!(err["field"].is_null());
+    assert!(err["hint"]["text"]
+        .as_str()
+        .is_some_and(|h| h.contains("--change")));
+}
+
+#[test]
+fn works_close_fix_survey_and_non_design_doc_are_exempt_without_workflow() {
+    let shop = workflow_shop(None);
+    let commit = head_commit(&shop);
+    let delivered_code = format!("code={commit}");
+
+    // 1. Small fix passes without any workflow
+    let fix = shop.ok(
+        "ada",
+        &["works", "open", "design#login", "--work-kind", "fix"],
+    );
+    let fix_id = fix["id"].as_str().unwrap();
+    let closed_fix = shop.answer(
+        "ada",
+        &["works", "close", fix_id, "--delivered", &delivered_code],
+    );
+    assert_eq!(closed_fix["ok"], true);
+    assert!(closed_fix["meta"].get("warnings").is_none());
+
+    // 2. Non-design documentation passes without any workflow
+    let doc = shop.ok(
+        "bo",
+        &[
+            "works",
+            "open",
+            "notes#guide",
+            "--work-kind",
+            "documentation",
+            "--title",
+            "Notes guide update",
+            "--deliver",
+            "text=bo",
+            "--deliver",
+            "review=none",
+            "--closest",
+            "text=docs/notes.md",
+        ],
+    );
+    let doc_id = doc["id"].as_str().unwrap();
+    let closed_doc = shop.answer(
+        "bo",
+        &[
+            "works",
+            "close",
+            doc_id,
+            "--delivered",
+            "text=docs/notes.md",
+        ],
+    );
+    assert_eq!(closed_doc["ok"], true);
+
+    // 3. Survey passes without any workflow
+    let survey = shop.ok(
+        "cy",
+        &[
+            "works",
+            "open",
+            "notes#notes",
+            "--work-kind",
+            "survey",
+            "--title",
+            "Survey existing docs",
+            "--deliver",
+            "rows=cy",
+            "--deliver",
+            "table=none",
+            "--closest",
+            "rows=docs/notes.md",
+        ],
+    );
+    let survey_id = survey["id"].as_str().unwrap();
+    let closed_survey = shop.answer(
+        "cy",
+        &[
+            "works",
+            "close",
+            survey_id,
+            "--delivered",
+            "rows=docs/notes.md",
+        ],
+    );
+    assert_eq!(closed_survey["ok"], true);
+}
+
+#[test]
+fn works_close_build_passes_once_workflow_started_via_change_flag_or_linked_commit() {
+    let shop = workflow_shop(None);
+    start_change_with_workflow(&shop, "ada", "auth-flow");
+    let commit = head_commit(&shop);
+    let delivered = format!("code={commit}");
+
+    // Case A: explicit --change
+    let work_a = open_build_work(&shop, "ada", "design#login");
+    let closed_a = shop.answer(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work_a,
+            "--delivered",
+            &delivered,
+            "--change",
+            "auth-flow",
+        ],
+    );
+    assert_eq!(closed_a["ok"], true);
+    assert!(closed_a["data"].get("workflowUnstarted").is_none());
+
+    // Case B: implicit via linked commit on change (no --change flag required)
+    let commit_url = format!("https://github.com/acme/shop/commit/{commit}");
+    shop.ok(
+        "ada",
+        &["changes", "link", "auth-flow", "--url", &commit_url],
+    );
+    let work_b = open_build_work(&shop, "bo", "design#payment");
+    let closed_b = shop.answer(
+        "bo",
+        &["works", "close", &work_b, "--delivered", &delivered],
+    );
+    assert_eq!(closed_b["ok"], true);
+    assert!(closed_b["data"].get("workflowUnstarted").is_none());
+}
+
+#[test]
+fn works_close_build_refused_when_change_has_illegal_non_skippable_skip() {
+    let shop = workflow_shop(None);
+    shop.ok(
+        "ada",
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "shop-auth",
+            "--domain",
+            "auth",
+            "--title",
+            "Shop Auth",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "bad-skip",
+            "--subject",
+            "shop-auth",
+            "--title",
+            "Bad skip",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "workflows",
+            "judge",
+            "bad-skip",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    // Inject a raw skip event for skippable: false step `design` directly into the ledger.
+    let mut skip_event = WorkflowEvent::new(
+        Envelope::current(
+            RecordKind::WorkflowEvent,
+            Utc::now(),
+            Actor::new("ada", RoleId::parse("implementer").unwrap())
+                .with_session(SessionId::parse("session-of-ada").unwrap()),
+        ),
+        WorkflowEventId::new(),
+        ChangeId::parse("bad-skip").unwrap(),
+        2,
+        WorkflowEventKind::Skip,
+    );
+    skip_event.workflow = Some("feature-flow@1.0.0".to_string());
+    skip_event.step = Some("design".to_string());
+    skip_event.rationale = Some("attempted bypass".to_string());
+    let mut raw_value = serde_json::to_value(&skip_event).unwrap();
+    canon_store::seal_record(RecordKind::WorkflowEvent, &mut raw_value).unwrap();
+    let sealed: WorkflowEvent = serde_json::from_value(raw_value).unwrap();
+    GitTier::new(shop.repo().join(paths::LEDGER_DIR))
+        .write(&sealed)
+        .unwrap();
+
+    let work_id = open_build_work(&shop, "ada", "design#login");
+    let commit = head_commit(&shop);
+    let delivered = format!("code={commit}");
+
+    let err = shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work_id,
+            "--delivered",
+            &delivered,
+            "--change",
+            "bad-skip",
+        ],
+        "WORKFLOW_STEP_CONFLICT",
+    );
+    assert_eq!(err["reason"], "WORKFLOW_STEP_NOT_SKIPPABLE");
+    assert_eq!(err["field"], "/change");
+}
+
+#[test]
+fn works_close_respects_works_since_cutoff_for_legacy_vs_new_works() {
+    // Set works_since far in the future first: a work opened now is BEFORE works_since
+    // -> closes with workflow_unstarted: true recorded in ledger AND WORKFLOW_REQUIRED warning.
+    let shop = workflow_shop(Some("2099-01-01T00:00:00Z"));
+    let legacy_work = open_build_work(&shop, "ada", "design#login");
+    let commit = head_commit(&shop);
+    let delivered = format!("code={commit}");
+
+    let closed = shop.answer(
+        "ada",
+        &["works", "close", &legacy_work, "--delivered", &delivered],
+    );
+    assert_eq!(closed["ok"], true);
+    assert_eq!(closed["data"]["workflowUnstarted"], true);
+    let warnings = closed["meta"]["warnings"]
+        .as_array()
+        .expect("meta.warnings present");
+    assert!(
+        warnings.iter().any(|w| w["code"] == "WORKFLOW_REQUIRED"),
+        "expected WORKFLOW_REQUIRED warning: {warnings:#?}"
+    );
+    let close_event = shop.event(&legacy_work, "close");
+    assert_eq!(close_event["workflow_unstarted"], true);
+
+    // Now move works_since to the past: a newly opened work is AT/AFTER works_since -> hard refused!
+    let cfg_past = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n  works_since: \"2020-01-01T00:00:00Z\"\n";
+    write(shop.repo(), "canon.yaml", cfg_past);
+    let new_work = open_build_work(&shop, "bo", "design#payment");
+    let err = shop.refused(
+        "bo",
+        &["works", "close", &new_work, "--delivered", &delivered],
+        "WORKFLOW_REQUIRED",
+    );
+    assert!(err["field"].is_null());
+}
+
+#[test]
+fn workflows_min_versions_blocks_new_change_on_old_version_but_lets_started_change_finish() {
+    let shop = workflow_shop(None);
+    let v2 = r"schema: workflow/1
+id: feature-flow
+version: 2.0.0
+title: Feature workflow v2
+extends: feature-flow@1.0.0
+steps:
+  - id: search-and-research
+    before: design
+    title: Search and research first
+    skippable: false
+    requires: []
+    evidence:
+      required: false
+      kind: path
+    next: [design]
+";
+    write(shop.repo(), ".canon/workflows/feature-flow/2.0.0.yaml", v2);
+    shop.ok("ada", &["workflows", "lock"]);
+
+    // 1. Start legacy-ch on 1.0.0 BEFORE min_versions is enabled
+    shop.ok(
+        "ada",
+        &[
+            "subjects", "create", "--id", "shop-min", "--domain", "auth", "--title", "Shop Min",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "legacy-ch",
+            "--subject",
+            "shop-min",
+            "--title",
+            "Legacy change",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "workflows",
+            "judge",
+            "legacy-ch",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "workflows",
+            "done",
+            "legacy-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+    );
+
+    // 2. Enable workflows.min_versions: feature-flow -> 2.0.0
+    let cfg = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n  min_versions:\n    feature-flow: \"2.0.0\"\n";
+    write(shop.repo(), "canon.yaml", cfg);
+
+    // 3. legacy-ch (already started on 1.0.0) finishes cleanly on 1.0.0
+    let done_legacy = shop.answer(
+        "ada",
+        &[
+            "workflows",
+            "done",
+            "legacy-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "build",
+        ],
+    );
+    assert_eq!(done_legacy["ok"], true);
+
+    // 4. new-ch (even after judge, 0 events on 1.0.0) is REFUSED starting 1.0.0
+    shop.ok(
+        "bo",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "new-ch",
+            "--subject",
+            "shop-min",
+            "--title",
+            "New change",
+        ],
+    );
+    shop.ok(
+        "bo",
+        &[
+            "workflows",
+            "judge",
+            "new-ch",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    let refused_old = shop.refused(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "new-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+        "WORKFLOW_RETIRE_CONFLICT",
+    );
+    assert_eq!(refused_old["reason"], "WORKFLOW_RETIRED");
+    assert_eq!(refused_old["field"], "/workflow");
+
+    // 5. new-ch on 2.0.0 cannot skip search-and-research, and succeeds once it does search-and-research
+    let refused_skip = shop.refused(
+        "bo",
+        &[
+            "workflows",
+            "skip",
+            "new-ch",
+            "--workflow",
+            "feature-flow@2.0.0",
+            "--step",
+            "search-and-research",
+            "--rationale",
+            "trying to skip",
+        ],
+        "WORKFLOW_STEP_CONFLICT",
+    );
+    assert_eq!(refused_skip["reason"], "WORKFLOW_STEP_NOT_SKIPPABLE");
+
+    let done_new = shop.answer(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "new-ch",
+            "--workflow",
+            "feature-flow@2.0.0",
+            "--step",
+            "search-and-research",
+        ],
+    );
+    assert_eq!(done_new["ok"], true);
+}

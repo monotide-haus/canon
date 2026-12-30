@@ -1035,6 +1035,13 @@
       "description": "`workflows:` (0.58): where the workflow definitions live, whether every record must name its workflow and step,\nthe evidence patterns of the kinds the repository declares, the scale file, and path-triggered mandatory workflows.",
       "type": "object",
       "properties": {
+        "min_versions": {
+          "description": "Optional per-workflow minimum semver floor for newly started workflows (0.77.1).\nMaps `<workflow-id>` to `<semver>` (e.g. `owner-pelago: \"2.2.3\"`). A change that already has at\nleast one non-retire `workflow_event` under an older version finishes on that version; a change\nwith no prior event under that version is refused when starting below the floor.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "patterns": {
           "description": "One regular expression per evidence kind the repository declares (`ticket: \"^[A-Z]+-[0-9]+$\"`).",
           "type": "object",
@@ -1071,6 +1078,14 @@
           "items": {
             "$ref": "#/$defs/WorkflowTrigger"
           }
+        },
+        "works_since": {
+          "description": "Optional RFC 3339 cutoff timestamp for `canon works close` workflow-started enforcement (0.77.1).\nWhen `workflows.required: true`, qualifying works (`build` and `documentation` targeting `design#`)\nopened at or after `works_since` are refused if no workflow has started; works opened before\n`works_since` close while recording `workflow_unstarted: true` and emitting a `WORKFLOW_REQUIRED` warning.\nWhen omitted, all qualifying works are enforced immediately.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
         }
       },
       "additionalProperties": false

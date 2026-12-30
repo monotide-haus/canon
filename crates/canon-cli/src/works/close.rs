@@ -5,9 +5,13 @@ use std::path::{Component, Path};
 
 use canon_model::work_event::{
     AsOf, AttributionMethod, Deliverable, ResultPlace, RowOutcome, RowState, VarianceReason,
-    WaitSplitStatus, WorkClosing, WorkOpening, WorkResult, WorkRow, WorkSettlement, WorkState,
+    WaitSplitStatus, WorkClosing, WorkKind, WorkOpening, WorkResult, WorkRow, WorkSettlement,
+    WorkState,
 };
-use canon_model::{paths, EvidenceRecord, RecordKind, WorkContent, WorkEventId, WorkId};
+use canon_model::{
+    paths, ChangeId, EvidenceRecord, RecordKind, WorkContent, WorkEventId, WorkId, WorkflowEvent,
+    WorkflowEventKind,
+};
 use canon_store::code_commit;
 use canon_store::git_tier::GitTier;
 use canon_store::tier::{Tier, TierQuery};
@@ -408,6 +412,366 @@ fn standing_blocks(found: &Found) -> Vec<(WorkEventId, String)> {
         .collect()
 }
 
+fn is_design_target(target: &str) -> bool {
+    let Some((head, _)) = target.split_once('#') else {
+        return false;
+    };
+    let source = head.rsplit_once(':').map_or(head, |(_, source)| source);
+    source == "design"
+}
+
+fn needs_workflow(opening: &WorkOpening) -> bool {
+    match opening.work_kind {
+        WorkKind::Build => true,
+        WorkKind::Documentation => opening
+            .targets
+            .iter()
+            .any(|target| is_design_target(target)),
+        WorkKind::Fix | WorkKind::Research | WorkKind::Survey => false,
+    }
+}
+
+fn push_unique_change(out: &mut Vec<ChangeId>, change: ChangeId) {
+    if !out.contains(&change) {
+        out.push(change);
+    }
+}
+
+fn evidence_changes(repo: &Path, reference: &str) -> Vec<ChangeId> {
+    let mut out = Vec::new();
+    let ledger_root = repo.join(paths::LEDGER_DIR);
+    let mut dirs = Vec::new();
+    if ledger_root.is_dir() {
+        dirs.push(ledger_root.clone());
+    }
+    let staging = crate::gate::evidence_staging_dir(&ledger_root);
+    if staging.is_dir() {
+        dirs.push(staging);
+    }
+    let flows = crate::brief_check::FlowChangesIndex::lazy();
+    let mut collect_from = |raw: &canon_model::RawRecord| {
+        let mut matched = false;
+        if let Ok(resolved) = canon_store::partition::resolve_name(RecordKind::Evidence, &raw.0) {
+            let stem = resolved.stem();
+            if stem == reference || format!("{stem}.json") == reference {
+                matched = true;
+            }
+        }
+        let Ok(record) = serde_json::from_value::<EvidenceRecord>(raw.0.clone()) else {
+            return;
+        };
+        if !matched {
+            if let Some(digest) = record.envelope.digest.as_deref() {
+                let hex = digest.strip_prefix("sha256:").unwrap_or(digest);
+                let needle = reference.strip_prefix("sha256:").unwrap_or(reference);
+                if digest == reference
+                    || hex == needle
+                    || (needle.len() >= 12 && hex.starts_with(needle))
+                {
+                    matched = true;
+                }
+            }
+        }
+        if !matched {
+            if let Some(sha) = record.evidence_sha.as_ref().map(canon_model::Sha::as_str) {
+                let needle = reference.strip_prefix("sha256:").unwrap_or(reference);
+                if sha == needle || (needle.len() >= 12 && sha.starts_with(needle)) {
+                    matched = true;
+                }
+            }
+        }
+        if !matched {
+            matched = record
+                .run_id
+                .as_ref()
+                .is_some_and(|id| id.to_string() == reference)
+                || record
+                    .scenario_id
+                    .as_ref()
+                    .is_some_and(|id| id.as_str() == reference)
+                || record
+                    .task_id
+                    .as_ref()
+                    .is_some_and(|id| id.as_str() == reference);
+        }
+        if !matched {
+            return;
+        }
+        if let Some(task_id) = record.task_id.as_ref() {
+            let slug = task_id
+                .as_str()
+                .split_once('#')
+                .map_or(task_id.as_str(), |(change, _)| change);
+            if let Ok(change) = ChangeId::parse(slug) {
+                push_unique_change(&mut out, change);
+            }
+        }
+        if let (Some(project_id), Some(scenario_id)) =
+            (record.project_id.as_ref(), record.scenario_id.as_ref())
+        {
+            for change in flows.changes_of(repo, project_id, scenario_id) {
+                push_unique_change(&mut out, change.clone());
+            }
+        }
+    };
+    for dir in dirs {
+        let tier = GitTier::new(dir);
+        if let Ok(read) = tier.read(&TierQuery::kind(RecordKind::Evidence)) {
+            for raw in &read.records {
+                collect_from(raw);
+            }
+        }
+        if let Ok(history) = tier.read_history(RecordKind::Evidence) {
+            for raw in &history.records {
+                collect_from(raw);
+            }
+        }
+    }
+    out
+}
+
+fn candidate_changes(
+    repo: &Path,
+    opening: &WorkOpening,
+    results: &[WorkResult],
+    explicit: Option<&ChangeId>,
+) -> Vec<ChangeId> {
+    if let Some(change) = explicit {
+        return vec![change.clone()];
+    }
+    let mut out = Vec::new();
+    for target in &opening.targets {
+        if let Some(slug) = target.strip_prefix("change:") {
+            if let Ok(change) = ChangeId::parse(slug) {
+                push_unique_change(&mut out, change);
+            }
+        } else if let Some((head, item)) = target.split_once('#') {
+            let source = head.rsplit_once(':').map_or(head, |(_, source)| source);
+            if source == "changes" {
+                if let Ok(change) = ChangeId::parse(item) {
+                    push_unique_change(&mut out, change);
+                }
+            }
+        }
+    }
+    let mut commits: Vec<&str> = Vec::new();
+    for result in results {
+        match &result.is {
+            ResultPlace::Evidence(reference) => {
+                for change in evidence_changes(repo, reference) {
+                    push_unique_change(&mut out, change);
+                }
+            }
+            ResultPlace::Reference(value) | ResultPlace::Decision(value) => {
+                if let Ok(pr_ref) = crate::links::parse_pull_request(value) {
+                    if let Ok(linked) = crate::links::for_pull_request(repo, &pr_ref, &[]) {
+                        for change in linked.changes {
+                            push_unique_change(&mut out, change);
+                        }
+                    }
+                }
+            }
+            ResultPlace::Commit(sha) => commits.push(sha.as_str()),
+            ResultPlace::File(_) | ResultPlace::PassedTo(_) => {}
+        }
+    }
+    if (!commits.is_empty() || !opening.branches.is_empty())
+        && repo.join(paths::CHANGES_DIR).is_dir()
+    {
+        if let Ok(slugs) = crate::change_read::change_ids(repo) {
+            for slug in slugs {
+                let Ok(links) = crate::links::load(repo, slug.as_str()) else {
+                    continue;
+                };
+                let matched = links.links.iter().any(|link| match link.kind {
+                    crate::links::LinkKind::Commit => commits.iter().any(|sha| {
+                        let tail = link.url.rsplit('/').next().unwrap_or("");
+                        !tail.is_empty()
+                            && (tail == *sha
+                                || (tail.len() >= 7 && sha.starts_with(tail))
+                                || (sha.len() >= 7 && tail.starts_with(*sha)))
+                    }),
+                    crate::links::LinkKind::Branch => opening
+                        .branches
+                        .iter()
+                        .any(|branch| branch_link_matches(&link.url, branch)),
+                    crate::links::LinkKind::PullRequest => false,
+                });
+                if matched {
+                    push_unique_change(&mut out, slug);
+                }
+            }
+        }
+    }
+    out
+}
+
+fn branch_link_matches(link_url: &str, branch: &str) -> bool {
+    let clean = link_url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(link_url)
+        .trim_end_matches('/');
+    let Some((repo_prefix, link_branch)) = clean
+        .split_once("/tree/")
+        .or_else(|| clean.split_once("/src/branch/"))
+    else {
+        return false;
+    };
+    if link_branch.is_empty() {
+        return false;
+    }
+    if let Some((expected_repo, expected_branch)) = branch.split_once(':') {
+        !expected_branch.is_empty()
+            && link_branch == expected_branch
+            && repo_prefix.ends_with(&format!("/{expected_repo}"))
+    } else {
+        link_branch == branch
+    }
+}
+
+fn read_workflow_events(repo: &Path) -> Result<Vec<WorkflowEvent>, CliError> {
+    let ledger_root = repo.join(paths::LEDGER_DIR);
+    if !ledger_root.is_dir() {
+        return Ok(Vec::new());
+    }
+    let tier = GitTier::new(ledger_root);
+    let read = tier
+        .read(&TierQuery::kind(RecordKind::WorkflowEvent))
+        .map_err(|e| crate::read_cause::repo_error(e.to_string()))?;
+    Ok(read
+        .records
+        .iter()
+        .filter_map(|raw| serde_json::from_value::<WorkflowEvent>(raw.0.clone()).ok())
+        .collect())
+}
+
+/// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
+/// when `canon.yaml` sets `workflows.required: true` (0.77.1).
+///
+/// Returns `Ok(None)` when allowed normally, `Ok(Some(warning))` when the work was opened before
+/// `workflows.works_since` and closes with `workflow_unstarted: true` recorded, or `Err` when refused.
+fn check_workflow_started(
+    place: &Place,
+    found: &Found,
+    opening: &WorkOpening,
+    results: &[WorkResult],
+    args: &WorkCloseArgs,
+) -> Result<Option<String>, CliError> {
+    let config = crate::workflow::define::config(&place.repo)?;
+    if !config.required {
+        return Ok(None);
+    }
+    if !needs_workflow(opening) && args.change.is_none() {
+        return Ok(None);
+    }
+    let candidates = candidate_changes(&place.repo, opening, results, args.change.as_ref());
+    let events = read_workflow_events(&place.repo)?;
+    let mut defs: Option<crate::workflow::define::Definitions> = None;
+    let mut any_started = false;
+
+    for change_id in &candidates {
+        let change_events: Vec<WorkflowEvent> = events
+            .iter()
+            .filter(|e| e.change_id == *change_id)
+            .cloned()
+            .collect();
+        if change_events.is_empty() {
+            continue;
+        }
+        if defs.is_none() {
+            defs = Some(crate::workflow::define::Definitions::load(&place.repo)?);
+        }
+        if let Some(loaded) = defs.as_ref() {
+            let level = loaded
+                .scale
+                .as_ref()
+                .and_then(|s| s.def.as_ref())
+                .and_then(|scale| crate::workflow::progress::judged_level(&change_events, scale));
+            let retirements = crate::workflow::progress::retirements(&change_events);
+            let mut workflows: Vec<&str> = change_events
+                .iter()
+                .filter_map(|e| e.workflow.as_deref())
+                .collect();
+            workflows.sort_unstable();
+            workflows.dedup();
+            for wf in workflows {
+                if retirements.contains_key(wf) {
+                    continue;
+                }
+                let Some(effective) = loaded.effective.get(wf) else {
+                    continue;
+                };
+                let selection = crate::workflow::progress::selected(effective, level);
+                for settled in crate::workflow::progress::settling(effective, &change_events) {
+                    if settled.event.event == WorkflowEventKind::Skip
+                        && selection.contains(&settled.step.id)
+                        && !settled.step.skippable
+                        && settled.step.not_needed_when.is_none()
+                    {
+                        return Err(at(
+                            refused(
+                                "WORKFLOW_STEP_CONFLICT",
+                                format!(
+                                    "change `{}` skipped non-skippable step `{}` in `{}`",
+                                    change_id.as_str(),
+                                    settled.step.id,
+                                    effective.workflow
+                                ),
+                            )
+                            .reason("WORKFLOW_STEP_NOT_SKIPPABLE"),
+                            "/change",
+                        )
+                        .hint(atip::Hint::text(
+                            "complete the required step with `canon workflows done` before closing the work",
+                        )));
+                    }
+                }
+            }
+        }
+        let started = crate::workflow::waivers::counted(&change_events).any(|e| {
+            matches!(e.event, WorkflowEventKind::Judge | WorkflowEventKind::Done)
+                || crate::workflow::waivers::waived_trigger(e).is_some()
+        });
+        if started {
+            any_started = true;
+        }
+    }
+    if any_started {
+        return Ok(None);
+    }
+
+    let reason = if candidates.is_empty() {
+        format!(
+            "work {} (`{}`) has no linked change with a started workflow (`canon.yaml` sets `workflows.required: true`)",
+            found.id,
+            opening.work_kind.as_str()
+        )
+    } else {
+        let names = candidates
+            .iter()
+            .map(|c| format!("`{}`", c.as_str()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            "work {} (`{}`) names change(s) {names} with no started workflow (`canon.yaml` sets `workflows.required: true`)",
+            found.id,
+            opening.work_kind.as_str()
+        )
+    };
+    if let Some(since) = config.works_since {
+        if found.work.opened_at().is_some_and(|opened| opened < since) {
+            return Ok(Some(format!(
+                "{reason}; work was opened before `workflows.works_since` ({}), so closing proceeds and records `workflow_unstarted: true`",
+                since.to_rfc3339()
+            )));
+        }
+    }
+    Err(at(refused("WORKFLOW_REQUIRED", reason), "/change").hint(atip::Hint::text(
+        "start a workflow for this work (`canon changes create <slug>`, `canon workflows judge <slug> ...`, `canon workflows done <slug> ...`) and pass `--change <slug>`, or link the delivered pull request with `canon changes link <slug> --url <pr>`",
+    )))
+}
+
 fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     let repo = resolve_repo_root(&args.repo);
     let given = args
@@ -452,6 +816,9 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     if let Some(v) = variance_reason {
         asked["varianceReason"] = v.as_str().into();
     }
+    if let Some(change) = &args.change {
+        asked["change"] = change.as_str().into();
+    }
     let mut call = Call::begin(
         &args.repo,
         &args.author,
@@ -459,6 +826,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         ("/work", args.work.as_deref()),
         asked,
     )?;
+    let mut workflow_warning: Option<String> = None;
     let (events, new) = call.record(|call| {
         let Call { place, found, .. } = call;
         open_state::require_open(found)?;
@@ -496,6 +864,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             )));
         }
         let results = results(place, found, opening, args)?;
+        workflow_warning = check_workflow_started(place, found, opening, &results, args)?;
         let rows = match given {
             Some((file, states)) => {
                 lines::of_list(&opening.list, &states, file)?;
@@ -539,6 +908,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             tokens_total: args.tokens_total,
             attribution_method,
             variance_reason,
+            workflow_unstarted: workflow_warning.as_ref().map(|_| true),
         };
         let mut contents = vec![WorkContent::Close(closing)];
         // Atomically auto-settle every standing Block event held by this work in the same write vector.
@@ -559,6 +929,9 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     let Some((event, closing)) = closed else {
         return Err(failed("INTERNAL", "the call recorded no closing"));
     };
+    if let Some(warning) = workflow_warning {
+        crate::json_out::warn_at("WORKFLOW_REQUIRED", Some("/change"), warning);
+    }
     let settled_ids: Vec<WorkEventId> = events
         .iter()
         .filter_map(|ev| match &ev.content {
@@ -608,6 +981,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             rows: view::count(view::list(found), &closing.rows),
             current: closing.current,
             newly_ready_works,
+            workflow_unstarted: closing.workflow_unstarted,
         },
         new,
     ))
@@ -616,6 +990,12 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
 pub(crate) fn run(args: &WorkCloseArgs) -> u8 {
     act::emit("canon works close", args.json, close(args), |report| {
         crate::say!(false, "closed {}: {}", report.id, report.results.join("; "));
+        if report.workflow_unstarted == Some(true) {
+            crate::say!(
+                false,
+                "warning: closed without a started workflow (opened before workflows.works_since)"
+            );
+        }
         if let Some(rows) = &report.rows {
             crate::say!(
                 false,

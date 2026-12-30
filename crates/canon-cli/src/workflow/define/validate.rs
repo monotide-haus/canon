@@ -423,6 +423,82 @@ impl Definitions {
             }
         }
     }
+
+    /// Check that every `workflows.min_versions` entry resolves to a valid workflow version and does not
+    /// deadlock against any `workflows.triggers[].require_workflows` or `scale.yaml` `always:` entry naming
+    /// an older version not covered by the floor's `extends` chain.
+    pub(crate) fn check_min_versions(&mut self) {
+        let min_versions = self.config.min_versions.clone();
+        let triggers = self.config.triggers.clone();
+        let scale_levels: Vec<(String, Vec<String>)> = self
+            .scale
+            .as_ref()
+            .and_then(|s| s.def.as_ref())
+            .map_or_default(|scale| {
+                scale
+                    .levels
+                    .iter()
+                    .map(|l| (l.id.clone(), l.always.iter().map(|w| w.0.clone()).collect()))
+                    .collect()
+            });
+        for (id, ver) in &min_versions {
+            let wf = format!("{id}@{ver}");
+            let pointer = format!("/workflows/min_versions/{}", super::escape(id));
+            if !self.versions.contains_key(&wf) {
+                self.problems.push(Problem::new(
+                    "canon.yaml",
+                    pointer,
+                    format!(
+                        "`workflows.min_versions.{id}` names workflow `{wf}` which is not defined under `{}`",
+                        self.config.root.as_deref().unwrap_or_default()
+                    ),
+                ));
+                continue;
+            }
+            if self.broken.contains(&wf) {
+                self.problems.push(Problem::new(
+                    "canon.yaml",
+                    pointer,
+                    format!(
+                        "`workflows.min_versions.{id}` names workflow `{wf}` which does not pass `canon workflows check`"
+                    ),
+                ));
+                continue;
+            }
+            let covers = |older: &str| {
+                self.effective
+                    .get(&wf)
+                    .is_some_and(|eff| eff.chain.iter().any(|ancestor| ancestor == older))
+            };
+            for trigger in &triggers {
+                for req in &trigger.require_workflows {
+                    if super::super::progress::is_newer(&req.0, &wf) && !covers(&req.0) {
+                        self.problems.push(Problem::new(
+                            "canon.yaml",
+                            pointer.clone(),
+                            format!(
+                                "`workflows.min_versions.{id}` sets floor `{wf}`, which does not extend `{}` required by trigger `{}`",
+                                req.0, trigger.id
+                            ),
+                        ));
+                    }
+                }
+            }
+            for (level_id, always) in &scale_levels {
+                for req in always {
+                    if super::super::progress::is_newer(req, &wf) && !covers(req) {
+                        self.problems.push(Problem::new(
+                            "canon.yaml",
+                            pointer.clone(),
+                            format!(
+                                "`workflows.min_versions.{id}` sets floor `{wf}`, which does not extend `{req}` required by scale level `{level_id}`"
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// A branch of a splitting step: the `next` that starts it, and its required steps in canonical order.
