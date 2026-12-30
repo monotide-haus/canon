@@ -61,7 +61,18 @@ fn sorted<const N: usize>(mut ids: [&String; N]) -> Vec<String> {
 fn close(shop: &Shop, work: &str) {
     let commit = git(shop.repo(), &["rev-parse", "HEAD"]);
     let code = format!("code={commit}");
-    shop.ok("ada", &["works", "close", work, "--delivered", &code]);
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            work,
+            "--delivered",
+            &code,
+            "--what-changed",
+            "Implemented milestone work",
+        ],
+    );
 }
 
 /// What a server answers in `repository` after it read every repository.

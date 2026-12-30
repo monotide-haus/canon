@@ -806,7 +806,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     let mut asked = serde_json::json!({
         "call": "works close", "work": args.work, "delivered": args.delivered, "passed": args.passed,
         "rows": given.as_ref().map(|(_, states)| states), "rev": args.rev, "current": args.current, "number": args.number,
-        "changed": args.changed, "verifiedAt": args.verified_at,
+        "whatChanged": args.what_changed, "verifiedAt": args.verified_at,
         "surface": args.surface.map(|s| canon_model::work_event::ObservationSurface::from(s).as_str()),
         "basisRev": args.basis_rev, "verifyCommand": args.verify_command, "verifyExitCode": args.verify_exit_code,
         "verifyOutput": args.verify_output, "requested": args.requested, "unmet": args.unmet,
@@ -1029,9 +1029,16 @@ pub(crate) fn run(args: &WorkCloseArgs) -> u8 {
             );
         }
         if let Some(rows) = &report.rows {
+            let mut extra = String::new();
+            if rows.deferred > 0 {
+                extra.push_str(&format!(", {} deferred", rows.deferred));
+            }
+            if rows.dropped > 0 {
+                extra.push_str(&format!(", {} dropped", rows.dropped));
+            }
             crate::say!(
                 false,
-                "rows: {} of {} done, {} not applicable, {} open",
+                "rows: {} of {} done, {} not applicable{extra}, {} open",
                 rows.done,
                 rows.all,
                 rows.not_applicable,

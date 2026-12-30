@@ -229,6 +229,8 @@
     {"operation": "works.open", "arguments": {"items": ["standing#tests"], "work": "fixture-separate", "answer": ["separately:fixture-held"], "reason": "Another part of the tests", "actor": "fixture-other", "session": "fixture-other-session"}},
     {"operation": "works-import", "arguments": {"file": "fixture-moved.ndjson", "actor": "fixture-worker", "session": "fixture-worker-session"}},
     {"operation": "works.ask", "arguments": {"id": "fixture-held", "whom": "fixture-owner", "note": "Which of the two?", "actor": "fixture-worker", "session": "fixture-worker-session"}},
+    {"operation": "works.open", "arguments": {"items": ["standing#tests"], "work": "fixture-closed", "answer": ["separately:fixture-held", "separately:fixture-separate"], "reason": "Closed work for verify", "actor": "fixture-worker", "session": "fixture-worker-session"}},
+    {"operation": "works.close", "arguments": {"work": "fixture-closed", "delivered": ["code=fixture-doc.md"], "whatChanged": ["Updated fixture documentation for verification"], "actor": "fixture-worker", "session": "fixture-worker-session"}},
     {"operation": "changes.get", "arguments": {"id": "add-login"}},
     {"operation": "workflows.lock", "arguments": {"repo": "retire-seed"}},
     {"operation": "subjects.create", "arguments": {"repo": "retire-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
@@ -467,6 +469,14 @@
       "keyedBatches": [[{"id": "fixture-held", "note": "The first one", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-works-settle"}]],
       "ok": [{"operation": "works.settle", "arguments": {"id": "fixture-held", "note": "The first one", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
+    "works.settle-released": {
+      "batchFailsAt": [{"input":[{"releaseRepo":"acme/shop","releaseVersion":"1.2.0","actor":"fixture-worker","session":"fixture-worker-session"},{"releaseRepo":"acme/shop","releaseVersion":"1.2.0","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "keyedBatches": [[{"releaseRepo": "acme/shop", "releaseVersion": "1.2.0", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-works-settle-released"}]],
+      "ok": [{"operation": "works.settle-released", "arguments": {"releaseRepo": "acme/shop", "releaseVersion": "1.2.0", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.report": {
+      "ok": [{"operation": "works.report", "arguments": {}}]
+    },
     "works.searched": {
       "batchFailsAt": [{"input":[{"id":"fixture-held","closest":["code=fixture-doc.md"],"actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-held","closest":["code=fixture-doc.md"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "keyedBatches": [[{"id": "fixture-held", "closest": ["code=fixture-doc.md"], "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-works-searched"}]],
@@ -483,9 +493,14 @@
       "ok": [{"operation": "works.look", "arguments": {"id": "fixture-separate", "verdict": "separate", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
     "works.close": {
-      "batchFailsAt": [{"input":[{"work":"fixture-held","delivered":["code=fixture-doc.md"],"actor":"fixture-worker","session":"fixture-worker-session"},{"work":"fixture-held","delivered":["code=fixture-doc.md"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
-      "keyedBatches": [[{"work": "fixture-held", "delivered": ["code=fixture-doc.md"], "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-works-close"}]],
-      "ok": [{"operation": "works.close", "arguments": {"work": "fixture-held", "delivered": ["code=fixture-doc.md"], "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+      "batchFailsAt": [{"input":[{"work":"fixture-held","delivered":["code=fixture-doc.md"],"whatChanged":["Updated fixture documentation"],"actor":"fixture-worker","session":"fixture-worker-session"},{"work":"fixture-held","delivered":["code=fixture-doc.md"],"whatChanged":["Updated fixture documentation"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
+      "keyedBatches": [[{"work": "fixture-held", "delivered": ["code=fixture-doc.md"], "whatChanged": ["Updated fixture documentation"], "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-works-close"}]],
+      "ok": [{"operation": "works.close", "arguments": {"work": "fixture-held", "delivered": ["code=fixture-doc.md"], "whatChanged": ["Updated fixture documentation"], "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+    },
+    "works.verify": {
+      "batchFailsAt": [{"input":[{"id":"fixture-closed","verdict":"confirmed","note":"Confirmed fixture change","actor":"fixture-other","session":"fixture-other-session"},{"id":"fixture-closed","verdict":"confirmed","note":"Confirmed fixture change","actor":"fixture-other","session":"fixture-other-session","repo":"fixture-doc.md"}],"index":1}],
+      "keyedBatches": [[{"id": "fixture-closed", "verdict": "confirmed", "note": "Confirmed fixture change", "actor": "fixture-other", "session": "fixture-other-session", "idempotencyKey": "fixture-keyed-works-verify"}]],
+      "ok": [{"operation": "works.verify", "arguments": {"id": "fixture-closed", "verdict": "confirmed", "note": "Confirmed fixture change", "actor": "fixture-other", "session": "fixture-other-session"}}]
     },
     "works.withdraw": {
       "batchFailsAt": [{"input":[{"id":"fixture-free","reason":"Nobody needs it","actor":"fixture-worker","session":"fixture-worker-session"},{"id":"fixture-free","reason":"Nobody needs it","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],

@@ -368,6 +368,8 @@ fn works_movein_05_a_work_that_nobody_described_is_neither_handed_over_nor_close
         "w1",
         "--delivered",
         "code=acme/elsewhere#7",
+        "--what-changed",
+        "Delivered login changes in elsewhere repository",
     ];
     for refused in [&hand[..], &close] {
         let answer = run("bo", refused);
@@ -737,7 +739,18 @@ fn works_open_27_a_work_of_no_repository_keeps_the_address_of_an_issue() {
     assert_eq!(described["ok"], true, "{described:#}");
     assert_eq!(shop.event("w1", "describe")["targets"], json!([other]));
     let delivered = format!("code={other}");
-    let closed = run("bo", &["works", "close", "w1", "--delivered", &delivered]);
+    let closed = run(
+        "bo",
+        &[
+            "works",
+            "close",
+            "w1",
+            "--delivered",
+            &delivered,
+            "--what-changed",
+            "Delivered pull request changes",
+        ],
+    );
     assert_eq!(closed["ok"], true, "{closed:#}");
     assert_eq!(closed["data"]["about"], json!(["acme/shop:issues#14"]));
 }
@@ -798,7 +811,15 @@ fn works_open_28_an_issue_of_a_held_repository_is_taken_without_being_looked_up(
     );
     let closed = run(
         "bo",
-        &["works", "close", "w1", "--delivered", "code=acme/shop#15"],
+        &[
+            "works",
+            "close",
+            "w1",
+            "--delivered",
+            "code=acme/shop#15",
+            "--what-changed",
+            "Delivered issue fix",
+        ],
     );
     assert_eq!(closed["about"], json!(["acme/shop:issues#14"]));
 }

@@ -227,6 +227,9 @@ pub struct SurfaceReview {
     /// Optional reviewer note.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// Reason workflow tagging was exempted when `workflows.required: true` (e.g. legacy subjects with no workflow records).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_exempt_reason: Option<String>,
 }
 
 impl SurfaceReview {

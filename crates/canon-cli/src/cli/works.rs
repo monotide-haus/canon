@@ -65,7 +65,7 @@ pub enum WorkCommand {
     Look(WorkLookArgs),
     /// Close a work you hold with the result of each deliverable and a structured closing report
     #[command(
-        after_help = "Examples:\n  canon works close --delivered code=3f2a91bc --changed 'Added retry backoff to sync client' --verified-at 3f2a91bc --surface repo-test\n  canon works close 5ad569a6 --delivered table=docs/branches.json --delivered rows=docs/branches.json --rows rows.txt --changed 'Updated branch inventory table'\n\nWithout an id: the one work this session holds. A result is a commit, a file of the repository, `evidence:<id>` or\n`decision:<reference>`; --passed names the work that delivers a row instead. Every close requires narrative `--changed` entries (or `--no-change-reason`)."
+        after_help = "Examples:\n  canon works close --delivered code=3f2a91bc --what-changed 'Added retry backoff to sync client' --verified-at 3f2a91bc --surface repo-test\n  canon works close 5ad569a6 --delivered table=docs/branches.json --delivered rows=docs/branches.json --rows rows.txt --what-changed 'Updated branch inventory table'\n\nWithout an id: the one work this session holds. A result is a commit, a file of the repository, `evidence:<id>` or\n`decision:<reference>`; --passed names the work that delivers a row instead. Every close requires narrative `--what-changed` entries (or `--no-change-reason`)."
     )]
     Close(WorkCloseArgs),
     /// Record an independent or self-check revalidation of a closed work
@@ -539,7 +539,7 @@ pub enum WaitKindArg {
     Release,
     Window,
     Person,
-    #[value(name = "deploy-window", alias = "deploy_window")]
+    #[value(name = "deploy-window")]
     DeployWindow,
     Other,
 }
@@ -563,12 +563,12 @@ pub struct WorkWaitArgs {
     /// The work: its id, or 8 or more digits of its short number
     #[arg(id = "id", value_name = "ID")]
     pub id: String,
-    /// What it waits for (defaults to `due date` when `--kind due` is given)
+    /// What it waits for (defaults to `due date` when `--wait-kind due` is given)
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub on: Option<String>,
     /// Structured kind of wait (`due`, `work`, `release`, `window`, `person`, `deploy-window`, `other`)
     #[arg(long, value_enum, value_name = "KIND")]
-    pub kind: Option<WaitKindArg>,
+    pub wait_kind: Option<WaitKindArg>,
     /// Where that stands: `<owner/repo>#<N>`, `<owner/repo>@<semver>`, a work id, a link, or a ticket
     #[arg(long = "ref", value_name = "TEXT")]
     pub reference: Option<String>,
@@ -591,11 +591,11 @@ pub struct WorkWaitArgs {
 #[derive(Debug, Args)]
 pub struct WorkSettleReleasedArgs {
     /// Repository whose release shipped (`<owner>/<name>`)
-    #[arg(long, value_name = "OWNER/REPO", value_parser = crate::cli::trimmed)]
-    pub repository: String,
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub release_repo: String,
     /// Released semantic version (such as `0.78.0` or `v0.78.0`)
-    #[arg(long, value_name = "SEMVER", value_parser = crate::cli::trimmed)]
-    pub version: String,
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub release_version: String,
     #[command(flatten)]
     pub author: AuthorArgs,
     #[command(flatten)]
@@ -702,12 +702,12 @@ pub struct WorkCloseArgs {
     pub current: bool,
     /// Narrative summary of what changed (repeatable; must describe the change in prose, not a bare ref or file path)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
-    pub changed: Vec<String>,
-    /// Where the changes were verified (commit, file path, `evidence:<id>`, URL, or runtime location; omitted marks entries as inferred/unverified)
-    #[arg(long, value_name = "PLACE", value_parser = crate::cli::trimmed)]
+    pub what_changed: Vec<String>,
+    /// Where the changes were verified (commit, file path, `evidence:<id>`, URL, or structured runtime location; omitted marks entries as inferred/unverified)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub verified_at: Option<String>,
     /// Observation boundary where verification occurred (`user-live`, `deploy-shape`, `repo-test`, `internal-metric`)
-    #[arg(long, value_enum, value_name = "SURFACE")]
+    #[arg(long, value_enum, value_name = "KIND")]
     pub surface: Option<ObservationSurfaceArg>,
     /// Commit SHA or bundle digest against which the verification was performed
     #[arg(long, value_name = "REV", value_parser = crate::cli::trimmed)]
@@ -727,7 +727,7 @@ pub struct WorkCloseArgs {
     /// Unmet, deferred, or dropped item disclosed at close (`<what>`, `open:<what>`, `deferred:<what>:<to>:<reason>`, or `dropped:<what>:<reason>`)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub unmet: Vec<String>,
-    /// Explicit reason when the work intentionally made no changes (alternative to `--changed`)
+    /// Explicit reason when the work intentionally made no changes (alternative to `--what-changed`)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub no_change_reason: Option<String>,
     /// JSON file supplying structured `requested`, `changed`, `unmet`, and `no_change_reason` entries
@@ -840,13 +840,13 @@ impl From<VarianceReasonArg> for canon_model::work_event::VarianceReason {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum ObservationSurfaceArg {
-    #[value(name = "user-live", alias = "user_live")]
+    #[value(name = "user-live")]
     UserLive,
-    #[value(name = "deploy-shape", alias = "deploy_shape")]
+    #[value(name = "deploy-shape")]
     DeployShape,
-    #[value(name = "repo-test", alias = "repo_test")]
+    #[value(name = "repo-test")]
     RepoTest,
-    #[value(name = "internal-metric", alias = "internal_metric")]
+    #[value(name = "internal-metric")]
     InternalMetric,
 }
 
@@ -889,29 +889,29 @@ pub struct WorkVerifyArgs {
     #[arg(long, value_enum, value_name = "VERDICT")]
     pub verdict: RevalidationVerdictArg,
     /// Concrete note describing what was checked and observed
-    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    #[arg(long, value_name = "TEXT")]
     pub note: String,
     /// Commit SHA or bundle digest inspected during revalidation
     #[arg(long, value_name = "REV", value_parser = crate::cli::trimmed)]
     pub basis_rev: Option<String>,
-    /// Where revalidation was performed (commit, file path, `evidence:<id>`, URL, or runtime location)
-    #[arg(long, value_name = "PLACE", value_parser = crate::cli::trimmed)]
+    /// Where revalidation was performed (commit, file path, `evidence:<id>`, URL, or structured runtime location)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub verified_at: Option<String>,
     /// Observation boundary where revalidation occurred
-    #[arg(long, value_enum, value_name = "SURFACE")]
+    #[arg(long, value_enum, value_name = "KIND")]
     pub surface: Option<ObservationSurfaceArg>,
     /// Whether callers or calling sites of the changed interface were also inspected
     #[arg(long)]
     pub callers_checked: bool,
     /// Command executed during revalidation
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
-    pub command: Option<String>,
+    pub verify_command: Option<String>,
     /// Exit code of the revalidation command
     #[arg(long, value_name = "N")]
-    pub exit_code: Option<i32>,
+    pub verify_exit_code: Option<i32>,
     /// Short excerpt of output from the revalidation command
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
-    pub output_excerpt: Option<String>,
+    pub verify_output: Option<String>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]

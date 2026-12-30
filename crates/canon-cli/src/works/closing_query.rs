@@ -1,8 +1,10 @@
 //! `canon works report`: extract closing reports of closed works by time window or directive,
 //! hoisting unverified, stale-basis, self-only, non-live-only, and open-demand items to the top.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use canon_model::work_event::{
-    ObservationKind, ObservationSurface, RevalidationVerdict, RowState, WorkState,
+    DemandOutcome, ObservationKind, ObservationSurface, RevalidationVerdict, RowState, WorkState,
 };
 use chrono::Utc;
 
@@ -14,8 +16,34 @@ use super::report::{
 };
 use super::view;
 use crate::cli::works::WorkReportArgs;
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{failed, CliError};
 use crate::context::resolve_repo_root;
+
+/// Detects gaps in numbered demands (e.g. `42/1` and `42/3` without `42/2`, or `1` and `3` without `2`).
+fn has_numbered_demand_gap(demands: &[DemandOutcome]) -> bool {
+    let mut groups: BTreeMap<String, BTreeSet<u64>> = BTreeMap::new();
+    for item in demands {
+        let bare = crate::directives::bare(item.demand.trim());
+        if let Some((prefix, tail)) = bare.rsplit_once('/') {
+            if let Ok(n) = tail.parse::<u64>() {
+                if n >= 1 {
+                    groups.entry(format!("{prefix}/")).or_default().insert(n);
+                }
+            }
+        } else if let Ok(n) = bare.parse::<u64>() {
+            if n >= 1 {
+                groups.entry(String::new()).or_default().insert(n);
+            }
+        }
+    }
+    groups.values().any(|nums| {
+        if let Some(&max) = nums.iter().next_back() {
+            (1..=max).any(|n| !nums.contains(&n))
+        } else {
+            false
+        }
+    })
+}
 
 /// Returns true when two revision strings represent the same commit (exact or >= 7-char prefix match).
 fn rev_matches(a: &str, b: &str) -> bool {
@@ -39,12 +67,10 @@ fn is_live_surface(surface: Option<ObservationSurface>) -> bool {
 }
 
 fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliError> {
-    crate::directives::check_numbers("/directive", &args.directive)?;
     let now = Utc::now();
     let since_dt = match args.since.as_deref() {
         Some(raw) => {
-            let spec = crate::board::parse_since(raw)
-                .map_err(|msg| refused("INPUT_INVALID", msg).field("/since"))?;
+            let spec = crate::board::parse_since(raw).map_err(|msg| failed("INTERNAL", msg))?;
             Some(spec.resolve(now))
         }
         None => None,
@@ -207,6 +233,7 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
                 .any(|entry| entry.verified_at.is_some() && is_live_surface(entry.surface));
             let any_indep_rev_live = revalidations.iter().any(|r| {
                 !r.self_only
+                    && r.verified_at.is_some()
                     && matches!(
                         r.verdict,
                         RevalidationVerdict::Confirmed | RevalidationVerdict::Refined
@@ -220,10 +247,16 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
             summary.non_live_only += 1;
         }
 
-        // 5. Open / unmet / unflipped demands or rows
+        // 5. Open / unmet / unflipped demands or rows (including numbered demand gaps)
         let has_open_demands = closing.is_some_and(|c| {
             !c.unmet.is_empty()
-                || c.requested.iter().any(|d| d.status == RowState::Open)
+                || has_numbered_demand_gap(&c.requested)
+                || c.requested.iter().any(|d| {
+                    d.status == RowState::Open
+                        || (d.status == RowState::Deferred
+                            && (d.to.is_none() || d.reason.is_none()))
+                        || (d.status == RowState::Dropped && d.reason.is_none())
+                })
                 || c.rows.iter().any(|r| {
                     r.state == RowState::Open
                         || (r.state == RowState::Deferred
@@ -236,8 +269,13 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
             summary.open_or_missing_demands += 1;
         }
 
-        // 6. Evicted or downgraded by revalidation
-        let is_downgraded = latest_rev.is_some_and(|r| {
+        // 6. Evicted or downgraded by revalidation (a self-only revalidation cannot clear an independent eviction/downgrade)
+        let governing_rev = revalidations
+            .iter()
+            .rev()
+            .find(|r| !r.self_only)
+            .or(latest_rev);
+        let is_downgraded = governing_rev.is_some_and(|r| {
             matches!(
                 r.verdict,
                 RevalidationVerdict::Downgraded | RevalidationVerdict::Evicted

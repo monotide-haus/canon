@@ -29,7 +29,7 @@ const OPTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// The Canon-defined commands the steps of all four roles use.
-const ALL_ROLES: [&str; 58] = [
+const ALL_ROLES: [&str; 61] = [
     "board",
     "changes get",
     "changes list",
@@ -81,11 +81,14 @@ const ALL_ROLES: [&str; 58] = [
     "works look",
     "works open",
     "works release",
+    "works report",
     "works save",
     "works search",
     "works searched",
     "works settle",
+    "works settle-released",
     "works take-over",
+    "works verify",
     "works wait",
     "works withdraw",
 ];

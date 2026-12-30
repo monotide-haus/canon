@@ -63,6 +63,7 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("works.wait", "a work with the id of the example"),
     ("works.block", "a work with the id of the example"),
     ("works.settle", "a work with the id of the example"),
+    ("works.verify", "a closed work with the id of the example"),
     ("works.look", "a work with the id of the example"),
     ("works.withdraw", "a work with the id of the example"),
 ];

@@ -53,6 +53,31 @@ pub(crate) fn parse_semver(raw: &str) -> Option<SemVer> {
     })
 }
 
+/// Compares two SemVer 2.0.0 pre-release strings (§11.4).
+fn cmp_prerelease(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let mut ai = a.split('.');
+    let mut bi = b.split('.');
+    loop {
+        match (ai.next(), bi.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(ap), Some(bp)) => {
+                let ord = match (ap.parse::<u64>(), bp.parse::<u64>()) {
+                    (Ok(an), Ok(bn)) => an.cmp(&bn),
+                    (Ok(_), Err(_)) => Ordering::Less,
+                    (Err(_), Ok(_)) => Ordering::Greater,
+                    (Err(_), Err(_)) => ap.cmp(bp),
+                };
+                if ord != Ordering::Equal {
+                    return ord;
+                }
+            }
+        }
+    }
+}
+
 /// Returns true when `actual >= target` under semantic version ordering (stable > pre-release).
 pub(crate) fn semver_ge(actual: &SemVer, target: &SemVer) -> bool {
     match (actual.major, actual.minor, actual.patch).cmp(&(target.major, target.minor, target.patch))
@@ -62,7 +87,7 @@ pub(crate) fn semver_ge(actual: &SemVer, target: &SemVer) -> bool {
         std::cmp::Ordering::Equal => match (&actual.pre, &target.pre) {
             (None, _) => true,
             (Some(_), None) => false,
-            (Some(a), Some(t)) => a >= t,
+            (Some(a), Some(t)) => cmp_prerelease(a, t) != std::cmp::Ordering::Less,
         },
     }
 }
@@ -101,10 +126,7 @@ fn is_work_ref_shape(reference: &str) -> bool {
 
 /// Returns the first existing git tag in `repo` whose parsed semver satisfies `tag >= target`.
 fn matching_released_tag(repo: &Path, target: &SemVer) -> Option<String> {
-    let output = GitCall::new(repo).args(["tag", "--list"]).output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
+    let output = GitCall::new(repo).args(["tag", "--list"]).run().ok()?;
     let stdout = String::from_utf8(output.stdout).ok()?;
     for line in stdout.lines() {
         let tag = line.trim();
@@ -174,7 +196,14 @@ pub(crate) fn open_block_edges(place: &Place) -> Result<Vec<(WorkNode, WorkNode)
                 };
                 edges.push((here_node.clone(), to));
             } else if wait.kind == "wait" {
-                if let Some(target) = find::anywhere(place, &wait.on)? {
+                let target = if let Some(found) = find::anywhere(place, &wait.on)? {
+                    Some(found)
+                } else if let Some(ref_val) = wait.reference.as_deref() {
+                    find::anywhere(place, ref_val)?
+                } else {
+                    None
+                };
+                if let Some(target) = target {
                     edges.push(((target.repository, target.id), here_node.clone()));
                 }
             }
@@ -246,30 +275,123 @@ fn ask(args: &WorkAskArgs) -> Result<(WorkEventReport, bool), CliError> {
     })
 }
 
-fn wait_call(args: &WorkWaitArgs) -> Result<(WorkEventReport, bool), CliError> {
-    let explicit_kind = args.kind.map(WaitKind::from);
-    let on_text = match (&args.on, explicit_kind) {
-        (Some(on), _) => on.clone(),
-        (None, Some(WaitKind::Due)) => "due date".to_string(),
+/// Stateless argument checks for `canon works wait` (called from `validators::run`).
+pub(crate) fn check_wait(args: &WorkWaitArgs) -> Result<(), CliError> {
+    let explicit_kind = args.wait_kind.map(WaitKind::from);
+    let on_text = match (args.on.as_deref(), explicit_kind) {
+        (Some(on), _) => on,
+        (None, Some(WaitKind::Due)) => "due date",
         (None, _) => {
             return Err(at(
                 refused(
                     "INPUT_INVALID",
-                    "`--on` is required unless `--kind due` is given",
+                    "`--on` is required unless `--wait-kind due` is given",
                 ),
                 "/on",
             )
             .hint(atip::Hint::text(
-                "pass `--on <what>`, or `--kind due --until <TIMESTAMP>` for a due-date wait",
+                "pass `--on <what>`, or `--wait-kind due --until <TIMESTAMP>` for a due-date wait",
             )));
         }
     };
+    let effective_kind = explicit_kind.unwrap_or_else(|| WaitKind::infer_from_what(on_text));
+    let note_nonempty = args
+        .note
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|s| !s.is_empty());
+    match effective_kind {
+        WaitKind::Due => {
+            if args.until.is_none() {
+                return Err(at(
+                    refused(
+                        "INPUT_INVALID",
+                        "a `due` wait requires `--until <TIMESTAMP>`",
+                    ),
+                    "/until",
+                )
+                .hint(atip::Hint::text(
+                    "pass an RFC 3339 timestamp with `--until`",
+                )));
+            }
+        }
+        WaitKind::Window => {
+            if args.until.is_none() {
+                return Err(at(
+                    refused(
+                        "INPUT_INVALID",
+                        "a `window` wait requires `--until <TIMESTAMP>`",
+                    ),
+                    "/until",
+                )
+                .hint(atip::Hint::text(
+                    "pass both `--until <TIMESTAMP>` and `--note <TEXT>` for a window wait",
+                )));
+            }
+            if !note_nonempty {
+                return Err(at(
+                    refused("INPUT_INVALID", "a `window` wait requires `--note <TEXT>`"),
+                    "/note",
+                )
+                .hint(atip::Hint::text(
+                    "describe the window with `--note <TEXT>`",
+                )));
+            }
+        }
+        WaitKind::Other => {
+            if explicit_kind.is_some() && !note_nonempty {
+                return Err(at(
+                    refused(
+                        "INPUT_INVALID",
+                        "an explicit `other` wait requires `--note <TEXT>`",
+                    ),
+                    "/note",
+                )
+                .hint(atip::Hint::text(
+                    "describe why the work is waiting with `--note <TEXT>`",
+                )));
+            }
+        }
+        WaitKind::Release => {
+            let Some(ref_val) = args.reference.as_deref() else {
+                return Err(at(
+                    refused(
+                        "INPUT_INVALID",
+                        "a `release` wait requires `--ref <owner/repo>@<semver>`",
+                    ),
+                    "/ref",
+                )
+                .hint(atip::Hint::text(
+                    "pass `--ref <owner/repo>@<major.minor.patch>`",
+                )));
+            };
+            if parse_release_ref(ref_val).is_none() {
+                return Err(at(
+                    refused(
+                        "INPUT_INVALID",
+                        format!("`{ref_val}` is not `<owner/repo>@<semver>`"),
+                    ),
+                    "/ref",
+                )
+                .hint(atip::Hint::text(
+                    "name the repository and semantic version, such as `acme/shop@1.2.0`",
+                )));
+            }
+        }
+        WaitKind::Work | WaitKind::Person | WaitKind::DeployWindow => {}
+    }
+    Ok(())
+}
+
+fn wait_call(args: &WorkWaitArgs) -> Result<(WorkEventReport, bool), CliError> {
+    let explicit_kind = args.wait_kind.map(WaitKind::from);
+    let on_text = args.on.clone().unwrap_or_else(|| "due date".to_string());
     let effective_kind = explicit_kind.unwrap_or_else(|| WaitKind::infer_from_what(&on_text));
     let asked = serde_json::json!({
         "call": "works wait",
         "id": args.id,
         "on": on_text,
-        "kind": explicit_kind.map(WaitKind::as_str),
+        "waitKind": explicit_kind.map(WaitKind::as_str),
         "ref": args.reference,
         "note": args.note,
         "until": args.until,
@@ -283,108 +405,41 @@ fn wait_call(args: &WorkWaitArgs) -> Result<(WorkEventReport, bool), CliError> {
     )?;
     call.answer(|call| {
         open_state::require_open(&call.found)?;
-        let note_nonempty = args
-            .note
-            .as_deref()
-            .map(str::trim)
-            .is_some_and(|s| !s.is_empty());
 
-        // Validate kind-specific contracts.
+        let target_on = find::anywhere(&call.place, &on_text)?;
+        let target_ref = match args.reference.as_deref() {
+            Some(r) => find::anywhere(&call.place, r)?,
+            None => None,
+        };
+        let linked_work = target_ref.as_ref().or(target_on.as_ref());
+
+        // Stateful kind-specific checks.
         match effective_kind {
-            WaitKind::Due => {
-                if args.until.is_none() {
-                    return Err(at(
-                        refused("INPUT_INVALID", "a `due` wait requires `--until <TIMESTAMP>`"),
-                        "/until",
-                    )
-                    .hint(atip::Hint::text(
-                        "pass an RFC 3339 timestamp with `--until`",
-                    )));
-                }
-            }
-            WaitKind::Window => {
-                if args.until.is_none() {
-                    return Err(at(
-                        refused(
-                            "INPUT_INVALID",
-                            "a `window` wait requires `--until <TIMESTAMP>`",
-                        ),
-                        "/until",
-                    )
-                    .hint(atip::Hint::text(
-                        "pass both `--until <TIMESTAMP>` and `--note <TEXT>` for a window wait",
-                    )));
-                }
-                if !note_nonempty {
-                    return Err(at(
-                        refused("INPUT_INVALID", "a `window` wait requires `--note <TEXT>`"),
-                        "/note",
-                    )
-                    .hint(atip::Hint::text(
-                        "describe the window with `--note <TEXT>`",
-                    )));
-                }
-            }
-            WaitKind::Other => {
-                if explicit_kind.is_some() && !note_nonempty {
-                    return Err(at(
-                        refused("INPUT_INVALID", "an explicit `other` wait requires `--note <TEXT>`"),
-                        "/note",
-                    )
-                    .hint(atip::Hint::text(
-                        "describe why the work is waiting with `--note <TEXT>`",
-                    )));
-                }
-            }
             WaitKind::Release => {
-                let Some(ref_val) = args.reference.as_deref() else {
-                    return Err(at(
-                        refused(
-                            "INPUT_INVALID",
-                            "a `release` wait requires `--ref <owner/repo>@<semver>`",
-                        ),
-                        "/ref",
-                    )
-                    .hint(atip::Hint::text(
-                        "pass `--ref <owner/repo>@<major.minor.patch>`",
-                    )));
-                };
-                let Some((rel_repo, target_ver)) = parse_release_ref(ref_val) else {
-                    return Err(at(
-                        refused(
-                            "INPUT_INVALID",
-                            format!("`{ref_val}` is not `<owner/repo>@<semver>`"),
-                        ),
-                        "/ref",
-                    )
-                    .hint(atip::Hint::text(
-                        "name the repository and semantic version, such as `acme/shop@1.2.0`",
-                    )));
-                };
-                if rel_repo == call.place.here {
-                    if let Some(tag) = matching_released_tag(&call.place.repo, &target_ver) {
-                        return Err(at(
-                            refused(
-                                "WORK_STATE_CONFLICT",
-                                format!(
-                                    "release `{ref_val}` is already satisfied by existing tag `{tag}`"
+                if let Some((rel_repo, target_ver)) =
+                    args.reference.as_deref().and_then(parse_release_ref)
+                {
+                    if rel_repo == call.place.here {
+                        if let Some(tag) = matching_released_tag(&call.place.repo, &target_ver) {
+                            let ref_val = args.reference.as_deref().unwrap_or_default();
+                            return Err(at(
+                                refused(
+                                    "WORK_STATE_CONFLICT",
+                                    format!(
+                                        "release `{ref_val}` is already satisfied by existing tag `{tag}`"
+                                    ),
                                 ),
-                            ),
-                            "/ref",
-                        )
-                        .hint(atip::Hint::text(
-                            "the release has already shipped; proceed without adding a release wait",
-                        )));
+                                "/ref",
+                            )
+                            .hint(atip::Hint::text(
+                                "the release has already shipped; proceed without adding a release wait",
+                            )));
+                        }
                     }
                 }
             }
             WaitKind::Work => {
-                let target_on = find::anywhere(&call.place, &on_text)?;
-                let target_ref = match args.reference.as_deref() {
-                    Some(r) => find::anywhere(&call.place, r)?,
-                    None => None,
-                };
-                if let Some(existing) = target_ref.as_ref().or(target_on.as_ref()) {
+                if let Some(existing) = linked_work {
                     if existing.state() != WorkState::Open {
                         return Err(at(
                             refused(
@@ -417,35 +472,44 @@ fn wait_call(args: &WorkWaitArgs) -> Result<(WorkEventReport, bool), CliError> {
                     }
                 }
             }
-            WaitKind::Person | WaitKind::DeployWindow => {}
+            WaitKind::Due
+            | WaitKind::Window
+            | WaitKind::Person
+            | WaitKind::DeployWindow
+            | WaitKind::Other => {}
         }
 
-        // Resolve canonical work id and check dependency cycles when waiting on an existing work.
-        let what = match find::anywhere(&call.place, &on_text)? {
-            Some(work) => {
-                let from = (work.repository.clone(), work.id.clone());
-                let to = (call.found.repository.clone(), call.found.id.clone());
-                let edges = open_block_edges(&call.place)?;
-                if let Some(cycle) = find_cycle(&edges, &from, &to) {
-                    let path = cycle
-                        .iter()
-                        .map(|node| display_node(node, &call.place.here))
-                        .collect::<Vec<_>>()
-                        .join(" -> ");
-                    return Err(at(
-                        refused(
-                            "DEPENDENCY_CYCLE_CONFLICT",
-                            format!(
-                                "waiting on `{}` would create a dependency cycle: {path}",
-                                display_node(&from, &call.place.here)
-                            ),
+        // Check dependency cycles when waiting on any existing work (via `--on` or `--ref`).
+        if let Some(work) = linked_work {
+            let from = (work.repository.clone(), work.id.clone());
+            let to = (call.found.repository.clone(), call.found.id.clone());
+            let edges = open_block_edges(&call.place)?;
+            if let Some(cycle) = find_cycle(&edges, &from, &to) {
+                let path = cycle
+                    .iter()
+                    .map(|node| display_node(node, &call.place.here))
+                    .collect::<Vec<_>>()
+                    .join(" -> ");
+                let field = if target_on.is_some() { "/on" } else { "/ref" };
+                return Err(at(
+                    refused(
+                        "DEPENDENCY_CYCLE_CONFLICT",
+                        format!(
+                            "waiting on `{}` would create a dependency cycle: {path}",
+                            display_node(&from, &call.place.here)
                         ),
-                        "/on",
-                    )
-                    .hint(atip::Hint::text(
-                        "settle an existing standing wait or block in the cycle before adding this dependency",
-                    )));
-                }
+                    ),
+                    field,
+                )
+                .hint(atip::Hint::text(
+                    "settle an existing standing wait or block in the cycle before adding this dependency",
+                )));
+            }
+        }
+
+        // Canonicalize `what` when `--on` itself names a work.
+        let what = match target_on {
+            Some(work) => {
                 if work.repository == call.place.here {
                     work.id
                 } else {

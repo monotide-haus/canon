@@ -371,10 +371,17 @@ pub(crate) fn say(report: &WorkReport, here: &str) {
     part("for", report.given.receiver.clone().unwrap_or_default());
     part("former ids", report.former_ids.join(", "));
     if let Some(rows) = &report.rows {
+        let mut extra = String::new();
+        if rows.deferred > 0 {
+            extra.push_str(&format!(", {} deferred", rows.deferred));
+        }
+        if rows.dropped > 0 {
+            extra.push_str(&format!(", {} dropped", rows.dropped));
+        }
         part(
             "rows",
             format!(
-                "{} of {} done, {} not applicable, {} open{}",
+                "{} of {} done, {} not applicable{extra}, {} open{}",
                 rows.done,
                 rows.all,
                 rows.not_applicable,

@@ -72,7 +72,18 @@ fn build(shop: &Shop, item: &str) -> String {
 fn close(shop: &Shop, work: &str) {
     let commit = git(shop.repo(), &["rev-parse", "HEAD"]);
     let code = format!("code={commit}");
-    shop.ok("ada", &["works", "close", work, "--delivered", &code]);
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            work,
+            "--delivered",
+            &code,
+            "--what-changed",
+            "Implemented milestone item",
+        ],
+    );
 }
 
 /// Writes a line about an item as another clone would have.
@@ -215,7 +226,15 @@ fn milestones_state_15_an_open_work_of_a_repository_that_is_not_read_makes_an_it
     let work = opened(&server, "acme/shop", &["design#payment"]);
     let commit = git(server.shop("acme/shop").repo(), &["rev-parse", "HEAD"]);
     let delivered = format!("code={commit}");
-    let close = ["works", "close", &work, "--delivered", &delivered];
+    let close = [
+        "works",
+        "close",
+        &work,
+        "--delivered",
+        &delivered,
+        "--what-changed",
+        "Implemented payment milestone item",
+    ];
     let closed = server.run("acme/shop", "ada", &close);
     assert_eq!(closed["ok"], true, "{closed:#}");
     let first = |server: &Server| {

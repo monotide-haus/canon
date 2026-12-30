@@ -108,31 +108,81 @@ fn looks_like_bare_path(value: &str) -> bool {
     )
 }
 
-/// Returns true when `summary` is empty or is only a bare PR/issue/commit/URL/file reference with no narrative prose.
+/// Returns true when a single token is a bare reference (SHA, `#N`, ticket, URL, prefixed ref, or path).
+fn is_bare_ref_token(token: &str) -> bool {
+    let cleaned = token
+        .trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '[' | ']'))
+        .trim_end_matches(':');
+    if cleaned.is_empty() {
+        return true;
+    }
+    let is_hex_sha =
+        (7..=64).contains(&cleaned.len()) && cleaned.bytes().all(|b| b.is_ascii_hexdigit());
+    let is_prefixed_ref = cleaned.starts_with("evidence:")
+        || cleaned.starts_with("decision:")
+        || cleaned.starts_with("commit:")
+        || cleaned.starts_with("file:");
+    is_hex_sha
+        || is_bare_issue_number(cleaned)
+        || is_bare_ticket(cleaned)
+        || is_elsewhere(cleaned)
+        || is_qualified_sha(cleaned)
+        || is_prefixed_ref
+        || looks_like_bare_path(cleaned)
+}
+
+/// Returns true when `token` is a bare structural label word accompanying a reference (e.g., `PR #42`, `commit abcdef1`).
+fn is_bare_ref_label(token: &str) -> bool {
+    let cleaned = token
+        .trim_matches(|c: char| matches!(c, ',' | ';' | '(' | ')' | '[' | ']'))
+        .trim_end_matches(':')
+        .to_ascii_lowercase();
+    matches!(
+        cleaned.as_str(),
+        "pr" | "issue" | "commit" | "file" | "ref" | "link" | "ticket" | "see"
+    )
+}
+
+/// Returns true when `summary` is empty or contains only bare PR/issue/commit/URL/file references with no narrative prose.
 pub(crate) fn is_bare_reference_only(summary: &str) -> bool {
     let trimmed = summary.trim();
     if trimmed.is_empty() {
         return true;
     }
-    if trimmed.contains(|c: char| c.is_whitespace()) {
-        return false;
+    let mut saw_ref = false;
+    for token in trimmed.split_whitespace() {
+        if is_bare_ref_token(token) {
+            saw_ref = true;
+        } else if is_bare_ref_label(token) {
+            continue;
+        } else {
+            return false;
+        }
     }
-    let is_hex_sha =
-        (7..=64).contains(&trimmed.len()) && trimmed.bytes().all(|b| b.is_ascii_hexdigit());
-    let is_prefixed_ref = trimmed.starts_with("evidence:")
-        || trimmed.starts_with("decision:")
-        || trimmed.starts_with("commit:")
-        || trimmed.starts_with("file:");
-    is_hex_sha
-        || is_bare_issue_number(trimmed)
-        || is_bare_ticket(trimmed)
-        || is_elsewhere(trimmed)
-        || is_qualified_sha(trimmed)
-        || is_prefixed_ref
-        || looks_like_bare_path(trimmed)
+    saw_ref
 }
 
-/// Validates that a supplied `verified_at` location exists when it names a commit, repo file, or `evidence:<id>`.
+/// Returns true when `value` is a structured `<scheme>:<target>` runtime location with no whitespace or control characters.
+fn is_structured_runtime_locator(value: &str) -> bool {
+    if value.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    let Some((scheme, target)) = value.split_once(':') else {
+        return false;
+    };
+    !scheme.is_empty()
+        && !target.is_empty()
+        && scheme
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_alphabetic())
+        && scheme
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+' | b'.'))
+}
+
+/// Validates that a supplied `verified_at` location exists when it names a commit, repo file, or `evidence:<id>`,
+/// or otherwise matches a valid URL, qualified reference, or structured `<scheme>:<target>` runtime locator.
 pub(crate) fn validate_verified_at(
     place: &Place,
     field: &str,
@@ -143,7 +193,7 @@ pub(crate) fn validate_verified_at(
         return Err(invalid(
             field,
             "`verified_at` must not be empty".to_string(),
-            "name a commit, repository file, recorded `evidence:<id>`, URL, or runtime location, or omit `--verified-at` to record as unverified",
+            "name a commit, repository file, recorded `evidence:<id>`, URL, or structured `<scheme>:<target>` runtime locator, or omit `--verified-at` to record as unverified",
         ));
     }
     if let Some(reference) = trimmed.strip_prefix("evidence:").map(str::trim) {
@@ -219,18 +269,25 @@ pub(crate) fn validate_verified_at(
             }
             return Ok(trimmed.to_string());
         }
+        if !place.is_without_code() && is_file(&place.repo, trimmed) {
+            return Ok(trimmed.to_string());
+        }
         if looks_like_bare_path(trimmed) && !place.is_without_code() {
-            if is_file(&place.repo, trimmed) {
-                return Ok(trimmed.to_string());
-            }
             return Err(invalid(
                 field,
                 format!("`{trimmed}` names no file in this repository"),
-                "pass an existing file path in this repository, a URL, a runtime location, or omit `--verified-at`",
+                "pass an existing file path in this repository, a URL, a structured `<scheme>:<target>` runtime locator, or omit `--verified-at`",
             ));
         }
+        if is_structured_runtime_locator(trimmed) {
+            return Ok(trimmed.to_string());
+        }
     }
-    Ok(trimmed.to_string())
+    Err(invalid(
+        field,
+        format!("`{trimmed}` is not a verifiable commit, file, URL, `evidence:<id>`, or structured `<scheme>:<target>` locator"),
+        "pass a real commit SHA, existing file path, `evidence:<id>`, URL, `<owner/repo>#<N>`, or structured runtime locator such as `pod:<name>` or `live:<env>`, or omit `--verified-at`",
+    ))
 }
 
 /// Resolves `basis_rev` against local git when possible; otherwise preserves the supplied hash/digest verbatim.
@@ -250,26 +307,19 @@ pub(crate) fn normalize_basis_rev(place: &Place, rev: Option<&str>) -> Option<St
 /// Parses `--requested <demand>=<status>[:<detail>]`.
 fn parse_requested_flag(raw: &str) -> Result<DemandOutcome, CliError> {
     let Some((demand, rhs)) = raw.split_once('=') else {
-        return Err(at(
-            refused(
-                "INPUT_INVALID",
-                format!("`{raw}` is not `<demand>=<status>[:<detail>]`"),
-            ),
+        return Err(invalid(
             "/requested",
-        )
-        .hint(atip::Hint::text(
+            format!("`{raw}` is not `<demand>=<status>[:<detail>]`"),
             "use `<demand>=done:<summary>`, `<demand>=open:<note>`, `<demand>=deferred:<to>:<reason>`, or `<demand>=dropped:<reason>`",
-        )));
+        ));
     };
     let demand = demand.trim();
     let rhs = rhs.trim();
     if demand.is_empty() || rhs.is_empty() {
-        return Err(at(
-            refused(
-                "INPUT_INVALID",
-                format!("`{raw}` must name both a demand and its status"),
-            ),
+        return Err(invalid(
             "/requested",
+            format!("`{raw}` must name both a demand and its status"),
+            "use `<demand>=done:<summary>`, `<demand>=open:<note>`, `<demand>=deferred:<to>:<reason>`, or `<demand>=dropped:<reason>`",
         ));
     }
     let (status_raw, rest) = match rhs.split_once(':') {
@@ -277,16 +327,11 @@ fn parse_requested_flag(raw: &str) -> Result<DemandOutcome, CliError> {
         None => (rhs, None),
     };
     let Some(status) = RowState::parse(status_raw) else {
-        return Err(at(
-            refused(
-                "INPUT_INVALID",
-                format!("unknown demand status `{status_raw}` in `{raw}`"),
-            ),
+        return Err(invalid(
             "/requested",
-        )
-        .hint(atip::Hint::text(
+            format!("unknown demand status `{status_raw}` in `{raw}`"),
             "valid statuses are `done`, `open`, `not_applicable`, `deferred`, and `dropped`",
-        )));
+        ));
     };
     match status {
         RowState::Deferred => {
@@ -566,7 +611,7 @@ pub(crate) fn build_closing_narrative(
     }
     let mut changed = from_file.changed;
     let surface = args.surface.map(ObservationSurface::from);
-    for summary in &args.changed {
+    for summary in &args.what_changed {
         changed.push(ChangeEntry {
             summary: summary.clone(),
             verified_at: args.verified_at.clone(),
@@ -589,24 +634,24 @@ pub(crate) fn build_closing_narrative(
         return Err(at(
             refused(
                 "WORK_RESULT_REQUIRED",
-                "closing requires at least one narrative `--changed` entry or `--no-change-reason`",
+                "closing requires at least one narrative `--what-changed` entry or `--no-change-reason`",
             ),
-            "/changed",
+            "/whatChanged",
         )
         .hint(atip::Hint::text(
-            "pass `--changed '<what actually changed>'` (with optional `--verified-at <place> --surface <surface>`) or `--no-change-reason '<why no change was needed>'`",
+            "pass `--what-changed '<what actually changed>'` (with optional `--verified-at <place> --surface <surface>`) or `--no-change-reason '<why no change was needed>'`",
         )));
     }
 
     for entry in &mut changed {
         if is_bare_reference_only(&entry.summary) {
             return Err(invalid(
-                "/changed",
+                "/whatChanged",
                 format!(
                     "`{}` is a bare reference rather than a narrative description of what changed",
                     entry.summary
                 ),
-                "describe what actually changed in prose (e.g. `--changed 'Added retry backoff to sync client'`), not a PR number, commit hash, URL, or file path alone",
+                "describe what actually changed in prose (e.g. `--what-changed 'Added retry backoff to sync client'`), not a PR number, commit hash, URL, or file path alone",
             ));
         }
         entry.basis_rev = normalize_basis_rev(place, entry.basis_rev.as_deref());

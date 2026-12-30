@@ -157,7 +157,6 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         WorkCommand::Release(args) => ("canon works release", &args.author),
         WorkCommand::Hand(args) => ("canon works hand", &args.author),
         WorkCommand::Ask(args) => ("canon works ask", &args.author),
-        WorkCommand::Wait(args) => ("canon works wait", &args.stop.author),
         WorkCommand::Block(args) => ("canon works block", &args.author),
         WorkCommand::Settle(args) => ("canon works settle", &args.author),
         WorkCommand::Look(args) => ("canon works look", &args.author),
@@ -167,6 +166,10 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         WorkCommand::Open(_)
         | WorkCommand::Describe(_)
         | WorkCommand::Align(_)
+        | WorkCommand::Wait(_)
+        | WorkCommand::SettleReleased(_)
+        | WorkCommand::Verify(_)
+        | WorkCommand::Report(_)
         | WorkCommand::Search(_)
         | WorkCommand::Get(_)
         | WorkCommand::List(_)
@@ -491,6 +494,45 @@ pub fn refusal(
         } => (
             "canon works list",
             crate::directives::check_numbers("/directive", &args.directive),
+        ),
+        Command::Work {
+            action: WorkCommand::Report(args),
+        } => (
+            "canon works report",
+            crate::directives::check_numbers("/directive", &args.directive),
+        ),
+        Command::Work {
+            action: WorkCommand::Wait(args),
+        } => (
+            "canon works wait",
+            crate::works::stops::check_wait(args).and_then(|()| {
+                crate::authors::check_arguments(
+                    args.author.actor.as_deref(),
+                    args.author.session_id.as_ref(),
+                )
+            }),
+        ),
+        Command::Work {
+            action: WorkCommand::SettleReleased(args),
+        } => (
+            "canon works settle-released",
+            crate::works::settle_released::check(args).and_then(|()| {
+                crate::authors::check_arguments(
+                    args.author.actor.as_deref(),
+                    args.author.session_id.as_ref(),
+                )
+            }),
+        ),
+        Command::Work {
+            action: WorkCommand::Verify(args),
+        } => (
+            "canon works verify",
+            crate::works::verify::check(args).and_then(|()| {
+                crate::authors::check_arguments(
+                    args.author.actor.as_deref(),
+                    args.author.session_id.as_ref(),
+                )
+            }),
         ),
         Command::Work {
             action: WorkCommand::Open(args),

@@ -18,38 +18,49 @@ use crate::cli::works::WorkSettleReleasedArgs;
 use crate::cli_error::{failed, refused, CliError};
 use crate::context::resolve_repo_root;
 
-fn settle_released(
-    args: &WorkSettleReleasedArgs,
-) -> Result<(WorkSettleReleasedReport, bool), CliError> {
-    if !is_repository(&args.repository) {
+/// Stateless argument checks for `canon works settle-released` (called from `validators::run`).
+pub(crate) fn check(args: &WorkSettleReleasedArgs) -> Result<(), CliError> {
+    if !is_repository(&args.release_repo) {
         return Err(at(
             refused(
                 "INPUT_INVALID",
-                format!("`{}` is not `<owner>/<name>`", args.repository),
+                format!("`{}` is not `<owner>/<name>`", args.release_repo),
             ),
-            "/repository",
+            "/releaseRepo",
         )
         .hint(atip::Hint::text(
             "pass a repository as `<owner>/<name>`, such as `acme/shop`",
         )));
     }
-    let Some(actual_ver) = parse_semver(&args.version) else {
+    if parse_semver(&args.release_version).is_none() {
         return Err(at(
             refused(
                 "INPUT_INVALID",
-                format!("`{}` is not a semantic version", args.version),
+                format!("`{}` is not a semantic version", args.release_version),
             ),
-            "/version",
+            "/releaseVersion",
         )
         .hint(atip::Hint::text(
             "pass a semantic version such as `0.78.0` or `v0.78.0`",
         )));
+    }
+    Ok(())
+}
+
+fn settle_released(
+    args: &WorkSettleReleasedArgs,
+) -> Result<(WorkSettleReleasedReport, bool), CliError> {
+    let Some(actual_ver) = parse_semver(&args.release_version) else {
+        return Err(failed(
+            "INTERNAL",
+            format!("unvalidated version `{}`", args.release_version),
+        ));
     };
     let normalized_version = args
-        .version
+        .release_version
         .trim()
         .strip_prefix('v')
-        .unwrap_or(args.version.trim())
+        .unwrap_or(args.release_version.trim())
         .to_string();
 
     let (caller, session) = writer(&args.author)?;
@@ -65,7 +76,7 @@ fn settle_released(
              JOIN event ON event.work = work.key
              WHERE work.state = 'open'
                AND repository.name = ?1
-               AND json_extract(event.body, '$.event') = 'wait'
+               AND json_extract(event.body, '$.event') IN ('wait', 'import')
              ORDER BY work.opened_at ASC, work.key ASC",
         )
         .and_then(|mut stmt| {
@@ -75,7 +86,7 @@ fn settle_released(
         .map_err(sql)?;
 
     let recorder = Recorder::new(&place.repo, &caller, session);
-    let release_ref = format!("{}@{}", args.repository, normalized_version);
+    let release_ref = format!("{}@{}", args.release_repo, normalized_version);
     let settle_note = format!("released {release_ref}");
     let mut settled = Vec::new();
     let mut unblocked = Vec::new();
@@ -98,7 +109,7 @@ fn settle_released(
             .filter_map(|stop| {
                 let raw_ref = stop.reference?;
                 let (repo, target_ver) = parse_release_ref(raw_ref)?;
-                (repo == args.repository && semver_ge(&actual_ver, &target_ver))
+                (repo == args.release_repo && semver_ge(&actual_ver, &target_ver))
                     .then(|| (stop.id, raw_ref.to_string()))
             })
             .collect();
@@ -164,7 +175,7 @@ fn settle_released(
     let changed = !settled.is_empty();
     Ok((
         WorkSettleReleasedReport {
-            repository: args.repository.clone(),
+            repository: args.release_repo.clone(),
             version: normalized_version,
             settled,
             unblocked,

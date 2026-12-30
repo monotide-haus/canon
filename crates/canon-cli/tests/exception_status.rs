@@ -430,3 +430,286 @@ fn hotfix_pir_cap_overdue_scoping_and_restoration() {
     assert_eq!(pir_violations.len(), 1);
     assert_eq!(pir_violations[0]["subject"], "checkout");
 }
+
+fn write_rel(repo: &Path, rel: &str, content: &str) {
+    let target = repo.join(rel);
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).unwrap();
+    }
+    std::fs::write(target, content).unwrap();
+}
+
+fn git_head(repo: &Path) -> String {
+    GitCall::new(repo)
+        .args(["rev-parse", "HEAD"])
+        .run()
+        .unwrap()
+        .stdout_trimmed()
+        .to_string()
+}
+
+#[test]
+fn legacy_subject_without_workflow_records_exempts_surface_review_tag_and_records_reason() {
+    let dir = init_repo();
+    write_rel(
+        dir.path(),
+        "canon.yaml",
+        "storage:\n  mode: local\nworkflows:\n  root: workflows\n  required: true\n",
+    );
+    write_rel(
+        dir.path(),
+        "workflows/delivery/1.0.0.yaml",
+        "schema: workflow/1\nid: delivery\nversion: 1.0.0\ntitle: Delivery\nsteps:\n  - {id: build, title: Build, requires: [], evidence: {required: false, kind: path}, next: []}\n",
+    );
+    let (code, body) = run_canon_json(dir.path(), &["workflows", "lock"]);
+    assert_eq!(code, 0, "{body:#}");
+
+    // Legacy subject: change has zero workflow events and no brief workflow tag.
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "subjects", "create", "--id", "legacy-svc", "--domain", "core", "--title", "Legacy",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "changes",
+            "create",
+            "--id",
+            "legacy-change",
+            "--subject",
+            "legacy-svc",
+            "--title",
+            "Legacy change",
+            "--actor",
+            "author-1",
+            "--session",
+            "author-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+
+    // Independent surface review without --workflow/--step succeeds and records workflowExemptReason.
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "reviews",
+            "surface",
+            "legacy-api",
+            "--subjects",
+            "legacy-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "reviewer-1",
+            "--session",
+            "rev-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    assert!(
+        body["data"]["workflowExemptReason"]
+            .as_str()
+            .is_some_and(|s| s.contains("legacy-no-workflow-records")),
+        "{body:#}"
+    );
+
+    // Adopting legacy-svc succeeds with that passing shown surface review.
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "subjects",
+            "move",
+            "legacy-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "Legacy verified live",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+
+    // A subject whose change HAS a workflow event is NOT exempted and still refuses with WORKFLOW_REQUIRED.
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "subjects", "create", "--id", "modern-svc", "--domain", "core", "--title", "Modern",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "changes",
+            "create",
+            "--id",
+            "modern-change",
+            "--subject",
+            "modern-svc",
+            "--title",
+            "Modern change",
+            "--actor",
+            "author-2",
+            "--session",
+            "author-s2",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "workflows",
+            "done",
+            "modern-change",
+            "--workflow",
+            "delivery@1.0.0",
+            "--step",
+            "build",
+            "--actor",
+            "author-2",
+            "--session",
+            "author-s2",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "reviews",
+            "surface",
+            "modern-api",
+            "--subjects",
+            "modern-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "reviewer-2",
+            "--session",
+            "rev-s2",
+        ],
+    );
+    assert_eq!(code, 2, "{body:#}");
+    assert_eq!(body["error"]["code"], "WORKFLOW_REQUIRED", "{body:#}");
+}
+
+#[test]
+fn surface_review_code_scope_uses_canon_code_commit_and_triple_dot_diff() {
+    let dir = init_repo();
+    let commit_a = git_head(dir.path());
+
+    write_rel(dir.path(), "src/app.rs", "pub fn app() -> u32 { 1 }\n");
+    git(dir.path(), &["add", "-A"]);
+    git(dir.path(), &["commit", "-q", "-m", "commit B modifies src/app.rs"]);
+    let commit_b = git_head(dir.path());
+
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "subjects", "create", "--id", "app-svc", "--domain", "core", "--title", "App",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+
+    // Record surface review at commit_b with --code-scope src/app.rs
+    let (code, body) = run_canon_json(
+        dir.path(),
+        &[
+            "reviews",
+            "surface",
+            "app-surface",
+            "--subjects",
+            "app-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--code-scope",
+            "src/app.rs",
+            "--rev",
+            &commit_b,
+            "--actor",
+            "reviewer-1",
+            "--session",
+            "rev-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+
+    // Simulate canon-server where local git HEAD stays frozen at old commit_a while CANON_CODE_COMMIT = commit_b.
+    git(dir.path(), &["update-ref", "--no-deref", "HEAD", &commit_a]);
+
+    let out = hermetic::canon()
+        .args(["gate", "check", "--json"])
+        .current_dir(dir.path())
+        .env("CANON_CODE_COMMIT", &commit_b)
+        .output()
+        .unwrap();
+    let gate: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let stale: Vec<&Value> = gate["data"]["violations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|v| v["reason"] == "surface-review-stale")
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "must not be stale when CANON_CODE_COMMIT == pin: {gate:#}"
+    );
+
+    // Transition to adopted succeeds under CANON_CODE_COMMIT = commit_b.
+    let out = hermetic::canon()
+        .args([
+            "subjects",
+            "move",
+            "app-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "Verified at commit B",
+            "--json",
+        ])
+        .current_dir(dir.path())
+        .env("CANON_CODE_COMMIT", &commit_b)
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // Now advance commit_c modifying src/app.rs and check with CANON_CODE_COMMIT = commit_c -> MUST be stale!
+    git(dir.path(), &["checkout", "-q", "main"]);
+    write_rel(dir.path(), "src/app.rs", "pub fn app() -> u32 { 2 }\n");
+    git(dir.path(), &["add", "-A"]);
+    git(dir.path(), &["commit", "-q", "-m", "commit C modifies src/app.rs"]);
+    let commit_c = git_head(dir.path());
+    git(dir.path(), &["update-ref", "--no-deref", "HEAD", &commit_a]);
+
+    let out = hermetic::canon()
+        .args(["gate", "check", "--json"])
+        .current_dir(dir.path())
+        .env("CANON_CODE_COMMIT", &commit_c)
+        .output()
+        .unwrap();
+    let gate_c: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let stale_c: Vec<&Value> = gate_c["data"]["violations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|v| v["reason"] == "surface-review-stale")
+        .collect();
+    assert_eq!(
+        stale_c.len(),
+        1,
+        "must flag stale after commit C touched src/app.rs: {gate_c:#}"
+    );
+}

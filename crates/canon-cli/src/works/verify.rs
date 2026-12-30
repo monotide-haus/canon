@@ -13,6 +13,20 @@ use super::report::WorkVerifyReport;
 use crate::cli::works::WorkVerifyArgs;
 use crate::cli_error::{failed, refused, CliError};
 
+/// Stateless argument checks for `canon works verify` (called from `validators::run`).
+pub(crate) fn check(args: &WorkVerifyArgs) -> Result<(), CliError> {
+    if args.note.trim().is_empty() {
+        return Err(at(
+            refused("INPUT_INVALID", "`--note` must not be blank"),
+            "/note",
+        )
+        .hint(atip::Hint::text(
+            "describe what was checked and observed with `--note <TEXT>`",
+        )));
+    }
+    Ok(())
+}
+
 fn verify(args: &WorkVerifyArgs) -> Result<(WorkVerifyReport, bool), CliError> {
     let verdict = RevalidationVerdict::from(args.verdict);
     let surface = args.surface.map(ObservationSurface::from);
@@ -25,9 +39,9 @@ fn verify(args: &WorkVerifyArgs) -> Result<(WorkVerifyReport, bool), CliError> {
         "verifiedAt": args.verified_at,
         "surface": surface.map(ObservationSurface::as_str),
         "callersChecked": args.callers_checked,
-        "command": args.command,
-        "exitCode": args.exit_code,
-        "outputExcerpt": args.output_excerpt,
+        "verifyCommand": args.verify_command,
+        "verifyExitCode": args.verify_exit_code,
+        "verifyOutput": args.verify_output,
     });
     let mut call = Call::begin(
         &args.repo,
@@ -61,29 +75,33 @@ fn verify(args: &WorkVerifyArgs) -> Result<(WorkVerifyReport, bool), CliError> {
         let basis_rev = normalize_basis_rev(&call.place, args.basis_rev.as_deref());
 
         // Code-enforced session separation: never trust caller claims; compare verifier session
-        // directly against the closing author's session id (falling back to actor id when session
-        // id was absent on a legacy record).
-        let self_only = call
+        // directly against the closing author's session id (falling back to imported end event
+        // and to actor id when session id was absent on a legacy record).
+        let author_event = call
             .found
             .work
             .closings()
             .last()
-            .is_some_and(|(close_event, _)| match &close_event.envelope.actor.session_id {
+            .map(|(ev, _)| ev)
+            .or_else(|| call.found.work.end().map(|e| e.event));
+        let self_only = author_event.is_some_and(|close_event| {
+            match &close_event.envelope.actor.session_id {
                 Some(author_session) => author_session.as_str() == call.caller.session.as_str(),
                 None => close_event.envelope.actor.agent_id == call.caller.actor,
-            });
+            }
+        });
 
         let revalidated_at = Utc::now().format("%Y-%m-%d").to_string();
         let revalidation = WorkRevalidation {
             verdict,
-            note: args.note.clone(),
+            note: args.note.trim().to_string(),
             basis_rev,
             verified_at,
             surface,
             callers_checked: args.callers_checked,
-            command: args.command.clone(),
-            exit_code: args.exit_code,
-            output_excerpt: args.output_excerpt.clone(),
+            command: args.verify_command.clone(),
+            exit_code: args.verify_exit_code,
+            output_excerpt: args.verify_output.clone(),
             revalidated_at,
             self_only,
         };
