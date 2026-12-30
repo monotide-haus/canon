@@ -256,8 +256,8 @@ fn created_before_works_since(
         earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
     }
 
-    if earliest.is_none() {
-        earliest = [
+    if earliest.is_none_or(|at| at >= works_since) {
+        if let Some(at) = [
             canon_model::envelope::RecordKind::ChangeState,
             canon_model::envelope::RecordKind::WorkflowEvent,
             canon_model::envelope::RecordKind::Review,
@@ -265,10 +265,13 @@ fn created_before_works_since(
         ]
         .into_iter()
         .filter_map(|kind| earliest_in_kind(records, kind, change))
-        .min();
+        .min()
+        {
+            earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
+        }
     }
 
-    if earliest.is_none() {
+    if earliest.is_none_or(|at| at >= works_since) {
         let rel = format!(
             "{}/{}/brief.md",
             canon_model::paths::CHANGES_DIR,
@@ -280,12 +283,15 @@ fn created_before_works_since(
             .args(["--reverse", "--format=%cI", "--", &rel])
             .run()
         {
-            earliest = out
+            if let Some(at) = out
                 .stdout_trimmed()
                 .lines()
                 .map(str::trim)
                 .find(|line| !line.is_empty())
-                .and_then(|line| line.parse::<chrono::DateTime<chrono::Utc>>().ok());
+                .and_then(|line| line.parse::<chrono::DateTime<chrono::Utc>>().ok())
+            {
+                earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
+            }
         }
     }
 

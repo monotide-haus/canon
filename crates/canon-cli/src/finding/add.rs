@@ -188,6 +188,13 @@ pub(crate) fn check_add(args: &crate::cli::finding::FindingAddArgs) -> Result<()
         ("--summary", "/summary", Some(args.summary.as_str())),
         ("--actor", "/actor", Some(args.actor_id.as_str())),
         ("--file-ref", "/fileRef", args.file_ref.as_deref()),
+        ("--repro-cmd", "/reproCmd", args.repro_cmd.as_deref()),
+        ("--observed", "/observed", args.observed.as_deref()),
+        (
+            "--expected-outcome",
+            "/expectedOutcome",
+            args.expected_outcome.as_deref(),
+        ),
     ] {
         let Some((offset, separator)) = value.and_then(first_row_line_break) else {
             continue;
