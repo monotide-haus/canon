@@ -665,7 +665,7 @@ pub struct WorkCloseArgs {
     #[arg(long, value_enum, value_name = "NAME")]
     pub variance_reason: Option<VarianceReasonArg>,
     /// The change whose started workflow covers this work (optional; also resolved from linked pull requests, evidence, or `changes#` targets)
-    #[arg(long, value_name = "CHANGE_ID")]
+    #[arg(long, value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
     pub change: Option<canon_model::ChangeId>,
     #[command(flatten)]
     pub key: KeyArgs,

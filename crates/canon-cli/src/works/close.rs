@@ -503,8 +503,10 @@ fn evidence_changes(repo: &Path, reference: &str) -> Vec<ChangeId> {
                 push_unique_change(&mut out, change);
             }
         }
-        if let Some(scenario_id) = record.scenario_id.as_ref() {
-            for change in flows.changes_of(repo, &record.project_id, scenario_id) {
+        if let (Some(project_id), Some(scenario_id)) =
+            (record.project_id.as_ref(), record.scenario_id.as_ref())
+        {
+            for change in flows.changes_of(repo, project_id, scenario_id) {
                 push_unique_change(&mut out, change.clone());
             }
         }
@@ -575,7 +577,7 @@ fn candidate_changes(
     {
         if let Ok(slugs) = crate::change_read::change_ids(repo) {
             for slug in slugs {
-                let Ok(links) = crate::links::load(repo, &slug) else {
+                let Ok(links) = crate::links::load(repo, slug.as_str()) else {
                     continue;
                 };
                 let matched = links.links.iter().any(|link| match link.kind {
@@ -593,9 +595,7 @@ fn candidate_changes(
                     crate::links::LinkKind::PullRequest => false,
                 });
                 if matched {
-                    if let Ok(change) = ChangeId::parse(&slug) {
-                        push_unique_change(&mut out, change);
-                    }
+                    push_unique_change(&mut out, slug);
                 }
             }
         }
