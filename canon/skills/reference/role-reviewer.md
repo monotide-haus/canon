@@ -781,9 +781,16 @@ a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until
   disposition, so the next seq and the open blockers are one command away.
   `--rev` of a finding is the commit the round reviewed; `--introduced-rev`
   is the commit that introduced the defect and has no default: source it
-  (`git log -S`, `git blame`) or leave it out, never guess it. Many findings
-  at once are one `findings create --input` with an array, validated before any
-  write.
+  (`git log -S`, `git blame`) or leave it out, never guess it. For a blocking
+  finding (`--severity blocker`), record the command that reproduced it and
+  what you saw with `--repro-cmd`, `--observed`, and `--expected-outcome` so the next
+  reader can re-run the proof directly; a close carries those fields over.
+  Many findings at once are one `findings create --input` with an array,
+  validated before any write.
+- When recording a review (`reviews scenario`, `reviews change`, `reviews brief`,
+  `reviews surface`), pass `--dropped-count <n>` if you dropped candidate
+  defects after verifying them, and `--clean-pass` when you explicitly attest
+  zero remaining defects.
 - Close a finding once it is dealt with: `findings close <slug> --round <n>
   --seq <n> --disposition fixed` records `--resolution-rev` (default
   `HEAD`). When you close it `rejected` or `deferred`, give the reason in

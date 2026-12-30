@@ -419,6 +419,9 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["findings create"], "round"), Domain::at_least(1)),
         DomainRow::new(Scope::Arguments(&["findings create"], "seq"), Domain::at_least(1)),
         DomainRow::new(Scope::Arguments(&["findings create"], "file-ref"), Domain::matching(ONE_LINE)).inside(&["src/main.rs:120-134", ""]).outside(&["a\nb", "a\u{85}b"]),
+        DomainRow::new(Scope::Arguments(&["findings create"], "repro-cmd"), Domain::matching(LINE_TEXT)).inside(&["cargo test -p canon-model", " cmd "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["findings create"], "observed"), Domain::matching(LINE_TEXT)).inside(&["exit 101: failed", " obs "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["findings create"], "expected-outcome"), Domain::matching(LINE_TEXT)).inside(&["exit 0: passed", " exp "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
         DomainRow::new(Scope::Arguments(&["findings create"], "introduced-rev"), Domain::matching(NOT_BLANK)).inside(&["HEAD~1", " a "]).outside(&["", " ", "\t"]),
         // runs create.
         DomainRow::new(Scope::Arguments(&["runs create"], "prompt-bundle"), Domain::matching(PROMPT_BUNDLE)).inside(&["bundle@1", "a@b.c"]).outside(&["bundle", "@1", "bundle@", "a@b@c", ""]),

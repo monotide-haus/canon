@@ -84,6 +84,8 @@ pub struct SurfaceArgs {
     pub reviewer_provider: Option<String>,
     pub reviewer_model: Option<String>,
     pub reviewer_harness: Option<String>,
+    pub dropped_count: Option<u32>,
+    pub clean_pass: bool,
     pub workflow: Option<String>,
     pub step: Option<String>,
     pub json: bool,
@@ -471,6 +473,8 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
     review.reviewer_provider.clone_from(&args.reviewer_provider);
     review.reviewer_model.clone_from(&args.reviewer_model);
     review.reviewer_harness.clone_from(&args.reviewer_harness);
+    review.dropped_count = args.dropped_count;
+    review.clean_pass = args.clean_pass;
     if let Some((workflow, step)) = &tag {
         review = review.with_workflow_tag(workflow, step);
     }

@@ -34,6 +34,12 @@ pub struct FindingRow<'a> {
     pub pointer: Option<&'a canon_model::RecordPointer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pointer_resolved: Option<ResolvedRecordPointer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repro_cmd: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observed: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expected_outcome: Option<&'a str>,
     pub reason: Option<&'a str>,
     /// Who closed it (0.38): the actor of the closing version; absent while the finding is open.
     pub closed_by: Option<&'a str>,
@@ -212,6 +218,9 @@ pub fn run_list(repo: &Path, args: &FindingListArgs) -> u8 {
                 .pointer
                 .as_ref()
                 .and_then(|ptr| resolve_pointer_by_digest(&repo, &ledger_root, ptr)),
+            repro_cmd: f.repro_cmd.as_deref(),
+            observed: f.observed.as_deref(),
+            expected_outcome: f.expected_outcome.as_deref(),
             reason: f.reason.as_deref(),
             closed_by: closer_of(f).map(|actor| actor.agent_id.as_str()),
             closed_role: closer_of(f)

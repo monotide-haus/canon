@@ -126,6 +126,12 @@ pub struct Review {
     /// records reserialize byte-identically.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<SurfaceReview>,
+    /// Number of candidate defects the reviewer dropped after verification (0.78.0, `--dropped-count`). Absent when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropped_count: Option<u32>,
+    /// `true` when the reviewer explicitly attested a clean pass with zero remaining defects (0.78.0, `--clean-pass`). Absent unless `true`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub clean_pass: bool,
 }
 
 /// The verdict of a surface review (`canon reviews surface`).
@@ -454,6 +460,8 @@ impl Review {
             brief_read: None,
             fixes_seen: Vec::new(),
             surface: None,
+            dropped_count: None,
+            clean_pass: false,
         }
     }
 
@@ -503,6 +511,8 @@ impl Review {
             brief_read: None,
             fixes_seen: Vec::new(),
             surface: None,
+            dropped_count: None,
+            clean_pass: false,
         }
     }
 
@@ -540,6 +550,8 @@ impl Review {
             brief_read: None,
             fixes_seen: Vec::new(),
             surface: Some(surface),
+            dropped_count: None,
+            clean_pass: false,
         }
     }
 
@@ -573,6 +585,18 @@ impl Review {
     /// Whether this is a plan review (0.46), not a scenario review or a chore's sign-off.
     pub fn is_plan(&self) -> bool {
         self.plan.is_some()
+    }
+
+    /// Record how many candidate defects the reviewer dropped after verification (0.78.0, `--dropped-count`).
+    pub fn with_dropped_count(mut self, dropped_count: u32) -> Self {
+        self.dropped_count = Some(dropped_count);
+        self
+    }
+
+    /// Mark that the reviewer explicitly attested a clean pass with zero remaining defects (0.78.0, `--clean-pass`).
+    pub fn with_clean_pass(mut self, clean_pass: bool) -> Self {
+        self.clean_pass = clean_pass;
+        self
     }
 }
 
@@ -853,7 +877,28 @@ mod tests {
         let review: Review = serde_json::from_value(legacy.clone()).unwrap();
         assert_eq!(review.pins, None);
         assert_eq!(review.outcome, ReviewOutcome::Signed);
+        assert_eq!(review.dropped_count, None);
+        assert!(!review.clean_pass);
         assert_eq!(serde_json::to_value(&review).unwrap(), legacy);
+    }
+
+    #[test]
+    fn review_dropped_count_and_clean_pass_round_trip() {
+        let review = Review::new(
+            envelope(RecordKind::Review),
+            project_id(),
+            ScenarioId::parse("world.place-lock.01").unwrap(),
+            "reviewer",
+            "9c93d024b1a2",
+            ProvenanceRef::UpstreamRef("pr#9".into()),
+        )
+        .with_dropped_count(2)
+        .with_clean_pass(true);
+        let json = serde_json::to_value(&review).unwrap();
+        assert_eq!(json["dropped_count"], 2);
+        assert_eq!(json["clean_pass"], true);
+        let decoded: Review = serde_json::from_value(json).unwrap();
+        assert_eq!(decoded, review);
     }
 
     /// A pinned review with no checks keeps its empty `checks` list on

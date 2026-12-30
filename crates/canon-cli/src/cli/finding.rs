@@ -91,6 +91,15 @@ pub struct FindingAddArgs {
     /// RFC 6901 JSON Pointer target inside a committed newest-generation record (`<record-path>#<json-pointer>`, 0.58a F5)
     #[arg(long, value_name = "POINTER")]
     pub pointer: Option<String>,
+    /// Command that reproduces the defect (one line; carried over on close)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub repro_cmd: Option<String>,
+    /// What was observed when reproducing the defect (one line; carried over on close)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub observed: Option<String>,
+    /// What was expected instead (one line; carried over on close)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub expected_outcome: Option<String>,
     /// A scenario this finding is about (repeatable). After a `fixed` close, fresh evidence for these scenarios alone re-verifies the fix; with none named, every evidenced scenario of the subject does. Each must be a scenario the index knows; a close inherits the list
     #[arg(long = "scenario", value_parser = crate::review::parse_scenario_id, value_name = "SCENARIO_ID")]
     pub scenario_ids: Vec<ScenarioId>,
@@ -157,7 +166,7 @@ pub struct FindingListArgs {
     pub repo: crate::cli::RepoArgs,
     #[command(flatten)]
     pub page: crate::paging::PageFlags,
-    /// With --json, keep only these members of each finding (comma-separated field paths: severity, disposition, reviewer, summary, resolutionSha, fileRef, reason, closedBy, closedRole; round and seq are always kept)
+    /// With --json, keep only these members of each finding (comma-separated field paths: severity, disposition, reviewer, summary, resolutionSha, fileRef, reproCmd, observed, expectedOutcome, reason, closedBy, closedRole; round and seq are always kept)
     #[arg(long, value_name = "FIELDS", value_delimiter = ',')]
     pub fields: Vec<String>,
 }

@@ -37,6 +37,7 @@
 {"id": "change-kind", "valueName": "CHANGE_KIND", "concept": "kind of a change"}
 {"id": "changed", "valueName": "ITEM_ID", "concept": "item that an item of changed meaning became"}
 {"id": "class", "valueName": "CLASS", "concept": "evidence class"}
+{"id": "clean-pass", "concept": "mode: reviewer explicitly attests zero remaining defects"}
 {"id": "closest", "valueName": "TEXT", "concept": "closest thing there is for a row, as <row>=<place>"}
 {"id": "closing-report", "valueName": "PATH", "concept": "JSON file supplying structured closing report entries for works close"}
 {"id": "code-scope", "valueName": "TEXT", "concept": "path glob scoped to a surface review whose modification marks the review stale"}
@@ -62,6 +63,7 @@
 {"id": "disposition", "valueName": "DISPOSITION", "concept": "what became of a finding"}
 {"id": "domain", "valueName": "NAME", "concept": "subject domain"}
 {"id": "dropped", "concept": "mode: the item is not built"}
+{"id": "dropped-count", "valueName": "N", "concept": "number of candidate defects dropped after verification"}
 {"id": "dry-run", "concept": "mode: validate fully and write nothing"}
 {"id": "each", "concept": "mode: answer one entry for each id, also for one"}
 {"id": "effective", "concept": "mode: print the workflow steps after composition"}
@@ -81,6 +83,7 @@
 {"id": "except", "valueName": "TEXT", "concept": "per-subject verdict override in a surface review, as <subject-id>=<pass|reject>"}
 {"id": "expand", "valueName": "N", "concept": "hops from a hit out to the neighbors listed with it"}
 {"id": "expected", "valueName": "SHA256", "concept": "sha256 of what was read, or none for something new"}
+{"id": "expected-outcome", "valueName": "TEXT", "concept": "expected outcome when reproducing a finding"}
 {"id": "expiry", "valueName": "TIMESTAMP", "concept": "when a deferral or acceptance lapses"}
 {"id": "feature", "valueName": "FILE", "concept": "feature file"}
 {"id": "fidelity", "valueName": "FIDELITY", "concept": "how completely a product surface was shown during review (shown, partly, or not-shown)"}
@@ -146,6 +149,7 @@
 {"id": "note", "valueName": "TEXT", "concept": "free-text note on a record"}
 {"id": "number", "valueName": "N", "concept": "number of a hold on a work"}
 {"id": "observation-surface", "valueName": "KIND", "concept": "observation boundary where verification or revalidation occurred"}
+{"id": "observed", "valueName": "TEXT", "concept": "observed outcome when reproducing a finding"}
 {"id": "off-roadmap", "valueName": "TEXT", "concept": "why a work is opened although no milestone applies"}
 {"id": "on", "valueName": "NAME", "concept": "what a work waits for, or the work it keeps from going on"}
 {"id": "one-pr", "concept": "mode: the waiver counts for one pull request only"}
@@ -188,6 +192,7 @@
 {"id": "repo-name", "valueName": "NAME", "concept": "repository segment of a regime key"}
 {"id": "report", "valueName": "FORMAT:PATH", "concept": "test report in a named format"}
 {"id": "report-case", "valueName": "NAME", "concept": "case of a test report"}
+{"id": "repro-cmd", "valueName": "TEXT", "concept": "command that reproduces a finding"}
 {"id": "requested", "valueName": "TEXT", "concept": "accounting for a requested demand on works close"}
 {"id": "resolution-rev", "valueName": "REV", "concept": "commit that resolved a finding"}
 {"id": "response", "valueName": "FILE", "concept": "adapter response document"}

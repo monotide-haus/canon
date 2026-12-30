@@ -636,6 +636,15 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     if let Some(pointer) = &existing.pointer {
         transitioned = transitioned.with_pointer(pointer.clone());
     }
+    if let Some(repro_cmd) = &existing.repro_cmd {
+        transitioned = transitioned.with_repro_cmd(repro_cmd.as_str());
+    }
+    if let Some(observed) = &existing.observed {
+        transitioned = transitioned.with_observed(observed.as_str());
+    }
+    if let Some(expected_outcome) = &existing.expected_outcome {
+        transitioned = transitioned.with_expected_outcome(expected_outcome.as_str());
+    }
     if let Some(reason) = &args.reason {
         transitioned = transitioned.with_reason(reason.trim());
     } else if updating_fixed_sha {
@@ -1199,6 +1208,39 @@ mod tests {
     }
 
     /// 1-based, like `add`'s: no finding was ever authored under a 0.
+    #[test]
+    fn close_carries_repro_proof_fields_byte_identically() {
+        let (dir, head) = git_repo();
+        let mut add = args("s44-spec-derived-worklist", 1, 1);
+        add.repro_cmd = Some("cargo test -p canon-cli".to_string());
+        add.observed = Some("exit 101: panic in close".to_string());
+        add.expected_outcome = Some("exit 0: finding closed".to_string());
+        assert_eq!(run_add(dir.path(), &add), 0);
+        promote_staged(dir.path());
+
+        let mut close = close_args(
+            "s44-spec-derived-worklist",
+            1,
+            1,
+            FindingDisposition::Fixed,
+        );
+        close.resolution_rev = Some(head);
+        assert_eq!(run_close(dir.path(), &close), 0);
+
+        let staged = staged_bodies(dir.path());
+        assert_eq!(staged.len(), 1);
+        let closed = Finding::from_body(&staged[0]).expect("closed finding parses");
+        assert_eq!(closed.repro_cmd.as_deref(), Some("cargo test -p canon-cli"));
+        assert_eq!(
+            closed.observed.as_deref(),
+            Some("exit 101: panic in close")
+        );
+        assert_eq!(
+            closed.expected_outcome.as_deref(),
+            Some("exit 0: finding closed")
+        );
+    }
+
     #[test]
     fn close_refuses_a_zero_round_or_seq() {
         let (dir, _) = git_repo();

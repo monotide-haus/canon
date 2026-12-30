@@ -335,6 +335,27 @@ pub struct Finding {
         deserialize_with = "present_value"
     )]
     pub escalation: Option<Escalation>,
+    /// The command that reproduces the defect (0.78.0, `--repro-cmd`). Carried over on close.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub repro_cmd: Option<String>,
+    /// What the reviewer observed when reproducing the defect (0.78.0, `--observed`). Carried over on close.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub observed: Option<String>,
+    /// What the reviewer expected instead (0.78.0, `--expected-outcome`). Carried over on close.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub expected_outcome: Option<String>,
 }
 
 /// [`Finding`]'s deserialize-only twin: the SAME wire shape, with no
@@ -410,6 +431,12 @@ struct FindingWire {
     stage: Option<FindingStage>,
     #[serde(default, deserialize_with = "present_value")]
     escalation: Option<Escalation>,
+    #[serde(default, deserialize_with = "present_value")]
+    repro_cmd: Option<String>,
+    #[serde(default, deserialize_with = "present_value")]
+    observed: Option<String>,
+    #[serde(default, deserialize_with = "present_value")]
+    expected_outcome: Option<String>,
 }
 
 impl FindingWire {
@@ -446,6 +473,9 @@ impl FindingWire {
             step: self.step,
             stage: self.stage,
             escalation: self.escalation,
+            repro_cmd: self.repro_cmd,
+            observed: self.observed,
+            expected_outcome: self.expected_outcome,
         };
         finding.check_coherence()?;
         Ok(finding)
@@ -527,6 +557,9 @@ impl Finding {
             step: None,
             stage: None,
             escalation: None,
+            repro_cmd: None,
+            observed: None,
+            expected_outcome: None,
         }
     }
 
@@ -691,6 +724,24 @@ impl Finding {
         self.pointer = Some(pointer);
         self
     }
+
+    /// Record the reproduction command for this finding (0.78.0, `--repro-cmd`).
+    pub fn with_repro_cmd(mut self, repro_cmd: impl Into<String>) -> Self {
+        self.repro_cmd = Some(repro_cmd.into());
+        self
+    }
+
+    /// Record what was observed when reproducing this finding (0.78.0, `--observed`).
+    pub fn with_observed(mut self, observed: impl Into<String>) -> Self {
+        self.observed = Some(observed.into());
+        self
+    }
+
+    /// Record what was expected instead (0.78.0, `--expected-outcome`).
+    pub fn with_expected_outcome(mut self, expected_outcome: impl Into<String>) -> Self {
+        self.expected_outcome = Some(expected_outcome.into());
+        self
+    }
     /// Name the scenarios this finding is about (see
     /// [`Finding::scenario_ids`]); each id once, in the order given.
     pub fn with_scenario_ids(mut self, scenario_ids: impl IntoIterator<Item = ScenarioId>) -> Self {
@@ -769,6 +820,12 @@ impl Finding {
             file_quote: Option<&'a TextQuote>,
             pointer: Option<&'a RecordPointer>,
             scenario_ids: &'a [ScenarioId],
+            #[serde(skip_serializing_if = "Option::is_none")]
+            repro_cmd: Option<&'a str>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            observed: Option<&'a str>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            expected_outcome: Option<&'a str>,
         }
         serde_json::to_string(&Identity {
             change_id: &self.change_id,
@@ -787,6 +844,9 @@ impl Finding {
             file_quote: self.file_quote.as_ref(),
             pointer: self.pointer.as_ref(),
             scenario_ids: &self.scenario_ids,
+            repro_cmd: self.repro_cmd.as_deref(),
+            observed: self.observed.as_deref(),
+            expected_outcome: self.expected_outcome.as_deref(),
         })
         .expect("a finding identity always serializes")
     }
@@ -936,6 +996,9 @@ mod tests {
                 reference: "guillotine#12".to_string(),
                 actor: "review-voice".to_string(),
             })
+            .with_repro_cmd("cargo test -p canon-model")
+            .with_observed("exit 101: assertion failed")
+            .with_expected_outcome("exit 0: all tests pass")
     );
 
     round_trip_test!(

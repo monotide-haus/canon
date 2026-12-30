@@ -181,6 +181,10 @@ pub struct ReviewAddArgs {
     pub artifacts: Vec<PathBuf>,
     /// The artifact store's per-file size limit, in MiB.
     pub max_artifact_mib: u64,
+    /// `--dropped-count` (0.78.0): number of candidate defects dropped after verification.
+    pub dropped_count: Option<u32>,
+    /// `--clean-pass` (0.78.0): explicit reviewer attestation of zero remaining defects.
+    pub clean_pass: bool,
     /// `--json`: one JSON document on stdout, every human line on stderr.
     /// `--workflow` and `--step` (0.58): the tag every review of the run carries.
     pub workflow: Option<String>,
@@ -609,6 +613,8 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         review.reviewer_model.clone_from(&args.reviewer_model);
         review.reviewer_harness.clone_from(&args.reviewer_harness);
         review.artifacts.clone_from(&artifacts);
+        review.dropped_count = args.dropped_count;
+        review.clean_pass = args.clean_pass;
         if let Some((workflow, step)) = &tag {
             review = review.with_workflow_tag(workflow, step);
         }
@@ -644,6 +650,8 @@ pub fn run_add(repo: &Path, args: &ReviewAddArgs) -> u8 {
         review.reviewer_model.clone_from(&args.reviewer_model);
         review.reviewer_harness.clone_from(&args.reviewer_harness);
         review.artifacts.clone_from(&artifacts);
+        review.dropped_count = args.dropped_count;
+        review.clean_pass = args.clean_pass;
         if let Some((workflow, step)) = &tag {
             review = review.with_workflow_tag(workflow, step);
         }
@@ -971,6 +979,8 @@ pub struct PlanArgs {
     pub reviewer_provider: Option<String>,
     pub reviewer_model: Option<String>,
     pub reviewer_harness: Option<String>,
+    pub dropped_count: Option<u32>,
+    pub clean_pass: bool,
     /// `--workflow` and `--step` (0.58): the tag the plan review carries.
     pub workflow: Option<String>,
     pub step: Option<String>,
@@ -1239,6 +1249,8 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
     review.reviewer_provider.clone_from(&args.reviewer_provider);
     review.reviewer_model.clone_from(&args.reviewer_model);
     review.reviewer_harness.clone_from(&args.reviewer_harness);
+    review.dropped_count = args.dropped_count;
+    review.clean_pass = args.clean_pass;
     if let Some((workflow, step)) = &tag {
         review = review.with_workflow_tag(workflow, step);
     }
@@ -1597,6 +1609,8 @@ mod tests {
             reviewer_harness: None,
             artifacts: Vec::new(),
             max_artifact_mib: canon_gate::DEFAULT_MAX_ARTIFACT_MIB,
+            dropped_count: None,
+            clean_pass: false,
             workflow: None,
             step: None,
             json: false,
@@ -1817,6 +1831,23 @@ mod tests {
                 && parse_runtime_label("").is_err()
                 && parse_runtime_label("omp").is_ok()
         );
+    }
+
+    #[test]
+    fn records_dropped_count_and_clean_pass_on_review() {
+        let dir = repo_with_scenario();
+        let code = run_add(
+            dir.path(),
+            &ReviewAddArgs {
+                dropped_count: Some(3),
+                clean_pass: true,
+                ..args()
+            },
+        );
+        assert_eq!(code, 0);
+        let review = &reviews(&dir)[0];
+        assert_eq!(review.dropped_count, Some(3));
+        assert!(review.clean_pass);
     }
 
     /// review.add.21: no scenario record, nothing to pin — refused.

@@ -2,6 +2,22 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.78.0 (2026-12-31)
+
+Add formal verification evidence and policy gates (GT-1507), operator-verifiable work closing narratives with `canon works verify` / `canon works report` / `canon works wait --until-release` / `canon works settle-released`, and review reproduction proof fields on findings and reviews (`P2`).
+
+### Added
+
+- Formal verification evidence (`EvidenceRecord.check`, GT-1507): `canon evidence add --check-kind <formal-model-check|formal-proof|property-test|deterministic-sim>` with `--check-tool`, `--check-property`, `--check-theorem`, `--check-seed`, `--check-samples`, `--check-max-steps`, `--check-bound`, `--check-axiom`, `--check-assumption`, and `--check-replay-ref`.
+- Policy gates for `@formal` scenarios (`formal-check-required`, `formal-property-deleted`, `formal-assumption-added`): verify formal evidence on `@formal`-tagged scenarios and flag removed properties or newly added assumptions/axioms against the previous committed check.
+- Operator-verifiable closing reports on `canon works close`: `--what-changed`, `--affected-surface`, `--observation-surface`, `--verification-method`, `--repro-steps`, `--verified-at`, `--verified-env`, `--residual-risk`, and `--work-verify-policy`, plus `canon works verify <id>` (operator verdict `verified|reopened|unverifiable`) and `canon works report` (`--since`, `--until`, `--author`, `--group-by`, `--unverified-only`, `--format`).
+- Release wait lifecycle: `canon works wait <id> --until-release --for-version <VER> --for-repo <REPO>` and `canon works settle-released <VER> --for-repo <REPO>` to hold works until a target version ships and settle them cleanly on release.
+- Review reproduction proof fields (`P2`): `canon findings create --repro-cmd <TEXT> --observed <TEXT> --expected-outcome <TEXT>` (carried over byte-identically on `findings close` and exposed in `findings list --json`), plus `canon reviews {scenario,change,brief,surface} --dropped-count <N> --clean-pass`.
+
+### Fixed
+
+- `canon works close`: fail loudly when reading malformed `WorkflowEvent` JSON instead of silently skipping it, and emit the `WORKFLOW_REQUIRED` warning on idempotent replay when the stored closing recorded `workflow_unstarted: true`.
+
 ## 0.77.1 (2026-12-31)
 
 Enforce started workflows on qualifying `canon works close` calls, require explicit `--work-kind` on `canon works open` and `canon works describe` when `workflows.required: true`, add a `workflows.works_since` rollout cutoff, and add `workflows.min_versions` to require newer workflow versions for newly started work while letting already-started work finish on its existing version.
