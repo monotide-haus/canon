@@ -515,6 +515,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("works/target.rs", &["works open", "works describe"]),
     ("works/list.rs", &["works list"]),
     ("works/machine.rs", &["works-backup"]),
+    ("works/directive_parts.rs", &["works open"]),
     ("works/open.rs", &["works open", "works describe"]),
     (
         "works/open_state.rs",
@@ -850,8 +851,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         &["query", "findings list", "divergences list", "export"],
     ),
     // `ScopeError::to_cli_error`, emitted by `query`.
+    ("docs_check.rs", &["docs check"]),
     ("query.rs", &["query"]),
     ("retention.rs", &["export", "purge"]),
+    ("review_surface.rs", &["reviews surface"]),
     (
         "review.rs",
         &[
