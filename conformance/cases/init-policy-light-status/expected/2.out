@@ -1,4 +1,4 @@
-canon 0.76.2
+canon 0.76.3
 policy: .canon/policy.yaml
   review-rounds: error (max_rounds: 3), default off, not approved yet
   evidence-missing: error (scope: all), not approved yet

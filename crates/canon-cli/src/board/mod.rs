@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use canon_gate::spec_coverage::{change_subjects, latest_subjects};
 use canon_gate::{GateContext, GateCtx};
 use canon_model::work_event::{Deliverable, WorkState};
-use canon_model::{ChangeDecision, ChangeId, SubjectStatus};
+use canon_model::{ChangeDecision, ChangeId, SubjectStatus, WorkContent};
 use canon_policy::SchemaRegistry;
 use chrono::{DateTime, NaiveDate, Utc};
 
@@ -249,6 +249,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                     .first()
                     .map(|e| e.envelope.actor.agent_id.clone())
             });
+        let receiver = found.work.receiver().map(str::to_string);
         let for_repos = found
             .work
             .for_repositories()
@@ -284,6 +285,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             }
             entries
         };
+        let results = line.results.clone();
         let opened_at = view::opened_at(found);
         let moved_dt = found.work.moved_at();
         let moved_at = moved_dt.map(view::time);
@@ -292,6 +294,10 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             .end()
             .filter(|e| e.state == WorkState::Closed)
             .map(|e| view::time(e.at));
+        let closed_by = found.work.end().and_then(|e| match &e.event.content {
+            WorkContent::Close(_) => Some(e.event.envelope.actor.agent_id.clone()),
+            _ => None,
+        });
         let holder = line.holder.clone();
         let claimed_at = holder.as_ref().map(|h| h.since.clone());
         let checkpoint_at = draft_at
@@ -448,12 +454,15 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             title,
             repository: Some(found.repository.clone()),
             asked_by,
+            receiver,
             for_repos,
             code,
+            results,
             refs,
             opened_at,
             moved_at,
             closed_at,
+            closed_by,
             holder,
             claimed_at,
             checkpoint_at,
