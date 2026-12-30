@@ -138,8 +138,8 @@ pub struct ReviewSurfaceArgs {
     /// Surface identifier (kebab-case slug, e.g. `onboarding`, `checkout-sheet`)
     #[arg(id = "surface", value_name = "NAME", value_parser = crate::review::parse_surface_slug)]
     pub surface: String,
-    /// Covered subject ids (repeatable or comma-separated); every subject must exist in the ledger
-    #[arg(long = "subjects", required = true, value_delimiter = ',', value_parser = crate::subject::parse_subject_id, value_name = "SUBJECT_ID")]
+    /// Covered subject ids (repeatable); every subject must exist in the ledger
+    #[arg(long = "subjects", required = true, value_parser = crate::subject::parse_subject_id, value_name = "SUBJECT_ID")]
     pub subjects: Vec<SubjectId>,
     /// Overall verdict for the surface: `pass` or `reject`
     #[arg(long, value_parser = crate::review::surface_verdict_parser(), value_name = "VERDICT")]

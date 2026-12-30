@@ -20893,6 +20893,9 @@
           "COMMIT_NOT_FOUND",
           "COMMIT_REQUIRED",
           "CONFIG_INVALID",
+          "DOCS_CHECK_FAILED",
+          "FILE_INVALID",
+          "FILE_NOT_FOUND",
           "IDEMPOTENCY_KEY_CONFLICT",
           "MIGRATION_CONFLICT",
           "MIGRATION_REQUIRED",
@@ -49070,13 +49073,12 @@
           },
           {
             "cli": {
-              "commaList": true,
               "valueName": "SUBJECT_ID"
             },
             "domain": {
               "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
             },
-            "help": "Covered subject ids (repeatable or comma-separated); every subject must exist in the ledger",
+            "help": "Covered subject ids (repeatable); every subject must exist in the ledger",
             "name": "subjects",
             "repeatable": true,
             "required": true,
@@ -49637,7 +49639,7 @@
                 "type": "string"
               },
               "subjects": {
-                "description": "Covered subject ids (repeatable or comma-separated); every subject must exist in the ledger",
+                "description": "Covered subject ids (repeatable); every subject must exist in the ledger",
                 "items": {
                   "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
                   "type": "string"
@@ -91954,6 +91956,21 @@
             "meaning": "a divergence candidate breaks a rule of the gate; nothing was written",
             "refused": true,
             "retryable": false
+          },
+          {
+            "code": "DOCS_CHECK_FAILED",
+            "fix": "Resolve every error finding in data.files, then run `canon docs check` again.",
+            "meaning": "`docs check` ran and its answer is that one or more design documents fail the check; the result is in data",
+            "reasons": [
+              {
+                "fix": "Resolve every error finding in data.files, then run `canon docs check` again.",
+                "meaning": "`docs check` found error-level findings; data.files names each",
+                "reason": "ERRORS"
+              }
+            ],
+            "refused": false,
+            "retryable": false,
+            "verdict": true
           },
           {
             "code": "EVIDENCE_APPROVAL_INVALID",

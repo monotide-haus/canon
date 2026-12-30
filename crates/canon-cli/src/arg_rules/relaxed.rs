@@ -19,6 +19,35 @@ pub fn tree(command: Command) -> Command {
     walk(command, &mut Vec::new())
 }
 
+/// Like [`tree`], but relaxes only top-level subcommands named by non-option words in `args` (skipping `argv[0]`).
+/// Every invocation can only enter a subcommand whose name or alias appears in `args`, so untouched branches keep their
+/// already-built state without scanning all ~150 leaves on startup.
+pub fn tree_for(command: Command, args: &[std::ffi::OsString]) -> Command {
+    let words: Vec<&str> = args
+        .iter()
+        .skip(1)
+        .filter_map(|arg| arg.to_str())
+        .filter(|word| !word.starts_with('-'))
+        .collect();
+    let children: Vec<String> = command
+        .get_subcommands()
+        .filter(|sub| {
+            words.iter().any(|word| {
+                sub.get_name() == *word || sub.get_all_aliases().any(|alias| alias == *word)
+            })
+        })
+        .map(|sub| sub.get_name().to_string())
+        .collect();
+    let mut command = command;
+    let mut path = Vec::new();
+    for name in children {
+        path.push(name.clone());
+        command = command.mut_subcommand(&name, |sub| walk(sub, &mut path));
+        path.pop();
+    }
+    command
+}
+
 /// The failure to parse that comes before the one clap reported, when clap dropped it. clap reads an option's value when the next token
 /// begins, and when that token is an unknown option or command word, a stray operand or an option that takes no value, it answers for that
 /// token and drops the verdict on the value it was holding (`--seq x --bogus` is answered by `--bogus`). The contract answers the earliest

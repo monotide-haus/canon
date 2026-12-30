@@ -37,7 +37,7 @@ pub fn parse(args: Vec<std::ffi::OsString>) -> Result<(clap::Command, clap::ArgM
     if let Some(code) = crate::run::entry::malformed_argv(&args) {
         return Err(code);
     }
-    let mut relaxed = crate::arg_rules::relaxed::tree(crate::spec::built_root());
+    let mut relaxed = crate::arg_rules::relaxed::tree_for(crate::spec::built_root(), &args);
     relaxed.build();
     match relaxed.try_get_matches_from_mut(args.clone()) {
         Ok(matches) => Ok((relaxed, matches)),

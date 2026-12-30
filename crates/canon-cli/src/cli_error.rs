@@ -560,6 +560,12 @@ const BRIEF_CHECK_FAILED_REASONS: &[ReasonInfo] = &[ReasonInfo {
     fix: "Resolve every blocker finding in data.findings, then run `canon briefs check` again.",
 }];
 
+const DOCS_CHECK_FAILED_REASONS: &[ReasonInfo] = &[ReasonInfo {
+    reason: "ERRORS",
+    meaning: "`docs check` found error-level findings; data.files names each",
+    fix: "Resolve every error finding in data.files, then run `canon docs check` again.",
+}];
+
 const BRIEF_INVALID_REASONS: &[ReasonInfo] = &[
     ReasonInfo { reason: "BLOCKERS", meaning: "the brief has blocker findings, so the human cannot approve it yet", fix: "Resolve every blocker finding (`canon briefs check` lists them), then ask the human to approve again." },
     ReasonInfo { reason: "UNAPPROVABLE", meaning: "the brief's text cannot take an `Approved:` line (for example an open code fence)", fix: "Close the open code fence or other construct in the brief text so an `Approved:` line can be added, then approve again." },
@@ -792,6 +798,7 @@ const CODES: &[CodeInfo] = &[
     CodeInfo::of("DIVERGENCE_DENIED", Condition::Denied, "this actor may not accept the divergence: the step is not a reviewer's, or the actor or session attested the evidence itself", "Have an independent reviewer, in a session that did not attest the evidence, accept the divergence.", DIVERGENCE_DENIED_REASONS),
     CodeInfo::of("DIVERGENCE_INCOMPLETE", Condition::Incomplete, "`divergences add` staged the divergence record and then the gate refused to promote it; the record stays staged and was not committed; `reason` is the gate's refusal", "Read what was done first (the first `meta.next` step), fix the record the message names, then run `canon gate promote`; do not add the divergence again.", DIVERGENCE_INCOMPLETE_REASONS),
     CodeInfo::of("DIVERGENCE_INVALID", Condition::Invalid, "a divergence candidate breaks a rule of the gate; nothing was written", "Resolve the gate rule the error names, then run `canon gate promote --kind divergence` again.", &[]),
+    CodeInfo::of("DOCS_CHECK_FAILED", Condition::Failed, "`docs check` ran and its answer is that one or more design documents fail the check; the result is in data", "Resolve every error finding in data.files, then run `canon docs check` again.", DOCS_CHECK_FAILED_REASONS).verdict(),
     CodeInfo::of("EVIDENCE_APPROVAL_INVALID", Condition::Invalid, "the human approval attached to an attestation is malformed or fails verification", "Attach a well-formed human approval that verifies against the brief.", APPROVAL_INVALID_REASONS),
     CodeInfo::of("EVIDENCE_APPROVAL_REQUIRED", Condition::Required, "an attestation that needs a human approval was given none, or only part of the four approval options", "Pass `--approver`, `--approval-role human`, `--signature-file` and `--approval-at` together.", &[]),
     CodeInfo::of("EVIDENCE_ARGUMENT_CONFLICT", Condition::Conflict, "two `evidence add` arguments contradict each other: one forbids the other", "Drop one of the arguments the error names; `canon schema evidence.add` lists the combinations.", &[]),

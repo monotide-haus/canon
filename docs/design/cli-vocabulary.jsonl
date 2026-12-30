@@ -25,9 +25,9 @@
 {"id": "backup", "valueName": "DIR", "concept": "with migrate-revert: the backup directory to restore"}
 {"id": "because", "valueName": "TEXT", "concept": "why a finished result is opened again, as <reason>:<work>"}
 {"id": "before", "valueName": "TIMESTAMP", "concept": "upper time bound, exclusive"}
-{"id": "body", "concept": "mode: print the brief file as it is, then its digest"}
 {"id": "below", "valueName": "ITEM_ID", "concept": "item the listed ones lie below, as <source>#<item>"}
 {"id": "blocked-wait-min", "valueName": "N", "concept": "portion of wait minutes caused by external or human blocks"}
+{"id": "body", "concept": "mode: print the brief file as it is, then its digest"}
 {"id": "branch", "valueName": "REF", "concept": "branch a work is done on"}
 {"id": "by", "valueName": "SCENARIO_ID", "concept": "replacement scenario that supersedes another"}
 {"id": "case", "valueName": "NAME", "concept": "case tag of a scenario"}
@@ -36,6 +36,7 @@
 {"id": "changed", "valueName": "ITEM_ID", "concept": "item that an item of changed meaning became"}
 {"id": "class", "valueName": "CLASS", "concept": "evidence class"}
 {"id": "closest", "valueName": "TEXT", "concept": "closest thing there is for a row, as <row>=<place>"}
+{"id": "code-scope", "valueName": "TEXT", "concept": "path glob scoped to a surface review whose modification marks the review stale"}
 {"id": "collection", "valueName": "COLLECTION", "concept": "collection of canon operations"}
 {"id": "command", "valueName": "TEXT", "concept": "command line a hook runs"}
 {"id": "command-result", "valueName": "TEXT", "concept": "captured output backing a summary"}
@@ -74,10 +75,12 @@
 {"id": "events", "concept": "mode: show every event whole"}
 {"id": "evidence", "valueName": "TEXT", "concept": "evidence of a workflow step or of its verification"}
 {"id": "evidence-role", "valueName": "ROLE", "concept": "evidence role whose divergent judgment is accepted"}
+{"id": "except", "valueName": "TEXT", "concept": "per-subject verdict override in a surface review, as <subject-id>=<pass|reject>"}
 {"id": "expand", "valueName": "N", "concept": "hops from a hit out to the neighbors listed with it"}
 {"id": "expected", "valueName": "SHA256", "concept": "sha256 of what was read, or none for something new"}
 {"id": "expiry", "valueName": "TIMESTAMP", "concept": "when a deferral or acceptance lapses"}
 {"id": "feature", "valueName": "FILE", "concept": "feature file"}
+{"id": "fidelity", "valueName": "FIDELITY", "concept": "how completely a product surface was shown during review (shown, partly, or not-shown)"}
 {"id": "fields", "valueName": "FIELDS", "concept": "comma list of top-level report fields"}
 {"id": "file", "valueName": "PATH", "concept": "file the command reads"}
 {"id": "file-ref", "valueName": "TEXT", "concept": "place in the tree a finding points at"}
@@ -149,6 +152,7 @@
 {"id": "parent", "valueName": "ID", "concept": "change whose plan holds a task, or that holds a file"}
 {"id": "parent-run", "valueName": "RUN_ID", "concept": "run a run descends from"}
 {"id": "passed", "valueName": "TEXT", "concept": "work that delivers a row instead, as <row>=<work>"}
+{"id": "pir-days", "valueName": "N", "concept": "days until post-incident review is due for a hotfixed subject"}
 {"id": "plan-digest", "valueName": "PLAN_DIGEST", "concept": "digest of the previewed plan"}
 {"id": "plan-source", "valueName": "DIR", "concept": "plan source root"}
 {"id": "plugin", "valueName": "PLUGIN_ID", "concept": "plugin"}
@@ -199,6 +203,7 @@
 {"id": "schemas", "concept": "mode: print the JSON Schemas a command's refs reach"}
 {"id": "search", "valueName": "TASK", "concept": "task the operations are ranked for"}
 {"id": "search-not-given", "concept": "mode: only works opened without saying what there is already for a row somebody delivers"}
+{"id": "section-only", "concept": "mode: check only structural chapter and section rules of a design document"}
 {"id": "seq", "valueName": "N", "concept": "sequence number within a round"}
 {"id": "server", "valueName": "URL", "concept": "canon server"}
 {"id": "session", "valueName": "SESSION_ID", "concept": "agent session"}
@@ -217,9 +222,11 @@
 {"id": "step", "valueName": "STEP_ID", "concept": "workflow step"}
 {"id": "strict", "concept": "mode: fail on missing files and non-blocking drift"}
 {"id": "subject", "valueName": "SUBJECT_ID", "concept": "subject"}
+{"id": "subjects", "valueName": "SUBJECT_ID", "concept": "subject ids covered by a surface review"}
 {"id": "successor", "valueName": "NAME@VERSION", "concept": "version of a workflow a change follows instead"}
 {"id": "suite", "valueName": "NAME", "concept": "selftest suite"}
 {"id": "summary", "valueName": "TEXT", "concept": "one-line summary of a record"}
+{"id": "supersedes", "valueName": "FILE", "concept": "superseding design document path consulted when checking superseded grounds"}
 {"id": "surface-ref", "valueName": "PATH_OR_EFFECT", "concept": "risk surface a scenario binds"}
 {"id": "target", "valueName": "TIMESTAMP", "concept": "target date of a milestone"}
 {"id": "task", "valueName": "TASK_ID", "concept": "task"}

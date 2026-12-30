@@ -244,7 +244,7 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
         .map(|info| info.code)
         .collect();
     assert_eq!(listed, registry);
-    assert_eq!(listed.len(), 320);
+    assert_eq!(listed.len(), 322);
     assert!(v["errors"]
         .as_array()
         .unwrap()
@@ -266,6 +266,7 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
             "BRIEF_CHECK_FAILED",
             "CONFIG_CHECK_FAILED",
             "CONTEXT_PACK_VERIFY_FAILED",
+            "DOCS_CHECK_FAILED",
             "FORMAT_CHECK_FAILED",
             "GATE_CHECK_FAILED",
             "REPORT_CHECK_FAILED",

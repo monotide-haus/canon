@@ -28,8 +28,13 @@ impl Report for DocsCheckReport {}
 
 fn load_supersedes(path: &Path) -> Result<BTreeMap<String, String>, CliError> {
     let raw = std::fs::read_to_string(path).map_err(|e| {
+        let code = if e.kind() == std::io::ErrorKind::NotFound {
+            "FILE_NOT_FOUND"
+        } else {
+            "FILE_INVALID"
+        };
         refused(
-            "INPUT_INVALID",
+            code,
             format!("cannot read supersedes file `{}`: {e}", path.display()),
         )
         .hint(atip::Hint::text(
@@ -38,7 +43,7 @@ fn load_supersedes(path: &Path) -> Result<BTreeMap<String, String>, CliError> {
     })?;
     serde_json::from_str::<BTreeMap<String, String>>(&raw).map_err(|e| {
         refused(
-            "INPUT_INVALID",
+            "FILE_INVALID",
             format!("invalid JSON in supersedes file `{}`: {e}", path.display()),
         )
         .hint(atip::Hint::text(
@@ -75,8 +80,13 @@ fn build(args: &DocsCheckArgs) -> Result<DocsCheckReport, CliError> {
 
     for path in &args.paths {
         let text = std::fs::read_to_string(path).map_err(|e| {
+            let code = if e.kind() == std::io::ErrorKind::NotFound {
+                "FILE_NOT_FOUND"
+            } else {
+                "FILE_INVALID"
+            };
             refused(
-                "INPUT_INVALID",
+                code,
                 format!("cannot read design document `{}`: {e}", path.display()),
             )
             .hint(atip::Hint::text(
@@ -140,13 +150,30 @@ fn print_human(report: &DocsCheckReport) {
 pub(crate) fn run(args: &DocsCheckArgs) -> u8 {
     match build(args) {
         Ok(report) => {
-            let code = u8::from(!report.clean);
+            if !report.clean {
+                if args.json {
+                    let error = crate::cli_error::failed(
+                        "DOCS_CHECK_FAILED",
+                        format!(
+                            "{} error(s) in {} design document(s)",
+                            report.errors, report.files_checked
+                        ),
+                    )
+                    .reason("ERRORS")
+                    .hint(atip::Hint::text(
+                        "fix each error in `data.files`, then run `canon docs check` again",
+                    ));
+                    return error.emit_with_data("canon docs check", true, &report);
+                }
+                print_human(&report);
+                return 1;
+            }
             if args.json {
                 crate::json_out::data("docs check", &report);
-                return code;
+                return 0;
             }
             print_human(&report);
-            code
+            0
         }
         Err(e) => e.emit("canon docs check", args.json),
     }

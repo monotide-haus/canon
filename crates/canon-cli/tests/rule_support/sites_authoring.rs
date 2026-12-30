@@ -58,12 +58,9 @@ pub const SITES: &[Site] = &[
     site("directives/mod.rs:check_number:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["directive"] }),
     site("directives/mod.rs:check_number:INPUT_INVALID#2", Kind::Validator { command: "works open", arguments: &["directive"] }),
     site("directives/mark.rs:check_reason:INPUT_INVALID#1", Kind::Validator { command: "directives mark", arguments: &["reason"] }),
-    site("works/open.rs:require_directive_parts:INPUT_INVALID#1", Kind::Precondition("reads the repository or server: refuses bare whole-directive references when numbered parts exist")),
+    site("works/directive_parts.rs:require_directive_parts:INPUT_INVALID#1", Kind::Precondition("reads the repository or server: refuses bare whole-directive references when numbered parts exist")),
     // canon docs check
-    site("docs_check.rs:load_supersedes:INPUT_INVALID#1", Kind::Precondition("reads the supersedes file from disk")),
-    site("docs_check.rs:load_supersedes:INPUT_INVALID#2", Kind::Precondition("parses the supersedes JSON file from disk")),
     site("docs_check.rs:build:INPUT_INVALID#1", Kind::Unreachable("clap requires at least one path operand on `docs check`")),
-    site("docs_check.rs:build:INPUT_INVALID#2", Kind::Precondition("reads each design document file from disk")),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),
     site("change.rs:run_new:CHANGE_ARGUMENT_INVALID#1", Kind::Unreachable("the staged brief is canon's own template and no --title (blank, several lines, a markdown heading, a colon, a tab) was found to make the plan adapter reject it; what is left is a failure of the staging directory, not an argument")),

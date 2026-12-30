@@ -2,8 +2,10 @@
 //! (`canon reviews surface`), meaning-based `surface-review-stale`, `hotfix.max_pir_days`,
 //! `hotfix-pir-overdue` subject scoping, PIR restoration, and `StepState::Skipped`.
 
+#[path = "support/hermetic.rs"]
+mod hermetic;
+
 use std::path::Path;
-use std::process::Command;
 
 use canon_model::{
     Actor, Envelope, HotfixInfo, RecordKind, RoleId, Subject, SubjectId, SubjectStatus,
@@ -15,14 +17,9 @@ use chrono::{Duration, Utc};
 use serde_json::Value;
 use tempfile::TempDir;
 
-fn canon_bin() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_canon"))
-}
-
 fn run_canon(repo: &Path, args: &[&str]) -> std::process::Output {
-    canon_bin()
+    hermetic::canon()
         .current_dir(repo)
-        .env_remove("CANON_ROLE")
         .env_remove("CANON_SESSION")
         .env_remove("PI_SESSION_ID")
         .env_remove("CLAUDE_SESSION_ID")

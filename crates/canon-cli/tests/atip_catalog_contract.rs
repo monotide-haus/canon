@@ -193,9 +193,14 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         assert!(operations.insert(id), "duplicate {id}");
     }
     singletons.insert("graph");
+    // 0.77 added `docs check` and `reviews surface` (`exception-status-and-guards`).
+    for id in ["docs.check", "reviews.surface"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
+    singletons.insert("docs");
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (151, 27, 6)
+        (153, 27, 7)
     );
     assert_eq!(
         tree["data"]["operations"]
@@ -680,6 +685,7 @@ fn atip_claim20_11_registry_declares_outcomes_without_exit_codes() {
             "BRIEF_CHECK_FAILED",
             "CONFIG_CHECK_FAILED",
             "CONTEXT_PACK_VERIFY_FAILED",
+            "DOCS_CHECK_FAILED",
             "FORMAT_CHECK_FAILED",
             "GATE_CHECK_FAILED",
             "REPORT_CHECK_FAILED",

@@ -569,9 +569,13 @@ impl Known {
                 }
             }
         }
-        let least = OF_PARTS.into_iter().find(|state| {
-            parts.iter().any(|(_, of_part)| of_part == state)
-                || gap_states.iter().any(|of_gap| of_gap == state)
+        let part_least = OF_PARTS
+            .into_iter()
+            .find(|state| parts.iter().any(|(_, of_part)| of_part == state));
+        let least = part_least.or_else(|| {
+            OF_PARTS
+                .into_iter()
+                .find(|state| gap_states.iter().any(|of_gap| of_gap == state))
         });
         let closed = self.closed(number);
         let state = self.if_all_was_read(least.unwrap_or(own.state), closed);

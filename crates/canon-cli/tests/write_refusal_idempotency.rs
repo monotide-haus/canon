@@ -161,6 +161,7 @@ const REFUSALS: &[Row] = &[
     // The spec's example: `add-login` is a feature, and only a chore change is reviewed whole.
     example("reviews change", &[], "REVIEW_ARGUMENT_INVALID"),
     example("reviews scenario", &["--project", "nosuchroot"], "SPEC_ROOT_NOT_FOUND"),
+    lit("reviews surface", &["reviews", "surface", "checkout-screen", "--subjects", "no-such", "--verdict", "pass", "--fidelity", "shown", "--actor", "rev-1", "--session", "s2"], "SUBJECT_NOT_FOUND"),
     lit("scenarios create", &["scenarios", "create", "--id", "auth.login.02", "--title", "Again", "--feature", FEATURE], "SCENARIO_TAG_EXISTS"),
     lit("skills-install", &["skills-install", "--skills-source", "no-such-dir"], "SKILLS_SOURCE_NOT_FOUND"),
     lit("strategies promote", &["strategies", "promote", "01ARZ3NDEKTSV4RRFFQ69G5FAV"], "CONFIG_INVALID").setup(BROKEN_CONFIG),

@@ -1249,7 +1249,8 @@
           "arguments": {
             "paths": [
               "fixture-doc.md"
-            ]
+            ],
+            "sectionOnly": true
           }
         }
       ]

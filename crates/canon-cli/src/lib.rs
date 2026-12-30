@@ -140,6 +140,7 @@ pub mod retrieve;
 mod retry;
 pub mod reverify;
 pub mod review;
+pub mod review_surface;
 pub mod roadmap;
 pub mod role;
 pub mod round_cap;
