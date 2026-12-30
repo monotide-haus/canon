@@ -664,6 +664,9 @@ pub struct WorkCloseArgs {
     /// Primary reason actual duration diverged from the raw estimate
     #[arg(long, value_enum, value_name = "NAME")]
     pub variance_reason: Option<VarianceReasonArg>,
+    /// The change whose started workflow covers this work (optional; also resolved from linked pull requests, evidence, or `changes#` targets)
+    #[arg(long, value_name = "CHANGE_ID")]
+    pub change: Option<canon_model::ChangeId>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]

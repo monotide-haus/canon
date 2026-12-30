@@ -244,6 +244,13 @@ pub struct WorkflowsSection {
     /// `exclude_paths`), every workflow in `require_workflows` must run with all steps selected unless waived.
     #[serde(default)]
     pub triggers: Vec<WorkflowTrigger>,
+    /// Optional RFC 3339 cutoff timestamp for `canon works close` workflow-started enforcement (0.77.1).
+    /// When `workflows.required: true`, qualifying works (`build` and `documentation` targeting `design#`)
+    /// opened at or after `works_since` are refused if no workflow has started; works opened before
+    /// `works_since` close while recording `workflow_unstarted: true` and emitting a `WORKFLOW_REQUIRED` warning.
+    /// When omitted, all qualifying works are enforced immediately.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works_since: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// One path-triggered mandatory workflow rule under `workflows.triggers` (0.59).

@@ -985,7 +985,23 @@ pub(crate) fn open(
     }
     target::check_rows(&place, whose, &list)?;
     let targets = target::targets(&place, whose, &args.items)?;
-    let kind = args.work_kind.map_or(WorkKind::Fix, WorkKind::from);
+    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let kind = match args.work_kind {
+        Some(kind) => WorkKind::from(kind),
+        None if wf_config.required => {
+            return Err(at(
+                refused(
+                    "WORKFLOW_REQUIRED",
+                    "cannot omit `--work-kind` when `canon.yaml` sets `workflows.required: true`",
+                ),
+                "/workKind",
+            )
+            .hint(atip::Hint::text(
+                "pass `--work-kind build`, `fix`, `documentation`, `research` or `survey` explicitly",
+            )));
+        }
+        None => WorkKind::Fix,
+    };
     let deliverables = assignments(kind, &args.deliver, &caller.actor)?;
     let search = if there.is_some() {
         // the work is under way, so what there was before it is not asked

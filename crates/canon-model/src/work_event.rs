@@ -623,6 +623,9 @@ pub struct WorkClosing {
     pub attribution_method: Option<AttributionMethod>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variance_reason: Option<VarianceReason>,
+    /// Set to `true` when a qualifying work opened before `workflows.works_since` closed without a started workflow (0.77.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_unstarted: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

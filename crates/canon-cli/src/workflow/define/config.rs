@@ -19,6 +19,8 @@ pub struct Config {
     pub scale: Option<String>,
     /// `workflows.triggers` (0.59): path-triggered mandatory workflows.
     pub triggers: Vec<WorkflowTrigger>,
+    /// `workflows.works_since` (0.77.1): RFC 3339 cutoff timestamp for `canon works close` workflow-started enforcement.
+    pub works_since: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// Validate one repository-relative path glob for `workflows.triggers` or `briefs.require_refs.conditional`.
@@ -246,6 +248,7 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
         patterns: section.patterns,
         scale: section.scale.map(|p| slash(&p)),
         triggers: section.triggers,
+        works_since: section.works_since,
     })
 }
 

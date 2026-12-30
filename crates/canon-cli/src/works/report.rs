@@ -614,6 +614,9 @@ pub struct WorkCloseReport {
     /// Dependent open works that became ready (0 standing blocks, waits, and asks) after this close settled its blocks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub newly_ready_works: Vec<String>,
+    /// Set to `true` when a qualifying work opened before `workflows.works_since` closed without a started workflow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow_unstarted: Option<bool>,
 }
 
 impl Report for WorkCloseReport {}
