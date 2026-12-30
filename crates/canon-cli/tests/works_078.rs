@@ -122,21 +122,28 @@ fn track_b_01_all_seven_wait_kinds_and_board_rollup() {
     assert_eq!(waits.len(), 7, "{got:#}");
 
     let board = shop.ok("ada", &["board"]);
-    let by_kind = &board["waitsByKind"];
+    let by_kind = &board["summary"]["waitsByKind"];
     for kind in [
         "work",
         "release",
         "person",
         "window",
-        "deploy_window",
+        "deployWindow",
         "due",
         "other",
     ] {
-        assert_eq!(by_kind[kind], json!(1), "board waitsByKind.{kind}: {board:#}");
+        assert_eq!(by_kind[kind], json!(1), "board summary.waitsByKind.{kind}: {board:#}");
     }
-    let overdue = board["overdueDue"].as_array().unwrap();
-    assert_eq!(overdue.len(), 1, "{board:#}");
-    assert_eq!(overdue[0]["work"], json!(work), "{board:#}");
+    assert_eq!(board["summary"]["overdueDue"], json!(1), "{board:#}");
+    let work_row = board["works"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["id"] == json!(work))
+        .expect("work row on board");
+    let overdue = work_row["overdue"].as_array().unwrap();
+    assert_eq!(overdue.len(), 1, "{work_row:#}");
+    assert_eq!(overdue[0]["waitKind"], json!("due"), "{work_row:#}");
 }
 
 #[test]
@@ -208,7 +215,7 @@ fn track_b_02_release_wait_settle_released_semver_and_idempotency() {
         .as_array()
         .unwrap()
         .iter()
-        .filter_map(Value::as_str)
+        .filter_map(|u| u["workId"].as_str())
         .collect();
     assert!(unblocked.contains(&w1.as_str()), "{first:#}");
     assert!(unblocked.contains(&w2.as_str()), "{first:#}");
@@ -216,10 +223,16 @@ fn track_b_02_release_wait_settle_released_semver_and_idempotency() {
 
     // w3 still has its open wait.
     let w3_get = shop.ok("cy", &["works", "get", &w3]);
-    assert_eq!(w3_get["waits"].as_array().unwrap().len(), 1, "{w3_get:#}");
+    let w3_open: Vec<&Value> = w3_get["waits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|w| w.get("settled").is_none())
+        .collect();
+    assert_eq!(w3_open.len(), 1, "{w3_get:#}");
 
-    // Second identical call is a no-op with unchanged: true.
-    let second = shop.ok(
+    // Second identical call is a no-op with meta.unchanged: true.
+    let second_env = shop.answer(
         "ada",
         &[
             "works",
@@ -230,8 +243,8 @@ fn track_b_02_release_wait_settle_released_semver_and_idempotency() {
             "1.2.0",
         ],
     );
-    assert_eq!(second["unchanged"], json!(true), "{second:#}");
-    assert_eq!(second["settled"], json!([]), "{second:#}");
+    assert_eq!(second_env["meta"]["unchanged"], json!(true), "{second_env:#}");
+    assert_eq!(second_env["data"]["settled"], json!([]), "{second_env:#}");
 }
 
 #[test]
@@ -274,9 +287,14 @@ fn track_b_03_due_wait_auto_settles_on_new_due_and_prerequisite_wait() {
         ],
     );
     let after_replace = shop.ok("ada", &["works", "get", &work]);
-    let waits = after_replace["waits"].as_array().unwrap();
-    assert_eq!(waits.len(), 1, "{after_replace:#}");
-    assert_eq!(waits[0]["until"], json!("2020-02-10T00:00:00Z"));
+    let open_after_replace: Vec<&Value> = after_replace["waits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|w| w.get("settled").is_none())
+        .collect();
+    assert_eq!(open_after_replace.len(), 1, "{after_replace:#}");
+    assert_eq!(open_after_replace[0]["until"], json!("2020-02-10T00:00:00Z"));
 
     // Adding a prerequisite wait (person) auto-settles the overdue due wait (still 1 open wait: person)
     shop.ok(
@@ -292,9 +310,14 @@ fn track_b_03_due_wait_auto_settles_on_new_due_and_prerequisite_wait() {
         ],
     );
     let after_prereq = shop.ok("ada", &["works", "get", &work]);
-    let waits = after_prereq["waits"].as_array().unwrap();
-    assert_eq!(waits.len(), 1, "{after_prereq:#}");
-    assert_eq!(waits[0]["waitKind"], json!("person"), "{after_prereq:#}");
+    let open_after_prereq: Vec<&Value> = after_prereq["waits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|w| w.get("settled").is_none())
+        .collect();
+    assert_eq!(open_after_prereq.len(), 1, "{after_prereq:#}");
+    assert_eq!(open_after_prereq[0]["waitKind"], json!("person"), "{after_prereq:#}");
 }
 
 #[test]
@@ -333,7 +356,11 @@ fn track_b_04_wait_rejections_and_cycle_detection() {
         "WORK_STATE_CONFLICT",
     );
 
-    // 2. release wait on already-tagged local version -> WORK_EVENT_CONFLICT
+    // 2. release wait on already-tagged local version -> WORK_STATE_CONFLICT
+    git(
+        shop.repo(),
+        &["remote", "add", "origin", "https://github.com/acme/shop.git"],
+    );
     git(shop.repo(), &["tag", "v1.0.0"]);
     shop.refused(
         "ada",
@@ -348,7 +375,7 @@ fn track_b_04_wait_rejections_and_cycle_detection() {
             "--ref",
             "acme/shop@1.0.0",
         ],
-        "WORK_EVENT_CONFLICT",
+        "WORK_STATE_CONFLICT",
     );
 
     // 3. window without --until or --note -> INPUT_INVALID
@@ -514,9 +541,15 @@ fn track_c_01_narrative_closing_rejects_bare_refs_and_allows_no_blocklist_prose(
 fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
     let shop = shop();
     let base_commit = git(shop.repo(), &["rev-parse", "HEAD"]);
-    let code = format!("code={base_commit}");
 
-    // Work 1: closed with verified_at on repo_test surface (non_live_only) at base_commit
+    // Advance HEAD so closing_rev != basis_rev (triggers stale_basis)
+    write(shop.repo(), "src/later.rs", "pub fn later() {}\n");
+    git(shop.repo(), &["add", "src/later.rs"]);
+    git(shop.repo(), &["commit", "-qm", "advance head"]);
+    let head_commit = git(shop.repo(), &["rev-parse", "HEAD"]);
+    let head_code = format!("code={head_commit}");
+
+    // Work 1: closed with verified_at on repo-test surface (non_live_only) at stale basis_rev
     let w1 = shop.opened("ada", &["design#login"]);
     shop.ok(
         "ada",
@@ -525,10 +558,12 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
             "close",
             &w1,
             "--delivered",
-            &code,
+            &head_code,
             "--what-changed",
             "Added exponential retry backoff to login flow",
             "--verified-at",
+            &base_commit,
+            "--basis-rev",
             &base_commit,
             "--surface",
             "repo-test",
@@ -539,7 +574,7 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
         ],
     );
 
-    // Work 2: closed with user_live surface and no unmet items
+    // Work 2: closed with user-live surface and no unmet items
     let w2 = shop.opened("bo", &["design#payment"]);
     shop.ok(
         "bo",
@@ -548,11 +583,13 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
             "close",
             &w2,
             "--delivered",
-            &code,
+            &head_code,
             "--what-changed",
             "Enabled idempotent payment capture endpoint",
             "--verified-at",
             "https://staging.example.com/healthz",
+            "--basis-rev",
+            &head_commit,
             "--surface",
             "user-live",
         ],
@@ -585,10 +622,10 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
             "--note",
             "Caller in checkout-api still bypasses retry helper",
             "--callers-checked",
-            "checkout-api,billing-worker",
         ],
     );
     assert_eq!(indep_evict["selfOnly"], json!(false), "{indep_evict:#}");
+    assert_eq!(indep_evict["callersChecked"], json!(true), "{indep_evict:#}");
 
     // Author tries to confirm again in same session -> still self_only, must NOT clear independent eviction!
     shop.ok(
@@ -604,23 +641,18 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
         ],
     );
 
-    // Advance HEAD so w1's basis_rev becomes stale
-    write(shop.repo(), "src/later.rs", "pub fn later() {}\n");
-    git(shop.repo(), &["add", "src/later.rs"]);
-    git(shop.repo(), &["commit", "-qm", "advance head"]);
-
     // `works get` text output shows `[revalidated YYYY-MM-DD]`
     let get_text = String::from_utf8(shop.run("cy", &["works", "get", &w1]).stdout).unwrap();
     assert!(get_text.contains("[revalidated "), "{get_text}");
 
-    // `canon works report --json` hoists attention items first (w1 has stale_basis + non_live_only + downgraded + unmet)
+    // `canon works report --json` hoists attention items first (w1 has stale_basis + non_live_only + evicted_or_downgraded + open_or_missing_demands + self_only)
     let report = shop.ok("cy", &["works", "report"]);
     let attention = report["attention"].as_array().unwrap();
     let w1_entry = attention
         .iter()
         .find(|entry| entry["id"] == json!(w1))
         .expect("w1 hoisted into attention");
-    let flags: Vec<&str> = w1_entry["attentionFlags"]
+    let flags: Vec<&str> = w1_entry["flags"]
         .as_array()
         .unwrap()
         .iter()
@@ -628,10 +660,11 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
         .collect();
     assert!(flags.contains(&"non_live_only"), "{w1_entry:#}");
     assert!(flags.contains(&"stale_basis"), "{w1_entry:#}");
-    assert!(flags.contains(&"downgraded"), "{w1_entry:#}");
-    assert!(flags.contains(&"unmet"), "{w1_entry:#}");
+    assert!(flags.contains(&"evicted_or_downgraded"), "{w1_entry:#}");
+    assert!(flags.contains(&"open_or_missing_demands"), "{w1_entry:#}");
+    assert!(flags.contains(&"self_only"), "{w1_entry:#}");
 
-    // Independent verifier confirms w2 on user_live -> w2 is clean (or only stale_basis after HEAD moved).
+    // Independent verifier confirms w2 on user-live -> w2 stays in verified.
     let w2_ver = shop.ok(
         "cy",
         &[
@@ -647,10 +680,10 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
             "--note",
             "Confirmed live payment capture",
             "--callers-checked",
-            "checkout-web",
         ],
     );
     assert_eq!(w2_ver["selfOnly"], json!(false), "{w2_ver:#}");
+    assert_eq!(w2_ver["callersChecked"], json!(true), "{w2_ver:#}");
 }
 
 #[test]
@@ -746,5 +779,5 @@ fn track_c_03_directive_numbered_demands_and_terminal_states() {
 
     // `canon works report --directive 41` filters to directive 41 works
     let report = shop.ok("ada", &["works", "report", "--directive", "41"]);
-    assert_eq!(report["count"], json!(1), "{report:#}");
+    assert_eq!(report["summary"]["total"], json!(1), "{report:#}");
 }
