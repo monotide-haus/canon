@@ -309,6 +309,9 @@ pub struct WorkReport {
     /// Immutable raw duration estimate in minutes recorded at work opening.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estimate_raw_min: Option<u32>,
+    /// Post-close revalidation records appended by `canon works verify`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revalidations: Vec<RevalidationSummary>,
     /// How many events the work has.
     pub events: usize,
     /// Every event whole; with `--events`.

@@ -231,8 +231,8 @@ fn track_b_02_release_wait_settle_released_semver_and_idempotency() {
         .collect();
     assert_eq!(w3_open.len(), 1, "{w3_get:#}");
 
-    // Second identical call is a no-op with meta.unchanged: true.
-    let second_env = shop.answer(
+    // Second identical call is a no-op with data.unchanged: true.
+    let second = shop.ok(
         "ada",
         &[
             "works",
@@ -243,8 +243,8 @@ fn track_b_02_release_wait_settle_released_semver_and_idempotency() {
             "1.2.0",
         ],
     );
-    assert_eq!(second_env["meta"]["unchanged"], json!(true), "{second_env:#}");
-    assert_eq!(second_env["data"]["settled"], json!([]), "{second_env:#}");
+    assert_eq!(second["unchanged"], json!(true), "{second:#}");
+    assert_eq!(second["settled"], json!([]), "{second:#}");
 }
 
 #[test]

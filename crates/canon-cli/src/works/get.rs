@@ -15,7 +15,7 @@ use super::db::{one_moment, DbError};
 use super::find::{self, Found};
 use super::leftover::Leftovers;
 use super::place::{reader, Place};
-use super::report::{AlreadyDone, Answered, Branch, WorkReport};
+use super::report::{AlreadyDone, Answered, Branch, RevalidationSummary, WorkReport};
 use super::{claim, event, found, merged, note, notices, view};
 use crate::cli::works::WorkGetArgs;
 use crate::cli_error::{CliError, CliErrorExt as _};
@@ -280,6 +280,23 @@ fn get(args: &WorkGetArgs) -> Result<Got, CliError> {
         } else {
             notices::not_looked_at(&place, &found)?
         },
+        revalidations: found
+            .work
+            .revalidations()
+            .map(|(ev, rev)| RevalidationSummary {
+                event: ev.event_id.to_string(),
+                by: ev.envelope.actor.agent_id.clone(),
+                verdict: rev.verdict,
+                note: rev.note.clone(),
+                revalidated_at: rev.revalidated_at.clone(),
+                marker: format!("[revalidated {}]", rev.revalidated_at),
+                self_only: rev.self_only,
+                basis_rev: rev.basis_rev.clone(),
+                verified_at: rev.verified_at.clone(),
+                surface: rev.surface,
+                callers_checked: rev.callers_checked,
+            })
+            .collect(),
         events: found.work.events.len(),
         record: args.events.then(|| found.work.events.clone()),
         work: line,
@@ -455,6 +472,19 @@ pub(crate) fn say(report: &WorkReport, here: &str) {
     );
     for twice in &report.said_twice {
         part("said twice", twice.clone());
+    }
+    for rev in &report.revalidations {
+        let mut detail = format!(
+            "{} {} by {}: {}",
+            rev.marker,
+            rev.verdict.as_str(),
+            rev.by,
+            rev.note
+        );
+        if rev.self_only {
+            detail.push_str(" (self-only)");
+        }
+        part("revalidation", detail);
     }
     if let Some(brief) = &report.brief {
         crate::say!(
