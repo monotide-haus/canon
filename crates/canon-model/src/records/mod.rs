@@ -46,7 +46,8 @@ pub use ci_run::{CiRunCase, CiRunRecord};
 pub use divergence::{Divergence, DivergenceFields, DivergenceStatus};
 pub use evidence::{
     AuditResult, BriefOverride, CiReport, CiRun, EvidenceApproval, EvidenceAttachment,
-    EvidenceAudit, EvidenceRecord, EvidenceVerdict, ProofLevel, ReportFormat, ReportOutcome,
+    EvidenceAudit, EvidenceCheck, EvidenceCheckKind, EvidenceRecord, EvidenceVerdict, ProofLevel,
+    ReportFormat, ReportOutcome,
 };
 pub use finding::Finding;
 pub use finding_disposition::{FindingDisposition, FindingSeverity};

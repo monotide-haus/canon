@@ -13,10 +13,142 @@
 //! scenario's `title` (design D4). This is retention of information
 //! the scan already walks past, never a new parser.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use canon_model::family::feature::FeatureProvenance;
 use canon_model::ids::SpecDigest;
+
+/// A parsed and normalized `@formal(<path>#<property>)` scenario tag binding a
+/// Gherkin scenario to a property or theorem in a formal model file.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FormalTag {
+    /// Normalized repository-relative `/`-separated model path.
+    pub path: String,
+    /// Property or theorem identifier inside the model.
+    pub property: String,
+}
+
+/// Why a `@formal(...)` tag could not be parsed or normalized.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum FormalTagError {
+    /// Missing `@formal(...)` wrapper.
+    #[error("formal tag `{0}` must use `@formal(<path>#<property>)`")]
+    Syntax(String),
+    /// Missing `#` separator or multiple `#` characters.
+    #[error("formal tag `{0}` must separate model path and property with a single `#`")]
+    MissingPropertySeparator(String),
+    /// Model path is empty, absolute, contains `..`, ends with `/`, or carries control characters.
+    #[error("formal tag `{0}` has an invalid repository-relative model path")]
+    InvalidPath(String),
+    /// Property name is empty or contains whitespace or control characters.
+    #[error("formal tag `{0}` has an invalid property name")]
+    InvalidProperty(String),
+}
+
+impl FormalTag {
+    /// Parse and normalize a `@formal(<path>#<property>)` tag (with or without the leading `@`).
+    pub fn parse(raw: &str) -> Result<Self, FormalTagError> {
+        let stripped = raw.strip_prefix('@').unwrap_or(raw);
+        let Some(inner) = stripped
+            .strip_prefix("formal(")
+            .and_then(|rest| rest.strip_suffix(')'))
+        else {
+            return Err(FormalTagError::Syntax(raw.to_string()));
+        };
+        Self::parse_inner(inner, raw)
+    }
+
+    /// Parse and normalize the `<path>#<property>` payload inside `@formal(...)`.
+    pub fn parse_value(inner: &str) -> Result<Self, FormalTagError> {
+        Self::parse_inner(inner, &format!("@formal({inner})"))
+    }
+
+    fn parse_inner(inner: &str, display: &str) -> Result<Self, FormalTagError> {
+        let Some((raw_path, raw_property)) = inner.split_once('#') else {
+            return Err(FormalTagError::MissingPropertySeparator(
+                display.to_string(),
+            ));
+        };
+        if raw_property.contains('#') {
+            return Err(FormalTagError::MissingPropertySeparator(
+                display.to_string(),
+            ));
+        }
+        let path = normalize_formal_path(raw_path)
+            .ok_or_else(|| FormalTagError::InvalidPath(display.to_string()))?;
+        if raw_property.is_empty()
+            || raw_property
+                .chars()
+                .any(|ch| ch.is_whitespace() || ch.is_control())
+        {
+            return Err(FormalTagError::InvalidProperty(display.to_string()));
+        }
+        Ok(Self {
+            path,
+            property: raw_property.to_string(),
+        })
+    }
+
+    /// Canonical tag form `@formal(<normalized-path>#<property>)`.
+    pub fn canonical(&self) -> String {
+        format!("@formal({}#{})", self.path, self.property)
+    }
+}
+
+/// Normalize a repository-relative formal model path (`/`-separated, no leading `./`,
+/// no duplicate slashes, no absolute or `..` segments, no whitespace/control chars).
+pub fn normalize_formal_path(raw: &str) -> Option<String> {
+    if raw.is_empty()
+        || raw.ends_with('/')
+        || raw.ends_with('\\')
+        || raw.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+    {
+        return None;
+    }
+    let replaced = raw.replace('\\', "/");
+    if replaced.starts_with('/') {
+        return None;
+    }
+    let mut segments: Vec<&str> = Vec::new();
+    for segment in replaced.split('/') {
+        if segment.is_empty() || segment == "." {
+            continue;
+        }
+        if segment == ".." {
+            return None;
+        }
+        // Reject Windows drive prefixes such as `C:`.
+        if segments.is_empty() && segment.contains(':') {
+            return None;
+        }
+        segments.push(segment);
+    }
+    if segments.is_empty() {
+        return None;
+    }
+    Some(segments.join("/"))
+}
+
+/// Parse and normalize every valid `@formal(<path>#<property>)` tag on each scenario in `text`,
+/// deduplicated and sorted per scenario id.
+pub fn formal_tags_of(text: &str) -> BTreeMap<String, Vec<FormalTag>> {
+    let scanned = scan(text);
+    let mut by_scenario: BTreeMap<String, BTreeSet<FormalTag>> = BTreeMap::new();
+    for scenario in scanned.scenarios {
+        for raw in &scenario.formal_tags {
+            if let Ok(tag) = FormalTag::parse_value(raw) {
+                by_scenario
+                    .entry(scenario.scenario_id.clone())
+                    .or_default()
+                    .insert(tag);
+            }
+        }
+    }
+    by_scenario
+        .into_iter()
+        .map(|(id, tags)| (id, tags.into_iter().collect()))
+        .collect()
+}
 
 /// One `Feature:` or `Scenario:` header's provenance-comment state.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,10 +187,24 @@ pub struct ScenarioScan {
     /// Raw `@flow:<change>.<F-id>` tag values (0.19 D4): the brief flow
     /// step(s) the scenario covers, retained as authored.
     pub flow_tags: Vec<String>,
+    /// Raw `@formal(<path>#<property>)` tag payloads (the substring inside
+    /// `formal(...)`), retained as authored; use [`Self::parsed_formal_tags`]
+    /// to validate and normalize them.
+    pub formal_tags: Vec<String>,
     /// Namespaces from `@name:value`-shaped tags other than the
     /// recognized `subject`, `lane`, `case`, and `flow` axes. Plain tags are
     /// ignored.
     pub unknown_namespace_tags: Vec<String>,
+}
+
+impl ScenarioScan {
+    /// Parse and normalize every `@formal(...)` tag paired with this scenario.
+    pub fn parsed_formal_tags(&self) -> Vec<Result<FormalTag, FormalTagError>> {
+        self.formal_tags
+            .iter()
+            .map(|raw| FormalTag::parse_value(raw))
+            .collect()
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -97,6 +243,7 @@ pub fn scan(text: &str) -> FeatureScan {
     let mut pending_case_tags: Vec<String> = Vec::new();
     let mut pending_proof_tags: Vec<String> = Vec::new();
     let mut pending_flow_tags: Vec<String> = Vec::new();
+    let mut pending_formal_tags: Vec<String> = Vec::new();
     let mut pending_unknown_namespace_tags: Vec<String> = Vec::new();
     // The line index of the provenance comment the PREVIOUS header
     // claimed in the trailing position. One comment serves one header:
@@ -156,6 +303,7 @@ pub fn scan(text: &str) -> FeatureScan {
                         case_tags: pending_case_tags.clone(),
                         proof_tags: pending_proof_tags.clone(),
                         flow_tags: pending_flow_tags.clone(),
+                        formal_tags: pending_formal_tags.clone(),
                         unknown_namespace_tags: pending_unknown_namespace_tags.clone(),
                     });
                 }
@@ -164,6 +312,7 @@ pub fn scan(text: &str) -> FeatureScan {
                 pending_case_tags.clear();
                 pending_proof_tags.clear();
                 pending_flow_tags.clear();
+                pending_formal_tags.clear();
                 pending_unknown_namespace_tags.clear();
             } else {
                 pending_scenario_ids.clear();
@@ -172,6 +321,7 @@ pub fn scan(text: &str) -> FeatureScan {
                 pending_case_tags.clear();
                 pending_proof_tags.clear();
                 pending_flow_tags.clear();
+                pending_formal_tags.clear();
                 pending_unknown_namespace_tags.clear();
             }
         }
@@ -187,6 +337,13 @@ pub fn scan(text: &str) -> FeatureScan {
                 pending_proof_tags.push(proof.to_string());
             } else if let Some(flow) = candidate.strip_prefix("flow:") {
                 pending_flow_tags.push(flow.to_string());
+            } else if let Some(formal) = candidate
+                .strip_prefix("formal(")
+                .and_then(|rest| rest.strip_suffix(')'))
+            {
+                pending_formal_tags.push(formal.to_string());
+            } else if candidate.starts_with("formal(") {
+                pending_unknown_namespace_tags.push("formal".to_string());
             } else if let Some((namespace, _value)) = candidate.split_once(':') {
                 if !namespace.is_empty()
                     && namespace.as_bytes()[0].is_ascii_lowercase()
@@ -785,6 +942,7 @@ mod tests {
                 case_tags: vec![],
                 proof_tags: vec![],
                 flow_tags: vec![],
+                formal_tags: vec![],
                 unknown_namespace_tags: vec![]
             }]
         );
@@ -823,7 +981,7 @@ mod tests {
         );
         assert_eq!(
             scan.scenarios,
-            vec![ScenarioScan { scenario_id: "world.hotdeal.02".to_string(), title: "Buying triggers the coupon".to_string(), subject_tags: vec![], lane_tags: vec![], case_tags: vec![], proof_tags: vec![], flow_tags: vec![], unknown_namespace_tags: vec![] }],
+            vec![ScenarioScan { scenario_id: "world.hotdeal.02".to_string(), title: "Buying triggers the coupon".to_string(), subject_tags: vec![], lane_tags: vec![], case_tags: vec![], proof_tags: vec![], flow_tags: vec![], formal_tags: vec![], unknown_namespace_tags: vec![] }],
             "only the tag within the scenario block pairs; the pre-`Feature:` tag is drained, never paired to a later scenario"
         );
     }
@@ -843,6 +1001,7 @@ mod tests {
                     case_tags: vec![],
                     proof_tags: vec![],
                     flow_tags: vec![],
+                    formal_tags: vec![],
                     unknown_namespace_tags: vec![]
                 },
                 ScenarioScan {
@@ -853,6 +1012,7 @@ mod tests {
                     case_tags: vec![],
                     proof_tags: vec![],
                     flow_tags: vec![],
+                    formal_tags: vec![],
                     unknown_namespace_tags: vec![]
                 },
             ]
@@ -874,6 +1034,7 @@ mod tests {
                 case_tags: vec![],
                 proof_tags: vec![],
                 flow_tags: vec![],
+                formal_tags: vec![],
                 unknown_namespace_tags: vec![]
             }],
             "the raw @subject: value is paired with its scenario, unvalidated"
@@ -915,6 +1076,80 @@ mod tests {
             vec!["add-login.F1".to_string(), "add-login.F2".to_string()]
         );
         assert!(scan.scenarios[0].unknown_namespace_tags.is_empty());
+    }
+
+    #[test]
+    fn formal_tags_parse_normalize_and_preserve_steps_digest_invariance() {
+        let before = "Feature: Lock\n\n  @works.hold.01\n  Scenario: Claim requires notice\n    Given an active hold\n    When another actor claims it\n    Then the holder is notified\n";
+        let after = "Feature: Lock\n\n  @works.hold.01 @formal(./models//works_hold.qnt#inv_no_silent_hijack) @formal(proofs\\Lease\\Proofs.lean#exclusivity)\n  Scenario: Claim requires notice\n    Given an active hold\n    When another actor claims it\n    Then the holder is notified\n";
+
+        let scanned = scan(after);
+        assert_eq!(scanned.scenarios.len(), 1);
+        assert!(scanned.scenarios[0].unknown_namespace_tags.is_empty());
+        assert_eq!(
+            scanned.scenarios[0].formal_tags,
+            vec![
+                "./models//works_hold.qnt#inv_no_silent_hijack".to_string(),
+                "proofs\\Lease\\Proofs.lean#exclusivity".to_string(),
+            ]
+        );
+        let parsed: Vec<FormalTag> = scanned.scenarios[0]
+            .parsed_formal_tags()
+            .into_iter()
+            .map(|res| res.expect("valid formal tag"))
+            .collect();
+        assert_eq!(
+            parsed,
+            vec![
+                FormalTag {
+                    path: "models/works_hold.qnt".to_string(),
+                    property: "inv_no_silent_hijack".to_string(),
+                },
+                FormalTag {
+                    path: "proofs/Lease/Proofs.lean".to_string(),
+                    property: "exclusivity".to_string(),
+                },
+            ]
+        );
+        assert_eq!(
+            parsed[0].canonical(),
+            "@formal(models/works_hold.qnt#inv_no_silent_hijack)"
+        );
+
+        let map = formal_tags_of(after);
+        assert_eq!(map["works.hold.01"].len(), 2);
+
+        // Changing @formal(...) tags updates scenario_digest (invalidating reviews)
+        // while keeping steps_digest identical (preserving existing test evidence).
+        let d_before = feature_digests(before);
+        let d_after = feature_digests(after);
+        assert_ne!(
+            d_before.scenarios["works.hold.01"],
+            d_after.scenarios["works.hold.01"]
+        );
+        assert_eq!(
+            d_before.steps["works.hold.01"],
+            d_after.steps["works.hold.01"]
+        );
+    }
+
+    #[test]
+    fn formal_tag_parser_rejects_malformed_and_unsafe_paths() {
+        for bad in [
+            "formal(models/a.qnt#inv",
+            "@formal()",
+            "@formal(models/a.qnt)",
+            "@formal(#inv)",
+            "@formal(models/a.qnt#)",
+            "@formal(models/a.qnt#a#b)",
+            "@formal(../escape.qnt#inv)",
+            "@formal(/abs/model.qnt#inv)",
+            "@formal(C:/win/model.qnt#inv)",
+            "@formal(models/dir/#inv)",
+            "@formal(models/a.qnt#bad prop)",
+        ] {
+            FormalTag::parse(bad).expect_err(&format!("must reject {bad:?}"));
+        }
     }
 
     #[test]

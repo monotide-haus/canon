@@ -1,9 +1,9 @@
 //! The checks of the arguments of `evidence add`, `add-all` and `audit` that run before anything is read.
 
-use super::args::{ArgRefusal, EvidenceArgs, AUDIT_KIND};
+use super::args::{ArgRefusal, EvidenceArgs, EvidenceCheckInput, AUDIT_KIND};
 use crate::cli_error::CliError;
 use canon_ingest::task_rows::first_row_line_break;
-use canon_model::{ProofLevel, ScenarioId};
+use canon_model::{EvidenceCheckKind, ProofLevel, ScenarioId};
 
 /// `evidence add-all` (0.18 D1) checks its flag combination before
 /// anything else: it needs a `--report` to split and the `--project`
@@ -78,6 +78,251 @@ fn check_proof(proof: Option<ProofLevel>, environment: Option<&str>) -> Result<(
     }
 }
 
+/// Validated formal-check CLI options ready for model-file hashing and record construction.
+#[derive(Debug)]
+pub(crate) enum ValidatedCheckInput<'a> {
+    None,
+    Test,
+    Simulation {
+        tool: &'a str,
+        model_path: &'a str,
+        property: &'a str,
+        samples: Option<u64>,
+        max_steps: Option<u64>,
+        seed: Option<&'a str>,
+        assumptions: &'a [String],
+    },
+    ModelCheck {
+        tool: &'a str,
+        model_path: &'a str,
+        property: &'a str,
+        bound: Option<&'a str>,
+        assumptions: &'a [String],
+    },
+    Proof {
+        tool: &'a str,
+        model_path: &'a str,
+        theorem: &'a str,
+        axioms: &'a [String],
+        assumptions: &'a [String],
+        replay_ref: Option<&'a str>,
+    },
+}
+
+const CHECK_HINT: &str = "pass `--check-kind simulation|model-check` with `--check-tool`, `--model-path` and `--check-property`, or `--check-kind proof` with `--check-tool`, `--model-path` and `--check-theorem`";
+
+/// Stateless validation of `--check-kind` and all `--check-*` / `--model-path` flags.
+pub(crate) fn validate_formal_check(
+    validation_set: bool,
+    input: &EvidenceCheckInput,
+) -> Result<ValidatedCheckInput<'_>, CliError> {
+    let conflict = |field: &str, message: String| {
+        crate::cli_error::refused("EVIDENCE_ARGUMENT_CONFLICT", message)
+            .field(field)
+            .hint(atip::Hint::text(CHECK_HINT))
+    };
+    let required = |field: &str, message: String| {
+        crate::cli_error::refused("EVIDENCE_ARGUMENT_REQUIRED", message)
+            .field(field)
+            .hint(atip::Hint::text(CHECK_HINT))
+    };
+    let all_formal = [
+        ("--check-tool", "/checkTool", input.tool.is_some()),
+        ("--model-path", "/modelPath", input.model_path.is_some()),
+        (
+            "--check-property",
+            "/checkProperty",
+            input.property.is_some(),
+        ),
+        ("--check-theorem", "/checkTheorem", input.theorem.is_some()),
+        ("--check-samples", "/checkSamples", input.samples.is_some()),
+        (
+            "--check-max-steps",
+            "/checkMaxSteps",
+            input.max_steps.is_some(),
+        ),
+        ("--check-seed", "/checkSeed", input.seed.is_some()),
+        ("--check-bound", "/checkBound", input.bound.is_some()),
+        ("--check-axiom", "/checkAxiom", !input.axioms.is_empty()),
+        (
+            "--check-assumption",
+            "/checkAssumption",
+            !input.assumptions.is_empty(),
+        ),
+        (
+            "--check-replay-ref",
+            "/checkReplayRef",
+            input.replay_ref.is_some(),
+        ),
+    ];
+    let first_set = |flags: &[(&'static str, &'static str, bool)]| {
+        flags
+            .iter()
+            .find(|(_, _, set)| *set)
+            .map(|(flag, ptr, _)| (*flag, *ptr))
+    };
+
+    if validation_set && input.any_set() {
+        let (flag, ptr) = if input.kind.is_some() {
+            ("--check-kind", "/checkKind")
+        } else {
+            first_set(&all_formal).unwrap_or(("--check-kind", "/checkKind"))
+        };
+        return Err(conflict(
+            ptr,
+            format!("{flag} applies to verification evidence, not --validation"),
+        ));
+    }
+
+    let Some(kind) = input.kind else {
+        if let Some((flag, _)) = first_set(&all_formal) {
+            return Err(required(
+                "/checkKind",
+                format!("{flag} requires --check-kind"),
+            ));
+        }
+        return Ok(ValidatedCheckInput::None);
+    };
+
+    if kind == EvidenceCheckKind::Test {
+        if let Some((flag, ptr)) = first_set(&all_formal) {
+            return Err(conflict(
+                ptr,
+                format!("`--check-kind test` takes no formal check options ({flag})"),
+            ));
+        }
+        return Ok(ValidatedCheckInput::Test);
+    }
+
+    let forbidden: &[(&'static str, &'static str, bool)] = match kind {
+        EvidenceCheckKind::Test => &[],
+        EvidenceCheckKind::Simulation => &[
+            ("--check-theorem", "/checkTheorem", input.theorem.is_some()),
+            ("--check-bound", "/checkBound", input.bound.is_some()),
+            ("--check-axiom", "/checkAxiom", !input.axioms.is_empty()),
+            (
+                "--check-replay-ref",
+                "/checkReplayRef",
+                input.replay_ref.is_some(),
+            ),
+        ],
+        EvidenceCheckKind::ModelCheck => &[
+            ("--check-theorem", "/checkTheorem", input.theorem.is_some()),
+            ("--check-samples", "/checkSamples", input.samples.is_some()),
+            (
+                "--check-max-steps",
+                "/checkMaxSteps",
+                input.max_steps.is_some(),
+            ),
+            ("--check-seed", "/checkSeed", input.seed.is_some()),
+            ("--check-axiom", "/checkAxiom", !input.axioms.is_empty()),
+            (
+                "--check-replay-ref",
+                "/checkReplayRef",
+                input.replay_ref.is_some(),
+            ),
+        ],
+        EvidenceCheckKind::Proof => &[
+            (
+                "--check-property",
+                "/checkProperty",
+                input.property.is_some(),
+            ),
+            ("--check-samples", "/checkSamples", input.samples.is_some()),
+            (
+                "--check-max-steps",
+                "/checkMaxSteps",
+                input.max_steps.is_some(),
+            ),
+            ("--check-seed", "/checkSeed", input.seed.is_some()),
+            ("--check-bound", "/checkBound", input.bound.is_some()),
+        ],
+    };
+    if let Some((flag, ptr)) = first_set(forbidden) {
+        return Err(conflict(
+            ptr,
+            format!("{flag} does not apply to `--check-kind {}`", kind.cli_str()),
+        ));
+    }
+
+    let Some(tool) = input.tool.as_deref() else {
+        return Err(required(
+            "/checkTool",
+            format!("`--check-kind {}` requires --check-tool", kind.cli_str()),
+        ));
+    };
+    let Some(model_path) = input.model_path.as_deref() else {
+        return Err(required(
+            "/modelPath",
+            format!("`--check-kind {}` requires --model-path", kind.cli_str()),
+        ));
+    };
+    if !canon_gate::is_safe_model_path(model_path) {
+        return Err(crate::cli_error::refused(
+            "EVIDENCE_ARGUMENT_INVALID",
+            format!(
+                "--model-path `{model_path}` must be a normalized repository-relative `/`-separated path inside the repository"
+            ),
+        )
+        .field("/modelPath")
+        .hint(atip::Hint::text(
+            "use a relative path such as `specs/models/lock.qnt` with no leading `/`, `.` or `..` segments",
+        )));
+    }
+
+    match kind {
+        EvidenceCheckKind::Test => Ok(ValidatedCheckInput::Test),
+        EvidenceCheckKind::Simulation => {
+            let Some(property) = input.property.as_deref() else {
+                return Err(required(
+                    "/checkProperty",
+                    "`--check-kind simulation` requires --check-property".to_string(),
+                ));
+            };
+            Ok(ValidatedCheckInput::Simulation {
+                tool,
+                model_path,
+                property,
+                samples: input.samples,
+                max_steps: input.max_steps,
+                seed: input.seed.as_deref(),
+                assumptions: &input.assumptions,
+            })
+        }
+        EvidenceCheckKind::ModelCheck => {
+            let Some(property) = input.property.as_deref() else {
+                return Err(required(
+                    "/checkProperty",
+                    "`--check-kind model-check` requires --check-property".to_string(),
+                ));
+            };
+            Ok(ValidatedCheckInput::ModelCheck {
+                tool,
+                model_path,
+                property,
+                bound: input.bound.as_deref(),
+                assumptions: &input.assumptions,
+            })
+        }
+        EvidenceCheckKind::Proof => {
+            let Some(theorem) = input.theorem.as_deref() else {
+                return Err(required(
+                    "/checkTheorem",
+                    "`--check-kind proof` requires --check-theorem".to_string(),
+                ));
+            };
+            Ok(ValidatedCheckInput::Proof {
+                tool,
+                model_path,
+                theorem,
+                axioms: &input.axioms,
+                assumptions: &input.assumptions,
+                replay_ref: input.replay_ref.as_deref(),
+            })
+        }
+    }
+}
+
 /// `canon evidence add`: `--class audit` is `canon evidence audit`'s; `--artifact` binds to one record.
 pub(crate) fn check_add(args: &crate::cli::evidence::EvidenceAddArgs) -> Result<(), CliError> {
     if args.class.as_deref() == Some(AUDIT_KIND) {
@@ -90,6 +335,21 @@ pub(crate) fn check_add(args: &crate::cli::evidence::EvidenceAddArgs) -> Result<
         args.scenario_id.as_ref(),
     )?;
     check_proof(args.proof, args.environment.as_deref())?;
+    let check_input = EvidenceCheckInput {
+        kind: args.check_kind,
+        tool: args.check_tool.clone(),
+        model_path: args.model_path.clone(),
+        property: args.check_property.clone(),
+        theorem: args.check_theorem.clone(),
+        samples: args.check_samples,
+        max_steps: args.check_max_steps,
+        seed: args.check_seed.clone(),
+        bound: args.check_bound.clone(),
+        axioms: args.check_axioms.clone(),
+        assumptions: args.check_assumptions.clone(),
+        replay_ref: args.check_replay_ref.clone(),
+    };
+    validate_formal_check(args.validation.is_some(), &check_input)?;
     crate::authors::resolve_optional_session(args.session_id.as_ref())?;
     check_approval(args)
 }

@@ -1000,6 +1000,7 @@ impl GateCheck for StalenessCheck {
                 crate::asked::asks(settings, RuleId::EVIDENCE_STEPS, scenario, status)
             },
         ));
+        violations.extend(crate::formal_check::model_digest_violations(ctx));
         violations
     }
 }

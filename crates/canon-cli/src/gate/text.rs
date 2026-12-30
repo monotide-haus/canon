@@ -308,6 +308,43 @@ pub(crate) fn format_binding_summary(summary: &canon_gate::BindingSummary) -> St
     out
 }
 
+/// Top-of-report summary of unreviewed formal property removals and added assumptions.
+/// Prints nothing when both lists are empty.
+pub(crate) fn format_formal_changes(changes: &canon_gate::FormalChanges) -> String {
+    if changes.is_empty() {
+        return String::new();
+    }
+    let mut out = String::new();
+    if !changes.removed_properties.is_empty() {
+        out.push_str(&format!(
+            "removed_properties ({}):\n",
+            changes.removed_properties.len()
+        ));
+        for item in &changes.removed_properties {
+            let role = item.role.as_deref().map_or_default(|r| format!(" ({r})"));
+            out.push_str(&format!(
+                "  {}{role}: {}#{}\n",
+                item.subject, item.model_path, item.property
+            ));
+        }
+    }
+    if !changes.added_assumptions.is_empty() {
+        out.push_str(&format!(
+            "added_assumptions ({}):\n",
+            changes.added_assumptions.len()
+        ));
+        for item in &changes.added_assumptions {
+            let role = item.role.as_deref().map_or_default(|r| format!(" ({r})"));
+            out.push_str(&format!(
+                "  {}{role}: {}#{} +{}\n",
+                item.subject, item.model_path, item.property, item.assumption
+            ));
+        }
+    }
+    out.push('\n');
+    out
+}
+
 pub(crate) fn format_gate_report(report: &GateReport) -> String {
     if report.is_clean() {
         return "canon gate check: clean (0 violations)\n".to_string();

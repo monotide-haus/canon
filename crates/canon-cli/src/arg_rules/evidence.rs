@@ -4,8 +4,8 @@ use super::{Rule, Validator};
 use atip::domain::Domain;
 
 use super::{
-    DomainRow, Scope, Tables, ANSWER_RELAYED, CALENDAR, CALENDAR_DATE_TIME, NOT_BLANK, ONE_LINE,
-    ROLE_DESCRIPTION, SESSION_ID, SHA256_HEX, TRIMMED_ONE_LINE, VIA_DESCRIPTION,
+    DomainRow, Scope, Tables, ANSWER_RELAYED, CALENDAR, CALENDAR_DATE_TIME, LINE_TEXT, NOT_BLANK,
+    ONE_LINE, ROLE_DESCRIPTION, SESSION_ID, SHA256_HEX, TRIMMED_ONE_LINE, VIA_DESCRIPTION,
 };
 
 /// A risk surface that is not empty, is trimmed and carries no `\n`, `\r` or NUL (the shape every `--surface-ref` has; the
@@ -200,6 +200,67 @@ pub(crate) static TABLES: Tables = Tables {
                     description: ENVIRONMENT_LIVE_ONLY,
                     rejects: &["canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer --proof stack --environment \"gift-amd64b\"", "canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer --environment \"gift-amd64b\""],
                 },
+                Validator {
+                    arguments: &[
+                        "check-kind",
+                        "validation",
+                        "check-tool",
+                        "model-path",
+                        "check-property",
+                        "check-theorem",
+                        "check-samples",
+                        "check-max-steps",
+                        "check-seed",
+                        "check-bound",
+                        "check-axiom",
+                        "check-assumption",
+                        "check-replay-ref",
+                    ],
+                    code: "EVIDENCE_ARGUMENT_CONFLICT",
+                    description: "A formal check applies to verification evidence (not `--validation`), `--check-kind test` takes no formal options, and each formal kind accepts only its own option family.",
+                    rejects: &[
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --validation faithful --check-kind test",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --check-kind test --check-tool quint",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --check-kind simulation --check-tool quint --model-path specs/m.qnt --check-property inv --check-theorem thm",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"apalache check\" --role implementer --check-kind model-check --check-tool apalache --model-path specs/m.qnt --check-property inv --check-samples 10",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"lake build\" --role implementer --check-kind proof --check-tool lean4 --model-path proofs/m.lean --check-theorem thm --check-property inv",
+                    ],
+                },
+                Validator {
+                    arguments: &[
+                        "check-kind",
+                        "check-tool",
+                        "model-path",
+                        "check-property",
+                        "check-theorem",
+                        "check-samples",
+                        "check-max-steps",
+                        "check-seed",
+                        "check-bound",
+                        "check-axiom",
+                        "check-assumption",
+                        "check-replay-ref",
+                    ],
+                    code: "EVIDENCE_ARGUMENT_REQUIRED",
+                    description: "Formal check options require `--check-kind`; `simulation` and `model-check` require `--check-tool`, `--model-path` and `--check-property`; `proof` requires `--check-tool`, `--model-path` and `--check-theorem`.",
+                    rejects: &[
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --check-tool quint",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --check-kind simulation --model-path specs/m.qnt --check-property inv",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --check-kind simulation --check-tool quint --check-property inv",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"apalache check\" --role implementer --check-kind model-check --check-tool apalache --model-path specs/m.qnt",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"lake build\" --role implementer --check-kind proof --check-tool lean4 --model-path proofs/m.lean",
+                    ],
+                },
+                Validator {
+                    arguments: &["model-path"],
+                    code: "EVIDENCE_ARGUMENT_INVALID",
+                    description: "`--model-path` must be a normalized repository-relative `/`-separated path inside the repository (no leading `/`, `.` or `..` segments, or backslashes).",
+                    rejects: &[
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --check-kind simulation --check-tool quint --model-path ../outside.qnt --check-property inv",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --check-kind simulation --check-tool quint --model-path /etc/passwd --check-property inv",
+                        "canon evidence add --scenario auth.login.01 --class test-run --ref \"quint run\" --role implementer --check-kind simulation --check-tool quint --model-path specs/./m.qnt --check-property inv",
+                    ],
+                },
             ],
         ),
         (
@@ -306,6 +367,16 @@ pub(crate) static TABLES: Tables = Tables {
             .inside(&["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"])
             .outside(&["", "0123456789abcdef", "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0"]),
         DomainRow::new(Scope::Arguments(&["evidence add", "evidence add-all", "evidence approval-payload"], "surface-ref"), Domain::matching(SURFACE_REF)).inside(&["src/lib.rs", "effect:payments", "a b"]).outside(&["", " a", "a ", "a\nb", "a\rb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-tool"), Domain::matching(LINE_TEXT)).inside(&["quint", " lean4 "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-property"), Domain::matching(LINE_TEXT)).inside(&["noDoubleSpend", " inv "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-theorem"), Domain::matching(LINE_TEXT)).inside(&["Safety.holds", " thm "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-seed"), Domain::matching(LINE_TEXT)).inside(&["0x1a2b", " 42 "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-bound"), Domain::matching(LINE_TEXT)).inside(&["depth=10", " k=5 "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-axiom"), Domain::matching(LINE_TEXT)).inside(&["propext", " Quot.sound "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-assumption"), Domain::matching(LINE_TEXT)).inside(&["clock-skew<1s", " bounded-retries "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-replay-ref"), Domain::matching(LINE_TEXT)).inside(&["tests/replay.rs#case1", " ref "]).outside(&["", " ", "\t", "a\nb", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-samples"), Domain::at_least(1)),
+        DomainRow::new(Scope::Arguments(&["evidence add"], "check-max-steps"), Domain::at_least(1)),
         DomainRow::new(Scope::Arguments(&["ci-runs add", "evidence add", "evidence add-all", "evidence audit"], "report"), Domain::matching(REPORT)).inside(&["junit:r.xml", "cucumber:r.json", "swift-testing:e.jsonl", "junit:a:b"]).outside(&["r.xml", "junit:", "mocha:r.xml", ":r.xml", "JUnit:r.xml"]),
         // review: the runtime labels clap's value parser reads.
         DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief"], "reviewer-provider"), Domain::matching(RUNTIME_LABEL)).inside(&["anthropic", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),

@@ -58,6 +58,7 @@ pub mod derived;
 pub mod dispatch;
 pub mod evidence_binding;
 pub mod failure_class;
+pub mod formal_check;
 pub mod freshness;
 pub mod history;
 pub mod hooks;
@@ -103,6 +104,11 @@ pub use evidence_binding::{
     binding_summary, strength_of, BindingGap, BindingSummary, EvidenceBindingCheck,
 };
 pub use failure_class::{FailureClass, Violation, FAILURE_CLASSES};
+pub use formal_check::{
+    current_model_digest, formal_changes, formal_changes_scoped, is_safe_model_path,
+    model_digest_violations, read_model_bytes, AddedAssumption, FormalChanges, RemovedProperty,
+    MODEL_CHANGED, MODEL_MISSING,
+};
 pub use hooks::{install_hooks, HookEntry, InstallOutcome, PRE_COMMIT_SCRIPT};
 pub use ledger::{latest_verdicts, verdicts_of, CellKey, LedgerCheck, LedgerEntry};
 pub use lint::options::{AuditRate, BindingStrength};
