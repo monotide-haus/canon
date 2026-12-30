@@ -2285,6 +2285,8 @@ fn server_reads_02_after_every_write_the_next_read_is_what_a_new_server_says() {
     let hand = json!({"id": id, "receiver": BO.0, "file": "brief.md"});
     watched.after("works.hand", hand, with("go on", keyed(ADA, "b1")));
     watched.after("works.claim", json!({"id": id}), by(BO));
+    let align = json!({"id": id, "offRoadmap": "maintenance"});
+    watched.after("works.align", align, keyed(BO, "b1a"));
     let result = json!({"work": id, "delivered": ["code=decision:issue-7"]});
     watched.after("works.close", result, keyed(BO, "b2"));
     let withdraw = json!({"id": second, "reason": "the first did it"});
@@ -2363,7 +2365,11 @@ fn server_reads_04_the_last_call_of_a_holder_and_his_silence_are_those_of_this_s
         repository: MOVED,
         ..by(who)
     };
-    let new = |id: &str, output| world.printed(&world.anew(), id, moved(DEE), output);
+    let new = |id: &str, output| {
+        let fresh = world.anew();
+        fresh.works().unwrap().catch_up();
+        world.printed(&fresh, id, moved(DEE), output)
+    };
     let kept = |id: &str, output| world.get(id, moved(DEE), output);
     let is_silent = |said: &str| said.contains(r#""silent":true"#);
 

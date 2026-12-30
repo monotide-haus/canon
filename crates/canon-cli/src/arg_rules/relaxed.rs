@@ -146,11 +146,12 @@ fn walk(command: Command, path: &mut Vec<String>) -> Command {
 
 /// The arguments of the one command `path` as [`tree`] has them.
 pub fn leaf(command: Command, path: &str) -> Command {
-    command.mut_args(|arg| relax(path, arg))
+    let validators = super::validators_for(path);
+    command.mut_args(|arg| relax(path, validators, arg))
 }
 
 /// `arg` with the parser that leaves the domain to the domain stage, or as it was when it has none to leave.
-fn relax(path: &str, arg: Arg) -> Arg {
+fn relax(path: &str, validators: &[super::Validator], arg: Arg) -> Arg {
     if !arg.get_action().takes_values() || arg.get_value_parser().possible_values().is_some() {
         return arg;
     }
@@ -159,7 +160,7 @@ fn relax(path: &str, arg: Arg) -> Arg {
     }
     let name = name_of(&arg);
     let has_domain = domain_for(path, &name, Some(&value_name(&arg))).is_some();
-    let judged_alone = super::validators_for(path)
+    let judged_alone = validators
         .iter()
         .any(|validator| validator.arguments == [name.as_str()]);
     if has_domain || judged_alone {
