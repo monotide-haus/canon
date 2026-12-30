@@ -657,8 +657,12 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         for ((milestone, eff_links), judgement) in
             milestones_doc.iter().zip(&effective_links).zip(judgements)
         {
+            let ev_summary = milestone_events.get(&milestone.id);
             let extra = raw_extras.milestones.get(&milestone.id);
-            let target = extra.and_then(|e| e.target.clone());
+            let target = ev_summary
+                .and_then(|s| s.latest_target)
+                .map(|d| d.format("%Y-%m-%d").to_string())
+                .or_else(|| extra.and_then(|e| e.target.clone()));
             let owner = extra.and_then(|e| e.owner.clone());
             let priority = extra.and_then(|e| e.priority.clone());
             let stage = extra.and_then(|e| e.stage.clone());
@@ -888,7 +892,6 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             };
             let done_at = done_dt.map(view::time);
 
-            let ev_summary = milestone_events.get(&milestone.id);
             let declared_health = ev_summary.and_then(|s| s.declared_health);
             let reschedule_count = ev_summary.map_or(0, |s| s.reschedule_count);
             let target_date = target

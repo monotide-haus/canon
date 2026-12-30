@@ -13,7 +13,7 @@ use canon_model::{
 use canon_store::git::GitCall;
 use canon_store::git_tier::GitTier;
 use canon_store::tier::TierQuery;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::Deserialize as _;
 use serde_json::Value;
 
@@ -58,6 +58,7 @@ pub(crate) struct MilestoneEventSummary {
     pub(crate) reschedule_count: usize,
     pub(crate) declared_health: Option<MilestoneHealth>,
     pub(crate) first_target_set_at: Option<DateTime<Utc>>,
+    pub(crate) latest_target: Option<NaiveDate>,
     pub(crate) latest_target_at: Option<DateTime<Utc>>,
     pub(crate) events: Vec<MilestoneEvent>,
 }
@@ -114,17 +115,30 @@ pub(crate) fn read_milestone_events(
         let mut summary = MilestoneEventSummary::default();
         for event in &events {
             match &event.content {
-                MilestoneContent::TargetSet { .. } => {
+                MilestoneContent::TargetSet { target, .. } => {
                     if summary.first_target_set_at.is_none() {
                         summary.first_target_set_at = Some(event.envelope.at);
                     }
+                    summary.latest_target = Some(*target);
                     summary.latest_target_at = Some(event.envelope.at);
                 }
-                MilestoneContent::TargetSlipped { .. } => {
-                    summary.reschedule_count += 1;
+                MilestoneContent::TargetSlipped { from, to, .. } => {
+                    if to > from {
+                        summary.reschedule_count += 1;
+                    }
                     if summary.first_target_set_at.is_none() {
                         summary.first_target_set_at = Some(event.envelope.at);
                     }
+                    summary.latest_target = Some(*to);
+                    if to != from || summary.latest_target_at.is_none() {
+                        summary.latest_target_at = Some(event.envelope.at);
+                    }
+                }
+                MilestoneContent::TargetPulledIn { to, .. } => {
+                    if summary.first_target_set_at.is_none() {
+                        summary.first_target_set_at = Some(event.envelope.at);
+                    }
+                    summary.latest_target = Some(*to);
                     summary.latest_target_at = Some(event.envelope.at);
                 }
                 MilestoneContent::HealthDeclared { health, .. } => {

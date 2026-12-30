@@ -1182,7 +1182,7 @@ fn parse_roadmap_targets(raw: &str) -> Option<BTreeMap<String, Option<String>>> 
     Some(targets)
 }
 
-/// Latest target date recorded by a `milestone_event` (`target_set` or `target_slipped`) per milestone.
+/// Latest target date recorded by a `milestone_event` (`target_set`, `target_slipped`, or `target_pulled_in`) per milestone.
 fn latest_event_targets(repo: &Path) -> BTreeMap<String, NaiveDate> {
     let Ok(read) = GitTier::new(repo.join(paths::LEDGER_DIR))
         .read_shared(&TierQuery::kind(RecordKind::MilestoneEvent))
@@ -1206,7 +1206,8 @@ fn latest_event_targets(repo: &Path) -> BTreeMap<String, NaiveDate> {
                 MilestoneContent::TargetSet { target, .. } => {
                     latest.insert(id.clone(), *target);
                 }
-                MilestoneContent::TargetSlipped { to, .. } => {
+                MilestoneContent::TargetSlipped { to, .. }
+                | MilestoneContent::TargetPulledIn { to, .. } => {
                     latest.insert(id.clone(), *to);
                 }
                 MilestoneContent::HealthDeclared { .. } => {}

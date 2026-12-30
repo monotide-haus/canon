@@ -1,7 +1,7 @@
 //! What `spec/roadmap.json` says of each milestone, as far as its state is computed from it, plus cross-repository
 //! dependency, unified DAG cycle, and required-field checks shared by `canon roadmap check`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use canon_model::files::canon_yaml::RoadmapSection;
@@ -357,6 +357,11 @@ pub(crate) fn check_required_fields(
         return;
     }
     let done_set = parse(raw_doc).map_or_default(|parsed| milestones::done_ids(repo, &parsed));
+    let ledger_targets = if cfg.require_target {
+        super::events::summarize_by_milestone(repo)
+    } else {
+        HashMap::new()
+    };
 
     for (idx, item) in milestones_arr.iter().enumerate() {
         let Some(m_obj) = item.as_object() else {
@@ -385,12 +390,16 @@ pub(crate) fn check_required_fields(
                 ),
             ));
         }
-        if cfg.require_target
-            && m_obj
-                .get("target")
-                .and_then(Value::as_str)
-                .is_none_or(|s| s.trim().is_empty())
-        {
+        let has_roadmap_target = m_obj
+            .get("target")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.trim().is_empty());
+        let has_ledger_target = !id.is_empty()
+            && ledger_targets
+                .get(id)
+                .and_then(|summary| summary.latest_target)
+                .is_some();
+        if cfg.require_target && !has_roadmap_target && !has_ledger_target {
             violations.push(schema_violation(
                 "ROADMAP_TARGET_REQUIRED",
                 format!("{base_ptr}/target"),
