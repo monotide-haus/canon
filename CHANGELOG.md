@@ -2,6 +2,14 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.76.3 (2026-12-30)
+
+Expose closing attribution and deliverables directly on `canon board` work rows so callers can read who received or closed a work and what it delivered in a single snapshot query.
+
+### Added
+
+- `canon board`: adds `work.closedBy` (actor of the closing event; omitted for open, withdrawn, or imported-closed works), `work.receiver` (latest hand-over target or imported receiver), and `work.results` (all recorded results from closing and imported-end events) to each `BoardWork` entry.
+
 ## 0.76.2 (2026-12-30)
 
 Add `canon works align` for post-open milestone/off-roadmap alignment, resolve cross-repository `for_repositories` roadmaps in membership and `roadmap.works: require` checks, and separate off-roadmap works from unlinked works on `canon board`.

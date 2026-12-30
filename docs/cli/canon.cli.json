@@ -4237,6 +4237,13 @@
                   "null"
                 ]
               },
+              "closedBy": {
+                "description": "Actor that recorded the closing event (omitted for open, withdrawn, or imported-closed works).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "code": {
                 "items": {
                   "type": "string"
@@ -4323,6 +4330,13 @@
                 "description": "Quiet bucket computed from `movedAt` relative to `asOf`: `lt1h`, `lt1d`, `older`, or `unknown`.",
                 "type": "string"
               },
+              "receiver": {
+                "description": "Who the work was last given to (latest hand-over target or imported receiver).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "refs": {
                 "items": {
                   "type": "string"
@@ -4334,6 +4348,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "results": {
+                "description": "All recorded results of the work (imported results plus every closing's results).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "staleMeaning": {
                 "items": {
@@ -93296,7 +93317,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.76.2"
+    "version": "0.76.3"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

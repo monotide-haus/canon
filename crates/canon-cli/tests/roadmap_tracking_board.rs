@@ -919,3 +919,106 @@ fn board_projects_latest_milestone_event_target_and_splits_pull_ins() {
     assert_eq!(pulled[1]["from"], "2027-04-10", "{delta:#}");
     assert_eq!(pulled[1]["to"], "2027-03-01", "{delta:#}");
 }
+
+#[test]
+fn board_work_projects_closed_by_receiver_and_results() {
+    let shop = shop();
+    write(shop.repo(), "canon.yaml", &roadmap_settings(""));
+    write_roadmap(
+        &shop,
+        json!([
+            {
+                "id": "m-ship",
+                "title": "Ship",
+                "order": 1,
+                "target": "2027-02-01",
+                "owner": "ada",
+                "links": { "items": ["design#login", "design#payment"] }
+            }
+        ]),
+    );
+    git(shop.repo(), &["add", "-A"]);
+    git(shop.repo(), &["commit", "-qm", "roadmap"]);
+
+    // 1) Open work with no hand-over and no results -> omits receiver, closedBy, results.
+    let open_id = shop.opened("ada", &["design#login", "--title", "Open login"]);
+
+    // 2) Handed-over and closed work (closed by another actor `bo` with code + doc results).
+    let closed_id = shop.opened("ada", &["design#payment", "--title", "Close payment"]);
+    let now = Utc::now();
+    let hand_at = (now - Duration::hours(2)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let close_at = (now - Duration::hours(1)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    shop.record(
+        &closed_id,
+        2,
+        &json!({
+            "at": hand_at,
+            "actor": { "agent_id": "ada" },
+            "event": "hand_over",
+            "to": "bo",
+            "brief": "finish payment"
+        }),
+    );
+    shop.record(
+        &closed_id,
+        3,
+        &json!({
+            "at": close_at,
+            "actor": { "agent_id": "bo" },
+            "event": "close",
+            "results": [
+                { "row": "code", "reference": "acme/app#42" },
+                { "row": "text", "file": "docs/payment.md" }
+            ]
+        }),
+    );
+
+    // 3) Imported already-closed work -> has receiver and results, but omits closedBy (importer != closer).
+    let imported_id = "imp-1";
+    shop.record(
+        imported_id,
+        1,
+        &json!({
+            "at": hand_at,
+            "actor": { "agent_id": "importer" },
+            "event": "import",
+            "title": "Imported closed work",
+            "opened_at": hand_at,
+            "for_repositories": [],
+            "receiver": "cy",
+            "ended": {
+                "at": close_at,
+                "how": "closed",
+                "results": ["acme/app#7"]
+            }
+        }),
+    );
+
+    let board = shop.answer("cy", &["board"]);
+    assert_eq!(board["ok"], true, "{board:#}");
+    let works = board["data"]["works"].as_array().unwrap();
+    let find = |id: &str| works.iter().find(|w| w["id"] == id).unwrap();
+
+    let w_open = find(&open_id);
+    assert!(w_open.get("receiver").is_none(), "{w_open:#}");
+    assert!(w_open.get("closedBy").is_none(), "{w_open:#}");
+    assert!(w_open.get("results").is_none(), "{w_open:#}");
+
+    let w_closed = find(&closed_id);
+    assert_eq!(w_closed["askedBy"], "ada", "{w_closed:#}");
+    assert_eq!(w_closed["receiver"], "bo", "{w_closed:#}");
+    assert_eq!(w_closed["closedBy"], "bo", "{w_closed:#}");
+    assert_eq!(
+        w_closed["results"],
+        json!(["code: reference acme/app#42", "text: file docs/payment.md"]),
+        "{w_closed:#}"
+    );
+
+    let w_imp = find(imported_id);
+    assert_eq!(w_imp["receiver"], "cy", "{w_imp:#}");
+    assert!(
+        w_imp.get("closedBy").is_none(),
+        "imported-closed work must omit closedBy: {w_imp:#}"
+    );
+    assert_eq!(w_imp["results"], json!(["acme/app#7"]), "{w_imp:#}");
+}

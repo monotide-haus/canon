@@ -133,10 +133,16 @@ pub struct BoardWork {
     pub repository: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub asked_by: Option<String>,
+    /// Who the work was last given to (latest hand-over target or imported receiver).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub receiver: Option<String>,
     #[serde(rename = "for", default, skip_serializing_if = "Vec::is_empty")]
     pub for_repos: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub code: Vec<String>,
+    /// All recorded results of the work (imported results plus every closing's results).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub results: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refs: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -145,6 +151,9 @@ pub struct BoardWork {
     pub moved_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub closed_at: Option<String>,
+    /// Actor that recorded the closing event (omitted for open, withdrawn, or imported-closed works).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closed_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holder: Option<Holder>,
     #[serde(skip_serializing_if = "Option::is_none")]
