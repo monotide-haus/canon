@@ -233,6 +233,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "reviews brief",
             "reviews change",
             "reviews scenario",
+            "reviews surface",
             "scenarios retire",
             "scenarios supersede",
             "subjects move",
@@ -766,7 +767,12 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     (
         "run/review.rs",
-        &["reviews scenario", "reviews change", "reviews brief"],
+        &[
+            "reviews scenario",
+            "reviews change",
+            "reviews brief",
+            "reviews surface",
+        ],
     ),
     // `denied_with_delegation`: the `ACTOR_DENIED` of `brief approve` with the delegated call first.
     ("run/brief.rs", &["briefs approve"]),
@@ -848,7 +854,12 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("retention.rs", &["export", "purge"]),
     (
         "review.rs",
-        &["reviews scenario", "reviews change", "reviews brief"],
+        &[
+            "reviews scenario",
+            "reviews change",
+            "reviews brief",
+            "reviews surface",
+        ],
     ),
     // The review round cap (0.61): its refusals are built here and emitted by both round-taking commands.
     ("round_cap.rs", &["reviews brief", "findings create"]),
@@ -898,6 +909,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "reviews brief",
             "reviews change",
             "reviews scenario",
+            "reviews surface",
             "scenarios create",
             "scenarios retire",
             "scenarios supersede",

@@ -138,7 +138,12 @@ pub(crate) static TABLES: Tables = Tables {
             "actor",
         ),
         name(
-            &["reviews brief", "reviews change", "reviews scenario"],
+            &[
+                "reviews brief",
+                "reviews change",
+                "reviews scenario",
+                "reviews surface",
+            ],
             "actor",
         ),
         name(&["strategies rollback"], "actor"),
@@ -347,6 +352,13 @@ pub(crate) static TABLES: Tables = Tables {
         )
         .inside(&["dev", "a-1"])
         .outside(&["Dev", "a_b", "-a", "a-", "a--b", "d e", ""]),
+        DomainRow::new(
+            Scope::Arguments(&["subjects move"], "pir-days"),
+            Domain::Integer {
+                minimum: Some(1),
+                maximum: Some(7),
+            },
+        ),
         DomainRow::new(
             Scope::Arguments(&["reviews brief"], "round"),
             Domain::at_least(1),

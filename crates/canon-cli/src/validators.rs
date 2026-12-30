@@ -425,6 +425,14 @@ pub fn refusal(
                 })
                 .and_then(|()| crate::review::check_escalation(args.escalation.as_deref())),
         ),
+        Command::Review {
+            action: ReviewCommand::Surface(args),
+        } => (
+            "canon reviews surface",
+            crate::review::check_surface_args(args).and_then(|()| {
+                crate::authors::resolve_optional_session(args.session_id.as_ref()).map(|_| ())
+            }),
+        ),
         Command::Query(args) => (
             "canon query",
             crate::query::validate_scope(

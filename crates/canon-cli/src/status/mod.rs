@@ -164,22 +164,26 @@ const STATUS_VERSION: u32 = 6;
 pub const NEXT_LIMIT: usize = 5;
 
 /// Lifecycle order: how subjects are grouped in the report.
-const DISPLAY_ORDER: [SubjectStatus; 6] = [
+const DISPLAY_ORDER: [SubjectStatus; 8] = [
     SubjectStatus::Proposed,
     SubjectStatus::Specced,
     SubjectStatus::Building,
     SubjectStatus::Verifying,
     SubjectStatus::Shipped,
+    SubjectStatus::Adopted,
+    SubjectStatus::Hotfixed,
     SubjectStatus::Retired,
 ];
 
 /// Closest to done first: the order the `next:` rules visit subjects.
-const NEXT_ORDER: [SubjectStatus; 5] = [
+const NEXT_ORDER: [SubjectStatus; 7] = [
     SubjectStatus::Verifying,
     SubjectStatus::Building,
     SubjectStatus::Specced,
     SubjectStatus::Proposed,
     SubjectStatus::Shipped,
+    SubjectStatus::Hotfixed,
+    SubjectStatus::Adopted,
 ];
 
 /// The policy warning `canon status` and `canon context`'s header print:

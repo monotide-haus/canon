@@ -16,6 +16,7 @@ pub mod demo;
 pub mod directives;
 pub mod dispatch;
 pub mod divergence;
+pub mod docs;
 pub mod evidence;
 pub mod feature;
 pub mod finding;
@@ -56,6 +57,7 @@ pub use demo::DemoCommand;
 pub use directives::DirectiveCommand;
 pub use dispatch::DispatchCommand;
 pub use divergence::DivergenceCliCommand;
+pub use docs::DocsCommand;
 pub use evidence::EvidenceCommand;
 pub use feature::FeatureCommand;
 pub use finding::FindingCommand;
@@ -424,6 +426,15 @@ pub enum Command {
     Graph {
         #[command(subcommand)]
         action: GraphCommand,
+    },
+    /// Check design documents against the `design-doc/*` structural rules
+    #[command(
+        name = "docs",
+        after_help = "Examples:\n  canon docs check docs/01-design.md\n  canon docs check docs/01-design.md --json"
+    )]
+    Docs {
+        #[command(subcommand)]
+        action: DocsCommand,
     },
     /// Read what became of records a canon server answered as done
     #[command(

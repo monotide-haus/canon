@@ -27,6 +27,8 @@ pub fn status_parser() -> impl clap::builder::TypedValueParser<Value = SubjectSt
             "building",
             "verifying",
             "shipped",
+            "adopted",
+            "hotfixed",
             "retired",
         ],
         parse_status,
@@ -36,7 +38,7 @@ pub fn status_parser() -> impl clap::builder::TypedValueParser<Value = SubjectSt
 /// `<state>` named no subject status.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SubjectMoveError {
-    #[error("unknown subjects move `{0}` (expected one of: proposed, specced, building, verifying, shipped, retired)")]
+    #[error("unknown subjects move `{0}` (expected one of: proposed, specced, building, verifying, shipped, adopted, hotfixed, retired)")]
     Unknown(String),
 }
 
@@ -48,6 +50,8 @@ pub fn parse_status(s: &str) -> Result<SubjectStatus, SubjectMoveError> {
         "building" => Ok(SubjectStatus::Building),
         "verifying" => Ok(SubjectStatus::Verifying),
         "shipped" => Ok(SubjectStatus::Shipped),
+        "adopted" => Ok(SubjectStatus::Adopted),
+        "hotfixed" => Ok(SubjectStatus::Hotfixed),
         "retired" => Ok(SubjectStatus::Retired),
         _ => Err(SubjectMoveError::Unknown(s.to_string())),
     }
@@ -63,32 +67,48 @@ pub(crate) fn status_str(status: SubjectStatus) -> &'static str {
         SubjectStatus::Building => "building",
         SubjectStatus::Verifying => "verifying",
         SubjectStatus::Shipped => "shipped",
+        SubjectStatus::Adopted => "adopted",
+        SubjectStatus::Hotfixed => "hotfixed",
         SubjectStatus::Retired => "retired",
     }
 }
 
-/// The subject lifecycle transition rule (s36 design D1): the forward
-/// chain `proposed → specced → building → verifying → shipped`, the one
-/// backward step `shipped → verifying` that reopens a shipped subject
-/// for follow-up work (0.18 D3, which [`run_move`] also requires a
-/// `--reason` and the approved scope for), plus any non-retired state →
-/// `retired`. Every other transition (a skip, another backward step, a
-/// self-loop, or anything out of `retired`) is invalid. The `verifying →
-/// shipped` EVIDENCE gate is a SEPARATE, additional requirement layered
-/// on top of this pure step check (see [`ship_gate_violations`]).
-///
-/// [`ship_gate_violations`]: super::ship::ship_gate_violations
+/// The subject lifecycle transition rule (s36 design D1) plus explicit exception statuses:
+/// - Forward chain: `proposed → specced → building → verifying → shipped`
+/// - Reopen: `shipped → verifying` (with `--reason`)
+/// - Exception `adopted`: `proposed|specced|building|verifying → adopted` (with `--reason` and passing surface review),
+///   and `adopted → verifying` to enter full verification
+/// - Exception `hotfixed`: any non-retired, non-hotfixed state → `hotfixed` (with `--reason` and PIR deadline `<= 7` days),
+///   and `hotfixed → <prior_status>` on PIR completion (enforced in [`run_move`]) or `hotfixed → verifying`
+/// - Retirement: any non-retired state → `retired`
 pub fn is_valid_transition(from: SubjectStatus, to: SubjectStatus) -> bool {
-    use SubjectStatus::{Building, Proposed, Retired, Shipped, Specced, Verifying};
+    use SubjectStatus::{
+        Adopted, Building, Hotfixed, Proposed, Retired, Shipped, Specced, Verifying,
+    };
+    if from == to {
+        return false;
+    }
     if to == Retired {
         return from != Retired;
+    }
+    if from == Retired {
+        return false;
     }
     matches!(
         (from, to),
         (Proposed, Specced)
             | (Specced, Building)
-            | (Building | Shipped, Verifying)
+            | (Building | Shipped | Adopted, Verifying)
             | (Verifying, Shipped)
+            | (Proposed | Specced | Building | Verifying, Adopted)
+            | (
+                Proposed | Specced | Building | Verifying | Shipped | Adopted,
+                Hotfixed
+            )
+            | (
+                Hotfixed,
+                Proposed | Specced | Building | Verifying | Shipped | Adopted
+            )
     )
 }
 
@@ -105,6 +125,15 @@ mod tests {
         assert!(is_valid_transition(Verifying, Shipped));
         // The one backward step: reopening a shipped subject (0.18 D3).
         assert!(is_valid_transition(Shipped, Verifying));
+        // Exception transitions: adopted and hotfixed.
+        assert!(is_valid_transition(Proposed, Adopted));
+        assert!(is_valid_transition(Building, Adopted));
+        assert!(is_valid_transition(Adopted, Verifying));
+        assert!(!is_valid_transition(Shipped, Adopted));
+        assert!(!is_valid_transition(Adopted, Shipped));
+        assert!(is_valid_transition(Shipped, Hotfixed));
+        assert!(is_valid_transition(Hotfixed, Shipped));
+        assert!(is_valid_transition(Hotfixed, Building));
         // Skips, other backward steps, and self-loops are all invalid.
         assert!(!is_valid_transition(Proposed, Building));
         assert!(!is_valid_transition(Building, Proposed));
@@ -116,7 +145,9 @@ mod tests {
     #[test]
     fn any_non_retired_state_may_retire_but_retired_is_terminal() {
         use SubjectStatus::*;
-        for from in [Proposed, Specced, Building, Verifying, Shipped] {
+        for from in [
+            Proposed, Specced, Building, Verifying, Shipped, Adopted, Hotfixed,
+        ] {
             assert!(
                 is_valid_transition(from, Retired),
                 "{from:?} must be allowed to retire"
@@ -124,6 +155,8 @@ mod tests {
         }
         assert!(!is_valid_transition(Retired, Retired));
         assert!(!is_valid_transition(Retired, Proposed));
+        assert!(!is_valid_transition(Retired, Adopted));
+        assert!(!is_valid_transition(Retired, Hotfixed));
     }
 
     #[test]
@@ -134,6 +167,8 @@ mod tests {
             SubjectStatus::Building,
             SubjectStatus::Verifying,
             SubjectStatus::Shipped,
+            SubjectStatus::Adopted,
+            SubjectStatus::Hotfixed,
             SubjectStatus::Retired,
         ] {
             assert_eq!(parse_status(status_str(status)).unwrap(), status);

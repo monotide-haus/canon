@@ -113,6 +113,10 @@ pub struct SubjectReport<'a> {
     /// event or a tagged record, and by every other command.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub workflows: Vec<crate::workflow::commands::WorkflowSummary>,
+    /// `subjects get` only: honest lifecycle step projection (`done` / `current` / `todo` / `skipped`), ensuring
+    /// skipped steps on `adopted` and `hotfixed` subjects are never reported as `done`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<canon_model::SubjectStepStatus>,
 }
 
 impl<'a> SubjectReport<'a> {
@@ -122,6 +126,7 @@ impl<'a> SubjectReport<'a> {
             subject,
             live_proof_waiting: None,
             workflows: Vec::new(),
+            steps: Vec::new(),
         }
     }
 }

@@ -1,3 +1,3 @@
-canon: SUBJECT_REASON_REQUIRED: reopening checkout (shipped → verifying) needs --reason <text>: why it reopens, recorded on the subject with the actor
+canon: SUBJECT_REASON_REQUIRED: reopening checkout (shipped → verifying) needs --reason <text>: why the transition happened, recorded on the subject with the actor
   field: /reason
   hint: canon subjects move checkout --to verifying --reason <REASON> --as <ROLE>

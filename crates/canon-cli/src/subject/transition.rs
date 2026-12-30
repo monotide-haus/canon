@@ -14,10 +14,11 @@ use canon_gate::lint::{At, Level};
 use canon_gate::spec_coverage::subject_change_ids;
 use canon_gate::{GateContext, GateCtx, PolicyResolution, Violation};
 use canon_model::{
-    RecordKind, Reopen, StatusOverride, StatusReason, SubjectId, SubjectStatus, WaivedViolation,
+    ChangeId, EvidenceVerdict, HotfixInfo, RecordKind, Reopen, StatusOverride, StatusReason,
+    SubjectId, SubjectStatus, WaivedViolation,
 };
 use canon_policy::SchemaRegistry;
-use chrono::Utc;
+use chrono::{Duration, Utc};
 use std::path::Path;
 
 /// `canon subjects move <id> --to <state>` (module doc): apply a lifecycle
@@ -40,12 +41,18 @@ use std::path::Path;
 /// [`ship_gate_violations`]: super::ship::ship_gate_violations
 ///
 /// [`brief_gap`]: super::ship::brief_gap
+#[expect(
+    clippy::too_many_arguments,
+    reason = "subject transition options mirror CLI flags"
+)]
 pub fn run_move(
     repo: &Path,
     subject_id: &SubjectId,
     target: SubjectStatus,
     override_reason: Option<&str>,
     reason: Option<&str>,
+    pir_days: Option<u32>,
+    hotfix_change: Option<&ChangeId>,
     actor: Actor,
     json: bool,
 ) -> u8 {
@@ -86,19 +93,52 @@ pub fn run_move(
     };
 
     let current = subject.status;
-    if !is_valid_transition(current, target) {
-        return crate::cli_error::refused("SUBJECT_CONFLICT", format!("invalid transition {} → {} (allowed: the chain proposed → specced → building → verifying → shipped, shipped → verifying to reopen with --reason, or any non-retired state → retired)",
+    let adopts = target == SubjectStatus::Adopted;
+    let hotfixes = target == SubjectStatus::Hotfixed;
+    let pir_restores = current == SubjectStatus::Hotfixed
+        && target != SubjectStatus::Retired
+        && subject
+            .hotfix
+            .as_ref()
+            .is_some_and(|h| h.prior_status == target);
+    if !is_valid_transition(current, target)
+        || (current == SubjectStatus::Hotfixed
+            && target != SubjectStatus::Retired
+            && !pir_restores
+            && target != SubjectStatus::Verifying)
+    {
+        let extra = if current == SubjectStatus::Hotfixed {
+            if let Some(h) = &subject.hotfix {
+                format!(
+                    "; leaving hotfixed must restore prior status `{}` (after PIR), move to `verifying`, or retire",
+                    status_str(h.prior_status)
+                )
+            } else {
+                String::new()
+            }
+        } else {
+            String::new()
+        };
+        return crate::cli_error::refused("SUBJECT_CONFLICT", format!("invalid transition {} → {} (allowed: proposed → specced → building → verifying → shipped, shipped → verifying to reopen with --reason, → adopted with surface review, → hotfixed with --reason, hotfixed → prior status after PIR, or any non-retired state → retired){extra}",
             status_str(current),
             status_str(target)
-        )).hint(atip::Hint::text("follow the chain proposed → specced → building → verifying → shipped; `canon subjects move <id>` shows where the subject stands")).field("/to").reason("TRANSITION").expected(["proposed", "specced", "building", "verifying", "shipped", "retired"].into_iter().filter(|s| parse_status(s).is_ok_and(|to| is_valid_transition(current, to)))).emit("canon subjects move", json);
+        )).hint(atip::Hint::text("follow the chain proposed → specced → building → verifying → shipped, or use an explicit exception transition (`--to adopted`, `--to hotfixed`, or restore prior status after PIR)")).field("/to").reason("TRANSITION").expected(["proposed", "specced", "building", "verifying", "shipped", "adopted", "hotfixed", "retired"].into_iter().filter(|s| parse_status(s).is_ok_and(|to| is_valid_transition(current, to)))).emit("canon subjects move", json);
     }
     let reopens = current == SubjectStatus::Shipped && target == SubjectStatus::Verifying;
-    if reopens && reason.is_none() {
-        return crate::cli_error::refused("SUBJECT_REASON_REQUIRED", format!("reopening {} (shipped → verifying) needs --reason <text>: why it reopens, recorded on the subject with the actor",
-            subject_id.as_str()
-        ))
-        .field("/reason").hint(atip::Hint::text(format!("canon subjects move {} --to verifying --reason <REASON> --as <ROLE>", subject_id.as_str())))
-        .emit("canon subjects move", json);
+    if (reopens || adopts || hotfixes) && reason.is_none() {
+        let why = if reopens {
+            format!("reopening {} (shipped → verifying)", subject_id.as_str())
+        } else {
+            format!("moving {} to `{}`", subject_id.as_str(), status_str(target))
+        };
+        return crate::cli_error::refused("SUBJECT_REASON_REQUIRED", format!("{why} needs --reason <text>: why the transition happened, recorded on the subject with the actor"))
+            .field("/reason")
+            .hint(atip::Hint::text(format!(
+                "canon subjects move {} --to {} --reason <REASON> --as <ROLE>",
+                subject_id.as_str(),
+                status_str(target)
+            )))
+            .emit("canon subjects move", json);
     }
     if let Some(code) = crate::write_mode::refuse_unwritable_kinds(
         &canon_yaml_path,
@@ -111,11 +151,40 @@ pub fn run_move(
 
     let schemas = SchemaRegistry::load();
     let policy = PolicyResolution::resolve(&repo, &schemas);
+    if hotfixes {
+        if let Some(detail) = policy.hotfix_section_error() {
+            return crate::cli_error::refused(
+                "POLICY_INVALID",
+                format!("`.canon/policy.yaml` has an invalid `hotfix` section ({detail}); fix `hotfix.max_pir_days` (1..=7) before entering `hotfixed`"),
+            )
+            .emit("canon subjects move", json);
+        }
+        let requested_days = pir_days.unwrap_or(policy.hotfix_max_pir_days);
+        if requested_days == 0
+            || requested_days > policy.hotfix_max_pir_days
+            || requested_days > canon_gate::policy::MAX_HOTFIX_PIR_DAYS
+        {
+            return crate::cli_error::refused(
+                "SUBJECT_ARGUMENT_INVALID",
+                format!(
+                    "--pir-days {requested_days} exceeds policy hotfix.max_pir_days ({}, hard maximum {})",
+                    policy.hotfix_max_pir_days,
+                    canon_gate::policy::MAX_HOTFIX_PIR_DAYS
+                ),
+            )
+            .field("--pir-days")
+            .hint(atip::Hint::text(format!(
+                "pass --pir-days between 1 and {}",
+                policy.hotfix_max_pir_days
+            )))
+            .emit("canon subjects move", json);
+        }
+    }
     let ships = current == SubjectStatus::Verifying && target == SubjectStatus::Shipped;
     // A policy that no longer matches its approval fails closed (0.22 D3):
     // shipping or reopening would grade against bytes no human approved, and
     // `--override-reason` waives only review checks.
-    if ships || reopens {
+    if ships || reopens || hotfixes {
         if let Some((closed, detail)) = crate::policy_approval::closed_failure(&repo) {
             let error = match closed {
                 crate::policy_approval::Closed::Unreadable => {
@@ -135,8 +204,10 @@ pub fn run_move(
     }
     // A reopen moves a subject back to fix its gaps, so the review guard
     // that gates moving forward into its scope does not run on it;
-    // shipping again runs it.
-    let reviews = !reopens && asks_review(&policy.lint, target);
+    // shipping again runs it. Exception transitions (`adopted`, `hotfixed`, and PIR restoration)
+    // apply their own dedicated checks below.
+    let reviews =
+        !reopens && !adopts && !hotfixes && !pir_restores && asks_review(&policy.lint, target);
     // Advisory mode (0.62) and the levels of the rules. Where no level can be told, nothing is judged by a default.
     let mut tolerance = crate::advisory::Tolerance::of(&repo);
     if reviews || !policy.lint.problems().is_empty() {
@@ -144,7 +215,7 @@ pub fn run_move(
             return error.emit("canon subjects move", json);
         }
     }
-    let gate_context = if ships || reviews || reopens {
+    let gate_context = if ships || reviews || reopens || adopts || pir_restores {
         match GateContext::load(GateCtx::from_repo(&repo), &schemas, Utc::now())
             .map_err(|e| e.to_string())
         {
@@ -197,6 +268,149 @@ pub fn run_move(
         let gap = reopen_violation(&repo, ctx, &subject, &judged);
         approve_call = gap.as_ref().and_then(|gap| gap.call.clone());
         blocking.extend(gap.map(|gap| gap.violation));
+    }
+    if let (true, Some(ctx)) = (adopts, &gate_context) {
+        if canon_gate::exception_status::qualifying_surface_review(ctx, &repo, subject_id).is_none()
+        {
+            blocking.push(
+                Violation::new(
+                    canon_gate::FailureClass::UnreviewedPromotion,
+                    subject_id.as_str(),
+                    format!(
+                        "moving `{}` to `adopted` requires a current passing surface review (`verdict: pass`, `fidelity: shown`) covering `{}`; record one with `canon reviews surface <surface> --subjects {} --verdict pass --fidelity shown --actor <reviewer> --session <session>`",
+                        subject_id.as_str(),
+                        subject_id.as_str(),
+                        subject_id.as_str(),
+                    ),
+                )
+                .with_reason("surface-review-required"),
+            );
+        }
+        for blocker in canon_gate::review_gate::open_blockers(ctx) {
+            if judged.contains(&blocker.change_id) {
+                blocking.push(Violation::new(
+                    canon_gate::FailureClass::OpenBlocker,
+                    format!(
+                        "{}#{}.{}",
+                        blocker.change_id.as_str(),
+                        blocker.round,
+                        blocker.seq
+                    ),
+                    format!(
+                        "open blocker finding `{}` prevents moving `{}` to `adopted`",
+                        blocker.summary,
+                        subject_id.as_str()
+                    ),
+                ));
+            }
+        }
+    }
+    if let (true, Some(ctx)) = (pir_restores, &gate_context) {
+        let hotfix_at = subject.envelope.at;
+        let owned_scenarios: std::collections::BTreeSet<canon_model::ScenarioId> =
+            canon_gate::spec_coverage::subject_scenarios(ctx, subject_id)
+                .into_iter()
+                .map(|s| s.scenario_id.clone())
+                .collect();
+        let has_surface_pass = canon_gate::exception_status::latest_surface_reviews(ctx)
+            .into_values()
+            .any(|r| {
+                r.envelope.at >= hotfix_at
+                    && r.surface.as_ref().is_some_and(|sr| {
+                        sr.passes_for(subject_id)
+                            && canon_gate::exception_status::compute_surface_meaning_digest(
+                                ctx,
+                                &repo,
+                                &sr.subjects,
+                            ) == sr.meaning_digest
+                            && !canon_gate::exception_status::surface_code_scope_changed(&repo, r)
+                    })
+            });
+        if let Some(hotfix_change_id) = subject.hotfix.as_ref().and_then(|h| h.change_id.as_ref()) {
+            let has_evidence = ctx.evidence.iter().any(|e| {
+                e.envelope.at >= hotfix_at
+                    && e.effective_verdict() == EvidenceVerdict::Faithful
+                    && (e
+                        .task_id
+                        .as_ref()
+                        .is_some_and(|t| &t.change_id() == hotfix_change_id)
+                        || e.scenario_id
+                            .as_ref()
+                            .is_some_and(|s| owned_scenarios.contains(s)))
+            });
+            let has_review = has_surface_pass
+                || ctx.reviews.iter().any(|r| {
+                    r.envelope.at >= hotfix_at
+                        && r.outcome.is_signed()
+                        && ((r.change_id.as_ref() == Some(hotfix_change_id) && !r.is_plan())
+                            || r.scenario_id
+                                .as_ref()
+                                .is_some_and(|s| owned_scenarios.contains(s)))
+                });
+            if !has_evidence {
+                blocking.push(Violation::new(
+                    canon_gate::FailureClass::UncoveredCell,
+                    hotfix_change_id.as_str(),
+                    format!(
+                        "PIR restoration of `{}` requires passing evidence for hotfix change `{}` recorded after entering `hotfixed`",
+                        subject_id.as_str(),
+                        hotfix_change_id.as_str()
+                    ),
+                ));
+            }
+            if !has_review {
+                blocking.push(Violation::new(
+                    canon_gate::FailureClass::UnreviewedPromotion,
+                    hotfix_change_id.as_str(),
+                    format!(
+                        "PIR restoration of `{}` requires a signed review for hotfix change `{}` (or a passing surface review) recorded after entering `hotfixed`",
+                        subject_id.as_str(),
+                        hotfix_change_id.as_str()
+                    ),
+                ));
+            }
+            for blocker in canon_gate::review_gate::open_blockers(ctx) {
+                if &blocker.change_id == hotfix_change_id {
+                    blocking.push(Violation::new(
+                        canon_gate::FailureClass::OpenBlocker,
+                        format!("{}#{}.{}", blocker.change_id.as_str(), blocker.round, blocker.seq),
+                        format!(
+                            "open blocker `{}` on hotfix change `{}` must be closed before PIR restoration",
+                            blocker.summary,
+                            hotfix_change_id.as_str()
+                        ),
+                    ));
+                }
+            }
+        } else {
+            let has_evidence = has_surface_pass
+                || ctx.evidence.iter().any(|e| {
+                    e.envelope.at >= hotfix_at
+                        && e.effective_verdict() == EvidenceVerdict::Faithful
+                        && e.scenario_id
+                            .as_ref()
+                            .is_some_and(|s| owned_scenarios.contains(s))
+                });
+            let has_review = has_surface_pass
+                || ctx.reviews.iter().any(|r| {
+                    r.envelope.at >= hotfix_at
+                        && r.outcome.is_signed()
+                        && r.scenario_id
+                            .as_ref()
+                            .is_some_and(|s| owned_scenarios.contains(s))
+                });
+            if !has_evidence || !has_review {
+                blocking.push(Violation::new(
+                    canon_gate::FailureClass::UnreviewedPromotion,
+                    subject_id.as_str(),
+                    format!(
+                        "PIR restoration of `{}` requires post-hotfix passing evidence and a signed review (or a passing surface review covering `{}`)",
+                        subject_id.as_str(),
+                        subject_id.as_str()
+                    ),
+                ));
+            }
+        }
     }
     let mut waivable = Vec::new();
     report_review_guard(&policy, current, target, adopted);
@@ -357,12 +571,13 @@ pub fn run_move(
             .emit("canon subjects move", json);
     }
 
-    // A waiver, a reopen note, and a transition reason belong to the
+    // A waiver, a reopen note, a hotfix record, and a transition reason belong to the
     // transition that needed them: every write starts without any, so
     // none carries forward.
     subject.status_override = None;
     subject.reopen = None;
     subject.status_reason = None;
+    subject.hotfix = None;
     if !waivable.is_empty() {
         let Some(reason) = override_reason else {
             let mut fixes: Vec<String> = Vec::new();
@@ -464,8 +679,20 @@ pub fn run_move(
         });
     }
 
+    let now = Utc::now();
+    if hotfixes {
+        let effective_pir_days = pir_days.unwrap_or(policy.hotfix_max_pir_days);
+        subject.hotfix = Some(HotfixInfo {
+            prior_status: current,
+            change_id: hotfix_change.cloned(),
+            pir_due_at: now + Duration::days(i64::from(effective_pir_days)),
+            reason: reason.unwrap_or_default().to_string(),
+            actor: crate::role::attributed(actor_id, None, session),
+        });
+    }
+
     subject.status = target;
-    subject.envelope.at = Utc::now();
+    subject.envelope.at = now;
     subject.envelope.schema = RecordKind::Subject.schema_version();
     subject.envelope.digest = None;
     subject.envelope.authority = Some(crate::authority::for_policy(&repo));

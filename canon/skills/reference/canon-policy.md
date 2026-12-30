@@ -274,14 +274,10 @@ delegation:
   `canon briefs get <slug> --body` warns with `BRIEF_EDITED_SINCE_REVIEW`. Several slugs in one call need one `--digest` each.
 - The approval record keeps `edits_since_review`: the digest of the text reviewed and the sections changed, beside
   `brief_digest`, the text approved. The `Approved:` line names the sections.
-- **An edit that adds a risk needs a new review** (`EDITS_NEED_REVIEW`): `touches` lists a value the review did not read, the
-  brief has or had no `touches`, or a changed section has a passage about deleting or contacting that it did not have when
-  reviewed. A passage is a whole paragraph or list item, read with the headings and the items it stands under: an edit of any
-  of them, and a move to another section or step, makes it a new one, and an edit of another item of the section does not.
-  Passages are found by the words of `briefs.risk_words` (below), whether or not the entry has `untouched`, also in an HTML
-  comment, over a line break and however the letters are encoded. Dropping a value the review read, where `untouched` holds it, stays `SCOPE_UNTOUCHED`.
-- **canon does not search the text for spending or for a step only a person can do.** There is no word list for them: only
-  `touches` says so. Read the sections named before you approve.
+- **An edit that adds a risk needs a new review** (`EDITS_NEED_REVIEW`): `touches` lists a value the review did not read,
+  or the brief has or had no `touches`. Dropping a value the review read, where `untouched` holds it, stays `SCOPE_UNTOUCHED`.
+- **canon does not scan brief prose for risk words.** Risk kinds (`deletion`, `contact`, `hands`, `money`) are declared
+  structurally in `touches` and judged by the reviewer. Read the sections named before you approve.
 - A `blocker` of a brief review that a later approving review settled stays settled through such edits of a brief the entry
   takes (`kinds`, `untouched`, `when`), so `canon gate check` does not ask for another round. An edit that adds a risk, a value of `touches` alone included, brings it back.
 - A review recorded before the line was in the policy does not say which passages about deleting or contacting it read, so a changed
@@ -372,33 +368,16 @@ and `canon status` judge each entry on its own scope: a brief outside an entry g
 stays; the human approves it with `canon briefs approve --approver <name> --note <words>`. The scope is part of `delegation:`: editing it
 changes the policy's digest, so the owner runs `canon policy approve` again before the new scope stands.
 
-### The words of a brief (0.63.1)
+### Structural `touches` checks (0.77.0)
 
-`untouched` reads `touches`, which says what the planner declared. Under an entry whose `untouched` holds `deletion` or
-`contact`, `canon briefs approve --delegated` also reads the brief: every line of its body (all sections and code fences,
-not the frontmatter or HTML comments) that holds a word of that kind, ignoring letter case, needs a `waive` entry
-(`brief.deletion-word` or `brief.contact-word`, `section`, `match`, `reason`) that the latest plan review read, an approve by
-another with no open blocker. Under any `untouched`, so does a `touches` that names paths and no kind (`brief.no-kind`,
-`section: brief`). Without one the refusal is `UNANSWERED_WORDS` and quotes up to twenty lines. An entry that requires only
-`approver-reading` needs such a review where a line is asked about. A person's `--approver` approval is asked about nothing.
+`untouched` reads `touches`, which says what the planner declared. Under any `untouched`, a `touches` that names paths and
+no risk kind (`brief.no-kind`, `section: brief`) needs a `waive` entry that the latest plan review read, an approve by
+another with no open blocker. Without one the refusal is `UNANSWERED_WORDS`. A person's `--approver` approval is asked
+about nothing.
 
-`briefs check` reports those lines, `brief.no-kind` and `brief.touches-missing` as advisories only where some delegation
-entry has `untouched`: a repository without one meets none of them.
-
-The built-in words are English and Korean. Where a bare stem finds other talk they are verb forms (`제거한`,
-not `제거`) or left out (`remove`), and a few English ones are found only as words of their own (`wipe`, `sms`, `sign out`), so
-`swipe` or `design output` asks nothing. A word of the policy is found wherever its letters stand. A repository replaces
-the list of a kind in the policy, and an empty list turns the kind off; like every change of the policy it needs `canon policy approve`:
-
-```yaml
-briefs:
-  risk_words:
-    deletion: [delete, drop table]
-    contact: []
-```
-
-A `briefs` section that does not read is `POLICY_INVALID`. canon before 0.63.1 refuses the unknown key `briefs`, so
-upgrade every host before you set it.
+`briefs check` reports `brief.no-kind` and `brief.touches-missing` as advisories only where some delegation entry has
+`untouched`: a repository without one meets none of them. Prose word-list scanning (`brief.deletion-word`, `brief.contact-word`)
+was removed in 0.77.0.
 
 ### The authors of a brief (0.56)
 

@@ -1242,6 +1242,60 @@
         ]
       }
     },
+    "docs.check": {
+      "ok": [
+        {
+          "operation": "docs.check",
+          "arguments": {
+            "paths": [
+              "fixture-doc.md"
+            ]
+          }
+        }
+      ]
+    },
+    "reviews.surface": {
+      "batchFailsAt": [
+        {
+          "input": [
+            {
+              "surface": "login",
+              "subjects": [
+                "alpha"
+              ],
+              "verdict": "pass",
+              "fidelity": "shown",
+              "actor": "fixture-reviewer"
+            },
+            {
+              "surface": "login",
+              "subjects": [
+                "alpha"
+              ],
+              "verdict": "pass",
+              "fidelity": "shown",
+              "actor": "fixture-reviewer",
+              "repo": "fixture-doc.md"
+            }
+          ],
+          "index": 1
+        }
+      ],
+      "ok": [
+        {
+          "operation": "reviews.surface",
+          "arguments": {
+            "surface": "login",
+            "subjects": [
+              "alpha"
+            ],
+            "verdict": "pass",
+            "fidelity": "shown",
+            "actor": "fixture-reviewer"
+          }
+        }
+      ]
+    },
     "trace": {
       "domainRejects": {
         "trace": [

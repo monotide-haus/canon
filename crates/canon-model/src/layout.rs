@@ -274,8 +274,18 @@ pub fn components(kind: RecordKind, json: &Value) -> Result<Vec<Component>, Evid
         ],
         RecordKind::Review => {
             let project = id(json, "project_id")?;
-            // A change-level review (0.23) names its change instead of a scenario.
-            if json.get("scenario_id").is_none() {
+            // A surface review (0.77) names its surface; a change-level review (0.23) names its change instead of a scenario.
+            if let Some(surface) = json
+                .get("surface")
+                .and_then(|s| s.get("surface"))
+                .and_then(Value::as_str)
+            {
+                vec![
+                    project,
+                    Component::Tag("surface"),
+                    Component::Id(surface.to_string()),
+                ]
+            } else if json.get("scenario_id").is_none() {
                 vec![project, Component::Tag("change"), id(json, "change_id")?]
             } else {
                 vec![

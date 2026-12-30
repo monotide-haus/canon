@@ -55,8 +55,15 @@ pub const SITES: &[Site] = &[
     site("items/replace.rs:check_split:INPUT_INVALID#1", Kind::Validator { command: "items replace", arguments: &["split"] }),
     site("items/say.rs:check_decision:INPUT_INVALID#1", Kind::Validator { command: "items replace", arguments: &["decision"] }),
     // canon directives: that a number stands alone, and that a reason is one, are no domain either
-    site("directives/mod.rs:check_numbers:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["directive"] }),
+    site("directives/mod.rs:check_number:INPUT_INVALID#1", Kind::Validator { command: "works open", arguments: &["directive"] }),
+    site("directives/mod.rs:check_number:INPUT_INVALID#2", Kind::Validator { command: "works open", arguments: &["directive"] }),
     site("directives/mark.rs:check_reason:INPUT_INVALID#1", Kind::Validator { command: "directives mark", arguments: &["reason"] }),
+    site("works/open.rs:require_directive_parts:INPUT_INVALID#1", Kind::Precondition("reads the repository or server: refuses bare whole-directive references when numbered parts exist")),
+    // canon docs check
+    site("docs_check.rs:load_supersedes:INPUT_INVALID#1", Kind::Precondition("reads the supersedes file from disk")),
+    site("docs_check.rs:load_supersedes:INPUT_INVALID#2", Kind::Precondition("parses the supersedes JSON file from disk")),
+    site("docs_check.rs:build:INPUT_INVALID#1", Kind::Unreachable("clap requires at least one path operand on `docs check`")),
+    site("docs_check.rs:build:INPUT_INVALID#2", Kind::Precondition("reads each design document file from disk")),
     // changes create
     site("validators.rs:check_change_slug:INPUT_INVALID#1", Kind::Validator { command: "changes create", arguments: &["id"] }),
     site("change.rs:run_new:CHANGE_ARGUMENT_INVALID#1", Kind::Unreachable("the staged brief is canon's own template and no --title (blank, several lines, a markdown heading, a colon, a tab) was found to make the plan adapter reject it; what is left is a failure of the staging directory, not an argument")),
@@ -101,7 +108,8 @@ pub const SITES: &[Site] = &[
     site("scaffold.rs:plan:SCAFFOLD_ARGUMENT_INVALID#2", Kind::Precondition("--lane and --case are members of the vocabulary the repo activates: reads the repo's vocabulary")),
     // subject
     site("subject/transition.rs:run_move:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects move", argument: "reason" }),
-    site("subject/transition.rs:run_move:SUBJECT_REASON_REQUIRED#1", Kind::Precondition("reopening is a move out of the subject's stored status `shipped`; whether --reason is needed depends on that state")),
+    site("subject/transition.rs:run_move:SUBJECT_REASON_REQUIRED#1", Kind::Precondition("reopening, adopting, or hotfixing needs --reason depending on current and target status")),
+    site("subject/transition.rs:run_move:SUBJECT_ARGUMENT_INVALID#2", Kind::Precondition("--pir-days is validated against policy hotfix.max_pir_days read from .canon/policy.yaml")),
     site("subject/create.rs:run_new:SUBJECT_ARGUMENT_INVALID#1", Kind::Domain { command: "subjects create", argument: "domain" }),
     site("subject/create.rs:run_new:SUBJECT_ARGUMENT_INVALID#2", Kind::Precondition("the domain is a member of the repo's activated `domain` vocabulary: reads the repo")),
 ];

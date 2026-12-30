@@ -539,9 +539,40 @@ impl Known {
             parts.push((part, self.if_all_was_read(of_part.state, self.closed(part))));
         }
         parts.sort_by_cached_key(|(part, _)| counts_of(number, part));
-        let least = OF_PARTS
-            .into_iter()
-            .find(|state| parts.iter().any(|(_, of_part)| of_part == state));
+        // Detect unmentioned lower-indexed gap parts (e.g. `41/1` missing while `41/2` is known) in O(k) time so a
+        // whole-directive work closing cannot mark a multi-part directive `done` while earlier numbered parts remain unresolved.
+        let mut child_indices_by_parent: BTreeMap<&str, BTreeSet<u64>> = BTreeMap::new();
+        for (part, _) in &parts {
+            if let Some((parent, suffix)) = part.rsplit_once('/') {
+                if let Ok(index) = suffix.parse::<u64>() {
+                    if index >= 1 {
+                        child_indices_by_parent
+                            .entry(parent)
+                            .or_default()
+                            .insert(index);
+                    }
+                }
+            }
+        }
+        let mut gap_states = Vec::new();
+        for (parent, indices) in child_indices_by_parent {
+            let Some(&max_index) = indices.iter().next_back() else {
+                continue;
+            };
+            if (indices.len() as u64) < max_index {
+                if let Some(missing) = (1..max_index).find(|i| !indices.contains(i)) {
+                    let gap = format!("{parent}/{missing}");
+                    if !self.named.contains_key(&gap) {
+                        let of_gap = self.own(&gap);
+                        gap_states.push(self.if_all_was_read(of_gap.state, self.closed(&gap)));
+                    }
+                }
+            }
+        }
+        let least = OF_PARTS.into_iter().find(|state| {
+            parts.iter().any(|(_, of_part)| of_part == state)
+                || gap_states.iter().any(|of_gap| of_gap == state)
+        });
         let closed = self.closed(number);
         let state = self.if_all_was_read(least.unwrap_or(own.state), closed);
         let (line, deciding) = if least.is_some() {
@@ -843,7 +874,7 @@ mod tests {
                 ],
             ),
             (
-                "1_4: a whole is not done while a part of it is open",
+                "1_4: a whole is not done while a part (including an unmentioned lower-indexed part) is open",
                 vec![
                     Opens("part", &["41/2"]),
                     Withdrawn("part"),
@@ -852,6 +883,9 @@ mod tests {
                     Is("41/2", Open),
                     Is("41", Open),
                     Says("app", "41/2", nothing()),
+                    // 41/1 was never opened or settled, so 41 stays open despite 41/2 being nothing and whole delivered
+                    Is("41", Open),
+                    Says("app", "41/1", nothing()),
                     Is("41", Done),
                 ],
             ),

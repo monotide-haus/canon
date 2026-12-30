@@ -191,6 +191,17 @@
         "null"
       ]
     },
+    "surface": {
+      "description": "Surface-level review payload (`canon reviews surface`). Absent on scenario, change, and plan reviews so existing\nrecords reserialize byte-identically.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SurfaceReview"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "workflow": {
       "description": "The workflow version (`<id>@<version>`) the record was made in (0.58, `--workflow`): a tag that names where\nthe record belongs and never settles the step. Absent on a record written without one.",
       "type": [
@@ -771,6 +782,84 @@
     "SpecDigest": {
       "description": "sha256-hex: exactly 64 lowercase hex characters, over a `.feature` file's raw bytes, or over one scenario's normalized block and inherited context — joins: not a join-spine key; Scenario.source_digest (the inventory-sync freshness signal) and Scenario.scenario_digest (what a review pins)",
       "type": "string"
+    },
+    "SubjectId": {
+      "description": "subject slug: kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), the durable product-unit identifier — joins: subject ↔ change ↔ scenario",
+      "type": "string"
+    },
+    "SurfaceFidelity": {
+      "description": "How completely the surface was shown to the reviewer during a surface review.",
+      "type": "string",
+      "enum": [
+        "shown",
+        "partly",
+        "not-shown"
+      ]
+    },
+    "SurfaceReview": {
+      "description": "Surface-level review payload recorded by `canon reviews surface`.",
+      "type": "object",
+      "properties": {
+        "code_scopes": {
+          "description": "Optional path globs from policy `code_scopes` for this surface.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fidelity": {
+          "description": "How completely the surface was shown during review.",
+          "$ref": "#/$defs/SurfaceFidelity"
+        },
+        "meaning_digest": {
+          "description": "Digest of covered subjects' scenario and brief meaning (`sha256:<64 hex>`).",
+          "type": "string"
+        },
+        "note": {
+          "description": "Optional reviewer note.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject_verdicts": {
+          "description": "Per-subject verdict overrides recorded from `--except <subject>=<verdict>`.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/SurfaceVerdict"
+          }
+        },
+        "subjects": {
+          "description": "Subjects covered by this surface review.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SubjectId"
+          }
+        },
+        "surface": {
+          "description": "Surface identifier (kebab-case slug).",
+          "type": "string"
+        },
+        "verdict": {
+          "description": "Overall verdict for the surface.",
+          "$ref": "#/$defs/SurfaceVerdict"
+        }
+      },
+      "required": [
+        "surface",
+        "subjects",
+        "verdict",
+        "fidelity",
+        "meaning_digest"
+      ]
+    },
+    "SurfaceVerdict": {
+      "description": "The verdict of a surface review (`canon reviews surface`).",
+      "type": "string",
+      "enum": [
+        "pass",
+        "reject"
+      ]
     },
     "Touch": {
       "description": "What a brief declares it touches in its `touches` frontmatter key (0.53): the four things a delegation can leave\nto a human.",

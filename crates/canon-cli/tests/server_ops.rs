@@ -1137,13 +1137,13 @@ fn gate_risk_words_13_a_served_delegated_approval_waits_for_a_read_answer() {
         "orch-session",
         "--delegated",
     ];
-    put("touches: []");
+    put("touches: [src/cart.rs]");
     review("1");
     let (exit, body) = run_env(r, &approve, &served);
     assert_ne!(exit, Some(0), "{body}");
     assert_eq!(body["error"]["reason"], "UNANSWERED_WORDS", "{body}");
 
-    put("touches: []\nwaive:\n  - rule: brief.deletion-word\n    section: outcome\n    match: \"saved cart is deleted\"\n    reason: \"The visitor asks for it\"");
+    put("touches: [src/cart.rs]\nwaive:\n  - rule: brief.no-kind\n    section: brief\n    reason: \"Only a layout change\"");
     review("2");
     ok_env(r, &approve, &served);
 }

@@ -25,6 +25,7 @@ pub const KNOWN_TOP_LEVEL_KEYS: &[&str] = &[
     "briefs",
     "code_scopes",
     "delegation",
+    "hotfix",
     "lint",
     "query",
     "risk_approvals",
@@ -70,6 +71,11 @@ pub struct PolicyYaml {
     #[serde(default)]
     #[schemars(with = "Option<Vec<DelegationEntry>>")]
     pub delegation: Option<serde_yaml::Value>,
+    /// Hotfix exception-status policy (`hotfix.max_pir_days`, hard cap 7 days). Kept as YAML, `null` included, so
+    /// `hotfix: null` is a malformed section rather than silently absent.
+    #[serde(default, deserialize_with = "present_yaml")]
+    #[schemars(with = "Option<HotfixSection>")]
+    pub hotfix: Option<serde_yaml::Value>,
     /// The paths each scenario area or surface covers (0.38), by key.
     #[serde(default)]
     #[schemars(with = "Option<BTreeMap<String, Vec<String>>>")]
@@ -165,6 +171,15 @@ pub struct AdvisorySection {
     /// Why the process checks only warn, one line.
     #[schemars(length(min = 1))]
     pub reason: String,
+}
+
+/// `hotfix:` policy section configuring hotfix PIR deadline caps.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct HotfixSection {
+    /// Maximum allowed post-incident review deadline in days (`1..=7`).
+    #[schemars(range(min = 1, max = 7))]
+    pub max_pir_days: u32,
 }
 
 /// `briefs:` (0.63.1).

@@ -169,8 +169,8 @@ fn directives_works_01_a_work_on_one_part_moves_that_part_alone() {
 #[test]
 fn directives_works_02_a_work_on_the_whole_finishes_no_part_and_is_shown_beside_it() {
     let shop = shop();
-    let gone = open(&shop, "design#payment", "41/2");
     let work = open(&shop, "design#login", "41");
+    let gone = open(&shop, "design#payment", "41/2");
     shop.ok("ada", &["works", "withdraw", &gone, "--reason", "not now"]);
     assert_eq!(
         state(&shop, "41/2"),
@@ -1159,4 +1159,164 @@ fn directives_server_05_a_private_work_counts_for_whoever_may_write_there_and_is
     let answer = &answer["data"];
     assert_eq!(states(answer), [("41", "open")], "{answer:#}");
     assert_eq!(answer["privateNotCounted"], 1);
+}
+
+#[test]
+fn directive_guards_g3_1_refuses_bare_whole_when_parts_exist_and_malformed_numbers() {
+    let shop = shop();
+    // Malformed directive numbers are refused before opening.
+    for bad in ["41/0", "41/01", "41/-1", "41/", "/1", "41//2"] {
+        let err = shop.refused(
+            "ada",
+            &["works", "open", "design#login", "--directive", bad],
+            "INPUT_INVALID",
+        );
+        assert_eq!(err["field"], "/directive", "{bad}: {err:#}");
+    }
+    for spaced in ["#1 #3", "41 42"] {
+        let out = shop.run(
+            "ada",
+            &[
+                "works",
+                "open",
+                "design#login",
+                "--directive",
+                spaced,
+                "--json",
+            ],
+        );
+        let ans: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(ans["ok"], false, "{spaced}: {ans:#}");
+        assert_eq!(ans["error"]["code"], "INPUT_INVALID", "{spaced}: {ans:#}");
+    }
+    // Once a numbered part exists, opening a new work on the bare whole directive is refused.
+    let part = open(&shop, "design#payment", "77/2");
+    let err = shop.refused(
+        "ada",
+        &["works", "open", "design#login", "--directive", "77"],
+        "INPUT_INVALID",
+    );
+    assert_eq!(err["reason"], "DIRECTIVE_PART_REQUIRED", "{err:#}");
+    assert_eq!(err["field"], "/directive", "{err:#}");
+    assert_eq!(err["expected"], json!(["77/2"]), "{err:#}");
+    // Opening a specific sibling part is allowed.
+    let part1 = open(&shop, "design#login", "77/1");
+    close(&shop, &part);
+    close(&shop, &part1);
+    assert_eq!(state(&shop, "77/1"), "done");
+    assert_eq!(state(&shop, "77/2"), "done");
+}
+
+#[test]
+fn directive_guards_g1_4_whole_work_cannot_complete_directive_with_missing_lower_part() {
+    let shop = shop();
+    // Open whole work first, then split out part 2 (leaving part 1 unmentioned).
+    let whole = open(&shop, "design#login", "88");
+    let part2 = open(&shop, "design#payment", "88/2");
+    close(&shop, &whole);
+    close(&shop, &part2);
+    assert_eq!(state(&shop, "88/2"), "done");
+    // Part 88/1 was never opened or settled, so whole 88 must remain open.
+    assert_eq!(state(&shop, "88"), "open");
+    // Once part 88/1 is settled as well, 88 becomes done.
+    mark(&shop, "88/1", &["nothing", "--reason", "covered already"]);
+    assert_eq!(state(&shop, "88"), "done");
+}
+
+#[test]
+fn directive_guards_g1_3_close_validates_evidence_decision_and_without_code_refs() {
+    let shop = shop();
+    let work = shop.opened("ada", &["design#login"]);
+    // Non-existent evidence id is refused.
+    let err = shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work,
+            "--delivered",
+            "code=evidence:nonexistent-ev",
+        ],
+        "WORK_RESULT_INVALID",
+    );
+    assert_eq!(err["field"], "/delivered", "{err:#}");
+    // Placeholder or unstructured decision refs are refused.
+    for bad in [
+        "decision:done",
+        "decision:none",
+        "decision:ok",
+        "decision:free-text",
+    ] {
+        let err = shop.refused(
+            "ada",
+            &[
+                "works",
+                "close",
+                &work,
+                "--delivered",
+                &format!("code={bad}"),
+            ],
+            "WORK_RESULT_INVALID",
+        );
+        assert_eq!(err["field"], "/delivered", "{bad}: {err:#}");
+    }
+    // Structured decision id succeeds.
+    let closed = shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work,
+            "--delivered",
+            "code=decision:ADR-42",
+        ],
+    );
+    assert_eq!(closed["results"], json!(["code: decision ADR-42"]));
+
+    // Without-code repository rejects bare unverified hex and accepts qualified repo@sha.
+    let mut server = Server::of(["acme/ops".to_string(), "acme/app".to_string()]);
+    server.without_code = Some("acme/ops");
+    let opened = server.run(
+        "acme/ops",
+        "ada",
+        &[
+            "works",
+            "open",
+            "directive:91",
+            "--for-repository",
+            "none",
+            "--title",
+            "Ops task",
+        ],
+    );
+    assert_eq!(opened["ok"], true, "{opened:#}");
+    let ops_work = opened["data"]["id"].as_str().unwrap();
+    let bare_hex = server.run(
+        "acme/ops",
+        "ada",
+        &[
+            "works",
+            "close",
+            ops_work,
+            "--delivered",
+            "code=deadbeef1234",
+        ],
+    );
+    assert_eq!(bare_hex["ok"], false, "{bare_hex:#}");
+    assert_eq!(
+        bare_hex["error"]["code"], "WORK_RESULT_INVALID",
+        "{bare_hex:#}"
+    );
+    let qualified = server.run(
+        "acme/ops",
+        "ada",
+        &[
+            "works",
+            "close",
+            ops_work,
+            "--delivered",
+            "code=acme/app@deadbeef1234",
+        ],
+    );
+    assert_eq!(qualified["ok"], true, "{qualified:#}");
 }

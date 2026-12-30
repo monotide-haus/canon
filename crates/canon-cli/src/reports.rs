@@ -327,6 +327,7 @@ fn build_rows() -> Vec<ReportRow> {
             "MilestoneHealthReport",
         ),
         entry::<crate::graph_audit::GraphAuditReport>("graph audit", "GraphAuditReport"),
+        entry::<crate::docs_check::DocsCheckReport>("docs check", "DocsCheckReport"),
         entry::<crate::workflow::write::WorkflowLockReport>("workflows lock", "WorkflowLockReport"),
         entry::<crate::workflow::commands::WorkflowShowReport>(
             "workflows get",
@@ -378,6 +379,7 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<review::ReviewBriefReport>("reviews brief", "ReviewBriefReport"),
         entry::<review::ReviewReport>("reviews change", "ReviewChangeReport"),
         entry::<review::ReviewReport>("reviews scenario", "ReviewScenarioReport"),
+        entry::<review::ReviewSurfaceReport>("reviews surface", "ReviewSurfaceReport"),
         entry::<scaffold::ScenarioNewReport<'static>>("scenarios create", "ScenarioNewReport"),
         entry::<evidence::ArtifactsStoreReport<'static>>("artifacts store", "ArtifactsStoreReport"),
         entry::<artifacts::ArtifactsVerifyReport<'static>>(
@@ -627,6 +629,7 @@ fn build_rows() -> Vec<ReportRow> {
         batch_entry::<review::ReviewBriefReport>("reviews brief", "BatchReviewBriefReport"),
         batch_entry::<review::ReviewReport>("reviews change", "BatchReviewChangeReport"),
         batch_entry::<review::ReviewReport>("reviews scenario", "BatchReviewScenarioReport"),
+        batch_entry::<review::ReviewSurfaceReport>("reviews surface", "BatchReviewSurfaceReport"),
         batch_entry::<scaffold::ScenarioNewReport<'static>>(
             "scenarios create",
             "BatchScenarioNewReport",

@@ -2,6 +2,26 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.77.0 (2026-12-30)
+
+Add exception subject statuses (`adopted`, `hotfixed`) with surface-level reviews and post-incident review tracking, structural design-document linting (`canon docs check`), directive-part and closing-reference guards, and remove prose word-list scanning from brief checks.
+
+### Added
+
+- Exception subject statuses (`adopted` and `hotfixed`): `canon subjects move <id> --to adopted --reason <text>` (requires a current passing surface review and zero open blockers) and `canon subjects move <id> --to hotfixed --reason <text> [--pir-days N] [--change <id>]` (enforces `hotfix.max_pir_days` up to 7 days, blocks overdue subjects via subject-scoped `hotfix-pir-overdue`, and restores `prior_status` after post-hotfix evidence and review).
+- `canon reviews surface <NAME> --subjects <ID>... --verdict <pass|reject> --fidelity <shown|partly|not-shown>`: records surface-level reviews with `--except <subject>=<verdict>`, `--code-scope <GLOB>`, and meaning-based staleness (`surface-review-stale`) keyed on scenario/brief digests and `code_scopes` rather than commit distance.
+- Honest `SubjectReport.steps` (`StepState`: `done` / `current` / `todo` / `skipped`) and `MilestoneProgress.unverified`, keeping `adopted` and `hotfixed` subjects distinct from `shipped` across `canon status`, `canon subjects get`, `canon roadmap check`, and `canon board`.
+- `canon docs check <PATH>... [--section-only] [--supersedes <JSON>]`: structural design-document linter covering `design-doc/*` rules (`frontmatter-required`, `chapter-structure`, `required-scenes`, `decision-grounded`, `superseded-ground`, `tech-constraint-dated`, `no-status-prose`, `no-untracked-tbr`, `no-product-code-leak`) without prose word-list scanning.
+- Directive and closing-reference guards: `canon works close` verifies `evidence:` and `decision:` deliverable references against actual ledger records and structured references; `canon directives list` / `get` surface unrecorded numbered sub-part gaps; `canon works open` validates directive number syntax and rejects bare parent directives (`DIRECTIVE_PART_REQUIRED`) when numbered sub-parts already exist.
+
+### Changed
+
+- Brief linting removes prose word-list scanning (`brief.deletion-word`, `brief.contact-word`, and `ReviewBriefReport.asked`) in favor of structural frontmatter `kind` and `touches` checks (`brief.no-kind`, `brief.touches-missing`).
+
+### Fixed
+
+- `canon-server`: classifies `works.align` under `Others::Awaited` so aligned works project cleanly on remote boards, and stabilizes `works_milestone_17` timing.
+
 ## 0.76.3 (2026-12-30)
 
 Expose closing attribution and deliverables directly on `canon board` work rows so callers can read who received or closed a work and what it delivered in a single snapshot query.

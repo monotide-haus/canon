@@ -154,7 +154,14 @@ fn classify(kind: RecordKind, raw: &RawRecord) -> Judged {
             // the same reviewer never supersede each other.
             let target = text(&raw.0, "scenario_id")
                 .map(str::to_string)
-                .or_else(|| text(&raw.0, "change_id").map(|c| format!("change-{c}")));
+                .or_else(|| text(&raw.0, "change_id").map(|c| format!("change-{c}")))
+                .or_else(|| {
+                    raw.0
+                        .get("surface")
+                        .and_then(|s| s.get("surface"))
+                        .and_then(Value::as_str)
+                        .map(|s| format!("surface-{s}"))
+                });
             let (Some(project), Some(target), Some(reviewer)) =
                 (text(&raw.0, "project_id"), target, text(&raw.0, "reviewer"))
             else {
@@ -162,6 +169,8 @@ fn classify(kind: RecordKind, raw: &RawRecord) -> Judged {
             };
             let plan = if raw.0.get("plan").is_some() {
                 "|plan"
+            } else if raw.0.get("surface").is_some() {
+                "|surface"
             } else {
                 ""
             };

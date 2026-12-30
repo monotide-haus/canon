@@ -15,12 +15,14 @@ pub(crate) fn is_kebab_slug(s: &str) -> bool {
 /// The closed [`SubjectStatus`] wire vocabulary, in lifecycle order —
 /// named here so a `scope` rejection can print the legal set in the
 /// same "expected one of: …" grammar the typed-atom checker uses.
-pub(crate) const SUBJECT_STATUS_NAMES: [&str; 6] = [
+pub(crate) const SUBJECT_STATUS_NAMES: [&str; 8] = [
     "proposed",
     "specced",
     "building",
     "verifying",
     "shipped",
+    "adopted",
+    "hotfixed",
     "retired",
 ];
 
@@ -31,6 +33,8 @@ pub(crate) fn subject_status_from_str(s: &str) -> Option<SubjectStatus> {
         "building" => Some(SubjectStatus::Building),
         "verifying" => Some(SubjectStatus::Verifying),
         "shipped" => Some(SubjectStatus::Shipped),
+        "adopted" => Some(SubjectStatus::Adopted),
+        "hotfixed" => Some(SubjectStatus::Hotfixed),
         "retired" => Some(SubjectStatus::Retired),
         _ => None,
     }

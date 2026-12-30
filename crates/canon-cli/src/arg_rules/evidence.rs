@@ -287,6 +287,36 @@ pub(crate) static TABLES: Tables = Tables {
             ],
         ),
         (
+            "reviews surface",
+            &[
+                Validator {
+                    arguments: &["verdict", "fidelity"],
+                    code: "INPUT_INVALID",
+                    description: "`--verdict pass` cannot be paired with `--fidelity not-shown`: a surface that was not shown cannot pass review.",
+                    rejects: &["canon reviews surface login --subjects alpha --verdict pass --fidelity not-shown --actor alice --note \"could not launch\""],
+                },
+                Validator {
+                    arguments: &["verdict", "fidelity", "note"],
+                    code: "INPUT_INVALID",
+                    description: "`--note` is one non-blank line and is required when `--verdict` is `reject` or `--fidelity` is not `shown`.",
+                    rejects: &[
+                        "canon reviews surface login --subjects alpha --verdict reject --fidelity shown --actor alice",
+                        "canon reviews surface login --subjects alpha --verdict pass --fidelity partly --actor alice",
+                        "canon reviews surface login --subjects alpha --verdict pass --fidelity shown --actor alice --note \" \"",
+                    ],
+                },
+                Validator {
+                    arguments: &["except", "subjects"],
+                    code: "INPUT_INVALID",
+                    description: "Each `--except` entry is `<subject-id>=<pass|reject>` naming a subject present in `--subjects` at most once.",
+                    rejects: &[
+                        "canon reviews surface login --subjects alpha --verdict pass --fidelity shown --actor alice --except bad",
+                        "canon reviews surface login --subjects alpha --verdict pass --fidelity shown --actor alice --except beta=reject",
+                    ],
+                },
+            ],
+        ),
+        (
             "runs create",
             &[Validator {
                 arguments: &["role", "regime"],
@@ -308,9 +338,10 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["evidence add", "evidence add-all", "evidence approval-payload"], "surface-ref"), Domain::matching(SURFACE_REF)).inside(&["src/lib.rs", "effect:payments", "a b"]).outside(&["", " a", "a ", "a\nb", "a\rb"]),
         DomainRow::new(Scope::Arguments(&["ci-runs add", "evidence add", "evidence add-all", "evidence audit"], "report"), Domain::matching(REPORT)).inside(&["junit:r.xml", "cucumber:r.json", "swift-testing:e.jsonl", "junit:a:b"]).outside(&["r.xml", "junit:", "mocha:r.xml", ":r.xml", "JUnit:r.xml"]),
         // review: the runtime labels clap's value parser reads.
-        DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief"], "reviewer-provider"), Domain::matching(RUNTIME_LABEL)).inside(&["anthropic", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),
-        DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief"], "reviewer-model"), Domain::matching(RUNTIME_LABEL)).inside(&["claude-sonnet-5", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),
-        DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief"], "reviewer-harness"), Domain::matching(RUNTIME_LABEL)).inside(&["omp", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),
+        DomainRow::new(Scope::Arguments(&["reviews surface"], "surface"), Domain::matching(super::KEBAB)).inside(&["login", "checkout-sheet"]).outside(&["", "Login", "-a", "a--b", "a_b"]),
+        DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief", "reviews surface"], "reviewer-provider"), Domain::matching(RUNTIME_LABEL)).inside(&["anthropic", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),
+        DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief", "reviews surface"], "reviewer-model"), Domain::matching(RUNTIME_LABEL)).inside(&["claude-sonnet-5", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),
+        DomainRow::new(Scope::Arguments(&["reviews scenario", "reviews change", "reviews brief", "reviews surface"], "reviewer-harness"), Domain::matching(RUNTIME_LABEL)).inside(&["omp", "a b"]).outside(&["", " a", "a ", "a\tb", "a\nb"]),
         // divergences accept.
         DomainRow::new(Scope::Arguments(&["divergences accept"], "tracking"), Domain::matching(NOT_BLANK)).inside(&["https://example.com/issues/1", " a "]).outside(&["", " ", "\t"]),
         // findings create / close.

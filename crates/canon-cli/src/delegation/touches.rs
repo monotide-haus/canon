@@ -6,7 +6,7 @@ use super::scope::out_of_scope;
 use super::standing::{read, reviews_hold};
 use super::Act;
 use crate::brief_bind::Judge;
-use crate::brief_words::{Asked, Words};
+use crate::brief_words::Words;
 use crate::cli_error::CliError;
 use crate::{brief_bind, brief_words, policy_approval};
 use canon_gate::GateContext;
@@ -29,9 +29,7 @@ pub struct BriefFacts {
     pub(crate) released: Vec<Touch>,
     /// The brief declares an empty `touches` where what was read of it had none.
     pub(crate) declared_since: bool,
-    /// The lines that speak of deleting or contacting, the brief's own answers to them, and whether its `touches` names
-    /// paths and no kind (0.63.1).
-    pub(crate) asked: Vec<Asked>,
+    /// The brief's structural `brief.no-kind` answers and whether its `touches` names paths and no kind.
     pub(crate) answers: Vec<Waiver>,
     pub(crate) no_kind: bool,
     /// The frontmatter's `workflow`.
@@ -71,7 +69,6 @@ impl BriefFacts {
             touches: entries.map(|entries| risks(&entries)),
             released,
             declared_since,
-            asked: brief_words::asked(&unix, &parsed, &words),
             answers: brief_words::answers(&parsed),
             no_kind: brief_words::names_no_kind(&parsed),
             workflow: now.workflow,

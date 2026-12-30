@@ -1,11 +1,13 @@
 //! The review record: verdict, pins of what was reviewed, outcome, and the approval relayed or delegated with it.
 
+use std::collections::BTreeMap;
+
 #[cfg(doc)]
 use super::Finding;
 use super::{deserialize_sha256_hex, is_false, EvidenceVerdict};
 use crate::envelope::{Actor, CanonRecord, Envelope, RecordKind};
 use crate::files::brief::BriefRead;
-use crate::ids::{ChangeId, ProjectId, ReviewId, ScenarioId, SpecDigest};
+use crate::ids::{ChangeId, ProjectId, ReviewId, ScenarioId, SpecDigest, SubjectId};
 use crate::provenance::{is_ticket_reference, EvidenceJudgmentKind};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
@@ -120,6 +122,132 @@ pub struct Review {
     /// was on record then. Absent when none waited for it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fixes_seen: Vec<FixSeen>,
+    /// Surface-level review payload (`canon reviews surface`). Absent on scenario, change, and plan reviews so existing
+    /// records reserialize byte-identically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<SurfaceReview>,
+}
+
+/// The verdict of a surface review (`canon reviews surface`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfaceVerdict {
+    Pass,
+    Reject,
+}
+
+impl SurfaceVerdict {
+    pub const ALL: [SurfaceVerdict; 2] = [SurfaceVerdict::Pass, SurfaceVerdict::Reject];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SurfaceVerdict::Pass => "pass",
+            SurfaceVerdict::Reject => "reject",
+        }
+    }
+
+    pub fn parse(s: &str) -> Result<Self, SurfaceVerdictError> {
+        Self::ALL
+            .into_iter()
+            .find(|v| v.as_str() == s)
+            .ok_or_else(|| SurfaceVerdictError {
+                value: s.to_string(),
+            })
+    }
+}
+
+/// `s` names no [`SurfaceVerdict`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unknown surface review verdict `{value}` (expected one of: pass, reject)")]
+pub struct SurfaceVerdictError {
+    pub value: String,
+}
+
+/// How completely the surface was shown to the reviewer during a surface review.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum SurfaceFidelity {
+    Shown,
+    Partly,
+    NotShown,
+}
+
+impl SurfaceFidelity {
+    pub const ALL: [SurfaceFidelity; 3] = [
+        SurfaceFidelity::Shown,
+        SurfaceFidelity::Partly,
+        SurfaceFidelity::NotShown,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SurfaceFidelity::Shown => "shown",
+            SurfaceFidelity::Partly => "partly",
+            SurfaceFidelity::NotShown => "not-shown",
+        }
+    }
+
+    pub fn parse(s: &str) -> Result<Self, SurfaceFidelityError> {
+        Self::ALL
+            .into_iter()
+            .find(|v| v.as_str() == s)
+            .ok_or_else(|| SurfaceFidelityError {
+                value: s.to_string(),
+            })
+    }
+}
+
+/// `s` names no [`SurfaceFidelity`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("unknown surface fidelity `{value}` (expected one of: shown, partly, not-shown)")]
+pub struct SurfaceFidelityError {
+    pub value: String,
+}
+
+/// Surface-level review payload recorded by `canon reviews surface`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SurfaceReview {
+    /// Surface identifier (kebab-case slug).
+    pub surface: String,
+    /// Subjects covered by this surface review.
+    pub subjects: Vec<SubjectId>,
+    /// Overall verdict for the surface.
+    pub verdict: SurfaceVerdict,
+    /// Per-subject verdict overrides recorded from `--except <subject>=<verdict>`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub subject_verdicts: BTreeMap<SubjectId, SurfaceVerdict>,
+    /// How completely the surface was shown during review.
+    pub fidelity: SurfaceFidelity,
+    /// Digest of covered subjects' scenario and brief meaning (`sha256:<64 hex>`).
+    #[serde(deserialize_with = "deserialize_prefixed_sha256")]
+    pub meaning_digest: String,
+    /// Optional path globs from policy `code_scopes` for this surface.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub code_scopes: Vec<String>,
+    /// Optional reviewer note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+impl SurfaceReview {
+    /// Effective verdict for `subject_id`, or `None` when this surface review does not cover it.
+    pub fn verdict_for(&self, subject_id: &SubjectId) -> Option<SurfaceVerdict> {
+        if !self.subjects.contains(subject_id) {
+            return None;
+        }
+        Some(
+            self.subject_verdicts
+                .get(subject_id)
+                .copied()
+                .unwrap_or(self.verdict),
+        )
+    }
+
+    /// Whether this surface review qualifies `subject_id` as verified on the surface (`shown` + `pass`).
+    pub fn passes_for(&self, subject_id: &SubjectId) -> bool {
+        self.fidelity == SurfaceFidelity::Shown
+            && self.verdict_for(subject_id) == Some(SurfaceVerdict::Pass)
+    }
 }
 
 /// A fix a [`Review`] looked at (0.68).
@@ -322,16 +450,18 @@ impl Review {
             step: None,
             brief_read: None,
             fixes_seen: Vec::new(),
+            surface: None,
         }
     }
 
-    /// What this review is of, as a label: its scenario id, or the change
-    /// id of a change-level review.
+    /// What this review is of, as a label: its scenario id, its change
+    /// id, or its surface name.
     pub fn target(&self) -> &str {
-        match (&self.scenario_id, &self.change_id) {
-            (Some(scenario_id), _) => scenario_id.as_str(),
-            (None, Some(change_id)) => change_id.as_str(),
-            (None, None) => "",
+        match (&self.scenario_id, &self.change_id, &self.surface) {
+            (Some(scenario_id), _, _) => scenario_id.as_str(),
+            (None, Some(change_id), _) => change_id.as_str(),
+            (None, None, Some(surface)) => surface.surface.as_str(),
+            (None, None, None) => "",
         }
     }
 
@@ -369,7 +499,50 @@ impl Review {
             step: None,
             brief_read: None,
             fixes_seen: Vec::new(),
+            surface: None,
         }
+    }
+
+    /// A surface-level review (`canon reviews surface`): covers one or more subjects on a named surface.
+    pub fn for_surface(
+        envelope: Envelope,
+        project_id: ProjectId,
+        reviewer: impl Into<String>,
+        pin: impl Into<String>,
+        provenance_ref: ProvenanceRef,
+        surface: SurfaceReview,
+    ) -> Self {
+        debug_assert_eq!(envelope.kind, RecordKind::Review);
+        Self {
+            envelope,
+            project_id,
+            scenario_id: None,
+            change_id: None,
+            reviewer: reviewer.into(),
+            pin: pin.into(),
+            commit_defaulted: false,
+            provenance_ref,
+            pins: None,
+            outcome: ReviewOutcome::Signed,
+            reviewer_provider: None,
+            reviewer_model: None,
+            reviewer_harness: None,
+            artifacts: Vec::new(),
+            code_tree: None,
+            worktree_dirty: None,
+            review_id: None,
+            plan: None,
+            workflow: None,
+            step: None,
+            brief_read: None,
+            fixes_seen: Vec::new(),
+            surface: Some(surface),
+        }
+    }
+
+    /// Whether this is a surface review (`canon reviews surface`).
+    pub fn is_surface(&self) -> bool {
+        self.surface.is_some()
     }
 
     /// A plan review (0.46): the verdict of an independent reviewer on `change_id`'s brief, whose digest `plan` binds. It pins nothing and records no code.

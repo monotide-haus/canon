@@ -3,11 +3,11 @@
 
 use super::{
     ArtifactsCommand, BriefCommand, ChangeCommand, CiRunsCommand, Command, ContextPackCommand,
-    DirectiveCommand, DispatchCommand, DivergenceCliCommand, EvidenceCommand, FeatureCommand,
-    FileCommand, FindingCommand, GateCommand, GraphCommand, InventoryCommand, ItemCommand,
-    LedgerCommand, MilestoneCommand, PluginCommand, PolicyCommand, PromptCommand, RecordsCommand,
-    ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand, SubjectCommand,
-    TaskCommand, TextCommand, WorkCommand, WorkflowCommand,
+    DirectiveCommand, DispatchCommand, DivergenceCliCommand, DocsCommand, EvidenceCommand,
+    FeatureCommand, FileCommand, FindingCommand, GateCommand, GraphCommand, InventoryCommand,
+    ItemCommand, LedgerCommand, MilestoneCommand, PluginCommand, PolicyCommand, PromptCommand,
+    RecordsCommand, ReportCommand, ReviewCommand, RoadmapCommand, ScenarioCommand, StrategyCommand,
+    SubjectCommand, TaskCommand, TextCommand, WorkCommand, WorkflowCommand,
 };
 use crate::schema::{meta_for, CommandMeta};
 
@@ -174,6 +174,9 @@ pub fn path(cmd: &Command) -> &'static str {
         Command::Graph { action } => match action {
             GraphCommand::Audit(_) => "graph audit",
         },
+        Command::Docs { action } => match action {
+            DocsCommand::Check(_) => "docs check",
+        },
         Command::Records { action } => match action {
             RecordsCommand::Missing(_) => "records missing",
         },
@@ -181,6 +184,7 @@ pub fn path(cmd: &Command) -> &'static str {
             ReviewCommand::Scenario(_) => "reviews scenario",
             ReviewCommand::Change(_) => "reviews change",
             ReviewCommand::Brief(_) => "reviews brief",
+            ReviewCommand::Surface(_) => "reviews surface",
         },
         Command::Divergence { action } => match action {
             DivergenceCliCommand::Add(_) => "divergences add",

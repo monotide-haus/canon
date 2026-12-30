@@ -24,7 +24,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:c8e4ebdcd30e1731cab33d8fb744e0c65ca5784ad103251acda444a457cd2cf1",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "task",
@@ -38,7 +38,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:06c957414741344eb9b5109dee3243a90a5923462970039179155e6e8054bee8",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "scenario",
@@ -52,7 +52,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:abaff674e86a399683f9c7a3ae9689d4264cae0670a3614f0b96846b053bd29c",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "run",
@@ -66,7 +66,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:c6edb4d1c998d6a3a636db5012b20a879c1024f42234e240960d0e54a2260527",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "work_event",
@@ -80,7 +80,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:1d05146c8f037548b46c46afeecd50c5fada9d5ae153b1ce408cbf9b673337c9",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "review",
@@ -93,8 +93,8 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:4211daa5139e9cf6688f1b6be5cbf065d244e312bba73d197bb7481d68746f6d",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "schema_digest": "sha256:94ae4f52d3b7b9cd67df5b68f5b18073f7cc5486a4f9273342b962c43c2ac393",
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "divergence",
@@ -108,7 +108,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:436390f799b251a9c9e6d5414439ad564231a1594931e39a2385e34d783148d9",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "trajectory",
@@ -122,7 +122,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:9959d037c2a99676d7e9251cad898ab3e4ef1df5216a178ac8f986948e768430",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "strategy_item",
@@ -136,7 +136,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:8f49a72183aaac13dde78c6e821d9dbcdd3c47c3302cb2bf57bec9a174f2d098",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "evidence",
@@ -150,7 +150,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:9fae3c161d9ebf48d3942654037165cc72f15878eb1d76095ac27e97671a4a59",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "subject",
@@ -163,8 +163,8 @@
         "path": "crates/canon-model/schemas/subject.schema.json"
       },
       "generation": 2,
-      "schema_digest": "sha256:0bf8fc7cd3baa829fd9472f24685288b71cdaeed2ca035ac47ebfa0bf120c5fe",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "schema_digest": "sha256:c90a701337455638643686d04744d1528678a43807e7dfcc2cbb8741253e92e0",
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "finding",
@@ -178,7 +178,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:d743412aabb9db1f15649118ceae711debcab2fb7b764874addf4206fa9ac6ba",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "change_state",
@@ -192,7 +192,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:f1690d9958101752b6d761c24fa2a16d673afd33274848ff52459b533175273e",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "workflow_event",
@@ -206,7 +206,7 @@
       },
       "generation": 2,
       "schema_digest": "sha256:22e5ad139175823b7e405a33380a3a2e589c5efc067e116bd77d2a875a1b581a",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "preservation_event",
@@ -220,7 +220,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:5bb9ec7f12e628937d1594a43d6e8efe7a4ce4aef4e389eef6fd0cea3c86a544",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "scenario_state",
@@ -234,7 +234,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:1c43d4ae2aa4c94e88045be8bdf9fe79e4785e25827ed904ffc96b2ef02376a1",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "finding_settlement",
@@ -248,7 +248,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:13c21aab8a09dc6557649f7bc6d1970a1ed6ef81dd457a3f27efeaa9ebb65986",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "item_event",
@@ -262,7 +262,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:69e65dec36263d32082f07711019897d0c036723b1b3e9238abb57a54b4705c4",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "directive_event",
@@ -276,7 +276,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:af8a19d4421c042c642df16cccc8ca5961b85d9e7bf67ee727ee86ed821d441c",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "ci_run",
@@ -290,7 +290,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:32112367aba07d0c57f4a3eab5ef1b747a7b22f1038117f0da1408c6241e58a5",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "milestone_event",
@@ -304,7 +304,7 @@
       },
       "generation": 1,
       "schema_digest": "sha256:f9a30cca4730c3bb724e82ef9337d0bf9c81dd60625141269f0caf2adf4a0af2",
-      "decision": "change:canon-0-76-roadmap-tracking"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "session",

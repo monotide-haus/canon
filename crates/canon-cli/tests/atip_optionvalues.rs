@@ -275,7 +275,7 @@ fn atip_optionvalues_01_project_role_and_domain_take_a_kebab_slug_and_nothing_el
     }
     assert_eq!(
         seen,
-        BTreeMap::from([("domain", 3), ("project", 15), ("role", 12)]),
+        BTreeMap::from([("domain", 3), ("project", 16), ("role", 12)]),
         "every command that has an id option was read"
     );
     // The reviewer-only refusal of `divergence accept --role` is a validator beside the domain, not a second domain.

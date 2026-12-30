@@ -52,11 +52,9 @@
 //! own approval meets the first alone, and of an approval file of the policy that does not read; the rest is said as a warning
 //! or not at all.
 //!
-//! Under an entry whose `untouched` holds `deletion` or `contact`, every line of the brief that holds a word of that kind
-//! ([`crate::brief_words`]) needs a `waive` entry that the review read, and an entry with `untouched` asks the same of a
-//! `touches` that names paths and no kind (0.63.1, `UNANSWERED_WORDS`). The review is the latest one, an approve by
-//! another: an entry that requires only `approver-reading` needs one too where a line is asked about, and `SAME_SESSION` holds
-//! for it then.
+//! Under an entry with `untouched`, a `touches` that names paths and no kind (`brief.no-kind`, `UNANSWERED_WORDS`) needs a
+//! `waive` entry that the review read. The review is the latest one, an approve by another: an entry that requires only
+//! `approver-reading` needs one too when `brief.no-kind` is unanswered, and `SAME_SESSION` holds for it then.
 //!
 //! Under `requires: approver-reading` (0.61.3) the plan review is not asked for: after `SELF_APPROVAL` the condition is met, and what the
 //! plan reviews of the change still hold against it (a `revise` of the brief, an open `blocker`) comes back as [`Met::concerns`], which the
@@ -67,9 +65,7 @@
 //! counted is still the newest that read the text as it is; with none, the one of the change recorded last, whatever its round, so
 //! a later `revise` is not passed over. What changed since it read the brief comes back as [`Met::edits`]: [`evaluate`] refuses
 //! with `EDITS_UNSHOWN` until the call names the digest of the text read (`--digest`), and the approval records the edits. An edit that adds a risk needs a new review
-//! ([`new_risk`]): a value in `touches` the review did not read, a `touches` that is or was missing, or a passage about deleting or
-//! contacting that its section did not have as it stands ([`brief_words::risk_lines`]). Spending and a person's hands have no word
-//! list, so `touches` alone says them.
+//! ([`new_risk`]): a value in `touches` the review did not read, or a `touches` that is or was missing.
 //! What the review read of `touches` is held as before ([`held_touches`]). A review of canon before 0.62 stored no contract and
 //! counts for its own text alone.
 //!
@@ -88,8 +84,6 @@
 //! relay's does ([`crate::relay`]), before the code tree and the digest and outside it, so the digest of a brief is the same whoever
 //! approved it. The two markers never share a line.
 
-#[cfg(doc)]
-use crate::brief_words;
 #[cfg(doc)]
 use reviews::{counted, new_risk};
 use schemars::JsonSchema;
@@ -117,7 +111,7 @@ pub(crate) use scope::out_of_scope;
 pub use standing::{
     act_grant, act_refusal, approved_digest, held_keys, load_context, read, Standing,
 };
-pub(crate) use standing::{check_arguments, load_context_over, reviews_may_hold};
+pub(crate) use standing::{check_arguments, load_context_over};
 pub use steps::{steps, warnings};
 pub(crate) use touches::{
     approved_workflow, held_touches, kept_for_a_person, outside, ApprovedWorkflow, Held,

@@ -163,7 +163,7 @@ pub use set_aside::References;
 pub(crate) use structure::excerpt;
 use structure::{
     apply_waivers, chore_rules, coverage, flow_and_detail, placeholders, sections, structure,
-    touches_rules, word_rules, Out, Section,
+    touches_rules, Out, Section,
 };
 
 /// Exit code for blocker findings (D4: a finding is exit 1).
@@ -498,7 +498,6 @@ pub fn evaluate_with_approval(
             "fewer than two known section headings".to_string(),
             "a pre-0.19 brief is read as before; the structure and prose rules do not apply to it. `canon changes create` writes the PRD format".to_string(),
         );
-        word_rules(&mut out, text, &brief, words);
         let (mut findings, waivers) = apply_waivers(
             levels.grade(out.findings),
             brief.frontmatter.as_ref(),
@@ -579,7 +578,6 @@ pub fn evaluate_with_approval(
     }
     code_citations(&mut out, text, &brief, &layout);
     touches_rules(&mut out, &brief, words);
-    word_rules(&mut out, text, &brief, words);
     set_aside_rules(&mut out, text, &secs, language, references);
     let open_questions = secs.iter().find(|s| s.key == "questions").map_or(0, |s| {
         s.body().iter().filter(|l| !is_none_answer(&l.text)).count()

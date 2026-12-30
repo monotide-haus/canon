@@ -3,6 +3,7 @@
 use super::record_role;
 use crate::cli::review::{
     ReviewBriefArgs, ReviewChangeArgs, ReviewCommand, ReviewOptions, ReviewScenarioArgs,
+    ReviewSurfaceArgs,
 };
 use canon_model::{ChangeId, ScenarioId};
 use std::process::ExitCode;
@@ -45,6 +46,47 @@ pub fn run(cmd: ReviewCommand) -> ExitCode {
                 digest,
                 rev,
                 escalation,
+                session_id,
+                reviewer_provider,
+                reviewer_model,
+                reviewer_harness,
+                workflow: workflow_tag.workflow,
+                step: workflow_tag.step,
+                json,
+            },
+        )),
+        ReviewCommand::Surface(ReviewSurfaceArgs {
+            surface,
+            subjects,
+            verdict,
+            fidelity,
+            exceptions,
+            code_scopes,
+            note,
+            project_id,
+            actor_id,
+            rev,
+            session_id,
+            reviewer_provider,
+            reviewer_model,
+            reviewer_harness,
+            workflow_tag,
+            repo,
+            json,
+            ..
+        }) => ExitCode::from(crate::review::run_surface(
+            &repo,
+            &crate::review::SurfaceArgs {
+                surface,
+                subjects,
+                verdict,
+                fidelity,
+                exceptions,
+                code_scopes,
+                note,
+                project_id,
+                actor_id,
+                rev,
                 session_id,
                 reviewer_provider,
                 reviewer_model,

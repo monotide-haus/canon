@@ -20,6 +20,7 @@ impl RuleId {
     pub const EVIDENCE_ROLE: Self = Self("evidence-role");
     pub const EVIDENCE_STALE: Self = Self("evidence-stale");
     pub const CI_RUN_STALE: Self = Self("ci-run-stale");
+    pub const SURFACE_REVIEW_STALE: Self = Self("surface-review-stale");
     pub const TEST_MISSING: Self = Self("test-missing");
     pub const PROOF_LEVEL: Self = Self("proof-level");
     pub const EVIDENCE_BINDING: Self = Self("evidence-binding");
@@ -111,7 +112,7 @@ const fn brief_rule(name: &'static str, default: Level) -> RuleSpec {
 
 /// Every rule that takes a level: the process rules first, then those of a brief. Where two rules are equally strict on one
 /// record, the earlier one names it.
-pub const RULES: [RuleSpec; 57] = [
+pub const RULES: [RuleSpec; 58] = [
     RuleSpec {
         reads: &[RecordKind::Finding, RecordKind::Review],
         ..rule(RuleId::REVIEW_ROUNDS, Level::Off)
@@ -136,6 +137,11 @@ pub const RULES: [RuleSpec; 57] = [
         reads: &[RecordKind::CiRun],
         since: Some("2026-12-29"),
         ..rule(RuleId::CI_RUN_STALE, Level::Warn)
+    },
+    RuleSpec {
+        reads: &[RecordKind::Review],
+        since: Some("2026-12-31"),
+        ..rule(RuleId::SURFACE_REVIEW_STALE, Level::Warn)
     },
     rule(RuleId::TEST_MISSING, Level::Warn),
     corpus_rule(RuleId::PROOF_LEVEL, Level::Off, &[]),
@@ -190,7 +196,7 @@ pub const RULES: [RuleSpec; 57] = [
 
 /// The rules of a brief that say a record is false or a writer has no right. They take no level: a policy that sets one is
 /// wrong.
-pub const FIXED_BRIEF_RULES: [&str; 13] = [
+pub const FIXED_BRIEF_RULES: [&str; 11] = [
     "brief.section-duplicate",
     "brief.flow-duplicate-id",
     "brief.waiver-invalid",
@@ -199,8 +205,6 @@ pub const FIXED_BRIEF_RULES: [&str; 13] = [
     "brief.replaced-decision",
     "brief.design-path",
     "brief.unattributed",
-    "brief.deletion-word",
-    "brief.contact-word",
     "brief.no-kind",
     "brief.touches-missing",
     "brief.pins-changed",

@@ -46,6 +46,14 @@ impl GateCheck for PolicyKeysCheck {
                     "advisory",
                     format!("`advisory` is present but invalid ({detail}); fix it or remove it — a broken section never switches advisory mode on"),
                 )),
+                PolicyDiagnostic::InvalidSection {
+                    section: "hotfix",
+                    detail,
+                } => Some(Violation::new(
+                    FailureClass::UncoveredCell,
+                    "hotfix",
+                    format!("`hotfix` is present but invalid ({detail}); set `hotfix.max_pir_days` to an integer between 1 and 7 or remove the section"),
+                )),
                 // Neither is a wrong level softened by a level.
                 PolicyDiagnostic::InvalidLint(problem) => Some(Violation::new(
                     FailureClass::UncoveredCell,
@@ -108,10 +116,13 @@ mod tests {
             .map(|key| format!("{key}: {{}}\n"))
             .collect();
         // `schema` is a number, not a mapping, and an empty `advisory` is malformed.
-        let policy = policy.replace("schema: {}", "schema: 1").replace(
-            "advisory: {}",
-            "advisory: { until: 2026-01-15, reason: why }",
-        );
+        let policy = policy
+            .replace("schema: {}", "schema: 1")
+            .replace(
+                "advisory: {}",
+                "advisory: { until: 2026-01-15, reason: why }",
+            )
+            .replace("hotfix: {}", "hotfix: { max_pir_days: 7 }");
         assert_eq!(run_with(&policy), Vec::new());
     }
 
