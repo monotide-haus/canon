@@ -563,7 +563,11 @@ fn roadmap_tracking_04_block_validation_cycle_detection_and_required_fields() {
         .persist(&parsed_ev)
         .unwrap();
     let out_after_ledger = shop.run("ada", &["roadmap", "check", "--json"]);
-    assert!(!out_after_ledger.status.success(), "{}", said(&out_after_ledger));
+    assert!(
+        !out_after_ledger.status.success(),
+        "{}",
+        said(&out_after_ledger)
+    );
     let parsed_after: Value = serde_json::from_slice(&out_after_ledger.stdout).unwrap();
     let codes_after: Vec<(&str, &str)> = parsed_after["data"]["violations"]
         .as_array()
@@ -578,7 +582,9 @@ fn roadmap_tracking_04_block_validation_cycle_detection_and_required_fields() {
         "{codes_after:?}"
     );
     assert!(
-        !codes_after.iter().any(|(c, _)| *c == "ROADMAP_TARGET_REQUIRED"),
+        !codes_after
+            .iter()
+            .any(|(c, _)| *c == "ROADMAP_TARGET_REQUIRED"),
         "ledger target should satisfy require_target: {codes_after:?}"
     );
 
