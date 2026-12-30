@@ -333,9 +333,7 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
             Ok(cfg) => cfg,
             Err(error) => return error.emit(COMMAND, args.json),
         };
-        if !config.required {
-            (None, None)
-        } else {
+        if config.required {
             let snapshot = canon_store::snapshot::Snapshot::new(&gate_context.ctx.ledger_root);
             let events = match crate::workflow::record::read_events(&repo, &snapshot) {
                 Ok(events) => events,
@@ -345,12 +343,7 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
                 || changes
                     .iter()
                     .any(|c| crate::workflow::commands::brief_workflow_tag(&repo, c).is_some());
-            if !has_workflow_history {
-                (
-                    None,
-                    Some("legacy-no-workflow-records: covered changes have no workflow events or brief workflow tags".to_string()),
-                )
-            } else {
+            if has_workflow_history {
                 match crate::workflow::commands::check_tag(
                     &repo,
                     args.workflow.as_deref(),
@@ -361,7 +354,14 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
                     Ok(tag) => (tag, None),
                     Err(error) => return error.emit(COMMAND, args.json),
                 }
+            } else {
+                (
+                    None,
+                    Some("legacy-no-workflow-records: covered changes have no workflow events or brief workflow tags".to_string()),
+                )
             }
+        } else {
+            (None, None)
         }
     } else {
         match crate::workflow::commands::check_tag(

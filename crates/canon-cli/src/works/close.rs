@@ -369,13 +369,13 @@ fn require_states(list: &[WorkRow], states: &[RowOutcome]) -> Result<(), CliErro
             Some(state) => match state.state {
                 RowState::Done if state.proof.is_none() => without_proof.push(row.id.clone()),
                 RowState::NotApplicable if state.proof.is_none() => {
-                    without_ground.push(row.id.clone())
+                    without_ground.push(row.id.clone());
                 }
                 RowState::Deferred if state.to.is_none() || state.reason.is_none() => {
-                    without_defer_details.push(row.id.clone())
+                    without_defer_details.push(row.id.clone());
                 }
                 RowState::Dropped if state.reason.is_none() => {
-                    without_drop_reason.push(row.id.clone())
+                    without_drop_reason.push(row.id.clone());
                 }
                 _ => {}
             },

@@ -153,9 +153,7 @@ pub(crate) fn is_bare_reference_only(summary: &str) -> bool {
     for token in trimmed.split_whitespace() {
         if is_bare_ref_token(token) {
             saw_ref = true;
-        } else if is_bare_ref_label(token) {
-            continue;
-        } else {
+        } else if !is_bare_ref_label(token) {
             return false;
         }
     }

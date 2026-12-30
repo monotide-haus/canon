@@ -350,6 +350,10 @@ pub struct Draft {
     pub text: String,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` calls the function with a reference"
+)]
 fn is_zero(n: &usize) -> bool {
     *n == 0
 }

@@ -164,7 +164,7 @@ fn settle_released(
             .map(|h| h.actor);
         let receiver = found.work.receiver().map(str::to_string);
         unblocked.push(UnblockedWork {
-            work_id: found.id.clone(),
+            work_id: found.id,
             holder,
             receiver,
             remaining_waits,

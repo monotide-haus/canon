@@ -52,11 +52,7 @@ fn rev_matches(a: &str, b: &str) -> bool {
     if a == b {
         return true;
     }
-    if a.len() >= 7 && b.len() >= 7 {
-        a.starts_with(&b) || b.starts_with(&a)
-    } else {
-        false
-    }
+    a.len() >= 7 && b.len() >= 7 && (a.starts_with(&b) || b.starts_with(&a))
 }
 
 fn is_live_surface(surface: Option<ObservationSurface>) -> bool {
@@ -353,8 +349,7 @@ fn print_item(item: &ClosingReportItem) {
             .unwrap_or("unverified (inferred)");
         let surface = change
             .surface
-            .map(ObservationSurface::as_str)
-            .unwrap_or("unspecified");
+            .map_or("unspecified", ObservationSurface::as_str);
         crate::say!(
             false,
             "      changed: {} [verified: {} | surface: {}]",
