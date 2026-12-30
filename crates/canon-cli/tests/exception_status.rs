@@ -445,7 +445,6 @@ fn git_head(repo: &Path) -> String {
         .run()
         .unwrap()
         .stdout_trimmed()
-        .to_string()
 }
 
 #[test]
