@@ -175,11 +175,8 @@ pub(crate) fn validate_formal_check(
     }
 
     let Some(kind) = input.kind else {
-        if let Some((flag, _)) = first_set(&all_formal) {
-            return Err(required(
-                "/checkKind",
-                format!("{flag} requires --check-kind"),
-            ));
+        if let Some((flag, ptr)) = first_set(&all_formal) {
+            return Err(required(ptr, format!("{flag} requires --check-kind")));
         }
         return Ok(ValidatedCheckInput::None);
     };
@@ -247,13 +244,13 @@ pub(crate) fn validate_formal_check(
 
     let Some(tool) = input.tool.as_deref() else {
         return Err(required(
-            "/checkTool",
+            "/checkKind",
             format!("`--check-kind {}` requires --check-tool", kind.cli_str()),
         ));
     };
     let Some(model_path) = input.model_path.as_deref() else {
         return Err(required(
-            "/modelPath",
+            "/checkKind",
             format!("`--check-kind {}` requires --model-path", kind.cli_str()),
         ));
     };
@@ -275,7 +272,7 @@ pub(crate) fn validate_formal_check(
         EvidenceCheckKind::Simulation => {
             let Some(property) = input.property.as_deref() else {
                 return Err(required(
-                    "/checkProperty",
+                    "/checkKind",
                     "`--check-kind simulation` requires --check-property".to_string(),
                 ));
             };
@@ -292,7 +289,7 @@ pub(crate) fn validate_formal_check(
         EvidenceCheckKind::ModelCheck => {
             let Some(property) = input.property.as_deref() else {
                 return Err(required(
-                    "/checkProperty",
+                    "/checkKind",
                     "`--check-kind model-check` requires --check-property".to_string(),
                 ));
             };
@@ -307,7 +304,7 @@ pub(crate) fn validate_formal_check(
         EvidenceCheckKind::Proof => {
             let Some(theorem) = input.theorem.as_deref() else {
                 return Err(required(
-                    "/checkTheorem",
+                    "/checkKind",
                     "`--check-kind proof` requires --check-theorem".to_string(),
                 ));
             };

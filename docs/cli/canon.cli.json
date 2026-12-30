@@ -92783,7 +92783,9 @@
             {
               "actor": "ada",
               "id": "5ad569a6",
-              "session": "s1"
+              "ref": "acme/shop@1.2.0",
+              "session": "s1",
+              "waitKind": "release"
             }
           ],
           [
