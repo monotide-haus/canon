@@ -263,6 +263,20 @@
       ]
     },
     {
+      "description": "Independent or self-recorded revalidation of a closed work (0.78).",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "revalidate"
+        }
+      },
+      "$ref": "#/$defs/WorkRevalidation",
+      "required": [
+        "event"
+      ]
+    },
+    {
       "type": "object",
       "properties": {
         "event": {
@@ -434,6 +448,77 @@
         "session_prorata"
       ]
     },
+    "ChangeEntry": {
+      "description": "One narrative change entry recorded on a closed work (0.78).",
+      "type": "object",
+      "properties": {
+        "basis_rev": {
+          "description": "Commit SHA or bundle digest against which the verification was performed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "description": "Optional command that produced the verification check.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exit_code": {
+          "description": "Optional exit code of the verification command.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        },
+        "observation": {
+          "description": "`observed` when `verified_at` passed existence check, `inferred` when omitted.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObservationKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_excerpt": {
+          "description": "Optional short excerpt of the command output.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "description": "Narrative description of what changed (never a bare PR/commit/file reference alone).",
+          "type": "string"
+        },
+        "surface": {
+          "description": "Observation boundary where verification occurred.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObservationSurface"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verified_at": {
+          "description": "Where the change was verified (commit, file path, `evidence:<id>`, URL, or runtime location).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "summary"
+      ]
+    },
     "Deliverable": {
       "description": "What a work can deliver.",
       "type": "string",
@@ -447,6 +532,45 @@
         "table",
         "decision",
         "rows"
+      ]
+    },
+    "DemandOutcome": {
+      "description": "Accounting for one requested demand on a closed work (0.78).",
+      "type": "object",
+      "properties": {
+        "demand": {
+          "description": "Demand identifier or short label (such as a directive part id or requirement name).",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Required reason when `status` is `deferred` or `dropped`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "Final disposition (`done`, `open`, `not_applicable`, `deferred`, `dropped`).",
+          "$ref": "#/$defs/RowState"
+        },
+        "summary": {
+          "description": "Narrative note on how the demand was handled.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "Target work, ticket, or milestone when `status` is `deferred`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "demand",
+        "status"
       ]
     },
     "ImportedAsk": {
@@ -642,6 +766,17 @@
           ],
           "format": "date-time"
         },
+        "wait_kind": {
+          "description": "Structured kind of a `wait` stop; inferred from `what` when absent on legacy records.\nNamed `wait_kind` (not `kind`) because `WorkEvent` flattens both `Envelope` (`kind: \"work_event\"`) and `WorkContent`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaitKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "what": {
           "description": "What the work waits for, or the work it blocks.",
           "type": "string"
@@ -693,6 +828,39 @@
       "required": [
         "repository",
         "reason"
+      ]
+    },
+    "ObservationKind": {
+      "description": "Structural distinction between an observed fact (`verified_at` passed existence check) and an inferred/unverified claim.",
+      "type": "string",
+      "enum": [
+        "observed",
+        "inferred"
+      ]
+    },
+    "ObservationSurface": {
+      "description": "Observation boundary where a change or revalidation was verified (0.78).",
+      "oneOf": [
+        {
+          "description": "Verified on the real user-facing runtime or live service.",
+          "type": "string",
+          "const": "user_live"
+        },
+        {
+          "description": "Verified on the built or deployed artifact, manifest, container, or package shape.",
+          "type": "string",
+          "const": "deploy_shape"
+        },
+        {
+          "description": "Verified through repository tests or local checks.",
+          "type": "string",
+          "const": "repo_test"
+        },
+        {
+          "description": "Verified through internal metrics, logs, or telemetry only.",
+          "type": "string",
+          "const": "internal_metric"
+        }
       ]
     },
     "PassedRefusal": {
@@ -812,6 +980,16 @@
         "reason"
       ]
     },
+    "RevalidationVerdict": {
+      "description": "Outcome of an independent or self-recorded revalidation of a closed work (0.78).",
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "refined",
+        "downgraded",
+        "evicted"
+      ]
+    },
     "RoleId": {
       "description": "kebab-case role slug (`[a-z0-9]+(-[a-z0-9]+)*`), e.g. `implementer`, `reviewer` — joins: not a join-spine key; used by `Actor.role` and `regime_key`'s `<role>` segment",
       "type": "string"
@@ -828,8 +1006,22 @@
             "null"
           ]
         },
+        "reason": {
+          "description": "Required reason when `state` is `deferred` or `dropped`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "state": {
           "$ref": "#/$defs/RowState"
+        },
+        "to": {
+          "description": "Target work, ticket, or milestone when `state` is `deferred`.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -842,7 +1034,9 @@
       "enum": [
         "done",
         "open",
-        "not_applicable"
+        "not_applicable",
+        "deferred",
+        "dropped"
       ]
     },
     "SearchNote": {
@@ -929,6 +1123,37 @@
         "outcome"
       ]
     },
+    "UnmetEntry": {
+      "description": "One unmet, deferred, or dropped item explicitly disclosed on close (0.78).",
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "Required reason when `status` is `deferred` or `dropped`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "Disposition (`open`, `deferred`, or `dropped`).",
+          "$ref": "#/$defs/RowState"
+        },
+        "to": {
+          "description": "Target work, ticket, or milestone when `status` is `deferred`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "what",
+        "status"
+      ]
+    },
     "VarianceReason": {
       "description": "Primary reason actual duration diverged from the raw estimate.",
       "type": "string",
@@ -938,6 +1163,46 @@
         "review_rework",
         "env_failure",
         "under_estimated"
+      ]
+    },
+    "WaitKind": {
+      "description": "Structured kind of a `wait` stop (0.78).",
+      "oneOf": [
+        {
+          "description": "A target date or deadline superseded when a newer due or standing prerequisite wait arrives.",
+          "type": "string",
+          "const": "due"
+        },
+        {
+          "description": "Waiting on another work, pull request, issue, or ticket.",
+          "type": "string",
+          "const": "work"
+        },
+        {
+          "description": "Waiting on a specific `<owner/repo>@<semver>` release.",
+          "type": "string",
+          "const": "release"
+        },
+        {
+          "description": "Waiting on a bounded time window (requires `until` and `note`).",
+          "type": "string",
+          "const": "window"
+        },
+        {
+          "description": "Waiting on a person's decision or handoff.",
+          "type": "string",
+          "const": "person"
+        },
+        {
+          "description": "Waiting on a deployment window.",
+          "type": "string",
+          "const": "deploy_window"
+        },
+        {
+          "description": "Any other wait (requires `note`).",
+          "type": "string",
+          "const": "other"
+        }
       ]
     },
     "WaitSplitStatus": {
@@ -1051,6 +1316,20 @@
           "format": "uint32",
           "minimum": 0
         },
+        "changed": {
+          "description": "Narrative summary of what changed and where it was verified (0.78).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangeEntry"
+          }
+        },
+        "closing_rev": {
+          "description": "Repository HEAD commit at the time of close, used for `basis_rev` freshness checks (0.78).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "current": {
           "description": "Whether this is the one result of its items that is shown first.",
           "type": "boolean"
@@ -1062,6 +1341,20 @@
           ],
           "format": "uint32",
           "minimum": 0
+        },
+        "no_change_reason": {
+          "description": "Explicit reason when the work intentionally made no changes (0.78).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested": {
+          "description": "Structured accounting for each requested demand (0.78).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DemandOutcome"
+          }
         },
         "results": {
           "type": "array",
@@ -1090,6 +1383,13 @@
           ],
           "format": "uint64",
           "minimum": 0
+        },
+        "unmet": {
+          "description": "Unmet, deferred, or dropped items explicitly disclosed at close (0.78).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnmetEntry"
+          }
         },
         "variance_reason": {
           "anyOf": [
@@ -1562,6 +1862,82 @@
         "row"
       ]
     },
+    "WorkRevalidation": {
+      "description": "`revalidate`: post-close verification record with code-enforced session separation (0.78).",
+      "type": "object",
+      "properties": {
+        "basis_rev": {
+          "description": "Commit SHA or bundle digest inspected during revalidation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "callers_checked": {
+          "description": "Whether callers or calling sites of the changed interface were also inspected.",
+          "type": "boolean"
+        },
+        "command": {
+          "description": "Optional command run during revalidation.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exit_code": {
+          "description": "Optional exit code of the revalidation command.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        },
+        "note": {
+          "type": "string"
+        },
+        "output_excerpt": {
+          "description": "Optional short excerpt of the revalidation command output.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revalidated_at": {
+          "description": "UTC date of revalidation as `YYYY-MM-DD`, rendered as `[revalidated YYYY-MM-DD]`.",
+          "type": "string"
+        },
+        "self_only": {
+          "description": "Automatically set to `true` when the verifier session matches the closing author session.",
+          "type": "boolean"
+        },
+        "surface": {
+          "description": "Observation boundary of the revalidation.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObservationSurface"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verdict": {
+          "$ref": "#/$defs/RevalidationVerdict"
+        },
+        "verified_at": {
+          "description": "Where revalidation was performed (commit, file path, `evidence:<id>`, URL, or runtime location).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "verdict",
+        "note",
+        "revalidated_at"
+      ]
+    },
     "WorkRow": {
       "type": "object",
       "properties": {
@@ -1636,6 +2012,17 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "wait_kind": {
+          "description": "Structured kind of a `wait` stop; inferred from `what` when absent on legacy records.\nNamed `wait_kind` (not `kind`) because `WorkEvent` flattens both `Envelope` (`kind: \"work_event\"`) and `WorkContent`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaitKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "what": {
           "description": "What the work waits for, or the work it blocks.",

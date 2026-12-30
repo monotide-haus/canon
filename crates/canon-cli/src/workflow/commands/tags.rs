@@ -209,11 +209,101 @@ pub(crate) fn check_tag_over(
     )
 }
 
+/// Whether `change` was created before `workflows.works_since` (0.78.0):
+/// inspects the earliest RFC 3339 timestamp across:
+/// 1. `RecordKind::Change` ledger records for `change`,
+/// 2. `.canon/changes/<change>/authors.jsonl` entries,
+/// 3. other ledger records (`ChangeState`, `WorkflowEvent`, `Review`, `Finding`) for `change`,
+/// 4. the earliest git commit touching `.canon/changes/<change>/brief.md` via `GitCall`.
+///
+/// Returns `true` only when a concrete creation timestamp is found and is strictly `< works_since`.
+/// A newly written uncommitted change or one created at/after `works_since` returns `false`.
+fn created_before_works_since(
+    repo: &Path,
+    records: &Snapshot,
+    change: &ChangeId,
+    works_since: chrono::DateTime<chrono::Utc>,
+) -> bool {
+    let mut earliest: Option<chrono::DateTime<chrono::Utc>> = None;
+    let mut consider = |at: chrono::DateTime<chrono::Utc>| {
+        earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
+    };
+    let mut scan_kind = |kind: canon_model::envelope::RecordKind| {
+        if let Ok(read) = records.ledger(kind) {
+            for raw in &read.records {
+                if raw.0.get("change_id").and_then(serde_json::Value::as_str)
+                    != Some(change.as_str())
+                {
+                    continue;
+                }
+                if let Some(at) = raw
+                    .0
+                    .get("at")
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(|s| s.parse::<chrono::DateTime<chrono::Utc>>().ok())
+                {
+                    consider(at);
+                }
+            }
+        }
+    };
+
+    scan_kind(canon_model::envelope::RecordKind::Change);
+
+    let authors = crate::authors::read(repo, change);
+    for entry in &authors.list {
+        if let Ok(at) = entry.at.parse::<chrono::DateTime<chrono::Utc>>() {
+            consider(at);
+        }
+    }
+
+    if earliest.is_none() {
+        for kind in [
+            canon_model::envelope::RecordKind::ChangeState,
+            canon_model::envelope::RecordKind::WorkflowEvent,
+            canon_model::envelope::RecordKind::Review,
+            canon_model::envelope::RecordKind::Finding,
+        ] {
+            scan_kind(kind);
+        }
+    }
+
+    if earliest.is_none() {
+        let rel = format!(
+            "{}/{}/{}",
+            canon_model::paths::CHANGES_DIR,
+            change.as_str(),
+            canon_model::paths::BRIEF_FILE
+        );
+        if let Ok(out) = canon_store::git::GitCall::new(repo)
+            .args(["log"])
+            .args(crate::code_commit::records_ref())
+            .args(["--reverse", "--format=%cI", "--", &rel])
+            .run()
+        {
+            if let Some(first_line) = out
+                .stdout_trimmed()
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+            {
+                if let Ok(at) = first_line.parse::<chrono::DateTime<chrono::Utc>>() {
+                    consider(at);
+                }
+            }
+        }
+    }
+
+    earliest.is_some_and(|at| at < works_since)
+}
+
 /// The `workflow:` and `step:` frontmatter keys of `change`'s brief (F3), for `canon briefs check` and every reader
 /// that judges a brief through it. A brief still awaiting its answer is checked like a tag (required mode, version,
-/// step, judgement, order); an approved one only for a workflow and step that still resolve, since the change's
-/// progress after the approval (a revise loop) says nothing about where the brief was written. `tolerance` is that of the
-/// write the brief is read for (`canon reviews brief`); checking or approving a brief answers by the levels alone.
+/// step, judgement, order) unless `workflows.works_since` is configured and the change was created before it (0.78.0);
+/// an approved brief or a pre-`works_since` unapproved brief is checked only for a workflow and step that still
+/// resolve, so enabling `workflows.required` or raising `workflows.min_versions` never turns older unapproved briefs
+/// `unreadable` or forces re-approval. `tolerance` is that of the write the brief is read for (`canon reviews brief`);
+/// checking or approving a brief answers by the levels alone.
 pub fn check_brief_tag(
     repo: &Path,
     records: &Snapshot,
@@ -251,7 +341,11 @@ pub fn check_brief_tag(
             crate::served::in_brief(change.as_str())
         )))
     };
-    if !approved {
+    let grandfathered = !approved
+        && super::define::config(repo)?
+            .works_since
+            .is_some_and(|since| created_before_works_since(repo, records, change, since));
+    if !approved && !grandfathered {
         return tolerance
             .spelled(spell, |tolerance| {
                 super::record::check_tag(

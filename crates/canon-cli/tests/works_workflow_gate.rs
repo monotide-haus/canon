@@ -694,3 +694,285 @@ steps:
     );
     assert_eq!(done_new["ok"], true);
 }
+
+fn clean_chore_brief(frontmatter: &str) -> String {
+    format!(
+        "{frontmatter}# Clean up internal helper\n\n## Intent\n\nRemove duplicated formatting helper without changing output.\n\n## Scope\n\n- Internal helper only.\n\n## Acceptance\n\n- Existing test suite passes unchanged.\n\n## Out of scope\n\n- Any user-visible change.\n"
+    )
+}
+
+#[test]
+fn briefs_created_before_works_since_are_not_refused_by_required_or_min_versions() {
+    let shop = workflow_shop(None);
+    let v2 = r"schema: workflow/1
+id: feature-flow
+version: 2.0.0
+title: Feature workflow v2
+extends: feature-flow@1.0.0
+steps:
+  - id: search-and-research
+    before: design
+    title: Search and research first
+    skippable: false
+    requires: []
+    evidence:
+      required: false
+      kind: path
+    next: [design]
+";
+    write(shop.repo(), ".canon/workflows/feature-flow/2.0.0.yaml", v2);
+    shop.ok("ada", &["workflows", "lock"]);
+
+    // Temporarily disable required while authoring legacy unapproved changes.
+    let cfg_off = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: false\n";
+    write(shop.repo(), "canon.yaml", cfg_off);
+
+    shop.ok(
+        "ada",
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "legacy-subj",
+            "--domain",
+            "dev",
+            "--title",
+            "Legacy subject",
+        ],
+    );
+    // 1. Legacy unapproved change with NO workflow:/step: frontmatter.
+    shop.ok(
+        "ada",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "legacy-no-tag",
+            "--subject",
+            "legacy-subj",
+            "--change-kind",
+            "chore",
+            "--title",
+            "Legacy without tag",
+        ],
+    );
+    write(
+        shop.repo(),
+        ".canon/changes/legacy-no-tag/brief.md",
+        &clean_chore_brief("---\nkind: chore\ntouches: []\n---\n\n"),
+    );
+
+    // 2. Legacy unapproved change tagged with older version feature-flow@1.0.0.
+    shop.ok(
+        "ada",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "legacy-old-ver",
+            "--subject",
+            "legacy-subj",
+            "--change-kind",
+            "chore",
+            "--title",
+            "Legacy old version",
+        ],
+    );
+    write(
+        shop.repo(),
+        ".canon/changes/legacy-old-ver/brief.md",
+        &clean_chore_brief(
+            "---\nkind: chore\ntouches: []\nworkflow: feature-flow@1.0.0\nstep: design\n---\n\n",
+        ),
+    );
+
+    // 3. Bare git-committed legacy brief (no Change record and no authors.jsonl) committed before cutoff.
+    write(
+        shop.repo(),
+        ".canon/changes/legacy-git-only/brief.md",
+        &clean_chore_brief(
+            "---\nkind: chore\ntouches: []\nworkflow: feature-flow@1.0.0\nstep: design\n---\n\n",
+        ),
+    );
+    git(shop.repo(), &["add", ".canon/changes/legacy-git-only/brief.md"]);
+    git(shop.repo(), &["commit", "-qm", "add bare legacy brief"]);
+
+    // Enable required: true + min_versions: 2.0.0 with works_since in the future:
+    // all three legacy changes were created BEFORE works_since -> none becomes unreadable or refused.
+    let cfg_future = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n  works_since: \"2099-01-01T00:00:00Z\"\n  min_versions:\n    feature-flow: \"2.0.0\"\n";
+    write(shop.repo(), "canon.yaml", cfg_future);
+
+    for slug in ["legacy-no-tag", "legacy-old-ver", "legacy-git-only"] {
+        let checked = shop.answer("ada", &["briefs", "check", slug]);
+        assert_eq!(
+            checked["ok"], true,
+            "pre-works_since brief {slug} must not be refused: {checked}"
+        );
+        let got = shop.answer("ada", &["changes", "get", slug]);
+        assert_eq!(got["ok"], true, "changes get {slug}: {got}");
+        assert_ne!(
+            got["data"]["status"], "unreadable",
+            "pre-works_since change {slug} must not become unreadable: {got}"
+        );
+    }
+
+    // Move works_since into the past: newly created changes AT/AFTER works_since ARE refused.
+    let cfg_past = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n  works_since: \"2020-01-01T00:00:00Z\"\n  min_versions:\n    feature-flow: \"2.0.0\"\n";
+    write(shop.repo(), "canon.yaml", cfg_past);
+
+    shop.ok(
+        "bo",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "post-no-tag",
+            "--subject",
+            "legacy-subj",
+            "--change-kind",
+            "chore",
+            "--title",
+            "Post cutoff without tag",
+        ],
+    );
+    write(
+        shop.repo(),
+        ".canon/changes/post-no-tag/brief.md",
+        &clean_chore_brief("---\nkind: chore\ntouches: []\n---\n\n"),
+    );
+    let refused_no_tag = shop.refused("bo", &["briefs", "check", "post-no-tag"], "WORKFLOW_REQUIRED");
+    assert_eq!(refused_no_tag["code"], "WORKFLOW_REQUIRED");
+
+    shop.ok(
+        "bo",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "post-old-ver",
+            "--subject",
+            "legacy-subj",
+            "--change-kind",
+            "chore",
+            "--title",
+            "Post cutoff old version",
+        ],
+    );
+    write(
+        shop.repo(),
+        ".canon/changes/post-old-ver/brief.md",
+        &clean_chore_brief(
+            "---\nkind: chore\ntouches: []\nworkflow: feature-flow@1.0.0\nstep: design\n---\n\n",
+        ),
+    );
+    let refused_old_ver = shop.refused(
+        "bo",
+        &["briefs", "check", "post-old-ver"],
+        "WORKFLOW_RETIRE_CONFLICT",
+    );
+    assert_eq!(refused_old_ver["reason"], "WORKFLOW_RETIRED");
+}
+
+#[test]
+fn approved_brief_keeps_approval_after_workflows_required_and_min_versions_enabled() {
+    let shop = workflow_shop(None);
+    let v2 = r"schema: workflow/1
+id: feature-flow
+version: 2.0.0
+title: Feature workflow v2
+extends: feature-flow@1.0.0
+steps:
+  - id: search-and-research
+    before: design
+    title: Search and research first
+    skippable: false
+    requires: []
+    evidence:
+      required: false
+      kind: path
+    next: [design]
+";
+    write(shop.repo(), ".canon/workflows/feature-flow/2.0.0.yaml", v2);
+    shop.ok("ada", &["workflows", "lock"]);
+
+    // Author and approve a brief BEFORE workflows.required and min_versions are enabled.
+    let cfg_off = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: false\n";
+    write(shop.repo(), "canon.yaml", cfg_off);
+    shop.ok(
+        "ada",
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "approved-subj",
+            "--domain",
+            "dev",
+            "--title",
+            "Approved subject",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "already-approved",
+            "--subject",
+            "approved-subj",
+            "--change-kind",
+            "chore",
+            "--title",
+            "Already approved change",
+        ],
+    );
+    write(
+        shop.repo(),
+        ".canon/changes/already-approved/brief.md",
+        &clean_chore_brief("---\nkind: chore\ntouches: []\n---\n\n"),
+    );
+
+    // Approve directly as a human (no CANON_ROLE).
+    let approve_out = hermetic::canon()
+        .current_dir(shop.repo())
+        .args([
+            "briefs",
+            "approve",
+            "already-approved",
+            "--approver",
+            "Journey",
+            "--note",
+            "approved before gate activation",
+            "--json",
+        ])
+        .output()
+        .expect("run briefs approve");
+    assert_eq!(
+        approve_out.status.code(),
+        Some(0),
+        "briefs approve failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&approve_out.stdout),
+        String::from_utf8_lossy(&approve_out.stderr)
+    );
+
+    // Enable required: true + min_versions: 2.0.0 even with works_since in the past.
+    let cfg_strict = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n  works_since: \"2020-01-01T00:00:00Z\"\n  min_versions:\n    feature-flow: \"2.0.0\"\n";
+    write(shop.repo(), "canon.yaml", cfg_strict);
+
+    // The approved brief must stay approved without requiring re-approval.
+    let check = shop.answer("ada", &["briefs", "check", "already-approved"]);
+    assert_eq!(
+        check["ok"], true,
+        "approved brief must keep passing briefs check after gate activation: {check}"
+    );
+    let got = shop.answer("ada", &["changes", "get", "already-approved"]);
+    assert_eq!(got["ok"], true, "changes get failed: {got}");
+    assert_eq!(
+        got["data"]["status"], "approved",
+        "approved brief must retain approved status without re-approval: {got}"
+    );
+    assert_eq!(
+        got["data"]["approval"]["current"], true,
+        "approval must remain current: {got}"
+    );
+}

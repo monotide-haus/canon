@@ -79,7 +79,7 @@
         "path": "crates/canon-model/schemas/work_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:a3a1af741a98bcb1164256f29ca8576aebf80f45c7287a41eb2a5834e661ea9f",
+      "schema_digest": "sha256:59535cf5502ffdc5dcc678d4bc431522c80085157e04dc5fc2ff060126deda09",
       "decision": "change:canon-0-77-exception-statuses"
     },
     {
@@ -93,7 +93,7 @@
         "path": "crates/canon-model/schemas/review.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:94ae4f52d3b7b9cd67df5b68f5b18073f7cc5486a4f9273342b962c43c2ac393",
+      "schema_digest": "sha256:d63d68de57e435173dfdbed84e0a6d2374a5bec287d096dca97ea91f2e04d37a",
       "decision": "change:canon-0-77-exception-statuses"
     },
     {
@@ -150,7 +150,7 @@
       },
       "generation": 3,
       "schema_digest": "sha256:a84c5692babad69bcfc363bcf3373f18bbbc3c1edfdcfc3b27ff369c8545c402",
-      "decision": "change:canon-0-78-formal-and-work-closing"
+      "decision": "change:canon-0-77-exception-statuses"
     },
     {
       "id": "subject",
@@ -177,7 +177,7 @@
         "path": "crates/canon-model/schemas/finding.schema.json"
       },
       "generation": 3,
-      "schema_digest": "sha256:d743412aabb9db1f15649118ceae711debcab2fb7b764874addf4206fa9ac6ba",
+      "schema_digest": "sha256:6b8b15fbaea315293e1d547c67496a58d945b5546c0b196ae368348e61aab531",
       "decision": "change:canon-0-77-exception-statuses"
     },
     {

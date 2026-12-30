@@ -77,6 +77,13 @@
         }
       ]
     },
+    "expected_outcome": {
+      "description": "What the reviewer expected instead (0.78.0, `--expected-outcome`). Carried over on close.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "file_quote": {
       "description": "TextQuoteSelector lines extracted from a ranged `--file-ref` at the reviewed revision (0.58a F3).",
       "anyOf": [
@@ -132,6 +139,13 @@
     "kind": {
       "$ref": "#/$defs/RecordKind"
     },
+    "observed": {
+      "description": "What the reviewer observed when reproducing the defect (0.78.0, `--observed`). Carried over on close.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "pointer": {
       "description": "RFC 6901 JSON Pointer target inside a committed newest-generation record (0.58a F5).",
       "anyOf": [
@@ -145,6 +159,13 @@
     },
     "reason": {
       "description": "Why the closing version closed it (0.25, #98): the rationale a\n`rejected` or `deferred` finding owes its reader, optional on\n`fixed`. Absent on every record written before 0.25 and on an\n`open` finding, and absent from the wire then, so an old record\nre-serializes byte-identically. Part of the disposition\ntransition, not of the finding's identity\n([`Finding::is_disposition_transition_of`]).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "repro_cmd": {
+      "description": "The command that reproduces the defect (0.78.0, `--repro-cmd`). Carried over on close.",
       "type": [
         "string",
         "null"

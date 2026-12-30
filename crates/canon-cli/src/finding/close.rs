@@ -1224,7 +1224,7 @@ mod tests {
             1,
             FindingDisposition::Fixed,
         );
-        close.resolution_rev = Some(head);
+        close.resolution_rev = Some(head.to_string());
         assert_eq!(run_close(dir.path(), &close), 0);
 
         let staged = staged_bodies(dir.path());

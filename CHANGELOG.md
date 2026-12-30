@@ -16,6 +16,7 @@ Add formal verification evidence and policy gates (GT-1507), operator-verifiable
 
 ### Fixed
 
+- `canon briefs check` / `canon changes list`: honor `workflows.works_since` for unapproved legacy briefs created before the cutoff so enabling `workflows.required: true` or raising `workflows.min_versions` does not mark older unapproved briefs `unreadable`, while preserving existing approvals without re-approval.
 - `canon works close`: fail loudly when reading malformed `WorkflowEvent` JSON instead of silently skipping it, and emit the `WORKFLOW_REQUIRED` warning on idempotent replay when the stored closing recorded `workflow_unstarted: true`.
 
 ## 0.77.1 (2026-12-31)

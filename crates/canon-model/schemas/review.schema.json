@@ -69,6 +69,10 @@
         }
       ]
     },
+    "clean_pass": {
+      "description": "`true` when the reviewer explicitly attested a clean pass with zero remaining defects (0.78.0, `--clean-pass`). Absent unless `true`.",
+      "type": "boolean"
+    },
     "code_tree": {
       "description": "The git tree id of the code the writing command saw (0.28 D7b):\nthe working tree for the default `HEAD`, the commit's own code for\nan explicit rev; `.canon/`, spec roots and `code.exclude` are not\npart of it. Absent on a record written before 0.28.",
       "type": [
@@ -86,6 +90,15 @@
         "string",
         "null"
       ]
+    },
+    "dropped_count": {
+      "description": "Number of candidate defects the reviewer dropped after verification (0.78.0, `--dropped-count`). Absent when unset.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
     },
     "fixes_seen": {
       "description": "The blockers closed `fixed` whose fix this review is the look at (0.68). Decided when the review is recorded, from what\nwas on record then. Absent when none waited for it.",
@@ -843,6 +856,13 @@
         "verdict": {
           "description": "Overall verdict for the surface.",
           "$ref": "#/$defs/SurfaceVerdict"
+        },
+        "workflow_exempt_reason": {
+          "description": "Reason workflow tagging was exempted when `workflows.required: true` (e.g. legacy subjects with no workflow records).",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
