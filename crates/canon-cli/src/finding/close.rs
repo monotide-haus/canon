@@ -1218,12 +1218,7 @@ mod tests {
         assert_eq!(run_add(dir.path(), &add), 0);
         promote_staged(dir.path());
 
-        let mut close = close_args(
-            "s44-spec-derived-worklist",
-            1,
-            1,
-            FindingDisposition::Fixed,
-        );
+        let mut close = close_args("s44-spec-derived-worklist", 1, 1, FindingDisposition::Fixed);
         close.resolution_rev = Some(head.to_string());
         assert_eq!(run_close(dir.path(), &close), 0);
 
@@ -1231,10 +1226,7 @@ mod tests {
         assert_eq!(staged.len(), 1);
         let closed = Finding::from_body(&staged[0]).expect("closed finding parses");
         assert_eq!(closed.repro_cmd.as_deref(), Some("cargo test -p canon-cli"));
-        assert_eq!(
-            closed.observed.as_deref(),
-            Some("exit 101: panic in close")
-        );
+        assert_eq!(closed.observed.as_deref(), Some("exit 101: panic in close"));
         assert_eq!(
             closed.expected_outcome.as_deref(),
             Some("exit 0: finding closed")

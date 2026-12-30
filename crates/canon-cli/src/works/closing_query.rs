@@ -255,8 +255,7 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
                 })
                 || c.rows.iter().any(|r| {
                     r.state == RowState::Open
-                        || (r.state == RowState::Deferred
-                            && (r.to.is_none() || r.reason.is_none()))
+                        || (r.state == RowState::Deferred && (r.to.is_none() || r.reason.is_none()))
                         || (r.state == RowState::Dropped && r.reason.is_none())
                 })
         });

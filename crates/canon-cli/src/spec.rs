@@ -443,7 +443,10 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("works searched", &["id", "actor"]),
     ("works save", &["id", "file", "actor"]),
     ("works settle", &["id", "actor"]),
-    ("works settle-released", &["releaseRepo", "releaseVersion", "actor"]),
+    (
+        "works settle-released",
+        &["releaseRepo", "releaseVersion", "actor"],
+    ),
     ("works take-over", &["id", "reason", "actor"]),
     ("works verify", &["id", "verdict", "note", "actor"]),
     ("works wait", &["id", "actor"]),

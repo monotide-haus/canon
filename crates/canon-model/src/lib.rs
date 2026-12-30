@@ -92,8 +92,7 @@ pub use records::{
     StepOrigin, StepState, StrategyItem, StrategyPromotionApproval, StrategyRef,
     StrategyRollbackApproval, Subject, SubjectStatus, SubjectStepStatus, SurfaceFidelity,
     SurfaceFidelityError, SurfaceReview, SurfaceVerdict, SurfaceVerdictError, Task, TaskStatus,
-    Trajectory, VerifyVerdict, WaivedViolation,
-    WorkflowEvent, WorkflowEventKind,
+    Trajectory, VerifyVerdict, WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
 pub use work_event::{

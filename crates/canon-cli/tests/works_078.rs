@@ -19,7 +19,15 @@ fn track_b_01_all_seven_wait_kinds_and_board_rollup() {
     // 1. work
     let w_work = shop.ok(
         "ada",
-        &["works", "wait", &work, "--wait-kind", "work", "--on", &other],
+        &[
+            "works",
+            "wait",
+            &work,
+            "--wait-kind",
+            "work",
+            "--on",
+            &other,
+        ],
     );
     assert_eq!(w_work["event"].is_string(), true);
 
@@ -132,7 +140,11 @@ fn track_b_01_all_seven_wait_kinds_and_board_rollup() {
         "due",
         "other",
     ] {
-        assert_eq!(by_kind[kind], json!(1), "board summary.waitsByKind.{kind}: {board:#}");
+        assert_eq!(
+            by_kind[kind],
+            json!(1),
+            "board summary.waitsByKind.{kind}: {board:#}"
+        );
     }
     assert_eq!(board["summary"]["overdueDue"], json!(1), "{board:#}");
     let work_row = board["works"]
@@ -294,7 +306,10 @@ fn track_b_03_due_wait_auto_settles_on_new_due_and_prerequisite_wait() {
         .filter(|w| w.get("settled").is_none())
         .collect();
     assert_eq!(open_after_replace.len(), 1, "{after_replace:#}");
-    assert_eq!(open_after_replace[0]["until"], json!("2020-02-10T00:00:00Z"));
+    assert_eq!(
+        open_after_replace[0]["until"],
+        json!("2020-02-10T00:00:00Z")
+    );
 
     // Adding a prerequisite wait (person) auto-settles the overdue due wait (still 1 open wait: person)
     shop.ok(
@@ -317,7 +332,11 @@ fn track_b_03_due_wait_auto_settles_on_new_due_and_prerequisite_wait() {
         .filter(|w| w.get("settled").is_none())
         .collect();
     assert_eq!(open_after_prereq.len(), 1, "{after_prereq:#}");
-    assert_eq!(open_after_prereq[0]["waitKind"], json!("person"), "{after_prereq:#}");
+    assert_eq!(
+        open_after_prereq[0]["waitKind"],
+        json!("person"),
+        "{after_prereq:#}"
+    );
 }
 
 #[test]
@@ -359,7 +378,12 @@ fn track_b_04_wait_rejections_and_cycle_detection() {
     // 2. release wait on already-tagged local version -> WORK_STATE_CONFLICT
     git(
         shop.repo(),
-        &["remote", "add", "origin", "https://github.com/acme/shop.git"],
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/acme/shop.git",
+        ],
     );
     git(shop.repo(), &["tag", "v1.0.0"]);
     shop.refused(
@@ -625,7 +649,11 @@ fn track_c_02_verify_self_only_revalidation_and_report_hoisting() {
         ],
     );
     assert_eq!(indep_evict["selfOnly"], json!(false), "{indep_evict:#}");
-    assert_eq!(indep_evict["callersChecked"], json!(true), "{indep_evict:#}");
+    assert_eq!(
+        indep_evict["callersChecked"],
+        json!(true),
+        "{indep_evict:#}"
+    );
 
     // Author tries to confirm again in same session -> still self_only, must NOT clear independent eviction!
     shop.ok(
@@ -716,7 +744,10 @@ fn track_c_03_directive_numbered_demands_and_terminal_states() {
         ],
     );
 
-    let work = shop.opened("ada", &["design#login", "--directive", "41/1", "--directive", "41/2"]);
+    let work = shop.opened(
+        "ada",
+        &["design#login", "--directive", "41/1", "--directive", "41/2"],
+    );
 
     // Omitting 41/2 is refused with WORK_RESULT_INVALID
     shop.refused(

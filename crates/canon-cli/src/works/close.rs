@@ -663,8 +663,9 @@ fn read_workflow_events(repo: &Path) -> Result<Vec<WorkflowEvent>, CliError> {
     read.records
         .iter()
         .map(|raw| {
-            serde_json::from_value::<WorkflowEvent>(raw.0.clone())
-                .map_err(|e| crate::read_cause::repo_error(format!("malformed workflow_event record: {e}")))
+            serde_json::from_value::<WorkflowEvent>(raw.0.clone()).map_err(|e| {
+                crate::read_cause::repo_error(format!("malformed workflow_event record: {e}"))
+            })
         })
         .collect()
 }

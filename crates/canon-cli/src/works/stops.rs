@@ -80,8 +80,11 @@ fn cmp_prerelease(a: &str, b: &str) -> std::cmp::Ordering {
 
 /// Returns true when `actual >= target` under semantic version ordering (stable > pre-release).
 pub(crate) fn semver_ge(actual: &SemVer, target: &SemVer) -> bool {
-    match (actual.major, actual.minor, actual.patch).cmp(&(target.major, target.minor, target.patch))
-    {
+    match (actual.major, actual.minor, actual.patch).cmp(&(
+        target.major,
+        target.minor,
+        target.patch,
+    )) {
         std::cmp::Ordering::Greater => true,
         std::cmp::Ordering::Less => false,
         std::cmp::Ordering::Equal => match (&actual.pre, &target.pre) {
@@ -326,15 +329,12 @@ pub(crate) fn check_wait(args: &WorkWaitArgs) -> Result<(), CliError> {
                 )));
             }
             if !note_nonempty {
-                return Err(refused(
-                    "INPUT_INVALID",
-                    "a `window` wait requires `--note <TEXT>`",
-                )
-                .reason("VALIDATOR")
-                .field("/note")
-                .hint(atip::Hint::text(
-                    "describe the window with `--note <TEXT>`",
-                )));
+                return Err(
+                    refused("INPUT_INVALID", "a `window` wait requires `--note <TEXT>`")
+                        .reason("VALIDATOR")
+                        .field("/note")
+                        .hint(atip::Hint::text("describe the window with `--note <TEXT>`")),
+                );
             }
         }
         WaitKind::Other => {

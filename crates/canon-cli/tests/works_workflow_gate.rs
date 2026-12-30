@@ -794,7 +794,10 @@ steps:
             "---\nkind: chore\ntouches: []\nworkflow: feature-flow@1.0.0\nstep: design\n---\n\n",
         ),
     );
-    git(shop.repo(), &["add", ".canon/changes/legacy-git-only/brief.md"]);
+    git(
+        shop.repo(),
+        &["add", ".canon/changes/legacy-git-only/brief.md"],
+    );
     git(shop.repo(), &["commit", "-qm", "add bare legacy brief"]);
 
     // Enable required: true + min_versions: 2.0.0 with works_since in the future:
@@ -840,7 +843,11 @@ steps:
         ".canon/changes/post-no-tag/brief.md",
         &clean_chore_brief("---\nkind: chore\ntouches: []\n---\n\n"),
     );
-    let refused_no_tag = shop.refused("bo", &["briefs", "check", "post-no-tag"], "WORKFLOW_REQUIRED");
+    let refused_no_tag = shop.refused(
+        "bo",
+        &["briefs", "check", "post-no-tag"],
+        "WORKFLOW_REQUIRED",
+    );
     assert_eq!(refused_no_tag["code"], "WORKFLOW_REQUIRED");
 
     shop.ok(

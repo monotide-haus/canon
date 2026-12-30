@@ -468,7 +468,14 @@ fn legacy_subject_without_workflow_records_exempts_surface_review_tag_and_record
     let (code, body) = run_canon_json(
         dir.path(),
         &[
-            "subjects", "create", "--id", "legacy-svc", "--domain", "core", "--title", "Legacy",
+            "subjects",
+            "create",
+            "--id",
+            "legacy-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Legacy",
         ],
     );
     assert_eq!(code, 0, "{body:#}");
@@ -537,7 +544,14 @@ fn legacy_subject_without_workflow_records_exempts_surface_review_tag_and_record
     let (code, body) = run_canon_json(
         dir.path(),
         &[
-            "subjects", "create", "--id", "modern-svc", "--domain", "core", "--title", "Modern",
+            "subjects",
+            "create",
+            "--id",
+            "modern-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Modern",
         ],
     );
     assert_eq!(code, 0, "{body:#}");
@@ -605,7 +619,10 @@ fn surface_review_code_scope_uses_canon_code_commit_and_triple_dot_diff() {
 
     write_rel(dir.path(), "src/app.rs", "pub fn app() -> u32 { 1 }\n");
     git(dir.path(), &["add", "-A"]);
-    git(dir.path(), &["commit", "-q", "-m", "commit B modifies src/app.rs"]);
+    git(
+        dir.path(),
+        &["commit", "-q", "-m", "commit B modifies src/app.rs"],
+    );
     let commit_b = git_head(dir.path());
 
     let (code, body) = run_canon_json(
@@ -690,7 +707,10 @@ fn surface_review_code_scope_uses_canon_code_commit_and_triple_dot_diff() {
     git(dir.path(), &["checkout", "-q", "main"]);
     write_rel(dir.path(), "src/app.rs", "pub fn app() -> u32 { 2 }\n");
     git(dir.path(), &["add", "-A"]);
-    git(dir.path(), &["commit", "-q", "-m", "commit C modifies src/app.rs"]);
+    git(
+        dir.path(),
+        &["commit", "-q", "-m", "commit C modifies src/app.rs"],
+    );
     let commit_c = git_head(dir.path());
     git(dir.path(), &["update-ref", "--no-deref", "HEAD", &commit_a]);
 

@@ -84,12 +84,11 @@ fn verify(args: &WorkVerifyArgs) -> Result<(WorkVerifyReport, bool), CliError> {
             .last()
             .map(|(ev, _)| ev)
             .or_else(|| call.found.work.end().map(|e| e.event));
-        let self_only = author_event.is_some_and(|close_event| {
-            match &close_event.envelope.actor.session_id {
+        let self_only =
+            author_event.is_some_and(|close_event| match &close_event.envelope.actor.session_id {
                 Some(author_session) => author_session.as_str() == call.caller.session.as_str(),
                 None => close_event.envelope.actor.agent_id == call.caller.actor,
-            }
-        });
+            });
 
         let revalidated_at = Utc::now().format("%Y-%m-%d").to_string();
         let revalidation = WorkRevalidation {

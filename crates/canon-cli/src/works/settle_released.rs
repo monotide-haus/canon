@@ -122,17 +122,8 @@ fn settle_released(
         let work_id =
             WorkId::parse(&found.id).map_err(|error| failed("INTERNAL", error.to_string()))?;
         let held = hold::read(place.db.conn(), &found.repository, &found.id)?;
-        let caller_hold = held
-            .as_ref()
-            .filter(|h| h.is_of(&caller))
-            .map(|h| h.number);
-        let mut seq = found
-            .work
-            .events
-            .iter()
-            .map(|e| e.seq)
-            .max()
-            .unwrap_or(0);
+        let caller_hold = held.as_ref().filter(|h| h.is_of(&caller)).map(|h| h.number);
+        let mut seq = found.work.events.iter().map(|e| e.seq).max().unwrap_or(0);
         let mut events = Vec::with_capacity(matching.len());
         let mut settled_for_work = Vec::with_capacity(matching.len());
         for (wait_event_id, target) in matching {
