@@ -36,6 +36,9 @@ pub const SITES: &[Site] = &[
     site("evidence/argument_checks.rs:check_proof:EVIDENCE_ARGUMENT_INVALID#1", Kind::Validator { command: "evidence add", arguments: &["environment"] }),
     site("evidence/argument_checks.rs:check_proof:EVIDENCE_ARGUMENT_INVALID#2", Kind::Validator { command: "evidence add", arguments: &["environment"] }),
     site("evidence/argument_checks.rs:check_proof:EVIDENCE_ARGUMENT_CONFLICT#1", Kind::Validator { command: "evidence add", arguments: &["proof", "environment"] }),
+    site("evidence/argument_checks.rs:validate_formal_check:EVIDENCE_ARGUMENT_CONFLICT#1", Kind::Validator { command: "evidence add", arguments: &["check-kind", "validation", "check-tool", "model-path", "check-property", "check-theorem", "check-samples", "check-max-steps", "check-seed", "check-bound", "check-axiom", "check-assumption", "check-replay-ref"] }),
+    site("evidence/argument_checks.rs:validate_formal_check:EVIDENCE_ARGUMENT_REQUIRED#1", Kind::Validator { command: "evidence add", arguments: &["check-kind", "check-tool", "model-path", "check-property", "check-theorem", "check-samples", "check-max-steps", "check-seed", "check-bound", "check-axiom", "check-assumption", "check-replay-ref"] }),
+    site("evidence/argument_checks.rs:validate_formal_check:EVIDENCE_ARGUMENT_INVALID#1", Kind::Validator { command: "evidence add", arguments: &["model-path"] }),
     site("evidence/argument_checks.rs:check_audit:EVIDENCE_ARGUMENT_CONFLICT#1", Kind::Validator { command: "evidence audit", arguments: &["proof", "environment"] }),
     site("evidence/add_all.rs:run_add_all:EVIDENCE_ARGUMENT_INVALID#1", Kind::Unreachable("the scenario ids come from the indexed scenarios of the spec root, which parsed as scenario ids when they were indexed")),
     // ------------------------------------------------------------------------------------------ finding/

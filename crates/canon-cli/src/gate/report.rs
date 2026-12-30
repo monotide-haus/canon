@@ -84,6 +84,29 @@ pub struct GateAlcoaSummary {
     pub inconsistent: usize,
 }
 
+/// A previously verified formal property or theorem no longer verified by the cell's latest evidence.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateRemovedProperty {
+    pub subject: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    pub model_path: String,
+    pub property: String,
+}
+
+/// An explicit assumption added to a formal check since the reviewed (or earliest) formal baseline.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GateAddedAssumption {
+    pub subject: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    pub model_path: String,
+    pub property: String,
+    pub assumption: String,
+}
+
 /// `canon gate check`: violations and advisories. On exit 1 the report stays in `data`.
 #[derive(Debug, Default, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +121,12 @@ pub struct GateCheckReport {
     /// What a check of a pull request or of a named commit came to (0.63); absent from any other check.
     #[serde(flatten)]
     pub asked: Option<GateAsked>,
+    /// Formal properties or theorems removed since the reviewed (or earliest) formal baseline; absent when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub removed_properties: Vec<GateRemovedProperty>,
+    /// Explicit assumptions added to formal checks since the reviewed (or earliest) formal baseline; absent when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub added_assumptions: Vec<GateAddedAssumption>,
     /// What fails the check.
     pub violations: Vec<GateViolation>,
     /// What the lint rules below `error` say (0.73) and the process problems advisory mode lets pass (0.62), shaped like
@@ -203,8 +232,9 @@ impl crate::reports::Report for GateCheckReport {
     /// 1.1 (0.62): the optional `warnings` and `advisoryMode`. 1.2 (0.62.3): the optional `waivedRequirements`. What 0.63
     /// adds is in the answers to the new arguments and environment only, so every other answer keeps its bytes. 1.3
     /// (0.70): the optional `waivedRequirements[].reason` and `staleEvidence`. 1.4 (0.73): the optional `rule` and `level` of a
-    /// violation, `passedOver`, `lowered` and `triggerClaims`.
-    const SCHEMA_VERSION: &'static str = "1.4";
+    /// violation, `passedOver`, `lowered` and `triggerClaims`. 1.5 (0.78): the optional `removedProperties` and
+    /// `addedAssumptions` formal-check summaries.
+    const SCHEMA_VERSION: &'static str = "1.5";
 }
 
 /// A requirement a waiver is among the answers to: whose waiver, and why.

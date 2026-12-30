@@ -21500,6 +21500,167 @@
           },
           {
             "cli": {
+              "valueName": "KIND"
+            },
+            "help": "Verification check method (`test`, `simulation`, `model-check` or `proof`). Formal methods bind `--model-path` by sha256 so model edits stale this evidence",
+            "name": "checkKind",
+            "possibleValues": [
+              "test",
+              "simulation",
+              "model-check",
+              "proof"
+            ],
+            "valueType": "enum",
+            "x-canon": {
+              "option": "--check-kind"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Formal verification tool identifier (for example `quint`, `apalache`, `lean4`), required with `--check-kind simulation|model-check|proof`",
+            "name": "checkTool",
+            "x-canon": {
+              "option": "--check-tool"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "PATH"
+            },
+            "help": "Repository-relative `/`-separated path to the formal model or proof file; canon hashes its bytes into `check.model_digest`",
+            "name": "modelPath",
+            "x-canon": {
+              "option": "--model-path"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Checked property or invariant name, required with `--check-kind simulation|model-check`",
+            "name": "checkProperty",
+            "x-canon": {
+              "option": "--check-property"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Proven theorem name, required with `--check-kind proof`",
+            "name": "checkTheorem",
+            "x-canon": {
+              "option": "--check-theorem"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "minimum": 1
+            },
+            "help": "Number of traces sampled (`--check-kind simulation` only)",
+            "name": "checkSamples",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--check-samples"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "minimum": 1
+            },
+            "help": "Maximum steps per trace (`--check-kind simulation` only)",
+            "name": "checkMaxSteps",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--check-max-steps"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Deterministic RNG seed (`--check-kind simulation` only)",
+            "name": "checkSeed",
+            "x-canon": {
+              "option": "--check-seed"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Exploration depth or parameter bound (`--check-kind model-check` only)",
+            "name": "checkBound",
+            "x-canon": {
+              "option": "--check-bound"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Axiom depended on by a proof (`--check-kind proof` only; repeatable)",
+            "name": "checkAxiom",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--check-axiom"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Explicit assumption relied on by a formal check (`simulation`, `model-check`, or `proof`; repeatable)",
+            "name": "checkAssumption",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--check-assumption"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Reference to an implementation witness or replay check (`--check-kind proof` only)",
+            "name": "checkReplayRef",
+            "x-canon": {
+              "option": "--check-replay-ref"
+            }
+          },
+          {
+            "cli": {
               "valueName": "N"
             },
             "default": 25,
@@ -21840,6 +22001,50 @@
             ],
             "code": "EVIDENCE_ARGUMENT_CONFLICT",
             "description": "`--environment` belongs to `--proof live` only; a `package` (the default) or `stack` record takes none."
+          },
+          {
+            "arguments": [
+              "checkKind",
+              "validation",
+              "checkTool",
+              "modelPath",
+              "checkProperty",
+              "checkTheorem",
+              "checkSamples",
+              "checkMaxSteps",
+              "checkSeed",
+              "checkBound",
+              "checkAxiom",
+              "checkAssumption",
+              "checkReplayRef"
+            ],
+            "code": "EVIDENCE_ARGUMENT_CONFLICT",
+            "description": "A formal check applies to verification evidence (not `--validation`), `--check-kind test` takes no formal options, and each formal kind accepts only its own option family."
+          },
+          {
+            "arguments": [
+              "checkKind",
+              "checkTool",
+              "modelPath",
+              "checkProperty",
+              "checkTheorem",
+              "checkSamples",
+              "checkMaxSteps",
+              "checkSeed",
+              "checkBound",
+              "checkAxiom",
+              "checkAssumption",
+              "checkReplayRef"
+            ],
+            "code": "EVIDENCE_ARGUMENT_REQUIRED",
+            "description": "Formal check options require `--check-kind`; `simulation` and `model-check` require `--check-tool`, `--model-path` and `--check-property`; `proof` requires `--check-tool`, `--model-path` and `--check-theorem`."
+          },
+          {
+            "arguments": [
+              "modelPath"
+            ],
+            "code": "EVIDENCE_ARGUMENT_INVALID",
+            "description": "`--model-path` must be a normalized repository-relative `/`-separated path inside the repository (no leading `/`, `.` or `..` segments, or backslashes)."
           }
         ],
         "x-canon": {
@@ -21941,6 +22146,134 @@
               "class": "test-run",
               "environment": "gift-amd64b",
               "ref": "npm test",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            }
+          ],
+          [
+            {
+              "checkKind": "test",
+              "class": "test-run",
+              "ref": "quint run",
+              "role": "implementer",
+              "scenario": "auth.login.01",
+              "validation": "faithful"
+            },
+            {
+              "checkKind": "test",
+              "checkTool": "quint",
+              "class": "test-run",
+              "ref": "quint run",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "simulation",
+              "checkProperty": "inv",
+              "checkTheorem": "thm",
+              "checkTool": "quint",
+              "class": "test-run",
+              "modelPath": "specs/m.qnt",
+              "ref": "quint run",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "model-check",
+              "checkProperty": "inv",
+              "checkSamples": 10,
+              "checkTool": "apalache",
+              "class": "test-run",
+              "modelPath": "specs/m.qnt",
+              "ref": "apalache check",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "proof",
+              "checkProperty": "inv",
+              "checkTheorem": "thm",
+              "checkTool": "lean4",
+              "class": "test-run",
+              "modelPath": "proofs/m.lean",
+              "ref": "lake build",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            }
+          ],
+          [
+            {
+              "checkTool": "quint",
+              "class": "test-run",
+              "ref": "quint run",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "simulation",
+              "checkProperty": "inv",
+              "class": "test-run",
+              "modelPath": "specs/m.qnt",
+              "ref": "quint run",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "simulation",
+              "checkProperty": "inv",
+              "checkTool": "quint",
+              "class": "test-run",
+              "ref": "quint run",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "model-check",
+              "checkTool": "apalache",
+              "class": "test-run",
+              "modelPath": "specs/m.qnt",
+              "ref": "apalache check",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "proof",
+              "checkTool": "lean4",
+              "class": "test-run",
+              "modelPath": "proofs/m.lean",
+              "ref": "lake build",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            }
+          ],
+          [
+            {
+              "checkKind": "simulation",
+              "checkProperty": "inv",
+              "checkTool": "quint",
+              "class": "test-run",
+              "modelPath": "../outside.qnt",
+              "ref": "quint run",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "simulation",
+              "checkProperty": "inv",
+              "checkTool": "quint",
+              "class": "test-run",
+              "modelPath": "/etc/passwd",
+              "ref": "quint run",
+              "role": "implementer",
+              "scenario": "auth.login.01"
+            },
+            {
+              "checkKind": "simulation",
+              "checkProperty": "inv",
+              "checkTool": "quint",
+              "class": "test-run",
+              "modelPath": "specs/./m.qnt",
+              "ref": "quint run",
               "role": "implementer",
               "scenario": "auth.login.01"
             }
@@ -22367,6 +22700,74 @@
                 ],
                 "type": "string"
               },
+              "checkAssumption": {
+                "description": "Explicit assumption relied on by a formal check (`simulation`, `model-check`, or `proof`; repeatable)",
+                "items": {
+                  "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "checkAxiom": {
+                "description": "Axiom depended on by a proof (`--check-kind proof` only; repeatable)",
+                "items": {
+                  "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "checkBound": {
+                "description": "Exploration depth or parameter bound (`--check-kind model-check` only)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "checkKind": {
+                "description": "Verification check method (`test`, `simulation`, `model-check` or `proof`). Formal methods bind `--model-path` by sha256 so model edits stale this evidence",
+                "enum": [
+                  "test",
+                  "simulation",
+                  "model-check",
+                  "proof"
+                ],
+                "type": "string"
+              },
+              "checkMaxSteps": {
+                "description": "Maximum steps per trace (`--check-kind simulation` only)",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "checkProperty": {
+                "description": "Checked property or invariant name, required with `--check-kind simulation|model-check`",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "checkReplayRef": {
+                "description": "Reference to an implementation witness or replay check (`--check-kind proof` only)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "checkSamples": {
+                "description": "Number of traces sampled (`--check-kind simulation` only)",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "checkSeed": {
+                "description": "Deterministic RNG seed (`--check-kind simulation` only)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "checkTheorem": {
+                "description": "Proven theorem name, required with `--check-kind proof`",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "checkTool": {
+                "description": "Formal verification tool identifier (for example `quint`, `apalache`, `lean4`), required with `--check-kind simulation|model-check|proof`",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "class": {
                 "description": "What CLASS of evidence is attested to (test-run, review, ...); default `test-run` when a --report is given. `audit` is refused: an external evaluator's re-audit is `canon evidence audit`",
                 "pattern": "^[^\u0000]*\\P{White_Space}[^\u0000]*$",
@@ -22395,6 +22796,10 @@
                 "maximum": 9007199254740991,
                 "minimum": 1,
                 "type": "integer"
+              },
+              "modelPath": {
+                "description": "Repository-relative `/`-separated path to the formal model or proof file; canon hashes its bytes into `check.model_digest`",
+                "type": "string"
               },
               "noPromote": {
                 "description": "Keep this write staged even under canon.yaml `write: { promote: auto }`",
@@ -30576,7 +30981,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/GateCheckReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           }
         ],
         "summary": "Run the coverage/ledger/staleness/trust checks (0 clean, 1 red, 2 usage)",
@@ -30618,6 +31023,36 @@
               "from",
               "count",
               "items"
+            ],
+            "type": "object"
+          },
+          "GateAddedAssumption": {
+            "description": "An explicit assumption added to a formal check since the reviewed (or earliest) formal baseline.",
+            "properties": {
+              "assumption": {
+                "type": "string"
+              },
+              "modelPath": {
+                "type": "string"
+              },
+              "property": {
+                "type": "string"
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "subject": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "subject",
+              "modelPath",
+              "property",
+              "assumption"
             ],
             "type": "object"
           },
@@ -30762,6 +31197,13 @@
           "GateCheckReport": {
             "description": "`canon gate check`: violations and advisories. On exit 1 the report stays in `data`.",
             "properties": {
+              "addedAssumptions": {
+                "description": "Explicit assumptions added to formal checks since the reviewed (or earliest) formal baseline; absent when empty.",
+                "items": {
+                  "$ref": "#/schemas/GateAddedAssumption"
+                },
+                "type": "array"
+              },
               "advisories": {
                 "items": {
                   "$ref": "#/schemas/GateAdvisory"
@@ -30835,6 +31277,13 @@
                   }
                 ],
                 "description": "The writes answered as done that are missing since the git host of a server's records was put back (0.63);\nabsent when none is."
+              },
+              "removedProperties": {
+                "description": "Formal properties or theorems removed since the reviewed (or earliest) formal baseline; absent when empty.",
+                "items": {
+                  "$ref": "#/schemas/GateRemovedProperty"
+                },
+                "type": "array"
               },
               "staleEvidence": {
                 "description": "Of each scenario whose evidence the code moved under, the changed paths (0.70); absent when there is none.",
@@ -30978,6 +31427,32 @@
               "unlinked",
               "notCounted",
               "movedSinceApproval"
+            ],
+            "type": "object"
+          },
+          "GateRemovedProperty": {
+            "description": "A previously verified formal property or theorem no longer verified by the cell's latest evidence.",
+            "properties": {
+              "modelPath": {
+                "type": "string"
+              },
+              "property": {
+                "type": "string"
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "subject": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "subject",
+              "modelPath",
+              "property"
             ],
             "type": "object"
           },
@@ -44841,6 +45316,7 @@
                 "cases",
                 "change_id",
                 "change_ids",
+                "check",
                 "ci",
                 "code_commit",
                 "code_tree",
@@ -45308,6 +45784,9 @@
               },
               "change_ids": {
                 "description": "a member of the records of: subject"
+              },
+              "check": {
+                "description": "a member of the records of: evidence"
               },
               "ci": {
                 "description": "a member of the records of: evidence, ci_run"

@@ -239,9 +239,9 @@ pub use approval_payload::{
 };
 pub use args::{
     accept_surface_ref, audit_verdict, parse_surface_ref, parse_verdict, verdict_parser,
-    EvidenceArgError, EvidenceArgs, AUDIT_KIND,
+    EvidenceArgError, EvidenceArgs, EvidenceCheckInput, AUDIT_KIND,
 };
-use args::{audit_of, normalized_strings, warn_unmatched_surface_refs};
+use args::{audit_of, normalized_strings, resolve_evidence_check, warn_unmatched_surface_refs};
 use argument_checks::check_all_scenarios_flags;
 pub(crate) use argument_checks::{check_add, check_add_all, check_audit};
 use briefs::{brief_override_of, brief_refusals, overrides_of, report_brief_refusals};
@@ -680,6 +680,10 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         ))
         .emit(&args.full(), args.json);
     }
+    let resolved_check = match resolve_evidence_check(&repo, &args.commit, &args.check) {
+        Ok(check) => check,
+        Err(error) => return error.emit(&args.full(), args.json),
+    };
     let bound = match crate::evidence_attach::bind(&crate::evidence_attach::BindRequest {
         repo: &repo,
         artifacts: &args
@@ -819,6 +823,9 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         record = record.with_audit(audit);
     } else {
         record = with_proof_of(record, args);
+    }
+    if let Some(check) = resolved_check {
+        record = record.with_check(check);
     }
     let record_audit_result = record.audit.as_ref().map(|a| a.result);
     if !args.surface_ref.is_empty() {
@@ -1444,6 +1451,7 @@ mod tests {
             test_file: None,
             proof: None,
             environment: None,
+            check: EvidenceCheckInput::default(),
             all_scenarios: false,
             from_ci: false,
             max_artifact_mib: canon_gate::DEFAULT_MAX_ARTIFACT_MIB,

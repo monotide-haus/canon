@@ -289,6 +289,197 @@ pub struct BriefOverride {
     pub actor: Actor,
 }
 
+/// The verification method carried on an [`EvidenceRecord`] (`check` field).
+///
+/// Additive and tagged by `kind` (`test`, `simulation`, `model_check`, or `proof`).
+/// Existing records without `check` deserialize with `check: None`, equivalent to a plain `test`
+/// check, while preserving the separate `verification` (`EvidenceVerdict`) and `proof`
+/// (`ProofLevel`) fields unchanged.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum EvidenceCheck {
+    /// Standard software test check (equivalent to omitting `check`).
+    Test,
+    /// Randomized state-machine simulation (for example Quint Rust simulator).
+    Simulation {
+        /// Tool identifier (for example `quint`).
+        tool: String,
+        /// Repository-relative `/`-separated path to the formal model file.
+        model_path: String,
+        /// 64 lowercase hex characters: sha256 over the model file's bytes at attestation.
+        #[serde(deserialize_with = "deserialize_sha256_hex")]
+        model_digest: String,
+        /// Checked property or invariant name.
+        property: String,
+        /// Number of traces sampled, when reported.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        samples: Option<u64>,
+        /// Maximum steps per trace, when reported.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_steps: Option<u64>,
+        /// Deterministic RNG seed, when reported.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seed: Option<String>,
+        /// Explicit assumptions the simulation relies on.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        assumptions: Vec<String>,
+    },
+    /// Bounded or explicit-state model checking (for example Apalache or TLC).
+    ModelCheck {
+        /// Tool identifier (for example `apalache` or `tlc`).
+        tool: String,
+        /// Repository-relative `/`-separated path to the formal model file.
+        model_path: String,
+        /// 64 lowercase hex characters: sha256 over the model file's bytes at attestation.
+        #[serde(deserialize_with = "deserialize_sha256_hex")]
+        model_digest: String,
+        /// Checked property or invariant name.
+        property: String,
+        /// Exploration depth or parameter bound, when reported.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bound: Option<String>,
+        /// Explicit assumptions the model check relies on.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        assumptions: Vec<String>,
+    },
+    /// Machine-checked mathematical proof (for example Lean 4).
+    Proof {
+        /// Tool identifier (for example `lean4`).
+        tool: String,
+        /// Repository-relative `/`-separated path to the proof or model file.
+        model_path: String,
+        /// 64 lowercase hex characters: sha256 over the model file's bytes at attestation.
+        #[serde(deserialize_with = "deserialize_sha256_hex")]
+        model_digest: String,
+        /// Proven theorem name.
+        theorem: String,
+        /// Axioms depended on by the theorem (for example `#print axioms`).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        axioms: Vec<String>,
+        /// Explicit assumptions the proof relies on.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        assumptions: Vec<String>,
+        /// Reference to an implementation witness or replay check, when applicable.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        replay_ref: Option<String>,
+    },
+}
+
+/// Discriminant of [`EvidenceCheck`], used by CLI flag parsing and diagnostics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceCheckKind {
+    Test,
+    Simulation,
+    ModelCheck,
+    Proof,
+}
+
+impl EvidenceCheckKind {
+    /// Every check kind, weakest to strongest.
+    pub const ALL: [EvidenceCheckKind; 4] = [
+        EvidenceCheckKind::Test,
+        EvidenceCheckKind::Simulation,
+        EvidenceCheckKind::ModelCheck,
+        EvidenceCheckKind::Proof,
+    ];
+
+    /// Wire string matching [`EvidenceCheck`]'s `kind` tag.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            EvidenceCheckKind::Test => "test",
+            EvidenceCheckKind::Simulation => "simulation",
+            EvidenceCheckKind::ModelCheck => "model_check",
+            EvidenceCheckKind::Proof => "proof",
+        }
+    }
+
+    /// Kebab-case CLI flag spelling (`test`, `simulation`, `model-check`, `proof`).
+    pub const fn cli_str(self) -> &'static str {
+        match self {
+            EvidenceCheckKind::Test => "test",
+            EvidenceCheckKind::Simulation => "simulation",
+            EvidenceCheckKind::ModelCheck => "model-check",
+            EvidenceCheckKind::Proof => "proof",
+        }
+    }
+
+    /// Parse a CLI flag value (`test`, `simulation`, `model-check`, `proof`).
+    pub fn parse_cli(name: &str) -> Option<EvidenceCheckKind> {
+        EvidenceCheckKind::ALL
+            .into_iter()
+            .find(|kind| kind.cli_str() == name)
+    }
+}
+
+impl EvidenceCheck {
+    /// The discriminant of this check.
+    pub const fn kind(&self) -> EvidenceCheckKind {
+        match self {
+            Self::Test => EvidenceCheckKind::Test,
+            Self::Simulation { .. } => EvidenceCheckKind::Simulation,
+            Self::ModelCheck { .. } => EvidenceCheckKind::ModelCheck,
+            Self::Proof { .. } => EvidenceCheckKind::Proof,
+        }
+    }
+
+    /// Whether this check binds a formal model file (`simulation`, `model_check`, or `proof`).
+    pub const fn is_formal(&self) -> bool {
+        !matches!(self, Self::Test)
+    }
+
+    /// The tool name, for formal checks.
+    pub fn tool(&self) -> Option<&str> {
+        match self {
+            Self::Test => None,
+            Self::Simulation { tool, .. }
+            | Self::ModelCheck { tool, .. }
+            | Self::Proof { tool, .. } => Some(tool.as_str()),
+        }
+    }
+
+    /// The repository-relative model file path, for formal checks.
+    pub fn model_path(&self) -> Option<&str> {
+        match self {
+            Self::Test => None,
+            Self::Simulation { model_path, .. }
+            | Self::ModelCheck { model_path, .. }
+            | Self::Proof { model_path, .. } => Some(model_path.as_str()),
+        }
+    }
+
+    /// The recorded sha256 digest of the model file, for formal checks.
+    pub fn model_digest(&self) -> Option<&str> {
+        match self {
+            Self::Test => None,
+            Self::Simulation { model_digest, .. }
+            | Self::ModelCheck { model_digest, .. }
+            | Self::Proof { model_digest, .. } => Some(model_digest.as_str()),
+        }
+    }
+
+    /// The property or theorem name verified by this check (`None` for `Test`).
+    pub fn property_name(&self) -> Option<&str> {
+        match self {
+            Self::Test => None,
+            Self::Simulation { property, .. } | Self::ModelCheck { property, .. } => {
+                Some(property.as_str())
+            }
+            Self::Proof { theorem, .. } => Some(theorem.as_str()),
+        }
+    }
+
+    /// Explicit assumptions declared by this check (empty for `Test`).
+    pub fn assumptions(&self) -> &[String] {
+        match self {
+            Self::Test => &[],
+            Self::Simulation { assumptions, .. }
+            | Self::ModelCheck { assumptions, .. }
+            | Self::Proof { assumptions, .. } => assumptions.as_slice(),
+        }
+    }
+}
+
 /// The evidence-integrity spec's own record kind: the candidate shape
 /// [`crate::evidence::validate_evidence`] validates. Carries whichever
 /// join keys are relevant to what it attests (join-spine `task_id`
@@ -409,6 +600,15 @@ pub struct EvidenceRecord {
     /// which are not judged; an older canon ignores it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub steps_digest: Option<SpecDigest>,
+    /// Formal or structured check metadata (`test`, `simulation`, `model_check`, or `proof`).
+    /// Additive and omitted when absent so legacy records remain unchanged on the wire;
+    /// distinct from `verification` (`EvidenceVerdict`) and `proof` (`ProofLevel`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_value"
+    )]
+    pub check: Option<EvidenceCheck>,
 }
 
 impl EvidenceRecord {
@@ -459,6 +659,7 @@ impl EvidenceRecord {
             step: None,
             approval_carried: Vec::new(),
             steps_digest: None,
+            check: None,
         }
     }
 
@@ -499,6 +700,7 @@ impl EvidenceRecord {
             step: None,
             approval_carried: Vec::new(),
             steps_digest: None,
+            check: None,
         }
     }
 
@@ -549,6 +751,12 @@ impl EvidenceRecord {
     /// Record the steps the scenario had ([`Self::steps_digest`]).
     pub fn with_steps_digest(mut self, digest: Option<SpecDigest>) -> Self {
         self.steps_digest = digest;
+        self
+    }
+
+    /// Attach structured verification check metadata (`test`, `simulation`, `model_check`, or `proof`).
+    pub fn with_check(mut self, check: EvidenceCheck) -> Self {
+        self.check = Some(check);
         self
     }
 
@@ -867,5 +1075,112 @@ mod tests {
             "proof": "sometimes",
         });
         serde_json::from_value::<EvidenceRecord>(json).unwrap_err();
+    }
+
+    #[test]
+    fn evidence_check_variants_round_trip_without_colliding_with_verification_or_proof() {
+        let digest = "a".repeat(64);
+        let cases = vec![
+            (EvidenceCheck::Test, "test"),
+            (
+                EvidenceCheck::Simulation {
+                    tool: "quint".to_string(),
+                    model_path: "models/hold.qnt".to_string(),
+                    model_digest: digest.clone(),
+                    property: "inv_no_silent_hijack".to_string(),
+                    samples: Some(10_000),
+                    max_steps: Some(15),
+                    seed: Some("0x144f64c".to_string()),
+                    assumptions: vec!["bounded_actors".to_string()],
+                },
+                "simulation",
+            ),
+            (
+                EvidenceCheck::ModelCheck {
+                    tool: "apalache".to_string(),
+                    model_path: "models/hold.qnt".to_string(),
+                    model_digest: digest.clone(),
+                    property: "inv_safety".to_string(),
+                    bound: Some("length=10".to_string()),
+                    assumptions: vec!["finite_domain".to_string()],
+                },
+                "model_check",
+            ),
+            (
+                EvidenceCheck::Proof {
+                    tool: "lean4".to_string(),
+                    model_path: "proofs/Lease/Proofs.lean".to_string(),
+                    model_digest: digest,
+                    theorem: "lease_exclusivity".to_string(),
+                    axioms: vec!["propext".to_string(), "Quot.sound".to_string()],
+                    assumptions: vec!["monotonic_clock".to_string()],
+                    replay_ref: Some("proofs/Lease/Wire.lean".to_string()),
+                },
+                "proof",
+            ),
+        ];
+
+        for (check, expected_kind) in cases {
+            let record = EvidenceRecord::new(
+                envelope(RecordKind::Evidence),
+                None,
+                Some(ScenarioId::parse("works.hold.01").unwrap()),
+                None,
+                EvidenceVerdict::Faithful,
+            )
+            .with_proof(ProofLevel::Stack, None)
+            .with_check(check);
+
+            let json = serde_json::to_value(&record).unwrap();
+            assert_eq!(json["verification"], "faithful");
+            assert_eq!(json["proof"], "stack");
+            assert_eq!(json["check"]["kind"], expected_kind);
+            let round_tripped: EvidenceRecord = serde_json::from_value(json).unwrap();
+            assert_eq!(round_tripped, record);
+            assert_eq!(
+                round_tripped
+                    .check
+                    .as_ref()
+                    .map(EvidenceCheck::kind)
+                    .map(EvidenceCheckKind::as_str),
+                Some(expected_kind)
+            );
+        }
+    }
+
+    #[test]
+    fn evidence_check_is_additive_and_rejects_null_or_malformed_digest() {
+        let base = EvidenceRecord::new(
+            envelope(RecordKind::Evidence),
+            None,
+            None,
+            None,
+            EvidenceVerdict::Faithful,
+        );
+        let value = serde_json::to_value(&base).unwrap();
+        assert!(
+            value.get("check").is_none(),
+            "absent check must be omitted so legacy records stay byte-identical"
+        );
+        let decoded: EvidenceRecord = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(decoded.check, None);
+
+        let mut null_check = value.clone();
+        null_check["check"] = serde_json::Value::Null;
+        serde_json::from_value::<EvidenceRecord>(null_check).unwrap_err();
+
+        let mut bad_digest = value.clone();
+        bad_digest["check"] = serde_json::json!({
+            "kind": "simulation",
+            "tool": "quint",
+            "model_path": "models/hold.qnt",
+            "model_digest": "not-a-sha256",
+            "property": "inv_all"
+        });
+        serde_json::from_value::<EvidenceRecord>(bad_digest).unwrap_err();
+
+        let mut bad_kind = value;
+        bad_kind["check"] = serde_json::json!({ "kind": "unknown_method" });
+        serde_json::from_value::<EvidenceRecord>(bad_kind).unwrap_err();
     }
 }

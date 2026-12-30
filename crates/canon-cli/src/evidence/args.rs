@@ -3,8 +3,8 @@
 use crate::cli_error::CliError;
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{
-    AuditResult, EvidenceAudit, EvidenceVerdict, ProjectId, ProofLevel, ReportFormat, RoleId,
-    RunId, ScenarioId, SessionId, TaskId,
+    AuditResult, EvidenceAudit, EvidenceCheck, EvidenceCheckKind, EvidenceVerdict, ProjectId,
+    ProofLevel, ReportFormat, RoleId, RunId, ScenarioId, SessionId, SpecDigest, TaskId,
 };
 use std::path::{Path, PathBuf};
 
@@ -124,6 +124,161 @@ pub(crate) fn normalized_strings(values: &[String]) -> Vec<String> {
     values
 }
 
+/// Formal verification check options passed to `canon evidence add`.
+#[derive(Debug, Clone, Default)]
+pub struct EvidenceCheckInput {
+    pub kind: Option<EvidenceCheckKind>,
+    pub tool: Option<String>,
+    pub model_path: Option<String>,
+    pub property: Option<String>,
+    pub theorem: Option<String>,
+    pub samples: Option<u64>,
+    pub max_steps: Option<u64>,
+    pub seed: Option<String>,
+    pub bound: Option<String>,
+    pub axioms: Vec<String>,
+    pub assumptions: Vec<String>,
+    pub replay_ref: Option<String>,
+}
+
+impl EvidenceCheckInput {
+    pub fn any_set(&self) -> bool {
+        self.kind.is_some()
+            || self.tool.is_some()
+            || self.model_path.is_some()
+            || self.property.is_some()
+            || self.theorem.is_some()
+            || self.samples.is_some()
+            || self.max_steps.is_some()
+            || self.seed.is_some()
+            || self.bound.is_some()
+            || !self.axioms.is_empty()
+            || !self.assumptions.is_empty()
+            || self.replay_ref.is_some()
+    }
+}
+
+/// Resolve [`EvidenceCheckInput`] into an [`EvidenceCheck`], hashing `model_path` bytes into
+/// `model_digest` (from `commit.sha` when `--rev` was named, else from the repository working tree).
+pub(crate) fn resolve_evidence_check(
+    repo: &Path,
+    commit: &crate::git_rev::Bound,
+    input: &EvidenceCheckInput,
+) -> Result<Option<EvidenceCheck>, CliError> {
+    use super::argument_checks::{validate_formal_check, ValidatedCheckInput};
+
+    match validate_formal_check(false, input)? {
+        ValidatedCheckInput::None => Ok(None),
+        ValidatedCheckInput::Test => Ok(Some(EvidenceCheck::Test)),
+        ValidatedCheckInput::Simulation {
+            tool,
+            model_path,
+            property,
+            samples,
+            max_steps,
+            seed,
+            assumptions,
+        } => {
+            let model_digest = hash_model_file(repo, commit, model_path)?;
+            Ok(Some(EvidenceCheck::Simulation {
+                tool: tool.to_string(),
+                model_path: model_path.to_string(),
+                model_digest,
+                property: property.to_string(),
+                samples,
+                max_steps,
+                seed: seed.map(str::to_string),
+                assumptions: assumptions.to_vec(),
+            }))
+        }
+        ValidatedCheckInput::ModelCheck {
+            tool,
+            model_path,
+            property,
+            bound,
+            assumptions,
+        } => {
+            let model_digest = hash_model_file(repo, commit, model_path)?;
+            Ok(Some(EvidenceCheck::ModelCheck {
+                tool: tool.to_string(),
+                model_path: model_path.to_string(),
+                model_digest,
+                property: property.to_string(),
+                bound: bound.map(str::to_string),
+                assumptions: assumptions.to_vec(),
+            }))
+        }
+        ValidatedCheckInput::Proof {
+            tool,
+            model_path,
+            theorem,
+            axioms,
+            assumptions,
+            replay_ref,
+        } => {
+            let model_digest = hash_model_file(repo, commit, model_path)?;
+            Ok(Some(EvidenceCheck::Proof {
+                tool: tool.to_string(),
+                model_path: model_path.to_string(),
+                model_digest,
+                theorem: theorem.to_string(),
+                axioms: axioms.to_vec(),
+                assumptions: assumptions.to_vec(),
+                replay_ref: replay_ref.map(str::to_string),
+            }))
+        }
+    }
+}
+
+fn hash_model_file(
+    repo: &Path,
+    commit: &crate::git_rev::Bound,
+    model_path: &str,
+) -> Result<String, CliError> {
+    if commit.named {
+        let bytes = canon_store::code_commit::committed_at(repo, commit.sha.as_str(), model_path)
+            .map_err(|err| {
+                crate::cli_error::refused(
+                    "EVIDENCE_BINDING_NOT_FOUND",
+                    format!(
+                        "--model-path `{model_path}` could not be read at commit {} ({err})",
+                        commit.sha
+                    ),
+                )
+                .field("/modelPath")
+                .hint(atip::Hint::text(
+                    "check the path and commit, or commit the model file before attesting against `--rev`",
+                ))
+            })?
+            .ok_or_else(|| {
+                crate::cli_error::refused(
+                    "EVIDENCE_BINDING_NOT_FOUND",
+                    format!(
+                        "--model-path `{model_path}` is not a regular file at commit {}",
+                        commit.sha
+                    ),
+                )
+                .field("/modelPath")
+                .hint(atip::Hint::text(
+                    "check the path and commit, or commit the model file before attesting against `--rev`",
+                ))
+            })?;
+        return Ok(SpecDigest::of(&bytes).as_str().to_string());
+    }
+    canon_gate::current_model_digest(repo, model_path)
+        .map(|digest| digest.as_str().to_string())
+        .ok_or_else(|| {
+            crate::cli_error::refused(
+                "EVIDENCE_BINDING_NOT_FOUND",
+                format!("--model-path `{model_path}` does not exist or cannot be read inside the repository"),
+            )
+            .field("/modelPath")
+            .hint(atip::Hint::text(
+                "pass an existing repository-relative file path to `--model-path`",
+            ))
+        })
+}
+
 /// One `canon evidence add` invocation's already-parsed flags.
 ///
 /// A named struct rather than a positional parameter list: thirteen
@@ -228,6 +383,8 @@ pub struct EvidenceArgs {
     /// `--environment` (0.56): the host or device and the build, one non-blank line; required for `--proof live`
     /// ([`check_proof`](super::argument_checks::check_proof) refuses it elsewhere).
     pub environment: Option<String>,
+    /// Formal verification check options (`--check-kind`, `--model-path`, …).
+    pub check: EvidenceCheckInput,
     /// `evidence add-all` (0.18 D1): one record per indexed scenario of
     /// `--project` that owns a case in the `--report`s
     /// ([`run_add_all`](super::add_all::run_add_all)).
