@@ -438,7 +438,7 @@ impl Definitions {
                 scale
                     .levels
                     .iter()
-                    .map(|l| (l.id.clone(), l.always.clone()))
+                    .map(|l| (l.id.clone(), l.always.iter().map(|w| w.0.clone()).collect()))
                     .collect()
             })
             .unwrap_or_default();
