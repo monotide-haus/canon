@@ -105,7 +105,7 @@ fn open_build_work(shop: &Shop, actor: &str, item: &str) -> String {
 fn start_change_with_workflow(shop: &Shop, actor: &str, slug: &str) {
     shop.ok(
         actor,
-        &["subjects", "create", "shop-auth", "--title", "Shop Auth"],
+        &["subjects", "create", "--id", "shop-auth", "--title", "Shop Auth"],
     );
     shop.ok(
         actor,
@@ -153,7 +153,10 @@ fn works_open_without_work_kind_is_refused_when_workflows_required() {
         &["works", "open", "design#login"],
         "WORKFLOW_REQUIRED",
     );
-    assert_eq!(err["field"], "/workKind");
+    assert!(err["field"].is_null());
+    assert!(err["hint"]["text"]
+        .as_str()
+        .is_some_and(|h| h.contains("--work-kind")));
 }
 
 #[test]
@@ -168,7 +171,10 @@ fn works_close_build_without_workflow_is_refused() {
         &["works", "close", &work_id, "--delivered", &delivered],
         "WORKFLOW_REQUIRED",
     );
-    assert_eq!(err["field"], "/change");
+    assert!(err["field"].is_null());
+    assert!(err["hint"]["text"]
+        .as_str()
+        .is_some_and(|h| h.contains("--change")));
 }
 
 #[test]
@@ -205,7 +211,10 @@ fn works_close_design_documentation_without_workflow_is_refused() {
         ],
         "WORKFLOW_REQUIRED",
     );
-    assert_eq!(err["field"], "/change");
+    assert!(err["field"].is_null());
+    assert!(err["hint"]["text"]
+        .as_str()
+        .is_some_and(|h| h.contains("--change")));
 }
 
 #[test]
@@ -333,7 +342,7 @@ fn works_close_build_refused_when_change_has_illegal_non_skippable_skip() {
     let shop = workflow_shop(None);
     shop.ok(
         "ada",
-        &["subjects", "create", "shop-auth", "--title", "Shop Auth"],
+        &["subjects", "create", "--id", "shop-auth", "--title", "Shop Auth"],
     );
     shop.ok(
         "ada",
@@ -436,5 +445,162 @@ fn works_close_respects_works_since_cutoff_for_legacy_vs_new_works() {
         &["works", "close", &new_work, "--delivered", &delivered],
         "WORKFLOW_REQUIRED",
     );
-    assert_eq!(err["field"], "/change");
+    assert!(err["field"].is_null());
+}
+
+#[test]
+fn workflows_min_versions_blocks_new_change_on_old_version_but_lets_started_change_finish() {
+    let shop = workflow_shop(None);
+    let v2 = r#"schema: workflow/1
+id: feature-flow
+version: 2.0.0
+title: Feature workflow v2
+extends: feature-flow@1.0.0
+steps:
+  - id: search-and-research
+    before: design
+    title: Search and research first
+    skippable: false
+    requires: []
+    evidence:
+      required: false
+      kind: path
+    next: [design]
+"#;
+    write(shop.repo(), ".canon/workflows/feature-flow/2.0.0.yaml", v2);
+    shop.ok("ada", &["workflows", "lock"]);
+
+    // 1. Start legacy-ch on 1.0.0 BEFORE min_versions is enabled
+    shop.ok(
+        "ada",
+        &["subjects", "create", "--id", "shop-min", "--title", "Shop Min"],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "changes",
+            "create",
+            "legacy-ch",
+            "--subject",
+            "shop-min",
+            "--title",
+            "Legacy change",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "workflows",
+            "judge",
+            "legacy-ch",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "workflows",
+            "done",
+            "legacy-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+    );
+
+    // 2. Enable workflows.min_versions: feature-flow -> 2.0.0
+    let cfg = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n  min_versions:\n    feature-flow: \"2.0.0\"\n";
+    write(shop.repo(), "canon.yaml", cfg);
+
+    // 3. legacy-ch (already started on 1.0.0) finishes cleanly on 1.0.0
+    let done_legacy = shop.answer(
+        "ada",
+        &[
+            "workflows",
+            "done",
+            "legacy-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "build",
+        ],
+    );
+    assert_eq!(done_legacy["ok"], true);
+
+    // 4. new-ch (even after judge, 0 events on 1.0.0) is REFUSED starting 1.0.0
+    shop.ok(
+        "bo",
+        &[
+            "changes",
+            "create",
+            "new-ch",
+            "--subject",
+            "shop-min",
+            "--title",
+            "New change",
+        ],
+    );
+    shop.ok(
+        "bo",
+        &[
+            "workflows",
+            "judge",
+            "new-ch",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    let refused_old = shop.refused(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "new-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+        "WORKFLOW_RETIRE_CONFLICT",
+    );
+    assert_eq!(refused_old["reason"], "WORKFLOW_RETIRED");
+    assert_eq!(refused_old["field"], "/workflow");
+
+    // 5. new-ch on 2.0.0 cannot skip search-and-research, and succeeds once it does search-and-research
+    let refused_skip = shop.refused(
+        "bo",
+        &[
+            "workflows",
+            "skip",
+            "new-ch",
+            "--workflow",
+            "feature-flow@2.0.0",
+            "--step",
+            "search-and-research",
+            "--rationale",
+            "trying to skip",
+        ],
+        "WORKFLOW_STEP_CONFLICT",
+    );
+    assert_eq!(refused_skip["reason"], "WORKFLOW_STEP_NOT_SKIPPABLE");
+
+    let done_new = shop.answer(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "new-ch",
+            "--workflow",
+            "feature-flow@2.0.0",
+            "--step",
+            "search-and-research",
+        ],
+    );
+    assert_eq!(done_new["ok"], true);
 }

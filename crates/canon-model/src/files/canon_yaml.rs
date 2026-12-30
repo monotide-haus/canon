@@ -251,6 +251,12 @@ pub struct WorkflowsSection {
     /// When omitted, all qualifying works are enforced immediately.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub works_since: Option<chrono::DateTime<chrono::Utc>>,
+    /// Optional per-workflow minimum semver floor for newly started workflows (0.77.1).
+    /// Maps `<workflow-id>` to `<semver>` (e.g. `owner-pelago: "2.2.3"`). A change that already has at
+    /// least one non-retire `workflow_event` under an older version finishes on that version; a change
+    /// with no prior event under that version is refused when starting below the floor.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub min_versions: BTreeMap<String, String>,
 }
 
 /// One path-triggered mandatory workflow rule under `workflows.triggers` (0.59).

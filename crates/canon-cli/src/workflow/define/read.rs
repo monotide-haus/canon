@@ -31,6 +31,13 @@ impl Definitions {
                     "`workflows.triggers` requires `workflows.root` to be configured",
                 ));
             }
+            if !defs.config.min_versions.is_empty() {
+                defs.problems.push(Problem::new(
+                    "canon.yaml",
+                    "/workflows/min_versions",
+                    "`workflows.min_versions` requires `workflows.root` to be configured",
+                ));
+            }
             return Ok(defs);
         };
         defs.check_patterns();
@@ -41,6 +48,7 @@ impl Definitions {
             defs.read_scale(repo, &root, &scale);
         }
         defs.check_triggers();
+        defs.check_min_versions();
         Ok(defs)
     }
 

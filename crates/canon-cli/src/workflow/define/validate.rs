@@ -423,6 +423,33 @@ impl Definitions {
             }
         }
     }
+
+    /// Check that every `workflows.min_versions` entry resolves to a valid workflow version.
+    pub(crate) fn check_min_versions(&mut self) {
+        let min_versions = self.config.min_versions.clone();
+        for (id, ver) in &min_versions {
+            let wf = format!("{id}@{ver}");
+            let pointer = format!("/workflows/min_versions/{}", super::escape(id));
+            if !self.versions.contains_key(&wf) {
+                self.problems.push(Problem::new(
+                    "canon.yaml",
+                    pointer,
+                    format!(
+                        "`workflows.min_versions.{id}` names workflow `{wf}` which is not defined under `{}`",
+                        self.config.root.as_deref().unwrap_or_default()
+                    ),
+                ));
+            } else if self.broken.contains(&wf) {
+                self.problems.push(Problem::new(
+                    "canon.yaml",
+                    pointer,
+                    format!(
+                        "`workflows.min_versions.{id}` names workflow `{wf}` which does not pass `canon workflows check`"
+                    ),
+                ));
+            }
+        }
+    }
 }
 
 /// A branch of a splitting step: the `next` that starts it, and its required steps in canonical order.

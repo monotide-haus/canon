@@ -4,16 +4,17 @@ The full release notes before 0.32 are readable with `git show e304d13b:README.m
 
 ## 0.77.1 (2026-12-31)
 
-Enforce started workflows on qualifying `canon works close` calls and require explicit `--work-kind` on `canon works open` and `canon works describe` when `workflows.required: true`, with a `workflows.works_since` rollout cutoff that records `workflow_unstarted: true` on pre-cutoff legacy works.
+Enforce started workflows on qualifying `canon works close` calls, require explicit `--work-kind` on `canon works open` and `canon works describe` when `workflows.required: true`, add a `workflows.works_since` rollout cutoff, and add `workflows.min_versions` to require newer workflow versions for newly started work while letting already-started work finish on its existing version.
 
 ### Added
 
 - `canon works close --change <CHANGE_ID>`: explicitly names the change whose started workflow covers a closing work (in addition to automatic resolution from `change:` / `changes#` targets, `evidence:` records, and linked pull requests, commits, or branches).
 - `canon.yaml` `workflows.works_since` (optional RFC 3339 timestamp): hard-blocks qualifying works opened at or after `works_since` without a started workflow (`WORKFLOW_REQUIRED`), while allowing older pre-cutoff works to close with `workflow_unstarted: true` recorded on the `WorkClosing` ledger event and a `WORKFLOW_REQUIRED` warning in `meta.warnings`.
+- `canon.yaml` `workflows.min_versions` (optional `<workflow-id>: <semver>` map): refuses starting a workflow version below the configured floor on any change that has no prior non-retire event under that version (`WORKFLOW_RETIRE_CONFLICT`, `reason: "WORKFLOW_RETIRED"`), while allowing changes that already started on an older version to finish on it.
 
 ### Changed
 
-- `canon works open` and `canon works describe`: under `workflows.required: true`, refuse omitted `--work-kind` (`exit 2`, `WORKFLOW_REQUIRED`, `field: "/workKind"`) so callers cannot silently default to `fix` and bypass the workflow gate.
+- `canon works open` and `canon works describe`: under `workflows.required: true`, refuse omitted `--work-kind` (`exit 2`, `WORKFLOW_REQUIRED`) so callers cannot silently default to `fix` and bypass the workflow gate.
 - `canon works close`: under `workflows.required: true`, refuse closing `build` works and `documentation` works targeting `design#` when no linked change has a started workflow (`judge`, `done`, or active trigger `waive`; `WORKFLOW_REQUIRED`), and refuse when a linked change carries a standing `skip` on a `skippable: false` step (`WORKFLOW_STEP_CONFLICT`, `reason: "WORKFLOW_STEP_NOT_SKIPPABLE"`). `fix`, `research`, `survey`, and non-design `documentation` works remain exempt.
 
 ## 0.77.0 (2026-12-30)

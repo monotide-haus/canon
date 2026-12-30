@@ -21,6 +21,8 @@ pub struct Config {
     pub triggers: Vec<WorkflowTrigger>,
     /// `workflows.works_since` (0.77.1): RFC 3339 cutoff timestamp for `canon works close` workflow-started enforcement.
     pub works_since: Option<chrono::DateTime<chrono::Utc>>,
+    /// `workflows.min_versions` (0.77.1): per-workflow minimum semver floor for newly started workflows.
+    pub min_versions: BTreeMap<String, String>,
 }
 
 /// Validate one repository-relative path glob for `workflows.triggers` or `briefs.require_refs.conditional`.
@@ -54,6 +56,34 @@ pub fn validate_glob_pattern(pattern: &str) -> Result<(), String> {
     }
     if pattern.trim_matches('/').is_empty() {
         return Err(format!("glob pattern `{pattern}` matches nothing"));
+    }
+    Ok(())
+}
+
+/// Semantic validation of `workflows.min_versions`: kebab-case workflow ids and valid semver floors.
+pub fn validate_min_versions(
+    min_versions: &BTreeMap<String, String>,
+) -> Result<(), (String, String)> {
+    let id_re = regex::Regex::new(ID_PATTERN).ok();
+    for (id, ver) in min_versions {
+        let pointer = format!("/workflows/min_versions/{}", super::escape(id));
+        if id.is_empty()
+            || id.len() > ID_MAX_LENGTH
+            || id_re.as_ref().is_some_and(|re| !re.is_match(id))
+        {
+            return Err((
+                pointer,
+                format!(
+                    "workflow id `{id}` in `workflows.min_versions` must be kebab-case (1..={ID_MAX_LENGTH} chars)"
+                ),
+            ));
+        }
+        if semver::Version::parse(ver).is_err() {
+            return Err((
+                pointer,
+                format!("minimum version `{ver}` for `{id}` is not a valid semver"),
+            ));
+        }
     }
     Ok(())
 }
@@ -242,6 +272,11 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
             "canon.yaml `{pointer}`: {msg}"
         )));
     }
+    if let Err((pointer, msg)) = validate_min_versions(&section.min_versions) {
+        return Err(crate::read_cause::config_error(format!(
+            "canon.yaml `{pointer}`: {msg}"
+        )));
+    }
     Ok(Config {
         root: section.root.map(|p| slash(&p)),
         required: section.required.unwrap_or(false),
@@ -249,6 +284,7 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
         scale: section.scale.map(|p| slash(&p)),
         triggers: section.triggers,
         works_since: section.works_since,
+        min_versions: section.min_versions,
     })
 }
 
