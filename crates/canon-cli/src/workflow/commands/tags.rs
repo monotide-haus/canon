@@ -209,6 +209,26 @@ pub(crate) fn check_tag_over(
     )
 }
 
+fn earliest_in_kind(
+    records: &Snapshot,
+    kind: canon_model::envelope::RecordKind,
+    change: &ChangeId,
+) -> Option<chrono::DateTime<chrono::Utc>> {
+    let read = records.ledger(kind).ok()?;
+    read.records
+        .iter()
+        .filter(|raw| {
+            raw.0.get("change_id").and_then(serde_json::Value::as_str) == Some(change.as_str())
+        })
+        .filter_map(|raw| {
+            raw.0
+                .get("at")
+                .and_then(serde_json::Value::as_str)
+                .and_then(|s| s.parse::<chrono::DateTime<chrono::Utc>>().ok())
+        })
+        .min()
+}
+
 /// Whether `change` was created before `workflows.works_since` (0.78.0):
 /// inspects the earliest RFC 3339 timestamp across:
 /// 1. `RecordKind::Change` ledger records for `change`,
@@ -224,48 +244,28 @@ fn created_before_works_since(
     change: &ChangeId,
     works_since: chrono::DateTime<chrono::Utc>,
 ) -> bool {
-    let mut earliest: Option<chrono::DateTime<chrono::Utc>> = None;
-    let mut consider = |at: chrono::DateTime<chrono::Utc>| {
-        earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
-    };
-    let mut scan_kind = |kind: canon_model::envelope::RecordKind| {
-        if let Ok(read) = records.ledger(kind) {
-            for raw in &read.records {
-                if raw.0.get("change_id").and_then(serde_json::Value::as_str)
-                    != Some(change.as_str())
-                {
-                    continue;
-                }
-                if let Some(at) = raw
-                    .0
-                    .get("at")
-                    .and_then(serde_json::Value::as_str)
-                    .and_then(|s| s.parse::<chrono::DateTime<chrono::Utc>>().ok())
-                {
-                    consider(at);
-                }
-            }
-        }
-    };
-
-    scan_kind(canon_model::envelope::RecordKind::Change);
+    let mut earliest = earliest_in_kind(records, canon_model::envelope::RecordKind::Change, change);
 
     let authors = crate::authors::read(repo, change);
-    for entry in &authors.list {
-        if let Ok(at) = entry.at.parse::<chrono::DateTime<chrono::Utc>>() {
-            consider(at);
-        }
+    if let Some(at) = authors
+        .list
+        .iter()
+        .filter_map(|entry| entry.at.parse::<chrono::DateTime<chrono::Utc>>().ok())
+        .min()
+    {
+        earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
     }
 
     if earliest.is_none() {
-        for kind in [
+        earliest = [
             canon_model::envelope::RecordKind::ChangeState,
             canon_model::envelope::RecordKind::WorkflowEvent,
             canon_model::envelope::RecordKind::Review,
             canon_model::envelope::RecordKind::Finding,
-        ] {
-            scan_kind(kind);
-        }
+        ]
+        .into_iter()
+        .filter_map(|kind| earliest_in_kind(records, kind, change))
+        .min();
     }
 
     if earliest.is_none() {
@@ -280,16 +280,12 @@ fn created_before_works_since(
             .args(["--reverse", "--format=%cI", "--", &rel])
             .run()
         {
-            if let Some(first_line) = out
+            earliest = out
                 .stdout_trimmed()
                 .lines()
                 .map(str::trim)
                 .find(|line| !line.is_empty())
-            {
-                if let Ok(at) = first_line.parse::<chrono::DateTime<chrono::Utc>>() {
-                    consider(at);
-                }
-            }
+                .and_then(|line| line.parse::<chrono::DateTime<chrono::Utc>>().ok());
         }
     }
 
