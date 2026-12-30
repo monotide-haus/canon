@@ -185,6 +185,7 @@ pub(crate) fn waits(found: &Found) -> Vec<Wait> {
         .map(|stop| Wait {
             event: stop.id.to_string(),
             kind: stop.kind.to_string(),
+            wait_kind: stop.wait_kind,
             on: stop.on.to_string(),
             reference: stop.reference.map(str::to_string),
             note: stop.note.map(str::to_string),
@@ -442,6 +443,8 @@ pub(crate) fn states(
                             RowState::Done
                         },
                         proof: None,
+                        to: None,
+                        reason: None,
                     },
                     |saved| (*saved).clone(),
                 )
@@ -463,11 +466,20 @@ pub(crate) fn left(list: &[WorkRow], states: &[RowOutcome]) -> Vec<String> {
 
 pub(crate) fn count(list: &[WorkRow], states: &[RowOutcome]) -> Option<RowCount> {
     let of = |state: RowState| states.iter().filter(|row| row.state == state).count();
-    let (done, not_applicable) = (of(RowState::Done), of(RowState::NotApplicable));
+    let (done, not_applicable, deferred, dropped) = (
+        of(RowState::Done),
+        of(RowState::NotApplicable),
+        of(RowState::Deferred),
+        of(RowState::Dropped),
+    );
     (!list.is_empty()).then(|| RowCount {
         all: list.len(),
         done,
         not_applicable,
-        open: list.len().saturating_sub(done + not_applicable),
+        deferred,
+        dropped,
+        open: list
+            .len()
+            .saturating_sub(done + not_applicable + deferred + dropped),
     })
 }

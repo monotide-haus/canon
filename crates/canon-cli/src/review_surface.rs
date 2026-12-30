@@ -84,6 +84,8 @@ pub struct SurfaceArgs {
     pub reviewer_provider: Option<String>,
     pub reviewer_model: Option<String>,
     pub reviewer_harness: Option<String>,
+    pub dropped_count: Option<u32>,
+    pub clean_pass: bool,
     pub workflow: Option<String>,
     pub step: Option<String>,
     pub json: bool,
@@ -108,6 +110,8 @@ pub struct ReviewSurfaceReport {
     pub subject_verdicts: BTreeMap<String, &'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workflow_exempt_reason: Option<String>,
 }
 
 impl crate::reports::Report for ReviewSurfaceReport {}
@@ -324,15 +328,52 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
         }
     }
     let mut tolerance = Tolerance::of(&repo);
-    let tag = match crate::workflow::commands::check_tag(
-        &repo,
-        args.workflow.as_deref(),
-        args.step.as_deref(),
-        &changes,
-        &mut tolerance,
-    ) {
-        Ok(tag) => tag,
-        Err(error) => return error.emit(COMMAND, args.json),
+    let (tag, workflow_exempt_reason) = if args.workflow.is_none() && args.step.is_none() {
+        let config = match crate::workflow::define::config(&repo) {
+            Ok(cfg) => cfg,
+            Err(error) => return error.emit(COMMAND, args.json),
+        };
+        if config.required {
+            let snapshot = canon_store::snapshot::Snapshot::new(&gate_context.ctx.ledger_root);
+            let events = match crate::workflow::record::read_events(&repo, &snapshot) {
+                Ok(events) => events,
+                Err(error) => return error.emit(COMMAND, args.json),
+            };
+            let has_workflow_history = events.iter().any(|e| changes.contains(&e.change_id))
+                || changes
+                    .iter()
+                    .any(|c| crate::workflow::commands::brief_workflow_tag(&repo, c).is_some());
+            if has_workflow_history {
+                match crate::workflow::commands::check_tag(
+                    &repo,
+                    args.workflow.as_deref(),
+                    args.step.as_deref(),
+                    &changes,
+                    &mut tolerance,
+                ) {
+                    Ok(tag) => (tag, None),
+                    Err(error) => return error.emit(COMMAND, args.json),
+                }
+            } else {
+                (
+                    None,
+                    Some("legacy-no-workflow-records: covered changes have no workflow events or brief workflow tags".to_string()),
+                )
+            }
+        } else {
+            (None, None)
+        }
+    } else {
+        match crate::workflow::commands::check_tag(
+            &repo,
+            args.workflow.as_deref(),
+            args.step.as_deref(),
+            &changes,
+            &mut tolerance,
+        ) {
+            Ok(tag) => (tag, None),
+            Err(error) => return error.emit(COMMAND, args.json),
+        }
     };
     let passing_subjects: Vec<&SubjectId> = unique_subjects
         .iter()
@@ -409,6 +450,7 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
         meaning_digest: meaning_digest.clone(),
         code_scopes: code_scopes.clone(),
         note: note.clone(),
+        workflow_exempt_reason: workflow_exempt_reason.clone(),
     };
     let reviewer_role = RoleId::parse("reviewer").expect("`reviewer` is a role id");
     let mut actor = crate::role::attributed(&args.actor_id, Some(&reviewer_role), None);
@@ -431,6 +473,8 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
     review.reviewer_provider.clone_from(&args.reviewer_provider);
     review.reviewer_model.clone_from(&args.reviewer_model);
     review.reviewer_harness.clone_from(&args.reviewer_harness);
+    review.dropped_count = args.dropped_count;
+    review.clean_pass = args.clean_pass;
     if let Some((workflow, step)) = &tag {
         review = review.with_workflow_tag(workflow, step);
     }
@@ -476,6 +520,7 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
         code_scopes: code_scopes.clone(),
         subject_verdicts: verdict_strings.clone(),
         note: note.clone(),
+        workflow_exempt_reason: workflow_exempt_reason.clone(),
     };
     if let Some(existing) = repeat {
         let stored_id = stored_review_id(ledger_root, &existing);

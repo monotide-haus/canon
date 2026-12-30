@@ -10,31 +10,35 @@ pub fn run(cmd: FindingCommand) -> ExitCode {
     let _one_command = matches!(cmd, FindingCommand::Add(_) | FindingCommand::Close(_))
         .then(crate::record_scope::hold);
     match cmd {
-        FindingCommand::Add(FindingAddArgs {
-            change_id,
-            round,
-            seq,
-            severity,
-            disposition,
-            summary,
-            rev,
-            resolution_rev,
-            introduced_rev,
-            introduced_unknown,
-            review_id,
-            escalation,
-            file_ref,
-            pointer,
-            scenario_ids,
-            actor_id,
-            role,
-            session_id,
-            workflow_tag,
-            promote,
-            repo,
-            json,
-            ..
-        }) => {
+        FindingCommand::Add(args) => {
+            let FindingAddArgs {
+                change_id,
+                round,
+                seq,
+                severity,
+                disposition,
+                summary,
+                rev,
+                resolution_rev,
+                introduced_rev,
+                introduced_unknown,
+                review_id,
+                escalation,
+                file_ref,
+                pointer,
+                repro_cmd,
+                observed,
+                expected_outcome,
+                scenario_ids,
+                actor_id,
+                role,
+                session_id,
+                workflow_tag,
+                promote,
+                repo,
+                json,
+                ..
+            } = *args;
             if let Some(role) = &role {
                 crate::role::warn_if_unknown(role, &crate::context::resolve_repo_root(&repo));
             }
@@ -56,6 +60,9 @@ pub fn run(cmd: FindingCommand) -> ExitCode {
                     escalation,
                     file_ref,
                     pointer,
+                    repro_cmd,
+                    observed,
+                    expected_outcome,
                     scenario_ids,
                     actor_id,
                     role,

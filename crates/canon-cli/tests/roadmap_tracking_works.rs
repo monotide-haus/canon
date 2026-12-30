@@ -20,7 +20,15 @@ fn write_roadmap(shop: &Shop, milestones: Value) {
 fn close_with(shop: &Shop, work: &str, extra: &[&str]) -> Value {
     let commit = git(shop.repo(), &["rev-parse", "HEAD"]);
     let code = format!("code={commit}");
-    let mut args = vec!["works", "close", work, "--delivered", &code];
+    let mut args = vec![
+        "works",
+        "close",
+        work,
+        "--delivered",
+        &code,
+        "--what-changed",
+        "Completed tracked roadmap work",
+    ];
     args.extend_from_slice(extra);
     shop.ok("ada", &args)
 }

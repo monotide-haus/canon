@@ -547,7 +547,7 @@ static SHARED: Tables = Tables {
                 "01/02/2030",
             ]),
         DomainRow::new(
-            Scope::Arguments(&["board", "query"], "since"),
+            Scope::Arguments(&["board", "query", "works report"], "since"),
             Domain::matching(BOARD_SINCE),
         )
         .inside(&[

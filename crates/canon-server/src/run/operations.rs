@@ -165,10 +165,19 @@ impl Operations {
         let others = match call.operation {
             "works.open" | "works.describe" | "works.search" | "works.align"
             | "directives.list" | "directives.get" => Others::Awaited,
-            "works.get" | "works.list" | "works.block" | "works.wait" | "works.close" | "board"
-            | "graph.audit" | "roadmap.check" | "milestones.list" | "milestones.get" => {
-                Others::AsHeld
-            }
+            "works.get"
+            | "works.list"
+            | "works.block"
+            | "works.wait"
+            | "works.close"
+            | "works.settle-released"
+            | "works.verify"
+            | "works.report"
+            | "board"
+            | "graph.audit"
+            | "roadmap.check"
+            | "milestones.list"
+            | "milestones.get" => Others::AsHeld,
             _ => Others::Unasked,
         };
         works

@@ -182,7 +182,9 @@ pub(crate) static TABLES: Tables = Tables {
                     "works save",
                     "works searched",
                     "works settle",
+                    "works settle-released",
                     "works take-over",
+                    "works verify",
                     "works wait",
                     "works withdraw",
                     "works-import",
@@ -198,6 +200,26 @@ pub(crate) static TABLES: Tables = Tables {
         name(&["works search"], "word"),
         name(&["works hand", "works list"], "receiver"),
         name(&["works block", "works wait"], "on"),
+        DomainRow::new(
+            Scope::Arguments(&["works settle-released"], "release-repo"),
+            Domain::matching(LINE_TEXT),
+        )
+        .inside(&["acme/shop", " acme/shop ", "\tacme/shop\n"])
+        .outside(TEXT_OUTSIDE),
+        DomainRow::new(
+            Scope::Arguments(&["works settle-released"], "release-version"),
+            Domain::matching(LINE_TEXT),
+        )
+        .inside(&["0.78.0", " v0.78.0 ", "\t1.2.3-rc.1\n"])
+        .outside(TEXT_OUTSIDE),
+        sentence(&["works close"], "what-changed"),
+        sentence(&["works close", "works verify"], "verified-at"),
+        sentence(&["works close", "works verify"], "basis-rev"),
+        sentence(&["works close", "works verify"], "verify-command"),
+        sentence(&["works close", "works verify"], "verify-output"),
+        sentence(&["works close"], "requested"),
+        sentence(&["works close"], "unmet"),
+        sentence(&["works close"], "no-change-reason"),
         // ------------------------------------------------------------------------------------------- a name: --approver
         name(
             &[

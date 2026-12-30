@@ -2,6 +2,23 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.78.0 (2026-12-31)
+
+Add formal verification evidence and model-digest staleness gates (GT-1507), operator-verifiable closing narratives with `canon works verify` / `canon works report` / `canon works wait --wait-kind release` / `canon works settle-released`, review reproduction proof fields on findings and reviews (`P2`), and `workflows.works_since` grandfathering for legacy unapproved briefs.
+
+### Added
+
+- Formal verification evidence (`EvidenceRecord.check`, GT-1507): `canon evidence add --check-kind <test|simulation|model-check|proof>` with `--check-tool`, `--model-path`, `--check-property`, `--check-theorem`, `--check-seed`, `--check-samples`, `--check-max-steps`, `--check-bound`, `--check-axiom`, `--check-assumption`, and `--check-replay-ref`.
+- Formal model-digest staleness and change tracking (`canon-gate::formal_check`): bind `--model-path` bytes into `check.model_digest` so model edits or deletions trigger `stale-evidence` (`model_changed` / `model_missing`), and surface removed properties (`removed_properties`) and newly added assumptions/axioms (`added_assumptions`) across revisions.
+- Operator-verifiable closing reports on `canon works close`: `--what-changed`, `--verified-at`, `--observation-surface <user-live|deploy-shape|repo-test|internal-metric>`, `--basis-rev`, `--verify-command`, `--verify-exit-code`, `--verify-output`, `--requested`, `--unmet`, `--no-change-reason`, and `--closing-report <PATH>`, plus `canon works verify <ID> --verdict <confirmed|refined|downgraded|evicted> --note <TEXT>` and `canon works report [--since <TIMESTAMP>] [--until <TIMESTAMP>] [--directive <N>]`.
+- Structured release waits and settlement: `canon works wait <ID> --wait-kind <due|work|release|window|person|deploy-window|other> --ref <TEXT>` and `canon works settle-released --release-repo <owner/name> --release-version <semver>`.
+- Review reproduction proof fields (`P2`): `canon findings create --repro-cmd <TEXT> --observed <TEXT> --expected-outcome <TEXT>` (carried over byte-identically on `findings close` and exposed in `findings list --json`), plus `canon reviews {scenario,change,brief,surface} --dropped-count <N> --clean-pass`.
+
+### Fixed
+
+- `canon briefs check` / `canon changes list`: honor `workflows.works_since` for unapproved legacy briefs created before the cutoff so enabling `workflows.required: true` or raising `workflows.min_versions` does not mark older unapproved briefs `unreadable`, while preserving existing approvals without re-approval.
+- `canon works close`: fail loudly when reading malformed `WorkflowEvent` JSON instead of silently skipping it, and emit the `WORKFLOW_REQUIRED` warning on idempotent replay when the stored closing recorded `workflow_unstarted: true`.
+
 ## 0.77.1 (2026-12-31)
 
 Enforce started workflows on qualifying `canon works close` calls, require explicit `--work-kind` on `canon works open` and `canon works describe` when `workflows.required: true`, add a `workflows.works_since` rollout cutoff, and add `workflows.min_versions` to require newer workflow versions for newly started work while letting already-started work finish on its existing version.

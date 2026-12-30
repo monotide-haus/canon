@@ -498,11 +498,11 @@ usage: canon works claim <ID> --actor <ACTOR_ID> [--no-wait] [--session <SESSION
 canon works claim 5ad569a6 --actor ada --session s-1 --json
 ```
 ```text
-# Close a work you hold with the result of each deliverable
-usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--number <N>] [--actual-active-min <N>] [--actual-subagent-min <N>] [--actual-wait-min <N>] [--machine-wait-min <N>] [--blocked-wait-min <N>] [--wait-split-status <split|unsplit>] [--tokens-in <N>] [--tokens-total <N>] [--attribution-method <direct|session_prorata>] [--variance-reason <scope_change|upstream_blocked|review_rework|env_failure|under_estimated>] [--change <CHANGE_ID>] [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
+# Close a work you hold with the result of each deliverable and a structured closing report
+usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--what-changed <TEXT>]* [--verified-at <TEXT>] [--observation-surface <user-live|deploy-shape|repo-test|internal-metric>] [--basis-rev <REV>] [--verify-command <TEXT>] [--verify-exit-code <N>] [--verify-output <TEXT>] [--requested <TEXT>]* [--unmet <TEXT>]* [--no-change-reason <TEXT>] [--closing-report <PATH>] [--number <N>] [--actual-active-min <N>] [--actual-subagent-min <N>] [--actual-wait-min <N>] [--machine-wait-min <N>] [--blocked-wait-min <N>] [--wait-split-status <split|unsplit>] [--tokens-in <N>] [--tokens-total <N>] [--attribution-method <direct|session_prorata>] [--variance-reason <scope_change|upstream_blocked|review_rework|env_failure|under_estimated>] [--change <CHANGE_ID>] [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
 ```bash
-canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json
+canon works close --delivered code=3f2a91bc --what-changed "Added retry backoff to sync client" --actor ada --session s-1 --json
 ```
 ```text
 # Say what a work that came from another tool is about and delivers, and compare it with the others
@@ -554,6 +554,13 @@ usage: canon works release [<WORK_ID>] --actor <ACTOR_ID> [--note <TEXT>] [--ses
 canon works release 5ad569a6 --actor ada --session s-1 --json
 ```
 ```text
+# Extract closing reports of closed works by time window or directive, hoisting unverified and flagged items first
+usage: canon works report [--since <TIMESTAMP>] [--until <TIMESTAMP>] [--directive <N>]*
+```
+```bash
+canon works report --since 7d --json
+```
+```text
 # Save the draft of the next brief of a work you hold
 usage: canon works save <ID> --file <PATH> --actor <ACTOR_ID> [--rows <PATH>] [--number <N>] [--session <SESSION_ID>]
 ```
@@ -582,6 +589,13 @@ usage: canon works settle <ID> --actor <ACTOR_ID> (--ref <TEXT> | --note <TEXT>)
 canon works settle 5ad569a6 --note "the first one" --actor ada --session s-1 --json
 ```
 ```text
+# Settle standing release waits whose target `<owner/repo>@<semver>` is satisfied by a released version
+usage: canon works settle-released --release-repo <NAME> --release-version <NAME> --actor <ACTOR_ID> [--session <SESSION_ID>]
+```
+```bash
+canon works settle-released --release-repo acme/shop --release-version 1.2.0 --actor ada --session s-1 --json
+```
+```text
 # Hold a work somebody else holds, with a reason that is recorded
 usage: canon works take-over <ID> --reason <TEXT> --actor <ACTOR_ID> [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
@@ -589,8 +603,15 @@ usage: canon works take-over <ID> --reason <TEXT> --actor <ACTOR_ID> [--idempote
 canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor ada --session s-1 --json
 ```
 ```text
+# Record an independent or self-check revalidation of a closed work
+usage: canon works verify <ID> --verdict <confirmed|refined|downgraded|evicted> --note <TEXT> --actor <ACTOR_ID> [--basis-rev <REV>] [--verified-at <TEXT>] [--observation-surface <user-live|deploy-shape|repo-test|internal-metric>] [--callers-checked] [--verify-command <TEXT>] [--verify-exit-code <N>] [--verify-output <TEXT>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works verify 5ad569a6 --verdict confirmed --note "Observed live login flow on staging" --actor bo --session s-2 --json
+```
+```text
 # Record what a work waits for
-usage: canon works wait <ID> --on <NAME> --actor <ACTOR_ID> [--ref <TEXT>] [--note <TEXT>] [--idempotency-key <KEY>] [--session <SESSION_ID>] [--until <TIMESTAMP>]
+usage: canon works wait <ID> --actor <ACTOR_ID> [--on <NAME>] [--wait-kind <due|work|release|window|person|deploy-window|other>] [--ref <TEXT>] [--note <TEXT>] [--until <TIMESTAMP>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works wait 5ad569a6 --on "the release" --actor ada --session s-1 --json

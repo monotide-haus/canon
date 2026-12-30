@@ -159,7 +159,7 @@ canon findings close add-login_1_1 --disposition rejected --reason "works as des
 ```
 ```text
 # Record one code-review finding
-usage: canon findings create --change <CHANGE_ID> --round <N> --seq <N> --severity <blocker|should-fix|note> --actor <ACTOR_ID> --summary <TEXT> [--disposition <open|fixed|rejected|deferred> | --resolution-rev <REV>] [--rev <REV>] [--introduced-rev <REV> | --introduced-unknown] [--review <REVIEW_ID>] [--escalation <REF>] [--file-ref <TEXT>] [--pointer <POINTER>] [--scenario <SCENARIO_ID>]* [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
+usage: canon findings create --change <CHANGE_ID> --round <N> --seq <N> --severity <blocker|should-fix|note> --actor <ACTOR_ID> --summary <TEXT> [--disposition <open|fixed|rejected|deferred> | --resolution-rev <REV>] [--rev <REV>] [--introduced-rev <REV> | --introduced-unknown] [--review <REVIEW_ID>] [--escalation <REF>] [--file-ref <TEXT>] [--pointer <POINTER>] [--repro-cmd <TEXT>] [--observed <TEXT>] [--expected-outcome <TEXT>] [--scenario <SCENARIO_ID>]* [--role <ROLE>] [--session <SESSION_ID>] [--workflow <NAME@VERSION>] [--step <STEP_ID>] [--promote | --no-promote]
 ```
 ```bash
 canon findings create --change add-login --round 1 --seq 2 --severity should-fix --actor alice --summary "Token is logged" --introduced-unknown --json
@@ -293,28 +293,28 @@ canon retrieve --for-role reviewer --domain dev --top 20 --json
 ```
 ```text
 # Record an independent reviewer's verdict on a change's brief (a plan review), bound to the brief's digest as the reviewer read it (`canon briefs get --body`)
-usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> [--project <PROJECT_ID>] [--digest <DIGEST>] [--rev <REV>] [--escalation <REF>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
+usage: canon reviews brief <CHANGE_ID> --actor <ACTOR_ID> --round <N> --verdict <approve|revise> [--project <PROJECT_ID>] [--digest <DIGEST>] [--rev <REV>] [--escalation <REF>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--dropped-count <N>] [--clean-pass] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
 ```
 ```bash
 canon reviews brief add-login --actor alice --round 1 --verdict approve --digest add-login=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --session alice-session --json
 ```
 ```text
 # Write one attributed Review record for a chore change directly to the ledger (exactly one provenance ref required)
-usage: canon reviews change <CHANGE_ID> --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
+usage: canon reviews change <CHANGE_ID> --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--dropped-count <N>] [--clean-pass] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
 ```
 ```bash
 canon reviews change add-login --actor alice --original-spec-ref docs/prd.md --role reviewer --session reviewer-session --json
 ```
 ```text
 # Write one attributed Review record per scenario directly to the ledger, nothing to promote (exactly one provenance ref required)
-usage: canon reviews scenario <SCENARIO_ID>+ --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
+usage: canon reviews scenario <SCENARIO_ID>+ --actor <ACTOR_ID> (--upstream-ref <TEXT> | --original-spec-ref <TEXT>) [--project <PROJECT_ID>] [--rev <REV>] [--role <ROLE>] [--session <SESSION_ID>] [--review-outcome <signed|indeterminate|unavailable>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--artifact <PATH>]* [--max-artifact-mib <N>] [--dropped-count <N>] [--clean-pass] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
 ```
 ```bash
 canon reviews scenario auth.login.01 --actor alice --original-spec-ref docs/prd.md --role reviewer --session reviewer-session --json
 ```
 ```text
 # Write one attributed surface Review record directly to the ledger covering a named product surface and one or more subjects (`--subjects`)
-usage: canon reviews surface <NAME> --subjects <SUBJECT_ID> --verdict <pass|reject> --fidelity <shown|partly|not-shown> --actor <ACTOR_ID> [--except <TEXT>]* [--code-scope <TEXT>]* [--note <TEXT>] [--project <PROJECT_ID>] [--rev <REV>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
+usage: canon reviews surface <NAME> --subjects <SUBJECT_ID> --verdict <pass|reject> --fidelity <shown|partly|not-shown> --actor <ACTOR_ID> [--except <TEXT>]* [--code-scope <TEXT>]* [--note <TEXT>] [--project <PROJECT_ID>] [--rev <REV>] [--session <SESSION_ID>] [--reviewer-provider <NAME>] [--reviewer-model <NAME>] [--reviewer-harness <NAME>] [--dropped-count <N>] [--clean-pass] [--workflow <NAME@VERSION>] [--step <STEP_ID>]
 ```
 ```bash
 canon reviews surface login --subjects demo --verdict pass --fidelity shown --actor alice --session reviewer-session --json
@@ -482,11 +482,11 @@ usage: canon works claim <ID> --actor <ACTOR_ID> [--no-wait] [--session <SESSION
 canon works claim 5ad569a6 --actor ada --session s-1 --json
 ```
 ```text
-# Close a work you hold with the result of each deliverable
-usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--number <N>] [--actual-active-min <N>] [--actual-subagent-min <N>] [--actual-wait-min <N>] [--machine-wait-min <N>] [--blocked-wait-min <N>] [--wait-split-status <split|unsplit>] [--tokens-in <N>] [--tokens-total <N>] [--attribution-method <direct|session_prorata>] [--variance-reason <scope_change|upstream_blocked|review_rework|env_failure|under_estimated>] [--change <CHANGE_ID>] [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
+# Close a work you hold with the result of each deliverable and a structured closing report
+usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--what-changed <TEXT>]* [--verified-at <TEXT>] [--observation-surface <user-live|deploy-shape|repo-test|internal-metric>] [--basis-rev <REV>] [--verify-command <TEXT>] [--verify-exit-code <N>] [--verify-output <TEXT>] [--requested <TEXT>]* [--unmet <TEXT>]* [--no-change-reason <TEXT>] [--closing-report <PATH>] [--number <N>] [--actual-active-min <N>] [--actual-subagent-min <N>] [--actual-wait-min <N>] [--machine-wait-min <N>] [--blocked-wait-min <N>] [--wait-split-status <split|unsplit>] [--tokens-in <N>] [--tokens-total <N>] [--attribution-method <direct|session_prorata>] [--variance-reason <scope_change|upstream_blocked|review_rework|env_failure|under_estimated>] [--change <CHANGE_ID>] [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
 ```bash
-canon works close --delivered code=3f2a91bc --actor ada --session s-1 --json
+canon works close --delivered code=3f2a91bc --what-changed "Added retry backoff to sync client" --actor ada --session s-1 --json
 ```
 ```text
 # Say what a work that came from another tool is about and delivers, and compare it with the others
@@ -538,6 +538,13 @@ usage: canon works release [<WORK_ID>] --actor <ACTOR_ID> [--note <TEXT>] [--ses
 canon works release 5ad569a6 --actor ada --session s-1 --json
 ```
 ```text
+# Extract closing reports of closed works by time window or directive, hoisting unverified and flagged items first
+usage: canon works report [--since <TIMESTAMP>] [--until <TIMESTAMP>] [--directive <N>]*
+```
+```bash
+canon works report --since 7d --json
+```
+```text
 # Save the draft of the next brief of a work you hold
 usage: canon works save <ID> --file <PATH> --actor <ACTOR_ID> [--rows <PATH>] [--number <N>] [--session <SESSION_ID>]
 ```
@@ -566,6 +573,13 @@ usage: canon works settle <ID> --actor <ACTOR_ID> (--ref <TEXT> | --note <TEXT>)
 canon works settle 5ad569a6 --note "the first one" --actor ada --session s-1 --json
 ```
 ```text
+# Settle standing release waits whose target `<owner/repo>@<semver>` is satisfied by a released version
+usage: canon works settle-released --release-repo <NAME> --release-version <NAME> --actor <ACTOR_ID> [--session <SESSION_ID>]
+```
+```bash
+canon works settle-released --release-repo acme/shop --release-version 1.2.0 --actor ada --session s-1 --json
+```
+```text
 # Hold a work somebody else holds, with a reason that is recorded
 usage: canon works take-over <ID> --reason <TEXT> --actor <ACTOR_ID> [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
@@ -573,8 +587,15 @@ usage: canon works take-over <ID> --reason <TEXT> --actor <ACTOR_ID> [--idempote
 canon works take-over 5ad569a6 --reason "its holder is away until Monday" --actor ada --session s-1 --json
 ```
 ```text
+# Record an independent or self-check revalidation of a closed work
+usage: canon works verify <ID> --verdict <confirmed|refined|downgraded|evicted> --note <TEXT> --actor <ACTOR_ID> [--basis-rev <REV>] [--verified-at <TEXT>] [--observation-surface <user-live|deploy-shape|repo-test|internal-metric>] [--callers-checked] [--verify-command <TEXT>] [--verify-exit-code <N>] [--verify-output <TEXT>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon works verify 5ad569a6 --verdict confirmed --note "Observed live login flow on staging" --actor bo --session s-2 --json
+```
+```text
 # Record what a work waits for
-usage: canon works wait <ID> --on <NAME> --actor <ACTOR_ID> [--ref <TEXT>] [--note <TEXT>] [--idempotency-key <KEY>] [--session <SESSION_ID>] [--until <TIMESTAMP>]
+usage: canon works wait <ID> --actor <ACTOR_ID> [--on <NAME>] [--wait-kind <due|work|release|window|person|deploy-window|other>] [--ref <TEXT>] [--note <TEXT>] [--until <TIMESTAMP>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works wait 5ad569a6 --on "the release" --actor ada --session s-1 --json
@@ -781,9 +802,16 @@ a round past `<n>` is refused (`REVIEW_ROUND_CONFLICT`, reason `OVER_CAP`) until
   disposition, so the next seq and the open blockers are one command away.
   `--rev` of a finding is the commit the round reviewed; `--introduced-rev`
   is the commit that introduced the defect and has no default: source it
-  (`git log -S`, `git blame`) or leave it out, never guess it. Many findings
-  at once are one `findings create --input` with an array, validated before any
-  write.
+  (`git log -S`, `git blame`) or leave it out, never guess it. For a blocking
+  finding (`--severity blocker`), record the command that reproduced it and
+  what you saw with `--repro-cmd`, `--observed`, and `--expected-outcome` so the next
+  reader can re-run the proof directly; a close carries those fields over.
+  Many findings at once are one `findings create --input` with an array,
+  validated before any write.
+- When recording a review (`reviews scenario`, `reviews change`, `reviews brief`,
+  `reviews surface`), pass `--dropped-count <n>` if you dropped candidate
+  defects after verifying them, and `--clean-pass` when you explicitly attest
+  zero remaining defects.
 - Close a finding once it is dealt with: `findings close <slug> --round <n>
   --seq <n> --disposition fixed` records `--resolution-rev` (default
   `HEAD`). When you close it `rejected` or `deferred`, give the reason in

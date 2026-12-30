@@ -140,8 +140,11 @@ pub const META: &[CommandMeta] = &[
     row("works wait", Write, EVERYONE),
     row("works block", Write, EVERYONE),
     row("works settle", Write, EVERYONE),
+    row("works settle-released", Write, EVERYONE),
     row("works look", Write, EVERYONE),
     row("works close", Write, EVERYONE),
+    row("works verify", Write, EVERYONE),
+    row("works report", Read, EVERYONE),
     row("works withdraw", Write, EVERYONE),
     row("works calibrate", Read, EVERYONE),
     row("works-index", Write, &[O])

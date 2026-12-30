@@ -457,6 +457,8 @@ fn roadmap_tracking_09_board_since_delta_burnup_stale_asks_hot_sheet_and_clean_g
             &done_id,
             "--delivered",
             "code=src/session.rs",
+            "--what-changed",
+            "Implemented session fix for login",
         ],
     );
 

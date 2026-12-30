@@ -86,6 +86,17 @@
         }
       ]
     },
+    "check": {
+      "description": "Formal or structured check metadata (`test`, `simulation`, `model_check`, or `proof`).\nAdditive and omitted when absent so legacy records remain unchanged on the wire;\ndistinct from `verification` (`EvidenceVerdict`) and `proof` (`ProofLevel`).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvidenceCheck"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "ci": {
       "description": "The CI run that wrote this record (`--from-ci`, 0.40); absent on every\nrecord written another way and on a record written before 0.40.",
       "anyOf": [
@@ -756,6 +767,190 @@
         "evaluator_version",
         "evaluator_digest",
         "result"
+      ]
+    },
+    "EvidenceCheck": {
+      "description": "The verification method carried on an [`EvidenceRecord`] (`check` field).\n\nAdditive and tagged by `kind` (`test`, `simulation`, `model_check`, or `proof`).\nExisting records without `check` deserialize with `check: None`, equivalent to a plain `test`\ncheck, while preserving the separate `verification` (`EvidenceVerdict`) and `proof`\n(`ProofLevel`) fields unchanged.",
+      "oneOf": [
+        {
+          "description": "Standard software test check (equivalent to omitting `check`).",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "test"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Randomized state-machine simulation (for example Quint Rust simulator).",
+          "type": "object",
+          "properties": {
+            "assumptions": {
+              "description": "Explicit assumptions the simulation relies on.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "simulation"
+            },
+            "max_steps": {
+              "description": "Maximum steps per trace, when reported.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            },
+            "model_digest": {
+              "description": "64 lowercase hex characters: sha256 over the model file's bytes at attestation.",
+              "type": "string"
+            },
+            "model_path": {
+              "description": "Repository-relative `/`-separated path to the formal model file.",
+              "type": "string"
+            },
+            "property": {
+              "description": "Checked property or invariant name.",
+              "type": "string"
+            },
+            "samples": {
+              "description": "Number of traces sampled, when reported.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0
+            },
+            "seed": {
+              "description": "Deterministic RNG seed, when reported.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tool": {
+              "description": "Tool identifier (for example `quint`).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "tool",
+            "model_path",
+            "model_digest",
+            "property"
+          ]
+        },
+        {
+          "description": "Bounded or explicit-state model checking (for example Apalache or TLC).",
+          "type": "object",
+          "properties": {
+            "assumptions": {
+              "description": "Explicit assumptions the model check relies on.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "bound": {
+              "description": "Exploration depth or parameter bound, when reported.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "const": "model_check"
+            },
+            "model_digest": {
+              "description": "64 lowercase hex characters: sha256 over the model file's bytes at attestation.",
+              "type": "string"
+            },
+            "model_path": {
+              "description": "Repository-relative `/`-separated path to the formal model file.",
+              "type": "string"
+            },
+            "property": {
+              "description": "Checked property or invariant name.",
+              "type": "string"
+            },
+            "tool": {
+              "description": "Tool identifier (for example `apalache` or `tlc`).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "tool",
+            "model_path",
+            "model_digest",
+            "property"
+          ]
+        },
+        {
+          "description": "Machine-checked mathematical proof (for example Lean 4).",
+          "type": "object",
+          "properties": {
+            "assumptions": {
+              "description": "Explicit assumptions the proof relies on.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "axioms": {
+              "description": "Axioms depended on by the theorem (for example `#print axioms`).",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "proof"
+            },
+            "model_digest": {
+              "description": "64 lowercase hex characters: sha256 over the model file's bytes at attestation.",
+              "type": "string"
+            },
+            "model_path": {
+              "description": "Repository-relative `/`-separated path to the proof or model file.",
+              "type": "string"
+            },
+            "replay_ref": {
+              "description": "Reference to an implementation witness or replay check, when applicable.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "theorem": {
+              "description": "Proven theorem name.",
+              "type": "string"
+            },
+            "tool": {
+              "description": "Tool identifier (for example `lean4`).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "tool",
+            "model_path",
+            "model_digest",
+            "theorem"
+          ]
+        }
       ]
     },
     "EvidenceVerdict": {

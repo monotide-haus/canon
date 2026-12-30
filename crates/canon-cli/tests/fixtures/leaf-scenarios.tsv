@@ -146,8 +146,11 @@ works.ask	works.hold.10	works.hold.13
 works.wait	works.hold.10	works.hold.13
 works.block	works.hold.10	works.hold.13
 works.settle	works.hold.10	works.hold.13
+works.settle-released	works.hold.10	works.hold.13
 works.look	works.open.12	works.open.13
 works.close	works.close.02,works.close.09	works.close.01,works.close.04
+works.verify	works.close.02,works.close.09	works.close.01,works.close.04
+works.report	works.close.05	works.close.08
 works.searched	works.open.30	works.open.31
 works.align	roadmap.tracking.01	roadmap.tracking.02
 works.withdraw	works.hold.10	works.open.14

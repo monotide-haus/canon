@@ -681,6 +681,41 @@ fn prepare_works(name: &str, repo: &Path, home: &Path) {
         let by = ["--actor", "ada", "--session", "s-1"];
         ok(repo, home, &[&ask[..], &by].concat());
     }
+    if name == "works settle-released" {
+        let wait = [
+            "works",
+            "wait",
+            work,
+            "--wait-kind",
+            "release",
+            "--on",
+            "release 1.2.0",
+            "--ref",
+            "acme/shop@1.2.0",
+            "--actor",
+            "ada",
+            "--session",
+            "s-1",
+        ];
+        ok(repo, home, &wait);
+    }
+    if name == "works verify" {
+        put(repo, "docs/design.md", "# Design\n");
+        let close = [
+            "works",
+            "close",
+            work,
+            "--delivered",
+            "code=docs/design.md",
+            "--what-changed",
+            "Updated login design notes",
+            "--actor",
+            "ada",
+            "--session",
+            "s-1",
+        ];
+        ok(repo, home, &close);
+    }
     if name == "works align" {
         put(
             repo,

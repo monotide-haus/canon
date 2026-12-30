@@ -1,7 +1,9 @@
 //! `canon evidence` — the clap tree of the group.
 
 use super::PromoteArgs;
-use canon_model::{EvidenceVerdict, ProjectId, ProofLevel, RoleId, RunId, ScenarioId, TaskId};
+use canon_model::{
+    EvidenceCheckKind, EvidenceVerdict, ProjectId, ProofLevel, RoleId, RunId, ScenarioId, TaskId,
+};
 use clap::{Args, Subcommand};
 use std::path::PathBuf;
 
@@ -154,6 +156,42 @@ pub struct EvidenceAddArgs {
     /// The host or device and the build the run was on (for example `gift-amd64b, serve image sha256:…`): one non-blank line, required for `--proof live` and refused for the other levels. Canon records it and does not check it; the reviewer does
     #[arg(long, value_name = "TEXT")]
     pub environment: Option<String>,
+    /// Verification check method (`test`, `simulation`, `model-check` or `proof`). Formal methods bind `--model-path` by sha256 so model edits stale this evidence
+    #[arg(long, value_parser = crate::cli_error::closed_set(["test", "simulation", "model-check", "proof"], |word| EvidenceCheckKind::parse_cli(word).ok_or("expected one of: test, simulation, model-check, proof")), value_name = "KIND")]
+    pub check_kind: Option<EvidenceCheckKind>,
+    /// Formal verification tool identifier (for example `quint`, `apalache`, `lean4`), required with `--check-kind simulation|model-check|proof`
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub check_tool: Option<String>,
+    /// Repository-relative `/`-separated path to the formal model or proof file; canon hashes its bytes into `check.model_digest`
+    #[arg(long, value_name = "PATH")]
+    pub model_path: Option<String>,
+    /// Checked property or invariant name, required with `--check-kind simulation|model-check`
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub check_property: Option<String>,
+    /// Proven theorem name, required with `--check-kind proof`
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub check_theorem: Option<String>,
+    /// Number of traces sampled (`--check-kind simulation` only)
+    #[arg(long, value_name = "N", value_parser = crate::cli::safe_min1)]
+    pub check_samples: Option<u64>,
+    /// Maximum steps per trace (`--check-kind simulation` only)
+    #[arg(long, value_name = "N", value_parser = crate::cli::safe_min1)]
+    pub check_max_steps: Option<u64>,
+    /// Deterministic RNG seed (`--check-kind simulation` only)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub check_seed: Option<String>,
+    /// Exploration depth or parameter bound (`--check-kind model-check` only)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub check_bound: Option<String>,
+    /// Axiom depended on by a proof (`--check-kind proof` only; repeatable)
+    #[arg(long = "check-axiom", value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub check_axioms: Vec<String>,
+    /// Explicit assumption relied on by a formal check (`simulation`, `model-check`, or `proof`; repeatable)
+    #[arg(long = "check-assumption", value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub check_assumptions: Vec<String>,
+    /// Reference to an implementation witness or replay check (`--check-kind proof` only)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub check_replay_ref: Option<String>,
     /// Set by `evidence add-all`, never on the command line of `evidence add`
     #[arg(skip)]
     pub all_scenarios: bool,
@@ -277,6 +315,18 @@ impl EvidenceAddAllArgs {
             test_file: None,
             proof: self.proof,
             environment: self.environment,
+            check_kind: None,
+            check_tool: None,
+            model_path: None,
+            check_property: None,
+            check_theorem: None,
+            check_samples: None,
+            check_max_steps: None,
+            check_seed: None,
+            check_bound: None,
+            check_axioms: Vec::new(),
+            check_assumptions: Vec::new(),
+            check_replay_ref: None,
             all_scenarios: true,
             from_ci: self.from_ci,
             max_artifact_mib: self.max_artifact_mib,

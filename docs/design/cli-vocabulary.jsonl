@@ -23,6 +23,7 @@
 {"id": "audit-result", "valueName": "RESULT", "concept": "outcome of an external audit"}
 {"id": "back", "concept": "mode: a dropped source is there again"}
 {"id": "backup", "valueName": "DIR", "concept": "with migrate-revert: the backup directory to restore"}
+{"id": "basis-rev", "valueName": "REV", "concept": "commit SHA or bundle digest against which verification was performed"}
 {"id": "because", "valueName": "TEXT", "concept": "why a finished result is opened again, as <reason>:<work>"}
 {"id": "before", "valueName": "TIMESTAMP", "concept": "upper time bound, exclusive"}
 {"id": "below", "valueName": "ITEM_ID", "concept": "item the listed ones lie below, as <source>#<item>"}
@@ -30,12 +31,26 @@
 {"id": "body", "concept": "mode: print the brief file as it is, then its digest"}
 {"id": "branch", "valueName": "REF", "concept": "branch a work is done on"}
 {"id": "by", "valueName": "SCENARIO_ID", "concept": "replacement scenario that supersedes another"}
+{"id": "callers-checked", "concept": "mode: callers or calling sites of the changed interface were also inspected"}
 {"id": "case", "valueName": "NAME", "concept": "case tag of a scenario"}
 {"id": "change", "valueName": "CHANGE_ID", "concept": "change"}
 {"id": "change-kind", "valueName": "CHANGE_KIND", "concept": "kind of a change"}
 {"id": "changed", "valueName": "ITEM_ID", "concept": "item that an item of changed meaning became"}
+{"id": "check-assumption", "valueName": "TEXT", "concept": "assumption recorded on a formal verification check"}
+{"id": "check-axiom", "valueName": "TEXT", "concept": "axiom recorded on a proof evidence check"}
+{"id": "check-bound", "valueName": "TEXT", "concept": "bound or scope constraint recorded on a model check"}
+{"id": "check-kind", "valueName": "KIND", "concept": "verification check kind of an evidence record (test, simulation, model-check, or proof)"}
+{"id": "check-max-steps", "valueName": "N", "concept": "maximum step bound executed in a simulation check"}
+{"id": "check-property", "valueName": "TEXT", "concept": "invariant or liveness property checked by simulation or model checking"}
+{"id": "check-replay-ref", "valueName": "TEXT", "concept": "artifact or command reference used to replay a formal check"}
+{"id": "check-samples", "valueName": "N", "concept": "number of samples run in a simulation check"}
+{"id": "check-seed", "valueName": "TEXT", "concept": "random seed recorded on a simulation check"}
+{"id": "check-theorem", "valueName": "TEXT", "concept": "theorem verified by a proof evidence check"}
+{"id": "check-tool", "valueName": "TEXT", "concept": "tool name and version that executed a formal verification check"}
 {"id": "class", "valueName": "CLASS", "concept": "evidence class"}
+{"id": "clean-pass", "concept": "mode: reviewer explicitly attests zero remaining defects"}
 {"id": "closest", "valueName": "TEXT", "concept": "closest thing there is for a row, as <row>=<place>"}
+{"id": "closing-report", "valueName": "PATH", "concept": "JSON file supplying structured closing report entries for works close"}
 {"id": "code-scope", "valueName": "TEXT", "concept": "path glob scoped to a surface review whose modification marks the review stale"}
 {"id": "collection", "valueName": "COLLECTION", "concept": "collection of canon operations"}
 {"id": "command", "valueName": "TEXT", "concept": "command line a hook runs"}
@@ -59,6 +74,7 @@
 {"id": "disposition", "valueName": "DISPOSITION", "concept": "what became of a finding"}
 {"id": "domain", "valueName": "NAME", "concept": "subject domain"}
 {"id": "dropped", "concept": "mode: the item is not built"}
+{"id": "dropped-count", "valueName": "N", "concept": "number of candidate defects dropped after verification"}
 {"id": "dry-run", "concept": "mode: validate fully and write nothing"}
 {"id": "each", "concept": "mode: answer one entry for each id, also for one"}
 {"id": "effective", "concept": "mode: print the workflow steps after composition"}
@@ -78,6 +94,7 @@
 {"id": "except", "valueName": "TEXT", "concept": "per-subject verdict override in a surface review, as <subject-id>=<pass|reject>"}
 {"id": "expand", "valueName": "N", "concept": "hops from a hit out to the neighbors listed with it"}
 {"id": "expected", "valueName": "SHA256", "concept": "sha256 of what was read, or none for something new"}
+{"id": "expected-outcome", "valueName": "TEXT", "concept": "expected outcome when reproducing a finding"}
 {"id": "expiry", "valueName": "TIMESTAMP", "concept": "when a deferral or acceptance lapses"}
 {"id": "feature", "valueName": "FILE", "concept": "feature file"}
 {"id": "fidelity", "valueName": "FIDELITY", "concept": "how completely a product surface was shown during review (shown, partly, or not-shown)"}
@@ -130,8 +147,10 @@
 {"id": "missing-change", "valueName": "CHANGE_ID", "concept": "a change that is gone, which findings still name"}
 {"id": "missing-review", "valueName": "REVIEW_ID", "concept": "a review that is gone, which findings still name"}
 {"id": "model", "valueName": "NAME", "concept": "declared model"}
+{"id": "model-path", "valueName": "PATH", "concept": "path to the formal specification or model file hashed into check.model_digest"}
 {"id": "moved", "concept": "mode: record every item of the diff range that only moved"}
 {"id": "no-agents-md", "concept": "mode: leave AGENTS.md alone"}
+{"id": "no-change-reason", "valueName": "TEXT", "concept": "explicit reason why a closed work intentionally made no changes"}
 {"id": "no-claim", "concept": "mode: open a work without claiming it"}
 {"id": "no-harness", "concept": "mode: choose no harness for the canon skill"}
 {"id": "no-policy", "concept": "mode: write no starter policy"}
@@ -141,6 +160,8 @@
 {"id": "non-default-branch", "concept": "mode: record a ci_run for a non-default branch"}
 {"id": "note", "valueName": "TEXT", "concept": "free-text note on a record"}
 {"id": "number", "valueName": "N", "concept": "number of a hold on a work"}
+{"id": "observation-surface", "valueName": "KIND", "concept": "observation boundary where verification or revalidation occurred"}
+{"id": "observed", "valueName": "TEXT", "concept": "observed outcome when reproducing a finding"}
 {"id": "off-roadmap", "valueName": "TEXT", "concept": "why a work is opened although no milestone applies"}
 {"id": "on", "valueName": "NAME", "concept": "what a work waits for, or the work it keeps from going on"}
 {"id": "one-pr", "concept": "mode: the waiver counts for one pull request only"}
@@ -176,11 +197,15 @@
 {"id": "relay-ref", "valueName": "REF", "concept": "where the human gave the answer an agent records"}
 {"id": "relayed-via", "valueName": "NAME", "concept": "the question tool an agent asked the human with, when it records their answer"}
 {"id": "release", "concept": "mode: release-scoped trust check"}
+{"id": "release-repo", "valueName": "NAME", "concept": "repository whose release shipped, as <owner>/<name>"}
+{"id": "release-version", "valueName": "NAME", "concept": "released semantic version satisfying standing release waits"}
 {"id": "replaced-by", "valueName": "CHANGE_ID", "concept": "the change that replaced this one"}
 {"id": "repo", "valueName": "DIR", "concept": "repository to act on"}
 {"id": "repo-name", "valueName": "NAME", "concept": "repository segment of a regime key"}
 {"id": "report", "valueName": "FORMAT:PATH", "concept": "test report in a named format"}
 {"id": "report-case", "valueName": "NAME", "concept": "case of a test report"}
+{"id": "repro-cmd", "valueName": "TEXT", "concept": "command that reproduces a finding"}
+{"id": "requested", "valueName": "TEXT", "concept": "accounting for a requested demand on works close"}
 {"id": "resolution-rev", "valueName": "REV", "concept": "commit that resolved a finding"}
 {"id": "response", "valueName": "FILE", "concept": "adapter response document"}
 {"id": "restore-progress", "concept": "mode: restore the pre-migration progress rows"}
@@ -240,6 +265,7 @@
 {"id": "tracking", "valueName": "TEXT", "concept": "where an accepted gap is tracked"}
 {"id": "tried", "valueName": "TEXT", "concept": "input a candidate for a row was tried with, as <row>=<input>"}
 {"id": "trigger", "valueName": "ID", "concept": "workflow trigger"}
+{"id": "unmet", "valueName": "TEXT", "concept": "unmet, deferred, or dropped item disclosed on works close"}
 {"id": "unread-separate", "concept": "mode: only works done separately that no other agent has looked at"}
 {"id": "until", "valueName": "TIMESTAMP", "concept": "latest time a deferral or a wait lasts"}
 {"id": "upstream-ref", "valueName": "TEXT", "concept": "upstream provenance reference"}
@@ -248,11 +274,17 @@
 {"id": "variance-reason", "valueName": "NAME", "concept": "primary reason actual duration diverged from the raw estimate"}
 {"id": "verdict", "valueName": "VERDICT", "concept": "verdict of a piece of evidence"}
 {"id": "verification", "valueName": "VERDICT", "concept": "verification judgment of a piece of evidence"}
+{"id": "verified-at", "valueName": "TEXT", "concept": "location where changes or revalidation were verified"}
+{"id": "verify-command", "valueName": "TEXT", "concept": "command executed during verification or revalidation"}
+{"id": "verify-exit-code", "valueName": "N", "concept": "exit code returned by the verification or revalidation command"}
+{"id": "verify-output", "valueName": "TEXT", "concept": "short excerpt of output from the verification or revalidation command"}
+{"id": "wait-kind", "valueName": "KIND", "concept": "structured kind of wait recorded by works wait"}
 {"id": "wait-split-status", "valueName": "STATUS", "concept": "whether wait time was split into machine and blocked components"}
 {"id": "waive-reason", "valueName": "ID", "concept": "declared reason a trigger waiver stands on"}
 {"id": "warning", "valueName": "CODE", "concept": "warning code to explain"}
 {"id": "warnings", "concept": "mode: list every warning code"}
 {"id": "watch", "concept": "mode: keep polling"}
+{"id": "what-changed", "valueName": "TEXT", "concept": "narrative summary of what changed on works close"}
 {"id": "whom", "valueName": "NAME", "concept": "person who is asked"}
 {"id": "words", "valueName": "TEXT", "concept": "words searched with when nothing was found for a row, as <row>=<words>"}
 {"id": "work", "valueName": "WORK_ID", "concept": "id of a work"}

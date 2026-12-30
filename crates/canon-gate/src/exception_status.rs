@@ -158,7 +158,7 @@ pub fn latest_surface_reviews(ctx: &GateContext) -> BTreeMap<String, &Review> {
     latest
 }
 
-/// Returns whether `review`'s `code_scopes` had any modified path in `git diff --name-only <pin>..HEAD`.
+/// Returns whether `review`'s `code_scopes` had any modified path between `review.pin` and the current code commit (`CANON_CODE_COMMIT`, or `HEAD` locally).
 pub fn surface_code_scope_changed(repo: &Path, review: &Review) -> bool {
     let Some(sr) = review.surface.as_ref() else {
         return false;
@@ -166,7 +166,8 @@ pub fn surface_code_scope_changed(repo: &Path, review: &Review) -> bool {
     if sr.code_scopes.is_empty() || review.pin.trim().is_empty() {
         return false;
     }
-    let range = format!("{}..HEAD", review.pin);
+    let head = canon_store::code_commit::head();
+    let range = format!("{}...{head}", review.pin);
     let Ok(output) = GitCall::new(repo)
         .args(["diff", "--name-only", &range, "--"])
         .run()

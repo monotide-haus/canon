@@ -638,7 +638,7 @@ fn works_hold_09_a_lost_database_is_read_again_from_the_records() {
         ..Call::default()
     };
     let closed = world.open("standing#issues", "k1");
-    let result = json!({"work": closed, "delivered": ["code=decision:issue-7"]});
+    let result = json!({"work": closed, "delivered": ["code=decision:issue-7"], "whatChanged": ["Implemented issue fix"]});
     world.ok("works.close", result, call("k2"));
     let id = world.open("standing#tests", "k3");
     let question = json!({"id": id, "whom": "dana", "note": "Which tests are slow?"});
@@ -812,7 +812,7 @@ fn works_open_16_the_records_and_everything_beside_them_hold_nothing_of_a_privat
     let take = json!({"id": id, "reason": reason});
     world.ok("works.take-over", take, call("k3"));
     let result = "ADR-999-private";
-    let close = json!({"work": id, "delivered": [format!("text=decision:{result}")]});
+    let close = json!({"work": id, "delivered": [format!("text=decision:{result}")], "whatChanged": ["Documented private decision"]});
     world.ok("works.close", close, call("k4"));
     world.back_up();
 
@@ -1060,7 +1060,7 @@ fn a_server_without_a_database_takes_its_copy_back_and_the_records_win_over_it()
     world.ok("works.hand", to_bo, hand);
     let take = json!({"id": taken, "reason": "ada went home"});
     world.ok("works.take-over", take, by(BO, "k6"));
-    let result = json!({"work": closed, "delivered": ["code=decision:issue-7"]});
+    let result = json!({"work": closed, "delivered": ["code=decision:issue-7"], "whatChanged": ["Implemented issue fix"]});
     world.ok("works.close", result, by(ADA, "k7"));
     world.lose_the_database();
     drop(world.serve());
@@ -1358,7 +1358,7 @@ fn an_item_is_in_work_when_a_work_opened_in_another_repository_is_about_it() {
     let id = world.open(&format!("{OTHER}:standing#tests"), "k1");
     until("the work is read", || state("standing#tests") == "in_work");
     assert_eq!(state("standing#issues"), "open");
-    let result = json!({"work": id, "delivered": ["code=decision:issue-7"]});
+    let result = json!({"work": id, "delivered": ["code=decision:issue-7"], "whatChanged": ["Implemented issue fix"]});
     let call = Call {
         key: Some("k2"),
         ..Call::default()
@@ -1719,7 +1719,7 @@ fn directives_server_06_what_another_repository_settled_is_read_before_the_answe
 
     let id = world.open(&format!("{OTHER}:standing#tests"), "k2");
     assert_eq!(directive(&world, "41", agent())["state"], "in_work");
-    let result = json!({"work": id, "delivered": ["code=decision:issue-7"]});
+    let result = json!({"work": id, "delivered": ["code=decision:issue-7"], "whatChanged": ["Implemented issue fix"]});
     let call = Call {
         key: Some("k3"),
         ..Call::default()
@@ -2291,8 +2291,12 @@ fn server_reads_02_after_every_write_the_next_read_is_what_a_new_server_says() {
     watched.after("works.claim", json!({"id": id}), by(BO));
     let align = json!({"id": id, "offRoadmap": "maintenance"});
     watched.after("works.align", align, keyed(BO, "b1a"));
-    let result = json!({"work": id, "delivered": ["code=decision:issue-7"]});
+    let result = json!({"work": id, "delivered": ["code=decision:issue-7"], "whatChanged": ["Implemented issue fix"]});
     watched.after("works.close", result, keyed(BO, "b2"));
+    let verify = json!({"id": id, "verdict": "confirmed", "note": "Verified fix"});
+    watched.after("works.verify", verify, keyed(ADA, "b2a"));
+    let release = json!({"releaseRepo": "acme/shop", "releaseVersion": "1.0.0"});
+    watched.after("works.settle-released", release, keyed(ADA, "b2b"));
     let withdraw = json!({"id": second, "reason": "the first did it"});
     watched.after("works.withdraw", withdraw, keyed(BO, "b3"));
     assert_eq!(watched.written, writes_about_works());

@@ -85,6 +85,12 @@ pub struct FindingArgs {
     pub file_ref: Option<String>,
     /// RFC 6901 JSON Pointer into a committed newest-generation record (`<record-path>#<json-pointer>`, 0.58a F5).
     pub pointer: Option<String>,
+    /// Command that reproduces the defect (0.78.0, `--repro-cmd`).
+    pub repro_cmd: Option<String>,
+    /// What the reviewer observed when reproducing the defect (0.78.0, `--observed`).
+    pub observed: Option<String>,
+    /// What the reviewer expected instead (0.78.0, `--expected-outcome`).
+    pub expected_outcome: Option<String>,
     /// The scenarios this finding is about (`--scenario`, repeatable;
     /// [`Finding::scenario_ids`]). Each must exist in the scenario index;
     /// empty names none, and the whole subject re-verifies a `fixed` fix.
@@ -182,6 +188,13 @@ pub(crate) fn check_add(args: &crate::cli::finding::FindingAddArgs) -> Result<()
         ("--summary", "/summary", Some(args.summary.as_str())),
         ("--actor", "/actor", Some(args.actor_id.as_str())),
         ("--file-ref", "/fileRef", args.file_ref.as_deref()),
+        ("--repro-cmd", "/reproCmd", args.repro_cmd.as_deref()),
+        ("--observed", "/observed", args.observed.as_deref()),
+        (
+            "--expected-outcome",
+            "/expectedOutcome",
+            args.expected_outcome.as_deref(),
+        ),
     ] {
         let Some((offset, separator)) = value.and_then(first_row_line_break) else {
             continue;
@@ -358,6 +371,15 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
     }
     if let Some(pointer) = resolved_pointer {
         finding = finding.with_pointer(pointer);
+    }
+    if let Some(repro_cmd) = &args.repro_cmd {
+        finding = finding.with_repro_cmd(repro_cmd.trim());
+    }
+    if let Some(observed) = &args.observed {
+        finding = finding.with_observed(observed.trim());
+    }
+    if let Some(expected_outcome) = &args.expected_outcome {
+        finding = finding.with_expected_outcome(expected_outcome.trim());
     }
     if !args.scenario_ids.is_empty() {
         if let Err(refusal) = check_scenarios_exist(&repo, &scope, &args.scenario_ids) {

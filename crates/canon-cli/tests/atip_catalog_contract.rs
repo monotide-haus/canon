@@ -198,9 +198,13 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
         assert!(operations.insert(id), "duplicate {id}");
     }
     singletons.insert("docs");
+    // 0.78 added `works settle-released`, `works verify` and `works report`.
+    for id in ["works.settle-released", "works.verify", "works.report"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (153, 27, 7)
+        (156, 27, 7)
     );
     assert_eq!(
         tree["data"]["operations"]

@@ -115,14 +115,11 @@ pub fn records_ref() -> Option<&'static str> {
     SET.as_deref()
 }
 
-/// The bytes the named commit holds at `path`, relative to `repo` with `/` separators, following links inside the
-/// commit. `None` in local mode, for a file under `.canon/` (the records on disk are the ones that count), and when the
-/// commit has no such file: the caller then reads the disk, where a file that came with a request lies.
-pub fn committed(repo: &Path, path: &str) -> io::Result<Option<Vec<u8>>> {
-    let Some(commit) = named() else {
-        return Ok(None);
-    };
-    if path.is_empty() || path.contains(['\n', '\r', '\0']) || is_record(path) {
+/// The bytes `commit` holds at `path`, relative to `repo` with `/` separators, following links inside
+/// the commit. Returns `Ok(None)` when `path` is empty, contains control characters, is missing, is a
+/// directory (`tree`), or is a symlink escaping the commit.
+pub fn committed_at(repo: &Path, commit: &str, path: &str) -> io::Result<Option<Vec<u8>>> {
+    if path.is_empty() || path.contains(['\n', '\r', '\0']) {
         return Ok(None);
     }
     let asked = format!("{commit}:./{path}\n");
@@ -138,6 +135,19 @@ pub fn committed(repo: &Path, path: &str) -> io::Result<Option<Vec<u8>>> {
         })?
         .stdout;
     Ok(blob(&answer))
+}
+
+/// The bytes the named commit holds at `path`, relative to `repo` with `/` separators, following links inside the
+/// commit. `None` in local mode, for a file under `.canon/` (the records on disk are the ones that count), and when the
+/// commit has no such file: the caller then reads the disk, where a file that came with a request lies.
+pub fn committed(repo: &Path, path: &str) -> io::Result<Option<Vec<u8>>> {
+    let Some(commit) = named() else {
+        return Ok(None);
+    };
+    if is_record(path) {
+        return Ok(None);
+    }
+    committed_at(repo, commit, path)
 }
 
 fn is_record(path: &str) -> bool {

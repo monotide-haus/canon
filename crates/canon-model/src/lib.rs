@@ -81,21 +81,25 @@ pub use records::{
     ActDelegation, ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState,
     ChangeStatus, CheckPin, CiReport, CiRun, CiRunCase, CiRunRecord, ContextSnapshot, Divergence,
     DivergenceFields, DivergenceStatus, EditsSinceReview, Escalation, EvidenceApproval,
-    EvidenceAttachment, EvidenceAudit, EvidencePin, EvidenceRecord, EvidenceVerdict, Finding,
-    FindingDisposition, FindingSettlement, FindingSeverity, FindingStage, FirstFixed, FixSeen,
-    HotfixInfo, MigrationEventSummary, PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError,
-    PolicySnapshot, PreservationEvent, PreservationEventType, PreservationObject,
-    PreservationOutcome, ProofLevel, ProvenanceRef, ReferenceWaiver, Reopen, ReportFormat,
-    ReportOutcome, Review, ReviewArtifact, ReviewOutcome, ReviewPins, Run, RunLineage, RunStatus,
-    Scenario, ScenarioDecision, ScenarioState, ScenarioStep, SettledReference, SettledTarget,
-    SkillSnapshot, StatusOverride, StatusReason, StepOrigin, StepState, StrategyItem,
-    StrategyPromotionApproval, StrategyRef, StrategyRollbackApproval, Subject, SubjectStatus,
-    SubjectStepStatus, SurfaceFidelity, SurfaceFidelityError, SurfaceReview, SurfaceVerdict,
-    SurfaceVerdictError, Task, TaskStatus, Trajectory, VerifyVerdict, WaivedViolation,
-    WorkflowEvent, WorkflowEventKind,
+    EvidenceAttachment, EvidenceAudit, EvidenceCheck, EvidenceCheckKind, EvidencePin,
+    EvidenceRecord, EvidenceVerdict, Finding, FindingDisposition, FindingSettlement,
+    FindingSeverity, FindingStage, FirstFixed, FixSeen, HotfixInfo, MigrationEventSummary,
+    PinnedSpec, PlanReview, PlanVerdict, PlanVerdictError, PolicySnapshot, PreservationEvent,
+    PreservationEventType, PreservationObject, PreservationOutcome, ProofLevel, ProvenanceRef,
+    ReferenceWaiver, Reopen, ReportFormat, ReportOutcome, Review, ReviewArtifact, ReviewOutcome,
+    ReviewPins, Run, RunLineage, RunStatus, Scenario, ScenarioDecision, ScenarioState,
+    ScenarioStep, SettledReference, SettledTarget, SkillSnapshot, StatusOverride, StatusReason,
+    StepOrigin, StepState, StrategyItem, StrategyPromotionApproval, StrategyRef,
+    StrategyRollbackApproval, Subject, SubjectStatus, SubjectStepStatus, SurfaceFidelity,
+    SurfaceFidelityError, SurfaceReview, SurfaceVerdict, SurfaceVerdictError, Task, TaskStatus,
+    Trajectory, VerifyVerdict, WaivedViolation, WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
-pub use work_event::{AttributionMethod, VarianceReason, WaitSplitStatus, WorkContent, WorkEvent};
+pub use work_event::{
+    AttributionMethod, ChangeEntry, DemandOutcome, ObservationKind, ObservationSurface,
+    RevalidationVerdict, UnmetEntry, VarianceReason, WaitKind, WaitSplitStatus, WorkContent,
+    WorkEvent, WorkRevalidation,
+};
 
 #[cfg(test)]
 mod fixtures;

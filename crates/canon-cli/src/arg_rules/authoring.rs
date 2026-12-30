@@ -527,8 +527,18 @@ pub(crate) static TABLES: Tables = Tables {
         ]),
         ("works wait", &[
             Validator { arguments: &["until"], code: "INPUT_INVALID", description: super::CALENDAR, rejects: &["canon works wait 5ad569a6 --on it --until 2026-02-30 --actor ada --session s1"] },
+            Validator { arguments: &["on", "wait-kind"], code: "INPUT_INVALID", description: "`--on` is required unless `--wait-kind due` is given.", rejects: &["canon works wait 5ad569a6 --wait-kind release --ref acme/shop@1.2.0 --actor ada --session s1"] },
+            Validator { arguments: &["wait-kind", "until"], code: "INPUT_INVALID", description: "`due` and `window` waits require `--until <TIMESTAMP>`.", rejects: &["canon works wait 5ad569a6 --wait-kind due --actor ada --session s1", "canon works wait 5ad569a6 --wait-kind window --on freeze --note \"release freeze\" --actor ada --session s1"] },
+            Validator { arguments: &["wait-kind", "note"], code: "INPUT_INVALID", description: "`window` and explicit `other` waits require a non-blank `--note <TEXT>`.", rejects: &["canon works wait 5ad569a6 --wait-kind window --on freeze --until 2030-01-01 --actor ada --session s1", "canon works wait 5ad569a6 --wait-kind other --on custom --actor ada --session s1"] },
+            Validator { arguments: &["wait-kind", "ref"], code: "INPUT_INVALID", description: "`release` waits require `--ref <owner/repo>@<semver>`.", rejects: &["canon works wait 5ad569a6 --wait-kind release --on next --actor ada --session s1", "canon works wait 5ad569a6 --wait-kind release --on next --ref not-a-release --actor ada --session s1"] },
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works wait 5ad569a6 --on it --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works wait 5ad569a6 --on it --actor ada"] },
+        ]),
+        ("works settle-released", &[
+            Validator { arguments: &["release-repo"], code: "INPUT_INVALID", description: "`--release-repo` must be `<owner>/<name>`.", rejects: &["canon works settle-released --release-repo shop --release-version 1.2.0 --actor ada --session s1"] },
+            Validator { arguments: &["release-version"], code: "INPUT_INVALID", description: "`--release-version` must be a semantic version (`<major>.<minor>.<patch>`).", rejects: &["canon works settle-released --release-repo acme/shop --release-version latest --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works settle-released --release-repo acme/shop --release-version 1.2.0 --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works settle-released --release-repo acme/shop --release-version 1.2.0 --actor ada"] },
         ]),
         ("works block", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works block 5ad569a6 --on it --session s1 --actor \"a b\""] },
@@ -552,8 +562,17 @@ pub(crate) static TABLES: Tables = Tables {
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works look 5ad569a6 --verdict same --actor ada"] },
         ]),
         ("works close", &[
-            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works close --delivered code=3f2a91bc --session s1 --actor \"a b\""] },
-            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works close --delivered code=3f2a91bc --actor ada"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works close --delivered code=3f2a91bc --what-changed \"Added retry backoff\" --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works close --delivered code=3f2a91bc --what-changed \"Added retry backoff\" --actor ada"] },
+        ]),
+        ("works verify", &[
+            Validator { arguments: &["note"], code: "INPUT_INVALID", description: "the note is not blank.", rejects: &["canon works verify 5ad569a6 --verdict confirmed --note \"   \" --actor bo --session s2"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works verify 5ad569a6 --verdict confirmed --note ok --session s2 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works verify 5ad569a6 --verdict confirmed --note ok --actor bo"] },
+        ]),
+        ("works report", &[
+            Validator { arguments: &["since", "until"], code: "INPUT_INVALID", description: "Reads `--since` as a relative window (`<N>h`, `<N>d`, `<N>w`) or an RFC 3339 date/date-time and `--until` as RFC 3339; any calendar date must exist on the calendar: `2026-02-30` is refused.", rejects: &["canon works report --since 2026-02-30 --json", "canon works report --until 2026-02-30 --json"] },
+            Validator { arguments: &["directive"], code: "INPUT_INVALID", description: A_NUMBER_ALONE, rejects: &["canon works report --directive directive:41"] },
         ]),
         ("works withdraw", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works withdraw 5ad569a6 --reason gone --session s1 --actor \"a b\""] },
@@ -651,7 +670,7 @@ pub(crate) static TABLES: Tables = Tables {
         DomainRow::new(Scope::Arguments(&["works close"], "passed"), Domain::matching(OF_A_ROW)).inside(OF_ROW_INSIDE).outside(OF_ROW_OUTSIDE),
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "because"), Domain::matching(BECAUSE)).inside(&["wrong:5ad569a6", "after:hof_1"]).outside(&["", "wrong", "wrong:", "maybe:5ad569a6", "wrong:a b"]),
         DomainRow::new(Scope::Arguments(&["works open"], "work"), Domain::matching(WORK_ID)).inside(&["hof_1", "a:b@c~d.e-f"]).outside(&["", "a b", "a/b"]),
-        DomainRow::new(Scope::Arguments(&["directives mark", "works describe", "works list", "works open"], "directive"), Domain::matching(DIRECTIVE)).inside(&["41", "41/2", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
+        DomainRow::new(Scope::Arguments(&["directives mark", "works describe", "works list", "works open", "works report"], "directive"), Domain::matching(DIRECTIVE)).inside(&["41", "41/2", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
         DomainRow::new(Scope::Arguments(&["texts get"], "also"), Domain::matching(TEXT_ID)).inside(&["canon.yaml", ".canon~specs~kind:feature~a.feature"]).outside(&["", "a b", "a/b"]),
         DomainRow::new(Scope::Arguments(&["directives list"], "directives"), Domain::matching(DIRECTIVE)).inside(&["41", "41/2", "dir_2fcc"]).outside(&["", "do it soon", "a\tb"]),
         DomainRow::new(Scope::Arguments(&["works describe", "works open"], "branch"), Domain::matching(BRANCH)).inside(&["main", "feat/login-2"]).outside(&["", "-x", "a b"]),

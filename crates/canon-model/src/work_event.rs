@@ -53,6 +53,8 @@ pub enum WorkContent {
     /// The end of a question, a wait or a block.
     Settle(WorkSettlement),
     Close(WorkClosing),
+    /// Independent or self-recorded revalidation of a closed work (0.78).
+    Revalidate(WorkRevalidation),
     Withdraw {
         reason: String,
     },
@@ -79,6 +81,7 @@ impl WorkContent {
             WorkContent::Block(_) => "block",
             WorkContent::Settle(_) => "settle",
             WorkContent::Close(_) => "close",
+            WorkContent::Revalidate(_) => "revalidate",
             WorkContent::Withdraw { .. } => "withdraw",
             WorkContent::Private { .. } => "private",
         }
@@ -483,11 +486,75 @@ pub struct WorkQuestion {
     pub note: Option<String>,
 }
 
+/// Structured kind of a `wait` stop (0.78).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitKind {
+    /// A target date or deadline superseded when a newer due or standing prerequisite wait arrives.
+    Due,
+    /// Waiting on another work, pull request, issue, or ticket.
+    Work,
+    /// Waiting on a specific `<owner/repo>@<semver>` release.
+    Release,
+    /// Waiting on a bounded time window (requires `until` and `note`).
+    Window,
+    /// Waiting on a person's decision or handoff.
+    Person,
+    /// Waiting on a deployment window.
+    DeployWindow,
+    /// Any other wait (requires `note`).
+    Other,
+}
+
+impl WaitKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            WaitKind::Due => "due",
+            WaitKind::Work => "work",
+            WaitKind::Release => "release",
+            WaitKind::Window => "window",
+            WaitKind::Person => "person",
+            WaitKind::DeployWindow => "deploy_window",
+            WaitKind::Other => "other",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "due" => Some(Self::Due),
+            "work" => Some(Self::Work),
+            "release" => Some(Self::Release),
+            "window" => Some(Self::Window),
+            "person" => Some(Self::Person),
+            "deploy_window" | "deploy-window" => Some(Self::DeployWindow),
+            "other" => Some(Self::Other),
+            _ => None,
+        }
+    }
+
+    /// Infers a wait kind from legacy `WorkStop.what` text when `kind` was omitted.
+    pub fn infer_from_what(what: &str) -> Self {
+        match what.trim().to_ascii_lowercase().as_str() {
+            "due date" | "due" => Self::Due,
+            "pr" | "issue" | "work" | "chain" => Self::Work,
+            "release" => Self::Release,
+            "window" => Self::Window,
+            "person" => Self::Person,
+            "deploy-window" | "deploy_window" => Self::DeployWindow,
+            _ => Self::Other,
+        }
+    }
+}
+
 /// `wait` and `block`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkStop {
     /// What the work waits for, or the work it blocks.
     pub what: String,
+    /// Structured kind of a `wait` stop; inferred from `what` when absent on legacy records.
+    /// Named `wait_kind` (not `kind`) because `WorkEvent` flattens both `Envelope` (`kind: "work_event"`) and `WorkContent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_kind: Option<WaitKind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -495,6 +562,14 @@ pub struct WorkStop {
     /// When the wait ends at the latest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<DateTime<Utc>>,
+}
+
+impl WorkStop {
+    /// Effective wait kind: the explicit `wait_kind` when recorded, otherwise inferred from `what`.
+    pub fn effective_kind(&self) -> WaitKind {
+        self.wait_kind
+            .unwrap_or_else(|| WaitKind::infer_from_what(&self.what))
+    }
 }
 
 /// `settle`.
@@ -592,6 +667,182 @@ impl VarianceReason {
     }
 }
 
+/// Observation boundary where a change or revalidation was verified (0.78).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ObservationSurface {
+    /// Verified on the real user-facing runtime or live service.
+    UserLive,
+    /// Verified on the built or deployed artifact, manifest, container, or package shape.
+    DeployShape,
+    /// Verified through repository tests or local checks.
+    RepoTest,
+    /// Verified through internal metrics, logs, or telemetry only.
+    InternalMetric,
+}
+
+impl ObservationSurface {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            ObservationSurface::UserLive => "user_live",
+            ObservationSurface::DeployShape => "deploy_shape",
+            ObservationSurface::RepoTest => "repo_test",
+            ObservationSurface::InternalMetric => "internal_metric",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "user_live" | "user-live" => Some(Self::UserLive),
+            "deploy_shape" | "deploy-shape" => Some(Self::DeployShape),
+            "repo_test" | "repo-test" => Some(Self::RepoTest),
+            "internal_metric" | "internal-metric" => Some(Self::InternalMetric),
+            _ => None,
+        }
+    }
+}
+
+/// Structural distinction between an observed fact (`verified_at` passed existence check) and an inferred/unverified claim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ObservationKind {
+    Observed,
+    Inferred,
+}
+
+impl ObservationKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            ObservationKind::Observed => "observed",
+            ObservationKind::Inferred => "inferred",
+        }
+    }
+}
+
+/// Outcome of an independent or self-recorded revalidation of a closed work (0.78).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RevalidationVerdict {
+    Confirmed,
+    Refined,
+    Downgraded,
+    Evicted,
+}
+
+impl RevalidationVerdict {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            RevalidationVerdict::Confirmed => "confirmed",
+            RevalidationVerdict::Refined => "refined",
+            RevalidationVerdict::Downgraded => "downgraded",
+            RevalidationVerdict::Evicted => "evicted",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "confirmed" => Some(Self::Confirmed),
+            "refined" => Some(Self::Refined),
+            "downgraded" => Some(Self::Downgraded),
+            "evicted" => Some(Self::Evicted),
+            _ => None,
+        }
+    }
+}
+
+/// One narrative change entry recorded on a closed work (0.78).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ChangeEntry {
+    /// Narrative description of what changed (never a bare PR/commit/file reference alone).
+    pub summary: String,
+    /// Where the change was verified (commit, file path, `evidence:<id>`, URL, or runtime location).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
+    /// Observation boundary where verification occurred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<ObservationSurface>,
+    /// Commit SHA or bundle digest against which the verification was performed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basis_rev: Option<String>,
+    /// `observed` when `verified_at` passed existence check, `inferred` when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation: Option<ObservationKind>,
+    /// Optional command that produced the verification check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// Optional exit code of the verification command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i32>,
+    /// Optional short excerpt of the command output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_excerpt: Option<String>,
+}
+
+/// Accounting for one requested demand on a closed work (0.78).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DemandOutcome {
+    /// Demand identifier or short label (such as a directive part id or requirement name).
+    pub demand: String,
+    /// Final disposition (`done`, `open`, `not_applicable`, `deferred`, `dropped`).
+    pub status: RowState,
+    /// Narrative note on how the demand was handled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    /// Target work, ticket, or milestone when `status` is `deferred`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    /// Required reason when `status` is `deferred` or `dropped`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// One unmet, deferred, or dropped item explicitly disclosed on close (0.78).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UnmetEntry {
+    pub what: String,
+    /// Disposition (`open`, `deferred`, or `dropped`).
+    pub status: RowState,
+    /// Target work, ticket, or milestone when `status` is `deferred`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    /// Required reason when `status` is `deferred` or `dropped`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// `revalidate`: post-close verification record with code-enforced session separation (0.78).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WorkRevalidation {
+    pub verdict: RevalidationVerdict,
+    pub note: String,
+    /// Commit SHA or bundle digest inspected during revalidation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basis_rev: Option<String>,
+    /// Where revalidation was performed (commit, file path, `evidence:<id>`, URL, or runtime location).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
+    /// Observation boundary of the revalidation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<ObservationSurface>,
+    /// Whether callers or calling sites of the changed interface were also inspected.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub callers_checked: bool,
+    /// Optional command run during revalidation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// Optional exit code of the revalidation command.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i32>,
+    /// Optional short excerpt of the revalidation command output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_excerpt: Option<String>,
+    /// UTC date of revalidation as `YYYY-MM-DD`, rendered as `[revalidated YYYY-MM-DD]`.
+    pub revalidated_at: String,
+    /// Automatically set to `true` when the verifier session matches the closing author session.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub self_only: bool,
+}
+
 /// `close`: the result of each deliverable, and the state of each row of the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkClosing {
@@ -603,6 +854,21 @@ pub struct WorkClosing {
     /// Whether this is the one result of its items that is shown first.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub current: bool,
+    /// Structured accounting for each requested demand (0.78).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requested: Vec<DemandOutcome>,
+    /// Narrative summary of what changed and where it was verified (0.78).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changed: Vec<ChangeEntry>,
+    /// Unmet, deferred, or dropped items explicitly disclosed at close (0.78).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmet: Vec<UnmetEntry>,
+    /// Explicit reason when the work intentionally made no changes (0.78).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_change_reason: Option<String>,
+    /// Repository HEAD commit at the time of close, used for `basis_rev` freshness checks (0.78).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing_rev: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actual_active_min: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -669,6 +935,12 @@ pub struct RowOutcome {
     pub state: RowState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<String>,
+    /// Target work, ticket, or milestone when `state` is `deferred`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    /// Required reason when `state` is `deferred` or `dropped`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -677,6 +949,8 @@ pub enum RowState {
     Done,
     Open,
     NotApplicable,
+    Deferred,
+    Dropped,
 }
 
 impl RowState {
@@ -685,6 +959,19 @@ impl RowState {
             RowState::Done => "done",
             RowState::Open => "open",
             RowState::NotApplicable => "not_applicable",
+            RowState::Deferred => "deferred",
+            RowState::Dropped => "dropped",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "done" => Some(Self::Done),
+            "open" => Some(Self::Open),
+            "not_applicable" | "not-applicable" => Some(Self::NotApplicable),
+            "deferred" => Some(Self::Deferred),
+            "dropped" => Some(Self::Dropped),
+            _ => None,
         }
     }
 }
@@ -730,6 +1017,7 @@ mod tests {
             json!({"event": "hand_over", "to": "bo", "taken_from": {"agent_id": "ada", "session_id": "s1"}, "reason": "gone"}),
             json!({"event": "ask", "whom": "the owner", "note": "which one?"}),
             json!({"event": "wait", "what": "the release", "until": "2026-12-31T00:00:00Z"}),
+            json!({"event": "wait", "what": "release", "wait_kind": "release", "reference": "acme/shop@1.2.0", "until": "2026-12-31T00:00:00Z"}),
             json!({"event": "import", "title": "t", "former_ids": ["old_1"], "opened_at": "2026-12-01T10:00:00.123Z", "for_repositories": ["acme/shop"],
                    "holder": {"actor": "bo", "session": "s-1", "number": 4, "seen_at": "2026-12-24T10:00:00Z"}, "shifts": 2,
                    "draft": {"by": "bo", "at": "2026-12-24T10:00:00Z", "text": "so far"},
@@ -746,10 +1034,16 @@ mod tests {
                    "rows": [{"id": "r1", "state": "done", "proof": "3f2a91bc"}, {"id": "r2", "state": "not_applicable"}],
                    "as_of": {"commit": "3f2a91bc", "at": "2026-12-25T10:00:00Z"}, "current": true}),
             json!({"event": "close", "results": [{"row": "code", "commit": "3f2a91bc"}],
+                   "requested": [{"demand": "100/1", "status": "done", "summary": "added retry backoff"}, {"demand": "100/2", "status": "deferred", "to": "w_next", "reason": "awaits upstream release"}],
+                   "changed": [{"summary": "added exponential backoff to sync client", "verified_at": "3f2a91bc", "surface": "repo_test", "basis_rev": "3f2a91bc", "observation": "observed", "command": "cargo test", "exit_code": 0, "output_excerpt": "12 passed"}],
+                   "unmet": [{"what": "live cluster smoke test", "status": "open"}],
+                   "closing_rev": "3f2a91bc",
                    "actual_active_min": 30, "actual_subagent_min": 12, "actual_wait_min": 15,
                    "machine_wait_min": 5, "blocked_wait_min": 10, "wait_split_status": "split",
                    "tokens_in": 12000, "tokens_total": 18500, "attribution_method": "direct",
                    "variance_reason": "scope_change"}),
+            json!({"event": "revalidate", "verdict": "confirmed", "note": "checked live endpoint and callers", "basis_rev": "3f2a91bc", "verified_at": "https://example.com/healthz", "surface": "user_live", "callers_checked": true, "command": "curl -sf https://example.com/healthz", "exit_code": 0, "output_excerpt": "ok", "revalidated_at": "2026-12-31"}),
+            json!({"event": "revalidate", "verdict": "refined", "note": "self-check on local test", "revalidated_at": "2026-12-31", "self_only": true}),
             json!({"event": "withdraw", "reason": "not needed"}),
             json!({"event": "private", "state": "open"}),
         ] {

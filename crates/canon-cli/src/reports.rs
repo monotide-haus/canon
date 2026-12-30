@@ -244,8 +244,17 @@ fn build_rows() -> Vec<ReportRow> {
         entry::<crate::works::report::WorkEventReport>("works wait", "WorkWaitReport"),
         entry::<crate::works::report::WorkEventReport>("works block", "WorkBlockReport"),
         entry::<crate::works::report::WorkEventReport>("works settle", "WorkSettleReport"),
+        entry::<crate::works::report::WorkSettleReleasedReport>(
+            "works settle-released",
+            "WorkSettleReleasedReport",
+        ),
         entry::<crate::works::report::WorkEventReport>("works look", "WorkLookReport"),
         entry::<crate::works::report::WorkCloseReport>("works close", "WorkCloseReport"),
+        entry::<crate::works::report::WorkVerifyReport>("works verify", "WorkVerifyReport"),
+        entry::<crate::works::report::WorkClosingQueryReport>(
+            "works report",
+            "WorkClosingQueryReport",
+        ),
         entry::<crate::works::report::WorkWithdrawReport>("works withdraw", "WorkWithdrawReport"),
         entry::<crate::roadmap::calibration::WorkCalibrateReport>(
             "works calibrate",
@@ -498,6 +507,10 @@ fn build_rows() -> Vec<ReportRow> {
             "works settle",
             "BatchWorkSettleReport",
         ),
+        batch_entry::<crate::works::report::WorkSettleReleasedReport>(
+            "works settle-released",
+            "BatchWorkSettleReleasedReport",
+        ),
         batch_entry::<crate::works::report::WorkEventReport>("works look", "BatchWorkLookReport"),
         batch_entry::<crate::works::report::WorkEventReport>(
             "works searched",
@@ -505,6 +518,10 @@ fn build_rows() -> Vec<ReportRow> {
         ),
         batch_entry::<crate::works::report::WorkEventReport>("works align", "BatchWorkAlignReport"),
         batch_entry::<crate::works::report::WorkCloseReport>("works close", "BatchWorkCloseReport"),
+        batch_entry::<crate::works::report::WorkVerifyReport>(
+            "works verify",
+            "BatchWorkVerifyReport",
+        ),
         batch_entry::<crate::works::report::WorkWithdrawReport>(
             "works withdraw",
             "BatchWorkWithdrawReport",

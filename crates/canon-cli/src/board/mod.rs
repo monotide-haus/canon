@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use canon_gate::spec_coverage::{change_subjects, latest_subjects};
 use canon_gate::{GateContext, GateCtx};
-use canon_model::work_event::{Deliverable, WorkState};
+use canon_model::work_event::{Deliverable, WaitKind, WorkState};
 use canon_model::{ChangeDecision, ChangeId, SubjectStatus, WorkContent};
 use canon_policy::SchemaRegistry;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -1069,11 +1069,13 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
 
     // Summary counts.
     let mut alerts = BoardAlertSummary::default();
+    let mut waits_by_kind = BoardWaitKindSummary::default();
     let mut works_open = 0usize;
     let mut works_blocked = 0usize;
     let mut works_closed = 0usize;
     let mut open_asks = 0usize;
     let mut overdue_waits = 0usize;
+    let mut overdue_due = 0usize;
     for w in &works {
         match w.state.as_str() {
             "open" => {
@@ -1081,12 +1083,30 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 if blocked_work_ids.contains(&w.id) {
                     works_blocked += 1;
                 }
+                for wait in &w.waits {
+                    if wait.kind == "wait" {
+                        match wait.wait_kind.unwrap_or(WaitKind::Other) {
+                            WaitKind::Due => waits_by_kind.due += 1,
+                            WaitKind::Work => waits_by_kind.work += 1,
+                            WaitKind::Release => waits_by_kind.release += 1,
+                            WaitKind::Window => waits_by_kind.window += 1,
+                            WaitKind::Person => waits_by_kind.person += 1,
+                            WaitKind::DeployWindow => waits_by_kind.deploy_window += 1,
+                            WaitKind::Other => waits_by_kind.other += 1,
+                        }
+                    }
+                }
             }
             "closed" => works_closed += 1,
             _ => {}
         }
         open_asks += w.open_asks.len();
         overdue_waits += w.overdue.len();
+        overdue_due += w
+            .overdue
+            .iter()
+            .filter(|wait| wait.kind == "wait" && wait.wait_kind == Some(WaitKind::Due))
+            .count();
         if w.unverified_link {
             alerts.unverified_link += 1;
         }
@@ -1132,6 +1152,8 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         off_roadmap_works: off_roadmap_works.len(),
         open_asks,
         overdue_waits,
+        overdue_due,
+        waits_by_kind,
         alerts,
     };
 

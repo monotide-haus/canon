@@ -55,7 +55,18 @@ fn open(shop: &Shop, item: &str, number: &str) -> String {
 fn close(shop: &Shop, work: &str) {
     let commit = git(shop.repo(), &["rev-parse", "HEAD"]);
     let code = format!("code={commit}");
-    shop.ok("ada", &["works", "close", work, "--delivered", &code]);
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            work,
+            "--delivered",
+            &code,
+            "--what-changed",
+            "Implemented item changes",
+        ],
+    );
 }
 
 /// Builds `item` with a work that names no directive.
@@ -947,7 +958,15 @@ fn build_in(server: &Server, repository: &str, item: &str) {
     on(
         server,
         repository,
-        &["works", "close", work, "--delivered", &code],
+        &[
+            "works",
+            "close",
+            work,
+            "--delivered",
+            &code,
+            "--what-changed",
+            "Implemented item changes",
+        ],
     );
 }
 
@@ -1048,7 +1067,15 @@ fn directives_server_02_a_work_of_another_repository_builds_the_item_and_names_t
     on(
         &server,
         "acme/api",
-        &["works", "close", work, "--delivered", &code],
+        &[
+            "works",
+            "close",
+            work,
+            "--delivered",
+            &code,
+            "--what-changed",
+            "Implemented item changes",
+        ],
     );
     for number in ["41", "42"] {
         assert_eq!(
@@ -1269,6 +1296,8 @@ fn directive_guards_g1_3_close_validates_evidence_decision_and_without_code_refs
             &work,
             "--delivered",
             "code=decision:ADR-42",
+            "--what-changed",
+            "Recorded architecture decision for login",
         ],
     );
     assert_eq!(closed["results"], json!(["code: decision ADR-42"]));
@@ -1316,6 +1345,8 @@ fn directive_guards_g1_3_close_validates_evidence_decision_and_without_code_refs
             ops_work,
             "--delivered",
             "code=acme/app@deadbeef1234",
+            "--what-changed",
+            "Deployed qualified app commit for ops task",
         ],
     );
     assert_eq!(qualified["ok"], true, "{qualified:#}");

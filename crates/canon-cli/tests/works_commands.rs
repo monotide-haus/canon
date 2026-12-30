@@ -1185,6 +1185,8 @@ fn works_hold_09_a_lost_database_is_read_again_from_the_records() {
             &first,
             "--delivered",
             &format!("code={commit}"),
+            "--what-changed",
+            "Delivered initial login work before database rebuild",
         ],
     );
     let all = |id: &str| shop.ok("cy", &["works", "get", id, "--events"]);
@@ -1294,7 +1296,19 @@ fn works_close_01_a_deliverable_without_a_result_refuses_the_closing() {
         "{error}"
     );
     let passed = format!("review={review}");
-    let closed = shop.ok("ada", &[&text[..], &["--passed", &passed]].concat());
+    let closed = shop.ok(
+        "ada",
+        &[
+            &text[..],
+            &[
+                "--passed",
+                &passed,
+                "--what-changed",
+                "Updated login design documentation",
+            ],
+        ]
+        .concat(),
+    );
     assert_eq!(
         closed["results"],
         json!([
@@ -1323,7 +1337,14 @@ fn a_closing_needs_the_hold_and_with_two_works_the_id() {
         "code={}",
         git(shop.repo(), &["rev-parse", "--short", "HEAD"])
     );
-    let close = ["works", "close", "--delivered", &commit];
+    let close = [
+        "works",
+        "close",
+        "--delivered",
+        &commit,
+        "--what-changed",
+        "Completed login implementation",
+    ];
     shop.refused("ada", &close, "WORK_HOLD_REQUIRED");
     let one = shop.opened("ada", &["design#login"]);
     let two = shop.opened("ada", &["design#payment"]);
@@ -1348,7 +1369,14 @@ fn works_close_02_the_result_is_shown_to_the_next_who_opens() {
     let id = shop.opened("ada", &["design#login"]);
     shop.ok(
         "ada",
-        &["works", "close", "--delivered", &format!("code={commit}")],
+        &[
+            "works",
+            "close",
+            "--delivered",
+            &format!("code={commit}"),
+            "--what-changed",
+            "Completed login implementation",
+        ],
     );
     let error = shop.refused(
         "bo",
@@ -1401,6 +1429,8 @@ fn surveyed(shop: &Shop, rows: &[String], open: usize) -> String {
             "rows=docs/design.md",
             "--rows",
             &states,
+            "--what-changed",
+            "Surveyed rows and recorded states",
         ],
     );
     id
@@ -1473,7 +1503,15 @@ fn the_rows_two_works_did_are_done_for_the_third() {
     let second = second["data"]["id"].as_str().unwrap().to_string();
     shop.ok("ada", &["works", "claim", &second]);
     let states = shop.list("rest", (0..3).map(|n| format!("branch-{n}\tdone\tseen")));
-    let close = ["works", "close", &second, "--rows", &states];
+    let close = [
+        "works",
+        "close",
+        &second,
+        "--rows",
+        &states,
+        "--what-changed",
+        "Processed all remaining branch rows",
+    ];
     shop.ok(
         "ada",
         &[&close[..], &["--delivered", "rows=docs/design.md"]].concat(),
@@ -1572,6 +1610,8 @@ fn works_close_04_and_09_every_row_has_a_state_and_the_list_says_when_it_was_tru
         "rows=docs/design.md",
         "--rows",
         &file,
+        "--what-changed",
+        "Recorded final row states for login list",
     ];
     let error = shop.refused("ada", &close, "WORK_ROWS_REQUIRED");
     let message = error["message"].as_str().unwrap();
@@ -1709,7 +1749,14 @@ fn works_close_06_two_clones_that_close_one_work_keep_both_results() {
         clone.ok(who, &["works", "claim", &id]);
         clone.ok(
             who,
-            &["works", "close", "--delivered", &format!("code={result}")],
+            &[
+                "works",
+                "close",
+                "--delivered",
+                &format!("code={result}"),
+                "--what-changed",
+                "Delivered concurrent branch update",
+            ],
         );
         commit(clone.repo(), who);
     }
@@ -1783,11 +1830,29 @@ fn works_search_03_the_result_named_as_current_is_shown_first() {
     let older = shop.opened("ada", &["design#login"]);
     shop.ok(
         "ada",
-        &["works", "close", "--delivered", &result, "--current"],
+        &[
+            "works",
+            "close",
+            "--delivered",
+            &result,
+            "--what-changed",
+            "Initial login implementation",
+            "--current",
+        ],
     );
     let because = format!("wrong:{older}");
     let newer = shop.opened("ada", &["design#login", "--because", &because]);
-    shop.ok("ada", &["works", "close", "--delivered", &result]);
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            "--delivered",
+            &result,
+            "--what-changed",
+            "Follow-up login fix",
+        ],
+    );
     let found = shop.ok("bo", &["works", "search", "--item", "design#login"]);
     let ids: Vec<&Value> = found["works"]
         .as_array()
@@ -2116,6 +2181,8 @@ fn a_private_result_does_not_show_by_the_mark_a_public_one_loses() {
         "close",
         "--delivered",
         "code=docs/design.md",
+        "--what-changed",
+        "Published login design update",
         "--current",
     ];
     let public = shop.on_server(&place, "ada", &["works", "open", "design#login"]);
@@ -2204,7 +2271,8 @@ fn a_work_goes_through_its_life_in_batches() {
         "bo",
         "works close",
         &json!([
-            {"work": one, "delivered": ["code=docs/design.md"]}, {"delivered": ["code=src/session.rs"]}
+            {"work": one, "delivered": ["code=docs/design.md"], "whatChanged": ["Updated login design"]},
+            {"delivered": ["code=src/session.rs"], "whatChanged": ["Updated session implementation"]}
         ]),
     );
     assert_eq!(
@@ -2579,6 +2647,8 @@ fn works_list_03_and_05_a_work_done_by_another_since_it_was_opened_is_named_and_
             &other,
             "--delivered",
             "code=docs/design.md",
+            "--what-changed",
+            "Completed urgent separate login update",
         ],
     );
 
@@ -2612,7 +2682,15 @@ fn works_list_04_and_06_a_work_that_is_not_done_is_not_named() {
     let close = |who: &str, id: &str| {
         shop.ok(
             who,
-            &["works", "close", id, "--delivered", "code=docs/design.md"],
+            &[
+                "works",
+                "close",
+                id,
+                "--delivered",
+                "code=docs/design.md",
+                "--what-changed",
+                "Updated design specification",
+            ],
         );
     };
     // a fix of what was built before it was opened
@@ -2691,6 +2769,8 @@ fn works_list_04_and_06_a_work_that_is_not_done_is_not_named() {
         hidden,
         "--delivered",
         "code=docs/design.md",
+        "--what-changed",
+        "Delivered private design update",
     ];
     ok("acme/shop", "ada", &delivered);
     let seen = ok("acme/records", "ada", &get);
@@ -2751,7 +2831,15 @@ fn works_list_06_another_part_of_a_work_of_another_repository_is_not_done_by_it(
         "--no-claim",
     ];
     ok("acme/shop", &open);
-    let close = ["works", "close", far, "--delivered", "code=acme/shop#7"];
+    let close = [
+        "works",
+        "close",
+        far,
+        "--delivered",
+        "code=acme/shop#7",
+        "--what-changed",
+        "Delivered login code in shop repository",
+    ];
     ok("acme/records", &close);
     let picked = ok("acme/shop", &["works", "list", "--already-done"]);
     assert_eq!(picked["works"], json!([]), "{picked:#}");
@@ -2778,7 +2866,15 @@ fn works_list_06_what_was_done_before_a_brought_in_work_was_described_does_not_c
     let done = |who: &str, more: &[&str]| {
         let open = [&["works", "open", "design#login"][..], more].concat();
         let id = ok(who, &open)["id"].as_str().unwrap().to_string();
-        let close = ["works", "close", &id, "--delivered", "code=docs/design.md"];
+        let close = [
+            "works",
+            "close",
+            &id,
+            "--delivered",
+            "code=docs/design.md",
+            "--what-changed",
+            "Delivered login update",
+        ];
         ok(who, &close);
         id
     };
@@ -2808,7 +2904,15 @@ fn works_list_06_a_row_done_at_another_version_is_not_done() {
     let done = |who: &str, id: &str| {
         shop.ok(who, &["works", "claim", id]);
         let states = shop.list("states", ["r1\tdone\tseen".to_string()]);
-        let close = ["works", "close", id, "--rows", &states];
+        let close = [
+            "works",
+            "close",
+            id,
+            "--rows",
+            &states,
+            "--what-changed",
+            "Completed versioned row",
+        ];
         shop.ok(
             who,
             &[&close[..], &["--delivered", "rows=docs/design.md"]].concat(),
@@ -2859,7 +2963,14 @@ fn works_list_06_a_text_alone_does_not_do_the_code_that_is_owed() {
         "--closest=text=docs/design.md",
     ];
     let text = shop.opened("bo", &[&page[..], &urgent].concat());
-    let close = ["works", "close", &text, "--delivered"];
+    let close = [
+        "works",
+        "close",
+        &text,
+        "--what-changed",
+        "Wrote login documentation",
+        "--delivered",
+    ];
     shop.ok("bo", &[&close[..], &["text=docs/design.md"]].concat());
     assert_eq!(leftovers(&shop), [], "the code is still owed");
     let because = format!("after:{text}");
@@ -2870,7 +2981,14 @@ fn works_list_06_a_text_alone_does_not_do_the_code_that_is_owed() {
         "--closest=code=src/session.rs",
     ];
     let build = shop.opened("cy", &[&more[..], &urgent, &BUILD].concat());
-    let close = ["works", "close", &build, "--delivered"];
+    let close = [
+        "works",
+        "close",
+        &build,
+        "--what-changed",
+        "Implemented session code",
+        "--delivered",
+    ];
     shop.ok("cy", &[&close[..], &["code=src/session.rs"]].concat());
     let done = json!({"answer": "yes", "by": [build]});
     assert_eq!(leftovers(&shop), [(waiting, done)]);

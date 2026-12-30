@@ -20,14 +20,15 @@ use crate::context::resolve_repo_root;
 use crate::gate::report::violation_row;
 use crate::gate::text::{
     format_accepted_divergences, format_advisory_mode, format_binding_summary,
-    format_brief_overrides, format_coverage_off_advisory, format_gate_report, format_lint_told,
-    format_lowered, format_passed_over, format_review_advisories, format_unstored_attachments,
-    lowered, test_target_advisories, warned_gaps,
+    format_brief_overrides, format_coverage_off_advisory, format_formal_changes,
+    format_gate_report, format_lint_told, format_lowered, format_passed_over,
+    format_review_advisories, format_unstored_attachments, lowered, test_target_advisories,
+    warned_gaps,
 };
 use crate::gate::{
-    checked_ctx, collect_violations, Asked, GateAdvisory, GateAdvisoryMode, GateAlcoaComplete,
-    GateAlcoaOriginal, GateAlcoaSummary, GateAsked, GateCheckReport, GatePassedOver,
-    GateTriggerClaim, GateViolation, GateWaivedRequirement,
+    checked_ctx, collect_violations, Asked, GateAddedAssumption, GateAdvisory, GateAdvisoryMode,
+    GateAlcoaComplete, GateAlcoaOriginal, GateAlcoaSummary, GateAsked, GateCheckReport,
+    GatePassedOver, GateRemovedProperty, GateTriggerClaim, GateViolation, GateWaivedRequirement,
 };
 use crate::pull_request::{PullRequest, Scope, Verdict};
 use crate::record_scope::Judged;
@@ -384,6 +385,10 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         let shown: String = notice.shown.iter().map(|l| format!("  {l}\n")).collect();
         crate::say_raw!(json, "\nadvisory: {}\n{shown}", notice.message);
         advisories.push(advisory(notice.kind, notice.message, notice.items));
+    }
+    let formal_changes = canon_gate::formal_changes_scoped(&gate_context, ours);
+    if !formal_changes.is_empty() {
+        crate::say_raw!(json, "{}", format_formal_changes(&formal_changes));
     }
     let coverage = gate_coverage(&repo, &gate_context, scope.as_ref());
     let unverifiable = report.is_clean()
@@ -896,10 +901,33 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
     } else {
         Verdict::Fail
     };
+    let removed_properties: Vec<GateRemovedProperty> = formal_changes
+        .removed_properties
+        .into_iter()
+        .map(|item| GateRemovedProperty {
+            subject: item.subject,
+            role: item.role,
+            model_path: item.model_path,
+            property: item.property,
+        })
+        .collect();
+    let added_assumptions: Vec<GateAddedAssumption> = formal_changes
+        .added_assumptions
+        .into_iter()
+        .map(|item| GateAddedAssumption {
+            subject: item.subject,
+            role: item.role,
+            model_path: item.model_path,
+            property: item.property,
+            assumption: item.assumption,
+        })
+        .collect();
     let mut data = GateCheckReport {
         clean: clean && reasons.is_empty(),
         unverifiable: (verdict == Verdict::Unverifiable).then_some(true),
         asked: GateAsked::of(asked_for.as_ref(), verdict, reasons),
+        removed_properties,
+        added_assumptions,
         violations,
         warnings: (advisory_mode.is_some() || !told.is_empty())
             .then(|| warned.into_iter().chain(told).map(violation_row).collect()),

@@ -559,7 +559,7 @@ const TAGGED: [Tagged; 9] = [
     },
     Tagged {
         command: "reviews.surface",
-        before: |_| {},
+        before: |repo| tag_brief(repo, "plan"),
         run: |repo, tag| {
             let call = [
                 "reviews",
