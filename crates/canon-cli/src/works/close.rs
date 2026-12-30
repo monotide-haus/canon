@@ -423,7 +423,10 @@ fn is_design_target(target: &str) -> bool {
 fn needs_workflow(opening: &WorkOpening) -> bool {
     match opening.work_kind {
         WorkKind::Build => true,
-        WorkKind::Documentation => opening.targets.iter().any(|target| is_design_target(target)),
+        WorkKind::Documentation => opening
+            .targets
+            .iter()
+            .any(|target| is_design_target(target)),
         WorkKind::Fix | WorkKind::Research | WorkKind::Survey => false,
     }
 }

@@ -434,14 +434,13 @@ impl Definitions {
             .scale
             .as_ref()
             .and_then(|s| s.def.as_ref())
-            .map(|scale| {
+            .map_or_default(|scale| {
                 scale
                     .levels
                     .iter()
                     .map(|l| (l.id.clone(), l.always.iter().map(|w| w.0.clone()).collect()))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         for (id, ver) in &min_versions {
             let wf = format!("{id}@{ver}");
             let pointer = format!("/workflows/min_versions/{}", super::escape(id));

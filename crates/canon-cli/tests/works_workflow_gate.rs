@@ -56,9 +56,17 @@ fn workflow_shop(works_since: Option<&str>) -> Shop {
         cfg.push_str(&format!("  works_since: \"{since}\"\n"));
     }
     write(repo, "canon.yaml", &cfg);
-    write(repo, ".canon/workflows/feature-flow/1.0.0.yaml", WORKFLOW_YAML);
+    write(
+        repo,
+        ".canon/workflows/feature-flow/1.0.0.yaml",
+        WORKFLOW_YAML,
+    );
     write(repo, ".canon/scale.yaml", SCALE_YAML);
-    write(repo, "docs/notes.md", "# Notes {#notes}\n\n## Guide {#guide}\n");
+    write(
+        repo,
+        "docs/notes.md",
+        "# Notes {#notes}\n\n## Guide {#guide}\n",
+    );
     // Add a non-design item source so we can test non-design documentation works too.
     let cfg_with_notes = format!(
         "storage: {{ mode: local }}\nitems:\n  sources:\n    - {{id: design, headings: \"docs/design.md\"}}\n    - {{id: notes, headings: \"docs/notes.md\"}}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n{}",
@@ -341,7 +349,10 @@ fn works_close_build_passes_once_workflow_started_via_change_flag_or_linked_comm
 
     // Case B: implicit via linked commit on change (no --change flag required)
     let commit_url = format!("https://github.com/acme/shop/commit/{commit}");
-    shop.ok("ada", &["changes", "link", "auth-flow", "--url", &commit_url]);
+    shop.ok(
+        "ada",
+        &["changes", "link", "auth-flow", "--url", &commit_url],
+    );
     let work_b = open_build_work(&shop, "bo", "design#payment");
     let closed_b = shop.answer(
         "bo",
@@ -499,14 +510,7 @@ steps:
     shop.ok(
         "ada",
         &[
-            "subjects",
-            "create",
-            "--id",
-            "shop-min",
-            "--domain",
-            "auth",
-            "--title",
-            "Shop Min",
+            "subjects", "create", "--id", "shop-min", "--domain", "auth", "--title", "Shop Min",
         ],
     );
     shop.ok(
