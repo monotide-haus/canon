@@ -78,34 +78,13 @@ pub(crate) fn parse_since(text: &str) -> Result<SinceSpec, String> {
 
     canon_model::timestamp::parse(text)
         .map(SinceSpec::Absolute)
-        .map_err(|_err| {
-            "invalid `--since` value: expected an RFC 3339 date (`2026-12-23`), \
-             date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)"
-                .to_string()
-        })
+        .map_err(|err| err.to_string())
 }
 
 /// Shape-only clap parser for `--since` matching `arg_rules::BOARD_SINCE` exactly; calendar and
 /// range checks run in the stateless validator stage (`arg_rules::semantic`).
-pub fn parse_since_shape_only(text: &str) -> Result<String, String> {
-    if let Some(last) = text.chars().last() {
-        if matches!(last, 'h' | 'H' | 'd' | 'D' | 'w' | 'W') {
-            let digits = &text[..text.len() - last.len_utf8()];
-            if !digits.is_empty()
-                && !digits.starts_with('0')
-                && digits.bytes().all(|b| b.is_ascii_digit())
-            {
-                return Ok(text.to_string());
-            }
-        }
-    }
-    canon_model::timestamp::shape_only(text)
-        .map(|_| text.to_string())
-        .map_err(|_err| {
-            "invalid `--since` value: expected an RFC 3339 date (`2026-12-23`), \
-             date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)"
-                .to_string()
-        })
+pub fn parse_since_shape_only(text: &str) -> Result<String, std::convert::Infallible> {
+    Ok(text.to_string())
 }
 
 /// Full validator for `--since` (shape + calendar/range) used by `arg_rules::semantic`.
@@ -410,6 +389,11 @@ mod tests {
                 );
             }
         }
+        let leap = parse_since("2030-01-01T23:59:60Z").expect_err("leap second must be refused");
+        assert!(
+            leap.contains("2030-01-02T00:00:00Z"),
+            "leap-second refusal must name the following UTC second: {leap}"
+        );
     }
 
     #[test]
