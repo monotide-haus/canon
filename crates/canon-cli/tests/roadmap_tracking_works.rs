@@ -906,3 +906,330 @@ fn roadmap_tracking_06_close_telemetry_and_for_repositories_guard() {
         "INPUT_INVALID",
     );
 }
+
+#[test]
+fn roadmap_tracking_07_works_align_and_board_off_roadmap_separation() {
+    let shop = shop();
+    write_roadmap(
+        &shop,
+        json!([
+            {
+                "id": "m1-core",
+                "title": "Core",
+                "order": 1,
+                "links": {"items": ["design#login"]}
+            },
+            {
+                "id": "m2-next",
+                "title": "Next",
+                "order": 2,
+                "links": {"items": []}
+            }
+        ]),
+    );
+
+    // 1. Undescribed imported work held by ada can be aligned by another actor (bob) without hold/state conflict.
+    let imported_id = "01jalign000000000000000001";
+    shop.record(
+        imported_id,
+        1,
+        &json!({
+            "event": "import",
+            "title": "Imported work held by ada",
+            "opened_at": "2026-12-25T09:00:00Z",
+            "for_repositories": []
+        }),
+    );
+    shop.ok("ada", &["works", "claim", imported_id]);
+
+    // Missing both --milestone and --off-roadmap refuses with INPUT_INVALID (ATIP constraint).
+    let missing_out = shop.run("bob", &["works", "align", imported_id, "--json"]);
+    let missing: Value = serde_json::from_slice(&missing_out.stdout).unwrap();
+    assert_eq!(missing["ok"], false, "{missing:#}");
+    assert_eq!(missing["error"]["code"], "INPUT_INVALID", "{missing:#}");
+    // Passing both --milestone and --off-roadmap refuses with INPUT_CONFLICT (ATIP constraint).
+    let conflict_out = shop.run(
+        "bob",
+        &[
+            "works",
+            "align",
+            imported_id,
+            "--milestone",
+            "m2-next",
+            "--off-roadmap",
+            "maintenance",
+            "--json",
+        ],
+    );
+    let conflict: Value = serde_json::from_slice(&conflict_out.stdout).unwrap();
+    assert_eq!(conflict["ok"], false, "{conflict:#}");
+    assert_eq!(conflict["error"]["code"], "INPUT_INVALID", "{conflict:#}");
+    // Unknown milestone refuses with MILESTONE_NOT_FOUND.
+    shop.refused(
+        "bob",
+        &["works", "align", imported_id, "--milestone", "no-such"],
+        "MILESTONE_NOT_FOUND",
+    );
+
+    // Bob aligns the work held by ada to m2-next.
+    shop.ok(
+        "bob",
+        &["works", "align", imported_id, "--milestone", "m2-next"],
+    );
+    let got = shop.ok("ada", &["works", "get", imported_id]);
+    assert_eq!(got["milestones"][0]["id"], "m2-next", "{got:#}");
+
+    // Board milestones index reflects the aligned undescribed work immediately via work_milestone.
+    let board_aligned = shop.ok("ada", &["board"]);
+    let m2_aligned = board_aligned["milestones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == "m2-next")
+        .unwrap();
+    assert!(
+        m2_aligned["workIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|id| id == imported_id),
+        "m2-next must list aligned undescribed work in workIds: {m2_aligned:#}"
+    );
+
+    // 2. Re-aligning to --off-roadmap replaces prior direct binding and separates from unlinkedWorks on board.
+    shop.ok(
+        "bob",
+        &[
+            "works",
+            "align",
+            imported_id,
+            "--off-roadmap",
+            "CI maintenance outside release milestones",
+        ],
+    );
+    let got_off = shop.ok("ada", &["works", "get", imported_id]);
+    assert!(
+        got_off["milestones"].is_null()
+            || got_off["milestones"].as_array().is_some_and(Vec::is_empty),
+        "{got_off:#}"
+    );
+    assert_eq!(
+        got_off["offRoadmap"], "CI maintenance outside release milestones",
+        "{got_off:#}"
+    );
+
+    // 3. Another already-described open work left unaligned stays in unlinkedWorks, while the off-roadmap work moves to offRoadmapWorks.
+    let unaligned_id = shop.opened("ada", &["design#payment"]);
+    let board = shop.ok("ada", &["board"]);
+    assert_eq!(board["summary"]["unlinkedWorks"], 1, "{board:#}");
+    assert_eq!(board["summary"]["offRoadmapWorks"], 1, "{board:#}");
+    assert_eq!(board["unlinkedWorks"], json!([unaligned_id]), "{board:#}");
+    assert_eq!(board["offRoadmapWorks"], json!([imported_id]), "{board:#}");
+    let m2_after_off = board["milestones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == "m2-next")
+        .unwrap();
+    assert!(
+        m2_after_off["workIds"]
+            .as_array()
+            .is_none_or(|ids| !ids.iter().any(|id| id == imported_id)),
+        "m2-next must drop work after --off-roadmap: {m2_after_off:#}"
+    );
+    let imported_row = board["works"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["id"] == imported_id)
+        .unwrap();
+    assert_eq!(
+        imported_row["offRoadmap"],
+        "CI maintenance outside release milestones"
+    );
+
+    // 4. Already-described work held by ada can also be aligned by bob to m2-next.
+    shop.ok(
+        "bob",
+        &["works", "align", &unaligned_id, "--milestone", "m2-next"],
+    );
+    let board_after = shop.ok("ada", &["board"]);
+    assert_eq!(
+        board_after["summary"]["unlinkedWorks"], 0,
+        "{board_after:#}"
+    );
+    assert_eq!(
+        board_after["summary"]["offRoadmapWorks"], 1,
+        "{board_after:#}"
+    );
+    let m2_final = board_after["milestones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == "m2-next")
+        .unwrap();
+    assert!(
+        m2_final["workIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|id| id == &unaligned_id),
+        "m2-next must list newly aligned work in workIds: {m2_final:#}"
+    );
+}
+
+#[test]
+fn roadmap_tracking_08_cross_repo_for_repositories_links_and_require_milestone() {
+    let mut server = Server::of(["acme/ops".to_string(), "acme/app".to_string()]);
+    server.without_code = Some("acme/ops");
+    let app = server.shop("acme/app");
+    write(
+        app.repo(),
+        "canon.yaml",
+        &format!("{SETTINGS}roadmap:\n  works: require\n"),
+    );
+    write_roadmap(
+        app,
+        json!([
+            {
+                "id": "m1-app",
+                "title": "App release",
+                "order": 1,
+                "links": {
+                    "items": [],
+                    "chains": ["01jcross000000000000000001"]
+                }
+            }
+        ]),
+    );
+
+    // 1. Imported work in acme/ops with for_repositories=["acme/app"] matched by acme/app roadmap links.chains.
+    let chain_id = "01jcross000000000000000001";
+    let ops = server.shop("acme/ops");
+    let line = json!({
+        "id": chain_id,
+        "title": "Cross-repo chain linked by roadmap",
+        "openedAt": "2026-12-25T09:00:00Z",
+        "forRepositories": ["acme/app"],
+        "lastNumber": 1
+    });
+    write(
+        ops.repo(),
+        ".home/cross-import.ndjson",
+        &format!("{line}\n"),
+    );
+    let place = server.place("acme/ops", "importer");
+    let imported = ops.on_server(
+        &place,
+        "importer",
+        &["works-import", "--file", ".home/cross-import.ndjson"],
+    );
+    assert_eq!(imported["ok"], true, "{imported:#}");
+
+    let app_board = server.run("acme/app", "bo", &["board"]);
+    assert_eq!(app_board["ok"], true, "{app_board:#}");
+    assert_eq!(
+        app_board["data"]["summary"]["unlinkedWorks"], 0,
+        "work in acme/ops listed in acme/app links.chains must be linked via for_repositories: {app_board:#}"
+    );
+    let chain_row = app_board["data"]["works"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["id"] == chain_id)
+        .unwrap();
+    assert_eq!(chain_row["milestones"][0]["id"], "m1-app", "{chain_row:#}");
+
+    // 2. Opening a work in acme/ops with --for-repository acme/app (where acme/app has roadmap.works: require)
+    // and an unprefixed item target (issues#1748) must enforce WORK_MILESTONE_REQUIRED unless --milestone or --off-roadmap is passed.
+    let refused = server.run(
+        "acme/ops",
+        "ada",
+        &[
+            "works",
+            "open",
+            "issues#1748",
+            "--for-repository",
+            "acme/app",
+        ],
+    );
+    assert_eq!(refused["ok"], false, "{refused:#}");
+    assert_eq!(
+        refused["error"]["code"], "WORK_MILESTONE_REQUIRED",
+        "{refused:#}"
+    );
+
+    // Passing bare --milestone m1-app resolves against for_repositories=["acme/app"] and succeeds.
+    let opened = server.run(
+        "acme/ops",
+        "ada",
+        &[
+            "works",
+            "open",
+            "issues#1748",
+            "--for-repository",
+            "acme/app",
+            "--milestone",
+            "m1-app",
+        ],
+    );
+    assert_eq!(opened["ok"], true, "{opened:#}");
+    let opened_id = opened["data"]["id"].as_str().unwrap();
+    let got = server.run("acme/ops", "ada", &["works", "get", opened_id]);
+    assert_eq!(got["data"]["milestones"][0]["id"], "m1-app", "{got:#}");
+
+    // 3. Cross-repo works align on an undescribed work in acme/ops binds it into work_milestone so
+    // acme/app's board.milestones and works list both surface it immediately.
+    let align_id = "01jcross000000000000000002";
+    let line2 = json!({
+        "id": align_id,
+        "title": "Cross-repo undescribed chain aligned via works align",
+        "openedAt": "2026-12-25T09:05:00Z",
+        "forRepositories": ["acme/app"],
+        "lastNumber": 1
+    });
+    write(
+        ops.repo(),
+        ".home/cross-import-2.ndjson",
+        &format!("{line2}\n"),
+    );
+    let imported2 = ops.on_server(
+        &place,
+        "importer",
+        &["works-import", "--file", ".home/cross-import-2.ndjson"],
+    );
+    assert_eq!(imported2["ok"], true, "{imported2:#}");
+    let aligned2 = server.run(
+        "acme/ops",
+        "ada",
+        &["works", "align", align_id, "--milestone", "m1-app"],
+    );
+    assert_eq!(aligned2["ok"], true, "{aligned2:#}");
+    let app_board2 = server.run("acme/app", "bo", &["board"]);
+    assert_eq!(app_board2["ok"], true, "{app_board2:#}");
+    let m1 = app_board2["data"]["milestones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == "m1-app")
+        .unwrap();
+    let expected_work_ref = format!("acme/ops:{align_id}");
+    assert!(
+        m1["workIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|id| id == &expected_work_ref),
+        "m1-app must list cross-repo aligned work in workIds: {m1:#}"
+    );
+    let app_list = server.run("acme/app", "bo", &["works", "list"]);
+    assert_eq!(app_list["ok"], true, "{app_list:#}");
+    assert!(
+        app_list["data"]["works"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["id"] == align_id),
+        "acme/app works list must include cross-repo aligned work: {app_list:#}"
+    );
+}

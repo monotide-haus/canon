@@ -284,6 +284,7 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "subjects unadopt",
     "tasks done",
     "texts put",
+    "works align",
     "works ask",
     "works block",
     "works claim",
@@ -422,6 +423,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("subjects unadopt", &["id", "change"]),
     ("tasks done", &["id", "parent"]),
     ("trace", &["trace"]),
+    ("works align", &["id", "actor"]),
     ("works ask", &["id", "whom", "actor"]),
     ("works block", &["id", "on", "actor"]),
     ("works claim", &["id", "actor"]),
@@ -465,9 +467,13 @@ pub fn roles_of(id: &str) -> &'static [Role] {
 
 /// The clap tree of the whole CLI, built: the root the catalog is projected from.
 pub fn built_root() -> Command {
-    let mut root = crate::cli::command();
-    root.build();
-    root
+    static ROOT: OnceLock<Command> = OnceLock::new();
+    ROOT.get_or_init(|| {
+        let mut root = crate::cli::command();
+        root.build();
+        root
+    })
+    .clone()
 }
 
 /// Every command canon's table has a row for, with its command words: the leaves of the tree but the crate's `schema` and

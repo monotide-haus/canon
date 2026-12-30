@@ -447,12 +447,19 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works close",
             "works withdraw",
             "works searched",
+            "works align",
         ],
     ),
     (
         "works/arguments.rs",
-        &["works open", "works describe", "works searched"],
+        &[
+            "works open",
+            "works describe",
+            "works searched",
+            "works align",
+        ],
     ),
+    ("works/align.rs", &["works align"]),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
     ("works/describe.rs", &["works describe"]),
@@ -490,6 +497,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works close",
             "works withdraw",
             "works searched",
+            "works align",
         ],
     ),
     (
@@ -521,6 +529,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works close",
             "works withdraw",
             "works searched",
+            "works align",
         ],
     ),
     (
@@ -547,6 +556,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works close",
             "works withdraw",
             "works searched",
+            "works align",
         ],
     ),
     (
@@ -1036,7 +1046,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     (
         "roadmap/membership.rs",
-        &["works list", "works open", "works describe"],
+        &["works list", "works open", "works describe", "works align"],
     ),
     (
         "roadmap/events.rs",

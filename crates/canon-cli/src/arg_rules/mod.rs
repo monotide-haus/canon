@@ -284,17 +284,20 @@ pub fn rules_of(node: &clap::Command, path: &str) -> Vec<Rule> {
 }
 
 /// The validators of the command `path`, in the order the tables list them.
-pub fn validators_for(path: &str) -> Vec<Validator> {
-    groups()
-        .iter()
-        .flat_map(|tables| {
-            tables
-                .validators
-                .iter()
-                .filter(|(command, _)| *command == path)
-                .flat_map(|(_, validators)| validators.iter().copied())
-        })
-        .collect()
+pub fn validators_for(path: &str) -> &'static [Validator] {
+    static BY_COMMAND: LazyLock<HashMap<&'static str, Vec<Validator>>> = LazyLock::new(|| {
+        let mut by_command: HashMap<&'static str, Vec<Validator>> = HashMap::new();
+        for tables in groups() {
+            for (command, validators) in tables.validators {
+                by_command
+                    .entry(*command)
+                    .or_default()
+                    .extend(validators.iter().copied());
+            }
+        }
+        by_command
+    });
+    BY_COMMAND.get(path).map_or(&[], Vec::as_slice)
 }
 
 /// The domain row of the argument `argument` of the command `path`, whose value name is `value_name`: a row of that

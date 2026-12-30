@@ -418,6 +418,9 @@
 {"command":"workflows retire","digest":"e1b742c9d7c6aec0","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"relayed-via":["text"]}},"goal":"satisfy","rules":[1],"source":"story"}
 {"command":"workflows retire","digest":"e1b742c9d7c6aec0","found":{"alsoBreaks":[],"assignment":{"commit":["true"],"relay-ref":["text"],"relayed-via":["text"]}},"goal":"satisfy","rules":[2],"source":"story"}
 {"command":"workflows retire","digest":"e1b742c9d7c6aec0","found":{"alsoBreaks":[],"assignment":{"delegated":["true"]}},"goal":"satisfy","rules":[3],"source":"story"}
+{"command":"works align","digest":"6db2831d19a47e65","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"doc"}
+{"command":"works align","digest":"6db2831d19a47e65","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"story"}
+{"command":"works align","digest":"6db2831d19a47e65","found":{"alsoBreaks":[],"assignment":{"milestone":["first-release"]}},"goal":"satisfy","rules":[0],"source":"story"}
 {"command":"works ask","digest":"46365b4d0c1e95d9","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"doc"}
 {"command":"works ask","digest":"46365b4d0c1e95d9","found":{"alsoBreaks":[],"assignment":{}},"goal":"violate","rules":[0],"source":"story"}
 {"command":"works ask","digest":"46365b4d0c1e95d9","found":{"alsoBreaks":[],"assignment":{"note":["which of the two?"]}},"goal":"satisfy","rules":[0],"source":"story"}

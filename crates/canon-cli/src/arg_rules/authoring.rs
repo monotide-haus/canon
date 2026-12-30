@@ -136,6 +136,7 @@ pub(crate) static TABLES: Tables = Tables {
         ("works describe", &[Rule::requires("reason", &["answer"])]),
         ("works ask", &[Rule::at_least_one(&["ref", "note"])]),
         ("works settle", &[Rule::at_least_one(&["ref", "note"])]),
+        ("works align", &[Rule::exactly_one(&["milestone", "off-roadmap"])]),
         ("scenarios retire", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("scenarios supersede", &[Rule::requires("actor", &["relayed-via"]), Rule::requires("relay-ref", &["relayed-via"])]),
         ("strategies promote", &[Rule::requires("evaluation", &["approval"]), Rule::requires("approval", &["evaluation"]), Rule::requires("signature-file", &["approval"])]),
@@ -540,6 +541,11 @@ pub(crate) static TABLES: Tables = Tables {
         ("works searched", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works searched 5ad569a6 --closest code=src/session.rs --session s1 --actor \"a b\""] },
             Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works searched 5ad569a6 --closest code=src/session.rs --actor ada"] },
+        ]),
+        ("works align", &[
+            Validator { arguments: &["off-roadmap"], code: "INPUT_INVALID", description: OFF_ROADMAP, rejects: &["canon works align 5ad569a6 --off-roadmap \" \" --actor ada --session s1"] },
+            Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works align 5ad569a6 --milestone first-release --session s1 --actor \"a b\""] },
+            Validator { arguments: &["actor", "session"], code: "INPUT_INVALID", description: WRITER_SESSION, rejects: &["canon works align 5ad569a6 --milestone first-release --actor ada"] },
         ]),
         ("works look", &[
             Validator { arguments: &["actor"], code: "INPUT_INVALID", description: WRITER_ACTOR, rejects: &["canon works look 5ad569a6 --verdict same --session s1 --actor \"a b\""] },

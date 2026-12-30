@@ -1282,6 +1282,12 @@
           {
             "effect": "write",
             "on": "item",
+            "operation": "works.align",
+            "summary": "Bind an open work directly to milestones or record why it is off-roadmap"
+          },
+          {
+            "effect": "write",
+            "on": "item",
             "operation": "works.ask",
             "summary": "Record a question to a person"
           },
@@ -3031,6 +3037,7 @@
                 "hotSheet",
                 "layers",
                 "milestones",
+                "offRoadmapWorks",
                 "questionsWaiting",
                 "repository",
                 "rows",
@@ -3794,6 +3801,12 @@
                 },
                 "type": "array"
               },
+              "offRoadmapWorks": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "questionsWaiting": {
                 "anyOf": [
                   {
@@ -4079,6 +4092,11 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "offRoadmapWorks": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
               "openAsks": {
                 "format": "uint",
                 "minimum": 0,
@@ -4139,6 +4157,7 @@
               "directivesOpen",
               "blockersTotal",
               "unlinkedWorks",
+              "offRoadmapWorks",
               "openAsks",
               "overdueWaits",
               "alerts"
@@ -4268,6 +4287,12 @@
                 "type": "array"
               },
               "movedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "offRoadmap": {
                 "type": [
                   "string",
                   "null"
@@ -74515,6 +74540,459 @@
     },
     {
       "arguments": {
+        "operation": "works.align"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The work: its id, or 8 or more digits of its short number",
+            "name": "id",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "MILESTONE_ID"
+            },
+            "help": "Direct milestone binding (`<id>` in the work's repository roadmap, or `<owner/name>:<id>` in another). Several times for several",
+            "name": "milestone",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--milestone"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Why the work stands outside any roadmap milestone; kept and shown by `works get` and `board`",
+            "name": "offRoadmap",
+            "x-canon": {
+              "option": "--off-roadmap"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "KEY"
+            },
+            "domain": {
+              "pattern": "^[!-~]{1,255}$"
+            },
+            "help": "A repeat of this call with the same key records nothing new and gives the same answer",
+            "name": "idempotencyKey",
+            "x-canon": {
+              "option": "--idempotency-key"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_ACTOR",
+              "valueName": "ACTOR_ID"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+            "name": "actor",
+            "required": true,
+            "x-canon": {
+              "option": "--actor"
+            }
+          },
+          {
+            "cli": {
+              "env": "CANON_SESSION",
+              "valueName": "SESSION_ID"
+            },
+            "domain": {
+              "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$"
+            },
+            "help": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+            "name": "session",
+            "x-canon": {
+              "option": "--session"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "constraints": [
+          {
+            "names": [
+              "milestone",
+              "offRoadmap"
+            ],
+            "rule": "exactlyOne"
+          }
+        ],
+        "effect": "write",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "LAYOUT_MIGRATION_REQUIRED",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "MILESTONE_NOT_FOUND",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_LOCK_UNAVAILABLE",
+          "REPO_UNAVAILABLE",
+          "ROADMAP_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_NOT_FOUND",
+          "WORK_RECORD_CONFLICT",
+          "WORK_STATE_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_DENIED",
+          "WRITE_FAILED",
+          "WRITE_INVALID",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "actor": "ada",
+            "id": "5ad569a6",
+            "milestone": [
+              "first-release"
+            ],
+            "session": "s-1"
+          }
+        ],
+        "idempotency": "appends",
+        "input": {
+          "batch": true,
+          "maxBytes": 8388608,
+          "maxItems": 10000
+        },
+        "kind": "operation",
+        "on": "item",
+        "operation": "works.align",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorkAlignReport",
+            "schemaVersion": "1.1"
+          },
+          {
+            "batch": true,
+            "schemaRef": "#/schemas/BatchWorkAlignReport",
+            "schemaVersion": "2.1",
+            "when": "--input is an array or NDJSON"
+          }
+        ],
+        "summary": "Bind an open work directly to milestones or record why it is off-roadmap",
+        "validators": [
+          {
+            "arguments": [
+              "offRoadmap"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the reason is one line that says something."
+          },
+          {
+            "arguments": [
+              "actor"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer is named by one word, `--actor` or the `CANON_ACTOR` variable (required by the catalog)."
+          },
+          {
+            "arguments": [
+              "actor",
+              "session"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "The writer's session is named, `--session`, else the `CANON_SESSION` variable, else the harness's own (`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, the first one set)."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works.align",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "works.align",
+        "rejects": [
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "offRoadmap": " ",
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "a b",
+              "id": "5ad569a6",
+              "milestone": [
+                "first-release"
+              ],
+              "session": "s1"
+            }
+          ],
+          [
+            {
+              "actor": "ada",
+              "id": "5ad569a6",
+              "milestone": [
+                "first-release"
+              ]
+            }
+          ]
+        ],
+        "schemas": {
+          "BatchItem": {
+            "description": "One element of a batch, in input order.",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkEventReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The element's ordinary report: a `written` or `unchanged` element has one, a `failed` or `skipped` one has none."
+              },
+              "error": {
+                "$ref": "https://atip.chorok.dev/2/error.schema.json",
+                "description": "The element's ordinary error, its `field` a pointer into the batch (`/2/scenario`)."
+              },
+              "index": {
+                "description": "0-based position in the input.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "$ref": "#/schemas/ItemStatus"
+              }
+            },
+            "required": [
+              "index",
+              "status"
+            ],
+            "type": "object"
+          },
+          "BatchWorkAlignReport": {
+            "description": "`Batch<Name>Report`: the `data` of an operation run with a JSON array or NDJSON as `--input`: `items` and nothing else\n(ATIP-0047 2.2). `R` is the operation's ordinary report; the binary itself carries each element's report as JSON.",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/schemas/BatchItem"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "title": "BatchReport",
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "actor": {
+                "description": "The author's actor id (default: the CANON_ACTOR environment variable); required, one word",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "id": {
+                "description": "The work: its id, or 8 or more digits of its short number",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "idempotencyKey": {
+                "description": "A repeat of this call with the same key records nothing new and gives the same answer",
+                "pattern": "^[!-~]{1,255}$",
+                "type": "string"
+              },
+              "milestone": {
+                "description": "Direct milestone binding (`<id>` in the work's repository roadmap, or `<owner/name>:<id>` in another). Several times for several",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "offRoadmap": {
+                "description": "Why the work stands outside any roadmap milestone; kept and shown by `works get` and `board`",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "session": {
+                "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
+                "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "actor"
+            ],
+            "type": "object"
+          },
+          "ItemStatus": {
+            "description": "What happened to one element of a batch.",
+            "oneOf": [
+              {
+                "const": "written",
+                "description": "The element ran and wrote.",
+                "type": "string"
+              },
+              {
+                "const": "unchanged",
+                "description": "The element ran and found its record already present with identical content.",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "description": "The element ran and failed; `error` says why.",
+                "type": "string"
+              },
+              {
+                "const": "skipped",
+                "description": "An earlier element failed, so this one never ran.",
+                "type": "string"
+              }
+            ]
+          },
+          "WorkAlignReport": {
+            "description": "The report of an event that says something about a work and gives back nothing more.",
+            "properties": {
+              "event": {
+                "description": "The event that was recorded.",
+                "type": "string"
+              },
+              "hold": {
+                "description": "Of a hand-over: the number the next hold has.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "nextOmitted": {
+                "description": "How many further `meta.next` steps were left out past the limit",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              },
+              "unchanged": {
+                "description": "true when a repeat found its work already done with identical content and wrote nothing; absent otherwise",
+                "type": "boolean"
+              },
+              "waitingOn": {
+                "additionalProperties": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "With a declared role: how many steps each other owner holds (`human` for the steps only the human takes)",
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "event",
+              "state"
+            ],
+            "title": "WorkEventReport",
+            "type": "object"
+          },
+          "WorkEventReport": {
+            "description": "The report of an event that says something about a work and gives back nothing more.",
+            "properties": {
+              "event": {
+                "description": "The event that was recorded.",
+                "type": "string"
+              },
+              "hold": {
+                "description": "Of a hand-over: the number the next hold has.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "#/schemas/WorkState"
+              }
+            },
+            "required": [
+              "id",
+              "event",
+              "state"
+            ],
+            "type": "object"
+          },
+          "WorkState": {
+            "enum": [
+              "open",
+              "closed",
+              "withdrawn"
+            ],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "works.ask"
       },
       "data": {
@@ -79623,6 +80101,26 @@
             ],
             "type": "string"
           },
+          "WorkAlignment": {
+            "description": "`align`: direct milestone bindings or off-roadmap reason recorded on an open work after opening (0.76.2).",
+            "properties": {
+              "milestones": {
+                "description": "Direct milestone bindings (`<id>` or `<owner/name>:<id>`).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "off_roadmap": {
+                "description": "Why the work stands outside any roadmap milestone.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
           "WorkAnswer": {
             "description": "`answer`: how this work stands to another one that is about the same.",
             "properties": {
@@ -79832,6 +80330,20 @@
                 "required": [
                   "event",
                   "search"
+                ],
+                "type": "object"
+              },
+              {
+                "$ref": "#/schemas/WorkAlignment",
+                "description": "Milestone or off-roadmap alignment recorded on an open work after opening (0.76.2).",
+                "properties": {
+                  "event": {
+                    "const": "align",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "event"
                 ],
                 "type": "object"
               },
@@ -88785,6 +89297,12 @@
           {
             "effect": "write",
             "on": "item",
+            "operation": "works.align",
+            "summary": "Bind an open work directly to milestones or record why it is off-roadmap"
+          },
+          {
+            "effect": "write",
+            "on": "item",
             "operation": "works.ask",
             "summary": "Record a question to a person"
           },
@@ -92778,7 +93296,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.76.1"
+    "version": "0.76.2"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

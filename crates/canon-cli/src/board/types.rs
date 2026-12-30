@@ -77,6 +77,7 @@ pub struct BoardSummary {
     pub directives_open: usize,
     pub blockers_total: usize,
     pub unlinked_works: usize,
+    pub off_roadmap_works: usize,
     pub open_asks: usize,
     pub overdue_waits: usize,
     pub alerts: BoardAlertSummary,
@@ -154,6 +155,8 @@ pub struct BoardWork {
     pub open_asks: Vec<BoardOpenAsk>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub milestones: Vec<BoardMilestoneRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub off_roadmap: Option<String>,
     /// Quiet bucket computed from `movedAt` relative to `asOf`: `lt1h`, `lt1d`, `older`, or `unknown`.
     pub quiet: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -396,6 +399,8 @@ pub struct BoardReport {
     pub directives: BoardDirectives,
     pub blockers: Vec<BoardBlocker>,
     pub unlinked_works: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub off_roadmap_works: Vec<String>,
     pub timeline: Vec<BoardTimelineEvent>,
     pub unread: Vec<Unread>,
     pub uncounted_private: usize,

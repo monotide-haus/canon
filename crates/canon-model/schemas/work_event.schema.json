@@ -141,6 +141,20 @@
       ]
     },
     {
+      "description": "Milestone or off-roadmap alignment recorded on an open work after opening (0.76.2).",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "align"
+        }
+      },
+      "$ref": "#/$defs/WorkAlignment",
+      "required": [
+        "event"
+      ]
+    },
+    {
       "type": "object",
       "properties": {
         "event": {
@@ -933,6 +947,26 @@
         "split",
         "unsplit"
       ]
+    },
+    "WorkAlignment": {
+      "description": "`align`: direct milestone bindings or off-roadmap reason recorded on an open work after opening (0.76.2).",
+      "type": "object",
+      "properties": {
+        "milestones": {
+          "description": "Direct milestone bindings (`<id>` or `<owner/name>:<id>`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "off_roadmap": {
+          "description": "Why the work stands outside any roadmap milestone.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "WorkAnswer": {
       "description": "`answer`: how this work stands to another one that is about the same.",

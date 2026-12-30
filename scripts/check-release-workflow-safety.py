@@ -2639,6 +2639,34 @@ def main(argv: list[str] | None = None) -> int:
             f"version drift in {rel}: package.json={found!r} vs Cargo.toml [workspace.package]={workspace_version!r}",
         )
 
+    chart_path = ROOT / "deploy/chart/canon-remote/Chart.yaml"
+    if not chart_path.is_file():
+        ERRORS.append(
+            "missing deploy/chart/canon-remote/Chart.yaml for the version check"
+        )
+    else:
+        chart_text = chart_path.read_text(encoding="utf-8")
+        cm_ver = re.search(
+            r'^version:\s*(?:"([^"]+)"|\'([^\']+)\'|(\S+))\s*$',
+            chart_text,
+            re.MULTILINE,
+        )
+        cm_app = re.search(
+            r'^appVersion:\s*(?:"([^"]+)"|\'([^\']+)\'|(\S+))\s*$',
+            chart_text,
+            re.MULTILINE,
+        )
+        chart_ver = next((g for g in cm_ver.groups() if g is not None), None) if cm_ver else None
+        chart_app = next((g for g in cm_app.groups() if g is not None), None) if cm_app else None
+        check(
+            chart_ver == workspace_version,
+            f"version drift in deploy/chart/canon-remote/Chart.yaml: version={chart_ver!r} vs Cargo.toml [workspace.package]={workspace_version!r}",
+        )
+        check(
+            chart_app == workspace_version,
+            f"version drift in deploy/chart/canon-remote/Chart.yaml: appVersion={chart_app!r} vs Cargo.toml [workspace.package]={workspace_version!r}",
+        )
+
     # 9. Every platform row embeds the one dashboard build (build-native.yml; publish.yml builds none: see
     #    `no_compile_errors`).
     ERRORS.extend(dashboard_embed_errors(build_text, "build-native.yml"))

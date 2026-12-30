@@ -4,7 +4,7 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
-use canon_cli::cli::{self, Cli};
+use canon_cli::cli::Cli;
 use canon_cli::cli_error::CliErrorExt as _;
 use canon_cli::input::Read;
 use canon_cli::run::entry::{refuse_without_config, set_sigpipe, usage_error};
@@ -150,8 +150,7 @@ fn run(args: Vec<OsString>) -> ExitCode {
             && std::env::var_os("CANON_TEST_PANIC_ARG").is_none_or(|word| !args.contains(&word)),
         "CANON_TEST_PANIC asked for a panic"
     );
-    let mut command = cli::command();
-    command.build();
+    let mut command = canon_cli::spec::built_root();
     let args = canon_cli::run::entry::hoist_tool_wide_options(&command, relocate_json(args));
     // ATIP-0034 3.2: the command line parses, then `atip::input::read` merges it with `--input`, fills the environment and the
     // defaults, and validates the document (required, types, domains, constraints).

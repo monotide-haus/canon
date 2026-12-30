@@ -2,6 +2,21 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.76.2 (2026-12-30)
+
+Add `canon works align` for post-open milestone/off-roadmap alignment, resolve cross-repository `for_repositories` roadmaps in membership and `roadmap.works: require` checks, and separate off-roadmap works from unlinked works on `canon board`.
+
+### Added
+
+- `canon works align <id> (--milestone <id>... | --off-roadmap <reason>)`: records a `WorkContent::Align` event on any open work (including undescribed imported works and works held by another actor) to bind direct milestones or record an off-roadmap reason without state or hold conflicts.
+- `canon board`: exposes `work.offRoadmap`, `summary.offRoadmapWorks`, and top-level `offRoadmapWorks`, keeping explicitly off-roadmap open works separate from `unlinkedWorks`.
+- `scripts/check-release-workflow-safety.py`: enforces `deploy/chart/canon-remote/Chart.yaml` `version` and `appVersion` parity with `Cargo.toml`.
+
+### Fixed
+
+- `Roadmaps::of` and `Roadmaps::judge_with_direct` now include `for_repositories` when resolving milestone membership (`links.chains`, `links.works`, `links.items`, and bare `--milestone <id>` references), so cross-repository works recorded in a hub repository match their target repository's roadmap.
+- `Roadmaps::requiring` now checks `for_repositories` alongside `targets`, enforcing `WORK_MILESTONE_REQUIRED` when opening a cross-repository work for a repository with `roadmap.works: require` even when item targets carry no repository prefix.
+
 ## 0.76.1 (2026-12-30)
 
 Project the latest `milestone_event` ledger target dates directly onto `canon board` (including remote repositories without merging roadmap file edits) and separate pulled-in target moves from slips.

@@ -37,7 +37,7 @@ pub fn parse(args: Vec<std::ffi::OsString>) -> Result<(clap::Command, clap::ArgM
     if let Some(code) = crate::run::entry::malformed_argv(&args) {
         return Err(code);
     }
-    let mut relaxed = crate::arg_rules::relaxed::tree(crate::cli::command());
+    let mut relaxed = crate::arg_rules::relaxed::tree(crate::spec::built_root());
     relaxed.build();
     match relaxed.try_get_matches_from_mut(args.clone()) {
         Ok(matches) => Ok((relaxed, matches)),
@@ -166,6 +166,7 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         WorkCommand::Withdraw(args) => ("canon works withdraw", &args.author),
         WorkCommand::Open(_)
         | WorkCommand::Describe(_)
+        | WorkCommand::Align(_)
         | WorkCommand::Search(_)
         | WorkCommand::Get(_)
         | WorkCommand::List(_)
@@ -492,6 +493,9 @@ pub fn refusal(
             "canon works describe",
             crate::works::open::check(&args.opening().1),
         ),
+        Command::Work {
+            action: WorkCommand::Align(args),
+        } => ("canon works align", crate::works::align::check(args)),
         Command::WorksImport(args) => (
             "canon works-import",
             crate::authors::check_arguments(

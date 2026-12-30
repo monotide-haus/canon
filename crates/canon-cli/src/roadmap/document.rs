@@ -165,6 +165,7 @@ pub(crate) fn check_cross_repo_deps(
                         None,
                         "",
                         &[],
+                        &[],
                         std::slice::from_ref(dep),
                     );
                     let unreadable = mem

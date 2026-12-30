@@ -681,6 +681,13 @@ fn prepare_works(name: &str, repo: &Path, home: &Path) {
         let by = ["--actor", "ada", "--session", "s-1"];
         ok(repo, home, &[&ask[..], &by].concat());
     }
+    if name == "works align" {
+        put(
+            repo,
+            "spec/roadmap.json",
+            r#"{"schemaVersion":2,"stages":[{"id":"launch","title":"Launch"}],"milestones":[{"id":"first-release","title":"First release","stage":"launch","order":1,"owner":"canon-owner","priority":"P0","target":"2027-01-15","links":{}}]}"#,
+        );
+    }
 }
 
 /// What one leaf's two runs happen in: the directory, the command line, the environment.

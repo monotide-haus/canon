@@ -630,21 +630,29 @@ fn write_work(
             let item = ItemRef::parse(named, name);
             target.execute(params![key, item.repository, item.item])?;
         }
-        let mut work_milestone = tx.prepare_cached(
-            "INSERT INTO work_milestone (work, repository, milestone) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
-        )?;
-        for raw in &opening.milestones {
-            let (ms_repo, ms_id) = crate::roadmap::membership::parse_milestone_ref(raw, name);
-            if !ms_repo.is_empty() && !ms_id.is_empty() {
-                work_milestone.execute(params![key, ms_repo, ms_id])?;
-            }
-        }
         let mut deliverable = tx.prepare_cached(
             "INSERT INTO deliverable (work, row, performer) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
         )?;
         for assignment in &opening.deliverables {
             if let Some(performer) = &assignment.performer {
                 deliverable.execute(params![key, assignment.row.as_str(), performer])?;
+            }
+        }
+    }
+    let direct_milestones = work.direct_milestones();
+    if !direct_milestones.is_empty() {
+        let default_repo = crate::roadmap::membership::default_roadmap_repo(
+            name,
+            work.for_repositories().unwrap_or(&[]),
+        );
+        let mut work_milestone = tx.prepare_cached(
+            "INSERT INTO work_milestone (work, repository, milestone) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING",
+        )?;
+        for raw in direct_milestones {
+            let (ms_repo, ms_id) =
+                crate::roadmap::membership::parse_milestone_ref(raw, default_repo);
+            if !ms_repo.is_empty() && !ms_id.is_empty() {
+                work_milestone.execute(params![key, ms_repo, ms_id])?;
             }
         }
     }

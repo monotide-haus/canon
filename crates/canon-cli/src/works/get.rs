@@ -235,7 +235,7 @@ fn get(args: &WorkGetArgs) -> Result<Got, CliError> {
     let others = others.cloned().collect();
     let leftovers = Leftovers::new(&place);
     let already_done = leftovers.of(&found, line.holder.as_ref())?;
-    let off_roadmap = opening.and_then(|(_, opening)| opening.off_roadmap.clone());
+    let off_roadmap = found.work.off_roadmap().map(str::to_string);
     let estimate_raw_min = opening.and_then(|(_, opening)| opening.estimate_raw_min);
     let report = WorkReport {
         membership,
