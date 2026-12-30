@@ -5,8 +5,13 @@ mod hermetic;
 #[path = "support/works_shop.rs"]
 mod works_shop;
 
-use canon_model::paths;
-use serde_json::json;
+use canon_model::{
+    paths, Actor, ChangeId, Envelope, RecordKind, RoleId, SessionId, WorkflowEvent,
+    WorkflowEventId, WorkflowEventKind,
+};
+use canon_store::git_tier::GitTier;
+use canon_store::tier::Tier;
+use chrono::Utc;
 use works_shop::*;
 
 const WORKFLOW_YAML: &str = r"schema: workflow/1
@@ -388,26 +393,27 @@ fn works_close_build_refused_when_change_has_illegal_non_skippable_skip() {
         ],
     );
     // Inject a raw skip event for skippable: false step `design` directly into the ledger.
-    let event_path = shop
-        .repo()
-        .join(paths::LEDGER_DIR)
-        .join("kind=workflow_event")
-        .join("bad-skip_000002_injected.json");
-    std::fs::create_dir_all(event_path.parent().unwrap()).unwrap();
-    let raw_skip = json!({
-        "schema": 1,
-        "kind": "workflow_event",
-        "at": "2026-12-30T12:00:00Z",
-        "actor": {"agent_id": "ada", "role": "implementer", "session_id": "session-of-ada"},
-        "event_id": "01J00000000000000000000999",
-        "change_id": "bad-skip",
-        "seq": 2,
-        "event": "skip",
-        "workflow": "feature-flow@1.0.0",
-        "step": "design",
-        "rationale": "attempted bypass"
-    });
-    std::fs::write(&event_path, serde_json::to_string_pretty(&raw_skip).unwrap()).unwrap();
+    let mut skip_event = WorkflowEvent::new(
+        Envelope::current(
+            RecordKind::WorkflowEvent,
+            Utc::now(),
+            Actor::new("ada", RoleId::parse("implementer").unwrap())
+                .with_session(SessionId::parse("session-of-ada").unwrap()),
+        ),
+        WorkflowEventId::new(),
+        ChangeId::parse("bad-skip").unwrap(),
+        2,
+        WorkflowEventKind::Skip,
+    );
+    skip_event.workflow = Some("feature-flow@1.0.0".to_string());
+    skip_event.step = Some("design".to_string());
+    skip_event.rationale = Some("attempted bypass".to_string());
+    let mut raw_value = serde_json::to_value(&skip_event).unwrap();
+    canon_store::seal_record(RecordKind::WorkflowEvent, &mut raw_value).unwrap();
+    let sealed: WorkflowEvent = serde_json::from_value(raw_value).unwrap();
+    GitTier::new(shop.repo().join(paths::LEDGER_DIR))
+        .write(&sealed)
+        .unwrap();
 
     let work_id = open_build_work(&shop, "ada", "design#login");
     let commit = head_commit(&shop);
