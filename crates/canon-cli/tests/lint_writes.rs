@@ -843,7 +843,7 @@ const JUDGED: [&str; 9] = [
 
 /// The writes whose contract has one of [`JUDGED`] that no rule answers for: the contract gives a command the codes of the
 /// whole file its refusals are made in, and two of the codes have other reasons too.
-const NOT_BY_A_RULE: [(&str, &[&str]); 10] = [
+const NOT_BY_A_RULE: [(&str, &[&str]); 13] = [
     // Another reason of the same code: the scenario exists, or is closed.
     ("evidence.add", &["SCENARIO_CONFLICT"]),
     ("scenarios.create", &["SCENARIO_CONFLICT"]),
@@ -872,6 +872,13 @@ const NOT_BY_A_RULE: [(&str, &[&str]); 10] = [
     ("workflows.retire", &JUDGED),
     ("workflows.unwaive", &JUDGED),
     ("workflows.waive", &JUDGED),
+    // Work lifecycle gates follow canon.yaml `workflows.required` (not policy.yaml lint levels).
+    ("works.open", &["WORKFLOW_REQUIRED"]),
+    ("works.describe", &["WORKFLOW_REQUIRED"]),
+    (
+        "works.close",
+        &["WORKFLOW_REQUIRED", "WORKFLOW_STEP_CONFLICT"],
+    ),
 ];
 
 /// gate.lint.02: no write is left out: each command whose contract has a code a rule answers for is among [`writes`].
