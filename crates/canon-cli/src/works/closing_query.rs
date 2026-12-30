@@ -16,7 +16,7 @@ use super::report::{
 };
 use super::view;
 use crate::cli::works::WorkReportArgs;
-use crate::cli_error::{failed, CliError};
+use crate::cli_error::{failed, CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 
 /// Detects gaps in numbered demands (e.g. `42/1` and `42/3` without `42/2`, or `1` and `3` without `2`).
