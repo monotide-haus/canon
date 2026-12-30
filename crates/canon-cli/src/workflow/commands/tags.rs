@@ -270,14 +270,13 @@ fn created_before_works_since(
 
     if earliest.is_none() {
         let rel = format!(
-            "{}/{}/{}",
+            "{}/{}/brief.md",
             canon_model::paths::CHANGES_DIR,
-            change.as_str(),
-            canon_model::paths::BRIEF_FILE
+            change.as_str()
         );
         if let Ok(out) = canon_store::git::GitCall::new(repo)
             .args(["log"])
-            .args(crate::code_commit::records_ref())
+            .args(canon_store::code_commit::records_ref())
             .args(["--reverse", "--format=%cI", "--", &rel])
             .run()
         {
