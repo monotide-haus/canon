@@ -29,7 +29,7 @@ fn track_b_01_all_seven_wait_kinds_and_board_rollup() {
             &other,
         ],
     );
-    assert_eq!(w_work["event"].is_string(), true);
+    assert!(w_work["event"].is_string());
 
     // 2. release
     shop.ok(
