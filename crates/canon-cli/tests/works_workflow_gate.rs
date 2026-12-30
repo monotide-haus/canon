@@ -17,30 +17,28 @@ steps:
   - id: design
     title: Design check
     skippable: false
-    doneWhen:
-      - design reviewed
     evidence:
       required: false
+      kind: path
+    next: [build]
   - id: build
     title: Build implementation
     skippable: false
     requires: [design]
-    doneWhen:
-      - implementation complete
     evidence:
       required: false
+      kind: path
+    next: []
 "#;
 
 const SCALE_YAML: &str = r#"schema: scale/1
 version: 1.0.0
-criteria:
-  - id: scope
-    question: Scope size?
-    enum: [small, large]
 levels:
   - id: standard
     title: Standard change
-    workflows: [feature-flow@1.0.0]
+    criteria:
+      - {id: touches-users, text: Does the change touch what users see?, yes: true}
+    steps: all
 "#;
 
 fn workflow_shop(works_since: Option<&str>) -> Shop {
@@ -130,7 +128,7 @@ fn start_change_with_workflow(shop: &Shop, actor: &str, slug: &str) {
             "--level",
             "standard",
             "--answer",
-            "scope=large",
+            "touches-users=yes",
         ],
     );
     shop.ok(
@@ -358,7 +356,7 @@ fn works_close_build_refused_when_change_has_illegal_non_skippable_skip() {
             "--level",
             "standard",
             "--answer",
-            "scope=large",
+            "touches-users=yes",
         ],
     );
     // Inject a raw skip event for skippable: false step `design` directly into the ledger.
