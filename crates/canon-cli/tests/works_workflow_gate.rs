@@ -6,10 +6,10 @@ mod hermetic;
 mod works_shop;
 
 use canon_model::paths;
-use serde_json::{json, Value};
+use serde_json::json;
 use works_shop::*;
 
-const WORKFLOW_YAML: &str = r#"schema: workflow/1
+const WORKFLOW_YAML: &str = r"schema: workflow/1
 id: feature-flow
 version: 1.0.0
 title: Feature workflow
@@ -29,9 +29,9 @@ steps:
       required: false
       kind: path
     next: []
-"#;
+";
 
-const SCALE_YAML: &str = r#"schema: scale/1
+const SCALE_YAML: &str = r"schema: scale/1
 version: 1.0.0
 levels:
   - id: standard
@@ -39,7 +39,7 @@ levels:
     criteria:
       - {id: touches-users, text: Does the change touch what users see?, yes: true}
     steps: all
-"#;
+";
 
 fn workflow_shop(works_since: Option<&str>) -> Shop {
     let shop = shop();
@@ -58,8 +58,7 @@ fn workflow_shop(works_since: Option<&str>) -> Shop {
     let cfg_with_notes = format!(
         "storage: {{ mode: local }}\nitems:\n  sources:\n    - {{id: design, headings: \"docs/design.md\"}}\n    - {{id: notes, headings: \"docs/notes.md\"}}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n{}",
         works_since
-            .map(|since| format!("  works_since: \"{since}\"\n"))
-            .unwrap_or_default()
+            .map_or_default(|since| format!("  works_since: \"{since}\"\n"))
     );
     write(repo, "canon.yaml", &cfg_with_notes);
     shop.ok("ada", &["workflows", "lock"]);
@@ -105,13 +104,23 @@ fn open_build_work(shop: &Shop, actor: &str, item: &str) -> String {
 fn start_change_with_workflow(shop: &Shop, actor: &str, slug: &str) {
     shop.ok(
         actor,
-        &["subjects", "create", "--id", "shop-auth", "--title", "Shop Auth"],
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "shop-auth",
+            "--domain",
+            "auth",
+            "--title",
+            "Shop Auth",
+        ],
     );
     shop.ok(
         actor,
         &[
             "changes",
             "create",
+            "--id",
             slug,
             "--subject",
             "shop-auth",
@@ -342,13 +351,23 @@ fn works_close_build_refused_when_change_has_illegal_non_skippable_skip() {
     let shop = workflow_shop(None);
     shop.ok(
         "ada",
-        &["subjects", "create", "--id", "shop-auth", "--title", "Shop Auth"],
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "shop-auth",
+            "--domain",
+            "auth",
+            "--title",
+            "Shop Auth",
+        ],
     );
     shop.ok(
         "ada",
         &[
             "changes",
             "create",
+            "--id",
             "bad-skip",
             "--subject",
             "shop-auth",
@@ -433,7 +452,7 @@ fn works_close_respects_works_since_cutoff_for_legacy_vs_new_works() {
         warnings.iter().any(|w| w["code"] == "WORKFLOW_REQUIRED"),
         "expected WORKFLOW_REQUIRED warning: {warnings:#?}"
     );
-    let close_event: Value = shop.event(&legacy_work, "close");
+    let close_event = shop.event(&legacy_work, "close");
     assert_eq!(close_event["workflow_unstarted"], true);
 
     // Now move works_since to the past: a newly opened work is AT/AFTER works_since -> hard refused!
@@ -451,7 +470,7 @@ fn works_close_respects_works_since_cutoff_for_legacy_vs_new_works() {
 #[test]
 fn workflows_min_versions_blocks_new_change_on_old_version_but_lets_started_change_finish() {
     let shop = workflow_shop(None);
-    let v2 = r#"schema: workflow/1
+    let v2 = r"schema: workflow/1
 id: feature-flow
 version: 2.0.0
 title: Feature workflow v2
@@ -466,20 +485,30 @@ steps:
       required: false
       kind: path
     next: [design]
-"#;
+";
     write(shop.repo(), ".canon/workflows/feature-flow/2.0.0.yaml", v2);
     shop.ok("ada", &["workflows", "lock"]);
 
     // 1. Start legacy-ch on 1.0.0 BEFORE min_versions is enabled
     shop.ok(
         "ada",
-        &["subjects", "create", "--id", "shop-min", "--title", "Shop Min"],
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "shop-min",
+            "--domain",
+            "auth",
+            "--title",
+            "Shop Min",
+        ],
     );
     shop.ok(
         "ada",
         &[
             "changes",
             "create",
+            "--id",
             "legacy-ch",
             "--subject",
             "shop-min",
@@ -537,6 +566,7 @@ steps:
         &[
             "changes",
             "create",
+            "--id",
             "new-ch",
             "--subject",
             "shop-min",
