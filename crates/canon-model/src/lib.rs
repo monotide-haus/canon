@@ -96,7 +96,11 @@ pub use records::{
     WorkflowEvent, WorkflowEventKind,
 };
 pub use trust::{FlaggedOverlay, TrustLifecycle};
-pub use work_event::{AttributionMethod, VarianceReason, WaitSplitStatus, WorkContent, WorkEvent};
+pub use work_event::{
+    AttributionMethod, ChangeEntry, DemandOutcome, ObservationKind, ObservationSurface,
+    RevalidationVerdict, UnmetEntry, VarianceReason, WaitKind, WaitSplitStatus, WorkContent,
+    WorkEvent, WorkRevalidation,
+};
 
 #[cfg(test)]
 mod fixtures;

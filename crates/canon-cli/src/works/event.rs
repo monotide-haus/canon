@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use canon_model::work_event::{
-    Assignment, Deliverable, HandOver, ImportedHow, SearchNote, WorkClosing, WorkImport,
-    WorkOpening, WorkState,
+    Assignment, Deliverable, HandOver, ImportedHow, SearchNote, WaitKind, WorkClosing, WorkImport,
+    WorkOpening, WorkRevalidation, WorkState,
 };
 use canon_model::{WorkContent, WorkEvent, WorkEventId};
 use chrono::{DateTime, Utc};
@@ -26,6 +26,8 @@ pub struct Stop<'w> {
     pub id: WorkEventId,
     /// `ask`, `wait` or `block`.
     pub kind: &'static str,
+    /// Structured wait kind when `kind == "wait"`.
+    pub wait_kind: Option<WaitKind>,
     /// The person, the thing, or the work.
     pub on: &'w str,
     pub reference: Option<&'w str>,
@@ -68,15 +70,27 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
         WorkContent::Ask(question) => vec![Stop {
             id,
             kind: "ask",
+            wait_kind: None,
             on: &question.whom,
             reference: question.reference.as_deref(),
             note: question.note.as_deref(),
             until: None,
             at: Some(event.envelope.at),
         }],
-        WorkContent::Wait(stop) | WorkContent::Block(stop) => vec![Stop {
+        WorkContent::Wait(stop) => vec![Stop {
             id,
-            kind: event.content.name(),
+            kind: "wait",
+            wait_kind: Some(stop.effective_kind()),
+            on: &stop.what,
+            reference: stop.reference.as_deref(),
+            note: stop.note.as_deref(),
+            until: stop.until,
+            at: Some(event.envelope.at),
+        }],
+        WorkContent::Block(stop) => vec![Stop {
+            id,
+            kind: "block",
+            wait_kind: None,
             on: &stop.what,
             reference: stop.reference.as_deref(),
             note: stop.note.as_deref(),
@@ -87,6 +101,7 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
             let asks = import.asks.iter().map(|ask| Stop {
                 id: ask.id,
                 kind: "ask",
+                wait_kind: None,
                 on: &ask.question.whom,
                 reference: ask.question.reference.as_deref(),
                 note: ask.question.note.as_deref(),
@@ -96,6 +111,7 @@ fn stops_of(event: &WorkEvent) -> Vec<Stop<'_>> {
             let waits = import.waits.iter().map(|wait| Stop {
                 id: wait.id,
                 kind: "wait",
+                wait_kind: Some(wait.stop.effective_kind()),
                 on: &wait.stop.what,
                 reference: wait.stop.reference.as_deref(),
                 note: wait.stop.note.as_deref(),
@@ -356,6 +372,14 @@ impl Work {
         })
     }
 
+    /// Every post-close revalidation event, in order.
+    pub fn revalidations(&self) -> impl Iterator<Item = (&WorkEvent, &WorkRevalidation)> {
+        self.events.iter().filter_map(|event| match &event.content {
+            WorkContent::Revalidate(rev) => Some((event, rev)),
+            _ => None,
+        })
+    }
+
     /// The highest number a hold of the work had. A hand-over gives the next one.
     pub fn highest_hold(&self) -> u32 {
         self.events
@@ -497,7 +521,17 @@ impl Work {
                     for row in &closing.rows {
                         said.push(&row.id);
                         said.extend(row.proof.as_deref());
+                        said.extend(row.reason.as_deref());
                     }
+                    for entry in &closing.changed {
+                        said.push(&entry.summary);
+                        said.extend(entry.verified_at.as_deref());
+                    }
+                    said.extend(closing.no_change_reason.as_deref());
+                }
+                WorkContent::Revalidate(rev) => {
+                    said.push(&rev.note);
+                    said.extend(rev.verified_at.as_deref());
                 }
                 WorkContent::Withdraw { reason } => said.push(reason),
                 WorkContent::Align(alignment) => {

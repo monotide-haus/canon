@@ -36,7 +36,7 @@ fn invalid(field: &str, why: String, hint: &str) -> CliError {
 }
 
 /// Whether `path` is a file of the code or of the records, inside the repository.
-fn is_file(repo: &Path, path: &str) -> bool {
+pub(crate) fn is_file(repo: &Path, path: &str) -> bool {
     let inside = Path::new(path)
         .components()
         .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
@@ -70,7 +70,7 @@ fn is_qualified_commit(value: &str) -> bool {
 }
 
 /// Whether `reference` matches an existing evidence record in `repo`'s ledger, staging, or archive.
-fn evidence_exists(repo: &Path, reference: &str) -> bool {
+pub(crate) fn evidence_exists(repo: &Path, reference: &str) -> bool {
     if reference.is_empty() || reference.contains(|c: char| c.is_whitespace() || c.is_control()) {
         return false;
     }
@@ -354,22 +354,31 @@ fn results(
         .collect())
 }
 
-/// Refuses a list in which a row has no state, or is done or not applicable without what shows it.
+/// Refuses a list in which a row has no state, or is done/not_applicable/deferred/dropped without required fields.
 fn require_states(list: &[WorkRow], states: &[RowOutcome]) -> Result<(), CliError> {
     let known: HashMap<&str, &RowOutcome> =
         states.iter().map(|row| (row.id.as_str(), row)).collect();
     let mut without_state = Vec::new();
     let mut without_proof = Vec::new();
     let mut without_ground = Vec::new();
+    let mut without_defer_details = Vec::new();
+    let mut without_drop_reason = Vec::new();
     for row in list {
         match known.get(row.id.as_str()) {
             None => without_state.push(row.id.clone()),
-            Some(state) if state.proof.is_none() => match state.state {
-                RowState::Done => without_proof.push(row.id.clone()),
-                RowState::NotApplicable => without_ground.push(row.id.clone()),
-                RowState::Open => {}
+            Some(state) => match state.state {
+                RowState::Done if state.proof.is_none() => without_proof.push(row.id.clone()),
+                RowState::NotApplicable if state.proof.is_none() => {
+                    without_ground.push(row.id.clone())
+                }
+                RowState::Deferred if state.to.is_none() || state.reason.is_none() => {
+                    without_defer_details.push(row.id.clone())
+                }
+                RowState::Dropped if state.reason.is_none() => {
+                    without_drop_reason.push(row.id.clone())
+                }
+                _ => {}
             },
-            Some(_) => {}
         }
     }
     let mut problems = Vec::new();
@@ -385,12 +394,24 @@ fn require_states(list: &[WorkRow], states: &[RowOutcome]) -> Result<(), CliErro
             some(&without_ground)
         ));
     }
+    if !without_defer_details.is_empty() {
+        problems.push(format!(
+            "deferred without target and reason: {}",
+            some(&without_defer_details)
+        ));
+    }
+    if !without_drop_reason.is_empty() {
+        problems.push(format!(
+            "dropped without a reason: {}",
+            some(&without_drop_reason)
+        ));
+    }
     if problems.is_empty() {
         return Ok(());
     }
     Err(at(refused("WORK_ROWS_REQUIRED", problems.join("; ")), "/rows")
         .hint(atip::Hint::text(
-            "write `<row><TAB><state><TAB><proof>` for every row into a file, with the state `done`, `open` or `not_applicable`, and add `--rows <file>`; what is `done` has a proof there and what is `not_applicable` its ground",
+            "write `<row><TAB><state><TAB><proof>` for every row into a file (`done`, `open`, `not_applicable`, `deferred`, or `dropped`), and add `--rows <file>`; `done` needs a proof, `not_applicable` a ground, `deferred` a target and reason, and `dropped` a reason",
         )))
 }
 
@@ -785,6 +806,11 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     let mut asked = serde_json::json!({
         "call": "works close", "work": args.work, "delivered": args.delivered, "passed": args.passed,
         "rows": given.as_ref().map(|(_, states)| states), "rev": args.rev, "current": args.current, "number": args.number,
+        "changed": args.changed, "verifiedAt": args.verified_at,
+        "surface": args.surface.map(|s| canon_model::work_event::ObservationSurface::from(s).as_str()),
+        "basisRev": args.basis_rev, "verifyCommand": args.verify_command, "verifyExitCode": args.verify_exit_code,
+        "verifyOutput": args.verify_output, "requested": args.requested, "unmet": args.unmet,
+        "noChangeReason": args.no_change_reason, "closingReport": args.closing_report,
     });
     if let Some(v) = args.actual_active_min {
         asked["actualActiveMin"] = v.into();
@@ -893,11 +919,17 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
                 at: Utc::now(),
             })
         };
+        let narrative = super::closing_report::build_closing_narrative(place, found, args)?;
         let closing = WorkClosing {
             results,
             rows,
             as_of,
             current: args.current,
+            requested: narrative.requested,
+            changed: narrative.changed,
+            unmet: narrative.unmet,
+            no_change_reason: narrative.no_change_reason,
+            closing_rev: narrative.closing_rev,
             actual_active_min: args.actual_active_min,
             actual_subagent_min: args.actual_subagent_min,
             actual_wait_min: args.actual_wait_min,

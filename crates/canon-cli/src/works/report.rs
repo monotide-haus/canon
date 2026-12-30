@@ -1,7 +1,10 @@
 //! The reports of `canon works`. A member that would be empty is left out, since an agent reads these answers often. An id is
 //! long in every one; the text beside it shows its short number.
 
-use canon_model::work_event::{NotCompared, SearchNote, WorkKind, WorkState};
+use canon_model::work_event::{
+    ChangeEntry, DemandOutcome, NotCompared, ObservationSurface, RevalidationVerdict, SearchNote,
+    UnmetEntry, WaitKind, WorkKind, WorkState,
+};
 use canon_model::WorkEvent;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -344,12 +347,20 @@ pub struct Draft {
     pub text: String,
 }
 
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RowCount {
     pub all: usize,
     pub done: usize,
     pub not_applicable: usize,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub deferred: usize,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub dropped: usize,
     pub open: usize,
 }
 
@@ -360,6 +371,9 @@ pub struct Wait {
     pub event: String,
     /// `ask`, `wait` or `block`.
     pub kind: String,
+    /// Structured kind when `kind` is `wait` (`due`, `work`, `release`, `window`, `person`, `deploy_window`, `other`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_kind: Option<WaitKind>,
     /// The person, the thing, or the work.
     pub on: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -620,6 +634,149 @@ pub struct WorkCloseReport {
 }
 
 impl Report for WorkCloseReport {}
+
+/// One release wait settled by `canon works settle-released`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SettledReleaseWait {
+    pub work_id: String,
+    pub event: String,
+    pub wait_event: String,
+    pub target: String,
+}
+
+/// One open work that had a release wait settled, with its current holder/receiver and remaining wait count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct UnblockedWork {
+    pub work_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub holder: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub receiver: Option<String>,
+    pub remaining_waits: usize,
+}
+
+/// The `works settle-released` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkSettleReleasedReport {
+    pub repository: String,
+    pub version: String,
+    pub settled: Vec<SettledReleaseWait>,
+    pub unblocked: Vec<UnblockedWork>,
+}
+
+impl Report for WorkSettleReleasedReport {}
+
+/// The `works verify` report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkVerifyReport {
+    pub id: String,
+    pub event: String,
+    pub verdict: RevalidationVerdict,
+    pub revalidated_at: String,
+    /// True when the verifier session matched the closing author session.
+    pub self_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub basis_rev: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surface: Option<ObservationSurface>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub callers_checked: bool,
+}
+
+impl Report for WorkVerifyReport {}
+
+/// One revalidation summary entry rendered inside `canon works report`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RevalidationSummary {
+    pub event: String,
+    pub by: String,
+    pub verdict: RevalidationVerdict,
+    pub note: String,
+    pub revalidated_at: String,
+    pub marker: String,
+    pub self_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub basis_rev: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surface: Option<ObservationSurface>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub callers_checked: bool,
+}
+
+/// One closed work extracted by `canon works report`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ClosingReportItem {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub closed_at: String,
+    pub closed_by: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub directives: Vec<String>,
+    /// Attention flags detected for this work (`unverified`, `stale_basis`, `self_only`, `non_live_only`, `open_or_missing_demands`, `evicted_or_downgraded`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub flags: Vec<String>,
+    /// Latest `[revalidated YYYY-MM-DD]` marker when a revalidation event exists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revalidated_marker: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closing_rev: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub requested: Vec<DemandOutcome>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changed: Vec<ChangeEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmet: Vec<UnmetEntry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_change_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub revalidations: Vec<RevalidationSummary>,
+}
+
+/// Summary counts for `canon works report`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkClosingQuerySummary {
+    pub total: usize,
+    pub attention: usize,
+    pub verified: usize,
+    pub unverified: usize,
+    pub stale_basis: usize,
+    pub self_only: usize,
+    pub non_live_only: usize,
+    pub open_or_missing_demands: usize,
+    pub evicted_or_downgraded: usize,
+}
+
+/// The `works report` report: flagged/unverified items hoisted first under `attention`.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkClosingQueryReport {
+    pub repository: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub directives: Vec<String>,
+    pub summary: WorkClosingQuerySummary,
+    /// Works requiring attention (unverified, stale_basis, self_only, non_live_only, open_or_missing_demands, evicted_or_downgraded), hoisted first.
+    pub attention: Vec<ClosingReportItem>,
+    /// Verified works with no attention flags.
+    pub verified: Vec<ClosingReportItem>,
+}
+
+impl Report for WorkClosingQueryReport {}
 
 /// The `works-index` report.
 #[derive(Debug, Serialize, JsonSchema)]

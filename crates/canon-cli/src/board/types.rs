@@ -60,6 +60,19 @@ pub struct BoardAlertSummary {
     pub directive_backref_missing: usize,
 }
 
+/// Counts of standing `wait` stops on open works grouped by `WaitKind` (0.78).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardWaitKindSummary {
+    pub due: usize,
+    pub work: usize,
+    pub release: usize,
+    pub window: usize,
+    pub person: usize,
+    pub deploy_window: usize,
+    pub other: usize,
+}
+
 /// Rollup counts across works, milestones, subjects, directives, blockers, and alerts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -80,6 +93,8 @@ pub struct BoardSummary {
     pub off_roadmap_works: usize,
     pub open_asks: usize,
     pub overdue_waits: usize,
+    pub overdue_due: usize,
+    pub waits_by_kind: BoardWaitKindSummary,
     pub alerts: BoardAlertSummary,
 }
 

@@ -6,7 +6,7 @@ use crate::cli_error::{refused, CliError};
 use crate::works::place::{db_error, Place};
 
 /// Known parts of `directive` visible to the caller in `place.db` (from `directive` works and `directive_line` events).
-fn known_directive_parts(place: &Place, directive: &str) -> Result<Vec<String>, CliError> {
+pub(crate) fn known_directive_parts(place: &Place, directive: &str) -> Result<Vec<String>, CliError> {
     let mut parts = BTreeSet::new();
     let escaped = directive
         .replace('\\', "\\\\")

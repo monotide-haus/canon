@@ -59,13 +59,19 @@ pub enum WorkCommand {
     Block(WorkStopArgs),
     /// End a question, a wait or a block
     Settle(WorkSettleArgs),
+    /// Settle standing release waits whose target `<owner/repo>@<semver>` is satisfied by a released version
+    SettleReleased(WorkSettleReleasedArgs),
     /// Say of a work done separately whether that is right; for another agent than its author
     Look(WorkLookArgs),
-    /// Close a work you hold with the result of each deliverable
+    /// Close a work you hold with the result of each deliverable and a structured closing report
     #[command(
-        after_help = "Examples:\n  canon works close --delivered code=3f2a91bc\n  canon works close 5ad569a6 --delivered table=docs/branches.json --delivered rows=docs/branches.json --rows rows.txt\n\nWithout an id: the one work this session holds. A result is a commit, a file of the repository, `evidence:<id>` or\n`decision:<reference>`; --passed names the work that delivers a row instead."
+        after_help = "Examples:\n  canon works close --delivered code=3f2a91bc --changed 'Added retry backoff to sync client' --verified-at 3f2a91bc --surface repo-test\n  canon works close 5ad569a6 --delivered table=docs/branches.json --delivered rows=docs/branches.json --rows rows.txt --changed 'Updated branch inventory table'\n\nWithout an id: the one work this session holds. A result is a commit, a file of the repository, `evidence:<id>` or\n`decision:<reference>`; --passed names the work that delivers a row instead. Every close requires narrative `--changed` entries (or `--no-change-reason`)."
     )]
     Close(WorkCloseArgs),
+    /// Record an independent or self-check revalidation of a closed work
+    Verify(WorkVerifyArgs),
+    /// Extract closing reports of closed works by time window or directive, hoisting unverified and flagged items first
+    Report(WorkReportArgs),
     /// Withdraw an open work; the reason is shown to the next who opens one on the same items
     Withdraw(WorkWithdrawArgs),
     /// Calibrate raw duration estimates against actuals from closed works or an external TSV file
@@ -526,16 +532,79 @@ pub struct WorkAskArgs {
     pub json: bool,
 }
 
-#[derive(Debug, Args)]
-pub struct WorkWaitArgs {
-    #[command(flatten)]
-    pub stop: WorkStopArgs,
-    /// When it ends at the latest; from then on `works list` says that it is over
-    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
-    pub until: Option<chrono::DateTime<chrono::Utc>>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum WaitKindArg {
+    Due,
+    Work,
+    Release,
+    Window,
+    Person,
+    #[value(name = "deploy-window", alias = "deploy_window")]
+    DeployWindow,
+    Other,
 }
 
-/// `works block`, and `works wait` but for its time.
+impl From<WaitKindArg> for canon_model::work_event::WaitKind {
+    fn from(arg: WaitKindArg) -> Self {
+        match arg {
+            WaitKindArg::Due => Self::Due,
+            WaitKindArg::Work => Self::Work,
+            WaitKindArg::Release => Self::Release,
+            WaitKindArg::Window => Self::Window,
+            WaitKindArg::Person => Self::Person,
+            WaitKindArg::DeployWindow => Self::DeployWindow,
+            WaitKindArg::Other => Self::Other,
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct WorkWaitArgs {
+    /// The work: its id, or 8 or more digits of its short number
+    #[arg(id = "id", value_name = "ID")]
+    pub id: String,
+    /// What it waits for (defaults to `due date` when `--kind due` is given)
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub on: Option<String>,
+    /// Structured kind of wait (`due`, `work`, `release`, `window`, `person`, `deploy-window`, `other`)
+    #[arg(long, value_enum, value_name = "KIND")]
+    pub kind: Option<WaitKindArg>,
+    /// Where that stands: `<owner/repo>#<N>`, `<owner/repo>@<semver>`, a work id, a link, or a ticket
+    #[arg(long = "ref", value_name = "TEXT")]
+    pub reference: Option<String>,
+    /// More about it in one line (required for `window` and explicit `other`)
+    #[arg(long, value_name = "TEXT")]
+    pub note: Option<String>,
+    /// When it ends at the latest (required for `due` and `window`); from then on `works list` says that it is over
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
+    pub until: Option<chrono::DateTime<chrono::Utc>>,
+    #[command(flatten)]
+    pub key: KeyArgs,
+    #[command(flatten)]
+    pub author: AuthorArgs,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct WorkSettleReleasedArgs {
+    /// Repository whose release shipped (`<owner>/<name>`)
+    #[arg(long, value_name = "OWNER/REPO", value_parser = crate::cli::trimmed)]
+    pub repository: String,
+    /// Released semantic version (such as `0.78.0` or `v0.78.0`)
+    #[arg(long, value_name = "SEMVER", value_parser = crate::cli::trimmed)]
+    pub version: String,
+    #[command(flatten)]
+    pub author: AuthorArgs,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+/// `works block`.
 #[derive(Debug, Args)]
 pub struct WorkStopArgs {
     /// The work: its id, or 8 or more digits of its short number
@@ -631,6 +700,39 @@ pub struct WorkCloseArgs {
     /// Show this result first to whoever looks for its items
     #[arg(long)]
     pub current: bool,
+    /// Narrative summary of what changed (repeatable; must describe the change in prose, not a bare ref or file path)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub changed: Vec<String>,
+    /// Where the changes were verified (commit, file path, `evidence:<id>`, URL, or runtime location; omitted marks entries as inferred/unverified)
+    #[arg(long, value_name = "PLACE", value_parser = crate::cli::trimmed)]
+    pub verified_at: Option<String>,
+    /// Observation boundary where verification occurred (`user-live`, `deploy-shape`, `repo-test`, `internal-metric`)
+    #[arg(long, value_enum, value_name = "SURFACE")]
+    pub surface: Option<ObservationSurfaceArg>,
+    /// Commit SHA or bundle digest against which the verification was performed
+    #[arg(long, value_name = "REV", value_parser = crate::cli::trimmed)]
+    pub basis_rev: Option<String>,
+    /// Command executed during verification
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub verify_command: Option<String>,
+    /// Exit code returned by the verification command
+    #[arg(long, value_name = "N")]
+    pub verify_exit_code: Option<i32>,
+    /// Short excerpt of output from the verification command
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub verify_output: Option<String>,
+    /// Accounting for a requested demand (`<demand>=<status>[:<summary>]`, `<demand>=deferred:<to>:<reason>`, or `<demand>=dropped:<reason>`)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub requested: Vec<String>,
+    /// Unmet, deferred, or dropped item disclosed at close (`<what>`, `open:<what>`, `deferred:<what>:<to>:<reason>`, or `dropped:<what>:<reason>`)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub unmet: Vec<String>,
+    /// Explicit reason when the work intentionally made no changes (alternative to `--changed`)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub no_change_reason: Option<String>,
+    /// JSON file supplying structured `requested`, `changed`, `unmet`, and `no_change_reason` entries
+    #[arg(long, value_name = "PATH")]
+    pub closing_report: Option<PathBuf>,
     /// The number of your hold (default: the hold this actor and session have)
     #[arg(long, value_name = "N")]
     pub number: Option<u32>,
@@ -734,6 +836,107 @@ impl From<VarianceReasonArg> for canon_model::work_event::VarianceReason {
             VarianceReasonArg::UnderEstimated => Self::UnderEstimated,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum ObservationSurfaceArg {
+    #[value(name = "user-live", alias = "user_live")]
+    UserLive,
+    #[value(name = "deploy-shape", alias = "deploy_shape")]
+    DeployShape,
+    #[value(name = "repo-test", alias = "repo_test")]
+    RepoTest,
+    #[value(name = "internal-metric", alias = "internal_metric")]
+    InternalMetric,
+}
+
+impl From<ObservationSurfaceArg> for canon_model::work_event::ObservationSurface {
+    fn from(arg: ObservationSurfaceArg) -> Self {
+        match arg {
+            ObservationSurfaceArg::UserLive => Self::UserLive,
+            ObservationSurfaceArg::DeployShape => Self::DeployShape,
+            ObservationSurfaceArg::RepoTest => Self::RepoTest,
+            ObservationSurfaceArg::InternalMetric => Self::InternalMetric,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum RevalidationVerdictArg {
+    Confirmed,
+    Refined,
+    Downgraded,
+    Evicted,
+}
+
+impl From<RevalidationVerdictArg> for canon_model::work_event::RevalidationVerdict {
+    fn from(arg: RevalidationVerdictArg) -> Self {
+        match arg {
+            RevalidationVerdictArg::Confirmed => Self::Confirmed,
+            RevalidationVerdictArg::Refined => Self::Refined,
+            RevalidationVerdictArg::Downgraded => Self::Downgraded,
+            RevalidationVerdictArg::Evicted => Self::Evicted,
+        }
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct WorkVerifyArgs {
+    /// The closed work to revalidate: its id, or 8 or more digits of its short number
+    #[arg(id = "id", value_name = "ID")]
+    pub id: String,
+    /// Verdict of revalidation (`confirmed`, `refined`, `downgraded`, `evicted`)
+    #[arg(long, value_enum, value_name = "VERDICT")]
+    pub verdict: RevalidationVerdictArg,
+    /// Concrete note describing what was checked and observed
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub note: String,
+    /// Commit SHA or bundle digest inspected during revalidation
+    #[arg(long, value_name = "REV", value_parser = crate::cli::trimmed)]
+    pub basis_rev: Option<String>,
+    /// Where revalidation was performed (commit, file path, `evidence:<id>`, URL, or runtime location)
+    #[arg(long, value_name = "PLACE", value_parser = crate::cli::trimmed)]
+    pub verified_at: Option<String>,
+    /// Observation boundary where revalidation occurred
+    #[arg(long, value_enum, value_name = "SURFACE")]
+    pub surface: Option<ObservationSurfaceArg>,
+    /// Whether callers or calling sites of the changed interface were also inspected
+    #[arg(long)]
+    pub callers_checked: bool,
+    /// Command executed during revalidation
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub command: Option<String>,
+    /// Exit code of the revalidation command
+    #[arg(long, value_name = "N")]
+    pub exit_code: Option<i32>,
+    /// Short excerpt of output from the revalidation command
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub output_excerpt: Option<String>,
+    #[command(flatten)]
+    pub key: KeyArgs,
+    #[command(flatten)]
+    pub author: AuthorArgs,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct WorkReportArgs {
+    /// Include works closed at or after this RFC 3339 timestamp or duration (`24h`, `7d`, `2026-12-30T00:00:00Z`)
+    #[arg(long, value_parser = crate::board::parse_since_shape_only, value_name = "TIMESTAMP")]
+    pub since: Option<String>,
+    /// Include works closed at or before this RFC 3339 timestamp
+    #[arg(long, value_parser = canon_model::timestamp::shape_only, value_name = "TIMESTAMP")]
+    pub until: Option<chrono::DateTime<chrono::Utc>>,
+    /// Filter to works answering one of these directives (repeatable)
+    #[arg(long, value_name = "N")]
+    pub directive: Vec<String>,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

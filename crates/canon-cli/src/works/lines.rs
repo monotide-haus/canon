@@ -67,7 +67,7 @@ pub(crate) fn rows(repo: &Path, file: &Path) -> Result<Vec<WorkRow>, CliError> {
     Ok(rows)
 }
 
-/// Where the rows of a list stand: `<row><TAB><state>` or `<row><TAB><state><TAB><proof>` a line, a row at most once.
+/// Where the rows of a list stand: `<row><TAB><state>[<TAB><proof>[<TAB><to><TAB><reason>]]` a line, a row at most once.
 pub(crate) fn states(repo: &Path, file: &Path) -> Result<Vec<RowOutcome>, CliError> {
     let text = text(repo, file, "/rows")?;
     let mut found: Vec<RowOutcome> = Vec::new();
@@ -76,18 +76,20 @@ pub(crate) fn states(repo: &Path, file: &Path) -> Result<Vec<RowOutcome>, CliErr
         if line.trim().is_empty() {
             continue;
         }
-        let mut parts = line.splitn(3, '\t').map(str::trim);
+        let mut parts = line.splitn(5, '\t').map(str::trim);
         let id = parts.next().unwrap_or_default();
         let state = match parts.next() {
             Some("done") => RowState::Done,
             Some("open") => RowState::Open,
             Some("not_applicable") => RowState::NotApplicable,
+            Some("deferred") => RowState::Deferred,
+            Some("dropped") => RowState::Dropped,
             _ => {
                 return Err(invalid(
                     "/rows",
                     file,
                     format!(
-                        "line {} is not `<row><TAB><state><TAB><proof>` with the state `done`, `open` or `not_applicable`",
+                        "line {} is not `<row><TAB><state><TAB><proof>` with the state `done`, `open`, `not_applicable`, `deferred` or `dropped`",
                         at + 1
                     ),
                 ))
@@ -100,13 +102,43 @@ pub(crate) fn states(repo: &Path, file: &Path) -> Result<Vec<RowOutcome>, CliErr
                 format!("line {} names no row, or one that stands above", at + 1),
             ));
         }
+        let col3 = parts
+            .next()
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        let col4 = parts
+            .next()
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        let col5 = parts
+            .next()
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        let (proof, to, reason) = match state {
+            RowState::Deferred => {
+                if col5.is_some() {
+                    (col3, col4, col5)
+                } else {
+                    (None, col3, col4)
+                }
+            }
+            RowState::Dropped => {
+                if col5.is_some() {
+                    (col3, col4, col5)
+                } else if col4.is_some() {
+                    (col3, None, col4)
+                } else {
+                    (None, None, col3)
+                }
+            }
+            RowState::Done | RowState::Open | RowState::NotApplicable => (col3, col4, col5),
+        };
         found.push(RowOutcome {
             id: id.to_string(),
             state,
-            proof: parts
-                .next()
-                .filter(|proof| !proof.is_empty())
-                .map(str::to_string),
+            proof,
+            to,
+            reason,
         });
     }
     Ok(found)
