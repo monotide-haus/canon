@@ -27,7 +27,7 @@ use crate::works::place::writer;
 pub struct MilestoneEventReport {
     pub event_id: String,
     pub milestone_id: String,
-    /// `target_set`, `target_slipped`, or `health_declared`.
+    /// `target_set`, `target_slipped`, `target_pulled_in`, or `health_declared`.
     pub event: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
@@ -54,6 +54,7 @@ pub struct MilestoneEventSummary {
     pub reschedule_count: usize,
     pub declared_health: Option<MilestoneHealth>,
     pub first_target_set_at: Option<DateTime<Utc>>,
+    pub latest_target: Option<NaiveDate>,
     pub events: Vec<MilestoneEvent>,
 }
 
@@ -81,13 +82,20 @@ pub fn summarize_by_milestone(repo: &Path) -> HashMap<String, MilestoneEventSumm
     for event in load_milestone_events(repo) {
         let summary = by_id.entry(event.milestone_id.clone()).or_default();
         match &event.content {
-            MilestoneContent::TargetSet { .. } => {
+            MilestoneContent::TargetSet { target, .. } => {
                 if summary.first_target_set_at.is_none() {
                     summary.first_target_set_at = Some(event.envelope.at);
                 }
+                summary.latest_target = Some(*target);
             }
-            MilestoneContent::TargetSlipped { .. } => {
-                summary.reschedule_count += 1;
+            MilestoneContent::TargetSlipped { from, to, .. } => {
+                if to > from {
+                    summary.reschedule_count += 1;
+                }
+                summary.latest_target = Some(*to);
+            }
+            MilestoneContent::TargetPulledIn { to, .. } => {
+                summary.latest_target = Some(*to);
             }
             MilestoneContent::HealthDeclared { health, .. } => {
                 summary.declared_health = Some(*health);
@@ -208,7 +216,7 @@ fn reschedule(args: &MilestoneRescheduleArgs) -> Result<MilestoneEventReport, Cl
         )
     })?;
 
-    let prior_target = {
+    let roadmap_prior = {
         let milestones = doc
             .get_mut("milestones")
             .and_then(Value::as_array_mut)
@@ -232,8 +240,18 @@ fn reschedule(args: &MilestoneRescheduleArgs) -> Result<MilestoneEventReport, Cl
         entry.insert("target".to_string(), Value::String(args.target.clone()));
         prior
     };
+    let prior_target = summarize_by_milestone(&repo)
+        .get(&args.id)
+        .and_then(|summary| summary.latest_target)
+        .or(roadmap_prior);
 
     let content = match prior_target {
+        Some(from) if new_target < from => MilestoneContent::TargetPulledIn {
+            from,
+            to: new_target,
+            reason: args.reason.clone(),
+            decision: args.decision.clone(),
+        },
         Some(from) => MilestoneContent::TargetSlipped {
             from,
             to: new_target,

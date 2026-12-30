@@ -303,7 +303,7 @@
         "path": "crates/canon-model/schemas/milestone_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:e90c7431abaf22b07e4e6ba0e0dfbcfa05b54a7ac9034da9542d49515251e9db",
+      "schema_digest": "sha256:f9a30cca4730c3bb724e82ef9337d0bf9c81dd60625141269f0caf2adf4a0af2",
       "decision": "change:canon-0-76-roadmap-tracking"
     },
     {

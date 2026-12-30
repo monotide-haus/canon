@@ -351,6 +351,8 @@ pub struct BoardDelta {
     pub completed_works: Vec<String>,
     pub completed_milestones: Vec<String>,
     pub slipped_milestones: Vec<BoardSlippedMilestone>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pulled_in_milestones: Vec<BoardSlippedMilestone>,
     pub newly_blocked: Vec<String>,
     pub newly_unblocked: Vec<String>,
     pub added_works: Vec<String>,

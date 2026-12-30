@@ -544,6 +544,50 @@ fn roadmap_tracking_04_block_validation_cycle_detection_and_required_fields() {
         "{codes_and_paths:?}"
     );
 
+    // Recording a target in the `milestone_event` ledger satisfies `require_target` even when
+    // `spec/roadmap.json` itself has no `target` field (e.g. remote repositories).
+    let parsed_ev: canon_model::MilestoneEvent = serde_json::from_value(json!({
+        "schema": 1,
+        "kind": "milestone_event",
+        "at": "2026-12-30T01:00:00Z",
+        "actor": {"agent_id": "ada"},
+        "authority": "unapproved-policy",
+        "event_id": ulid::Ulid::new().to_string(),
+        "milestone_id": "m-open",
+        "event": "target_set",
+        "target": "2027-02-01",
+        "reason": "ledger target satisfies require_target"
+    }))
+    .unwrap();
+    canon_store::store::Store::new(shop.repo(), false)
+        .persist(&parsed_ev)
+        .unwrap();
+    let out_after_ledger = shop.run("ada", &["roadmap", "check", "--json"]);
+    assert!(
+        !out_after_ledger.status.success(),
+        "{}",
+        said(&out_after_ledger)
+    );
+    let parsed_after: Value = serde_json::from_slice(&out_after_ledger.stdout).unwrap();
+    let codes_after: Vec<(&str, &str)> = parsed_after["data"]["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| (v["code"].as_str().unwrap(), v["path"].as_str().unwrap()))
+        .collect();
+    assert!(
+        codes_after
+            .iter()
+            .any(|(c, p)| *c == "ROADMAP_OWNER_REQUIRED" && p.contains("/milestones/2/")),
+        "{codes_after:?}"
+    );
+    assert!(
+        !codes_after
+            .iter()
+            .any(|(c, _)| *c == "ROADMAP_TARGET_REQUIRED"),
+        "ledger target should satisfy require_target: {codes_after:?}"
+    );
+
     // Unified cycle check catches milestone dependsOn cycle.
     write(shop.repo(), "canon.yaml", SETTINGS);
     write_roadmap(
@@ -673,6 +717,27 @@ fn roadmap_tracking_05_milestone_events_progress_and_server_tags() {
     assert_eq!(second["to"], "2027-02-15");
     assert_eq!(second["decision"], "#42");
     assert_eq!(second["roadmapUpdated"], true);
+
+    // Moving the target earlier emits target_pulled_in instead of target_slipped.
+    let pulled = shop.ok(
+        "ada",
+        &[
+            "milestones",
+            "reschedule",
+            "m1",
+            "--target",
+            "2027-01-25",
+            "--reason",
+            "scope trimmed",
+            "--decision",
+            "#43",
+        ],
+    );
+    assert_eq!(pulled["event"], "target_pulled_in");
+    assert_eq!(pulled["from"], "2027-02-15");
+    assert_eq!(pulled["to"], "2027-01-25");
+    assert_eq!(pulled["decision"], "#43");
+    assert_eq!(pulled["roadmapUpdated"], true);
 
     // Health declaration emits health_declared without rewriting spec/roadmap.json.
     let health = shop.ok(

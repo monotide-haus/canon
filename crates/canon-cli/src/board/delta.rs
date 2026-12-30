@@ -249,32 +249,56 @@ pub(crate) fn compute_delta_and_burnup(
         }
     }
 
-    // Slipped milestones recorded via `milestone_event` inside the window.
+    // Slipped and pulled-in milestones recorded via `milestone_event` inside the window.
     let mut slipped_milestones = Vec::new();
+    let mut pulled_in_milestones = Vec::new();
     for (id, summary) in milestone_events {
         for event in &summary.events {
             if event.envelope.at < since_dt || event.envelope.at > now {
                 continue;
             }
-            if let MilestoneContent::TargetSlipped {
-                from,
-                to,
-                reason,
-                decision,
-            } = &event.content
-            {
-                slipped_milestones.push(BoardSlippedMilestone {
-                    id: id.clone(),
-                    from: from.to_string(),
-                    to: to.to_string(),
-                    reason: reason.clone(),
-                    at: view::time(event.envelope.at),
-                    decision: decision.clone(),
-                });
+            match &event.content {
+                MilestoneContent::TargetSlipped {
+                    from,
+                    to,
+                    reason,
+                    decision,
+                } => {
+                    let row = BoardSlippedMilestone {
+                        id: id.clone(),
+                        from: from.to_string(),
+                        to: to.to_string(),
+                        reason: reason.clone(),
+                        at: view::time(event.envelope.at),
+                        decision: decision.clone(),
+                    };
+                    if to > from {
+                        slipped_milestones.push(row);
+                    } else if to < from {
+                        pulled_in_milestones.push(row);
+                    }
+                }
+                MilestoneContent::TargetPulledIn {
+                    from,
+                    to,
+                    reason,
+                    decision,
+                } => {
+                    pulled_in_milestones.push(BoardSlippedMilestone {
+                        id: id.clone(),
+                        from: from.to_string(),
+                        to: to.to_string(),
+                        reason: reason.clone(),
+                        at: view::time(event.envelope.at),
+                        decision: decision.clone(),
+                    });
+                }
+                MilestoneContent::TargetSet { .. } | MilestoneContent::HealthDeclared { .. } => {}
             }
         }
     }
     slipped_milestones.sort_by(|a, b| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
+    pulled_in_milestones.sort_by(|a, b| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
 
     let since_str = view::time(since_dt);
     let until_str = view::time(now);
@@ -285,6 +309,7 @@ pub(crate) fn compute_delta_and_burnup(
         completed_works: completed_works.into_iter().collect(),
         completed_milestones: completed_milestones.into_iter().collect(),
         slipped_milestones,
+        pulled_in_milestones,
         newly_blocked: newly_blocked.into_iter().collect(),
         newly_unblocked: newly_unblocked.into_iter().collect(),
         added_works: added_works.into_iter().collect(),

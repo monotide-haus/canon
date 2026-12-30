@@ -71,8 +71,16 @@ pub enum MilestoneContent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
-    /// Target date moved from a prior date to a new date.
+    /// Target date moved later than a prior date.
     TargetSlipped {
+        from: NaiveDate,
+        to: NaiveDate,
+        reason: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decision: Option<String>,
+    },
+    /// Target date pulled earlier than a prior date.
+    TargetPulledIn {
         from: NaiveDate,
         to: NaiveDate,
         reason: String,
@@ -92,6 +100,7 @@ impl MilestoneContent {
         match self {
             MilestoneContent::TargetSet { .. } => "target_set",
             MilestoneContent::TargetSlipped { .. } => "target_slipped",
+            MilestoneContent::TargetPulledIn { .. } => "target_pulled_in",
             MilestoneContent::HealthDeclared { .. } => "health_declared",
         }
     }
@@ -138,6 +147,8 @@ mod tests {
             json!({"event": "target_set", "target": "2027-01-15", "reason": "initial plan"}),
             json!({"event": "target_slipped", "from": "2027-01-15", "to": "2027-01-22", "reason": "dependency delayed"}),
             json!({"event": "target_slipped", "from": "2027-01-15", "to": "2027-01-22", "reason": "dependency delayed", "decision": "#42"}),
+            json!({"event": "target_pulled_in", "from": "2027-01-22", "to": "2027-01-10", "reason": "scope trimmed"}),
+            json!({"event": "target_pulled_in", "from": "2027-01-22", "to": "2027-01-10", "reason": "scope trimmed", "decision": "#43"}),
             json!({"event": "health_declared", "health": "on_track", "note": "all items green"}),
             json!({"event": "health_declared", "health": "at_risk", "note": "review queue growing"}),
             json!({"event": "health_declared", "health": "off_track", "note": "blocked on schema freeze"}),
@@ -158,6 +169,8 @@ mod tests {
             json!({"event": "target_set", "target": "next-week"}),
             json!({"event": "target_slipped", "from": "2027-01-15", "to": "2027-01-22"}),
             json!({"event": "target_slipped", "to": "2027-01-22", "reason": "late"}),
+            json!({"event": "target_pulled_in", "from": "2027-01-22", "to": "2027-01-10"}),
+            json!({"event": "target_pulled_in", "to": "2027-01-10", "reason": "early"}),
             json!({"event": "health_declared", "health": "on_track"}),
             json!({"event": "health_declared", "health": "unknown", "note": "bad"}),
             json!({"event": "health_declared", "note": "missing health"}),

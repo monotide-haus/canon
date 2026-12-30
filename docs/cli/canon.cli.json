@@ -3281,6 +3281,12 @@
                 },
                 "type": "array"
               },
+              "pulledInMilestones": {
+                "items": {
+                  "$ref": "#/schemas/BoardSlippedMilestone"
+                },
+                "type": "array"
+              },
               "since": {
                 "type": "string"
               },
@@ -40603,7 +40609,7 @@
                 ]
               },
               "event": {
-                "description": "`target_set`, `target_slipped`, or `health_declared`.",
+                "description": "`target_set`, `target_slipped`, `target_pulled_in`, or `health_declared`.",
                 "type": "string"
               },
               "eventId": {
@@ -40683,7 +40689,7 @@
                 ]
               },
               "event": {
-                "description": "`target_set`, `target_slipped`, or `health_declared`.",
+                "description": "`target_set`, `target_slipped`, `target_pulled_in`, or `health_declared`.",
                 "type": "string"
               },
               "eventId": {
@@ -41679,7 +41685,7 @@
                 ]
               },
               "event": {
-                "description": "`target_set`, `target_slipped`, or `health_declared`.",
+                "description": "`target_set`, `target_slipped`, `target_pulled_in`, or `health_declared`.",
                 "type": "string"
               },
               "eventId": {
@@ -41759,7 +41765,7 @@
                 ]
               },
               "event": {
-                "description": "`target_set`, `target_slipped`, or `health_declared`.",
+                "description": "`target_set`, `target_slipped`, `target_pulled_in`, or `health_declared`.",
                 "type": "string"
               },
               "eventId": {
@@ -92772,7 +92778,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.76.0"
+    "version": "0.76.1"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

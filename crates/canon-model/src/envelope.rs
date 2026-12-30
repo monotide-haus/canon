@@ -75,7 +75,7 @@ pub enum RecordKind {
     // One complete CI test run recorded against a commit (0.74): `crate::records::CiRunRecord`.
     // Plain line comment, NOT a doc comment — see `Subject`.
     CiRun,
-    // One event about a roadmap milestone (0.76): target set, target slipped, or health declared:
+    // One event about a roadmap milestone (0.76): target set, target slipped, target pulled in, or health declared:
     // `crate::milestone_event`. Plain line comment, NOT a doc comment — see `Subject`.
     MilestoneEvent,
 }

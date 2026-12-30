@@ -2,6 +2,17 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.76.1 (2026-12-30)
+
+Project the latest `milestone_event` ledger target dates directly onto `canon board` (including remote repositories without merging roadmap file edits) and separate pulled-in target moves from slips.
+
+### Fixed
+
+- `canon board` and `canon-server` portfolio/product board endpoints now project the latest `milestone_event` target date (`target_set`, `target_slipped`, `target_pulled_in`) over the roadmap document's `target` field, keeping `target`, `late`, `summary.milestonesLate`, `onTime`, and critical-path metrics immediately in sync with the ledger on remote repositories.
+- `canon milestones reschedule` now resolves the prior target date from the latest `milestone_event` ledger entry before falling back to the roadmap document, and records earlier moves (`to < from`) as `target_pulled_in` instead of `target_slipped`.
+- `canon board --since` now reports pulled-in milestones (including earlier `target_slipped` records with `to < from`) under `delta.pulledInMilestones` and excludes them from `rescheduleCount` and `delta.slippedMilestones`.
+- `canon roadmap check` with `roadmap.require_target: true` now accepts targets recorded in the `milestone_event` ledger in addition to the roadmap document.
+
 ## 0.76.0 (2026-12-30)
 
 Direct work-to-milestone binding, schedule-change ledger, unified DAG checks, empirical duration calibration, and portfolio board (`canon-0-76-roadmap-tracking`).

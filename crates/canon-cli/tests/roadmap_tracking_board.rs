@@ -779,3 +779,143 @@ fn works_blocked_counts_blocked_work_not_blocker() {
         "only the blocked work should be counted in worksBlocked, not the blocker: {summary:#}"
     );
 }
+
+#[test]
+fn board_projects_latest_milestone_event_target_and_splits_pull_ins() {
+    let shop = shop();
+    write(shop.repo(), "canon.yaml", &roadmap_settings(""));
+    // Roadmap keeps older targets on `m-slip`, `m-pull-legacy`, and `m-pull-native`, and no
+    // target on `m-set` (simulating remote mode where `spec/roadmap.json` on main has not been
+    // rewritten).
+    write_roadmap(
+        &shop,
+        json!([
+            {
+                "id": "m-set",
+                "title": "Unscheduled in git",
+                "order": 1,
+                "owner": "ada",
+                "links": {"items": ["design#login"]}
+            },
+            {
+                "id": "m-slip",
+                "title": "Slipped in ledger",
+                "order": 2,
+                "owner": "ada",
+                "target": "2027-02-01",
+                "links": {"items": ["design#payment"]}
+            },
+            {
+                "id": "m-pull-legacy",
+                "title": "Pulled earlier in legacy ledger",
+                "order": 3,
+                "owner": "ada",
+                "target": "2027-03-15",
+                "links": {"items": ["design#search"]}
+            },
+            {
+                "id": "m-pull-native",
+                "title": "Pulled earlier with target_pulled_in",
+                "order": 4,
+                "owner": "ada",
+                "target": "2027-04-10",
+                "links": {"items": ["design#checkout"]}
+            }
+        ]),
+    );
+
+    let now = Utc::now();
+    let t1 = (now - Duration::hours(4)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let t2 = (now - Duration::hours(3)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let t3 = (now - Duration::hours(2)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let t4 = (now - Duration::hours(1)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+
+    // 1) target_set without editing spec/roadmap.json -> board shows 2020-01-01 (and marks late).
+    persist_milestone_event(
+        shop.repo(),
+        "m-set",
+        &t1,
+        json!({
+            "event": "target_set",
+            "target": "2020-01-01",
+            "reason": "confirmed target in remote ledger"
+        }),
+    );
+    // 2) true slip (to > from) -> overrides 2027-02-01 with 2027-02-20, counts in rescheduleCount & slippedMilestones.
+    persist_milestone_event(
+        shop.repo(),
+        "m-slip",
+        &t2,
+        json!({
+            "event": "target_slipped",
+            "from": "2027-02-01",
+            "to": "2027-02-20",
+            "reason": "dependency moved"
+        }),
+    );
+    // 3) legacy target_slipped recorded with to < from (pull-in) -> overrides 2027-03-15 with 2027-02-10,
+    //    does NOT count in rescheduleCount or slippedMilestones, appears in pulledInMilestones.
+    persist_milestone_event(
+        shop.repo(),
+        "m-pull-legacy",
+        &t3,
+        json!({
+            "event": "target_slipped",
+            "from": "2027-03-15",
+            "to": "2027-02-10",
+            "reason": "pulled forward (legacy)"
+        }),
+    );
+    // 4) native target_pulled_in -> overrides 2027-04-10 with 2027-03-01,
+    //    does NOT count in rescheduleCount or slippedMilestones, appears in pulledInMilestones.
+    persist_milestone_event(
+        shop.repo(),
+        "m-pull-native",
+        &t4,
+        json!({
+            "event": "target_pulled_in",
+            "from": "2027-04-10",
+            "to": "2027-03-01",
+            "reason": "pulled forward (native)"
+        }),
+    );
+
+    let board = shop.answer("cy", &["board", "--since", "7d"]);
+    assert_eq!(board["ok"], true, "{board:#}");
+    let data = &board["data"];
+    let milestones = data["milestones"].as_array().unwrap();
+    let find = |id: &str| milestones.iter().find(|m| m["id"] == id).unwrap();
+
+    let m_set = find("m-set");
+    assert_eq!(m_set["target"], "2020-01-01", "{m_set:#}");
+    assert_eq!(m_set["late"], true, "{m_set:#}");
+    assert_eq!(m_set["rescheduleCount"], 0, "{m_set:#}");
+
+    let m_slip = find("m-slip");
+    assert_eq!(m_slip["target"], "2027-02-20", "{m_slip:#}");
+    assert_eq!(m_slip["rescheduleCount"], 1, "{m_slip:#}");
+
+    let m_pull_legacy = find("m-pull-legacy");
+    assert_eq!(m_pull_legacy["target"], "2027-02-10", "{m_pull_legacy:#}");
+    assert_eq!(m_pull_legacy["rescheduleCount"], 0, "{m_pull_legacy:#}");
+
+    let m_pull_native = find("m-pull-native");
+    assert_eq!(m_pull_native["target"], "2027-03-01", "{m_pull_native:#}");
+    assert_eq!(m_pull_native["rescheduleCount"], 0, "{m_pull_native:#}");
+
+    assert_eq!(data["summary"]["milestonesLate"], 1, "{data:#}");
+
+    let delta = &data["delta"];
+    let slipped = delta["slippedMilestones"].as_array().unwrap();
+    assert_eq!(slipped.len(), 1, "{delta:#}");
+    assert_eq!(slipped[0]["id"], "m-slip", "{delta:#}");
+
+    let pulled = delta["pulledInMilestones"].as_array().unwrap();
+    assert_eq!(pulled.len(), 2, "{delta:#}");
+    assert_eq!(pulled[0]["id"], "m-pull-legacy", "{delta:#}");
+    assert_eq!(pulled[0]["from"], "2027-03-15", "{delta:#}");
+    assert_eq!(pulled[0]["to"], "2027-02-10", "{delta:#}");
+    assert_eq!(pulled[1]["id"], "m-pull-native", "{delta:#}");
+    assert_eq!(pulled[1]["from"], "2027-04-10", "{delta:#}");
+    assert_eq!(pulled[1]["to"], "2027-03-01", "{delta:#}");
+}
