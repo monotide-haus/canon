@@ -36,6 +36,17 @@
 {"id": "change", "valueName": "CHANGE_ID", "concept": "change"}
 {"id": "change-kind", "valueName": "CHANGE_KIND", "concept": "kind of a change"}
 {"id": "changed", "valueName": "ITEM_ID", "concept": "item that an item of changed meaning became"}
+{"id": "check-assumption", "valueName": "TEXT", "concept": "assumption recorded on a formal verification check"}
+{"id": "check-axiom", "valueName": "TEXT", "concept": "axiom recorded on a proof evidence check"}
+{"id": "check-bound", "valueName": "TEXT", "concept": "bound or scope constraint recorded on a model check"}
+{"id": "check-kind", "valueName": "KIND", "concept": "verification check kind of an evidence record (test, simulation, model-check, or proof)"}
+{"id": "check-max-steps", "valueName": "N", "concept": "maximum step bound executed in a simulation check"}
+{"id": "check-property", "valueName": "TEXT", "concept": "invariant or liveness property checked by simulation or model checking"}
+{"id": "check-replay-ref", "valueName": "TEXT", "concept": "artifact or command reference used to replay a formal check"}
+{"id": "check-samples", "valueName": "N", "concept": "number of samples run in a simulation check"}
+{"id": "check-seed", "valueName": "TEXT", "concept": "random seed recorded on a simulation check"}
+{"id": "check-theorem", "valueName": "TEXT", "concept": "theorem verified by a proof evidence check"}
+{"id": "check-tool", "valueName": "TEXT", "concept": "tool name and version that executed a formal verification check"}
 {"id": "class", "valueName": "CLASS", "concept": "evidence class"}
 {"id": "clean-pass", "concept": "mode: reviewer explicitly attests zero remaining defects"}
 {"id": "closest", "valueName": "TEXT", "concept": "closest thing there is for a row, as <row>=<place>"}
@@ -136,6 +147,7 @@
 {"id": "missing-change", "valueName": "CHANGE_ID", "concept": "a change that is gone, which findings still name"}
 {"id": "missing-review", "valueName": "REVIEW_ID", "concept": "a review that is gone, which findings still name"}
 {"id": "model", "valueName": "NAME", "concept": "declared model"}
+{"id": "model-path", "valueName": "PATH", "concept": "path to the formal specification or model file hashed into check.model_digest"}
 {"id": "moved", "concept": "mode: record every item of the diff range that only moved"}
 {"id": "no-agents-md", "concept": "mode: leave AGENTS.md alone"}
 {"id": "no-change-reason", "valueName": "TEXT", "concept": "explicit reason why a closed work intentionally made no changes"}
@@ -240,7 +252,6 @@
 {"id": "suite", "valueName": "NAME", "concept": "selftest suite"}
 {"id": "summary", "valueName": "TEXT", "concept": "one-line summary of a record"}
 {"id": "supersedes", "valueName": "FILE", "concept": "superseding design document path consulted when checking superseded grounds"}
-{"id": "surface", "valueName": "KIND", "concept": "observation boundary where verification or revalidation occurred"}
 {"id": "surface-ref", "valueName": "PATH_OR_EFFECT", "concept": "risk surface a scenario binds"}
 {"id": "target", "valueName": "TIMESTAMP", "concept": "target date of a milestone"}
 {"id": "task", "valueName": "TASK_ID", "concept": "task"}

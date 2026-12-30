@@ -65,7 +65,7 @@ pub enum WorkCommand {
     Look(WorkLookArgs),
     /// Close a work you hold with the result of each deliverable and a structured closing report
     #[command(
-        after_help = "Examples:\n  canon works close --delivered code=3f2a91bc --what-changed 'Added retry backoff to sync client' --verified-at 3f2a91bc --surface repo-test\n  canon works close 5ad569a6 --delivered table=docs/branches.json --delivered rows=docs/branches.json --rows rows.txt --what-changed 'Updated branch inventory table'\n\nWithout an id: the one work this session holds. A result is a commit, a file of the repository, `evidence:<id>` or\n`decision:<reference>`; --passed names the work that delivers a row instead. Every close requires narrative `--what-changed` entries (or `--no-change-reason`)."
+        after_help = "Examples:\n  canon works close --delivered code=3f2a91bc --what-changed 'Added retry backoff to sync client' --verified-at 3f2a91bc --observation-surface repo-test\n  canon works close 5ad569a6 --delivered table=docs/branches.json --delivered rows=docs/branches.json --rows rows.txt --what-changed 'Updated branch inventory table'\n\nWithout an id: the one work this session holds. A result is a commit, a file of the repository, `evidence:<id>` or\n`decision:<reference>`; --passed names the work that delivers a row instead. Every close requires narrative `--what-changed` entries (or `--no-change-reason`)."
     )]
     Close(Box<WorkCloseArgs>),
     /// Record an independent or self-check revalidation of a closed work
