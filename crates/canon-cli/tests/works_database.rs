@@ -102,6 +102,7 @@ fn covered(name: &str, readable: bool) -> Covered {
         writable: readable,
         without_code: false,
         not_ready: None,
+        path: None,
     }
 }
 

@@ -126,17 +126,24 @@ canon directives get 41 --json
 ```
 ```text
 # Say of each directive what became of it
-usage: canon directives list [<N>]* [--directive-state <in_work|settled|answered|nothing|done|merged|released|deployed|open|unknown> | --left] [--directive-kind <actionable|standing>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
+usage: canon directives list [<N>]* [--directive-state <in_work|settled|answered|nothing|needs_verification|done|standing|merged|released|deployed|open|unknown> | --left] [--directive-kind <actionable|standing>] [--limit <LIMIT> | --all] [--cursor <CURSOR>]
 ```
 ```bash
 canon directives list 41 42/1 --left --json
 ```
 ```text
 # Say of a directive what no work can say
-usage: canon directives mark <N> <settled|answered|merged|released|nothing|open> --actor <ACTOR_ID> [--into <ITEM_ID> (with settled)]* [--decision <REF> (with answered)] [--reason <TEXT> (with nothing or open)] [--pr <N> (with merged)] [--rev <REV> (with merged or released)] [--tag <NAME> (with released)] [--release-repo <NAME>] [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon directives mark <N> <settled|answered|done|standing|merged|released|nothing|open|exclude-work|link-work> --actor <ACTOR_ID> [--into <ITEM_ID> (with settled)]* [--decision <REF> (with answered)] [--evidence <REF> (with done)] [--enforced-by <REF> (with standing)] [--work <WORK_ID> (with exclude-work or link-work)] [--work-repo <NAME>] [--reason <TEXT> (with nothing or open or exclude-work)] [--pr <N> (with merged)] [--rev <REV> (with merged or released)] [--tag <NAME> (with released)] [--release-repo <NAME>] [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon directives mark 41 answered --decision "#412" --actor ada --session s-1 --json
+```
+```text
+# Bulk-import directive-to-work links from a JSON file without mutating closed works (skips duplicates and missing works, reports counts)
+usage: canon directives migrate-links --from <FILE> --actor <ACTOR_ID> [--dry-run] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+```
+```bash
+canon directives migrate-links --from links.json --actor ada --session s-1 --json
 ```
 ```text
 # Register an external directive by id and provenance reference (append-only, idempotent by id, never stores directive text)
@@ -420,6 +427,14 @@ usage: canon workflows check
 canon workflows check --json
 ```
 ```text
+# Close an open workflow version on changes whose governing subjects are already `shipped` or `adopted`
+usage: canon workflows close <CHANGE_ID>+ --workflow <NAME@VERSION> [--rationale <TEXT>] [--approver <NAME> | --delegated] [--relayed-via <NAME> | --delegated] [--relay-ref <REF> | --delegated] [--actor <ACTOR_ID>] [--session <SESSION_ID>]
+# a bare run previews and prints planDigest; `--commit --plan-digest <PLAN_DIGEST>` with that digest acts
+```
+```bash
+canon workflows close add-login --workflow delivery@1.0.0 --json
+```
+```text
 # Record a step of a change done (a workflow_event); refused when a step it requires is pending, or its evidence does not fit the step's kind
 usage: canon workflows done <CHANGE_ID> --workflow <NAME@VERSION> --step <STEP_ID> --actor <ACTOR_ID> [--evidence <TEXT>] [--workflow-role <NAME>] [--from <EVENT_ID>] [--session <SESSION_ID>] [--dry-run]
 ```
@@ -520,7 +535,7 @@ canon works claim 5ad569a6 --actor ada --session s-1 --json
 ```
 ```text
 # Close a work you hold with the result of each deliverable and a structured closing report
-usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--what-changed <TEXT>]* [--verified-at <TEXT>] [--observation-surface <user-live|deploy-shape|repo-test|internal-metric>] [--basis-rev <REV>] [--verify-command <TEXT>] [--verify-exit-code <N>] [--verify-output <TEXT>] [--run-verify <TEXT>] [--non-convergence <TEXT>] [--attempts <N>] [--escalated-to <TEXT>] [--requested <TEXT>]* [--unmet <TEXT>]* [--no-change-reason <TEXT>] [--closing-report <PATH>] [--receipt <PATH>] [--number <N>] [--actual-active-min <N>] [--actual-subagent-min <N>] [--actual-wait-min <N>] [--machine-wait-min <N>] [--blocked-wait-min <N>] [--wait-split-status <split|unsplit>] [--tokens-in <N>] [--tokens-total <N>] [--attribution-method <direct|session_prorata>] [--variance-reason <scope_change|upstream_blocked|review_rework|env_failure|under_estimated>] [--change <CHANGE_ID>] [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
+usage: canon works close [<WORK_ID>] --actor <ACTOR_ID> [--delivered <TEXT>]* [--passed <TEXT>]* [--rows <PATH>] [--rev <REV>] [--current] [--what-changed <TEXT>]* [--verified-at <TEXT>] [--observation-surface <user-live|deploy-shape|repo-test|internal-metric>] [--basis-rev <REV>] [--verify-command <TEXT>] [--verify-exit-code <N>] [--verify-output <TEXT>] [--run-verify <TEXT>] [--non-convergence <TEXT>] [--attempts <N>] [--escalated-to <TEXT>] [--requested <TEXT>]* [--unmet <TEXT>]* [--no-change-reason <TEXT>] [--closing-report <PATH>] [--receipt <PATH>] [--number <N>] [--actual-active-min <N>] [--actual-subagent-min <N>] [--actual-wait-min <N>] [--machine-wait-min <N>] [--blocked-wait-min <N>] [--wait-split-status <split|unsplit>] [--tokens-in <N>] [--tokens-total <N>] [--attribution-method <direct|session_prorata>] [--variance-reason <scope_change|upstream_blocked|review_rework|env_failure|under_estimated>] [--change <CHANGE_REF>] [--idempotency-key <KEY>] [--no-wait] [--session <SESSION_ID>]
 ```
 ```bash
 canon works close --delivered code=3f2a91bc --what-changed "Added retry backoff to sync client" --actor ada --session s-1 --json
@@ -562,7 +577,7 @@ canon works look 5ad569a6 --verdict separate --actor ada --session s-1 --json
 ```
 ```text
 # Open a work on one or more items; whoever opens it holds it
-usage: canon works open <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|experiment|proof|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <TEXT>]* [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--able <TEXT>]* [--tried <TEXT>]* [--gave <TEXT>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <TEXT>] [--directive <N>]* [--branch <REF>]* [--for-repository <NAME>]* [--off-roadmap <TEXT>] [--milestone <MILESTONE_ID>]* [--estimate-raw-min <N>] [--surface <NAME>] [--stage-owner <TEXT>]* [--intake <TEXT>]* [--prior-art-receipt <PATH>] [--private] [--no-claim] [--work <WORK_ID>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
+usage: canon works open <ITEM_ID>+ --actor <ACTOR_ID> [--work-kind <build|documentation|research|experiment|proof|survey|fix>] [--title <TEXT>] [--rows <PATH>] [--deliver <TEXT>]* [--closest <TEXT>]* [--looked <TEXT>]* [--words <TEXT>]* [--able <TEXT>]* [--tried <TEXT>]* [--gave <TEXT>]* [--answer <TEXT>]* [--reason <TEXT> (with --answer)] [--because <TEXT>] [--directive <N>]* [--branch <REF>]* [--for-repository <NAME>]* [--off-roadmap <TEXT>] [--milestone <MILESTONE_ID>]* [--estimate-raw-min <N>] [--surface <NAME>] [--stage-owner <TEXT>]* [--intake <TEXT>]* [--prior-art-receipt <PATH>] [--brief <PATH>] [--private] [--no-claim] [--work <WORK_ID>] [--idempotency-key <KEY>] [--session <SESSION_ID>]
 ```
 ```bash
 canon works open "design#login" --actor ada --session s-1 --json

@@ -111,6 +111,9 @@ pub fn run(cli: Cli) -> ExitCode {
             crate::cli::DirectiveCommand::Mark(args) => {
                 ExitCode::from(crate::directives::mark::run_mark(&args))
             }
+            crate::cli::DirectiveCommand::MigrateLinks(args) => {
+                ExitCode::from(crate::directives::migrate_links::run(&args))
+            }
         },
         Command::Work { action } => works::run(action),
         Command::WorksIndex(args) => works::run_index(&args),

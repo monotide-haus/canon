@@ -210,9 +210,17 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     ] {
         assert!(operations.insert(id), "duplicate {id}");
     }
+    // 0.83 added `directives migrate-links`, `scenarios amend`, and `workflows close`.
+    for id in [
+        "directives.migrate-links",
+        "scenarios.amend",
+        "workflows.close",
+    ] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (159, 27, 7)
+        (162, 27, 7)
     );
     assert_eq!(
         tree["data"]["operations"]

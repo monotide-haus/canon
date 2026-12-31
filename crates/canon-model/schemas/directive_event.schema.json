@@ -136,6 +136,56 @@
       ]
     },
     {
+      "description": "Explicit completion recorded with verifiable proof (closed works alone never produce `done`).",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "done"
+        },
+        "evidence": {
+          "description": "Verifiable completion evidence (PR, commit, file, URL, or decision reference).",
+          "type": "string"
+        },
+        "work": {
+          "description": "Optional work id that delivered the completion.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "evidence"
+      ]
+    },
+    {
+      "description": "Standing principle or ongoing rule enforced by an explicit mechanism (never closed as one-off `done`).",
+      "type": "object",
+      "properties": {
+        "enforced_by": {
+          "description": "Rule, lint, policy, or document that enforces this standing directive.",
+          "type": "string"
+        },
+        "event": {
+          "type": "string",
+          "const": "standing"
+        },
+        "reason": {
+          "description": "Optional explanation of how it is enforced.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "enforced_by"
+      ]
+    },
+    {
       "description": "A pull request implementing this directive was merged.",
       "type": "object",
       "properties": {
@@ -223,6 +273,62 @@
       "required": [
         "event",
         "reason"
+      ]
+    },
+    {
+      "description": "Marks a work as wrongly linked to this directive so it does not count toward directive state.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "exclude_work"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "work": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "work",
+        "reason"
+      ]
+    },
+    {
+      "description": "Links an existing work to this directive without mutating the work's own ledger events.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "link_work"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "work": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "work"
       ]
     }
   ],

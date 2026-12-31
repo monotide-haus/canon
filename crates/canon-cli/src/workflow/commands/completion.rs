@@ -102,27 +102,10 @@ pub(crate) fn change_completion_violations(
     if !require_unconditional && !has_activity {
         return out;
     }
+    let closures = super::progress::closures(&events);
     let judge = super::progress::latest_judge(&events, None);
     let missing_scale =
         ctx.defs.config.required && ctx.defs.config.scale.is_some() && judge.is_none();
-    if missing_scale {
-        let command = format!(
-            "canon workflows judge {} --level <id> --answer <criterion>=<value>",
-            change.as_str()
-        );
-        out.push(
-            canon_gate::Violation::new(
-                canon_gate::FailureClass::UncoveredCell,
-                format!("workflow {}", change.as_str()),
-                format!(
-                    "{prefix}change `{}` has no scale judgement (WORKFLOW_SCALE_REQUIRED) — run `{command}`",
-                    change.as_str()
-                ),
-            )
-            .with_command(command)
-            .lint(RuleId::WORKFLOW_SCALE, Level::Error),
-        );
-    }
     let level = match ctx.level(change) {
         Ok(level) => level,
         Err(error) => {
@@ -160,12 +143,31 @@ pub(crate) fn change_completion_violations(
         )
     };
     let followed = followed_workflows(ctx, change, &events, level.as_ref(), &forced_all, brief_wf);
+    let all_closed = !require_unconditional && followed.is_empty() && !closures.is_empty();
+    if missing_scale && !all_closed {
+        let command = format!(
+            "canon workflows judge {} --level <id> --answer <criterion>=<value>",
+            change.as_str()
+        );
+        out.push(
+            canon_gate::Violation::new(
+                canon_gate::FailureClass::UncoveredCell,
+                format!("workflow {}", change.as_str()),
+                format!(
+                    "{prefix}change `{}` has no scale judgement (WORKFLOW_SCALE_REQUIRED) — run `{command}`",
+                    change.as_str()
+                ),
+            )
+            .with_command(command)
+            .lint(RuleId::WORKFLOW_SCALE, Level::Error),
+        );
+    }
     for (workflow, trigger) in released {
         notes.entry(workflow.to_string()).or_insert_with(|| {
             format!("; trigger `{trigger}` is waived for this change, and `{workflow}` stays asked because the change has records of it: a waiver discards no record")
         });
     }
-    if ctx.defs.config.required && followed.is_empty() && !missing_scale {
+    if ctx.defs.config.required && followed.is_empty() && !missing_scale && !all_closed {
         let command = format!(
             "canon workflows done {} --workflow <id>@<version> --step <step-id>",
             change.as_str()
@@ -586,6 +588,17 @@ pub fn adopted_workflow_violations(
                 })
             })
             .collect();
+        let change_created_at = gate_ctx
+            .changes
+            .iter()
+            .filter(|c| &c.change_id == change)
+            .map(|c| c.envelope.at)
+            .min()
+            .or_else(|| events.iter().map(|e| e.envelope.at).min());
+        let pre_cutoff = config
+            .works_since
+            .zip(change_created_at)
+            .is_some_and(|(cutoff, created_at)| created_at < cutoff);
         for mut violation in leveled_found {
             let waivable_newer = violation.class == canon_gate::FailureClass::UncoveredCell
                 && violation
@@ -601,7 +614,9 @@ pub fn adopted_workflow_violations(
                             .iter()
                             .any(|earlier| super::progress::is_newer(earlier, wf))
                     });
-            if waivable_newer {
+            let waivable_pre_cutoff =
+                pre_cutoff && violation.class == canon_gate::FailureClass::UncoveredCell;
+            if waivable_newer || waivable_pre_cutoff {
                 waivable.push(violation);
             } else {
                 violation.detail.insert_str(0, prefix);

@@ -762,26 +762,79 @@ pub(crate) fn find_rule<'a>(
     None
 }
 
+pub(crate) fn work_repo_path<'a>(place: &'a Place, found: &Found) -> &'a Path {
+    if !found.repository.eq_ignore_ascii_case(&place.here)
+        && let Some(path) = place.repo_path(&found.repository)
+    {
+        return path;
+    }
+    &place.repo
+}
+
+fn is_cross_repo_fallback(place: &Place, found: &Found) -> bool {
+    !found.repository.eq_ignore_ascii_case(&place.here)
+        && place.repo_path(&found.repository).is_none()
+}
+
 /// Build the `workflowPlan` section of `canon works get --json`, when the work carries stage/surface/intake/receipt metadata.
-pub(crate) fn plan_of(place: &Place, found: &Found) -> Result<Option<WorkStagePlan>, CliError> {
-    let Some((_, opening)) = found.work.opening() else {
-        return Ok(None);
-    };
+/// Read operations never fail hard on a missing/misconfigured workflow definition; any issue is emitted as a warning.
+pub(crate) fn plan_of(place: &Place, found: &Found) -> Option<WorkStagePlan> {
+    let (_, opening) = found.work.opening()?;
     if opening.surface.is_none()
         && opening.stages.is_empty()
         && opening.intake.is_empty()
         && opening.prior_art_receipt.is_none()
     {
-        return Ok(None);
+        return None;
     }
-    let wf_config = crate::workflow::define::config(&place.repo)?;
-    let defs = load_defs_if_configured(&place.repo, &wf_config)?;
+    let repo_dir = work_repo_path(place, found);
+    let cross_repo_hint = is_cross_repo_fallback(place, found).then(|| {
+        format!(
+            " (work {} belongs to `{}`; pass `--repository {}` to read its workflow config)",
+            found.id, found.repository, found.repository
+        )
+    });
+    let wf_config = match crate::workflow::define::config(repo_dir) {
+        Ok(cfg) => Some(cfg),
+        Err(err) => {
+            crate::json_out::warn(
+                "CONFIG_INVALID",
+                format!(
+                    "could not read workflow config for work {}: {}{}",
+                    found.id,
+                    err.message(),
+                    cross_repo_hint.as_deref().unwrap_or("")
+                ),
+            );
+            None
+        }
+    };
+    let defs = match wf_config.as_ref() {
+        Some(cfg) => match load_defs_if_configured(repo_dir, cfg) {
+            Ok(defs) => defs,
+            Err(err) => {
+                crate::json_out::warn(
+                    "CONFIG_INVALID",
+                    format!(
+                        "could not load workflow definitions for work {}: {}{}",
+                        found.id,
+                        err.message(),
+                        cross_repo_hint.as_deref().unwrap_or("")
+                    ),
+                );
+                None
+            }
+        },
+        None => None,
+    };
     let active_stage = active_stage_id(found, opening).map(str::to_string);
     let mut stages = Vec::with_capacity(opening.stages.len());
     for assigned in &opening.stages {
-        let rule = find_rule(&wf_config, opening, &assigned.stage);
+        let rule = wf_config
+            .as_ref()
+            .and_then(|cfg| find_rule(cfg, opening, &assigned.stage));
         let has_allowed_actors = rule.is_some_and(|r| !r.allowed_actors.is_empty());
-        let wf_patterns = workflow_role_actor_patterns(
+        let wf_patterns = match workflow_role_actor_patterns(
             defs.as_ref(),
             &assigned.stage,
             assigned
@@ -793,7 +846,20 @@ pub(crate) fn plan_of(place: &Place, found: &Found) -> Result<Option<WorkStagePl
                 .as_deref()
                 .or_else(|| rule.and_then(|r| r.role.as_deref())),
             has_allowed_actors,
-        )?;
+        ) {
+            Ok(patterns) => patterns,
+            Err(err) => {
+                crate::json_out::warn(
+                    "CONFIG_INVALID",
+                    format!(
+                        "{}{}",
+                        err.message(),
+                        cross_repo_hint.as_deref().unwrap_or("")
+                    ),
+                );
+                Vec::new()
+            }
+        };
         let allowed_actors = rule
             .map(|r| effective_patterns(r, &wf_patterns))
             .unwrap_or(wf_patterns);
@@ -814,13 +880,13 @@ pub(crate) fn plan_of(place: &Place, found: &Found) -> Result<Option<WorkStagePl
             round_count,
         });
     }
-    Ok(Some(WorkStagePlan {
+    Some(WorkStagePlan {
         surface: opening.surface.clone(),
         active_stage,
         stages,
         intake: opening.intake.clone(),
         prior_art_receipt: opening.prior_art_receipt.clone(),
-    }))
+    })
 }
 
 /// Cause of a stage-dispatch denial, so callers map the exact error code and field pointer.
@@ -849,7 +915,8 @@ fn evaluate_dispatch_inner(
     requested_stage: Option<&str>,
     enforce_receipt: bool,
 ) -> Result<(WorkCheckDispatchReport, Option<DispatchDenyKind>), CliError> {
-    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let repo_dir = work_repo_path(place, found);
+    let wf_config = crate::workflow::define::config(repo_dir)?;
     let Some((_, opening)) = found.work.opening() else {
         return Ok((
             WorkCheckDispatchReport {
@@ -969,7 +1036,7 @@ fn evaluate_dispatch_inner(
         ));
     };
 
-    let defs = load_defs_if_configured(&place.repo, &wf_config)?;
+    let defs = load_defs_if_configured(repo_dir, &wf_config)?;
     let rule = find_rule(&wf_config, opening, &assigned.stage);
     let wf_ref = assigned
         .workflow
@@ -986,7 +1053,17 @@ fn evaluate_dispatch_inner(
         wf_ref,
         role_ref,
         has_allowed_actors,
-    )?;
+    )
+    .map_err(|err| {
+        if is_cross_repo_fallback(place, found) {
+            err.hint(atip::Hint::text(format!(
+                "work {} belongs to `{}`; pass `--repository {}` so workflow definitions are read from its repository",
+                found.id, found.repository, found.repository
+            )))
+        } else {
+            err
+        }
+    })?;
     let allowed_actors = rule.map_or_else(
         || wf_patterns.clone(),
         |r| effective_patterns(r, &wf_patterns),

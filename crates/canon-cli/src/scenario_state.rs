@@ -94,7 +94,23 @@ pub struct RecordsKept {
     pub divergences: usize,
 }
 
-/// Report emitted by `canon scenarios retire` and `canon scenarios supersede`.
+/// Inputs to `canon scenarios amend`.
+#[derive(Debug, Clone, Copy)]
+pub struct AmendCall<'a> {
+    pub scenario: &'a ScenarioId,
+    pub project: Option<&'a ProjectId>,
+    pub reason: &'a str,
+    pub refs: &'a [String],
+    pub approver: &'a str,
+    pub relayed_via: Option<&'a str>,
+    pub relay_ref: Option<&'a str>,
+    pub actor: Option<&'a str>,
+    pub session: Option<&'a canon_model::SessionId>,
+    pub dry_run: bool,
+    pub json: bool,
+}
+
+/// Report emitted by `canon scenarios retire`, `canon scenarios supersede`, and `canon scenarios amend`.
 #[derive(Debug, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ScenarioStateReport {
@@ -108,6 +124,10 @@ pub struct ScenarioStateReport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refs: Vec<String>,
     pub approver: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corrects_digest: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub correction_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub relay: Option<ApprovalRelay>,
     pub at: String,
@@ -151,15 +171,22 @@ pub(crate) fn closed_scenario_keys(states: &[ScenarioState]) -> BTreeSet<(&str, 
         .collect()
 }
 
-/// First recorded `ScenarioState` for `(project, scenario)`, when closed.
+/// Latest effective `ScenarioState` (chain tip) for `(project, scenario)`, when closed.
 pub(crate) fn closed_scenario_for<'a>(
     states: &'a [ScenarioState],
     project: &ProjectId,
     scenario: &ScenarioId,
 ) -> Option<&'a ScenarioState> {
-    states
+    let group: Vec<&ScenarioState> = states
         .iter()
-        .find(|s| &s.project_id == project && &s.scenario_id == scenario)
+        .filter(|s| &s.project_id == project && &s.scenario_id == scenario)
+        .collect();
+    if group.is_empty() {
+        return None;
+    }
+    canon_gate::scenario_lifecycle::resolve_scenario_state_tip(&group)
+        .ok()
+        .or_else(|| group.last().copied())
 }
 
 /// Refusal for commands that must not write to a retired or superseded scenario (`scenarios create`,
@@ -581,36 +608,26 @@ fn execute(
         .iter()
         .filter(|s| s.project_id == project_id && &s.scenario_id == scenario_id)
         .collect();
-    let mut distinct_digests: BTreeSet<String> = BTreeSet::new();
-    for rec in &existing_for_key {
-        let dig = rec
-            .envelope
-            .digest
-            .clone()
-            .or_else(|| {
-                serde_json::to_value(rec)
-                    .ok()
-                    .and_then(|v| canon_model::record_jcs_digest(&v).ok())
-            })
-            .unwrap_or_default();
-        distinct_digests.insert(dig);
-    }
-    if distinct_digests.len() > 1 {
-        return Err(crate::cli_error::refused(
-            "SCENARIO_CONFLICT",
-            format!(
-                "scenario `{id}` (project `{}`) has {} conflicting scenario_state records in `.canon/ledger/kind=scenario_state/`",
-                project_id.as_str(),
-                distinct_digests.len()
-            ),
-        )
-        .reason("FORKED_STATE")
-        .hint(atip::Hint::text(
-            crate::served::operators("inspect `.canon/ledger/kind=scenario_state/` and remove the conflicting duplicate before recording another decision"),
-        )));
-    }
-
-    let existing = existing_for_key.first().copied();
+    let existing = if existing_for_key.is_empty() {
+        None
+    } else {
+        match canon_gate::scenario_lifecycle::resolve_scenario_state_tip(&existing_for_key) {
+            Ok(tip) => Some(tip),
+            Err(why) => {
+                return Err(crate::cli_error::refused(
+                    "SCENARIO_CONFLICT",
+                    format!(
+                        "scenario `{id}` (project `{}`) has conflicting scenario_state records in `.canon/ledger/kind=scenario_state/`: {why}",
+                        project_id.as_str(),
+                    ),
+                )
+                .reason("FORKED_STATE")
+                .hint(atip::Hint::text(
+                    crate::served::operators("inspect `.canon/ledger/kind=scenario_state/` and remove the conflicting duplicate before recording another decision"),
+                )));
+            }
+        }
+    };
     let unchanged = match existing {
         Some(prev) if same_values(prev, leaf, call, &by) => true,
         Some(prev) => {
@@ -875,6 +892,8 @@ fn execute(
         reason: stored.reason.clone(),
         refs: stored.refs.clone(),
         approver: stored.approver.clone(),
+        corrects_digest: stored.corrects_digest.clone(),
+        correction_reason: stored.correction_reason.clone(),
         relay: stored.relay.clone(),
         at: at.to_rfc3339_opts(SecondsFormat::Secs, true),
         records_kept: kept,
@@ -951,6 +970,280 @@ fn execute(
             out.push_str(&format!("{line}\n"));
         }
         print!("{out}");
+    }
+    Ok(())
+}
+
+/// Run `canon scenarios amend`: append a provenance/approver correction to an existing closed
+/// `scenario_state` without deleting or rewriting the prior record.
+pub fn run_amend(repo: &Path, call: &AmendCall<'_>) -> u8 {
+    const CMD: &str = "canon scenarios amend";
+    let root = resolve_repo_root(repo);
+    let one_line = |text: &str| !text.trim().is_empty() && !text.contains(['\n', '\r']);
+    let id = call.scenario.as_str();
+    let human_call = format!(
+        "canon scenarios amend {id} --approver <their name> --reason \"<why the approver is amended>\""
+    );
+    let relay_call = format!(
+        "{human_call} --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>"
+    );
+    let relay_args = crate::relay::Call {
+        via: call.relayed_via,
+        actor: call.actor,
+        approver: Some(call.approver),
+        note: Some(call.reason),
+        relay_ref: call.relay_ref,
+    };
+    let relay = match crate::relay::authorize(CMD, &human_call, &relay_call, &root, relay_args) {
+        Ok(relay) => relay.map(|relay| ApprovalRelay {
+            approver: Some(call.approver.to_string()),
+            answer: Some(call.reason.to_string()),
+            ..relay
+        }),
+        Err(error) => return error.emit(CMD, call.json),
+    };
+    if !one_line(call.approver) {
+        return crate::cli_error::refused(
+            "APPROVAL_INVALID",
+            "--approver must name the human who decided, one non-empty line",
+        )
+        .field("/approver")
+        .hint(atip::Hint::text(
+            "pass the human's own name and run `canon scenarios amend` again",
+        ))
+        .emit(CMD, call.json);
+    }
+    if !one_line(call.reason) {
+        return crate::cli_error::refused(
+            "INPUT_INVALID",
+            "--reason must explain why the approver is amended, one non-empty line",
+        )
+        .field("/reason")
+        .hint(atip::Hint::text(
+            "pass the reason for the correction and run `canon scenarios amend` again",
+        ))
+        .emit(CMD, call.json);
+    }
+    if call.refs.iter().any(|r| !one_line(r)) {
+        return crate::cli_error::refused(
+            "INPUT_INVALID",
+            "--ref must be one non-empty line",
+        )
+        .field("/ref")
+        .hint(atip::Hint::text(
+            "give a link, a commit, a file or an issue reference with --ref, then run `canon scenarios amend` again",
+        ))
+        .emit(CMD, call.json);
+    }
+    match execute_amend(&root, call, relay) {
+        Ok(()) => 0,
+        Err(error) => error.emit(CMD, call.json),
+    }
+}
+
+fn execute_amend(
+    root: &Path,
+    call: &AmendCall<'_>,
+    relay: Option<ApprovalRelay>,
+) -> Result<(), CliError> {
+    const CMD: &str = "canon scenarios amend";
+    batch::hold(root)?;
+    let canon_yaml = resolve_canon_yaml(root);
+    let registry = crate::stores::open_store(&canon_yaml)
+        .map_err(|e| crate::read_cause::store_cli_error(&e))?;
+    let sync =
+        SyncCtx::from_repo(root).map_err(|e| crate::read_cause::config_error(e.to_string()))?;
+    let mut ctx = load_context(root)?;
+    crate::inventory::overlay_stale_index(&mut ctx);
+    let mut states = read_states(&registry)?;
+    states.extend(batch::judged(root));
+
+    let (project_id, spec_root) =
+        resolve_project_root(&sync, &ctx, call.project, call.scenario, &states)?;
+    let scenario_id = call.scenario;
+    let id = scenario_id.as_str();
+
+    let feature_present = canon_fmt::util::feature_files(&spec_root.root)
+        .into_iter()
+        .filter_map(|path| crate::inventory::feature_file_scan(&path))
+        .any(|file| {
+            file.scan
+                .scenarios
+                .iter()
+                .any(|s| s.scenario_id == scenario_id.as_str())
+        });
+
+    let existing_for_key: Vec<&ScenarioState> = states
+        .iter()
+        .filter(|s| s.project_id == project_id && &s.scenario_id == scenario_id)
+        .collect();
+    if existing_for_key.is_empty() {
+        return Err(crate::cli_error::refused(
+            "SCENARIO_NOT_FOUND",
+            format!(
+                "scenario `{id}` (project `{}`) has no recorded `scenario_state` to amend",
+                project_id.as_str()
+            ),
+        )
+        .field("/id")
+        .hint(atip::Hint::text(
+            "retire or supersede the scenario first (`canon scenarios retire` or `canon scenarios supersede`)",
+        )));
+    }
+    let tip = canon_gate::scenario_lifecycle::resolve_scenario_state_tip(&existing_for_key)
+        .map_err(|why| {
+            crate::cli_error::refused(
+                "SCENARIO_CONFLICT",
+                format!(
+                    "scenario `{id}` (project `{}`) has conflicting scenario_state records in `.canon/ledger/kind=scenario_state/`: {why}",
+                    project_id.as_str(),
+                ),
+            )
+            .reason("FORKED_STATE")
+            .hint(atip::Hint::text(crate::served::operators(
+                "inspect `.canon/ledger/kind=scenario_state/` and resolve the fork before amending",
+            )))
+        })?;
+
+    let relay_ref_same = match (call.relayed_via, call.relay_ref.map(str::trim)) {
+        (Some(_), Some(src)) => tip.quoted_from.as_ref().is_some_and(|q| q.source == src),
+        (None, _) => tip.relay.is_none(),
+        _ => false,
+    };
+    let unchanged = tip.approver == call.approver
+        && tip.correction_reason.as_deref() == Some(call.reason)
+        && relay_ref_same;
+
+    let kept = kept_in(&ctx, &project_id, scenario_id);
+    let (stored, at) = if unchanged {
+        (tip.clone(), tip.envelope.at)
+    } else {
+        crate::write_mode::check_kinds_writable(&canon_yaml, &[RecordKind::ScenarioState])?;
+        let now = Utc::now();
+        let resolved_session = crate::authors::resolve_optional_session(call.session)?;
+        let actor = if let Some(r) = &relay {
+            let base = RoleId::parse(r.role.clone()).map_or_else(
+                |_| Actor::new_unattributed(&r.actor),
+                |role| Actor::new(&r.actor, role),
+            );
+            match resolved_session {
+                Some(session) => session.attribute(base),
+                None => base,
+            }
+        } else {
+            let base = Actor::new_unattributed(call.approver);
+            match resolved_session {
+                Some(session) => session.attribute(base),
+                None => base,
+            }
+        };
+        let relay_source = relay.as_ref().and_then(|_| call.relay_ref.map(str::trim));
+        let authority = crate::authority::for_decision(relay_source);
+        let tip_digest = canon_gate::scenario_lifecycle::scenario_state_digest(tip);
+        let mut refs = tip.refs.clone();
+        for extra in call.refs {
+            if !refs.iter().any(|existing| existing == extra) {
+                refs.push(extra.clone());
+            }
+        }
+        let mut stored = ScenarioState::new(
+            Envelope::current(RecordKind::ScenarioState, now, actor).with_authority(authority),
+            project_id.clone(),
+            scenario_id.clone(),
+            tip.state,
+            tip.reason.clone(),
+            refs,
+            call.approver,
+            tip.superseded_by.clone(),
+        );
+        stored.corrects_digest = Some(tip_digest);
+        stored.correction_reason = Some(call.reason.to_string());
+        if relay.is_some() {
+            stored.on_behalf_of = Some(call.approver.trim().to_string());
+            stored.quoted_from = crate::relay::quoted_from_of(&crate::relay::Call {
+                via: call.relayed_via,
+                actor: call.actor,
+                approver: Some(call.approver),
+                note: Some(call.reason),
+                relay_ref: call.relay_ref,
+            });
+        }
+        stored.relay = relay;
+
+        let persisted = if call.dry_run || batch::judging() {
+            registry.check_persist::<ScenarioState>()
+        } else {
+            registry.persist(&stored).map(drop)
+        };
+        persisted.map_err(|e| {
+            let message = format!("failed to record scenario_state amendment: {e}; nothing was written");
+            crate::cli_error::refused(crate::read_cause::write_code_of_text(&message), message)
+                .hint(atip::Hint::text(crate::served::operators(
+                    "check that the ledger directory is writable, then run `canon scenarios amend` again",
+                )))
+        })?;
+        batch::note(root, &stored, call.dry_run);
+        (stored, now)
+    };
+
+    let report = ScenarioStateReport {
+        project_id: project_id.as_str().to_string(),
+        scenario_id: id.to_string(),
+        state: stored.state.as_str().to_string(),
+        superseded_by: stored
+            .superseded_by
+            .iter()
+            .map(|s| s.as_str().to_string())
+            .collect(),
+        reason: stored.reason.clone(),
+        refs: stored.refs.clone(),
+        approver: stored.approver.clone(),
+        corrects_digest: stored.corrects_digest.clone(),
+        correction_reason: stored.correction_reason.clone(),
+        relay: stored.relay.clone(),
+        at: at.to_rfc3339_opts(SecondsFormat::Secs, true),
+        records_kept: kept,
+        feature_present,
+        unchanged,
+        dry_run: call.dry_run,
+    };
+
+    if unchanged {
+        crate::json_out::mark_unchanged();
+    }
+
+    use crate::status::{NextStep, StepActor};
+    let role = crate::role::Role::current(None).unwrap_or(crate::role::Role::Orchestrator);
+    let steps = vec![NextStep {
+        command: "canon gate check".into(),
+        why: "verify the amendment chain passes the gate cleanly".into(),
+        actor: StepActor::Agent,
+        role: Some(role),
+    }];
+    let after = crate::next::After::fixed(steps);
+    if call.json {
+        crate::json_out::data_with_next_and_meta(
+            "scenarios amend",
+            &report,
+            &after,
+            serde_json::Value::Null,
+        );
+    } else {
+        let verb = if call.dry_run {
+            format!("would amend `{id}` ({})", report.state)
+        } else if unchanged {
+            format!("`{id}` is already amended (unchanged)")
+        } else {
+            format!("amended `{id}` ({})", report.state)
+        };
+        println!("{CMD}: {verb} (project `{}`)", report.project_id);
+        println!("  approver: {}", report.approver);
+        if let Some(why) = &report.correction_reason {
+            println!("  correction: {why}");
+        }
+        for line in after.lines() {
+            println!("{line}");
+        }
     }
     Ok(())
 }

@@ -290,6 +290,7 @@ pub(crate) fn finish(
         storage: None,
         roadmap: None,
         records_missing: None,
+        adopted_with_waived_workflows: 0,
         next,
         next_omitted,
         waiting_on: None,
@@ -335,7 +336,7 @@ pub(crate) fn dangling_references(
     crate::references::summarize(
         &sources,
         RecordKind::ScenarioState,
-        &ctx.scenario_states,
+        canon_gate::scenario_lifecycle::latest_scenario_states(&ctx.scenario_states),
         &mut summary,
     );
     Some(summary)

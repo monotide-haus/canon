@@ -106,8 +106,8 @@ fn dangling_reference_violations(
     );
     dangling.add(
         RecordKind::ScenarioState,
-        ctx.scenario_states
-            .iter()
+        canon_gate::scenario_lifecycle::latest_scenario_states(&ctx.scenario_states)
+            .into_iter()
             .filter(|state| scope.is_none_or(|scope| scope.holds(state.scenario_id.as_str()))),
         |state| &state.envelope,
     );

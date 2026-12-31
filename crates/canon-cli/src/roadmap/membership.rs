@@ -147,9 +147,14 @@ fn of_files(place: &Place, items: &Items, left_out: &[(String, String)]) -> Note
         .is_some_and(|section| section.works == Some(RoadmapWorks::Require));
     let roadmap = match milestones::roadmap(repo) {
         Ok(Some(roadmap)) => roadmap,
-        // a repository that says nothing of a roadmap and has no file at the usual path has none
+        // a repository that says nothing of a roadmap and has no file at the usual path has none.
+        // a records-only hub repository (`without_code`) with `require_present: false` delegates
+        // milestone definitions to covered repositories, so a missing local roadmap file is
+        // expected and must not mark milestones unknown (which would suppress `roadmap.works: require`).
         Ok(None) => {
-            if section.is_some() {
+            if let Some(ref cfg) = section
+                && (!place.is_without_code() || cfg.require_present)
+            {
                 noted
                     .unread
                     .push("there is no roadmap at the path canon.yaml gives it".to_string());

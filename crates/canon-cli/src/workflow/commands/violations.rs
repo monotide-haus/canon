@@ -218,6 +218,16 @@ fn record_violations(
         );
         return;
     }
+    if event.event == WorkflowEventKind::Close && !super::progress::well_formed_close(event) {
+        report(
+            format!("workflow {change}"),
+            format!(
+                "closes `{}` without a `<id>@<version>` workflow and a rationale; it closes nothing",
+                event.workflow.as_deref().unwrap_or_default()
+            ),
+        );
+        return;
+    }
     let Some(trigger_id) = waived_trigger(event) else {
         return;
     };

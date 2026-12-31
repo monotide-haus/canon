@@ -365,6 +365,19 @@ pub fn refusal(
                     },
                 ),
             ),
+            ScenarioCommand::Amend(args) => (
+                "canon scenarios amend",
+                crate::relay::check_arguments(
+                    "canon scenarios amend",
+                    &crate::relay::Call {
+                        via: args.relayed_via.as_deref(),
+                        actor: args.actor.as_deref(),
+                        approver: Some(&args.approver),
+                        note: Some(&args.reason),
+                        relay_ref: args.relay_ref.as_deref(),
+                    },
+                ),
+            ),
             ScenarioCommand::New(args) => (
                 "canon scenarios create",
                 crate::scaffold::one_line("title", &args.title).and_then(|()| {
@@ -399,6 +412,12 @@ pub fn refusal(
         } => (
             "canon workflows retire",
             check_decision_relay("canon workflows retire", &args.decision),
+        ),
+        Command::Workflow {
+            action: WorkflowCommand::Close(args),
+        } => (
+            "canon workflows close",
+            check_decision_relay("canon workflows close", &args.decision),
         ),
         Command::Review {
             action: ReviewCommand::Scenario(args),
@@ -470,19 +489,22 @@ pub fn refusal(
             (label, own.and_then(|()| author()))
         }
         Command::Directive { action } => match action {
-            DirectiveCommand::Register(args) => (
-                "canon directives register",
-                crate::directives::check_number("/id", &args.id)
-                    .and_then(|()| {
-                        crate::directives::register::parse_at(args.at.as_deref()).map(|_| ())
-                    })
-                    .and_then(|()| {
-                        crate::authors::check_arguments(
-                            args.author.actor.as_deref(),
-                            args.author.session_id.as_ref(),
-                        )
-                    }),
-            ),
+            DirectiveCommand::Register(args) => {
+                let directive = crate::directives::number_from_id(&args.id);
+                (
+                    "canon directives register",
+                    crate::directives::check_number("/id", &directive)
+                        .and_then(|()| {
+                            crate::directives::register::parse_at(args.at.as_deref()).map(|_| ())
+                        })
+                        .and_then(|()| {
+                            crate::authors::check_arguments(
+                                args.author.actor.as_deref(),
+                                args.author.session_id.as_ref(),
+                            )
+                        }),
+                )
+            }
             DirectiveCommand::List(args) => (
                 "canon directives list",
                 crate::directives::check_numbers("/directives", &args.directives),
@@ -502,6 +524,13 @@ pub fn refusal(
                             args.author.session_id.as_ref(),
                         )
                     }),
+            ),
+            DirectiveCommand::MigrateLinks(args) => (
+                "canon directives migrate-links",
+                crate::authors::check_arguments(
+                    args.author.actor.as_deref(),
+                    args.author.session_id.as_ref(),
+                ),
             ),
         },
         Command::Work {

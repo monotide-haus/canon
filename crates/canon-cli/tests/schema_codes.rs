@@ -319,6 +319,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "reviews surface",
             "scenarios retire",
             "scenarios supersede",
+            "scenarios amend",
             "subjects move",
             "tasks done",
             "workflows done",
@@ -386,7 +387,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ),
     (
         "scenario_state.rs",
-        &["scenarios retire", "scenarios supersede"],
+        &["scenarios retire", "scenarios supersede", "scenarios amend"],
     ),
     // `missing`: `CI_ENV_REQUIRED`, built here and emitted by `evidence add-all --from-ci` and `ci-runs add --from-ci`.
     ("ci_env.rs", &["evidence add-all", "ci-runs add"]),
@@ -399,34 +400,34 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("dashboard_briefs.rs", &["dashboard"]),
     ("demo.rs", &["demo-init", "demo-review"]),
     // `Unmet::error`, emitted by `brief approve --delegated`.
-    ("decision.rs", &["findings settle", "workflows retire"]),
+    ("decision.rs", &["findings settle", "workflows retire", "workflows close"]),
     (
         "delegation/check.rs",
-        &["briefs approve", "findings settle", "workflows retire"],
+        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
     ),
     (
         "delegation/evaluate.rs",
-        &["briefs approve", "findings settle", "workflows retire"],
+        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
     ),
     (
         "delegation/mod.rs",
-        &["briefs approve", "findings settle", "workflows retire"],
+        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
     ),
     (
         "delegation/scope.rs",
-        &["briefs approve", "findings settle", "workflows retire"],
+        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
     ),
     (
         "delegation/standing.rs",
-        &["briefs approve", "findings settle", "workflows retire"],
+        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
     ),
     (
         "delegation/steps.rs",
-        &["briefs approve", "findings settle", "workflows retire"],
+        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
     ),
     (
         "delegation/unmet.rs",
-        &["briefs approve", "findings settle", "workflows retire"],
+        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
     ),
     (
         "directives/mod.rs",
@@ -435,6 +436,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "directives list",
             "directives get",
             "directives mark",
+            "directives migrate-links",
             "works list",
             "works open",
             "works describe",
@@ -443,18 +445,25 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("directives/register.rs", &["directives register"]),
     ("directives/list.rs", &["directives list", "directives get"]),
     ("directives/mark.rs", &["directives mark"]),
+    ("directives/migrate_links.rs", &["directives migrate-links"]),
     (
         "directives/note.rs",
         &[
             "directives list",
             "directives get",
             "directives mark",
+            "directives migrate-links",
             "works-index",
         ],
     ),
     (
         "directives/read.rs",
-        &["directives list", "directives get", "directives mark"],
+        &[
+            "directives list",
+            "directives get",
+            "directives mark",
+            "directives migrate-links",
+        ],
     ),
     ("dispatch/error.rs", &["runs create", "runs end"]),
     ("dispatch/sources.rs", &["runs create", "runs end"]),
@@ -499,6 +508,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "items defer",
             "items mark",
             "directives mark",
+            "directives migrate-links",
             "directives register",
         ],
     ),
@@ -662,6 +672,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "works/record.rs",
         &[
             "directives mark",
+            "directives migrate-links",
             "directives register",
             "items replace",
             "items defer",
@@ -865,6 +876,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "changes reopen",
             "scenarios retire",
             "scenarios supersede",
+            "scenarios amend",
         ],
     ),
     // Every code is next to its emit.
@@ -1040,6 +1052,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "scenarios create",
             "scenarios retire",
             "scenarios supersede",
+            "scenarios amend",
             "skills-install",
             "strategies promote",
             "strategies rollback",
@@ -1073,6 +1086,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "scenarios create",
             "scenarios retire",
             "scenarios supersede",
+            "scenarios amend",
             "demo-init",
             "demo-review",
             "divergences",
@@ -1164,6 +1178,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         &["workflows check", "workflows get", "workflows status"],
     ),
     ("workflow/retire.rs", &["workflows retire"]),
+    ("workflow/close.rs", &["workflows close"]),
     ("workflow/roles.rs", &["workflows done", "workflows verify"]),
     (
         "workflow/write.rs",
@@ -1251,6 +1266,7 @@ const CALLER_LEAVES: &[(&str, &[&str])] = &[
             "scenarios create",
             "scenarios retire",
             "scenarios supersede",
+            "scenarios amend",
             "demo-init",
             "demo-review",
             "divergences add",
@@ -1284,6 +1300,7 @@ const HUMAN_ONLY_LEAVES: &[&str] = &[
     "changes reopen",
     "scenarios retire",
     "scenarios supersede",
+    "scenarios amend",
 ];
 
 /// A code on one of these lines is a warning (`meta.warnings`), not an error a command ends with: it is

@@ -11,7 +11,7 @@ use serde_json::Value;
 
 const ROLES: [&str; 4] = ["planner", "implementer", "reviewer", "orchestrator"];
 
-const LEAVES: [(&str, &[&str]); 8] = [
+const LEAVES: [(&str, &[&str]); 9] = [
     (
         "briefs approve",
         &[
@@ -112,6 +112,18 @@ const LEAVES: [(&str, &[&str]); 8] = [
             "auth.login.02",
             "--reason",
             "replaced by login 02",
+            "--approver",
+            "alice",
+        ],
+    ),
+    (
+        "scenarios amend",
+        &[
+            "scenarios",
+            "amend",
+            "auth.login.01",
+            "--reason",
+            "corrected approver",
             "--approver",
             "alice",
         ],

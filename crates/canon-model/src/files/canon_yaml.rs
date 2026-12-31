@@ -51,6 +51,32 @@ pub struct CanonYaml {
     pub items: Option<ItemsSection>,
     /// How canon keeps who holds a work.
     pub works: Option<WorksSection>,
+    /// Rules for evaluating directive states (e.g. non-implementing works excluded from completion).
+    pub directives: Option<DirectivesSection>,
+}
+
+/// `directives:` (0.83): policy for evaluating directive states across works.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DirectivesSection {
+    /// Works that never count as implementing a directive (shown in `beside` only).
+    #[serde(default)]
+    pub non_implementing: NonImplementingWorks,
+}
+
+/// Criteria identifying non-implementing / triage works that never advance a directive to `in_work` or `needs_verification`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NonImplementingWorks {
+    /// Work kinds that never count as implementing (e.g. `["research", "survey"]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kinds: Vec<String>,
+    /// Deliverable performer names that mark a work as non-implementing (e.g. `["triage-bot"]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub performers: Vec<String>,
+    /// Deliverable rows or `row=performer` pairs that mark a work as non-implementing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deliverables: Vec<String>,
 }
 
 /// `works:`: how canon keeps who holds a work.

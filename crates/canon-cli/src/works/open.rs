@@ -837,7 +837,12 @@ fn same_words(
 }
 
 /// What of the call is the same in a repeat of it.
-fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> serde_json::Value {
+fn asked_for(
+    args: &WorkOpenArgs,
+    describes: Option<&str>,
+    list: &[WorkRow],
+    brief: Option<&str>,
+) -> serde_json::Value {
     let mut asked = serde_json::json!({
         "call": if describes.is_some() { "works describe" } else { "works open" }, "id": describes, "items": args.items, "kind": args.work_kind.map(|kind| WorkKind::from(kind).as_str()),
         "title": args.title, "list": list, "deliver": args.deliver, "closest": args.closest, "looked": args.looked,
@@ -845,6 +850,9 @@ fn asked_for(args: &WorkOpenArgs, describes: Option<&str>, list: &[WorkRow]) -> 
         "reason": args.reason, "because": args.because, "directive": args.directive, "branch": args.branch,
         "private": args.private, "noClaim": args.no_claim, "work": args.work, "forRepository": args.for_repository,
     });
+    if let Some(body) = brief {
+        asked["brief"] = body.into();
+    }
     if let Some(reason) = &args.off_roadmap {
         asked["offRoadmap"] = reason.as_str().into();
     }
@@ -954,7 +962,12 @@ pub(crate) fn open(
         Some(file) => lines::rows(&repo, file)?,
         None => Vec::new(),
     };
-    let asked_for = asked_for(args, describes, &list);
+    let brief_body = args
+        .brief
+        .as_deref()
+        .map(|file| lines::text(&repo, file, "/brief"))
+        .transpose()?;
+    let asked_for = asked_for(args, describes, &list, brief_body.as_deref());
     let mut place = Place::enter_without_items(&repo, Some(&caller))?;
     let moment = one_moment(place.db.conn())?;
     let ids = Ids::of(&place, args.key.idempotency_key.as_deref(), &asked_for);
@@ -1303,6 +1316,10 @@ pub(crate) fn open(
     if let Err(error) = record::write(&place, &events, args.private.then_some(WorkState::Open)) {
         let _ = forget_opening(place.db.conn(), &place.here, id.as_str());
         return Err(error);
+    }
+    if let Some(body) = brief_body.as_deref() {
+        super::save::write(&place, id.as_str(), &caller, hold.unwrap_or(0), body, &[])?;
+        super::note::held_or_drafted(&place.here, id.as_str());
     }
     warn_unsearched(&unsearched, &report.id, report.same_words.as_ref());
     super::directive_guard::warn_shared_directives(&directive_advisory);

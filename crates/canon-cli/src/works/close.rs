@@ -20,8 +20,47 @@ use chrono::Utc;
 use super::act::{self, Call};
 use super::arguments::at;
 use super::claim::some;
-use super::compare::is_repository;
+use super::compare::{ItemRef, is_repository};
 use super::find::{self, Found};
+
+/// A `--change` reference for `canon works close`: either a local `<slug>` or a cross-repo
+/// `<owner>/<repo>:<slug>` (0.83).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkChangeRef {
+    pub repo: Option<String>,
+    pub change: ChangeId,
+}
+
+impl WorkChangeRef {
+    pub fn display(&self) -> String {
+        match &self.repo {
+            Some(repo) => format!("{repo}:{}", self.change.as_str()),
+            None => self.change.as_str().to_string(),
+        }
+    }
+}
+
+/// Parses `--change <slug>` or `--change <owner>/<repo>:<slug>` for `canon works close`.
+pub fn parse_change_ref(raw: &str) -> Result<WorkChangeRef, String> {
+    let trimmed = raw.trim();
+    if let Some((repo, slug)) = trimmed.split_once(':') {
+        if !is_repository(repo) {
+            return Err(format!(
+                "`{trimmed}` is not a valid `<owner>/<repo>:<change-id>` reference"
+            ));
+        }
+        let change =
+            ChangeId::parse(slug).map_err(|_| format!("`{slug}` is not a valid change id"))?;
+        Ok(WorkChangeRef {
+            repo: Some(repo.to_string()),
+            change,
+        })
+    } else {
+        let change =
+            ChangeId::parse(trimmed).map_err(|_| format!("`{trimmed}` is not a valid change id"))?;
+        Ok(WorkChangeRef { repo: None, change })
+    }
+}
 use super::list::{is_work_ready, standing_blocked_targets_excluding};
 use super::open::pairs;
 use super::place::Place;
@@ -787,6 +826,11 @@ fn candidate_changes(
                         push_unique_change(&mut out, change);
                     }
                 }
+                if is_qualified_commit(value)
+                    && let Some((_, sha)) = value.split_once('@')
+                {
+                    commits.push(sha);
+                }
             }
             ResultPlace::Commit(sha) => commits.push(sha.as_str()),
             ResultPlace::File(_) | ResultPlace::PassedTo(_) => {}
@@ -1025,36 +1069,20 @@ fn structural_fix_feature_signal(
     None
 }
 
-/// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
-/// when `canon.yaml` sets `workflows.required: true` (0.77.1), plus structural `fix`-vs-new-feature guard (0.79).
-///
-/// Returns `Ok(None)` when allowed normally, `Ok(Some(warning))` when the work was opened before
-/// `workflows.works_since` and closes with `workflow_unstarted: true` recorded, or `Err` when refused.
-fn check_workflow_started(
-    place: &Place,
-    found: &Found,
-    opening: &WorkOpening,
-    results: &[WorkResult],
-    args: &WorkCloseArgs,
-) -> Result<Option<String>, CliError> {
-    let config = crate::workflow::define::config(&place.repo)?;
-    if !config.required {
-        return Ok(None);
+/// Checks whether any change in `candidates` has a started workflow in `repo`, refusing illegal skips of non-skippable steps.
+fn check_repo_changes_started(
+    repo: &Path,
+    is_local: bool,
+    candidates: &[ChangeId],
+) -> Result<bool, CliError> {
+    if candidates.is_empty() {
+        return Ok(false);
     }
-    let candidates = candidate_changes(&place.repo, opening, results, args.change.as_ref());
-    let fix_signal = if opening.work_kind == WorkKind::Fix && args.change.is_none() {
-        structural_fix_feature_signal(place, results, &candidates)
-    } else {
-        None
-    };
-    if !needs_workflow(opening) && args.change.is_none() && fix_signal.is_none() {
-        return Ok(None);
-    }
-    let events = read_workflow_events(&place.repo)?;
-    let mut defs: Option<crate::workflow::define::Definitions> = None;
+    let events = read_workflow_events(repo)?;
+    let mut defs: Option<Option<crate::workflow::define::Definitions>> = None;
     let mut any_started = false;
 
-    for change_id in &candidates {
+    for change_id in candidates {
         let change_events: Vec<WorkflowEvent> = events
             .iter()
             .filter(|e| e.change_id == *change_id)
@@ -1064,15 +1092,20 @@ fn check_workflow_started(
             continue;
         }
         if defs.is_none() {
-            defs = Some(crate::workflow::define::Definitions::load(&place.repo)?);
+            defs = Some(if is_local {
+                Some(crate::workflow::define::Definitions::load(repo)?)
+            } else {
+                crate::workflow::define::Definitions::load(repo).ok()
+            });
         }
-        if let Some(loaded) = defs.as_ref() {
+        if let Some(Some(loaded)) = defs.as_ref() {
             let level = loaded
                 .scale
                 .as_ref()
                 .and_then(|s| s.def.as_ref())
                 .and_then(|scale| crate::workflow::progress::judged_level(&change_events, scale));
             let retirements = crate::workflow::progress::retirements(&change_events);
+            let closures = crate::workflow::progress::closures(&change_events);
             let mut workflows: Vec<&str> = change_events
                 .iter()
                 .filter_map(|e| e.workflow.as_deref())
@@ -1080,7 +1113,7 @@ fn check_workflow_started(
             workflows.sort_unstable();
             workflows.dedup();
             for wf in workflows {
-                if retirements.contains_key(wf) {
+                if retirements.contains_key(wf) || closures.contains_key(wf) {
                     continue;
                 }
                 let Some(effective) = loaded.effective.get(wf) else {
@@ -1121,8 +1154,141 @@ fn check_workflow_started(
             any_started = true;
         }
     }
-    if any_started {
+    Ok(any_started)
+}
+
+/// Other covered repositories referenced by a work's `for_repositories`, targets, or delivered PRs/commits.
+fn referenced_repos(
+    place: &Place,
+    opening: &WorkOpening,
+    results: &[WorkResult],
+) -> Vec<String> {
+    let mut repos = Vec::new();
+    let mut push = |name: &str| {
+        if !name.is_empty()
+            && !name.eq_ignore_ascii_case("none")
+            && !name.eq_ignore_ascii_case(&place.here)
+            && is_repository(name)
+            && !repos.iter().any(|seen: &String| seen.eq_ignore_ascii_case(name))
+        {
+            repos.push(name.to_string());
+        }
+    };
+    for result in results {
+        match &result.is {
+            ResultPlace::Reference(value) | ResultPlace::Decision(value) => {
+                if let Some(item) = ItemRef::issue(value) {
+                    push(&item.repository);
+                } else if is_qualified_commit(value)
+                    && let Some((repo, _)) = value.split_once('@')
+                {
+                    push(repo);
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(for_repos) = opening.for_repositories.as_deref() {
+        for repo in for_repos {
+            push(repo);
+        }
+    }
+    for target in &opening.targets {
+        let parsed = ItemRef::parse(target, &place.here);
+        if !parsed.repository.is_empty() {
+            push(&parsed.repository);
+        }
+    }
+    repos
+}
+
+/// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
+/// when `canon.yaml` sets `workflows.required: true` (0.77.1), plus structural `fix`-vs-new-feature guard (0.79).
+///
+/// Supports cross-repo workflow verification via `--change <owner>/<repo>:<slug>` and automatic target-repo
+/// resolution when closing works in a records-only hub repository (`without_code`) (0.83).
+///
+/// Returns `Ok(None)` when allowed normally, `Ok(Some(warning))` when the work was opened before
+/// `workflows.works_since` and closes with `workflow_unstarted: true` recorded, or `Err` when refused.
+fn check_workflow_started(
+    place: &Place,
+    found: &Found,
+    opening: &WorkOpening,
+    results: &[WorkResult],
+    args: &WorkCloseArgs,
+) -> Result<Option<String>, CliError> {
+    let config = crate::workflow::define::config(&place.repo)?;
+    if !config.required {
         return Ok(None);
+    }
+    if let Some(cref) = args.change.as_ref()
+        && let Some(target_repo) = cref.repo.as_deref()
+    {
+        let Some(target_path) = place.repo_path(target_repo) else {
+            return Err(at(
+                refused(
+                    "WORKFLOW_REQUIRED",
+                    format!(
+                        "work {} names `{}` in repository `{target_repo}`, which is not readable or not covered by this server",
+                        found.id,
+                        cref.display()
+                    ),
+                ),
+                "/change",
+            )
+            .hint(atip::Hint::text(
+                "pass `--change <owner>/<repo>:<slug>` for a readable covered repository, or run `canon works close` inside the target repository",
+            )));
+        };
+        if check_repo_changes_started(
+            target_path,
+            target_path == place.repo,
+            std::slice::from_ref(&cref.change),
+        )? {
+            return Ok(None);
+        }
+        let reason = format!(
+            "work {} (`{}`) names change `{}` with no started workflow (`canon.yaml` sets `workflows.required: true`)",
+            found.id,
+            opening.work_kind.as_str(),
+            cref.display()
+        );
+        if let Some(since) = config.works_since
+            && found.work.opened_at().is_some_and(|opened| opened < since)
+        {
+            return Ok(Some(format!(
+                "{reason}; work was opened before `workflows.works_since` ({}), so closing proceeds and records `workflow_unstarted: true`",
+                since.to_rfc3339()
+            )));
+        }
+        return Err(at(refused("WORKFLOW_REQUIRED", reason), "/change").hint(atip::Hint::text(
+            "start a workflow for this change (`canon workflows judge <slug> ...`, `canon workflows done <slug> ...`) in the target repository before closing the work",
+        )));
+    }
+
+    let explicit_local = args.change.as_ref().map(|c| &c.change);
+    let candidates = candidate_changes(&place.repo, opening, results, explicit_local);
+    let fix_signal = if opening.work_kind == WorkKind::Fix && args.change.is_none() {
+        structural_fix_feature_signal(place, results, &candidates)
+    } else {
+        None
+    };
+    if !needs_workflow(opening) && args.change.is_none() && fix_signal.is_none() {
+        return Ok(None);
+    }
+    if check_repo_changes_started(&place.repo, true, &candidates)? {
+        return Ok(None);
+    }
+    if place.is_without_code() {
+        for repo_name in referenced_repos(place, opening, results) {
+            if let Some(target_path) = place.repo_path(&repo_name) {
+                let target_candidates =
+                    candidate_changes(target_path, opening, results, explicit_local);
+                if check_repo_changes_started(target_path, false, &target_candidates)? {
+                    return Ok(None);
+                }
+            }
+        }
     }
 
     let reason = if let Some(signal) = fix_signal {
@@ -1154,7 +1320,7 @@ fn check_workflow_started(
         )));
     }
     Err(at(refused("WORKFLOW_REQUIRED", reason), "/change").hint(atip::Hint::text(
-        "start a workflow for this work (`canon changes create <slug>`, `canon workflows judge <slug> ...`, `canon workflows done <slug> ...`) and pass `--change <slug>`, or link the delivered pull request with `canon changes link <slug> --url <pr>`",
+        "start a workflow for this work (`canon changes create <slug>`, `canon workflows judge <slug> ...`, `canon workflows done <slug> ...`) and pass `--change <slug>` (or `--change <owner>/<repo>:<slug>`), or link the delivered pull request with `canon changes link <slug> --url <pr>`",
     )))
 }
 
@@ -1210,7 +1376,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         asked["varianceReason"] = v.as_str().into();
     }
     if let Some(change) = &args.change {
-        asked["change"] = change.as_str().into();
+        asked["change"] = change.display().into();
     }
     if let Some(receipt) = &args.receipt {
         asked["receipt"] = receipt.to_string_lossy().as_ref().into();
@@ -1295,8 +1461,13 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
                 at: Utc::now(),
             })
         };
-        let declared_scope: Option<Vec<String>> = args.change.as_ref().and_then(|cid| {
-            let brief_path = crate::brief::canon_brief(&place.repo, cid)?;
+        let declared_scope: Option<Vec<String>> = args.change.as_ref().and_then(|cref| {
+            let brief_repo = cref
+                .repo
+                .as_deref()
+                .and_then(|r| place.repo_path(r))
+                .unwrap_or(&place.repo);
+            let brief_path = crate::brief::canon_brief(brief_repo, &cref.change)?;
             let text = canon_store::eio::read_to_string(&brief_path).ok()?;
             let paths = canon_ingest::brief::parse(&text)
                 .frontmatter

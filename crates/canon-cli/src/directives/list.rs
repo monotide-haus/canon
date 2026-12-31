@@ -252,6 +252,11 @@ impl Writer<'_> {
             DirectiveContent::Registered { source_ref, .. } => (Some(source_ref.clone()), None),
             DirectiveContent::Settled { .. } => (None, None),
             DirectiveContent::Answered { decision } => (Some(decision.clone()), None),
+            DirectiveContent::Done { evidence, .. } => (Some(evidence.clone()), None),
+            DirectiveContent::Standing {
+                enforced_by,
+                reason,
+            } => (Some(enforced_by.clone()), reason.clone()),
             DirectiveContent::Merged { pr, commit, .. } => {
                 (Some(format!("#{pr} ({commit})")), None)
             }
@@ -261,6 +266,10 @@ impl Writer<'_> {
             DirectiveContent::Nothing { reason } | DirectiveContent::Open { reason } => {
                 (None, Some(reason.clone()))
             }
+            DirectiveContent::ExcludeWork { work, reason, .. } => {
+                (Some(work.clone()), Some(reason.clone()))
+            }
+            DirectiveContent::LinkWork { work, reason, .. } => (Some(work.clone()), reason.clone()),
         };
         DirectiveSaid {
             id: event.event_id.to_string(),

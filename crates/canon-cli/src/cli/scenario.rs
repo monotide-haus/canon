@@ -13,6 +13,45 @@ pub enum ScenarioCommand {
     Retire(ScenarioRetireArgs),
     /// Supersede a scenario with one or more active replacement scenario ids (a human's decision; records queryable lineage)
     Supersede(ScenarioSupersedeArgs),
+    /// Append a provenance/approver amendment to an existing retired or superseded scenario_state record without deleting the original
+    Amend(ScenarioAmendArgs),
+}
+
+/// Arguments for `canon scenarios amend`.
+#[derive(Debug, Args)]
+pub struct ScenarioAmendArgs {
+    /// The closed scenario id whose approver provenance is amended (<area>.<surface>.<nn>)
+    #[arg(id = "id", value_name = "ID", value_parser = crate::review::parse_scenario_id)]
+    pub scenario_id: ScenarioId,
+    /// Why the approver provenance is amended (one line)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub reason: String,
+    /// Additional decision reference to attach to the amendment (repeatable)
+    #[arg(long = "ref", value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub refs: Vec<String>,
+    /// The corrected human approver name
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub approver: String,
+    /// Spec corpus root id; required only when canon.yaml configures more than one spec root and the scenario cannot be inferred uniquely
+    #[arg(long = "project", value_parser = crate::review::parse_project_id, value_name = "PROJECT_ID")]
+    pub project_id: Option<ProjectId>,
+    /// Record the human's answer on their behalf: the tool they were asked with (`ask`, `AskUserQuestion`, `chat`)
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub relayed_via: Option<String>,
+    /// With --relayed-via, where the human answered (`GT-<number>` for a decision ticket, `session:<id>#<turn>`, `<scheme>:<id>`, or an `https://` URL)
+    #[arg(long, value_name = "REF", value_parser = crate::relay::parse_relay_ref)]
+    pub relay_ref: Option<String>,
+    /// With --relayed-via, the agent's actor id (default: CANON_ACTOR)
+    #[arg(long, env = "CANON_ACTOR", value_name = "ACTOR_ID", value_parser = crate::cli::trimmed)]
+    pub actor: Option<String>,
+    #[command(flatten)]
+    pub session: crate::cli::SessionArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[command(flatten)]
+    pub dry_run: crate::cli::DryRunArgs,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 /// Arguments for `canon scenarios retire`.

@@ -72,9 +72,10 @@ pub struct KindRegistry {
     pub kinds: Vec<KindRegistryEntry>,
 }
 
-/// Decision reference behind the last incompatible change of closed kinds: 0.77 added exception statuses
-/// (`adopted`, `hotfixed`) to `SubjectStatus` on the `subject` record kind. The next incompatible change needs a new one.
-pub const LAST_KIND_DECISION: &str = "change:canon-0-77-exception-statuses";
+/// Decision reference behind the last incompatible change of closed kinds: 0.83 added
+/// `WorkflowEventKind::Close`, `DirectiveContent::{Done, Standing, ExcludeWork, LinkWork}`,
+/// and `ScenarioState.{corrects_digest, correction_reason}`. The next incompatible change needs a new one.
+pub const LAST_KIND_DECISION: &str = "change:canon-0-83-close-and-amend";
 
 const REPO_NAME: &str = "monotide-haus/canon";
 

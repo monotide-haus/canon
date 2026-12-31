@@ -96,9 +96,11 @@ written and the finding stays open. A person closes one with `--as reviewer`
 too. Declaring the role is not enough for a `blocker` another session raised:
 a session that ever recorded evidence of the scenarios it is about is refused with
 the same code (reason `SELF_REVIEW`), except where the policy has
-`distinct_actor: false`. The session is `--session`, else `CANON_SESSION`, else
-the harness's variable, so a reviewer started from the author's harness passes
-its own `--session`. `fixed` is closed by every role. The closing version records the role the
+`distinct_actor: false`. The session defaults to the harness's variable
+(`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`)—leave
+`CANON_SESSION` unset when your harness sets one (a different value is refused
+as `INPUT_INVALID`), and a reviewer started as a child process of the author's
+harness clears the inherited harness variables and passes its own `--session`. `fixed` is closed by every role. The closing version records the role the
 call declared (`--role` is accepted only when it names that role, or when
 none is declared) and no role when none was; `findings list` names who
 closed each closed finding and under which role (`closedBy`, `closedRole`).

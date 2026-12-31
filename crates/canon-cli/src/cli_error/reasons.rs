@@ -565,6 +565,18 @@ pub(crate) const WORKFLOW_STEP_NOT_FOUND_REASONS: &[ReasonInfo] = &[ReasonInfo {
     meaning: "`--step` names no step of the version's effective definition",
     fix: "Pass one of the step ids the hint lists.",
 }];
+pub(crate) const WORKFLOW_CLOSE_CONFLICT_REASONS: &[ReasonInfo] = &[
+    ReasonInfo {
+        reason: "CHANGE_NOT_SHIPPED",
+        meaning: "a listed change has no adopting subject or has an adopting subject whose status is neither `shipped` nor `adopted`",
+        fix: "Finish the workflow steps (`canon workflows done`), retire it to a newer version (`canon workflows retire`), or ship/adopt the governing subject first.",
+    },
+    ReasonInfo {
+        reason: "WORKFLOW_CLOSE_NOT_FOLLOWED",
+        meaning: "a listed change does not follow the version `--workflow` names, or has already retired or closed it",
+        fix: "List only changes that follow the version (`canon workflows status <change>`).",
+    },
+];
 pub(crate) const WORKFLOW_RETIRE_CONFLICT_REASONS: &[ReasonInfo] = &[
     ReasonInfo {
         reason: "WORKFLOW_RETIRED",

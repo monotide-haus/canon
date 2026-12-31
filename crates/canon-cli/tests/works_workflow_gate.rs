@@ -1192,3 +1192,169 @@ steps:
         "approval must remain current: {got}"
     );
 }
+
+#[test]
+fn works_close_cross_repo_change_and_without_code_auto_resolution() {
+    let mut server = Server::of(["acme/work".to_string(), "acme/app".to_string()]);
+    server.without_code = Some("acme/work");
+
+    // Configure both repos with `workflows.required: true` and a locked workflow.
+    for repo_name in ["acme/work", "acme/app"] {
+        let repo = server.shop(repo_name).repo();
+        let cfg = format!(
+            "{SETTINGS}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n"
+        );
+        write(repo, "canon.yaml", &cfg);
+        write(
+            repo,
+            ".canon/workflows/feature-flow/1.0.0.yaml",
+            WORKFLOW_YAML,
+        );
+        write(repo, ".canon/scale.yaml", SCALE_YAML);
+        server.shop(repo_name).ok("ada", &["workflows", "lock"]);
+        git(repo, &["add", "-A"]);
+        git(repo, &["commit", "-qm", "configure workflows"]);
+    }
+
+    // Start a real change + workflow in `acme/app` (target code repo), NOT in `acme/work`.
+    start_change_with_workflow(server.shop("acme/app"), "ada", "app-login");
+    git(server.shop("acme/app").repo(), &["add", "-A"]);
+    git(
+        server.shop("acme/app").repo(),
+        &["commit", "-qm", "start app-login workflow"],
+    );
+    let app_commit = head_commit(server.shop("acme/app"));
+    let commit_url = format!("https://github.com/acme/app/commit/{app_commit}");
+    server.shop("acme/app").ok(
+        "ada",
+        &[
+            "changes",
+            "link",
+            "app-login",
+            "--url",
+            &commit_url,
+        ],
+    );
+    let delivered_code = format!("code=acme/app@{app_commit}");
+
+    // 1. Open a build work in `acme/work` (`without_code: true`), close with `--change acme/app:app-login`.
+    let opened1 = server.run(
+        "acme/work",
+        "ada",
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "build",
+            "--for-repository",
+            "acme/app",
+            "--title",
+            "Cross-repo login build",
+            "--deliver",
+            "code=ada",
+            "--deliver",
+            "text=none",
+            "--deliver",
+            "tests=none",
+            "--deliver",
+            "measurement=none",
+            "--deliver",
+            "review=none",
+            "--deliver",
+            "release=none",
+            "--closest",
+            "code=acme/app:src/login.rs",
+        ],
+    );
+    assert_eq!(opened1["ok"], true, "{opened1:#}");
+    let work1 = opened1["data"]["id"].as_str().unwrap().to_string();
+
+    // Nonexistent cross-repo change MUST be refused with WORKFLOW_REQUIRED.
+    let bad = server.run(
+        "acme/work",
+        "ada",
+        &[
+            "works",
+            "close",
+            &work1,
+            "--delivered",
+            &delivered_code,
+            "--change",
+            "acme/app:no-such-change",
+            "--what-changed",
+            "Implemented login in acme/app",
+        ],
+    );
+    assert_eq!(bad["ok"], false, "{bad:#}");
+    assert_eq!(bad["error"]["code"], "WORKFLOW_REQUIRED", "{bad:#}");
+
+    // Valid `--change acme/app:app-login` MUST succeed!
+    let closed1 = server.run(
+        "acme/work",
+        "ada",
+        &[
+            "works",
+            "close",
+            &work1,
+            "--delivered",
+            &delivered_code,
+            "--change",
+            "acme/app:app-login",
+            "--what-changed",
+            "Implemented login in acme/app",
+        ],
+    );
+    assert_eq!(closed1["ok"], true, "{closed1:#}");
+
+    // 2. Open another build work in `acme/work`, close WITHOUT `--change` (auto-resolves `acme/app` from `--delivered`).
+    let opened2 = server.run(
+        "acme/work",
+        "ada",
+        &[
+            "works",
+            "open",
+            "design#payment",
+            "--work-kind",
+            "build",
+            "--for-repository",
+            "acme/app",
+            "--title",
+            "Cross-repo payment build",
+            "--deliver",
+            "code=ada",
+            "--deliver",
+            "text=none",
+            "--deliver",
+            "tests=none",
+            "--deliver",
+            "measurement=none",
+            "--deliver",
+            "review=none",
+            "--deliver",
+            "release=none",
+            "--closest",
+            "code=acme/app:src/pay.rs",
+        ],
+    );
+    assert_eq!(opened2["ok"], true, "{opened2:#}");
+    let work2 = opened2["data"]["id"].as_str().unwrap().to_string();
+
+    let closed2 = server.run(
+        "acme/work",
+        "ada",
+        &[
+            "works",
+            "close",
+            &work2,
+            "--delivered",
+            &delivered_code,
+            "--what-changed",
+            "Implemented payment in acme/app",
+        ],
+    );
+    assert_eq!(
+        closed2["ok"], true,
+        "without_code repo must auto-resolve started workflow in delivered target repo: {closed2:#}"
+    );
+}

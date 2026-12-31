@@ -208,6 +208,11 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
         "records retirements on a commit; the bare run previews",
     ),
     (
+        "workflows close",
+        Holds::OnCommit,
+        "records closures on a commit; the bare run previews",
+    ),
+    (
         "gate install-hooks",
         Holds::Always,
         "writes the git hook and .canon/pre-commit.sh, files `migrate` rewrites",
@@ -300,6 +305,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ),
     ("scenarios retire", Holds::Always, RECORD_WRITER),
     ("scenarios supersede", Holds::Always, RECORD_WRITER),
+    ("scenarios amend", Holds::Always, RECORD_WRITER),
     (
         "skills-install",
         Holds::Always,
@@ -318,6 +324,7 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("items mark", Holds::Always, RECORD_WRITER),
     ("directives register", Holds::Always, RECORD_WRITER),
     ("directives mark", Holds::Always, RECORD_WRITER),
+    ("directives migrate-links", Holds::Always, RECORD_WRITER),
     ("works open", Holds::Always, RECORD_WRITER),
     ("works describe", Holds::Always, RECORD_WRITER),
     ("works searched", Holds::Always, RECORD_WRITER),

@@ -351,14 +351,17 @@ items:
     - {id: screens, json: docs/screens.json, list: /screens, item: id, title: name, parent: section}
 works:
   silent_after_hours: 8
+directives:
+  non_implementing:
+    performers: [auditor]
 ";
 
-    /// format.files.03 (F1, failure path): one canon.yaml carrying all eighteen sections (0.58 added `workflows`, 0.60 added `roadmap`, 0.64 `items` and `works`) validates against
+    /// format.files.03 (F1, failure path): one canon.yaml carrying all nineteen sections (0.58 added `workflows`, 0.60 added `roadmap`, 0.64 `items` and `works`, 0.83 `directives`) validates against
     /// `canon-yaml.schema.json` and every section's reader reads it; a key a reader reads but the schema lacks would
     /// fail the validation here.
     #[test]
     fn format_files_03_a_canon_yaml_with_every_section_validates_and_reads() {
-        assert_eq!(top_level_keys(File::CanonYaml).len(), 18);
+        assert_eq!(top_level_keys(File::CanonYaml).len(), 19);
         let doc: serde_yaml::Mapping = serde_yaml::from_str(EVERY_SECTION).unwrap();
         let mut keys: Vec<&str> = doc.keys().filter_map(serde_yaml::Value::as_str).collect();
         let mut known = top_level_keys(File::CanonYaml);
@@ -436,5 +439,7 @@ works:
         );
         let roadmap = crate::roadmap::load_roadmap_section(repo).unwrap();
         assert!(roadmap.is_some());
+        let non_implementing = crate::directives::read::non_implementing_config(repo);
+        assert_eq!(non_implementing.performers, vec!["auditor"]);
     }
 }

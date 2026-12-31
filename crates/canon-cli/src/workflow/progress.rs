@@ -247,12 +247,45 @@ pub fn well_formed_retirement(event: &WorkflowEvent) -> bool {
             .is_some_and(|why| !why.trim().is_empty())
 }
 
+/// The change's closed legacy workflows (`canon workflows close`): each closed version with the latest `close` event
+/// naming it. An event without a `<id>@<version>` workflow or without a rationale closes nothing.
+pub fn closures(events: &[WorkflowEvent]) -> BTreeMap<&str, &WorkflowEvent> {
+    let mut found: BTreeMap<&str, &WorkflowEvent> = BTreeMap::new();
+    for event in events {
+        if event.event != WorkflowEventKind::Close {
+            continue;
+        }
+        let Some(wf) = event.workflow.as_deref() else {
+            continue;
+        };
+        if well_formed_close(event) && found.get(wf).is_none_or(|held| order(held) < order(event)) {
+            found.insert(wf, event);
+        }
+    }
+    found
+}
+
+/// Whether a `close` event names a workflow version (`<id>@<version>`) and says why.
+pub fn well_formed_close(event: &WorkflowEvent) -> bool {
+    event
+        .workflow
+        .as_deref()
+        .is_some_and(|wf| wf.split_once('@').is_some_and(|(id, ver)| !id.is_empty() && !ver.is_empty()))
+        && event
+            .rationale
+            .as_deref()
+            .is_some_and(|why| !why.trim().is_empty())
+}
+
 /// Where `event` is read among those of its `seq`, `tracks` being where the lower numbers left the steps.
 fn rank(tracks: &BTreeMap<&str, Track<'_>>, event: &WorkflowEvent) -> (bool, u8) {
     let kind = match event.event {
         WorkflowEventKind::Skip => 1,
         WorkflowEventKind::Done => 2,
-        WorkflowEventKind::Verify | WorkflowEventKind::Judge | WorkflowEventKind::Retire => 0,
+        WorkflowEventKind::Verify
+        | WorkflowEventKind::Judge
+        | WorkflowEventKind::Retire
+        | WorkflowEventKind::Close => 0,
     };
     let step = event.step.as_deref().unwrap_or_default();
     let anew = kind > 0
@@ -336,7 +369,7 @@ fn apply<'e>(
                 }
             }
         }
-        WorkflowEventKind::Judge | WorkflowEventKind::Retire => {}
+        WorkflowEventKind::Judge | WorkflowEventKind::Retire | WorkflowEventKind::Close => {}
     }
 }
 

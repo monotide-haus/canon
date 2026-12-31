@@ -186,6 +186,14 @@ pub(crate) fn without_places(mut text: String, works: &WorksPlace) -> String {
             text = text.replace(path.as_str(), name);
         }
     }
+    for repo in &works.repositories {
+        if let Some(path) = &repo.path
+            && path.len() > 1
+            && text.contains(path.as_str())
+        {
+            text = text.replace(path.as_str(), &repo.name);
+        }
+    }
     text
 }
 

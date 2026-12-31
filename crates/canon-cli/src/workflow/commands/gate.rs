@@ -297,45 +297,56 @@ pub(crate) fn names_undefined(repo: &Path, versions: &BTreeSet<String>) -> bool 
             .any(|key| undefined(&key))
 }
 
-/// The versions `change` released, `events` being its events: retired, and no scale level, trigger or brief asks for them. A
-/// level or a brief that cannot be read releases nothing: the records are judged again, and completion says why.
+/// The versions `change` released, `events` being its events: retired (with no scale level, trigger or brief asking for them),
+/// or explicitly closed via `canon workflows close` on a shipped/adopted change.
 pub fn released_of(
     ctx: &Context<'_>,
     change: &ChangeId,
     events: &[WorkflowEvent],
 ) -> BTreeSet<String> {
-    let retired = super::progress::retirements(events);
-    if retired.is_empty() {
-        return BTreeSet::new();
-    }
-    let Ok(asked) = ctx.asked_for(change) else {
-        return BTreeSet::new();
-    };
-    retired
+    let mut released: BTreeSet<String> = super::progress::closures(events)
         .into_keys()
-        .filter(|old| !asked.asks(old))
         .map(str::to_string)
-        .collect()
+        .collect();
+    let retired = super::progress::retirements(events);
+    if !retired.is_empty()
+        && let Ok(asked) = ctx.asked_for(change)
+    {
+        released.extend(
+            retired
+                .into_keys()
+                .filter(|old| !asked.asks(old))
+                .map(str::to_string),
+        );
+    }
+    released
 }
 
 /// The versions each change released ([`released_of`]): the gate judges no record of them again. A version the diff's
-/// `forced` triggers ask for is not released.
+/// `forced` triggers ask for is not released by retirement (explicit `close` stays released).
 pub(crate) fn released_versions(
     ctx: &Context<'_>,
     forced: &BTreeMap<ChangeId, BTreeSet<String>>,
 ) -> BTreeMap<String, BTreeSet<String>> {
-    let retiring: BTreeSet<&ChangeId> = ctx
+    let releasing: BTreeSet<&ChangeId> = ctx
         .events
         .iter()
-        .filter(|event| event.event == WorkflowEventKind::Retire)
+        .filter(|event| {
+            matches!(
+                event.event,
+                WorkflowEventKind::Retire | WorkflowEventKind::Close
+            )
+        })
         .map(|event| &event.change_id)
         .collect();
-    retiring
+    releasing
         .into_iter()
         .map(|change| {
-            let mut released = released_of(ctx, change, &ctx.change_events(change));
+            let events = ctx.change_events(change);
+            let closed: BTreeSet<&str> = super::progress::closures(&events).into_keys().collect();
+            let mut released = released_of(ctx, change, &events);
             if let Some(asked) = forced.get(change) {
-                released.retain(|old| !asked.contains(old));
+                released.retain(|old| !asked.contains(old) || closed.contains(old.as_str()));
             }
             (change.as_str().to_string(), released)
         })

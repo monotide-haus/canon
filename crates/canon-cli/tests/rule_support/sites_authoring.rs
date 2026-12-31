@@ -78,6 +78,13 @@ pub const SITES: &[Site] = &[
         },
     ),
     site(
+        "workflow/close.rs:rationale_of:INPUT_INVALID#1",
+        Kind::Domain {
+            command: "workflows close",
+            argument: "rationale",
+        },
+    ),
+    site(
         "delegation/evaluate.rs:evaluate:APPROVAL_INVALID#1",
         Kind::Precondition(
             "the policy entry of the role decides whether --note is required: .canon/policy.yaml is read first",
@@ -432,7 +439,7 @@ pub const SITES: &[Site] = &[
         Kind::Rule {
             command: "directives mark",
             rule: "requires",
-            arguments: &["mark", "rev"],
+            arguments: &["mark", "evidence"],
         },
     ),
     site(
@@ -440,7 +447,7 @@ pub const SITES: &[Site] = &[
         Kind::Rule {
             command: "directives mark",
             rule: "requires",
-            arguments: &["mark", "pr"],
+            arguments: &["mark", "enforced-by"],
         },
     ),
     site(
@@ -448,7 +455,7 @@ pub const SITES: &[Site] = &[
         Kind::Rule {
             command: "directives mark",
             rule: "requires",
-            arguments: &["mark", "tag"],
+            arguments: &["mark", "rev"],
         },
     ),
     site(
@@ -456,7 +463,39 @@ pub const SITES: &[Site] = &[
         Kind::Rule {
             command: "directives mark",
             rule: "requires",
+            arguments: &["mark", "pr"],
+        },
+    ),
+    site(
+        "directives/mark.rs:record:INPUT_INVALID#5",
+        Kind::Rule {
+            command: "directives mark",
+            rule: "requires",
+            arguments: &["mark", "tag"],
+        },
+    ),
+    site(
+        "directives/mark.rs:record:INPUT_INVALID#6",
+        Kind::Rule {
+            command: "directives mark",
+            rule: "requires",
             arguments: &["mark", "rev"],
+        },
+    ),
+    site(
+        "directives/mark.rs:record:INPUT_INVALID#7",
+        Kind::Rule {
+            command: "directives mark",
+            rule: "requires",
+            arguments: &["mark", "work"],
+        },
+    ),
+    site(
+        "directives/mark.rs:record:INPUT_INVALID#8",
+        Kind::Rule {
+            command: "directives mark",
+            rule: "requires",
+            arguments: &["mark", "work"],
         },
     ),
     site(
@@ -611,6 +650,27 @@ pub const SITES: &[Site] = &[
         Kind::Unreachable(
             "the input validator checks required `--by` before the handler runs for `scenarios supersede`; `scenarios retire` takes none",
         ),
+    ),
+    site(
+        "scenario_state.rs:run_amend:APPROVAL_INVALID#1",
+        Kind::Domain {
+            command: "scenarios amend",
+            argument: "approver",
+        },
+    ),
+    site(
+        "scenario_state.rs:run_amend:INPUT_INVALID#1",
+        Kind::Domain {
+            command: "scenarios amend",
+            argument: "reason",
+        },
+    ),
+    site(
+        "scenario_state.rs:run_amend:INPUT_INVALID#2",
+        Kind::Domain {
+            command: "scenarios amend",
+            argument: "ref",
+        },
     ),
     // context packs
     site(

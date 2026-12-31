@@ -157,6 +157,7 @@ pub const LEVEL: Level = Level::L2;
 pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("ACTOR_ID", ValueType::String),
     ("CHANGE_ID", ValueType::String),
+    ("CHANGE_REF", ValueType::String),
     ("FORMAT:PATH", ValueType::String),
     ("ID", ValueType::String),
     ("ITEM_ID", ValueType::String),
@@ -182,6 +183,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("TEXT", ValueType::String),
     ("TIMESTAMP", ValueType::String),
     ("WORD", ValueType::String),
+    ("WORK_ID", ValueType::String),
 ];
 
 /// How a default that clap does not hold is found, for the arguments whose help promises one: `(command or "*", argument
@@ -413,6 +415,7 @@ pub const ITEM_ACTIONS: &[&str] = &[
     "runs end",
     "scenarios retire",
     "scenarios supersede",
+    "scenarios amend",
     "strategies approval-payload",
     "strategies promote",
     "strategies rollback",
@@ -500,6 +503,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("directives register", &["id", "sourceRef", "actor"]),
     ("directives get", &["id"]),
     ("directives mark", &["directive", "mark", "actor"]),
+    ("directives migrate-links", &["from", "actor"]),
     ("milestones get", &["id"]),
     (
         "milestones reschedule",
@@ -528,6 +532,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
         &["change", "trigger", "rationale", "actor"],
     ),
     ("workflows retire", &["changes", "workflow", "successor"]),
+    ("workflows close", &["changes", "workflow"]),
     ("plugins sync", &["id"]),
     ("policy approve", &["approver"]),
     ("prompts create", &["id", "manifest"]),
@@ -549,6 +554,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("scenarios create", &["id", "title"]),
     ("scenarios retire", &["id", "reason", "approver"]),
     ("scenarios supersede", &["id", "by", "reason", "approver"]),
+    ("scenarios amend", &["id", "reason", "approver"]),
     ("search", &["text"]),
     (
         "strategies approval-payload",

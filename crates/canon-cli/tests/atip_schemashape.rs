@@ -29,7 +29,7 @@ const OPTIONS: [(&str, &str, &str); 3] = [
 ];
 
 /// The Canon-defined commands the steps of all four roles use.
-const ALL_ROLES: [&str; 64] = [
+const ALL_ROLES: [&str; 66] = [
     "board",
     "changes get",
     "changes list",
@@ -38,6 +38,7 @@ const ALL_ROLES: [&str; 64] = [
     "directives get",
     "directives list",
     "directives mark",
+    "directives migrate-links",
     "directives register",
     "divergences list",
     "docs check",
@@ -64,6 +65,7 @@ const ALL_ROLES: [&str; 64] = [
     "status",
     "trace",
     "workflows check",
+    "workflows close",
     "workflows done",
     "workflows get",
     "workflows retire",
@@ -98,12 +100,13 @@ const ALL_ROLES: [&str; 64] = [
 const CRATE_OPERATIONS: [&str; 3] = ["schema", "skills get", "skills list"];
 
 /// The commands only a human runs: the empty array of roles.
-const HUMAN_ONLY: [&str; 7] = [
+const HUMAN_ONLY: [&str; 8] = [
     "changes defer",
     "changes drop",
     "changes reopen",
     "divergences accept",
     "policy approve",
+    "scenarios amend",
     "scenarios retire",
     "scenarios supersede",
 ];

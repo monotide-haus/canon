@@ -208,6 +208,13 @@ impl Works {
                     writable: readable && writes,
                     without_code: self.code.is_without(repository),
                     not_ready: not_ready.remove(repository).map(str::to_string),
+                    path: readable
+                        .then(|| {
+                            self.records
+                                .folder_path(repository)
+                                .map(|p| p.to_string_lossy().into_owned())
+                        })
+                        .flatten(),
                 }
             })
             .collect();
@@ -404,6 +411,10 @@ impl Works {
             writable: true,
             without_code: self.code.is_without(repository),
             not_ready: None,
+            path: self
+                .records
+                .folder_path(repository)
+                .map(|p| p.to_string_lossy().into_owned()),
         };
         let place = self.told(repository, vec![covered]);
         let mut outcome = Err(NOT_READ);
@@ -663,6 +674,7 @@ pub(crate) fn run_in(
             writable: true,
             without_code,
             not_ready: None,
+            path: Some(store.path(repository).to_string_lossy().into_owned()),
         }],
         repeat: false,
         seen: Vec::new(),

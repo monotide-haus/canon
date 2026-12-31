@@ -141,6 +141,8 @@ pub struct Covered {
     pub without_code: bool,
     /// Why it was not brought up to date for this comparison.
     pub not_ready: Option<String>,
+    /// Local path to this repository's records checkout when readable (0.83).
+    pub path: Option<std::path::PathBuf>,
 }
 
 impl Covered {

@@ -169,7 +169,7 @@ fn directives_works_01_a_work_on_one_part_moves_that_part_alone() {
     let part = get(&shop, "41/1");
     assert_eq!(
         (&part["state"], ids(&part["works"])),
-        (&json!("done"), vec![&*work])
+        (&json!("needs_verification"), vec![&*work])
     );
     assert_eq!(part["movedAt"], part["works"][0]["endedAt"], "{part:#}");
     assert_eq!(state(&shop, "41/2"), "open");
@@ -197,10 +197,10 @@ fn directives_works_02_a_work_on_the_whole_finishes_no_part_and_is_shown_beside_
         whole["parts"],
         json!([{"directive": "41/2", "state": "open"}])
     );
-    // a directive whose parts nobody named is done by the work on it
+    // a directive whose parts nobody named moves to needs_verification on work close
     let other = open(&shop, "design#lockout", "42");
     close(&shop, &other);
-    assert_eq!(state(&shop, "42"), "done");
+    assert_eq!(state(&shop, "42"), "needs_verification");
 }
 
 #[test]
@@ -227,17 +227,21 @@ fn directives_works_03_only_a_build_a_documentation_or_a_fix_that_delivered_make
     write(shop.repo(), ".home/works.ndjson", &format!("{brought}\n"));
     shop.ok("ada", &["works-import", "--file", ".home/works.ndjson"]);
     for (number, wanted) in [
-        ("1", "done"),
+        ("1", "needs_verification"),
         ("2", "open"),
         ("3", "open"),
         ("4", "open"),
-        ("5", "done"),
+        ("5", "needs_verification"),
         ("6", "open"),
-        ("7", "done"),
+        ("7", "needs_verification"),
     ] {
         let line = get(&shop, number);
         assert_eq!(line["state"], wanted, "{line:#}");
-        let shown = if wanted == "done" { "works" } else { "beside" };
+        let shown = if wanted == "needs_verification" {
+            "works"
+        } else {
+            "beside"
+        };
         assert_eq!(ids(&line[shown]), [format!("w{number}")], "{line:#}");
     }
     assert_eq!(
@@ -254,7 +258,7 @@ fn directives_works_04_the_last_thing_that_happened_decides_and_open_forgets_wha
     mark(&shop, "41/1", &["nothing", "--reason", "it is so already"]);
     assert_eq!(state(&shop, "41/1"), "in_work", "a work that is open wins");
     close(&shop, &work);
-    assert_eq!(state(&shop, "41/1"), "done");
+    assert_eq!(state(&shop, "41/1"), "needs_verification");
     let line = mark(
         &shop,
         "41/1",
@@ -294,7 +298,7 @@ fn directives_works_06_a_work_of_no_repository_whose_target_is_the_number_counts
         2,
         &json!({"event": "close", "at": "2026-12-10T10:00:00Z", "results": [{"row": "code", "commit": "3f2a91bc"}]}),
     );
-    assert_eq!(state(&shop, "41/2"), "done");
+    assert_eq!(state(&shop, "41/2"), "needs_verification");
     assert_eq!(state(&shop, "41/1"), "open");
 }
 
@@ -303,7 +307,7 @@ fn directives_works_05_a_recorded_number_with_the_prefix_is_read_without_it_and_
     let shop = shop();
     let code = json!([{"row": "code", "commit": "3f2a91bc"}]);
     finished(&shop, "w1", "fix", &["directive:41"], &code);
-    assert_eq!(state(&shop, "41"), "done");
+    assert_eq!(state(&shop, "41"), "needs_verification");
     let listed = shop.ok("ada", &["works", "list", "--directive", "41"]);
     assert_eq!(
         listed["works"][0]["directives"],
@@ -793,7 +797,7 @@ fn directives_list_03_left_shows_open_settled_and_unknown_and_a_state_shows_itse
     };
     assert_eq!(
         states(&list(&["--left"])),
-        [("2", "settled"), ("5", "open")]
+        [("2", "settled"), ("5", "open"), ("6", "needs_verification")]
     );
     for (state, number) in [
         ("in_work", "1"),
@@ -801,7 +805,7 @@ fn directives_list_03_left_shows_open_settled_and_unknown_and_a_state_shows_itse
         ("answered", "3"),
         ("nothing", "4"),
         ("open", "5"),
-        ("done", "6"),
+        ("needs_verification", "6"),
     ] {
         assert_eq!(
             states(&list(&["--directive-state", state])),
@@ -1104,13 +1108,14 @@ fn directives_server_02_a_work_of_another_repository_builds_the_item_and_names_t
             "Implemented item changes",
         ],
     );
-    for number in ["41", "42"] {
-        assert_eq!(
-            state_in(&server, "acme/api", number)["state"],
-            "done",
-            "{number}"
-        );
-    }
+    // 41 was settled into design#payment (whose item is now built -> done);
+    // 42 was named directly on the closed work (awaits verification -> needs_verification).
+    assert_eq!(state_in(&server, "acme/api", "41")["state"], "done", "41");
+    assert_eq!(
+        state_in(&server, "acme/api", "42")["state"],
+        "needs_verification",
+        "42"
+    );
 }
 
 #[test]
@@ -1257,8 +1262,8 @@ fn directive_guards_g3_1_refuses_bare_whole_when_parts_exist_and_malformed_numbe
     let part1 = open(&shop, "design#login", "77/1");
     close(&shop, &part);
     close(&shop, &part1);
-    assert_eq!(state(&shop, "77/1"), "done");
-    assert_eq!(state(&shop, "77/2"), "done");
+    assert_eq!(state(&shop, "77/1"), "needs_verification");
+    assert_eq!(state(&shop, "77/2"), "needs_verification");
 }
 
 #[test]
@@ -1269,11 +1274,15 @@ fn directive_guards_g1_4_whole_work_cannot_complete_directive_with_missing_lower
     let part2 = open(&shop, "design#payment", "88/2");
     close(&shop, &whole);
     close(&shop, &part2);
-    assert_eq!(state(&shop, "88/2"), "done");
+    assert_eq!(state(&shop, "88/2"), "needs_verification");
     // Part 88/1 was never opened or settled, so whole 88 must remain open.
     assert_eq!(state(&shop, "88"), "open");
-    // Once part 88/1 is settled as well, 88 becomes done.
+    // Once part 88/1 is settled as well, 88 becomes needs_verification (since 88/2 and whole await verification).
     mark(&shop, "88/1", &["nothing", "--reason", "covered already"]);
+    assert_eq!(state(&shop, "88"), "needs_verification");
+    mark(&shop, "88/2", &["done", "--evidence", "acme/shop#88"]);
+    assert_eq!(state(&shop, "88"), "needs_verification");
+    mark(&shop, "88", &["done", "--evidence", "acme/shop#88"]);
     assert_eq!(state(&shop, "88"), "done");
 }
 
@@ -1471,4 +1480,318 @@ fn directives_register_01_idempotent_not_found_and_merged_released_marks() {
     );
     let released = shop.ok("ada", &["directives", "get", "801"]);
     assert_eq!(released["directive"]["state"], "released", "{released:#}");
+}
+
+#[test]
+fn directives_083_needs_verification_done_standing_exclude_link_precedence_and_non_implementing() {
+    let shop = shop();
+
+    // Register directives 901..905.
+    for id in ["901", "902", "903", "904", "905"] {
+        shop.ok(
+            "ada",
+            &[
+                "directives",
+                "register",
+                "--id",
+                id,
+                "--source-ref",
+                &format!("chat:msg-{id}"),
+            ],
+        );
+    }
+
+    // 1. Closing a work on directive 901 transitions to `needs_verification` (never auto-`done`),
+    //    and `--left` includes `needs_verification`.
+    let w1 = open(&shop, "design#login", "901");
+    close(&shop, &w1);
+    assert_eq!(state(&shop, "901"), "needs_verification");
+    let left = shop.ok("ada", &["directives", "list", "901", "--left"]);
+    assert_eq!(states(&left), [("901", "needs_verification")]);
+
+    // Marking `done --evidence` verifies completion and removes it from `--left`.
+    // Also verify `--dry-run` reports `unchanged: false` (never `unchanged: true`) for a new write.
+    let dry = mark(
+        &shop,
+        "901",
+        &["done", "--evidence", "acme/shop#42", "--work", &w1, "--dry-run"],
+    );
+    assert_ne!(
+        dry["unchanged"], true,
+        "--dry-run on a new mark must never report unchanged: true: {dry:#}"
+    );
+    assert_eq!(state(&shop, "901"), "needs_verification");
+
+    mark(
+        &shop,
+        "901",
+        &["done", "--evidence", "acme/shop#42", "--work", &w1],
+    );
+    assert_eq!(state(&shop, "901"), "done");
+    let left_after = shop.ok("ada", &["directives", "list", "901", "--left"]);
+    assert_eq!(states(&left_after), []);
+
+    // 2. Precedence fix: an open work on an already-`done` directive stays in `beside`
+    //    and does NOT override `done` back to `in_work`.
+    let w_extra = open(&shop, "design#payment", "901");
+    let d901 = get(&shop, "901");
+    assert_eq!(d901["state"], "done", "{d901:#}");
+    assert!(
+        ids(&d901["beside"]).contains(&w_extra.as_str()),
+        "open work on terminal directive must appear in beside: {d901:#}"
+    );
+
+    // 3. `standing --enforced-by` marks a standing directive and removes it from `--left`.
+    mark(&shop, "902", &["standing", "--enforced-by", "lint:no-unwrap"]);
+    assert_eq!(state(&shop, "902"), "standing");
+    assert_eq!(
+        states(&shop.ok("ada", &["directives", "list", "902", "--left"])),
+        []
+    );
+
+    // 4. `exclude-work` excludes an unrelated work and moves it to `beside`, returning 903 to `open`.
+    let w3 = open(&shop, "design#lockout", "903");
+    assert_eq!(state(&shop, "903"), "in_work");
+    mark(
+        &shop,
+        "903",
+        &[
+            "exclude-work",
+            "--work",
+            &w3,
+            "--reason",
+            "unrelated triage work",
+        ],
+    );
+    let d903 = get(&shop, "903");
+    assert_eq!(d903["state"], "open", "{d903:#}");
+    assert!(
+        ids(&d903["beside"]).contains(&w3.as_str()),
+        "excluded work must appear in beside: {d903:#}"
+    );
+
+    // 5. `link-work` links an already-closed work to 904 without mutating the work record.
+    let reopen_w1 = format!("after:{w1}");
+    let w4 = shop.opened("ada", &["design#login", "--because", &reopen_w1]);
+    close(&shop, &w4);
+    assert_eq!(state(&shop, "904"), "open");
+    mark(&shop, "904", &["link-work", "--work", &w4]);
+    let d904 = get(&shop, "904");
+    assert_eq!(d904["state"], "needs_verification", "{d904:#}");
+    assert!(
+        ids(&d904["works"]).contains(&w4.as_str()),
+        "linked work must be associated with directive 904: {d904:#}"
+    );
+
+    // 6. `directives.non_implementing.performers` in canon.yaml routes triage performer works to `beside`.
+    write(
+        shop.repo(),
+        "canon.yaml",
+        "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\ndirectives:\n  non_implementing:\n    performers: [triage-bot]\n",
+    );
+    let reopen_w4 = format!("after:{w4}");
+    let w5 = shop.opened(
+        "triage-bot",
+        &["design#login", "--directive", "905", "--because", &reopen_w4],
+    );
+    let commit = git(shop.repo(), &["rev-parse", "HEAD"]);
+    shop.ok(
+        "triage-bot",
+        &[
+            "works",
+            "close",
+            &w5,
+            "--delivered",
+            &format!("code={commit}"),
+            "--what-changed",
+            "Triage review completed",
+        ],
+    );
+    let d905 = get(&shop, "905");
+    assert_eq!(
+        d905["state"], "open",
+        "non-implementing performer work must not close or move directive out of open: {d905:#}"
+    );
+    assert!(
+        ids(&d905["beside"]).contains(&w5.as_str()),
+        "non-implementing work must appear in beside: {d905:#}"
+    );
+}
+
+#[test]
+fn directives_083_migrate_links_imports_skips_duplicates_and_missing_works() {
+    let shop = shop();
+    shop.ok(
+        "ada",
+        &[
+            "directives",
+            "register",
+            "--id",
+            "910",
+            "--source-ref",
+            "chat:msg-910",
+        ],
+    );
+    let w_closed = shop.opened("ada", &["design#login"]);
+    close(&shop, &w_closed);
+
+    let links_json = json!({
+        "links": [
+            { "directive": "910", "work": w_closed, "reason": "backfill link" },
+            { "directive": "910", "work": w_closed, "reason": "duplicate in batch" },
+            { "directive": "910", "work": "no-such-work-id" }
+        ]
+    });
+    let links_file = shop.repo().join("links.json");
+    std::fs::write(&links_file, links_json.to_string()).unwrap();
+
+    // Dry-run reports counts without writing lines.
+    let dry = shop.ok(
+        "ada",
+        &[
+            "directives",
+            "migrate-links",
+            "--from",
+            links_file.to_str().unwrap(),
+            "--dry-run",
+        ],
+    );
+    assert_eq!(dry["dryRun"], true, "{dry:#}");
+    assert_eq!(dry["migrated"], 1, "{dry:#}");
+    assert_eq!(dry["skippedAlreadyLinked"], 1, "{dry:#}");
+    assert_eq!(dry["skippedMissingWork"], 1, "{dry:#}");
+    assert_eq!(state(&shop, "910"), "open");
+
+    // Real run writes the link without mutating the closed work.
+    let real = shop.ok(
+        "ada",
+        &[
+            "directives",
+            "migrate-links",
+            "--from",
+            links_file.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(real["migrated"], 1, "{real:#}");
+    assert_eq!(real["skippedAlreadyLinked"], 1, "{real:#}");
+    assert_eq!(real["skippedMissingWork"], 1, "{real:#}");
+    assert_eq!(state(&shop, "910"), "needs_verification");
+
+    // Re-running skips everything as already linked.
+    let repeat = shop.ok(
+        "ada",
+        &[
+            "directives",
+            "migrate-links",
+            "--from",
+            links_file.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(repeat["migrated"], 0, "{repeat:#}");
+    assert_eq!(repeat["skippedAlreadyLinked"], 2, "{repeat:#}");
+}
+
+#[test]
+fn directives_register_02_tilde_part_id_canonicalizes_to_slash_and_rolls_up_into_parent() {
+    let shop = shop();
+
+    // Register parent directive and two sub-parts using ATIP-safe `~` separator.
+    shop.ok(
+        "ada",
+        &[
+            "directives",
+            "register",
+            "--id",
+            "920",
+            "--source-ref",
+            "chat:msg-920",
+        ],
+    );
+    let p1 = shop.ok(
+        "ada",
+        &[
+            "directives",
+            "register",
+            "--id",
+            "920~1",
+            "--source-ref",
+            "chat:msg-920#1",
+        ],
+    );
+    assert_eq!(p1["directive"], "920/1", "{p1:#}");
+    assert!(p1.get("alreadyRegistered").is_none(), "{p1:#}");
+
+    let p2 = shop.ok(
+        "ada",
+        &[
+            "directives",
+            "register",
+            "--id",
+            "920~2",
+            "--source-ref",
+            "chat:msg-920#2",
+        ],
+    );
+    assert_eq!(p2["directive"], "920/2", "{p2:#}");
+
+    // Re-registering `920~1` is idempotent and returns canonical `920/1`.
+    let p1_again = shop.ok(
+        "ada",
+        &[
+            "directives",
+            "register",
+            "--id",
+            "920~1",
+            "--source-ref",
+            "chat:msg-920#1",
+        ],
+    );
+    assert_eq!(p1_again["directive"], "920/1", "{p1_again:#}");
+    assert_eq!(p1_again["alreadyRegistered"], true, "{p1_again:#}");
+
+    // Parent `920` sees both registered parts in `parts`, and `directives get 920~1` resolves cleanly.
+    let parent = get(&shop, "920");
+    let parts: Vec<&str> = parent["parts"]
+        .as_array()
+        .expect("parent parts")
+        .iter()
+        .filter_map(|p| p["directive"].as_str())
+        .collect();
+    assert_eq!(parts, vec!["920/1", "920/2"], "{parent:#}");
+
+    let part_one = get(&shop, "920~1");
+    assert_eq!(part_one["directive"], "920/1", "{part_one:#}");
+    assert_eq!(part_one["id"], "920~1", "{part_one:#}");
+
+    // Opening a work against bare parent `920` is refused because registered parts `920/1` and `920/2` exist.
+    let err = shop.refused(
+        "ada",
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--title",
+            "Bare parent work",
+            "--directive",
+            "920",
+        ],
+        "INPUT_INVALID",
+    );
+    assert_eq!(err["reason"], "DIRECTIVE_PART_REQUIRED", "{err:#}");
+    assert_eq!(err["expected"], json!(["920/1", "920/2"]), "{err:#}");
+
+    // Working on `920/1` and finishing `920/2` rolls up through `rule.rs` into parent `920`.
+    let w1 = open(&shop, "design#login", "920/1");
+    mark(&shop, "920/2", &["done", "--evidence", "acme/shop#922"]);
+    assert_eq!(state(&shop, "920/1"), "in_work");
+    assert_eq!(state(&shop, "920/2"), "done");
+    assert_eq!(state(&shop, "920"), "in_work");
+
+    close(&shop, &w1);
+    assert_eq!(state(&shop, "920/1"), "needs_verification");
+    assert_eq!(state(&shop, "920"), "needs_verification");
+
+    mark(&shop, "920/1", &["done", "--evidence", "acme/shop#921"]);
+    mark(&shop, "920", &["done", "--evidence", "acme/shop#920"]);
+    assert_eq!(state(&shop, "920"), "done");
 }

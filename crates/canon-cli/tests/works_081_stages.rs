@@ -904,6 +904,8 @@ workflows:
             "requester=design-lead",
             "--intake",
             "requester=product-owner",
+            "--intake",
+            "order=ORD-1",
             "--actor",
             "design-lead",
             "--session",
@@ -963,6 +965,8 @@ workflows:
             "implement=product-owner",
             "--intake",
             "requester=product-owner",
+            "--intake",
+            "order=ORD-1",
             "--actor",
             "design-lead",
             "--session",
@@ -1024,4 +1028,170 @@ workflows:
         ],
     );
     assert_eq!(code, 0, "{next_hand}");
+}
+
+#[test]
+fn works_open_no_claim_with_brief_allows_non_first_stage_opener_and_preserves_draft() {
+    let repo = write_staged_repo();
+    let brief_path = repo.path().join("initial-brief.md");
+    let brief_body = "# Login Screen Brief\n\nPreserve this initial brief for the first stage owner.\n";
+    fs::write(&brief_path, brief_body).expect("write initial brief");
+
+    // Without `--no-claim`, `product-owner` (not in `mockup.allowed_actors`) is refused with WORK_STAGE_ROLE_DENIED.
+    let (code, denied) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "fix",
+            "--surface",
+            "screen",
+            "--stage-owner",
+            "mockup=design-lead",
+            "--stage-owner",
+            "implement=product-owner",
+            "--intake",
+            "requester=product-owner",
+            "--intake",
+            "order=ORD-1",
+            "--actor",
+            "product-owner",
+            "--session",
+            "ses-req",
+        ],
+    );
+    assert_eq!(code, 2, "{denied}");
+    assert_eq!(denied["error"]["code"], "WORK_STAGE_ROLE_DENIED", "{denied}");
+
+    // With `--no-claim --brief <PATH>`, `product-owner` succeeds and saves the initial brief draft without claiming.
+    let (code, opened) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "fix",
+            "--surface",
+            "screen",
+            "--stage-owner",
+            "mockup=design-lead",
+            "--stage-owner",
+            "implement=product-owner",
+            "--intake",
+            "requester=product-owner",
+            "--intake",
+            "order=ORD-1",
+            "--no-claim",
+            "--brief",
+            brief_path.to_str().expect("brief path"),
+            "--actor",
+            "product-owner",
+            "--session",
+            "ses-req",
+        ],
+    );
+    assert_eq!(code, 0, "{opened}");
+    let work_id = opened["data"]["id"].as_str().expect("work id").to_string();
+
+    // `works get` shows the work is open/unclaimed and exposes the saved initial brief.
+    let (code, got) = run_json(repo.path(), &["works", "get", &work_id]);
+    assert_eq!(code, 0, "{got}");
+    assert_eq!(got["data"]["state"], "open", "{got}");
+    assert!(
+        got["data"]["owner"].is_null(),
+        "work opened with --no-claim must be unclaimed: {got}"
+    );
+    let saved_body = got["data"]["draft"]["text"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        saved_body.contains("Preserve this initial brief"),
+        "initial brief must be persisted and visible on works get: {got}"
+    );
+    assert!(
+        got["data"]["holder"].is_null(),
+        "work opened with --no-claim must have no holder: {got}"
+    );
+
+    // First stage owner (`design-lead`) can claim the work and still see the initial brief.
+    let (code, claimed) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "claim",
+            &work_id,
+            "--actor",
+            "design-lead",
+            "--session",
+            "ses-des",
+        ],
+    );
+    assert_eq!(code, 0, "{claimed}");
+}
+
+#[test]
+fn works_get_warns_instead_of_failing_when_stage_workflow_config_is_invalid() {
+    let repo = write_staged_repo();
+    let (code, opened) = run_json(
+        repo.path(),
+        &[
+            "works",
+            "open",
+            "design#login",
+            "--work-kind",
+            "fix",
+            "--surface",
+            "screen",
+            "--stage-owner",
+            "mockup=design-lead",
+            "--stage-owner",
+            "implement=product-owner",
+            "--intake",
+            "requester=product-owner",
+            "--intake",
+            "order=ORD-1",
+            "--actor",
+            "design-lead",
+            "--session",
+            "ses-des",
+        ],
+    );
+    assert_eq!(code, 0, "{opened}");
+    let work_id = opened["data"]["id"].as_str().expect("work id").to_string();
+
+    // Break `canon.yaml` stage workflow reference after opening (mirrors reading a work whose repo has a different/newer workflow).
+    fs::write(
+        repo.path().join("canon.yaml"),
+        r#"storage:
+  mode: local
+items:
+  sources:
+    - id: design
+      headings: "docs/*.md"
+workflows:
+  require_surface: true
+  work_stages:
+    screen:
+      stages:
+        - id: mockup
+          workflow: missing-wf@1.0.0
+          role: designer
+"#,
+    )
+    .expect("rewrite canon.yaml");
+
+    // `works get` must still succeed (exit 0) and emit a `CONFIG_INVALID` warning instead of failing hard.
+    let (code, got) = run_json(repo.path(), &["works", "get", &work_id]);
+    assert_eq!(code, 0, "{got}");
+    assert_eq!(got["data"]["id"], work_id, "{got}");
+    let warnings = got["meta"]["warnings"]
+        .as_array()
+        .expect("warnings array on works get");
+    assert!(
+        warnings.iter().any(|w| w["code"] == "CONFIG_INVALID"),
+        "expected CONFIG_INVALID warning: {got}"
+    );
 }

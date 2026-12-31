@@ -97,6 +97,12 @@
       "-eu",
       "-c",
       "mkdir -p roadmap-seed/spec && cd roadmap-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\n' > canon.yaml && printf '%s\\n' '{\"schemaVersion\":2,\"stages\":[{\"id\":\"launch\",\"title\":\"Launch\"}],\"milestones\":[{\"id\":\"first-release\",\"title\":\"First release\",\"stage\":\"launch\",\"order\":1,\"owner\":\"canon-owner\",\"priority\":\"P0\",\"target\":\"2027-01-15\",\"links\":{}}]}' > spec/roadmap.json && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
+    ],
+    [
+      "sh",
+      "-eu",
+      "-c",
+      "printf '%s\\n' '{\"links\":[]}' > fixture-links.json && mkdir -p close-seed/workflows/closed close-seed/.canon/ledger/kind=subject && cd close-seed && git init -q -b main && printf 'storage: { mode: local, attachments: git }\\nworkflows:\\n  root: workflows\\n' > canon.yaml && printf '%s\\n' 'schema: workflow/1' 'id: closed' 'version: 1.0.0' 'title: Closed' 'steps:' '  - {id: build, title: Build, requires: [], evidence: {required: false, kind: command}, next: [ship]}' '  - {id: ship, title: Ship, requires: [], evidence: {required: false, kind: command}, next: []}' > workflows/closed/1.0.0.yaml && printf '%s' '{\"actor\":{\"agent_id\":\"fixture\",\"role\":\"implementer\"},\"at\":\"2026-12-31T00:00:00Z\",\"domain\":\"core\",\"kind\":\"subject\",\"owner_role\":\"implementer\",\"schema\":1,\"status\":\"shipped\",\"subject_id\":\"alpha\",\"summary\":\"\",\"title\":\"Alpha\"}' > .canon/ledger/kind=subject/alpha_11111111.json && git add -A && git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm seed"
     ]
   ],
   "env": {},
@@ -235,7 +241,11 @@
     {"operation": "workflows.lock", "arguments": {"repo": "retire-seed"}},
     {"operation": "subjects.create", "arguments": {"repo": "retire-seed", "id": "alpha", "domain": "core", "title": "Alpha"}},
     {"operation": "changes.create", "arguments": {"repo": "retire-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
-    {"operation": "workflows.done", "arguments": {"repo": "retire-seed", "change": "add-login", "workflow": "retired@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}}
+    {"operation": "workflows.done", "arguments": {"repo": "retire-seed", "change": "add-login", "workflow": "retired@1.0.0", "step": "check", "actor": "fixture-implementer", "session": "fixture-implementer-session"}},
+    {"operation": "workflows.lock", "arguments": {"repo": "close-seed"}},
+    {"operation": "changes.create", "arguments": {"repo": "close-seed", "id": "add-login", "subject": "alpha", "title": "Add login", "actor": "fixture-planner", "session": "fixture-planner-session"}},
+    {"operation": "workflows.done", "arguments": {"repo": "close-seed", "change": "add-login", "workflow": "closed@1.0.0", "step": "build", "actor": "fixture-implementer", "session": "fixture-implementer-session"}},
+    {"operation": "scenarios.retire", "arguments": {"repo": "closing-seed", "id": "auth.login.03", "reason": "Fixture retirement for amend", "ref": ["fixture decision"], "approver": "Fixture owner"}}
   ],
   "timeoutSeconds": 120,
   "probe": {
@@ -1319,6 +1329,103 @@
             "verdict": "pass",
             "fidelity": "shown",
             "actor": "fixture-reviewer"
+          }
+        }
+      ]
+    },
+    "directives.migrate-links": {
+      "batchFailsAt": [
+        {
+          "input": [
+            {
+              "from": "fixture-links.json",
+              "actor": "fixture-worker",
+              "session": "fixture-worker-session"
+            },
+            {
+              "from": "fixture-links.json",
+              "actor": "fixture-worker",
+              "session": "fixture-worker-session",
+              "repo": "fixture-doc.md"
+            }
+          ],
+          "index": 1
+        }
+      ],
+      "keyedBatches": [
+        [
+          {
+            "from": "fixture-links.json",
+            "actor": "fixture-worker",
+            "session": "fixture-worker-session",
+            "idempotencyKey": "fixture-keyed-directives-migrate-links"
+          }
+        ]
+      ],
+      "ok": [
+        {
+          "operation": "directives.migrate-links",
+          "arguments": {
+            "from": "fixture-links.json",
+            "actor": "fixture-worker",
+            "session": "fixture-worker-session"
+          }
+        }
+      ]
+    },
+    "scenarios.amend": {
+      "batchFailsAt": [
+        {
+          "input": [
+            {
+              "id": "auth.login.03",
+              "reason": "Fixture approver correction",
+              "ref": [
+                "fixture decision"
+              ],
+              "approver": "Fixture owner",
+              "repo": "closing-seed"
+            },
+            {
+              "id": "auth.login.03",
+              "reason": "Fixture approver correction",
+              "ref": [
+                "fixture decision"
+              ],
+              "approver": "Fixture owner",
+              "repo": "unwritable-seed"
+            }
+          ],
+          "index": 1
+        }
+      ],
+      "ok": [
+        {
+          "operation": "scenarios.amend",
+          "arguments": {
+            "id": "auth.login.03",
+            "reason": "Fixture approver correction",
+            "ref": [
+              "fixture decision"
+            ],
+            "approver": "Fixture owner",
+            "repo": "closing-seed"
+          }
+        }
+      ]
+    },
+    "workflows.close": {
+      "preview": [
+        {
+          "operation": "workflows.close",
+          "arguments": {
+            "repo": "close-seed",
+            "changes": [
+              "add-login"
+            ],
+            "workflow": "closed@1.0.0",
+            "rationale": "Fixture closure",
+            "approver": "Fixture owner"
           }
         }
       ]

@@ -25,8 +25,32 @@ pub enum WorkflowCommand {
     Waive(WorkflowWaiveArgs),
     /// Retire a workflow version the changes moved off, for a newer version of the same id: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one retire event per change, all or none. No record is deleted
     Retire(WorkflowRetireArgs),
+    /// Close an open workflow version on changes whose governing subjects are already `shipped` or `adopted`: the bare run lists each change with the open steps it stops being asked for and a digest; --commit records one close event per change, all or none. No record is deleted
+    Close(WorkflowCloseArgs),
     /// Withdraw the standing waivers of a `workflows.triggers` entry on a change (a workflow_event): no check counts a withdrawn waiver and its record is kept; writes nothing when none stands
     Unwaive(WorkflowUnwaiveArgs),
+}
+
+/// The flags of `workflows close`.
+#[derive(Debug, Args)]
+pub struct WorkflowCloseArgs {
+    /// The changes whose governing subjects are already `shipped` or `adopted`, all closed or none
+    #[arg(id = "changes", value_name = "CHANGE_ID", value_parser = crate::query::parse_change_id)]
+    pub change_ids: Vec<ChangeId>,
+    /// The workflow version to close, `<id>@<version>`
+    #[arg(long, value_name = "NAME@VERSION")]
+    pub workflow: String,
+    /// Why the workflow is closed on these already-shipped/adopted changes (one non-empty line); required with --commit
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub rationale: Option<String>,
+    #[command(flatten)]
+    pub decision: crate::cli::DecisionArgs,
+    #[command(flatten)]
+    pub safety: crate::cli::SafetyArgs,
+    #[command(flatten)]
+    pub repo: crate::cli::RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
 }
 
 /// The flags of `workflows retire`.

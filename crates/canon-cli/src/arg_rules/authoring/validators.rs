@@ -70,6 +70,35 @@ pub(crate) const VALIDATORS: &[(&str, &[Validator])] = &[
         ],
     ),
     (
+        "workflows close",
+        &[
+            Validator {
+                arguments: &["relayed-via", "as"],
+                code: "INPUT_INVALID",
+                description: ROLE_DESCRIPTION,
+                rejects: &[
+                    "canon workflows close add-login --workflow release@1 --rationale ok --commit --plan-digest abc --relayed-via ask --relay-ref issue:1 --actor impl --approver alice",
+                ],
+            },
+            Validator {
+                arguments: &["relayed-via"],
+                code: "INPUT_INVALID",
+                description: VIA_DESCRIPTION,
+                rejects: &[
+                    "canon workflows close add-login --workflow release@1 --rationale ok --commit --plan-digest abc --relayed-via \"a b\" --relay-ref issue:1 --as implementer --actor impl --approver alice",
+                ],
+            },
+            Validator {
+                arguments: &["relayed-via", "actor"],
+                code: "INPUT_INVALID",
+                description: ACTOR_DESCRIPTION,
+                rejects: &[
+                    "canon workflows close add-login --workflow release@1 --rationale ok --commit --plan-digest abc --relayed-via ask --relay-ref issue:1 --as implementer --approver alice",
+                ],
+            },
+        ],
+    ),
+    (
         "briefs approve",
         &[
             Validator {
@@ -654,6 +683,25 @@ pub(crate) const VALIDATORS: &[(&str, &[Validator])] = &[
                 code: "INPUT_INVALID",
                 description: WRITER_SESSION,
                 rejects: &["canon directives mark 41 answered --decision #412 --actor ada"],
+            },
+        ],
+    ),
+    (
+        "directives migrate-links",
+        &[
+            Validator {
+                arguments: &["actor"],
+                code: "INPUT_INVALID",
+                description: WRITER_ACTOR,
+                rejects: &[
+                    "canon directives migrate-links --from links.json --session s1 --actor \"a b\"",
+                ],
+            },
+            Validator {
+                arguments: &["actor", "session"],
+                code: "INPUT_INVALID",
+                description: WRITER_SESSION,
+                rejects: &["canon directives migrate-links --from links.json --actor ada"],
             },
         ],
     ),
@@ -1420,6 +1468,37 @@ pub(crate) const VALIDATORS: &[(&str, &[Validator])] = &[
                 rejects: &[
                     "canon scenarios supersede auth.login.01 --by auth.oauth.01 --reason ok --approver alice --relayed-via ask --as implementer",
                     "canon scenarios supersede auth.login.01 --by auth.oauth.01 --reason ok --approver alice --relayed-via ask --as implementer --actor \"a b\"",
+                ],
+            },
+        ],
+    ),
+    (
+        "scenarios amend",
+        &[
+            Validator {
+                arguments: &["relayed-via", "as"],
+                code: "INPUT_INVALID",
+                description: ROLE_DESCRIPTION,
+                rejects: &[
+                    "canon scenarios amend auth.login.01 --reason ok --approver alice --relayed-via ask --actor impl",
+                ],
+            },
+            Validator {
+                arguments: &["relayed-via"],
+                code: "INPUT_INVALID",
+                description: VIA_DESCRIPTION,
+                rejects: &[
+                    "canon scenarios amend auth.login.01 --reason ok --approver alice --relayed-via \"a b\" --as implementer --actor impl",
+                    "canon scenarios amend auth.login.01 --reason ok --approver alice --relayed-via \"a(b\" --as implementer --actor impl",
+                ],
+            },
+            Validator {
+                arguments: &["relayed-via", "actor"],
+                code: "INPUT_INVALID",
+                description: ACTOR_DESCRIPTION,
+                rejects: &[
+                    "canon scenarios amend auth.login.01 --reason ok --approver alice --relayed-via ask --as implementer",
+                    "canon scenarios amend auth.login.01 --reason ok --approver alice --relayed-via ask --as implementer --actor \"a b\"",
                 ],
             },
         ],

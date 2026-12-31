@@ -41,7 +41,9 @@ pub enum DirectiveState {
     Settled,
     Answered,
     Nothing,
+    NeedsVerification,
     Done,
+    Standing,
     Merged,
     Released,
     Deployed,
@@ -56,7 +58,9 @@ impl DirectiveState {
             DirectiveState::Settled => "settled",
             DirectiveState::Answered => "answered",
             DirectiveState::Nothing => "nothing",
+            DirectiveState::NeedsVerification => "needs_verification",
             DirectiveState::Done => "done",
+            DirectiveState::Standing => "standing",
             DirectiveState::Merged => "merged",
             DirectiveState::Released => "released",
             DirectiveState::Deployed => "deployed",
@@ -69,16 +73,20 @@ impl DirectiveState {
     pub(crate) fn is_left(self) -> bool {
         matches!(
             self,
-            DirectiveState::Open | DirectiveState::Settled | DirectiveState::Unknown
+            DirectiveState::Open
+                | DirectiveState::Settled
+                | DirectiveState::NeedsVerification
+                | DirectiveState::Unknown
         )
     }
 }
 
 /// The states of a part that decide over its whole, in this order.
-const OF_PARTS: [DirectiveState; 4] = [
+const OF_PARTS: [DirectiveState; 5] = [
     DirectiveState::Open,
     DirectiveState::Unknown,
     DirectiveState::Settled,
+    DirectiveState::NeedsVerification,
     DirectiveState::InWork,
 ];
 
@@ -93,6 +101,8 @@ pub(crate) struct Work {
     pub(crate) state: WorkState,
     /// Whether it is finished and delivered code or text, as an item is built by it.
     pub(crate) has_delivered: bool,
+    /// Whether `canon.yaml` classifies this work as non-implementing / triage-only (shown in `beside` only).
+    pub(crate) non_implementing: bool,
     pub(crate) ended_at: Option<DateTime<Utc>>,
     /// When something was last said of it.
     pub(crate) moved_at: Option<DateTime<Utc>>,
@@ -516,14 +526,107 @@ impl Known {
 
     fn own(&self, number: &str) -> Own<'_> {
         let lines = self.lines_of(number);
+        let excluded: Vec<(&str, Option<&str>)> = lines
+            .iter()
+            .filter_map(|line| match &line.event.content {
+                DirectiveContent::ExcludeWork {
+                    work, repository, ..
+                } => Some((work.as_str(), repository.as_deref())),
+                _ => None,
+            })
+            .collect();
+        let is_excluded = |work: &Work| -> bool {
+            work.non_implementing
+                || excluded
+                    .iter()
+                    .any(|(id, repo)| *id == work.id && repo.is_none_or(|r| r == work.repository))
+        };
         let status_lines: Vec<&Line> = lines
             .iter()
             .copied()
-            .filter(|line| !matches!(line.event.content, DirectiveContent::Registered { .. }))
+            .filter(|line| {
+                !matches!(
+                    line.event.content,
+                    DirectiveContent::Registered { .. }
+                        | DirectiveContent::ExcludeWork { .. }
+                        | DirectiveContent::LinkWork { .. }
+                )
+            })
             .collect();
         let last = status_lines.last().copied();
         let into = self.into(settled_since(&status_lines));
-        let open: Vec<&Work> = self.open_works(number).collect();
+
+        // Explicit terminal / standing lines take precedence over open linked works;
+        // open works remain visible in `beside` without overriding the recorded resolution.
+        match last.map(|line| &line.event.content) {
+            Some(DirectiveContent::Released { .. }) => {
+                return Own {
+                    state: DirectiveState::Released,
+                    line: last,
+                    works: Vec::new(),
+                    into,
+                };
+            }
+            Some(DirectiveContent::Merged { .. }) => {
+                return Own {
+                    state: DirectiveState::Merged,
+                    line: last,
+                    works: Vec::new(),
+                    into,
+                };
+            }
+            Some(DirectiveContent::Done {
+                work: done_work, ..
+            }) => {
+                let works = done_work
+                    .as_deref()
+                    .map(|wid| {
+                        self.works_of(number)
+                            .filter(|w| w.id == wid && !is_excluded(w))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                return Own {
+                    state: DirectiveState::Done,
+                    line: last,
+                    works,
+                    into,
+                };
+            }
+            Some(DirectiveContent::Answered { .. }) => {
+                return Own {
+                    state: DirectiveState::Answered,
+                    line: last,
+                    works: Vec::new(),
+                    into,
+                };
+            }
+            Some(DirectiveContent::Standing { .. }) => {
+                return Own {
+                    state: DirectiveState::Standing,
+                    line: last,
+                    works: Vec::new(),
+                    into,
+                };
+            }
+            None if self
+                .registered_info(number)
+                .is_some_and(|(_, _, kind)| kind == DirectiveKind::Standing) =>
+            {
+                return Own {
+                    state: DirectiveState::Standing,
+                    line: None,
+                    works: Vec::new(),
+                    into,
+                };
+            }
+            _ => {}
+        }
+
+        let open: Vec<&Work> = self
+            .open_works(number)
+            .filter(|work| !is_excluded(work))
+            .collect();
         if !open.is_empty() {
             return Own {
                 state: DirectiveState::InWork,
@@ -544,15 +647,14 @@ impl Known {
             }
             _ => {
                 let since = last.map(|line| line.event.envelope.at);
-                let works = self.works_of(number);
-                let works: Vec<&Work> = works
-                    .filter(|work| work.has_delivered && work.ended_at > since)
+                let works: Vec<&Work> = self
+                    .works_of(number)
+                    .filter(|work| !is_excluded(work) && work.has_delivered && work.ended_at > since)
                     .collect();
                 let (state, line) = match last.map(|line| &line.event.content) {
-                    Some(DirectiveContent::Released { .. }) => (DirectiveState::Released, last),
-                    Some(DirectiveContent::Merged { .. }) => (DirectiveState::Merged, last),
-                    _ if !works.is_empty() => (DirectiveState::Done, None),
-                    Some(DirectiveContent::Answered { .. }) => (DirectiveState::Answered, last),
+                    // Closed work(s) naming a directive without an explicit proof line NEVER produce `done`;
+                    // they require explicit verification (`done`, `merged`, `released`, or `answered`).
+                    _ if !works.is_empty() => (DirectiveState::NeedsVerification, None),
                     Some(DirectiveContent::Nothing { .. }) => (DirectiveState::Nothing, last),
                     _ => (DirectiveState::Open, last),
                 };
@@ -567,6 +669,7 @@ impl Known {
         if own.state == DirectiveState::Open {
             let of_wholes: Vec<&Work> = wholes(number)
                 .flat_map(|whole| self.open_works(whole))
+                .filter(|work| !is_excluded(work))
                 .collect();
             if !of_wholes.is_empty() {
                 own.state = DirectiveState::InWork;
@@ -665,13 +768,9 @@ impl Known {
                 }
             }
         }
-        let part_least = OF_PARTS
-            .into_iter()
-            .find(|state| parts.iter().any(|(_, of_part)| of_part == state));
-        let least = part_least.or_else(|| {
-            OF_PARTS
-                .into_iter()
-                .find(|state| gap_states.iter().any(|of_gap| of_gap == state))
+        let least = OF_PARTS.into_iter().find(|state| {
+            parts.iter().any(|(_, of_part)| of_part == state)
+                || gap_states.iter().any(|of_gap| of_gap == state)
         });
         let closed = self.closed(number);
         let state = self.if_all_was_read(least.unwrap_or(own.state), closed);
@@ -709,7 +808,10 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use DirectiveState::{Answered, Done, InWork, Nothing, Open, Settled as SettledState, Unknown};
+    use DirectiveState::{
+        Answered, Done, InWork, NeedsVerification, Nothing, Open, Settled as SettledState,
+        Standing, Unknown,
+    };
 
     /// One thing that happens, a minute after the one before it, or a question.
     #[derive(Debug, Clone)]
@@ -840,6 +942,7 @@ mod tests {
                         kind: Some("build".into()),
                         state: WorkState::Open,
                         has_delivered: false,
+                        non_implementing: false,
                         ended_at: None,
                         moved_at: Some(now),
                     },
@@ -929,15 +1032,24 @@ mod tests {
                 ],
             ),
             (
-                "1_2: what a work finished is opened again",
+                "1_2: what a work finished requires verification and can be opened again",
                 vec![
                     Opens("w", &["41/1"]),
                     Delivers("w"),
-                    Is("41/1", Done),
+                    Is("41/1", NeedsVerification),
                     Says("app", "41/1", reopened()),
                     Is("41/1", Open),
                     Opens("v", &["41/1"]),
                     Delivers("v"),
+                    Is("41/1", NeedsVerification),
+                    Says(
+                        "app",
+                        "41/1",
+                        DirectiveContent::Done {
+                            evidence: "acme/app#42".into(),
+                            work: Some("v".into()),
+                        },
+                    ),
                     Is("41/1", Done),
                 ],
             ),
@@ -961,7 +1073,7 @@ mod tests {
                     Says("app", "41/1", nothing()),
                     Is("41/1", InWork),
                     Delivers("w"),
-                    Is("41/1", Done),
+                    Is("41/1", NeedsVerification),
                 ],
             ),
             (
@@ -986,7 +1098,7 @@ mod tests {
                     // 41/1 was never opened or settled, so 41 stays open despite 41/2 being nothing and whole delivered
                     Is("41", Open),
                     Says("app", "41/1", nothing()),
-                    Is("41", Done),
+                    Is("41", NeedsVerification),
                 ],
             ),
             (
@@ -1387,6 +1499,7 @@ mod tests {
                 kind: None,
                 state,
                 has_delivered,
+                non_implementing: false,
                 ended_at: Some(at),
                 moved_at: Some(at),
             };
@@ -1397,7 +1510,7 @@ mod tests {
         let ids = |works: &[&Work]| works.iter().map(|work| work.id.clone()).collect::<Vec<_>>();
         assert_eq!(
             (judged.state, ids(&judged.works)),
-            (Done, vec!["part".to_string()])
+            (NeedsVerification, vec!["part".to_string()])
         );
         let beside: Vec<(&str, &str)> = judged
             .beside
@@ -1418,5 +1531,102 @@ mod tests {
         let judged = known.judge("41");
         let parts: Vec<&str> = judged.parts.iter().map(|(part, _)| *part).collect();
         assert_eq!(parts, ["41/2", "41/10"]);
+    }
+
+    #[test]
+    fn directives_083_closed_work_needs_verification_and_authoritative_lines_win_over_open_works() {
+        // 1. Answered / Done / Standing take precedence over open linked works; open works move to `beside`.
+        play(&[
+            Opens("w1", &["50"]),
+            Is("50", InWork),
+            Says("app", "50", answered()),
+            Is("50", Answered),
+            Says("app", "50", reopened()),
+            Is("50", InWork),
+            Says(
+                "app",
+                "50",
+                DirectiveContent::Done {
+                    evidence: "acme/app#99".into(),
+                    work: None,
+                },
+            ),
+            Is("50", Done),
+            Says(
+                "app",
+                "50",
+                DirectiveContent::Standing {
+                    enforced_by: "lint:rule-1".into(),
+                    reason: Some("checked in CI".into()),
+                },
+            ),
+            Is("50", Standing),
+        ]);
+
+        // 2. ExcludeWork removes a wrongly-linked closed or open work from counting.
+        play(&[
+            Opens("wrong", &["51"]),
+            Delivers("wrong"),
+            Is("51", NeedsVerification),
+            Says(
+                "app",
+                "51",
+                DirectiveContent::ExcludeWork {
+                    work: "wrong".into(),
+                    repository: None,
+                    reason: "unrelated triage work".into(),
+                },
+            ),
+            Is("51", Open),
+        ]);
+
+        // 3. NeedsVerification on a part blocks the whole from Done.
+        play(&[
+            Says(
+                "app",
+                "52/1",
+                DirectiveContent::Done {
+                    evidence: "acme/app#10".into(),
+                    work: None,
+                },
+            ),
+            Opens("p2", &["52/2"]),
+            Delivers("p2"),
+            Is("52/2", NeedsVerification),
+            Is("52", NeedsVerification),
+            Says(
+                "app",
+                "52/2",
+                DirectiveContent::Done {
+                    evidence: "acme/app#11".into(),
+                    work: Some("p2".into()),
+                },
+            ),
+            Is("52/2", Done),
+            Is("52", Open), // whole itself has no own done line; parts are both done
+        ]);
+
+        // 4. Non-implementing works stay in beside and never advance directive state.
+        let mut world = World::default();
+        let at: DateTime<Utc> = "2026-12-26T10:00:00Z".parse().unwrap();
+        world.works.push((
+            vec!["53".into()],
+            Work {
+                repository: "app".into(),
+                id: "triage-1".into(),
+                title: None,
+                kind: Some("fix".into()),
+                state: WorkState::Closed,
+                has_delivered: true,
+                non_implementing: true,
+                ended_at: Some(at),
+                moved_at: Some(at),
+            },
+        ));
+        let known = world.known();
+        let judged = known.judge("53");
+        assert_eq!(judged.state, Open);
+        assert!(judged.works.is_empty());
+        assert_eq!(judged.beside.len(), 1);
     }
 }

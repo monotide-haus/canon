@@ -49,6 +49,17 @@
         }
       ]
     },
+    "directives": {
+      "description": "Rules for evaluating directive states (e.g. non-implementing works excluded from completion).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DirectivesSection"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "items": {
       "description": "Where the items a work can be about are read from.",
       "anyOf": [
@@ -389,6 +400,18 @@
         "paths"
       ]
     },
+    "DirectivesSection": {
+      "description": "`directives:` (0.83): policy for evaluating directive states across works.",
+      "type": "object",
+      "properties": {
+        "non_implementing": {
+          "description": "Works that never count as implementing a directive (shown in `beside` only).",
+          "$ref": "#/$defs/NonImplementingWorks",
+          "default": {}
+        }
+      },
+      "additionalProperties": false
+    },
     "HeadingIds": {
       "description": "`items.sources[].ids`.",
       "oneOf": [
@@ -603,6 +626,34 @@
           "format": "int64",
           "default": null,
           "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "NonImplementingWorks": {
+      "description": "Criteria identifying non-implementing / triage works that never advance a directive to `in_work` or `needs_verification`.",
+      "type": "object",
+      "properties": {
+        "deliverables": {
+          "description": "Deliverable rows or `row=performer` pairs that mark a work as non-implementing.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kinds": {
+          "description": "Work kinds that never count as implementing (e.g. `[\"research\", \"survey\"]`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "performers": {
+          "description": "Deliverable performer names that mark a work as non-implementing (e.g. `[\"triage-bot\"]`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false

@@ -31,5 +31,7 @@ pub use status::{
     JudgementView, RetirementView, TagView, WorkflowStatusReport, WorkflowSummary, run_status,
     status_of, summary,
 };
-pub(crate) use tags::{approved_workflow_tag, check_tag_over, handover_workflows};
+pub(crate) use tags::{
+    approved_workflow_tag, check_tag_over, followed_workflows, handover_workflows,
+};
 pub use tags::{brief_touched_paths, brief_workflow_tag, check_brief_tag, check_tag};

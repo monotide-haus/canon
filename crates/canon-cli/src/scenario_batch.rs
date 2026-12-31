@@ -45,6 +45,12 @@ impl Closing {
                 &args.scenario_id,
                 args.dry_run.dry_run,
             ),
+            ScenarioCommand::Amend(args) => (
+                &args.repo,
+                &args.project_id,
+                &args.scenario_id,
+                args.dry_run.dry_run,
+            ),
             ScenarioCommand::New(_) => return None,
         };
         Some(Closing {

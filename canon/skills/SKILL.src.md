@@ -404,8 +404,10 @@ decisions that cannot be undone (`canon workflows retire`,
 `canon findings settle`), act in two steps. The bare run previews: it changes
 nothing, exits 0 and prints the effects and a `planDigest`. Read the effects,
 then act with `--commit`: it carries out the plan your session was last shown for
-the same arguments, once. The session is the one `CANON_SESSION` names, else the
-harness's own. Where the printed next step still names
+the same arguments, once. The session defaults to the variable your harness sets
+(`PI_SESSION_ID`, `CLAUDE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`): leave
+`CANON_SESSION` unset there, because setting a different value is refused as
+`INPUT_INVALID`; set `CANON_SESSION` only when your harness sets none. Where the printed next step still names
 `--plan-digest <planDigest>` (no session, outside git, a canon server), give it.
 It refuses (`PLAN_STALE`) when the plan differs from the one previewed, so run
 the preview again. Appends

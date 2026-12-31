@@ -81,6 +81,10 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
         "directives mark",
         "canon directives mark 41 answered --decision \"#412\" --actor ada --session s-1",
     ),
+    (
+        "directives migrate-links",
+        "canon directives migrate-links --from links.json --actor ada --session s-1",
+    ),
     ("works search", "canon works search login"),
     (
         "works open",
@@ -304,6 +308,10 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
         "workflows retire",
         "canon workflows retire add-login --workflow delivery@1.0.0 --successor delivery@2.0.0",
     ),
+    (
+        "workflows close",
+        "canon workflows close add-login --workflow delivery@1.0.0",
+    ),
     ("records missing", "canon records missing"),
     ("roadmap check", "canon roadmap check"),
     ("milestones list", "canon milestones list"),
@@ -379,6 +387,10 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     (
         "scenarios supersede",
         "canon scenarios supersede auth.login.01 --by auth.login.02 --reason \"replaced by oauth flow\" --ref \"https://example.com/pr/42\" --approver alice",
+    ),
+    (
+        "scenarios amend",
+        "canon scenarios amend auth.login.01 --reason \"approver attribution corrected to human decision owner\" --ref \"https://example.com/pr/42\" --approver alice",
     ),
     ("selftest", "canon selftest --suite trust-spine-gate"),
     ("skills-check", "canon skills-check"),

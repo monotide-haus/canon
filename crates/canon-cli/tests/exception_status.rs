@@ -1227,3 +1227,433 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
         "refusal must surface WORKFLOW_STEP_NOT_SKIPPABLE: {body:#}"
     );
 }
+
+#[test]
+fn adopted_pre_cutoff_change_waives_unfinished_workflow_when_surface_passed() {
+    let dir = init_repo();
+    let root = dir.path();
+
+    // Set `works_since` in the future so changes created now are pre-cutoff.
+    write_rel(
+        root,
+        "canon.yaml",
+        "storage:\n  mode: local\nworkflows:\n  root: .canon/workflows\n  works_since: \"2099-01-01T00:00:00Z\"\n",
+    );
+    write_rel(
+        root,
+        ".canon/workflows/flow/1.0.0.yaml",
+        "schema: workflow/1\nid: flow\nversion: 1.0.0\ntitle: Flow v1\nsteps:\n  - id: plan\n    title: Plan\n    evidence:\n      required: false\n      kind: path\n    next: [verify]\n  - id: verify\n    title: Verify\n    skippable: false\n    evidence:\n      required: false\n      kind: path\n    next: []\n",
+    );
+    let (code, body) = run_canon_json(root, &["workflows", "lock"]);
+    assert_eq!(code, 0, "{body:#}");
+
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "pre-cutoff-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Pre-cutoff service",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "pre-cutoff-ch",
+            "--subject",
+            "pre-cutoff-svc",
+            "--title",
+            "Pre-cutoff change",
+            "--change-kind",
+            "chore",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    // Start workflow but leave `verify` unfinished.
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "done",
+            "pre-cutoff-ch",
+            "--workflow",
+            "flow@1.0.0",
+            "--step",
+            "plan",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+
+    // Case 2 (SEN): without surface review, pre-cutoff adoption MUST still be blocked even with `--override-reason`.
+    let (code, blocked) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "pre-cutoff-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "pre-cutoff legacy",
+            "--override-reason",
+            "trying to bypass missing surface review",
+        ],
+    );
+    assert_eq!(code, 2, "must block without surface review: {blocked:#}");
+    assert_eq!(blocked["error"]["code"], "SUBJECT_APPROVAL_REQUIRED");
+
+    // Record passing surface review (`verdict=pass`, `fidelity=shown`).
+    let (code, sr) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "pre-cutoff-surface",
+            "--subjects",
+            "pre-cutoff-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s1",
+            "--note",
+            "verified live",
+        ],
+    );
+    assert_eq!(code, 0, "{sr:#}");
+
+    // Case 1 (SEN): pre-cutoff + surface pass succeeds with `--override-reason`, waiving unfinished workflow.
+    let (code, moved) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "pre-cutoff-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "pre-cutoff legacy adoption",
+            "--override-reason",
+            "pre-cutoff legacy workflow waived",
+        ],
+    );
+    assert_eq!(code, 0, "pre-cutoff with surface pass must succeed: {moved:#}");
+
+    // `canon status` surfaces `adoptedWithWaivedWorkflows == 1`.
+    let (code, status) = run_canon_json(root, &["status"]);
+    assert_eq!(code, 0, "{status:#}");
+    assert_eq!(
+        status["data"]["adoptedWithWaivedWorkflows"], 1,
+        "status must count adopted subjects with waived pre-cutoff workflows: {status:#}"
+    );
+}
+
+#[test]
+fn adopted_post_cutoff_unfinished_workflow_blocked_even_with_override_reason() {
+    let dir = init_repo();
+    let root = dir.path();
+
+    // Set `works_since` in the past so changes created now are post-cutoff.
+    write_rel(
+        root,
+        "canon.yaml",
+        "storage:\n  mode: local\nworkflows:\n  root: .canon/workflows\n  works_since: \"2020-01-01T00:00:00Z\"\n",
+    );
+    write_rel(
+        root,
+        ".canon/workflows/flow/1.0.0.yaml",
+        "schema: workflow/1\nid: flow\nversion: 1.0.0\ntitle: Flow v1\nsteps:\n  - id: plan\n    title: Plan\n    evidence:\n      required: false\n      kind: path\n    next: [verify]\n  - id: verify\n    title: Verify\n    skippable: false\n    evidence:\n      required: false\n      kind: path\n    next: []\n",
+    );
+    let (code, body) = run_canon_json(root, &["workflows", "lock"]);
+    assert_eq!(code, 0, "{body:#}");
+
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "post-cutoff-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Post-cutoff service",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "post-cutoff-ch",
+            "--subject",
+            "post-cutoff-svc",
+            "--title",
+            "Post-cutoff change",
+            "--change-kind",
+            "chore",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "done",
+            "post-cutoff-ch",
+            "--workflow",
+            "flow@1.0.0",
+            "--step",
+            "plan",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "post-cutoff-surface",
+            "--subjects",
+            "post-cutoff-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s1",
+            "--note",
+            "verified live",
+        ],
+    );
+    assert_eq!(code, 0);
+
+    // Case 3 (SEN): post-cutoff unfinished workflow MUST stay blocked even with --override-reason.
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "post-cutoff-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "attempt post-cutoff adoption",
+            "--override-reason",
+            "trying to bypass post-cutoff workflow",
+        ],
+    );
+    assert_eq!(
+        code, 2,
+        "post-cutoff unfinished workflow must stay blocked even with --override-reason: {body:#}"
+    );
+}
+
+#[test]
+fn workflows_close_closes_adopted_change_and_refuses_active_change() {
+    let dir = init_repo();
+    let root = dir.path();
+
+    write_rel(
+        root,
+        "canon.yaml",
+        "storage:\n  mode: local\nworkflows:\n  root: .canon/workflows\n  works_since: \"2099-01-01T00:00:00Z\"\n",
+    );
+    write_rel(
+        root,
+        ".canon/workflows/flow/1.0.0.yaml",
+        "schema: workflow/1\nid: flow\nversion: 1.0.0\ntitle: Flow v1\nsteps:\n  - id: plan\n    title: Plan\n    evidence:\n      required: false\n      kind: path\n    next: [verify]\n  - id: verify\n    title: Verify\n    skippable: false\n    evidence:\n      required: false\n      kind: path\n    next: []\n",
+    );
+    let (code, body) = run_canon_json(root, &["workflows", "lock"]);
+    assert_eq!(code, 0, "{body:#}");
+
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "close-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Close service",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "close-ch",
+            "--subject",
+            "close-svc",
+            "--title",
+            "Close change",
+            "--change-kind",
+            "chore",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "done",
+            "close-ch",
+            "--workflow",
+            "flow@1.0.0",
+            "--step",
+            "plan",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0);
+
+    // Closing while subject is still active (proposed) MUST be refused with WORKFLOW_CLOSE_CONFLICT.
+    let (code, refused) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "close",
+            "close-ch",
+            "--workflow",
+            "flow@1.0.0",
+        ],
+    );
+    assert_eq!(code, 2, "{refused:#}");
+    assert_eq!(refused["error"]["code"], "WORKFLOW_CLOSE_CONFLICT");
+
+    // Adopt the subject (pre-cutoff + passing surface review).
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "close-surface",
+            "--subjects",
+            "close-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s1",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, adopted_move) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "close-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "pre-cutoff adopted",
+            "--override-reason",
+            "pre-cutoff legacy workflow waived",
+        ],
+    );
+    assert_eq!(code, 0, "{adopted_move:#}");
+
+    // Dry-run (plan without --commit) returns plan digest without mutating.
+    let (code, plan) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "close",
+            "close-ch",
+            "--workflow",
+            "flow@1.0.0",
+            "--rationale",
+            "already adopted prior to workflow cutover",
+            "--approver",
+            "Alice",
+        ],
+    );
+    assert_eq!(code, 0, "{plan:#}");
+    assert_eq!(plan["data"]["committed"], false, "{plan:#}");
+    let plan_digest = plan["data"]["planDigest"]
+        .as_str()
+        .expect("planDigest")
+        .to_string();
+
+    // Commit closes the workflow on the adopted change without fabricating `done` steps.
+    let (code, closed) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "close",
+            "close-ch",
+            "--workflow",
+            "flow@1.0.0",
+            "--commit",
+            "--plan-digest",
+            &plan_digest,
+            "--rationale",
+            "already adopted prior to workflow cutover",
+            "--approver",
+            "Alice",
+        ],
+    );
+    assert_eq!(code, 0, "{closed:#}");
+    assert_eq!(closed["data"]["committed"], true, "{closed:#}");
+
+    // `workflows status` records the `close` event, and `gate check` has zero workflow violations.
+    let (code, wf_status) = run_canon_json(root, &["workflows", "status", "close-ch"]);
+    assert_eq!(code, 0, "{wf_status:#}");
+    assert!(
+        wf_status["data"]["events"]
+            .as_array()
+            .expect("events")
+            .iter()
+            .any(|e| e["event"] == "close" && e["workflow"] == "flow@1.0.0"),
+        "workflows status must record the close event: {wf_status:#}"
+    );
+    let (code, gate) = run_canon_json(root, &["gate", "check"]);
+    assert_eq!(code, 0, "closed workflow must no longer fail gate check: {gate:#}");
+}

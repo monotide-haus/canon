@@ -318,6 +318,8 @@ pub struct BoardDirectiveSummary {
     pub total: usize,
     pub open: usize,
     pub in_work: usize,
+    pub needs_verification: usize,
+    pub standing: usize,
     pub merged: usize,
     pub released: usize,
     pub deployed: usize,

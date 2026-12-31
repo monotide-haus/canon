@@ -96,7 +96,7 @@ pub fn batch_supported(path: &str) -> bool {
     crate::schema::meta_for(path).is_some_and(|m| m.effect == crate::schema::Effect::Write)
         && !matches!(
             path,
-            "dashboard" | "findings settle" | "login" | "logout" | "workflows retire"
+            "dashboard" | "findings settle" | "login" | "logout" | "workflows close" | "workflows retire"
         )
 }
 

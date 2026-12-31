@@ -283,7 +283,7 @@ fn green_cells_of<'a>(
         })
     });
 
-    fold_latest_by_key(
+    let faithful_by_role = fold_latest_by_key(
         candidates,
         |c| (c.subject.clone(), c.role.clone()),
         |c| c.at,
@@ -296,7 +296,18 @@ fn green_cells_of<'a>(
         !c.of_an_undeclared_scenario(ctx)
             && !c.of_a_set_aside_scenario(ctx)
             && !c.of_a_closed_scenario(ctx)
-    })
+    });
+
+    // Across roles for the same subject, a newer passing record supersedes an older passing record
+    // recorded under a different role (e.g. `orchestrator` followed by `implementer`).
+    fold_latest_by_key(
+        faithful_by_role,
+        |c| c.subject.clone(),
+        |c| c.at,
+        |c| c.schema,
+        |c| c.digest.as_str(),
+    )
+    .into_values()
     .map(|c| GreenCell {
         subject: c.subject,
         scenario: c.scenario,
@@ -1923,6 +1934,55 @@ mod tests {
         assert!(
             StalenessCheck.run(&ctx).is_empty(),
             "the newer non-green latest verdict must suppress staleness for the older superseded green record"
+        );
+    }
+
+    #[test]
+    fn newer_faithful_from_another_role_supersedes_older_stale_faithful_cell() {
+        let dir = TempDir::new().unwrap();
+        let repo = dir.path();
+        init_repo(repo);
+        let old_sha = write_and_commit(repo, "crates/foo/src/bar.rs", "fn bar() {}", "initial");
+        let new_sha = write_and_commit(
+            repo,
+            "crates/foo/src/bar.rs",
+            "fn bar() { /* updated */ }",
+            "surface changed",
+        );
+
+        let ledger_root = repo.join(".canon/ledger");
+        let old_at = DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let new_at = DateTime::parse_from_rfc3339("2026-01-01T01:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+
+        // Older Faithful record written by `orchestrator` at the stale commit.
+        write_record_at(
+            &ledger_root,
+            "s5#1.7",
+            "orchestrator",
+            EvidenceVerdict::Faithful,
+            old_at,
+            &old_sha,
+            &["crates/foo/src/bar.rs"],
+        );
+        // Newer Faithful record written by `implementer` at HEAD.
+        write_record_at(
+            &ledger_root,
+            "s5#1.7",
+            "implementer",
+            EvidenceVerdict::Faithful,
+            new_at,
+            &new_sha,
+            &["crates/foo/src/bar.rs"],
+        );
+
+        let ctx = ctx_for(repo, &ledger_root, policy_with(50, true), fixed_now());
+        assert!(
+            StalenessCheck.run(&ctx).is_empty(),
+            "newer Faithful evidence from another role must supersede older stale Faithful evidence for the same subject"
         );
     }
 

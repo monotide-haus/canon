@@ -225,6 +225,11 @@ pub trait Records: Send + Sync {
     /// When the data cannot be read.
     fn repositories(&self) -> Result<Vec<Repository>, StoreError>;
 
+    /// The on-disk folder path for `repository` when available to local sub-processes.
+    fn folder_path(&self, _repository: &Repository) -> Option<PathBuf> {
+        None
+    }
+
     /// Runs `run` while reads of `repository` share its folder; the answer is the repository's revision.
     ///
     /// # Errors
