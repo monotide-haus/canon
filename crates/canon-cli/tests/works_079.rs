@@ -69,7 +69,7 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
             .as_str()
             .unwrap_or("")
             .contains("verify-ok-42"),
-        "{changed:#}"
+        "{changed:#?}"
     );
     let seal = changed[0]["receipt_sha256"]
         .as_str()
