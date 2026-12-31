@@ -492,6 +492,13 @@
             "null"
           ]
         },
+        "receipt_sha256": {
+          "description": "Self-excluding SHA-256 seal (`sha256:<hex>`) over `{command, exit_code, output_excerpt, basis_rev, issuer_session}` (0.79, GAP-6).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "summary": {
           "description": "Narrative description of what changed (never a bare PR/commit/file reference alone).",
           "type": "string"
@@ -571,6 +578,42 @@
       "required": [
         "demand",
         "status"
+      ]
+    },
+    "DiffHygiene": {
+      "description": "Code-diff hygiene measurements attached to a closing (0.79, GAP-7).\nStrictly structural code-diff telemetry — never prose word matching.",
+      "type": "object",
+      "properties": {
+        "added_suppressions": {
+          "description": "Added lines introducing lint/type suppressions (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `#[allow(`, `// nolint`, `# noqa`).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "dangling_deleted_refs": {
+          "description": "Remaining references in the working tree to files deleted by the closing diff.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "outside_scope_files": {
+          "description": "Changed files falling outside the linked change brief's declared `touches:` scope (0 when no scope is declared).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "suppression_lines": {
+          "description": "Sampled `file:line` or `file` entries for added suppression lines (bounded).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "added_suppressions",
+        "outside_scope_files",
+        "dangling_deleted_refs"
       ]
     },
     "ImportedAsk": {
@@ -799,6 +842,31 @@
           "type": "string",
           "const": "same"
         }
+      ]
+    },
+    "NonConvergence": {
+      "description": "Non-convergence escalation recorded when verification repeatedly fails instead of lowering the bar or faking `Done` (0.79, GAP-8).",
+      "type": "object",
+      "properties": {
+        "attempts": {
+          "description": "Number of attempts made before escalating (at least 1).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "escalated_to": {
+          "description": "Target ticket, owner, or channel the non-convergence was escalated to.",
+          "type": "string"
+        },
+        "unmet_gate": {
+          "description": "Name or description of the verification gate that did not converge.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unmet_gate",
+        "attempts",
+        "escalated_to"
       ]
     },
     "NotCompared": {
@@ -1334,6 +1402,17 @@
           "description": "Whether this is the one result of its items that is shown first.",
           "type": "boolean"
         },
+        "diff_hygiene": {
+          "description": "Structural code-diff hygiene measurements computed at close (0.79, GAP-7).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiffHygiene"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "machine_wait_min": {
           "type": [
             "integer",
@@ -1347,6 +1426,17 @@
           "type": [
             "string",
             "null"
+          ]
+        },
+        "non_convergence": {
+          "description": "Non-convergence escalation recorded instead of lowering the bar or faking `Done` (0.79, GAP-8).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonConvergence"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "requested": {
@@ -1897,6 +1987,13 @@
         },
         "output_excerpt": {
           "description": "Optional short excerpt of the revalidation command output.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "receipt_sha256": {
+          "description": "Self-excluding SHA-256 seal (`sha256:<hex>`) over `{command, exit_code, output_excerpt, basis_rev, issuer_session}` (0.79, GAP-6).",
           "type": [
             "string",
             "null"

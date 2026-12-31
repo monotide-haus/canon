@@ -551,10 +551,18 @@ impl Pages {
         for pair in query.split('&').filter(|p| !p.is_empty()) {
             let (raw_k, raw_v) = pair.split_once('=').unwrap_or((pair, ""));
             let Some(k) = decoded(raw_k) else {
-                return Err(refusal(422, "INPUT_INVALID", "invalid query parameter encoding"));
+                return Err(refusal(
+                    422,
+                    "INPUT_INVALID",
+                    "invalid query parameter encoding",
+                ));
             };
             let Some(v) = decoded(raw_v) else {
-                return Err(refusal(422, "INPUT_INVALID", "invalid query parameter encoding"));
+                return Err(refusal(
+                    422,
+                    "INPUT_INVALID",
+                    "invalid query parameter encoding",
+                ));
             };
             match k.as_str() {
                 "q" => {
@@ -976,8 +984,11 @@ fn normalize_vault_items(root: &Value) -> Vec<Value> {
         let Some(obj) = entry.as_object() else {
             continue;
         };
-        let id = first_str(obj, &["id", "docId", "doc_id", "callNumber", "call_number", "slug"])
-            .unwrap_or_default();
+        let id = first_str(
+            obj,
+            &["id", "docId", "doc_id", "callNumber", "call_number", "slug"],
+        )
+        .unwrap_or_default();
         let title = first_str(obj, &["title", "name", "summary"]).unwrap_or(id);
         if id.is_empty() && title.is_empty() {
             continue;
@@ -1133,10 +1144,7 @@ mod tests {
                 "/web/acme/widget/specs/spec-id",
                 "Sign in to read this spec in acme/widget",
             ),
-            (
-                "/web/board",
-                "Sign in to see the board",
-            ),
+            ("/web/board", "Sign in to see the board"),
             (
                 "/web/acme/widget/board",
                 "Sign in to see the board of acme/widget",

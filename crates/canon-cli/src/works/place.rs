@@ -241,8 +241,11 @@ impl Place {
                 served: false,
                 private: None,
                 silent_after,
-                decision_verifier: env_verifier
-                    .or_else(|| works_cfg.decision_verifier.map(DecisionVerifierSource::RepoConfig)),
+                decision_verifier: env_verifier.or_else(|| {
+                    works_cfg
+                        .decision_verifier
+                        .map(DecisionVerifierSource::RepoConfig)
+                }),
                 repeat: false,
                 seen: Vec::new(),
                 is_copy: as_copy,

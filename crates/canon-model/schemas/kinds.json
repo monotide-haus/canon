@@ -79,7 +79,7 @@
         "path": "crates/canon-model/schemas/work_event.schema.json"
       },
       "generation": 1,
-      "schema_digest": "sha256:59535cf5502ffdc5dcc678d4bc431522c80085157e04dc5fc2ff060126deda09",
+      "schema_digest": "sha256:c58fab7217c59d7b1f828d017330253b3cd843a33bda3c0f9c9e50e05f466dea",
       "decision": "change:canon-0-77-exception-statuses"
     },
     {

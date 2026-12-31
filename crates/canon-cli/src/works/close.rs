@@ -875,7 +875,7 @@ const FIX_GUARD_MIN_NEW_LINES: usize = 200;
 
 fn is_non_test_source_path(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
-    if lower.starts_with(".canon/")
+    !(lower.starts_with(".canon/")
         || lower.ends_with(".md")
         || lower.ends_with(".txt")
         || lower.ends_with(".lock")
@@ -886,11 +886,7 @@ fn is_non_test_source_path(path: &str) -> bool {
         || lower.contains(".test.")
         || lower.contains(".spec.")
         || lower.ends_with("_test.rs")
-        || lower.ends_with("_test.go")
-    {
-        return false;
-    }
-    true
+        || lower.ends_with("_test.go"))
 }
 
 /// Checks purely structural signals that a `fix` work introduced a new feature without a started workflow.

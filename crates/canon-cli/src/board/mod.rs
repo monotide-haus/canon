@@ -1228,11 +1228,13 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
     }
     let daily: Vec<crate::works::report::DailyWorkCount> = daily_map
         .into_iter()
-        .map(|(date, (opened, closed))| crate::works::report::DailyWorkCount {
-            date,
-            opened,
-            closed,
-        })
+        .map(
+            |(date, (opened, closed))| crate::works::report::DailyWorkCount {
+                date,
+                opened,
+                closed,
+            },
+        )
         .collect();
     let workflow_skips =
         crate::works::closing_query::collect_workflow_skips(&place.repo, since_dt, None);

@@ -291,8 +291,10 @@ fn earliest_brief_git_commit(repo: &Path, rel: &str) -> Option<chrono::DateTime<
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
 
-    static CACHE: OnceLock<Mutex<HashMap<(std::path::PathBuf, String), Option<chrono::DateTime<chrono::Utc>>>>> =
-        OnceLock::new();
+    type BriefCommitKey = (std::path::PathBuf, String);
+    type BriefCommitCache = HashMap<BriefCommitKey, Option<chrono::DateTime<chrono::Utc>>>;
+
+    static CACHE: OnceLock<Mutex<BriefCommitCache>> = OnceLock::new();
     let key = (repo.to_path_buf(), rel.to_string());
     let map = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(guard) = map.lock() {

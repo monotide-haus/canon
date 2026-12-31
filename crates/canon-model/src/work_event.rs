@@ -772,8 +772,8 @@ pub fn compute_receipt_sha256(
         "basis_rev": basis_rev,
         "issuer_session": issuer_session,
     });
-    let canonical = crate::jcs::canonicalize_value(&payload)
-        .unwrap_or_else(|_| payload.to_string());
+    let canonical =
+        crate::jcs::canonicalize_value(&payload).unwrap_or_else(|_| payload.to_string());
     let hash = Sha256::digest(canonical.as_bytes());
     format!("sha256:{hash:x}")
 }

@@ -70,7 +70,10 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
 
     let report = shop.ok("ada", &["works", "report"]);
     let item = find_report_item(&report, &work);
-    assert!(!item["receiptTampered"].as_bool().unwrap_or(false), "{item:#}");
+    assert!(
+        !item["receiptTampered"].as_bool().unwrap_or(false),
+        "{item:#}"
+    );
     let changed = item["changed"].as_array().unwrap();
     assert_eq!(changed[0]["command"], json!("echo verify-ok-42"));
     assert_eq!(changed[0]["exit_code"], json!(0));
@@ -323,8 +326,14 @@ fn outcome_fallback_distinguished_from_explicit_what_changed_and_daily_counts_re
     // Daily counts appear on both `works report` and `board`
     let report_daily = report["daily"].as_array().expect("daily on works report");
     assert!(!report_daily.is_empty(), "{report:#}");
-    let total_opened: u64 = report_daily.iter().filter_map(|d| d["opened"].as_u64()).sum();
-    let total_closed: u64 = report_daily.iter().filter_map(|d| d["closed"].as_u64()).sum();
+    let total_opened: u64 = report_daily
+        .iter()
+        .filter_map(|d| d["opened"].as_u64())
+        .sum();
+    let total_closed: u64 = report_daily
+        .iter()
+        .filter_map(|d| d["closed"].as_u64())
+        .sum();
     assert_eq!(total_opened, 2);
     assert_eq!(total_closed, 2);
 
@@ -355,7 +364,10 @@ fn issue_527_decision_ref_verifier_rejects_fake_and_accepts_existing_via_file_an
             "--json",
         ],
     );
-    cmd_bad.env("CANON_DECISION_VERIFIER", format!("file:{}", registry.display()));
+    cmd_bad.env(
+        "CANON_DECISION_VERIFIER",
+        format!("file:{}", registry.display()),
+    );
     let out_bad = cmd_bad.output().unwrap();
     assert!(!out_bad.status.success());
     let doc_bad: Value = serde_json::from_slice(&out_bad.stdout).unwrap();
@@ -378,7 +390,10 @@ fn issue_527_decision_ref_verifier_rejects_fake_and_accepts_existing_via_file_an
             "--json",
         ],
     );
-    cmd_ok.env("CANON_DECISION_VERIFIER", format!("file:{}", registry.display()));
+    cmd_ok.env(
+        "CANON_DECISION_VERIFIER",
+        format!("file:{}", registry.display()),
+    );
     let out_ok = cmd_ok.output().unwrap();
     assert!(
         out_ok.status.success(),
@@ -591,7 +606,11 @@ levels:
             "Fix off-by-one in retry timer",
         ],
     );
-    write(shop.repo(), "src/small_fix.rs", "pub fn ok() -> bool { true }\n");
+    write(
+        shop.repo(),
+        "src/small_fix.rs",
+        "pub fn ok() -> bool { true }\n",
+    );
     let small_commit = commit_all(shop.repo(), "small genuine fix");
     shop.ok(
         "ada",
@@ -759,7 +778,10 @@ steps:
             .as_array()
             .unwrap_or(&vec![])
             .iter()
-            .any(|w| w["message"].as_str().unwrap_or("").contains("wf-beta@1.0.0")),
+            .any(|w| w["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("wf-beta@1.0.0")),
         "expected warning naming missing peer workflow: {put_a:#}"
     );
 

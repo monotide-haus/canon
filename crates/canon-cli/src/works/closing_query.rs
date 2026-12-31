@@ -205,7 +205,7 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
         let closing = closing_event.map(|(_, c)| c);
         let closing_session = closing_event
             .and_then(|(ev, _)| ev.envelope.actor.session_id.as_ref())
-            .map(|s| s.as_str());
+            .map(canon_model::SessionId::as_str);
         let day = end.at.format("%Y-%m-%d").to_string();
         daily_map.entry(day).or_default().1 += 1;
         let revalidations: Vec<RevalidationSummary> = found
@@ -344,10 +344,13 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
 
         // 7. Distinguish `[from --outcome] ` fallback entries from explicit `--what-changed` entries
         let from_outcome = closing.is_some_and(|c| {
-            !c.changed.is_empty() && c.changed.iter().any(|e| e.is_outcome_fallback())
+            !c.changed.is_empty()
+                && c.changed
+                    .iter()
+                    .any(canon_model::ChangeEntry::is_outcome_fallback)
         });
-        let has_explicit_what_changed = closing
-            .is_some_and(|c| c.changed.iter().any(|e| !e.is_outcome_fallback()));
+        let has_explicit_what_changed =
+            closing.is_some_and(|c| c.changed.iter().any(|e| !e.is_outcome_fallback()));
         if from_outcome {
             flags.push("outcome_fallback".to_string());
             summary.outcome_fallback += 1;
@@ -363,7 +366,12 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
                 .any(|entry| entry.verify_receipt_seal(closing_session) == Some(false))
         });
         let rev_tampered = found.work.revalidations().any(|(ev, rev)| {
-            let rev_session = ev.envelope.actor.session_id.as_ref().map(|s| s.as_str());
+            let rev_session = ev
+                .envelope
+                .actor
+                .session_id
+                .as_ref()
+                .map(canon_model::SessionId::as_str);
             rev.verify_receipt_seal(rev_session) == Some(false)
         });
         let receipt_tampered = change_tampered || rev_tampered;
@@ -373,9 +381,11 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
         }
 
         // 9. GAP-7 diff hygiene suppressions / dangling deleted refs / outside-scope files
-        let has_hygiene_issue = closing.and_then(|c| c.diff_hygiene.as_ref()).is_some_and(|h| {
-            h.added_suppressions > 0 || h.outside_scope_files > 0 || h.dangling_deleted_refs > 0
-        });
+        let has_hygiene_issue = closing
+            .and_then(|c| c.diff_hygiene.as_ref())
+            .is_some_and(|h| {
+                h.added_suppressions > 0 || h.outside_scope_files > 0 || h.dangling_deleted_refs > 0
+            });
         if has_hygiene_issue {
             flags.push("hygiene_suppressions".to_string());
             summary.hygiene_suppressions += 1;

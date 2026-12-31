@@ -1043,7 +1043,9 @@ mod tests {
         .expect("custom timeout parses");
         assert_eq!(custom.vault.as_ref().map(|v| v.timeout_ms), Some(5_000));
         assert_eq!(
-            field(&format!("{GOOD}vault:\n  indexUrl: ftp://bad.example/index\n")),
+            field(&format!(
+                "{GOOD}vault:\n  indexUrl: ftp://bad.example/index\n"
+            )),
             "vault.indexUrl"
         );
         assert_eq!(
