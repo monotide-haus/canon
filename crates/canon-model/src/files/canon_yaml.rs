@@ -293,6 +293,10 @@ pub struct WorkStageProfile {
     pub allowed_requesters: Vec<String>,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if passes the field by reference"
+)]
 fn is_false(value: &bool) -> bool {
     !*value
 }
