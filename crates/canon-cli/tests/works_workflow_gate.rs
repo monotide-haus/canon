@@ -786,6 +786,8 @@ steps:
             "--severity",
             "note",
             "--introduced-unknown",
+            "--actor",
+            "bo",
             "--summary",
             "early note on v1",
             "--workflow",
