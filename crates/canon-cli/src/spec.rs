@@ -52,6 +52,7 @@ struct EnvVar {
 /// `tests/cli_spec.rs`.
 const ENV_VARS: &[EnvVar] = &[
     EnvVar { name: "CANON_ACTOR", about: "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`" },
+    EnvVar { name: "CANON_DECISION_VERIFIER", about: "External verifier for `decision:<ref>` deliverables in `works close`: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `works.decision_verifier` in `canon.yaml`" },
     EnvVar { name: "CANON_REPOSITORY", about: "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it" },
     EnvVar { name: "CANON_ROLE", about: "The role you act as: planner, implementer, reviewer or orchestrator; `--as` overrides it. Never filters or fails `context` or `skills get`; `schema` does not read it" },
     EnvVar { name: "CANON_SERVER", about: "The URL of the canon server commands work on instead of the files here; `--server` overrides it, and the `remote:` block of canon.yaml stands behind it. Also the server of `login` and `logout`" },

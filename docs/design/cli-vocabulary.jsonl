@@ -19,6 +19,7 @@
 {"id": "artifact", "valueName": "PATH", "concept": "file bound to a record by its sha256"}
 {"id": "as", "valueName": "ROLE", "concept": "the role the invoker acts as"}
 {"id": "as-of", "valueName": "TIMESTAMP", "concept": "point in time a deferral's expiry is judged at"}
+{"id": "attempts", "valueName": "N", "concept": "number of verification attempts made before escalating under non-convergence"}
 {"id": "attribution-method", "valueName": "NAME", "concept": "how token usage was attributed to a closed work"}
 {"id": "audit-result", "valueName": "RESULT", "concept": "outcome of an external audit"}
 {"id": "back", "concept": "mode: a dropped source is there again"}
@@ -81,6 +82,7 @@
 {"id": "environment", "valueName": "TEXT", "concept": "host or device and build a live-proof run was on"}
 {"id": "error", "valueName": "CODE", "concept": "error code to explain"}
 {"id": "errors", "concept": "mode: list every error code"}
+{"id": "escalated-to", "valueName": "TEXT", "concept": "target ticket, owner, or channel escalated to under non-convergence"}
 {"id": "escalation", "valueName": "REF", "concept": "human decision that lets a review round pass the policy's cap"}
 {"id": "estimate-raw-min", "valueName": "N", "concept": "raw duration estimate in minutes for a work"}
 {"id": "evaluation", "valueName": "FILE", "concept": "evaluation bundle"}
@@ -157,6 +159,7 @@
 {"id": "no-promote", "concept": "mode: keep a staged record staged"}
 {"id": "no-wait", "concept": "mode: fail at once when the canon server is away"}
 {"id": "node-kind", "valueName": "KIND", "concept": "kind of node a search hit may be"}
+{"id": "non-convergence", "valueName": "TEXT", "concept": "unmet verification gate escalated instead of faking done on works close"}
 {"id": "non-default-branch", "concept": "mode: record a ci_run for a non-default branch"}
 {"id": "note", "valueName": "TEXT", "concept": "free-text note on a record"}
 {"id": "number", "valueName": "N", "concept": "number of a hold on a work"}
@@ -223,6 +226,7 @@
 {"id": "rows", "valueName": "PATH", "concept": "file of the rows of a work's list, or where they stand"}
 {"id": "run", "valueName": "RUN_ID", "concept": "dispatch run"}
 {"id": "run-outcome", "valueName": "RUN_OUTCOME", "concept": "how a dispatch run ended"}
+{"id": "run-verify", "valueName": "TEXT", "concept": "local verification command run and sealed with a SHA-256 execution receipt"}
 {"id": "same", "valueName": "ITEM_ID", "concept": "item an item is now, when only its name or place changed"}
 {"id": "scenario", "valueName": "SCENARIO_ID", "concept": "scenario"}
 {"id": "schemas", "concept": "mode: print the JSON Schemas a command's refs reach"}

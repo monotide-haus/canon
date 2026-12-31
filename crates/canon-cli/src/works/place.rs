@@ -27,6 +27,15 @@ use crate::cli::AuthorArgs;
 use crate::cli_error::{refused, CliError};
 use crate::items::Lines;
 
+/// Where a configured external decision verifier came from (#527).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum DecisionVerifierSource {
+    /// Operator-controlled `CANON_DECISION_VERIFIER` environment variable.
+    Env(String),
+    /// Repository `canon.yaml` `works.decision_verifier` setting (ignored on `canon-server`).
+    RepoConfig(String),
+}
+
 /// What a run knows of the works.
 #[derive(Debug)]
 pub(crate) struct Place {
@@ -42,6 +51,8 @@ pub(crate) struct Place {
     pub(crate) private: Option<PathBuf>,
     /// After how many seconds without a call a hold is silent.
     pub(crate) silent_after: i64,
+    /// Optional external decision verifier (HTTP URL template, file allowlist, or env command) for `decision:<ref>` (#527).
+    pub(crate) decision_verifier: Option<DecisionVerifierSource>,
     /// Whether the server knows that an earlier call with the same key was recorded.
     pub(crate) repeat: bool,
     /// The sessions that called the server lately.
@@ -170,7 +181,13 @@ pub(crate) fn database(repo: &Path) -> Result<PathBuf, CliError> {
 impl Place {
     /// The place without reading a record; without a server on the file itself or, with `as_copy`, on a copy of it.
     fn open(repo: &Path, as_copy: bool) -> Result<Place, CliError> {
-        let silent_after = i64::from(settings(repo)?.silent_after_hours) * 3600;
+        let works_cfg = settings(repo)?;
+        let silent_after = i64::from(works_cfg.silent_after_hours) * 3600;
+        let env_verifier = std::env::var("CANON_DECISION_VERIFIER")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .map(DecisionVerifierSource::Env);
         let place = if let Some(told) = told()? {
             if told.asks {
                 note::ask();
@@ -193,6 +210,7 @@ impl Place {
                 served: true,
                 private: told.private.map(PathBuf::from),
                 silent_after,
+                decision_verifier: env_verifier,
                 repeat: told.repeat,
                 seen: told.seen,
                 is_copy: false,
@@ -223,6 +241,11 @@ impl Place {
                 served: false,
                 private: None,
                 silent_after,
+                decision_verifier: env_verifier.or_else(|| {
+                    works_cfg
+                        .decision_verifier
+                        .map(DecisionVerifierSource::RepoConfig)
+                }),
                 repeat: false,
                 seen: Vec::new(),
                 is_copy: as_copy,

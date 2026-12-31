@@ -1094,6 +1094,13 @@
       "description": "`works:`: how canon keeps who holds a work.",
       "type": "object",
       "properties": {
+        "decision_verifier": {
+          "description": "Optional external decision verifier (HTTP URL template with `{ref}` or local command) used by `canon works close` to verify `decision:<ref>` exists (#527).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "silent_after_hours": {
           "description": "After how many hours without a call from its session a hold is free for another (default `24`, minimum `1`).",
           "type": "integer",

@@ -95,6 +95,163 @@ export interface ScenarioLedger {
   scenarios: ScenarioItem[];
 }
 
+export interface DailyWorkCount {
+  date: string;
+  opened: number;
+  closed: number;
+}
+
+export interface WorkflowSkipSummary {
+  repo?: string;
+  change: string;
+  workflow: string;
+  step: string;
+  actor: string;
+  rationale?: string;
+  at: string;
+}
+
+export interface BoardWait {
+  event: string;
+  kind: string;
+  waitKind?: string;
+  on: string;
+  note?: string;
+  until?: string;
+}
+
+export interface BoardWork {
+  id: string;
+  state: string;
+  kind?: string;
+  title?: string;
+  askedBy?: string;
+  receiver?: string;
+  openedAt?: string;
+  movedAt?: string;
+  closedAt?: string;
+  closedBy?: string;
+  holder?: { actor: string; session: string; since: string; silent?: boolean };
+  waits: BoardWait[];
+  overdue: BoardWait[];
+  openAsks: { to?: string; question: string; blocking: boolean }[];
+  unverifiedLink: boolean;
+  unknownActivity: boolean;
+  emptyEvidenceClose: boolean;
+  directiveBackrefMissing: boolean;
+}
+
+export interface BoardBlocker {
+  repo?: string;
+  source?: string;
+  id?: string;
+  kind?: string;
+  summary?: string;
+}
+
+export interface BoardSummary {
+  worksTotal: number;
+  worksOpen: number;
+  worksBlocked: number;
+  worksClosed: number;
+  milestonesTotal: number;
+  milestonesDone: number;
+  milestonesLate: number;
+  subjectsTotal: number;
+  subjectsBlocked: number;
+  blockersTotal: number;
+  openAsks: number;
+  overdueWaits: number;
+  alerts?: {
+    total: number;
+    unverifiedLink: number;
+    unknownActivity: number;
+    emptyEvidenceClose: number;
+    directiveBackrefMissing: number;
+  };
+}
+
+export interface RepoBoard {
+  asOf: string;
+  repository: string;
+  health: "ok" | "degraded" | "blocked" | string;
+  summary: BoardSummary;
+  works: BoardWork[];
+  blockers: BoardBlocker[];
+  hotSheet?: {
+    completed: string;
+    atRiskOrBlocked: string;
+    needsDecision: string;
+  };
+  daily?: DailyWorkCount[];
+  workflowSkips?: WorkflowSkipSummary[];
+}
+
+export interface PortfolioRepo {
+  repo: string;
+  health: string;
+  summary: Partial<BoardSummary>;
+  blockers: BoardBlocker[];
+  daily?: DailyWorkCount[];
+  workflowSkips?: WorkflowSkipSummary[];
+}
+
+export interface PortfolioBoard {
+  asOf: string;
+  since?: string;
+  repos: PortfolioRepo[];
+  errors: { repo: string; error: string }[];
+  omittedRepos: number;
+  summary: {
+    reposTotal: number;
+    reposHealthy: number;
+    worksOpen: number;
+    worksBlocked: number;
+    milestonesTotal: number;
+    milestonesDone: number;
+    milestonesAtRisk: number;
+    milestonesLate: number;
+    waitingOnOperator: number;
+  };
+  waitingOnOperator: {
+    repo?: string;
+    workId?: string;
+    title?: string;
+    question?: string;
+    summary?: string;
+  }[];
+  hotSheet: {
+    completed: { repo?: string; id?: string; kind?: string; summary?: string }[];
+    atRiskOrBlocked: {
+      repo?: string;
+      id?: string;
+      source?: string;
+      summary?: string;
+      title?: string;
+    }[];
+    needsDecision: { repo?: string; workId?: string; question?: string; summary?: string }[];
+  };
+  daily?: DailyWorkCount[];
+  workflowSkips?: WorkflowSkipSummary[];
+}
+
+export interface VaultResearchItem {
+  id: string;
+  title: string;
+  kind?: string;
+  status?: string;
+  updatedAt?: string;
+  path?: string;
+  tags?: string[];
+}
+
+export interface VaultResearchResponse {
+  configured: boolean;
+  total: number;
+  items: VaultResearchItem[];
+  error?: string;
+}
+
 export type PartState = "present" | "missing" | "unreadable";
 
 export interface Part<T> {
@@ -295,6 +452,25 @@ export const readSpec = (repository: string, id: string) =>
 
 export const readScenarios = (repository: string) =>
   call<ScenarioLedger>(`${repositoryPath(repository)}/scenarios`);
+
+export const readPortfolioBoard = (since?: string) =>
+  call<PortfolioBoard>(
+    since ? `/web/api/board?since=${encodeURIComponent(since)}` : "/web/api/board",
+  );
+
+export const readRepoBoard = (repository: string, since?: string) =>
+  call<RepoBoard>(
+    since
+      ? `${repositoryPath(repository)}/board?since=${encodeURIComponent(since)}`
+      : `${repositoryPath(repository)}/board`,
+  );
+
+export const readVaultResearch = (query = "", limit = 20) => {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  params.set("limit", String(limit));
+  return call<VaultResearchResponse>(`/web/api/vault/research?${params.toString()}`);
+};
 
 /** `reloads` as in every read; a re-read after a press does not load the page away from its answer. */
 export const readChange = (repository: string, change: string, reloads = true) =>

@@ -1,4 +1,4 @@
-canon 0.78.0
+canon 0.79.0
 policy: .canon/policy.yaml
   evidence-missing: error (scope: all), from the beginning
   evidence-divergent: error (scope: all), from the beginning

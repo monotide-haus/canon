@@ -196,6 +196,200 @@ fn is_valid_decision_ref(repo: &Path, reference: &str) -> bool {
         && has_digit
 }
 
+/// Outcome of checking an external `decision:<ref>` identifier (#527).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum DecisionCheck {
+    Exists,
+    NotFound(String),
+    Unavailable(String),
+}
+
+/// Injectable external decision verifier seam so `decision:<ref>` existence checks are
+/// deterministic in unit tests and pluggable in production (#527).
+pub(crate) trait DecisionVerifier {
+    fn verify(&self, reference: &str) -> DecisionCheck;
+}
+
+/// Default production decision verifier driven by `works.decision_verifier` / `CANON_DECISION_VERIFIER`.
+///
+/// Supported specs:
+/// - `http://...` or `https://...`: performs HTTP GET (no redirects) to the URL with `{ref}` substituted
+///   (or `?ref=<ref>` appended before any `#fragment`); HTTP 2xx => `Exists`, HTTP 404/410 => `NotFound`,
+///   other status or transport error => `Unavailable`.
+/// - `file:<path>`: reads a newline-separated allowlist file of known decision IDs (deterministic, no subprocess).
+///   When configured in repository `canon.yaml`, the canonical path must stay inside the repository root.
+/// - any other string: runs `sh -c "<cmd> \"$1\"" -- <ref>` ONLY when supplied by the operator-controlled
+///   `CANON_DECISION_VERIFIER` environment variable in local CLI mode (never from `canon.yaml` or `canon-server`).
+struct ConfiguredDecisionVerifier<'a> {
+    source: &'a super::place::DecisionVerifierSource,
+    repo: &'a Path,
+}
+
+fn percent_encode_ref(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for b in input.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+impl DecisionVerifier for ConfiguredDecisionVerifier<'_> {
+    fn verify(&self, reference: &str) -> DecisionCheck {
+        let (spec, from_env) = match self.source {
+            super::place::DecisionVerifierSource::Env(s) => (s.trim(), true),
+            super::place::DecisionVerifierSource::RepoConfig(s) => (s.trim(), false),
+        };
+        if let Some(list_path) = spec.strip_prefix("file:") {
+            let trimmed = list_path.trim();
+            let path = Path::new(trimmed);
+            let full = if path.is_absolute() {
+                path.to_path_buf()
+            } else {
+                self.repo.join(path)
+            };
+            let target = if from_env {
+                full
+            } else {
+                let Ok(canon_repo) = std::fs::canonicalize(self.repo) else {
+                    return DecisionCheck::Unavailable(
+                        "could not resolve repository root for `works.decision_verifier`"
+                            .to_string(),
+                    );
+                };
+                let Ok(canon_target) = std::fs::canonicalize(&full) else {
+                    return DecisionCheck::Unavailable(format!(
+                        "decision verifier file `{trimmed}` could not be resolved inside the repository"
+                    ));
+                };
+                if !canon_target.starts_with(&canon_repo) {
+                    return DecisionCheck::Unavailable(format!(
+                        "repository `works.decision_verifier` file `{trimmed}` must stay inside the repository root"
+                    ));
+                }
+                canon_target
+            };
+            match std::fs::read_to_string(&target) {
+                Ok(text) => {
+                    if text.lines().map(str::trim).any(|line| line == reference) {
+                        DecisionCheck::Exists
+                    } else {
+                        DecisionCheck::NotFound(format!(
+                            "`decision:{reference}` was not found in {}",
+                            target.display()
+                        ))
+                    }
+                }
+                Err(err) => DecisionCheck::Unavailable(format!(
+                    "decision verifier file `{}` could not be read: {err}",
+                    target.display()
+                )),
+            }
+        } else if spec.starts_with("http://") || spec.starts_with("https://") {
+            let encoded = percent_encode_ref(reference);
+            let url = if spec.contains("{ref}") {
+                spec.replace("{ref}", &encoded)
+            } else {
+                let (base, frag) = match spec.split_once('#') {
+                    Some((b, f)) => (b, Some(f)),
+                    None => (spec, None),
+                };
+                let sep = if base.contains('?') { '&' } else { '?' };
+                match frag {
+                    Some(f) => format!("{base}{sep}ref={encoded}#{f}"),
+                    None => format!("{base}{sep}ref={encoded}"),
+                }
+            };
+            let agent: ureq::Agent = ureq::Agent::config_builder()
+                .timeout_global(Some(std::time::Duration::from_secs(5)))
+                .http_status_as_error(false)
+                .max_redirects(0)
+                .build()
+                .into();
+            match agent.get(&url).call() {
+                Ok(resp) => match resp.status().as_u16() {
+                    200..=299 => DecisionCheck::Exists,
+                    404 | 410 => DecisionCheck::NotFound(format!(
+                        "external decision verifier returned HTTP {} for `decision:{reference}`",
+                        resp.status().as_u16()
+                    )),
+                    code => DecisionCheck::Unavailable(format!(
+                        "external decision verifier returned HTTP {code} for `decision:{reference}`"
+                    )),
+                },
+                Err(err) => DecisionCheck::Unavailable(format!(
+                    "external decision verifier request failed for `decision:{reference}`: {err}"
+                )),
+            }
+        } else {
+            if crate::served::served() || !from_env {
+                return DecisionCheck::Unavailable(
+                    "command-based decision verifier is only allowed via `CANON_DECISION_VERIFIER` in local CLI mode; use an `http(s)://` or in-repo `file:` verifier in `canon.yaml`"
+                        .to_string(),
+                );
+            }
+            match std::process::Command::new("sh")
+                .arg("-c")
+                .arg(format!("{spec} \"$1\""))
+                .arg("--")
+                .arg(reference)
+                .current_dir(self.repo)
+                .output()
+            {
+                Ok(out) if out.status.success() => DecisionCheck::Exists,
+                Ok(out) => {
+                    let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                    let msg = if detail.is_empty() {
+                        format!("external decision verifier rejected `decision:{reference}`")
+                    } else {
+                        format!(
+                            "external decision verifier rejected `decision:{reference}`: {detail}"
+                        )
+                    };
+                    if out.status.code() == Some(1) {
+                        DecisionCheck::NotFound(msg)
+                    } else {
+                        DecisionCheck::Unavailable(msg)
+                    }
+                }
+                Err(err) => DecisionCheck::Unavailable(format!(
+                    "failed to invoke decision verifier for `decision:{reference}`: {err}"
+                )),
+            }
+        }
+    }
+}
+
+/// Verifies `decision:<reference>` with an injectable verifier, failing closed on NotFound or Unavailable (#527).
+pub(crate) fn verify_decision_ref_with(
+    verifier: &dyn DecisionVerifier,
+    row: Deliverable,
+    reference: &str,
+) -> Result<(), CliError> {
+    match verifier.verify(reference) {
+        DecisionCheck::Exists => Ok(()),
+        DecisionCheck::NotFound(why) => Err(invalid(
+            "/delivered",
+            format!(
+                "the result of `{}`, `decision:{reference}`, does not exist externally: {why}",
+                row.as_str()
+            ),
+            "pass a real, existing decision identifier (ticket, issue, or ADR) that the decision verifier recognizes",
+        )),
+        DecisionCheck::Unavailable(why) => Err(invalid(
+            "/delivered",
+            format!(
+                "could not verify `decision:{reference}` for `{}`: {why}",
+                row.as_str()
+            ),
+            "check `works.decision_verifier` / `CANON_DECISION_VERIFIER` availability and retry",
+        )),
+    }
+}
+
 /// Where a result is, as `--delivered` says it.
 fn place_of(place: &Place, row: Deliverable, value: &str) -> Result<ResultPlace, CliError> {
     let repo = &place.repo;
@@ -214,6 +408,10 @@ fn place_of(place: &Place, row: Deliverable, value: &str) -> Result<ResultPlace,
     }
     if let Some(reference) = value.strip_prefix("decision:").map(str::trim) {
         if is_valid_decision_ref(repo, reference) {
+            if let Some(source) = place.decision_verifier.as_ref() {
+                let verifier = ConfiguredDecisionVerifier { source, repo };
+                verify_decision_ref_with(&verifier, row, reference)?;
+            }
             return Ok(ResultPlace::Decision(reference.to_string()));
         }
         return Err(invalid(
@@ -670,8 +868,168 @@ fn read_workflow_events(repo: &Path) -> Result<Vec<WorkflowEvent>, CliError> {
         .collect()
 }
 
+/// Structural thresholds for detecting new-feature work disguised as `work_kind: fix`.
+/// Strictly structural (new non-test source files + added non-test lines, or unshipped linked subject) — never prose word matching.
+const FIX_GUARD_MIN_NEW_FILES: usize = 3;
+const FIX_GUARD_MIN_NEW_LINES: usize = 200;
+
+fn is_non_test_source_path(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    !(lower.starts_with(".canon/")
+        || lower.ends_with(".md")
+        || lower.ends_with(".txt")
+        || lower.ends_with(".lock")
+        || lower.ends_with(".json")
+        || lower.contains("/tests/")
+        || lower.starts_with("tests/")
+        || lower.contains("__tests__")
+        || lower.contains(".test.")
+        || lower.contains(".spec.")
+        || lower.ends_with("_test.rs")
+        || lower.ends_with("_test.go"))
+}
+
+/// Checks purely structural signals that a `fix` work introduced a new feature without a started workflow.
+/// Returns `Some(reason)` when the structural guard trips, or `None` for normal fixes.
+fn structural_fix_feature_signal(
+    place: &Place,
+    results: &[WorkResult],
+    candidates: &[ChangeId],
+) -> Option<String> {
+    // Signal 1: linked change belongs to a subject that has never been `shipped` or `adopted`
+    // (still in `proposed`, `specced`, `building`, or `verifying`).
+    let ledger = place.repo.join(paths::LEDGER_DIR);
+    if !candidates.is_empty() && ledger.is_dir() {
+        let snapshot = canon_store::snapshot::Snapshot::new(&ledger);
+        let mut change_subjects: std::collections::HashMap<
+            String,
+            std::collections::BTreeSet<String>,
+        > = std::collections::HashMap::new();
+        if let Ok(read) = snapshot.ledger(RecordKind::Change) {
+            for raw in &read.records {
+                let Some(cid) = raw.0.get("change_id").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                if let Some(sids) = raw.0.get("subject_ids").and_then(|v| v.as_array()) {
+                    for sid in sids.iter().filter_map(|v| v.as_str()) {
+                        change_subjects
+                            .entry(cid.to_string())
+                            .or_default()
+                            .insert(sid.to_string());
+                    }
+                }
+                if let Some(sid) = raw.0.get("subject_id").and_then(|v| v.as_str()) {
+                    change_subjects
+                        .entry(cid.to_string())
+                        .or_default()
+                        .insert(sid.to_string());
+                }
+            }
+        }
+        let mut subject_states: std::collections::HashMap<String, Vec<String>> =
+            std::collections::HashMap::new();
+        if let Ok(read) = snapshot.ledger(RecordKind::Subject) {
+            for raw in &read.records {
+                let Some(sid) = raw.0.get("subject_id").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                if let Some(st) = raw.0.get("status").and_then(|v| v.as_str()) {
+                    subject_states
+                        .entry(sid.to_string())
+                        .or_default()
+                        .push(st.to_string());
+                }
+                if let Some(cids) = raw.0.get("change_ids").and_then(|v| v.as_array()) {
+                    for cid in cids.iter().filter_map(|v| v.as_str()) {
+                        change_subjects
+                            .entry(cid.to_string())
+                            .or_default()
+                            .insert(sid.to_string());
+                    }
+                }
+            }
+        }
+        for cid in candidates {
+            if let Some(sids) = change_subjects.get(cid.as_str()) {
+                for sid in sids {
+                    if let Some(states) = subject_states.get(sid) {
+                        let ever_shipped = states
+                            .iter()
+                            .any(|s| matches!(s.as_str(), "shipped" | "adopted"));
+                        let pre_ship = states.iter().any(|s| {
+                            matches!(
+                                s.as_str(),
+                                "proposed" | "specced" | "building" | "verifying"
+                            )
+                        });
+                        if !ever_shipped && pre_ship {
+                            let latest = states.last().map_or("unshipped", String::as_str);
+                            return Some(format!(
+                                "linked change `{}` targets subject `{sid}` which is still `{latest}` (never shipped); new-feature work cannot bypass `workflows.required` as `work_kind: fix`",
+                                cid.as_str()
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Signal 2: delivered commit(s) add >= 3 brand-new non-test source files AND >= 200 added lines.
+    if place.is_without_code() {
+        return None;
+    }
+    let mut new_files: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut new_lines: usize = 0;
+    for result in results {
+        let ResultPlace::Commit(sha) = &result.is else {
+            continue;
+        };
+        let Ok(out) = canon_store::git::GitCall::new(&place.repo)
+            .args([
+                "diff-tree",
+                "--root",
+                "-m",
+                "--first-parent",
+                "--no-commit-id",
+                "-r",
+                "--numstat",
+                "--diff-filter=A",
+                sha,
+            ])
+            .run()
+        else {
+            continue;
+        };
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        for line in stdout.lines() {
+            let mut cols = line.split('\t');
+            let (Some(added_str), Some(_deleted_str), Some(path)) =
+                (cols.next(), cols.next(), cols.next())
+            else {
+                continue;
+            };
+            if !is_non_test_source_path(path) {
+                continue;
+            }
+            if let Ok(added) = added_str.parse::<usize>() {
+                if new_files.insert(path.to_string()) {
+                    new_lines = new_lines.saturating_add(added);
+                }
+            }
+        }
+    }
+    if new_files.len() >= FIX_GUARD_MIN_NEW_FILES && new_lines >= FIX_GUARD_MIN_NEW_LINES {
+        return Some(format!(
+            "delivered commit(s) add {} new non-test source file(s) (+{new_lines} lines), exceeding structural `fix` scope (>= {FIX_GUARD_MIN_NEW_FILES} new files and >= {FIX_GUARD_MIN_NEW_LINES} added lines) without a started workflow",
+            new_files.len()
+        ));
+    }
+    None
+}
+
 /// Enforces that qualifying works (`build`, or `documentation` targeting `design#`) have a started workflow
-/// when `canon.yaml` sets `workflows.required: true` (0.77.1).
+/// when `canon.yaml` sets `workflows.required: true` (0.77.1), plus structural `fix`-vs-new-feature guard (0.79).
 ///
 /// Returns `Ok(None)` when allowed normally, `Ok(Some(warning))` when the work was opened before
 /// `workflows.works_since` and closes with `workflow_unstarted: true` recorded, or `Err` when refused.
@@ -686,10 +1044,15 @@ fn check_workflow_started(
     if !config.required {
         return Ok(None);
     }
-    if !needs_workflow(opening) && args.change.is_none() {
+    let candidates = candidate_changes(&place.repo, opening, results, args.change.as_ref());
+    let fix_signal = if opening.work_kind == WorkKind::Fix && args.change.is_none() {
+        structural_fix_feature_signal(place, results, &candidates)
+    } else {
+        None
+    };
+    if !needs_workflow(opening) && args.change.is_none() && fix_signal.is_none() {
         return Ok(None);
     }
-    let candidates = candidate_changes(&place.repo, opening, results, args.change.as_ref());
     let events = read_workflow_events(&place.repo)?;
     let mut defs: Option<crate::workflow::define::Definitions> = None;
     let mut any_started = false;
@@ -765,7 +1128,9 @@ fn check_workflow_started(
         return Ok(None);
     }
 
-    let reason = if candidates.is_empty() {
+    let reason = if let Some(signal) = fix_signal {
+        format!("work {} (`fix`): {signal}", found.id)
+    } else if candidates.is_empty() {
         format!(
             "work {} (`{}`) has no linked change with a started workflow (`canon.yaml` sets `workflows.required: true`)",
             found.id,
@@ -812,7 +1177,9 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         "whatChanged": args.what_changed, "verifiedAt": args.verified_at,
         "observationSurface": args.observation_surface.map(|s| canon_model::work_event::ObservationSurface::from(s).as_str()),
         "basisRev": args.basis_rev, "verifyCommand": args.verify_command, "verifyExitCode": args.verify_exit_code,
-        "verifyOutput": args.verify_output, "requested": args.requested, "unmet": args.unmet,
+        "verifyOutput": args.verify_output, "runVerify": args.run_verify,
+        "nonConvergence": args.non_convergence, "attempts": args.attempts, "escalatedTo": args.escalated_to,
+        "requested": args.requested, "unmet": args.unmet,
         "noChangeReason": args.no_change_reason, "closingReport": args.closing_report,
     });
     if let Some(v) = args.actual_active_min {
@@ -922,7 +1289,21 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
                 at: Utc::now(),
             })
         };
-        let narrative = super::closing_report::build_closing_narrative(place, found, args)?;
+        let declared_scope: Option<Vec<String>> = args.change.as_ref().and_then(|cid| {
+            let brief_path = crate::brief::canon_brief(&place.repo, cid)?;
+            let text = canon_store::eio::read_to_string(&brief_path).ok()?;
+            let paths = canon_ingest::brief::parse(&text)
+                .frontmatter
+                .map_or_default(|fm| fm.touched_paths);
+            (!paths.is_empty()).then_some(paths)
+        });
+        let narrative = super::closing_report::build_closing_narrative(
+            place,
+            found,
+            args,
+            Some(call.caller.session.as_str()),
+            declared_scope.as_deref(),
+        )?;
         let closing = WorkClosing {
             results,
             rows,
@@ -933,6 +1314,8 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             unmet: narrative.unmet,
             no_change_reason: narrative.no_change_reason,
             closing_rev: narrative.closing_rev,
+            diff_hygiene: narrative.diff_hygiene,
+            non_convergence: narrative.non_convergence,
             actual_active_min: args.actual_active_min,
             actual_subagent_min: args.actual_subagent_min,
             actual_wait_min: args.actual_wait_min,

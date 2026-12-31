@@ -81,6 +81,11 @@ release-check:
     python3 scripts/test-wait-npm.py
     python3 scripts/test-pr-aggregate.py
 
+# Pre-release compatibility check against installed `forca` (`works open` -> checkpoint -> `works close`).
+forca-compat:
+    cargo build --locked -p canon-cli
+    bash scripts/check-forca-compat.sh {{ target }}/debug/canon
+
 # The npm launcher's tests (test.yml `launcher`).
 launcher:
     bun install --frozen-lockfile

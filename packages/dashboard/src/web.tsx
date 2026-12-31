@@ -20,17 +20,22 @@ import {
   readBriefs,
   readChange,
   readMe,
+  readPortfolioBoard,
+  readRepoBoard,
   readScenarios,
   readSpec,
   readSpecs,
   type BriefList,
   type ChangeView,
   type Me,
+  type PortfolioBoard,
+  type RepoBoard,
   type ScenarioLedger,
   type SpecDetail,
   type SpecList,
 } from "./web-api";
 import { returnToApproval } from "./web-approve";
+import { portfolioBoardHref, PortfolioBoardPage, repoBoardHref, RepoBoardPage } from "./web-board";
 import { ChangePage } from "./web-change";
 import { Briefs, Repositories, repositoryHref } from "./web-list";
 import { scenariosHref, ScenariosPage } from "./web-scenarios";
@@ -41,6 +46,8 @@ import { TARGET } from "./web-target";
 
 type Route =
   | { page: "home" }
+  | { page: "portfolio-board" }
+  | { page: "repo-board"; repository: string }
   | { page: "briefs"; repository: string }
   | { page: "change"; repository: string; change: string }
   | { page: "specs"; repository: string }
@@ -56,7 +63,10 @@ function routeOf(pathname: string): Route {
     .map(decodeURIComponent);
   const [owner, name, section, item] = parts;
   if (parts.length === 0) return { page: "home" };
+  if (parts.length === 1 && owner === "board") return { page: "portfolio-board" };
   if (parts.length === 2) return { page: "briefs", repository: `${owner}/${name}` };
+  if (parts.length === 3 && section === "board")
+    return { page: "repo-board", repository: `${owner}/${name}` };
   if (parts.length === 3 && section === "specs")
     return { page: "specs", repository: `${owner}/${name}` };
   if (parts.length === 3 && section === "scenarios")
@@ -70,6 +80,8 @@ function routeOf(pathname: string): Route {
 
 type Content =
   | { page: "home" }
+  | { page: "portfolio-board"; board: PortfolioBoard }
+  | { page: "repo-board"; repository: string; board: RepoBoard }
   | { page: "briefs"; repository: string; list: BriefList }
   | {
       page: "change";
@@ -86,6 +98,9 @@ type Content =
   | { page: "none" };
 
 async function read(route: Route): Promise<Content> {
+  if (route.page === "portfolio-board") return { ...route, board: await readPortfolioBoard() };
+  if (route.page === "repo-board")
+    return { ...route, board: await readRepoBoard(route.repository) };
   if (route.page === "briefs") return { ...route, list: await readBriefs(route.repository) };
   if (route.page === "specs") return { ...route, list: await readSpecs(route.repository) };
   if (route.page === "spec")
@@ -108,9 +123,10 @@ async function read(route: Route): Promise<Content> {
 /** Who is signed on, as the header named them last: the next page has it before its own answer. */
 const WHO = "canon.who";
 
-type RepoSection = "briefs" | "specs" | "scenarios";
+type RepoSection = "board" | "briefs" | "specs" | "scenarios";
 
 function sectionOf(route: Route): RepoSection | undefined {
+  if (route.page === "repo-board") return "board";
   if (route.page === "briefs" || route.page === "change") return "briefs";
   if (route.page === "specs" || route.page === "spec") return "specs";
   if (route.page === "scenarios") return "scenarios";
@@ -121,12 +137,14 @@ function Frame({
   who,
   repository,
   section,
+  isPortfolioBoard,
   view,
   children,
 }: {
   who?: string;
   repository?: string;
   section?: RepoSection;
+  isPortfolioBoard?: boolean;
   /** Which page `children` is: another one crosses into its place. */
   view: string;
   children: ReactNode;
@@ -162,6 +180,15 @@ function Frame({
                     {repository}
                   </a>
                 </>
+              ) : isPortfolioBoard ? (
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground">
+                    /
+                  </span>
+                  <a className={TARGET} href={portfolioBoardHref()}>
+                    board
+                  </a>
+                </>
               ) : null}
             </nav>
             <Presence
@@ -176,6 +203,13 @@ function Frame({
           </div>
           {repository && section ? (
             <SegmentedNav aria-label="Repository views">
+              <SegmentedNavLink
+                className={TARGET}
+                href={repoBoardHref(repository)}
+                isCurrent={section === "board"}
+              >
+                Board
+              </SegmentedNavLink>
               <SegmentedNavLink
                 className={TARGET}
                 href={repositoryHref(repository)}
@@ -279,7 +313,10 @@ function Unreadable({ route, status, message }: { route: Route; status: number; 
     back = { href: specsHref(route.repository), label: "All specs" };
   else if (
     absent &&
-    (route.page === "briefs" || route.page === "specs" || route.page === "scenarios")
+    (route.page === "briefs" ||
+      route.page === "repo-board" ||
+      route.page === "specs" ||
+      route.page === "scenarios")
   )
     back = { href: "/web/", label: "All repositories" };
   return (
@@ -364,6 +401,9 @@ function Web({ route }: { route: Route }) {
     else if (failure) document.body.dataset.status = "error";
     if (content?.page === "change")
       document.title = `${content.change.title ?? content.change.change} · canon`;
+    else if (content?.page === "portfolio-board") document.title = "Board · canon";
+    else if (content?.page === "repo-board")
+      document.title = `Board · ${content.repository} · canon`;
     else if (content?.page === "specs") document.title = `Specs · ${content.repository} · canon`;
     else if (content?.page === "spec") document.title = `${content.spec.path} · canon`;
     else if (content?.page === "scenarios")
@@ -382,6 +422,10 @@ function Web({ route }: { route: Route }) {
   } else if (content && me) {
     view = content.page === "change" ? `change-${content.reads ?? 0}` : "content";
     if (content.page === "home") page = <Repositories repositories={me.repositories} />;
+    else if (content.page === "portfolio-board")
+      page = <PortfolioBoardPage initial={content.board} />;
+    else if (content.page === "repo-board")
+      page = <RepoBoardPage repository={content.repository} initial={content.board} />;
     else if (content.page === "briefs")
       page = <Briefs repository={content.repository} me={me} list={content.list} />;
     else if (content.page === "specs")
@@ -408,8 +452,13 @@ function Web({ route }: { route: Route }) {
     <Frame
       view={view}
       who={me ? (me.email ?? me.name) : (sessionStorage.getItem(WHO) ?? undefined)}
-      repository={route.page === "home" || route.page === "none" ? undefined : route.repository}
+      repository={
+        route.page === "home" || route.page === "portfolio-board" || route.page === "none"
+          ? undefined
+          : route.repository
+      }
       section={sectionOf(route)}
+      isPortfolioBoard={route.page === "portfolio-board"}
     >
       {page}
     </Frame>

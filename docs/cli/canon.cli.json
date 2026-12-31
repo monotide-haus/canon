@@ -3066,6 +3066,7 @@
                 "asOf",
                 "blockers",
                 "burnup",
+                "daily",
                 "delta",
                 "directives",
                 "health",
@@ -3084,6 +3085,7 @@
                 "uncountedPrivate",
                 "unlinkedWorks",
                 "unread",
+                "workflowSkips",
                 "works"
               ],
               "records": ""
@@ -3801,6 +3803,13 @@
                   }
                 ]
               },
+              "daily": {
+                "description": "Daily opened/closed work counts (`YYYY-MM-DD` UTC, 0.79).",
+                "items": {
+                  "$ref": "#/schemas/DailyWorkCount"
+                },
+                "type": "array"
+              },
               "delta": {
                 "anyOf": [
                   {
@@ -3910,6 +3919,13 @@
               "unread": {
                 "items": {
                   "$ref": "#/schemas/Unread"
+                },
+                "type": "array"
+              },
+              "workflowSkips": {
+                "description": "Workflow skips recorded in this repository with actor and rationale (0.79).",
+                "items": {
+                  "$ref": "#/schemas/WorkflowSkipSummary"
                 },
                 "type": "array"
               },
@@ -4604,6 +4620,30 @@
               }
             ]
           },
+          "DailyWorkCount": {
+            "description": "Daily opened/closed work counts grouped by UTC date (`YYYY-MM-DD`, 0.79).",
+            "properties": {
+              "closed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "date": {
+                "type": "string"
+              },
+              "opened": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "date",
+              "opened",
+              "closed"
+            ],
+            "type": "object"
+          },
           "DirectiveInto": {
             "description": "An item a directive is settled into.",
             "properties": {
@@ -5215,6 +5255,40 @@
               "withdrawn"
             ],
             "type": "string"
+          },
+          "WorkflowSkipSummary": {
+            "description": "One skipped workflow step surfaced with its actor and rationale (0.79).",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "change": {
+                "type": "string"
+              },
+              "rationale": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "step": {
+                "type": "string"
+              },
+              "workflow": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change",
+              "workflow",
+              "step",
+              "actor",
+              "at"
+            ],
+            "type": "object"
           }
         }
       }
@@ -79465,6 +79539,60 @@
             "domain": {
               "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
             },
+            "help": "Run a verification command locally in the repository root, capture its exit code and output, and seal an execution receipt SHA-256 (local CLI only)",
+            "name": "runVerify",
+            "x-canon": {
+              "option": "--run-verify"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Record a non-convergence escalation instead of faking `Done` when a verification gate repeatedly fails (pair with `--attempts` and `--escalated-to`)",
+            "name": "nonConvergence",
+            "x-canon": {
+              "option": "--non-convergence"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "maximum": 4294967295,
+              "minimum": 0
+            },
+            "help": "Number of verification attempts made before escalating under `--non-convergence` (at least 1)",
+            "name": "attempts",
+            "valueType": "integer",
+            "x-canon": {
+              "option": "--attempts"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Target ticket, owner, or channel escalated to under `--non-convergence`",
+            "name": "escalatedTo",
+            "x-canon": {
+              "option": "--escalated-to"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
             "help": "Accounting for a requested demand (`<demand>=<status>[:<summary>]`, `<demand>=deferred:<to>:<reason>`, or `<demand>=dropped:<reason>`)",
             "name": "requested",
             "repeatable": true,
@@ -80029,6 +80157,12 @@
                 ],
                 "type": "string"
               },
+              "attempts": {
+                "description": "Number of verification attempts made before escalating under `--non-convergence` (at least 1)",
+                "maximum": 4294967295,
+                "minimum": 0,
+                "type": "integer"
+              },
               "attributionMethod": {
                 "description": "How token usage was attributed to this work (`direct` or `session_prorata`)",
                 "enum": [
@@ -80069,6 +80203,11 @@
                 },
                 "type": "array"
               },
+              "escalatedTo": {
+                "description": "Target ticket, owner, or channel escalated to under `--non-convergence`",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "idempotencyKey": {
                 "description": "A repeat of this call with the same key records nothing new and gives the same answer",
                 "pattern": "^[!-~]{1,255}$",
@@ -80088,6 +80227,11 @@
               "noWait": {
                 "description": "Fail at once when the canon server is away for a moment (default: try again for 5 minutes)",
                 "type": "boolean"
+              },
+              "nonConvergence": {
+                "description": "Record a non-convergence escalation instead of faking `Done` when a verification gate repeatedly fails (pair with `--attempts` and `--escalated-to`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
               },
               "number": {
                 "description": "The number of your hold (default: the hold this actor and session have)",
@@ -80132,6 +80276,11 @@
               },
               "rows": {
                 "description": "Where each row of the list stands (default: as last saved), as `works save` takes them; the states are `done`, `open` and `not_applicable`",
+                "type": "string"
+              },
+              "runVerify": {
+                "description": "Run a verification command locally in the repository root, capture its exit code and output, and seal an execution receipt SHA-256 (local CLI only)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
               "session": {
@@ -82113,6 +82262,13 @@
                   "null"
                 ]
               },
+              "receipt_sha256": {
+                "description": "Self-excluding SHA-256 seal (`sha256:<hex>`) over `{command, exit_code, output_excerpt, basis_rev, issuer_session}` (0.79, GAP-6).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "summary": {
                 "description": "Narrative description of what changed (never a bare PR/commit/file reference alone).",
                 "type": "string"
@@ -82192,6 +82348,42 @@
             "required": [
               "demand",
               "status"
+            ],
+            "type": "object"
+          },
+          "DiffHygiene": {
+            "description": "Code-diff hygiene measurements attached to a closing (0.79, GAP-7).\nStrictly structural code-diff telemetry — never prose word matching.",
+            "properties": {
+              "added_suppressions": {
+                "description": "Added lines introducing lint/type suppressions (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `#[allow(`, `// nolint`, `# noqa`).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dangling_deleted_refs": {
+                "description": "Remaining references in the working tree to files deleted by the closing diff.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "outside_scope_files": {
+                "description": "Changed files falling outside the linked change brief's declared `touches:` scope (0 when no scope is declared).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "suppression_lines": {
+                "description": "Sampled `file:line` or `file` entries for added suppression lines (bounded).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "added_suppressions",
+              "outside_scope_files",
+              "dangling_deleted_refs"
             ],
             "type": "object"
           },
@@ -82535,6 +82727,31 @@
                 "type": "array"
               }
             },
+            "type": "object"
+          },
+          "NonConvergence": {
+            "description": "Non-convergence escalation recorded when verification repeatedly fails instead of lowering the bar or faking `Done` (0.79, GAP-8).",
+            "properties": {
+              "attempts": {
+                "description": "Number of attempts made before escalating (at least 1).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "escalated_to": {
+                "description": "Target ticket, owner, or channel the non-convergence was escalated to.",
+                "type": "string"
+              },
+              "unmet_gate": {
+                "description": "Name or description of the verification gate that did not converge.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "unmet_gate",
+              "attempts",
+              "escalated_to"
+            ],
             "type": "object"
           },
           "NotCompared": {
@@ -83303,6 +83520,17 @@
                 "description": "Whether this is the one result of its items that is shown first.",
                 "type": "boolean"
               },
+              "diff_hygiene": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DiffHygiene"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Structural code-diff hygiene measurements computed at close (0.79, GAP-7)."
+              },
               "machine_wait_min": {
                 "format": "uint32",
                 "minimum": 0,
@@ -83317,6 +83545,17 @@
                   "string",
                   "null"
                 ]
+              },
+              "non_convergence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/NonConvergence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Non-convergence escalation recorded instead of lowering the bar or faking `Done` (0.79, GAP-8)."
               },
               "requested": {
                 "description": "Structured accounting for each requested demand (0.78).",
@@ -84539,6 +84778,13 @@
               },
               "output_excerpt": {
                 "description": "Optional short excerpt of the revalidation command output.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "receipt_sha256": {
+                "description": "Self-excluding SHA-256 seal (`sha256:<hex>`) over `{command, exit_code, output_excerpt, basis_rev, issuer_session}` (0.79, GAP-6).",
                 "type": [
                   "string",
                   "null"
@@ -88620,6 +88866,13 @@
                   "null"
                 ]
               },
+              "receipt_sha256": {
+                "description": "Self-excluding SHA-256 seal (`sha256:<hex>`) over `{command, exit_code, output_excerpt, basis_rev, issuer_session}` (0.79, GAP-6).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "summary": {
                 "description": "Narrative description of what changed (never a bare PR/commit/file reference alone).",
                 "type": "string"
@@ -88669,6 +88922,16 @@
                   "null"
                 ]
               },
+              "diffHygiene": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/DiffHygiene"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "directives": {
                 "items": {
                   "type": "string"
@@ -88676,11 +88939,15 @@
                 "type": "array"
               },
               "flags": {
-                "description": "Attention flags detected for this work (`unverified`, `stale_basis`, `self_only`, `non_live_only`, `open_or_missing_demands`, `evicted_or_downgraded`).",
+                "description": "Attention flags detected for this work (`unverified`, `stale_basis`, `self_only`, `non_live_only`, `open_or_missing_demands`, `evicted_or_downgraded`, `outcome_fallback`, `receipt_tampered`, `non_convergence`, `hygiene_suppressions`).",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "fromOutcome": {
+                "description": "True when any closing summary was carried over from `--outcome` (`[from --outcome] `) rather than authored directly for `--what-changed`.",
+                "type": "boolean"
               },
               "id": {
                 "type": "string"
@@ -88690,6 +88957,20 @@
                   "string",
                   "null"
                 ]
+              },
+              "nonConvergence": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/NonConvergence"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "receiptTampered": {
+                "description": "True when any execution receipt SHA-256 failed verification (GAP-6).",
+                "type": "boolean"
               },
               "requested": {
                 "items": {
@@ -88727,6 +89008,30 @@
               "id",
               "closedAt",
               "closedBy"
+            ],
+            "type": "object"
+          },
+          "DailyWorkCount": {
+            "description": "Daily opened/closed work counts grouped by UTC date (`YYYY-MM-DD`, 0.79).",
+            "properties": {
+              "closed": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "date": {
+                "type": "string"
+              },
+              "opened": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "date",
+              "opened",
+              "closed"
             ],
             "type": "object"
           },
@@ -88769,6 +89074,42 @@
             ],
             "type": "object"
           },
+          "DiffHygiene": {
+            "description": "Code-diff hygiene measurements attached to a closing (0.79, GAP-7).\nStrictly structural code-diff telemetry — never prose word matching.",
+            "properties": {
+              "added_suppressions": {
+                "description": "Added lines introducing lint/type suppressions (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `#[allow(`, `// nolint`, `# noqa`).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "dangling_deleted_refs": {
+                "description": "Remaining references in the working tree to files deleted by the closing diff.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "outside_scope_files": {
+                "description": "Changed files falling outside the linked change brief's declared `touches:` scope (0 when no scope is declared).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "suppression_lines": {
+                "description": "Sampled `file:line` or `file` entries for added suppression lines (bounded).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "added_suppressions",
+              "outside_scope_files",
+              "dangling_deleted_refs"
+            ],
+            "type": "object"
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -88805,6 +89146,31 @@
                 "type": "string"
               }
             },
+            "type": "object"
+          },
+          "NonConvergence": {
+            "description": "Non-convergence escalation recorded when verification repeatedly fails instead of lowering the bar or faking `Done` (0.79, GAP-8).",
+            "properties": {
+              "attempts": {
+                "description": "Number of attempts made before escalating (at least 1).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "escalated_to": {
+                "description": "Target ticket, owner, or channel the non-convergence was escalated to.",
+                "type": "string"
+              },
+              "unmet_gate": {
+                "description": "Name or description of the verification gate that did not converge.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "unmet_gate",
+              "attempts",
+              "escalated_to"
+            ],
             "type": "object"
           },
           "ObservationKind": {
@@ -88956,9 +89322,16 @@
             "description": "The `works report` report: flagged/unverified items hoisted first under `attention`.",
             "properties": {
               "attention": {
-                "description": "Works requiring attention (unverified, stale_basis, self_only, non_live_only, open_or_missing_demands, evicted_or_downgraded), hoisted first.",
+                "description": "Works requiring attention, hoisted first.",
                 "items": {
                   "$ref": "#/schemas/ClosingReportItem"
+                },
+                "type": "array"
+              },
+              "daily": {
+                "description": "Daily opened/closed work counts within the queried window (`YYYY-MM-DD` UTC).",
+                "items": {
+                  "$ref": "#/schemas/DailyWorkCount"
                 },
                 "type": "array"
               },
@@ -88992,6 +89365,13 @@
                   "$ref": "#/schemas/ClosingReportItem"
                 },
                 "type": "array"
+              },
+              "workflowSkips": {
+                "description": "Workflow skips recorded in this repository with actor and rationale.",
+                "items": {
+                  "$ref": "#/schemas/WorkflowSkipSummary"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -89016,12 +89396,37 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "explicitWhatChanged": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "hygieneSuppressions": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "nonConvergence": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
               "nonLiveOnly": {
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
               },
               "openOrMissingDemands": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "outcomeFallback": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "receiptTampered": {
                 "format": "uint",
                 "minimum": 0,
                 "type": "integer"
@@ -89061,7 +89466,46 @@
               "selfOnly",
               "nonLiveOnly",
               "openOrMissingDemands",
-              "evictedOrDowngraded"
+              "evictedOrDowngraded",
+              "outcomeFallback",
+              "explicitWhatChanged",
+              "receiptTampered",
+              "nonConvergence",
+              "hygieneSuppressions"
+            ],
+            "type": "object"
+          },
+          "WorkflowSkipSummary": {
+            "description": "One skipped workflow step surfaced with its actor and rationale (0.79).",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "change": {
+                "type": "string"
+              },
+              "rationale": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "step": {
+                "type": "string"
+              },
+              "workflow": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "change",
+              "workflow",
+              "step",
+              "actor",
+              "at"
             ],
             "type": "object"
           }
@@ -91996,6 +92440,19 @@
           },
           {
             "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Run a verification command locally in the repository root, capture its exit code and output, and seal an execution receipt SHA-256 (local CLI only)",
+            "name": "runVerify",
+            "x-canon": {
+              "option": "--run-verify"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -92337,6 +92794,11 @@
               },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "runVerify": {
+                "description": "Run a verification command locally in the repository root, capture its exit code and output, and seal an execution receipt SHA-256 (local CLI only)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
               "session": {
@@ -98542,7 +99004,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.78.0"
+    "version": "0.79.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",
@@ -98550,6 +99012,10 @@
     {
       "about": "Default actor id (`--actor`) of `features create` and `scenarios create`, the author (`--actor`) recorded by `changes create` and `briefs attribute`, the relaying agent (`--actor`, `cli.env`) of `briefs approve`, `policy approve`, `migrate`, `changes defer`, `changes drop`, `changes reopen`, `findings settle` and `workflows retire`, and the actor of `query` and `export` audit lines; falls back to `USER`",
       "name": "CANON_ACTOR"
+    },
+    {
+      "about": "External verifier for `decision:<ref>` deliverables in `works close`: an `http(s)://` URL (`{ref}` placeholder or `?ref=`), `file:<path>` allowlist, or local command; overrides `works.decision_verifier` in `canon.yaml`",
+      "name": "CANON_DECISION_VERIFIER"
     },
     {
       "about": "The repository on the canon server commands work on, `<owner>/<name>`; `--repository` overrides it, and the `remote:` block of canon.yaml stands behind it",

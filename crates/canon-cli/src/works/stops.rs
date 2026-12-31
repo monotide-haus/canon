@@ -28,27 +28,17 @@ pub(crate) struct SemVer {
     pub(crate) pre: Option<String>,
 }
 
-/// Parses a strict semantic version (optional leading `v`, optional `-prerelease`, optional `+build`).
+/// Parses a strict SemVer 2.0.0 version (optional leading `v`, no leading zeros on numeric identifiers,
+/// valid `-prerelease` and `+build` metadata).
 pub(crate) fn parse_semver(raw: &str) -> Option<SemVer> {
     let trimmed = raw.trim();
     let without_v = trimmed.strip_prefix('v').unwrap_or(trimmed);
-    let without_build = without_v.split('+').next().unwrap_or(without_v);
-    let (core, pre) = match without_build.split_once('-') {
-        Some((c, p)) if !p.is_empty() => (c, Some(p.to_string())),
-        Some(_) => return None,
-        None => (without_build, None),
-    };
-    let mut parts = core.split('.');
-    let major = parts.next()?.parse::<u64>().ok()?;
-    let minor = parts.next()?.parse::<u64>().ok()?;
-    let patch = parts.next()?.parse::<u64>().ok()?;
-    if parts.next().is_some() {
-        return None;
-    }
+    let parsed = semver::Version::parse(without_v).ok()?;
+    let pre = (!parsed.pre.is_empty()).then(|| parsed.pre.as_str().to_string());
     Some(SemVer {
-        major,
-        minor,
-        patch,
+        major: parsed.major,
+        minor: parsed.minor,
+        patch: parsed.patch,
         pre,
     })
 }

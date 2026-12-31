@@ -8,6 +8,7 @@
 //! | `GET /web/assets/<name>` | a file of the pages |
 //! | `GET /web/api/me` | who is signed in, who may approve, and the repositories |
 //! | `GET /web/api/board` | portfolio `board` across readable repositories (`?repos=…&since=…`) |
+//! | `GET /web/api/vault/research` | read-only Vault catalog index pass-through (`?q=…&limit=…`), never stored locally |
 //! | `GET /web/api/repos/{owner}/{name}/board` | `board` (`?since=…`) |
 //! | `GET /web/api/repos/{owner}/{name}/briefs` | `briefs list` |
 //! | `GET /web/api/repos/{owner}/{name}/specs` | `texts list`, feature files only (`{complete, specs}`) |
@@ -22,6 +23,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 #[path = "web_portfolio.rs"]
 mod web_portfolio;
@@ -30,7 +32,7 @@ use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use crate::config::Config;
+use crate::config::{Config, VaultConfig};
 use crate::errors::error;
 use crate::identity::{header, Identities};
 use crate::run::{
@@ -86,8 +88,12 @@ fn signed_out(target: &str) -> String {
     let path = target.split(['?', '#']).next().unwrap_or_default();
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     let waiting = match parts.as_slice() {
+        ["web", "board"] => "Sign in to see the board".to_string(),
         ["web", owner, name] if named(owner) && named(name) => {
             format!("Sign in to see the briefs of {owner}/{name}")
+        }
+        ["web", owner, name, "board"] if named(owner) && named(name) => {
+            format!("Sign in to see the board of {owner}/{name}")
         }
         ["web", owner, name, "specs"] if named(owner) && named(name) => {
             format!("Sign in to see the specs of {owner}/{name}")
@@ -128,6 +134,7 @@ pub struct Pages {
     /// The directory of the built pages.
     files: PathBuf,
     email_header: Option<String>,
+    vault: Option<VaultConfig>,
     identities: Arc<Identities>,
     operations: Arc<Operations>,
 }
@@ -424,6 +431,7 @@ impl Pages {
                 .sign_on
                 .as_ref()
                 .and_then(|sign_on| sign_on.email_header.clone()),
+            vault: config.vault.clone(),
             identities,
             operations,
         }
@@ -533,6 +541,148 @@ impl Pages {
         }
         let portfolio = builder.finish();
         Ok(json_response(200, &json!({"ok": true, "data": portfolio})))
+    }
+
+    /// Read-only Vault research catalog lookup (`GET /web/api/vault/research?q=…&limit=…`).
+    /// Reads directly from the configured Vault catalog index endpoint without local storage.
+    fn vault_research(&self, query: &str) -> Result<WebResponse, WebResponse> {
+        let mut filter_q: Option<String> = None;
+        let mut limit: usize = 25;
+        for pair in query.split('&').filter(|p| !p.is_empty()) {
+            let (raw_k, raw_v) = pair.split_once('=').unwrap_or((pair, ""));
+            let Some(k) = decoded(raw_k) else {
+                return Err(refusal(
+                    422,
+                    "INPUT_INVALID",
+                    "invalid query parameter encoding",
+                ));
+            };
+            let Some(v) = decoded(raw_v) else {
+                return Err(refusal(
+                    422,
+                    "INPUT_INVALID",
+                    "invalid query parameter encoding",
+                ));
+            };
+            match k.as_str() {
+                "q" => {
+                    let trimmed = v.trim();
+                    if !trimmed.is_empty() {
+                        filter_q = Some(trimmed.to_ascii_lowercase());
+                    }
+                }
+                "limit" => {
+                    let parsed: usize = v.trim().parse().map_err(|err| {
+                        refusal(
+                            422,
+                            "INPUT_INVALID",
+                            &format!("`limit` must be a positive integer: {err}"),
+                        )
+                    })?;
+                    if parsed == 0 {
+                        return Err(refusal(
+                            422,
+                            "INPUT_INVALID",
+                            "`limit` must be a positive integer",
+                        ));
+                    }
+                    limit = parsed.min(100);
+                }
+                _ => {}
+            }
+        }
+        let Some(vault) = &self.vault else {
+            return Ok(json_response(
+                200,
+                &json!({"ok": true, "data": {"configured": false, "total": 0, "items": []}}),
+            ));
+        };
+        const VAULT_MAX_BODY_BYTES: u64 = 16 * 1024 * 1024;
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_millis(vault.timeout_ms)))
+            .http_status_as_error(false)
+            .max_redirects(0)
+            .user_agent(concat!("canon-server/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .into();
+        let body = match agent.get(&vault.index_url).call() {
+            Ok(mut resp) => {
+                let status = resp.status().as_u16();
+                if !(200..=299).contains(&status) {
+                    return Ok(json_response(
+                        200,
+                        &json!({"ok": true, "data": {
+                            "configured": true,
+                            "total": 0,
+                            "items": [],
+                            "error": format!("vault index returned HTTP {status}"),
+                        }}),
+                    ));
+                }
+                match resp
+                    .body_mut()
+                    .with_config()
+                    .limit(VAULT_MAX_BODY_BYTES)
+                    .read_to_string()
+                {
+                    Ok(text) => text,
+                    Err(_) => {
+                        return Ok(json_response(
+                            200,
+                            &json!({"ok": true, "data": {
+                                "configured": true,
+                                "total": 0,
+                                "items": [],
+                                "error": "failed to read vault index response",
+                            }}),
+                        ));
+                    }
+                }
+            }
+            Err(_) => {
+                return Ok(json_response(
+                    200,
+                    &json!({"ok": true, "data": {
+                        "configured": true,
+                        "total": 0,
+                        "items": [],
+                        "error": "vault index unreachable",
+                    }}),
+                ));
+            }
+        };
+        let Some(parsed) = parse_vault_index_body(&body) else {
+            return Ok(json_response(
+                200,
+                &json!({"ok": true, "data": {
+                    "configured": true,
+                    "total": 0,
+                    "items": [],
+                    "error": "vault index returned invalid JSON",
+                }}),
+            ));
+        };
+        let mut items = normalize_vault_items(&parsed);
+        if let Some(needle) = &filter_q {
+            items.retain(|item| vault_item_matches(item, needle));
+        }
+        items.sort_by(|a, b| {
+            let da = a.get("updatedAt").and_then(Value::as_str).unwrap_or("");
+            let db = b.get("updatedAt").and_then(Value::as_str).unwrap_or("");
+            let ia = a.get("id").and_then(Value::as_str).unwrap_or("");
+            let ib = b.get("id").and_then(Value::as_str).unwrap_or("");
+            db.cmp(da).then_with(|| ia.cmp(ib))
+        });
+        let total = items.len();
+        items.truncate(limit);
+        Ok(json_response(
+            200,
+            &json!({"ok": true, "data": {
+                "configured": true,
+                "total": total,
+                "items": items,
+            }}),
+        ))
     }
 
     fn specs_of(
@@ -712,6 +862,12 @@ impl Pages {
             }
             return self.portfolio_board(query, caller);
         }
+        if let ["vault", "research"] = segments.as_slice() {
+            if !reads {
+                return Err(wrong_method());
+            }
+            return self.vault_research(query);
+        }
         if let ["me"] = segments.as_slice() {
             if !reads {
                 return Err(wrong_method());
@@ -802,6 +958,126 @@ impl Pages {
             _ => Err(not_found()),
         }
     }
+}
+
+fn first_str<'a>(obj: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a str> {
+    keys.iter()
+        .find_map(|key| obj.get(*key).and_then(Value::as_str))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+/// Parses a Vault catalog index body in either single JSON document form (array or object
+/// containing `items`/`documents`/`entries`/`works`/`records`) or NDJSON/JSONL form (one JSON
+/// object per non-empty line).
+fn parse_vault_index_body(body: &str) -> Option<Value> {
+    if let Ok(value) = serde_json::from_str::<Value>(body) {
+        return Some(value);
+    }
+    let mut rows: Vec<Value> = Vec::new();
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let row: Value = serde_json::from_str(trimmed).ok()?;
+        rows.push(row);
+    }
+    if rows.is_empty() {
+        None
+    } else {
+        Some(Value::Array(rows))
+    }
+}
+
+fn normalize_vault_items(root: &Value) -> Vec<Value> {
+    let raw_slice = root
+        .as_array()
+        .or_else(|| {
+            ["items", "documents", "entries", "works", "records"]
+                .iter()
+                .find_map(|key| root.get(*key).and_then(Value::as_array))
+        })
+        .map_or_default(Vec::as_slice);
+    let mut out = Vec::with_capacity(raw_slice.len());
+    for entry in raw_slice {
+        let Some(obj) = entry.as_object() else {
+            continue;
+        };
+        let id = first_str(
+            obj,
+            &["id", "docId", "doc_id", "callNumber", "call_number", "slug"],
+        )
+        .unwrap_or_default();
+        let title = first_str(obj, &["title", "name", "summary"]).unwrap_or(id);
+        if id.is_empty() && title.is_empty() {
+            continue;
+        }
+        let mut norm = Map::new();
+        norm.insert("id".to_string(), Value::String(id.to_string()));
+        norm.insert("title".to_string(), Value::String(title.to_string()));
+        if let Some(kind) = first_str(obj, &["kind", "type", "category"]) {
+            norm.insert("kind".to_string(), Value::String(kind.to_string()));
+        }
+        if let Some(status) = first_str(obj, &["status", "state", "intake"]) {
+            norm.insert("status".to_string(), Value::String(status.to_string()));
+        }
+        if let Some(updated) = first_str(
+            obj,
+            &[
+                "updatedAt",
+                "updated_at",
+                "body_verified_at",
+                "date",
+                "created",
+                "createdAt",
+                "created_at",
+            ],
+        ) {
+            norm.insert("updatedAt".to_string(), Value::String(updated.to_string()));
+        }
+        if let Some(path) = first_str(obj, &["path", "source", "uri", "url"]) {
+            norm.insert("path".to_string(), Value::String(path.to_string()));
+        }
+        let mut tags_vec: Vec<Value> = obj
+            .get("tags")
+            .or_else(|| obj.get("keywords"))
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(|s| Value::String(s.to_string()))
+            .collect();
+        if let Some(area) = first_str(obj, &["area"]) {
+            if !tags_vec.iter().any(|v| v.as_str() == Some(area)) {
+                tags_vec.push(Value::String(area.to_string()));
+            }
+        }
+        if !tags_vec.is_empty() {
+            norm.insert("tags".to_string(), Value::Array(tags_vec));
+        }
+        out.push(Value::Object(norm));
+    }
+    out
+}
+
+fn vault_item_matches(item: &Value, needle: &str) -> bool {
+    for key in ["id", "title", "kind", "status", "path"] {
+        if item
+            .get(key)
+            .and_then(Value::as_str)
+            .is_some_and(|s| s.to_ascii_lowercase().contains(needle))
+        {
+            return true;
+        }
+    }
+    item.get("tags")
+        .and_then(Value::as_array)
+        .is_some_and(|tags| {
+            tags.iter()
+                .filter_map(Value::as_str)
+                .any(|t| t.to_ascii_lowercase().contains(needle))
+        })
 }
 
 impl Web for Pages {
@@ -899,6 +1175,11 @@ mod tests {
                 "/web/acme/widget/specs/spec-id",
                 "Sign in to read this spec in acme/widget",
             ),
+            ("/web/board", "Sign in to see the board"),
+            (
+                "/web/acme/widget/board",
+                "Sign in to see the board of acme/widget",
+            ),
             (
                 "/web/acme/widget/scenarios",
                 "Sign in to see the scenarios of acme/widget",
@@ -946,5 +1227,52 @@ mod tests {
         ] {
             assert_eq!(origin(url), expected, "{url}");
         }
+    }
+
+    #[test]
+    fn normalize_vault_items_handles_catalog_shapes_and_filtering() {
+        let root = json!({
+            "documents": [
+                {
+                    "callNumber": "DOC-2026-0001",
+                    "title": "Alpha Sync Architecture",
+                    "kind": "architecture",
+                    "status": "in_force",
+                    "updated_at": "2026-12-30T08:00:00Z",
+                    "tags": ["alpha", "sync"]
+                },
+                {
+                    "id": "DOC-2026-0002",
+                    "title": "Canon Board Notes",
+                    "type": "research",
+                    "state": "draft",
+                    "date": "2026-12-31"
+                }
+            ]
+        });
+        let items = normalize_vault_items(&root);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0]["id"], "DOC-2026-0001");
+        assert_eq!(items[0]["updatedAt"], "2026-12-30T08:00:00Z");
+        assert!(vault_item_matches(&items[0], "alpha"));
+        assert!(!vault_item_matches(&items[0], "canon"));
+        assert!(vault_item_matches(&items[1], "canon"));
+
+        // NDJSON / JSONL catalog index format (one JSON object per line)
+        let ndjson = concat!(
+            "{\"id\":\"DOC-2026-0003\",\"title\":\"Rate Control Draft\",\"kind\":\"design\",\"intake\":\"confirmed\",\"area\":\"alpha\",\"created\":\"2026-12-30\",\"source\":\"projects/alpha/rate\"}\n",
+            "\n",
+            "{\"id\":\"DOC-2026-0004\",\"title\":\"Beta Spec\",\"kind\":\"research\",\"body_verified_at\":\"2026-12-31\"}\n",
+        );
+        let parsed_ndjson = parse_vault_index_body(ndjson).expect("ndjson parses");
+        let ndjson_items = normalize_vault_items(&parsed_ndjson);
+        assert_eq!(ndjson_items.len(), 2);
+        assert_eq!(ndjson_items[0]["id"], "DOC-2026-0003");
+        assert_eq!(ndjson_items[0]["status"], "confirmed");
+        assert_eq!(ndjson_items[0]["updatedAt"], "2026-12-30");
+        assert_eq!(ndjson_items[0]["path"], "projects/alpha/rate");
+        assert!(vault_item_matches(&ndjson_items[0], "alpha"));
+        assert_eq!(ndjson_items[1]["updatedAt"], "2026-12-31");
+        assert!(parse_vault_index_body("not json\n").is_none());
     }
 }

@@ -1,6 +1,6 @@
 //! Multi-repository portfolio board query parsing and aggregation for `GET /web/api/board`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{SecondsFormat, Utc};
 use serde::Serialize;
@@ -24,6 +24,15 @@ pub(crate) struct Selection {
     pub(crate) omitted: usize,
 }
 
+/// Aggregated daily opened/closed work counts across portfolio repositories (`YYYY-MM-DD`, 0.79).
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PortfolioDailyCount {
+    pub(crate) date: String,
+    pub(crate) opened: usize,
+    pub(crate) closed: usize,
+}
+
 /// Aggregated portfolio board JSON payload returned inside `{"ok": true, "data": ...}`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +46,10 @@ pub(crate) struct PortfolioBoard {
     pub(crate) summary: PortfolioSummary,
     pub(crate) waiting_on_operator: Vec<Value>,
     pub(crate) hot_sheet: PortfolioHotSheet,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) daily: Vec<PortfolioDailyCount>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) workflow_skips: Vec<Value>,
 }
 
 /// One repository entry inside [`PortfolioBoard::repos`].
@@ -54,6 +67,10 @@ pub(crate) struct PortfolioRepo {
     pub(crate) burnup: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) hot_sheet: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) daily: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) workflow_skips: Option<Value>,
 }
 
 /// One readable repository whose child `board` call failed.
@@ -187,6 +204,8 @@ pub(crate) struct PortfolioBuilder {
     summary: PortfolioSummary,
     waiting_on_operator: Vec<Value>,
     hot_sheet: PortfolioHotSheet,
+    daily: BTreeMap<String, (usize, usize)>,
+    workflow_skips: Vec<Value>,
 }
 
 impl PortfolioBuilder {
@@ -199,6 +218,8 @@ impl PortfolioBuilder {
             summary: PortfolioSummary::default(),
             waiting_on_operator: Vec::new(),
             hot_sheet: PortfolioHotSheet::default(),
+            daily: BTreeMap::new(),
+            workflow_skips: Vec::new(),
         }
     }
 
@@ -217,6 +238,25 @@ impl PortfolioBuilder {
         let delta = optional_value(data, "delta");
         let burnup = optional_value(data, "burnup");
         let hot_sheet = optional_value(data, "hotSheet");
+        let daily = optional_value(data, "daily");
+        let workflow_skips = optional_value(data, "workflowSkips");
+
+        if let Some(entries) = daily.as_ref().and_then(Value::as_array) {
+            for entry in entries {
+                if let Some(date) = entry.get("date").and_then(Value::as_str) {
+                    let opened = count_of(entry, "opened");
+                    let closed = count_of(entry, "closed");
+                    let bucket = self.daily.entry(date.to_string()).or_insert((0, 0));
+                    bucket.0 += opened;
+                    bucket.1 += closed;
+                }
+            }
+        }
+        if let Some(skips) = workflow_skips.as_ref().and_then(Value::as_array) {
+            for skip in skips {
+                self.workflow_skips.push(with_repo(repo, skip));
+            }
+        }
 
         self.summary.repos_total += 1;
         if health == "ok" {
@@ -242,6 +282,8 @@ impl PortfolioBuilder {
             delta,
             burnup,
             hot_sheet,
+            daily,
+            workflow_skips,
         });
     }
 
@@ -257,6 +299,26 @@ impl PortfolioBuilder {
     /// Finalize the portfolio snapshot stamped at `now`.
     pub(crate) fn finish(mut self) -> PortfolioBoard {
         self.summary.waiting_on_operator = self.waiting_on_operator.len();
+        self.workflow_skips.sort_by(|a, b| {
+            let at_a = a.get("at").and_then(Value::as_str).unwrap_or_default();
+            let at_b = b.get("at").and_then(Value::as_str).unwrap_or_default();
+            let repo_a = a.get("repo").and_then(Value::as_str).unwrap_or_default();
+            let repo_b = b.get("repo").and_then(Value::as_str).unwrap_or_default();
+            let step_a = a.get("step").and_then(Value::as_str).unwrap_or_default();
+            let step_b = b.get("step").and_then(Value::as_str).unwrap_or_default();
+            at_b.cmp(at_a)
+                .then_with(|| repo_a.cmp(repo_b))
+                .then_with(|| step_a.cmp(step_b))
+        });
+        let daily = self
+            .daily
+            .into_iter()
+            .map(|(date, (opened, closed))| PortfolioDailyCount {
+                date,
+                opened,
+                closed,
+            })
+            .collect();
         PortfolioBoard {
             as_of: Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true),
             since: self.since,
@@ -266,6 +328,8 @@ impl PortfolioBuilder {
             summary: self.summary,
             waiting_on_operator: self.waiting_on_operator,
             hot_sheet: self.hot_sheet,
+            daily,
+            workflow_skips: self.workflow_skips,
         }
     }
 }
@@ -818,5 +882,76 @@ mod tests {
                 .any(|e| e["repo"] == "acme/alpha" && e["workId"] == "w2"),
             "{needs:?}"
         );
+    }
+
+    #[test]
+    fn portfolio_builder_aggregates_daily_counts_and_workflow_skips() {
+        let mut builder = PortfolioBuilder::new(None, 0);
+        builder.push_repo(
+            "acme/alpha",
+            &json!({
+                "health": "ok",
+                "summary": {"worksOpen": 1, "worksBlocked": 0},
+                "milestones": [],
+                "blockers": [],
+                "daily": [
+                    {"date": "2026-12-30", "opened": 2, "closed": 1},
+                    {"date": "2026-12-31", "opened": 1, "closed": 0}
+                ],
+                "workflowSkips": [
+                    {
+                        "change": "ch-a",
+                        "workflow": "owner@1.0.0",
+                        "step": "design",
+                        "actor": "ada",
+                        "rationale": "backend only",
+                        "at": "2026-12-30T10:00:00Z"
+                    }
+                ]
+            }),
+        );
+        builder.push_repo(
+            "acme/beta",
+            &json!({
+                "health": "ok",
+                "summary": {"worksOpen": 0, "worksBlocked": 0},
+                "milestones": [],
+                "blockers": [],
+                "daily": [
+                    {"date": "2026-12-30", "opened": 3, "closed": 2}
+                ],
+                "workflowSkips": [
+                    {
+                        "change": "ch-b",
+                        "workflow": "owner@1.0.0",
+                        "step": "verify",
+                        "actor": "bo",
+                        "rationale": "docs only",
+                        "at": "2026-12-31T01:00:00Z"
+                    }
+                ]
+            }),
+        );
+        let board = builder.finish();
+        assert_eq!(
+            board.daily,
+            vec![
+                PortfolioDailyCount {
+                    date: "2026-12-30".into(),
+                    opened: 5,
+                    closed: 3,
+                },
+                PortfolioDailyCount {
+                    date: "2026-12-31".into(),
+                    opened: 1,
+                    closed: 0,
+                },
+            ]
+        );
+        assert_eq!(board.workflow_skips.len(), 2);
+        assert_eq!(board.workflow_skips[0]["repo"], "acme/beta");
+        assert_eq!(board.workflow_skips[0]["actor"], "bo");
+        assert_eq!(board.workflow_skips[0]["rationale"], "docs only");
+        assert_eq!(board.workflow_skips[1]["repo"], "acme/alpha");
     }
 }

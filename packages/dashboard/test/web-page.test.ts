@@ -5,9 +5,12 @@ import type {
   BriefList,
   ChangeView,
   Me,
+  PortfolioBoard,
+  RepoBoard,
   ScenarioLedger,
   SpecDetail,
   SpecList,
+  VaultResearchResponse,
 } from "../src/web-api";
 import { launchBrowser } from "./browser";
 import { atPartStrength, framesUntilStill, watchFromHere, watchFromStart } from "./frames";
@@ -32,6 +35,9 @@ interface Api {
   specs: SpecList;
   specById: Record<string, SpecDetail>;
   scenarios: ScenarioLedger;
+  portfolioBoard: PortfolioBoard;
+  repoBoard: RepoBoard;
+  vaultResearch: VaultResearchResponse;
   approve: (body: unknown) => Response;
   /** The status the change's call is refused with, when it is. */
   refused?: number;
@@ -155,6 +161,22 @@ beforeAll(async () => {
               { status: 404 },
             );
       }
+      if (pathname === "/web/api/board")
+        return Response.json({ ok: true, data: api.portfolioBoard });
+      if (pathname === "/web/api/vault/research") {
+        const q = new URL(request.url).searchParams.get("q")?.toLowerCase() ?? "";
+        const items = q
+          ? api.vaultResearch.items.filter(
+              (item) => item.title.toLowerCase().includes(q) || item.id.toLowerCase().includes(q),
+            )
+          : api.vaultResearch.items;
+        return Response.json({
+          ok: true,
+          data: { ...api.vaultResearch, total: items.length, items },
+        });
+      }
+      if (pathname === "/web/api/repos/acme/widget/board")
+        return Response.json({ ok: true, data: api.repoBoard });
       if (pathname === "/web/api/repos/acme/widget/scenarios")
         return Response.json({ ok: true, data: api.scenarios });
       if (pathname === CALLS)
@@ -195,6 +217,47 @@ beforeEach(() => {
     specs: { complete: true, specs: [] },
     specById: {},
     scenarios: { subjects: [], unowned: [], scenarios: [] },
+    portfolioBoard: {
+      asOf: "2026-12-31T00:00:00Z",
+      repos: [],
+      errors: [],
+      omittedRepos: 0,
+      summary: {
+        reposTotal: 0,
+        reposHealthy: 0,
+        worksOpen: 0,
+        worksBlocked: 0,
+        milestonesTotal: 0,
+        milestonesDone: 0,
+        milestonesAtRisk: 0,
+        milestonesLate: 0,
+        waitingOnOperator: 0,
+      },
+      waitingOnOperator: [],
+      hotSheet: { completed: [], atRiskOrBlocked: [], needsDecision: [] },
+    },
+    repoBoard: {
+      asOf: "2026-12-31T00:00:00Z",
+      repository: "acme/widget",
+      health: "ok",
+      summary: {
+        worksTotal: 0,
+        worksOpen: 0,
+        worksBlocked: 0,
+        worksClosed: 0,
+        milestonesTotal: 0,
+        milestonesDone: 0,
+        milestonesLate: 0,
+        subjectsTotal: 0,
+        subjectsBlocked: 0,
+        blockersTotal: 0,
+        openAsks: 0,
+        overdueWaits: 0,
+      },
+      works: [],
+      blockers: [],
+    },
+    vaultResearch: { configured: false, total: 0, items: [] },
     approve: () => new Response(null, { status: 500 }),
     expired: 0,
     signedOut: unauthorized,
@@ -934,4 +997,132 @@ test("server.web.26 and server.web.27 scenarios page filters, expands steps and 
   });
   await says(page, "Valid sign-in opens the workspace");
   await page.close();
+}, 30_000);
+
+test("server.web.28 portfolio board and repo board render daily counts, workflow skips, and vault research", async () => {
+  api.portfolioBoard = {
+    asOf: "2026-12-31T01:00:00Z",
+    repos: [
+      {
+        repo: "acme/widget",
+        health: "ok",
+        summary: { worksOpen: 2, worksBlocked: 0, milestonesDone: 1, milestonesTotal: 2 },
+        blockers: [],
+      },
+    ],
+    errors: [],
+    omittedRepos: 0,
+    summary: {
+      reposTotal: 1,
+      reposHealthy: 1,
+      worksOpen: 2,
+      worksBlocked: 0,
+      milestonesTotal: 2,
+      milestonesDone: 1,
+      milestonesAtRisk: 0,
+      milestonesLate: 0,
+      waitingOnOperator: 0,
+    },
+    waitingOnOperator: [],
+    hotSheet: { completed: [], atRiskOrBlocked: [], needsDecision: [] },
+    daily: [{ date: "2026-12-31", opened: 3, closed: 2 }],
+    workflowSkips: [
+      {
+        repo: "acme/widget",
+        change: "ch-board",
+        workflow: "owner@1.0.0",
+        step: "design",
+        actor: "ada",
+        rationale: "Backend only",
+        at: "2026-12-31T00:30:00Z",
+      },
+    ],
+  };
+  api.repoBoard = {
+    asOf: "2026-12-31T01:00:00Z",
+    repository: "acme/widget",
+    health: "ok",
+    summary: {
+      worksTotal: 2,
+      worksOpen: 1,
+      worksBlocked: 0,
+      worksClosed: 1,
+      milestonesTotal: 2,
+      milestonesDone: 1,
+      milestonesLate: 0,
+      subjectsTotal: 1,
+      subjectsBlocked: 0,
+      blockersTotal: 0,
+      openAsks: 0,
+      overdueWaits: 0,
+    },
+    works: [
+      {
+        id: "w-open-1",
+        state: "open",
+        kind: "build",
+        title: "Add portfolio board UI",
+        holder: { actor: "ada", session: "s-1", since: "2026-12-31T00:00:00Z" },
+        waits: [],
+        overdue: [],
+        openAsks: [],
+        unverifiedLink: false,
+        unknownActivity: false,
+        emptyEvidenceClose: false,
+        directiveBackrefMissing: false,
+      },
+      {
+        id: "w-closed-1",
+        state: "closed",
+        kind: "fix",
+        title: "Fix retry timer",
+        closedAt: "2026-12-31T00:45:00Z",
+        waits: [],
+        overdue: [],
+        openAsks: [],
+        unverifiedLink: false,
+        unknownActivity: false,
+        emptyEvidenceClose: false,
+        directiveBackrefMissing: false,
+      },
+    ],
+    blockers: [],
+    daily: [{ date: "2026-12-31", opened: 2, closed: 1 }],
+    workflowSkips: [
+      {
+        change: "ch-board",
+        workflow: "owner@1.0.0",
+        step: "design",
+        actor: "ada",
+        rationale: "Backend only",
+        at: "2026-12-31T00:30:00Z",
+      },
+    ],
+  };
+  api.vaultResearch = {
+    configured: true,
+    total: 1,
+    items: [
+      {
+        id: "DOC-2026-0001",
+        title: "Canon Closing Report Gap Audit",
+        kind: "research",
+        status: "in_force",
+        updatedAt: "2026-12-30T10:00:00Z",
+      },
+    ],
+  };
+
+  const portfolio = await open(1200, "/web/board");
+  await says(portfolio, "Portfolio board");
+  await says(portfolio, "acme/widget");
+  await says(portfolio, "2026-12-31");
+  await says(portfolio, "Backend only");
+  await says(portfolio, "Canon Closing Report Gap Audit");
+  await portfolio.close();
+
+  const repoPage = await open(1200, `${LIST}/board`);
+  await says(repoPage, "Add portfolio board UI");
+  await says(repoPage, "Backend only");
+  await repoPage.close();
 }, 30_000);

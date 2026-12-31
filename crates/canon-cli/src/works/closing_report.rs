@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use canon_model::work_event::{
-    ChangeEntry, DemandOutcome, ObservationKind, ObservationSurface, RowState, UnmetEntry,
+    compute_receipt_sha256, ChangeEntry, DemandOutcome, DiffHygiene, NonConvergence,
+    ObservationKind, ObservationSurface, RowState, UnmetEntry,
 };
 use serde::Deserialize;
 
@@ -32,6 +33,8 @@ struct ClosingReportFile {
     unmet: Vec<UnmetEntry>,
     #[serde(default)]
     no_change_reason: Option<String>,
+    #[serde(default)]
+    non_convergence: Option<NonConvergence>,
 }
 
 /// Validated closing report fields ready to store on `WorkClosing`.
@@ -42,6 +45,234 @@ pub(crate) struct ClosingNarrative {
     pub(crate) unmet: Vec<UnmetEntry>,
     pub(crate) no_change_reason: Option<String>,
     pub(crate) closing_rev: Option<String>,
+    pub(crate) diff_hygiene: Option<DiffHygiene>,
+    pub(crate) non_convergence: Option<NonConvergence>,
+}
+
+/// Output captured by the local `--run-verify` runner (GAP-6).
+#[derive(Debug, Clone)]
+pub(crate) struct CapturedVerify {
+    pub(crate) command: String,
+    pub(crate) exit_code: i32,
+    pub(crate) output_excerpt: String,
+}
+
+const MAX_VERIFY_OUTPUT_BYTES: usize = 4000;
+
+/// Runs `--run-verify <CMD>` locally in `repo` and captures exit code and a bounded output excerpt.
+/// Refused inside `canon-server` so remote API calls never execute arbitrary shell commands on the server.
+pub(crate) fn run_verify_command(repo: &Path, command: &str) -> Result<CapturedVerify, CliError> {
+    if crate::served::served() {
+        return Err(at(
+            refused(
+                "REMOTE_OPERATION_UNSUPPORTED",
+                "`--run-verify` runs locally and cannot execute commands on canon-server",
+            ),
+            "/runVerify",
+        )
+        .hint(atip::Hint::text(
+            "run the verification command locally and pass `--verify-command`, `--verify-exit-code`, and `--verify-output`",
+        )));
+    }
+    let output = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(command)
+        .current_dir(repo)
+        .output()
+        .map_err(|err| {
+            invalid(
+                "/runVerify",
+                format!("failed to execute `--run-verify` command `{command}`: {err}"),
+                "check that the command is executable in this repository",
+            )
+        })?;
+    let exit_code = output.status.code().unwrap_or(-1);
+    let mut combined = String::from_utf8_lossy(&output.stdout).into_owned();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if !stderr.trim().is_empty() {
+        if !combined.is_empty() && !combined.ends_with('\n') {
+            combined.push('\n');
+        }
+        combined.push_str(&stderr);
+    }
+    let trimmed = combined.trim();
+    let excerpt = if trimmed.len() <= MAX_VERIFY_OUTPUT_BYTES {
+        trimmed.to_string()
+    } else {
+        let mut end = MAX_VERIFY_OUTPUT_BYTES;
+        while end > 0 && !trimmed.is_char_boundary(end) {
+            end -= 1;
+        }
+        format!("{}…", &trimmed[..end])
+    };
+    Ok(CapturedVerify {
+        command: command.to_string(),
+        exit_code,
+        output_excerpt: excerpt,
+    })
+}
+
+/// Lint/type-suppression code markers scanned strictly on added source diff lines (GAP-7).
+const CODE_SUPPRESSION_TOKENS: &[&str] = &[
+    "@ts-ignore",
+    "@ts-expect-error",
+    "eslint-disable",
+    "#[allow(",
+    "// nolint",
+    "# noqa",
+];
+
+fn is_source_code_path(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    !lower.starts_with(".canon/")
+        && !lower.ends_with(".md")
+        && !lower.ends_with(".txt")
+        && !lower.ends_with(".json")
+        && !lower.ends_with(".lock")
+}
+
+/// Computes purely structural code-diff hygiene metrics on `closing_rev` (GAP-7).
+/// Never inspects prose; returns `None` in code-less repositories or when `git` diff cannot be read.
+pub(crate) fn compute_diff_hygiene(
+    place: &Place,
+    closing_rev: Option<&str>,
+    declared_scope: Option<&[String]>,
+) -> Option<DiffHygiene> {
+    if place.is_without_code() {
+        return None;
+    }
+    let rev = closing_rev?;
+    let diff_out = canon_store::git::GitCall::new(&place.repo)
+        .args([
+            "diff-tree",
+            "--root",
+            "-m",
+            "--first-parent",
+            "--no-commit-id",
+            "-p",
+            "--unified=0",
+            rev,
+        ])
+        .run()
+        .ok()?;
+    let diff_stdout = String::from_utf8_lossy(&diff_out.stdout);
+
+    let mut current_file = String::new();
+    let mut added_suppressions: u32 = 0;
+    let mut suppression_lines: Vec<String> = Vec::new();
+    let mut changed_files: BTreeSet<String> = BTreeSet::new();
+    let mut deleted_files: BTreeSet<String> = BTreeSet::new();
+
+    for line in diff_stdout.lines() {
+        if let Some(rest) = line.strip_prefix("+++ b/") {
+            current_file = rest.trim().to_string();
+            if !current_file.is_empty() {
+                changed_files.insert(current_file.clone());
+            }
+            continue;
+        }
+        if line == "+++ /dev/null" {
+            current_file.clear();
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("--- a/") {
+            let prev = rest.trim().to_string();
+            // Track potential deletion; cleared if +++ b/ follows or checked via diff-tree --diff-filter=D below.
+            let _ = prev;
+            continue;
+        }
+        if !current_file.is_empty()
+            && is_source_code_path(&current_file)
+            && line.starts_with('+')
+            && !line.starts_with("+++")
+        {
+            let added = &line[1..];
+            if CODE_SUPPRESSION_TOKENS
+                .iter()
+                .any(|tok| added.contains(tok))
+            {
+                added_suppressions = added_suppressions.saturating_add(1);
+                if suppression_lines.len() < 12 {
+                    let snippet = added.trim();
+                    let short: String = snippet.chars().take(80).collect();
+                    suppression_lines.push(format!("{current_file}: {short}"));
+                }
+            }
+        }
+    }
+
+    if let Ok(del_out) = canon_store::git::GitCall::new(&place.repo)
+        .args([
+            "diff-tree",
+            "--root",
+            "-m",
+            "--first-parent",
+            "--no-commit-id",
+            "--name-only",
+            "-r",
+            "--diff-filter=D",
+            rev,
+        ])
+        .run()
+    {
+        let del_stdout = String::from_utf8_lossy(&del_out.stdout);
+        for line in del_stdout.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            if is_source_code_path(line) {
+                deleted_files.insert(line.to_string());
+            }
+        }
+    }
+
+    let mut dangling_deleted_refs: u32 = 0;
+    for deleted in &deleted_files {
+        let stem = Path::new(deleted)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(deleted.as_str());
+        if stem.len() < 4 {
+            continue;
+        }
+        if let Ok(grep_out) = canon_store::git::GitCall::new(&place.repo)
+            .args(["grep", "-F", "-l", "--", stem, rev])
+            .run()
+        {
+            let grep_stdout = String::from_utf8_lossy(&grep_out.stdout);
+            let count = grep_stdout
+                .lines()
+                .filter(|l| !l.contains(".canon/") && !l.ends_with(".md"))
+                .count();
+            dangling_deleted_refs =
+                dangling_deleted_refs.saturating_add(u32::try_from(count).unwrap_or(u32::MAX));
+        }
+    }
+
+    let outside_scope_files = match declared_scope {
+        Some(scope) if !scope.is_empty() => {
+            let count = changed_files
+                .iter()
+                .filter(|file| {
+                    is_source_code_path(file)
+                        && !scope.iter().any(|prefix| {
+                            let pat = prefix.trim_end_matches("**").trim_end_matches('/');
+                            !pat.is_empty() && file.starts_with(pat)
+                        })
+                })
+                .count();
+            u32::try_from(count).unwrap_or(u32::MAX)
+        }
+        _ => 0,
+    };
+
+    if added_suppressions == 0 && outside_scope_files == 0 && dangling_deleted_refs == 0 {
+        return None;
+    }
+
+    Some(DiffHygiene {
+        added_suppressions,
+        outside_scope_files,
+        dangling_deleted_refs,
+        suppression_lines,
+    })
 }
 
 fn invalid(field: &str, why: String, hint: &str) -> CliError {
@@ -594,6 +825,8 @@ pub(crate) fn build_closing_narrative(
     place: &Place,
     found: &Found,
     args: &WorkCloseArgs,
+    issuer_session: Option<&str>,
+    declared_scope: Option<&[String]>,
 ) -> Result<ClosingNarrative, CliError> {
     let from_file = match args.closing_report.as_deref() {
         Some(path) => load_report_file(&place.repo, path)?,
@@ -607,6 +840,80 @@ pub(crate) fn build_closing_narrative(
     for raw in &args.unmet {
         unmet.push(parse_unmet_flag(raw)?);
     }
+
+    // GAP-8: validate optional non-convergence escalation flags.
+    let non_convergence = if let Some(gate) = args.non_convergence.as_deref() {
+        let attempts = args.attempts.ok_or_else(|| {
+            invalid(
+                "/attempts",
+                "`--non-convergence` requires `--attempts <N>` (at least 1)".to_string(),
+                "pass `--attempts <N>` and `--escalated-to <target>` alongside `--non-convergence <gate>`",
+            )
+        })?;
+        if attempts == 0 {
+            return Err(invalid(
+                "/attempts",
+                "`--attempts` must be at least 1".to_string(),
+                "pass `--attempts 1` or higher",
+            ));
+        }
+        let escalated_to = args
+            .escalated_to
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                invalid(
+                    "/escalatedTo",
+                    "`--non-convergence` requires `--escalated-to <target>`".to_string(),
+                    "name the ticket, owner, or channel receiving the escalation",
+                )
+            })?
+            .trim()
+            .to_string();
+        Some(NonConvergence {
+            unmet_gate: gate.trim().to_string(),
+            attempts,
+            escalated_to,
+        })
+    } else if args.attempts.is_some() || args.escalated_to.is_some() {
+        return Err(invalid(
+            "/nonConvergence",
+            "`--attempts` and `--escalated-to` require `--non-convergence <gate>`".to_string(),
+            "pass `--non-convergence <gate>` alongside `--attempts` and `--escalated-to`",
+        ));
+    } else if let Some(nc) = from_file.non_convergence {
+        if nc.unmet_gate.trim().is_empty() || nc.attempts == 0 || nc.escalated_to.trim().is_empty()
+        {
+            return Err(invalid(
+                "/closingReport",
+                "`non_convergence` requires non-empty `unmet_gate`, `attempts >= 1`, and non-empty `escalated_to`".to_string(),
+                "fix `non_convergence` in the closing report JSON",
+            ));
+        }
+        Some(nc)
+    } else {
+        None
+    };
+
+    // GAP-6: optional built-in verification runner.
+    let captured = match args.run_verify.as_deref() {
+        Some(cmd) => Some(run_verify_command(&place.repo, cmd)?),
+        None => None,
+    };
+
+    let verify_command = captured
+        .as_ref()
+        .map(|c| c.command.clone())
+        .or_else(|| args.verify_command.clone());
+    let verify_exit_code = captured
+        .as_ref()
+        .map(|c| c.exit_code)
+        .or(args.verify_exit_code);
+    let verify_output = captured
+        .as_ref()
+        .map(|c| c.output_excerpt.clone())
+        .or_else(|| args.verify_output.clone());
+
     let mut changed = from_file.changed;
     let surface = args.observation_surface.map(ObservationSurface::from);
     for summary in &args.what_changed {
@@ -616,9 +923,10 @@ pub(crate) fn build_closing_narrative(
             surface,
             basis_rev: args.basis_rev.clone(),
             observation: None,
-            command: args.verify_command.clone(),
-            exit_code: args.verify_exit_code,
-            output_excerpt: args.verify_output.clone(),
+            command: verify_command.clone(),
+            exit_code: verify_exit_code,
+            output_excerpt: verify_output.clone(),
+            receipt_sha256: None,
         });
     }
     let no_change_reason = args
@@ -628,16 +936,16 @@ pub(crate) fn build_closing_narrative(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
-    if changed.is_empty() && no_change_reason.is_none() {
+    if changed.is_empty() && no_change_reason.is_none() && non_convergence.is_none() {
         return Err(at(
             refused(
                 "WORK_RESULT_REQUIRED",
-                "closing requires at least one narrative `--what-changed` entry or `--no-change-reason`",
+                "closing requires at least one narrative `--what-changed` entry, `--no-change-reason`, or `--non-convergence`",
             ),
             "/whatChanged",
         )
         .hint(atip::Hint::text(
-            "pass `--what-changed '<what actually changed>'` (with optional `--verified-at <place> --observation-surface <surface>`) or `--no-change-reason '<why no change was needed>'`",
+            "pass `--what-changed '<what actually changed>'` (with optional `--verified-at <place> --observation-surface <surface>`), `--no-change-reason '<why no change was needed>'`, or `--non-convergence <gate> --attempts <N> --escalated-to <target>`",
         )));
     }
 
@@ -665,6 +973,17 @@ pub(crate) fn build_closing_narrative(
                 entry.observation = Some(ObservationKind::Inferred);
             }
         }
+        if let (Some(cmd), Some(code)) = (entry.command.as_deref(), entry.exit_code) {
+            if entry.receipt_sha256.is_none() {
+                entry.receipt_sha256 = Some(compute_receipt_sha256(
+                    cmd,
+                    code,
+                    entry.output_excerpt.as_deref(),
+                    entry.basis_rev.as_deref(),
+                    issuer_session,
+                ));
+            }
+        }
     }
 
     validate_demands_and_unmet(&requested, &unmet)?;
@@ -675,6 +994,7 @@ pub(crate) fn build_closing_narrative(
     } else {
         crate::git_rev::resolve_rev(&place.repo, "HEAD").ok()
     };
+    let diff_hygiene = compute_diff_hygiene(place, closing_rev.as_deref(), declared_scope);
 
     Ok(ClosingNarrative {
         requested,
@@ -682,5 +1002,7 @@ pub(crate) fn build_closing_narrative(
         unmet,
         no_change_reason,
         closing_rev,
+        diff_hygiene,
+        non_convergence,
     })
 }

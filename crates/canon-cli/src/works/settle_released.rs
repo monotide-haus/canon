@@ -90,6 +90,7 @@ fn settle_released(
     let settle_note = format!("released {release_ref}");
     let mut settled = Vec::new();
     let mut unblocked = Vec::new();
+    let mut settled_place = false;
 
     for key in keys {
         let found = find::load(&place, key)?;
@@ -118,7 +119,10 @@ fn settle_released(
         }
 
         record::require_writable(&place, &found.id, found.private)?;
-        place.settle()?;
+        if !settled_place {
+            place.settle()?;
+            settled_place = true;
+        }
         let work_id =
             WorkId::parse(&found.id).map_err(|error| failed("INTERNAL", error.to_string()))?;
         let held = hold::read(place.db.conn(), &found.repository, &found.id)?;

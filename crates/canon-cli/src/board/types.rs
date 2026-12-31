@@ -9,7 +9,7 @@ use crate::directives::list::DirectiveLine;
 use crate::reports::Report;
 use crate::roadmap::count::{Counted, MilestoneState, Unread};
 use crate::roadmap::cpm::ComputedRisk;
-use crate::works::report::{AlreadyDone, Holder, Wait};
+use crate::works::report::{AlreadyDone, DailyWorkCount, Holder, Wait, WorkflowSkipSummary};
 
 /// Verbatim passthrough JSON section from the repository's roadmap or status document
 /// (`stages`, `layers`, `rows`, `questionsWaiting`).
@@ -435,6 +435,12 @@ pub struct BoardReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub burnup: Option<BoardBurnup>,
     pub hot_sheet: BoardHotSheet,
+    /// Daily opened/closed work counts (`YYYY-MM-DD` UTC, 0.79).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub daily: Vec<DailyWorkCount>,
+    /// Workflow skips recorded in this repository with actor and rationale (0.79).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workflow_skips: Vec<WorkflowSkipSummary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stages: Option<BoardPassthrough>,
     #[serde(skip_serializing_if = "Option::is_none")]

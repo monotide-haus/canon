@@ -1200,6 +1200,45 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
     let hot_sheet =
         delta::compute_hot_sheet(&summary, &milestones, &stale_asks, board_delta.as_ref());
 
+    let mut daily_map: std::collections::BTreeMap<String, (usize, usize)> =
+        std::collections::BTreeMap::new();
+    for w in &works {
+        if let Some(opened) = w.opened_at.as_deref() {
+            let in_window = since_dt.is_none_or(|since| {
+                chrono::DateTime::parse_from_rfc3339(opened)
+                    .map_or(true, |dt| dt.with_timezone(&chrono::Utc) >= since)
+            });
+            if in_window {
+                if let Some(day) = opened.get(..10) {
+                    daily_map.entry(day.to_string()).or_default().0 += 1;
+                }
+            }
+        }
+        if let Some(closed) = w.closed_at.as_deref() {
+            let in_window = since_dt.is_none_or(|since| {
+                chrono::DateTime::parse_from_rfc3339(closed)
+                    .map_or(true, |dt| dt.with_timezone(&chrono::Utc) >= since)
+            });
+            if in_window {
+                if let Some(day) = closed.get(..10) {
+                    daily_map.entry(day.to_string()).or_default().1 += 1;
+                }
+            }
+        }
+    }
+    let daily: Vec<crate::works::report::DailyWorkCount> = daily_map
+        .into_iter()
+        .map(
+            |(date, (opened, closed))| crate::works::report::DailyWorkCount {
+                date,
+                opened,
+                closed,
+            },
+        )
+        .collect();
+    let workflow_skips =
+        crate::works::closing_query::collect_workflow_skips(&place.repo, since_dt, None);
+
     Ok(BoardReport {
         as_of,
         repository: place.here,
@@ -1219,6 +1258,8 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         delta: board_delta,
         burnup,
         hot_sheet,
+        daily,
+        workflow_skips,
         stages: raw_extras.stages.map(BoardPassthrough),
         layers: status_extras
             .as_ref()

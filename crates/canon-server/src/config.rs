@@ -44,6 +44,9 @@
 //!   audience: canon
 //!   jwksUrl: https://id.example.com/jwks.json   # default: found from the issuer's discovery document
 //! approversFile: /etc/canon/approvers           # who may approve: `name=sub`, comma or newline separated
+//! vault:                           # read-only Vault catalog index for `/web/api/vault/research`; absent: disabled
+//!   indexUrl: http://vault.example.internal:8790/v1/vault/catalog-index
+//!   timeoutMs: 3000                # default 3000 (1..=30000)
 //! githubActions: true              # accept GitHub Actions' identity token for the job's own repository
 //! githubActionsIssuer: https://token.actions.githubusercontent.com   # the default; GitHub Enterprise has its own
 //! ```
@@ -371,6 +374,46 @@ pub struct Approver {
     pub sub: String,
 }
 
+/// Read-only Vault catalog index endpoint queried live by `/web/api/vault/research` (0.79).
+/// Nothing is copied into canon's own store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VaultConfig {
+    pub index_url: String,
+    pub timeout_ms: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WrittenVault {
+    index_url: String,
+    #[serde(default)]
+    timeout_ms: Option<u64>,
+}
+
+const VAULT_DEFAULT_TIMEOUT_MS: u64 = 3_000;
+const VAULT_MAX_TIMEOUT_MS: u64 = 30_000;
+
+fn vault_config(written: WrittenVault) -> Result<VaultConfig, (&'static str, &'static str)> {
+    let url = written.index_url.trim().to_string();
+    if !is_http_url(&url) {
+        return Err((
+            "vault.indexUrl",
+            "is not an http(s) URL without user information",
+        ));
+    }
+    let timeout_ms = written.timeout_ms.unwrap_or(VAULT_DEFAULT_TIMEOUT_MS);
+    if timeout_ms == 0 || timeout_ms > VAULT_MAX_TIMEOUT_MS {
+        return Err((
+            "vault.timeoutMs",
+            "must be between 1 and 30000 milliseconds",
+        ));
+    }
+    Ok(VaultConfig {
+        index_url: url,
+        timeout_ms,
+    })
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Backup {
@@ -412,6 +455,8 @@ struct Written {
     #[serde(default)]
     approvers_file: Option<PathBuf>,
     #[serde(default)]
+    vault: Option<WrittenVault>,
+    #[serde(default)]
     github_actions: bool,
     #[serde(default)]
     github_actions_issuer: Option<String>,
@@ -444,6 +489,8 @@ pub struct Config {
     pub sign_on: Option<SignOn>,
     /// Who may approve on the web; empty without a sign-on.
     pub approvers: Vec<Approver>,
+    /// Read-only Vault research catalog index endpoint; `None` disables `/web/api/vault/research`.
+    pub vault: Option<VaultConfig>,
     /// The issuer whose CI identity tokens are taken; `None`: none are.
     pub github_actions: Option<String>,
     /// The issuers whose machines' identity tokens are taken.
@@ -474,7 +521,7 @@ fn is_http_url(text: &str) -> bool {
     text.strip_prefix("https://")
         .or_else(|| text.strip_prefix("http://"))
         .is_some_and(|rest| {
-            let authority = rest.split('/').next().unwrap_or_default();
+            let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
             !authority.is_empty() && !authority.contains('@') && !rest.contains(char::is_whitespace)
         })
 }
@@ -769,6 +816,11 @@ impl Config {
                 approvers(&text).map_err(|problem| invalid("approversFile", &problem))?
             }
         };
+        let vault = file
+            .vault
+            .map(vault_config)
+            .transpose()
+            .map_err(|(field, problem)| invalid(field, problem))?;
         let mut workload_issuers = file.workload_issuers;
         check_workload_issuers(
             &mut workload_issuers,
@@ -794,6 +846,7 @@ impl Config {
             archive,
             sign_on: file.sign_on,
             approvers,
+            vault,
             github_actions: file.github_actions.then_some(actions_issuer),
             workload_issuers,
         })
@@ -962,6 +1015,64 @@ mod tests {
         assert_eq!(
             field(&format!("{}{sign_on}", with(issuer))),
             "workloadIssuers[0].issuer"
+        );
+    }
+
+    #[test]
+    fn vault_config_parses_cluster_http_url_and_rejects_invalid_values() {
+        let ok = Config::parse(
+            &format!(
+                "{GOOD}vault:\n  indexUrl: http://vault.example.internal:8790/v1/vault/catalog-index\n"
+            ),
+            "c.yaml",
+        )
+        .expect("vault config parses");
+        assert_eq!(
+            ok.vault,
+            Some(VaultConfig {
+                index_url: "http://vault.example.internal:8790/v1/vault/catalog-index".to_string(),
+                timeout_ms: 3_000,
+            })
+        );
+        let custom = Config::parse(
+            &format!(
+                "{GOOD}vault:\n  indexUrl: https://vault.example.com/index\n  timeoutMs: 5000\n"
+            ),
+            "c.yaml",
+        )
+        .expect("custom timeout parses");
+        assert_eq!(custom.vault.as_ref().map(|v| v.timeout_ms), Some(5_000));
+        assert_eq!(
+            field(&format!(
+                "{GOOD}vault:\n  indexUrl: ftp://bad.example/index\n"
+            )),
+            "vault.indexUrl"
+        );
+        assert_eq!(
+            field(&format!(
+                "{GOOD}vault:\n  indexUrl: http://user:pass@vault.local/index\n"
+            )),
+            "vault.indexUrl"
+        );
+        assert_eq!(
+            field(&format!("{GOOD}vault:\n  indexUrl: http://?x\n")),
+            "vault.indexUrl"
+        );
+        assert_eq!(
+            field(&format!("{GOOD}vault:\n  indexUrl: http://#frag\n")),
+            "vault.indexUrl"
+        );
+        assert_eq!(
+            field(&format!(
+                "{GOOD}vault:\n  indexUrl: http://vault.local/index\n  timeoutMs: 0\n"
+            )),
+            "vault.timeoutMs"
+        );
+        assert_eq!(
+            field(&format!(
+                "{GOOD}vault:\n  indexUrl: http://vault.local/index\n  timeoutMs: 60000\n"
+            )),
+            "vault.timeoutMs"
         );
     }
 }

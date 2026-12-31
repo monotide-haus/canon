@@ -721,6 +721,18 @@ pub struct WorkCloseArgs {
     /// Short excerpt of output from the verification command
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub verify_output: Option<String>,
+    /// Run a verification command locally in the repository root, capture its exit code and output, and seal an execution receipt SHA-256 (local CLI only)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub run_verify: Option<String>,
+    /// Record a non-convergence escalation instead of faking `Done` when a verification gate repeatedly fails (pair with `--attempts` and `--escalated-to`)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub non_convergence: Option<String>,
+    /// Number of verification attempts made before escalating under `--non-convergence` (at least 1)
+    #[arg(long, value_name = "N")]
+    pub attempts: Option<u32>,
+    /// Target ticket, owner, or channel escalated to under `--non-convergence`
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub escalated_to: Option<String>,
     /// Accounting for a requested demand (`<demand>=<status>[:<summary>]`, `<demand>=deferred:<to>:<reason>`, or `<demand>=dropped:<reason>`)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub requested: Vec<String>,
@@ -912,6 +924,9 @@ pub struct WorkVerifyArgs {
     /// Short excerpt of output from the revalidation command
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub verify_output: Option<String>,
+    /// Run a verification command locally in the repository root, capture its exit code and output, and seal an execution receipt SHA-256 (local CLI only)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub run_verify: Option<String>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]
