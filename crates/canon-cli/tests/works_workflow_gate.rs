@@ -711,7 +711,8 @@ steps:
             "chore",
         ],
     );
-    shop.write_file(
+    write(
+        shop.repo(),
         ".canon/changes/brief-only-ch/brief.md",
         &clean_chore_brief("---\nworkflow: feature-flow@1.0.0\nstep: design\n---\n"),
     );
@@ -747,7 +748,7 @@ steps:
     // 7. In-flight change with a tagged record (finding) under feature-flow@1.0.0 (and zero workflow_event records
     //    and no brief frontmatter workflow:) also counts as already_started under min_versions (0.79.1, #528).
     let cfg_v1 = "storage: { mode: local }\nitems:\n  sources:\n    - {id: design, headings: \"docs/design.md\"}\n    - {id: notes, headings: \"docs/notes.md\"}\nworkflows:\n  root: .canon/workflows\n  scale: .canon/scale.yaml\n  required: true\n";
-    shop.write_file("canon.yaml", cfg_v1);
+    write(shop.repo(), "canon.yaml", cfg_v1);
     shop.ok(
         "bo",
         &[
@@ -794,7 +795,7 @@ steps:
             "design",
         ],
     );
-    shop.write_file("canon.yaml", cfg);
+    write(shop.repo(), "canon.yaml", cfg);
     let done_tagged_old = shop.answer(
         "bo",
         &[
