@@ -420,7 +420,7 @@
     "directives.mark": {
       "batchFailsAt": [{"input":[{"directive":"41/2","mark":"answered","decision":"#412","actor":"fixture-worker","session":"fixture-worker-session"},{"directive":"41/2","mark":"answered","decision":"#412","actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],
       "keyedBatches": [[{"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session", "idempotencyKey": "fixture-keyed-directives-mark"}]],
-      "ok": [{"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session"}}, {"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#413", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
+      "ok": [{"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "merged", "pr": 42, "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "actor": "fixture-worker", "session": "fixture-worker-session"}}, {"operation": "directives.mark", "arguments": {"directive": "41/2", "mark": "answered", "decision": "#412", "actor": "fixture-worker", "session": "fixture-worker-session"}}]
     },
     "works.open": {
       "batchFailsAt": [{"input":[{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session"},{"items":["standing#records"],"actor":"fixture-worker","session":"fixture-worker-session","repo":"fixture-doc.md"}],"index":1}],

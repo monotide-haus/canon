@@ -94,6 +94,9 @@ pub enum NoAnswer {
         error: CliError,
         sent: bool,
         retry_after: Option<Duration>,
+        /// True when the server or a proxy returned HTTP 429/5xx (warranting read-level patience).
+        /// False for client-side timeouts (`Timeout::Global`), refused connections, or DNS errors.
+        transient_http: bool,
     },
     /// What answered refused.
     Refused(CliError),
@@ -108,6 +111,7 @@ impl NoAnswer {
                 error,
                 sent: sent && answer.status != 429,
                 retry_after: answer.retry_after,
+                transient_http: true,
             }
         } else {
             NoAnswer::Refused(error)
@@ -133,6 +137,7 @@ struct Lost {
     sent: bool,
     again: bool,
     retry_after: Option<Duration>,
+    transient_http: bool,
 }
 
 impl<'a> Server<'a> {
@@ -202,6 +207,7 @@ impl<'a> Server<'a> {
                         error: self.unavailable(&lost.why, sent, request.is_upload()),
                         sent: sent && !request.is_upload(),
                         retry_after: lost.retry_after,
+                        transient_http: lost.transient_http,
                     });
                 }
             }
@@ -242,6 +248,7 @@ impl<'a> Server<'a> {
                     sent: false,
                     again: false,
                     retry_after: None,
+                    transient_http: false,
                 });
             }
         };
@@ -267,6 +274,7 @@ impl<'a> Server<'a> {
                     sent: status != 429,
                     again: true,
                     retry_after,
+                    transient_http: true,
                 });
             }
             other => return Ok(Err(unsupported(other.as_deref(), version.as_deref()))),
@@ -340,6 +348,7 @@ fn lost(error: &ureq::Error, wait: Duration) -> Lost {
                 | Error::Timeout(Timeout::Global)
         ),
         retry_after: None,
+        transient_http: false,
     }
 }
 

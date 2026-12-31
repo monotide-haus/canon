@@ -118,6 +118,7 @@ fn register(args: &DirectiveRegisterArgs) -> Result<DirectiveRegisterReport, Cli
         };
         if !call.dry_run {
             call.place.answered()?;
+            crate::json_out::mark_unchanged();
         }
         return Ok(DirectiveRegisterReport {
             id: Some(earlier.event_id.to_string()),

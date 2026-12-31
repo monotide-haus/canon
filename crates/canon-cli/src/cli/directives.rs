@@ -137,10 +137,10 @@ pub struct DirectiveMarkArgs {
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub reason: Option<String>,
     /// Pull request number that merged the change for `merged`
-    #[arg(long, value_name = "N")]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
     pub pr: Option<u64>,
     /// Git commit SHA for `merged` or `released`
-    #[arg(long, value_name = "REV", value_parser = crate::cli::trimmed)]
+    #[arg(long, value_name = "REV")]
     pub rev: Option<String>,
     /// Release tag name for `released` (e.g. `v1.2.0`)
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]

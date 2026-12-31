@@ -222,7 +222,6 @@ pub(crate) static TABLES: Tables = Tables {
         .inside(&["acme/shop", " acme/shop ", "\tacme/shop\n"])
         .outside(TEXT_OUTSIDE),
         name(&["directives register"], "source-ref"),
-        name(&["directives mark"], "rev"),
         name(&["directives mark"], "tag"),
         name(&["docs check"], "changed-since"),
         name(&["docs check"], "approval-ref"),

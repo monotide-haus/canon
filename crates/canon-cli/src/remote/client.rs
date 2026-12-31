@@ -531,7 +531,10 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitC
             match once(&sending, None) {
                 Ok(run) => return print(&run),
                 Err(NoAnswer::Away {
-                    error, retry_after, ..
+                    error,
+                    retry_after,
+                    transient_http: true,
+                    ..
                 }) if patience::is_passing(&error) => {
                     if !patience.wait_with(error.message(), retry_after) {
                         return Err(error);
@@ -655,12 +658,14 @@ pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswe
                 error,
                 sent,
                 retry_after,
+                transient_http,
             } if key.is_some_and(|key| !key.is_kept()) => NoAnswer::Away {
                 error: error.hint(Hint::text(
                     "canon could not keep the key of this write in its state directory, so the same command run again is a new write: read what the server holds first",
                 )),
                 sent,
                 retry_after,
+                transient_http,
             },
             no => no,
         })

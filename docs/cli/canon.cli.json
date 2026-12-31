@@ -18953,7 +18953,7 @@
               "valueName": "N"
             },
             "domain": {
-              "minimum": 0
+              "minimum": 1
             },
             "help": "Pull request number that merged the change for `merged`",
             "name": "pr",
@@ -18963,9 +18963,6 @@
             }
           },
           {
-            "domain": {
-              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
-            },
             "help": "Git commit SHA for `merged` or `released`",
             "name": "rev",
             "x-canon": {
@@ -19630,7 +19627,7 @@
               "pr": {
                 "description": "Pull request number that merged the change for `merged`",
                 "maximum": 9007199254740991,
-                "minimum": 0,
+                "minimum": 1,
                 "type": "integer"
               },
               "reason": {
@@ -19649,7 +19646,6 @@
               },
               "rev": {
                 "description": "Git commit SHA for `merged` or `released`",
-                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
               "session": {

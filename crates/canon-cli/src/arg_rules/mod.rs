@@ -650,6 +650,10 @@ static SHARED: Tables = Tables {
             Scope::Arguments(&["ci-runs add"], "keep"),
             Domain::at_least(1),
         ),
+        DomainRow::new(
+            Scope::Arguments(&["directives mark"], "pr"),
+            Domain::at_least(1),
+        ),
     ],
 };
 

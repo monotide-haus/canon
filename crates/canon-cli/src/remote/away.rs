@@ -504,6 +504,7 @@ impl Away<'_> {
                 error,
                 sent: false,
                 retry_after: None,
+                transient_http: false,
             }),
             None if is_early => {
                 entry.note(|call| call.maybe_taken = false);
