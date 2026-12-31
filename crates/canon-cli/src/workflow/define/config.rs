@@ -27,6 +27,10 @@ pub struct Config {
     pub work_stages: BTreeMap<String, WorkStageProfile>,
     /// `workflows.require_surface` (0.81): require `--surface` on every `canon works open`/`describe` including `fix`.
     pub require_surface: Option<bool>,
+    /// `workflows.unique_directive_work` (0.82): refuse opening a second open work targeting the same `directive:<id>`.
+    pub unique_directive_work: bool,
+    /// `workflows.single_assignee` (0.82): refuse assigning more than one distinct non-review performer across `--deliver` rows.
+    pub single_assignee: bool,
 }
 
 /// Validate one repository-relative path glob for `workflows.triggers` or `briefs.require_refs.conditional`.
@@ -170,6 +174,34 @@ pub fn validate_work_stages(
                     ));
                 }
             }
+            if let Some(schema) = &stage.require_receipt_schema
+                && !crate::workflow::artifact::fits_path(schema)
+            {
+                return Err((
+                    format!("{sbase}/require_receipt_schema"),
+                    format!(
+                        "`require_receipt_schema` path `{schema}` must be a relative path inside the repository without `..`"
+                    ),
+                ));
+            }
+            if let Some(max_rounds) = stage.max_rounds
+                && max_rounds == 0
+            {
+                return Err((
+                    format!("{sbase}/max_rounds"),
+                    "stage `max_rounds` must be at least 1".to_string(),
+                ));
+            }
+        }
+        if let Some(schema) = &profile.require_close_receipt_schema
+            && !crate::workflow::artifact::fits_path(schema)
+        {
+            return Err((
+                format!("{base}/require_close_receipt_schema"),
+                format!(
+                    "`require_close_receipt_schema` path `{schema}` must be a relative path inside the repository without `..`"
+                ),
+            ));
         }
         for (j, pat) in profile.allowed_requesters.iter().enumerate() {
             if pat.trim().is_empty() {
@@ -402,6 +434,8 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
         min_versions: section.min_versions,
         work_stages: section.work_stages,
         require_surface: section.require_surface,
+        unique_directive_work: section.unique_directive_work,
+        single_assignee: section.single_assignee,
     })
 }
 

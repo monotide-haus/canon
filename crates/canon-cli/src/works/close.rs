@@ -1212,6 +1212,9 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     if let Some(change) = &args.change {
         asked["change"] = change.as_str().into();
     }
+    if let Some(receipt) = &args.receipt {
+        asked["receipt"] = receipt.to_string_lossy().as_ref().into();
+    }
     let mut call = Call::begin(
         &args.repo,
         &args.author,
@@ -1258,6 +1261,12 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
         }
         let results = results(place, found, opening, args)?;
         workflow_warning = check_workflow_started(place, found, opening, &results, args)?;
+        let close_receipt = super::stage_receipt::validate_close_receipt(
+            place,
+            found,
+            opening,
+            args.receipt.as_deref(),
+        )?;
         let rows = match given {
             Some((file, states)) => {
                 lines::of_list(&opening.list, &states, file)?;
@@ -1324,8 +1333,9 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
             attribution_method,
             variance_reason,
             workflow_unstarted: workflow_warning.as_ref().map(|_| true),
+            close_receipt,
         };
-        let mut contents = vec![WorkContent::Close(closing)];
+        let mut contents = vec![WorkContent::Close(Box::new(closing))];
         // Atomically auto-settle every standing Block event held by this work in the same write vector.
         for (block_event_id, _) in standing_blocks(found) {
             contents.push(WorkContent::Settle(WorkSettlement {
@@ -1338,7 +1348,7 @@ fn close(args: &WorkCloseArgs) -> Result<(WorkCloseReport, bool), CliError> {
     })?;
     let found = &call.found;
     let closed = events.first().and_then(|event| match &event.content {
-        WorkContent::Close(closing) => Some((event, closing)),
+        WorkContent::Close(closing) => Some((event, closing.as_ref())),
         _ => None,
     });
     let Some((event, closing)) = closed else {

@@ -157,6 +157,10 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
         "works check-dispatch",
         "canon works check-dispatch 5ad569a6 --receiver ada",
     ),
+    (
+        "works check-directive",
+        "canon works check-directive --directive 41 --receiver ada",
+    ),
     ("works calibrate", "canon works calibrate"),
     ("works-index", "canon works-index"),
     (

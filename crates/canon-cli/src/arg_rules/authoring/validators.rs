@@ -938,6 +938,26 @@ pub(crate) const VALIDATORS: &[(&str, &[Validator])] = &[
         ],
     ),
     (
+        "works check-dispatch",
+        &[Validator {
+            arguments: &["directive"],
+            code: "INPUT_INVALID",
+            description: A_NUMBER_ALONE,
+            rejects: &[
+                "canon works check-dispatch 5ad569a6 --directive directive:41 --receiver bo",
+            ],
+        }],
+    ),
+    (
+        "works check-directive",
+        &[Validator {
+            arguments: &["directive"],
+            code: "INPUT_INVALID",
+            description: A_NUMBER_ALONE,
+            rejects: &["canon works check-directive --directive directive:41 --receiver bo"],
+        }],
+    ),
+    (
         "works hand",
         &[
             Validator {

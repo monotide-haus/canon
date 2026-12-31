@@ -196,6 +196,7 @@
 {"id": "rationale", "valueName": "TEXT", "concept": "why a workflow step is skipped, a trigger waived or a waiver withdrawn"}
 {"id": "ready", "concept": "mode: only open works that have no standing block, wait or open question"}
 {"id": "reason", "valueName": "TEXT", "concept": "why a record or refusal waiver exists"}
+{"id": "receipt", "valueName": "PATH", "concept": "JSON receipt verified against a configured stage-entry or close schema and sealed on the work"}
 {"id": "receiver", "valueName": "NAME", "concept": "who goes on with a work"}
 {"id": "ref", "valueName": "TEXT", "concept": "what the evidence refers to"}
 {"id": "regime", "valueName": "KEY", "concept": "full regime key"}

@@ -2,6 +2,27 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.82.0 (2026-12-31)
+
+Add stage-entry and close JSON Schema receipt gates (`require_receipt_schema`, `require_close_receipt_schema`, `--receipt <PATH>`), stage-order enforcement on `canon works check-dispatch`, per-stage internal round caps (`max_rounds`) with human-answer reset, single-assignee (`workflows.single_assignee`) and unique-directive-work (`workflows.unique_directive_work`) enforcement with `canon works check-directive`, and `surface`/`activeStage` exposure on `canon works list`.
+
+### Added
+
+- `canon.yaml` `workflows.work_stages.<profile>`: support `require_receipt_schema` on stage rules, `require_close_receipt_schema` on stage profiles, and `max_rounds` per stage rule (`WORK_STAGE_ROUND_CONFLICT` when exceeded without an intervening human answer via `works ask` + `works settle`).
+- `canon works hand --receipt <PATH>` and `canon works close --receipt <PATH>`: validate receipts against Draft 2020-12 JSON Schema, enforce `workId` cross-check and `sha256` sealing, and relay uploaded receipts automatically through `canon-server`.
+- `canon.yaml` `workflows.single_assignee` and `workflows.unique_directive_work`: reject multi-actor or multi-performer `--deliver` assignments (`WORK_PERFORMER_CONFLICT`) and duplicate open works on the same directive (`WORK_DIRECTIVE_CONFLICT`).
+- `canon works check-directive --directive <ID>... --receiver <ACTOR>` (`QUERY /v2/works/check-directive`): pre-dispatch directive uniqueness and conflict check, keeping `canon works check-dispatch <ID>` (`QUERY /v2/works/{id}/check-dispatch`) backward-compatible.
+- `canon works list --json` (`WorkListReport` schema `1.5`): include `surface` and `activeStage` on each `WorkListed` entry.
+
+### Changed
+
+- `canon works check-dispatch`: enforce stage ordering (`require_order`), returning `allowed: false` with `activeStage` and `pendingStages` when the target stage skips uncompleted intermediate stages or jumps backward without a human answer.
+- `canon texts`: recognize `workflows.work_stages` receipt schemas as `TextKind::Schema` and validate Draft 2020-12 JSON Schema syntax on `canon texts put`.
+
+### Rollback
+
+- Existing ledger records remain backward-compatible for reads. To roll back `canon-server`, pin `0.81.0` chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.81.0`. Setting `workflows.single_assignee: false` and `workflows.unique_directive_work: false` or removing `require_receipt_schema` / `require_close_receipt_schema` / `max_rounds` from `canon.yaml` disables the new guards immediately without altering stored records.
+
 ## 0.81.0 (2026-12-31)
 
 Add generalized `workflows.work_stages` stage-owner and role-enforcement gates on `canon works` (`--surface`, `--stage-owner`, `--intake`, `--prior-art-receipt`, and `canon works check-dispatch`), add `--work-kind experiment` and `--work-kind proof`, allow independent subagent cross-reviews when both records carry distinct non-empty `session_id` values, and fix the `0.80.0` `canon board --repos` ATIP grammar regressions.

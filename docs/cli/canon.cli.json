@@ -1322,6 +1322,12 @@
           },
           {
             "effect": "read",
+            "on": "collection",
+            "operation": "works.check-directive",
+            "summary": "Check whether directive(s) already have conflicting open works for another owner"
+          },
+          {
+            "effect": "read",
             "on": "item",
             "operation": "works.check-dispatch",
             "summary": "Check whether an actor is allowed to hold or receive the active (or named) stage of a work"
@@ -79158,6 +79164,256 @@
     },
     {
       "arguments": {
+        "operation": "works.check-directive"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
+            },
+            "help": "Directive id(s) to check for conflicting open works targeting `directive:<id>` (repeatable)",
+            "name": "directive",
+            "repeatable": true,
+            "required": true,
+            "x-canon": {
+              "option": "--directive"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Target actor id to check against existing open works for the directive(s)",
+            "name": "receiver",
+            "required": true,
+            "x-canon": {
+              "option": "--receiver"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_DIRECTIVE_CONFLICT",
+          "WORK_PERFORMER_CONFLICT",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "directive": [
+              "41"
+            ],
+            "receiver": "ada"
+          }
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "on": "collection",
+        "operation": "works.check-directive",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorkCheckDirectiveReport"
+          }
+        ],
+        "summary": "Check whether directive(s) already have conflicting open works for another owner",
+        "validators": [
+          {
+            "arguments": [
+              "directive"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          }
+        ],
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works.check-directive",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "works.check-directive",
+        "rejects": [
+          [
+            {
+              "directive": [
+                "directive:41"
+              ],
+              "receiver": "bo"
+            }
+          ]
+        ],
+        "schemas": {
+          "DirectiveWorkRef": {
+            "description": "An open work linked to a directive (either as its `--item directive:<id>` target or as a `--directive <id>` citation).",
+            "properties": {
+              "directive": {
+                "type": "string"
+              },
+              "holder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "linkKind": {
+                "description": "`target` (`--item directive:<id>`) or `citation` (`--directive <id>`).",
+                "type": "string"
+              },
+              "repository": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "directive",
+              "workId",
+              "repository",
+              "linkKind"
+            ],
+            "type": "object"
+          },
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "directive": {
+                "description": "Directive id(s) to check for conflicting open works targeting `directive:<id>` (repeatable)",
+                "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "receiver": {
+                "description": "Target actor id to check against existing open works for the directive(s)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "directive",
+              "receiver"
+            ],
+            "type": "object"
+          },
+          "WorkCheckDirectiveReport": {
+            "description": "The `works check-directive` report (0.82): checks directive uniqueness and advisory open works\nwithout requiring a work id.",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "advisoryDirectiveWorks": {
+                "items": {
+                  "$ref": "#/schemas/DirectiveWorkRef"
+                },
+                "type": "array"
+              },
+              "allowed": {
+                "type": "boolean"
+              },
+              "directiveConflicts": {
+                "items": {
+                  "$ref": "#/schemas/DirectiveWorkRef"
+                },
+                "type": "array"
+              },
+              "enforced": {
+                "type": "boolean"
+              },
+              "hint": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "actor",
+              "allowed",
+              "enforced"
+            ],
+            "title": "WorkCheckDirectiveReport",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "works.check-dispatch"
       },
       "data": {
@@ -79201,6 +79457,20 @@
               "option": "--stage"
             }
           },
+          {
+            "cli": {
+              "valueName": "N"
+            },
+            "domain": {
+              "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$"
+            },
+            "help": "Directive id(s) to check for conflicting open works targeting `directive:<id>` (repeatable)",
+            "name": "directive",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--directive"
+            }
+          },
           "repo",
           "as"
         ],
@@ -79235,7 +79505,13 @@
           "UPSTREAM_UNAVAILABLE",
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
+          "WORK_DIRECTIVE_CONFLICT",
+          "WORK_FILE_INVALID",
           "WORK_NOT_FOUND",
+          "WORK_PERFORMER_CONFLICT",
+          "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_REQUIRED",
+          "WORK_STAGE_ROLE_DENIED",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
         ],
@@ -79257,6 +79533,15 @@
           }
         ],
         "summary": "Check whether an actor is allowed to hold or receive the active (or named) stage of a work",
+        "validators": [
+          {
+            "arguments": [
+              "directive"
+            ],
+            "code": "INPUT_INVALID",
+            "description": "the number of a directive stands alone, without `directive:` before it."
+          }
+        ],
         "x-canon": {
           "roles": "all"
         }
@@ -79270,7 +79555,55 @@
       "data": {
         "kind": "schemas",
         "operation": "works.check-dispatch",
+        "rejects": [
+          [
+            {
+              "directive": [
+                "directive:41"
+              ],
+              "id": "5ad569a6",
+              "receiver": "bo"
+            }
+          ]
+        ],
         "schemas": {
+          "DirectiveWorkRef": {
+            "description": "An open work linked to a directive (either as its `--item directive:<id>` target or as a `--directive <id>` citation).",
+            "properties": {
+              "directive": {
+                "type": "string"
+              },
+              "holder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "linkKind": {
+                "description": "`target` (`--item directive:<id>`) or `citation` (`--directive <id>`).",
+                "type": "string"
+              },
+              "repository": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "directive",
+              "workId",
+              "repository",
+              "linkKind"
+            ],
+            "type": "object"
+          },
           "Input": {
             "additionalProperties": false,
             "properties": {
@@ -79283,6 +79616,14 @@
                   "orchestrator"
                 ],
                 "type": "string"
+              },
+              "directive": {
+                "description": "Directive id(s) to check for conflicting open works targeting `directive:<id>` (repeatable)",
+                "items": {
+                  "pattern": "^[^\\p{White_Space}\\p{Cc}]{1,64}$",
+                  "type": "string"
+                },
+                "type": "array"
               },
               "id": {
                 "description": "The work: its id, or 8 or more digits of its short number",
@@ -79311,10 +79652,22 @@
             "type": "object"
           },
           "WorkCheckDispatchReport": {
-            "description": "The `works check-dispatch` report (0.81).",
+            "description": "The `works check-dispatch` report (0.81, 0.82).",
             "properties": {
+              "activeStage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "actor": {
                 "type": "string"
+              },
+              "advisoryDirectiveWorks": {
+                "items": {
+                  "$ref": "#/schemas/DirectiveWorkRef"
+                },
+                "type": "array"
               },
               "allowed": {
                 "type": "boolean"
@@ -79331,13 +79684,45 @@
                   "null"
                 ]
               },
+              "directiveConflicts": {
+                "items": {
+                  "$ref": "#/schemas/DirectiveWorkRef"
+                },
+                "type": "array"
+              },
               "hint": {
                 "type": [
                   "string",
                   "null"
                 ]
               },
+              "maxRounds": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "pendingStages": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "receiptSealed": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "requiredReceiptSchema": {
                 "type": [
                   "string",
                   "null"
@@ -79352,6 +79737,14 @@
               "requiredWorkflow": {
                 "type": [
                   "string",
+                  "null"
+                ]
+              },
+              "roundCount": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
                   "null"
                 ]
               },
@@ -80233,6 +80626,17 @@
           },
           {
             "cli": {
+              "valueName": "PATH"
+            },
+            "help": "Path to a JSON close receipt verified against the work profile's `require_close_receipt_schema` and sealed with SHA-256",
+            "name": "receipt",
+            "valueType": "path",
+            "x-canon": {
+              "option": "--receipt"
+            }
+          },
+          {
+            "cli": {
               "valueName": "N"
             },
             "defaultNote": "the hold this actor and session have",
@@ -80509,6 +80913,9 @@
           "WORK_RESULT_INVALID",
           "WORK_RESULT_REQUIRED",
           "WORK_ROWS_REQUIRED",
+          "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_RECEIPT_INVALID",
+          "WORK_STAGE_ROUND_CONFLICT",
           "WORK_STATE_CONFLICT",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
@@ -80849,6 +81256,10 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "receipt": {
+                "description": "Path to a JSON close receipt verified against the work profile's `require_close_receipt_schema` and sealed with SHA-256",
+                "type": "string"
               },
               "repo": {
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
@@ -81455,6 +81866,7 @@
           "WORK_ANSWER_INVALID",
           "WORK_ANSWER_REQUIRED",
           "WORK_DELIVERABLE_REQUIRED",
+          "WORK_DIRECTIVE_CONFLICT",
           "WORK_FILE_INVALID",
           "WORK_HOLD_CONFLICT",
           "WORK_MILESTONE_REQUIRED",
@@ -84184,6 +84596,17 @@
                 },
                 "type": "array"
               },
+              "close_receipt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkReceipt"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sealed JSON receipt verified against the work profile's `require_close_receipt_schema` (0.82)."
+              },
               "closing_rev": {
                 "description": "Repository HEAD commit at the time of close, used for `basis_rev` freshness checks (0.78).",
                 "type": [
@@ -85013,6 +85436,17 @@
             ],
             "description": "`hand_over`: who holds the work from here on.",
             "properties": {
+              "receipt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkReceipt"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sealed JSON receipt verified against the target stage's `require_receipt_schema` (0.82)."
+              },
               "stage": {
                 "description": "Optional target stage id when handing off a staged work (0.81).",
                 "type": [
@@ -85390,11 +85824,25 @@
             "type": "object"
           },
           "WorkReceipt": {
-            "description": "A verified JSON receipt attached to a work at opening (0.81).",
+            "description": "A verified JSON receipt attached to a work at opening, stage hand-over, or close (0.81, 0.82).",
             "properties": {
               "path": {
                 "description": "Path supplied by the caller.",
                 "type": "string"
+              },
+              "schema": {
+                "description": "Repository-relative JSON Schema path verified against, when required by a stage or profile rule (0.82).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "schema_sha256": {
+                "description": "Content digest (`sha256:<hex>`) of the JSON Schema verified against (0.82).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "sha256": {
                 "description": "Content digest (`sha256:<hex>`).",
@@ -85688,7 +86136,7 @@
             "type": "object"
           },
           "WorkStagePlanEntry": {
-            "description": "One stage entry inside `WorkStagePlan` (0.81).",
+            "description": "One stage entry inside `WorkStagePlan` (0.81, 0.82).",
             "properties": {
               "allowedActors": {
                 "items": {
@@ -85696,12 +86144,44 @@
                 },
                 "type": "array"
               },
+              "maxRounds": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "owner": {
                 "type": "string"
+              },
+              "receipt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkReceipt"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "requireReceiptSchema": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "role": {
                 "type": [
                   "string",
+                  "null"
+                ]
+              },
+              "roundCount": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
                   "null"
                 ]
               },
@@ -85819,6 +86299,17 @@
             "name": "stage",
             "x-canon": {
               "option": "--stage"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "PATH"
+            },
+            "help": "Path to a JSON receipt verified against the target stage's `require_receipt_schema` and sealed with SHA-256",
+            "name": "receipt",
+            "valueType": "path",
+            "x-canon": {
+              "option": "--receipt"
             }
           },
           {
@@ -85951,10 +86442,13 @@
           "WORK_HOLD_REQUIRED",
           "WORK_HOLD_STALE",
           "WORK_NOT_FOUND",
+          "WORK_PERFORMER_CONFLICT",
           "WORK_RECORD_CONFLICT",
           "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_RECEIPT_INVALID",
           "WORK_STAGE_REQUIRED",
           "WORK_STAGE_ROLE_DENIED",
+          "WORK_STAGE_ROUND_CONFLICT",
           "WORK_STATE_CONFLICT",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
@@ -86132,6 +86626,10 @@
                 "maximum": 4294967295,
                 "minimum": 0,
                 "type": "integer"
+              },
+              "receipt": {
+                "description": "Path to a JSON receipt verified against the target stage's `require_receipt_schema` and sealed with SHA-256",
+                "type": "string"
               },
               "receiver": {
                 "description": "Who goes on with it",
@@ -86495,7 +86993,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkListReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           }
         ],
         "summary": "List the works of the repository, the last opened first",
@@ -87028,6 +87526,13 @@
                 },
                 "type": "array"
               },
+              "activeStage": {
+                "description": "The current active stage of the work under `workflows.work_stages`, when any.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "alreadyDone": {
                 "anyOf": [
                   {
@@ -87208,6 +87713,13 @@
               },
               "state": {
                 "$ref": "#/schemas/WorkState"
+              },
+              "surface": {
+                "description": "The surface declared when the work was opened, when any.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "title": {
                 "description": "Absent for a private work this caller may not read.",
@@ -88150,6 +88662,7 @@
           "WORK_ANSWER_INVALID",
           "WORK_ANSWER_REQUIRED",
           "WORK_DELIVERABLE_REQUIRED",
+          "WORK_DIRECTIVE_CONFLICT",
           "WORK_FILE_INVALID",
           "WORK_MILESTONE_REQUIRED",
           "WORK_OPEN_CONFLICT",
@@ -95946,6 +96459,12 @@
           },
           {
             "effect": "read",
+            "on": "collection",
+            "operation": "works.check-directive",
+            "summary": "Check whether directive(s) already have conflicting open works for another owner"
+          },
+          {
+            "effect": "read",
             "on": "item",
             "operation": "works.check-dispatch",
             "summary": "Check whether an actor is allowed to hold or receive the active (or named) stage of a work"
@@ -99254,6 +99773,13 @@
             "retryable": false
           },
           {
+            "code": "WORK_DIRECTIVE_CONFLICT",
+            "fix": "Join or hand off the existing open work, or split the directive into distinct numbered parts (`directive:<id>/1`, `directive:<id>/2`).",
+            "meaning": "an open work already targets this `directive:<id>` item under `workflows.unique_directive_work: true`; the message names the open work id, holder, and repository; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
             "code": "WORK_EVENT_NOT_FOUND",
             "fix": "`canon works get <id>` shows what stands; pass its id with `--event`.",
             "meaning": "the work has no question, wait, block or separate answer that still stands, or none with the id that was given; nothing was recorded",
@@ -99311,8 +99837,8 @@
           },
           {
             "code": "WORK_PERFORMER_CONFLICT",
-            "fix": "Name one performer for the row, or open a second work for the other.",
-            "meaning": "a deliverable names two performers; the message names the row; nothing was recorded",
+            "fix": "Assign one performer per work (or row), or open separate works for each owner.",
+            "meaning": "a deliverable names two performers, uses a multi-actor value, or assigns multiple distinct non-review performers under `workflows.single_assignee: true`; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -99388,8 +99914,8 @@
           },
           {
             "code": "WORK_STAGE_INPUT_REQUIRED",
-            "fix": "Pass the missing `--intake <key>=<value>` fields or `--prior-art-receipt <path>` and run the command again.",
-            "meaning": "the matched `workflows.work_stages` profile requires `--intake <key>=<value>` fields or `--prior-art-receipt <path>` that were not provided; nothing was recorded",
+            "fix": "Pass the missing `--intake <key>=<value>` fields, `--prior-art-receipt <path>`, or `--receipt <path>` and run the command again.",
+            "meaning": "the matched `workflows.work_stages` profile or stage requires `--intake <key>=<value>` fields, `--prior-art-receipt <path>`, or `--receipt <path>` that were not provided; nothing was recorded",
             "reasons": [
               {
                 "fix": "Pass `--intake <key>=<value>` for every field the message names.",
@@ -99397,11 +99923,18 @@
                 "reason": "WORK_STAGE_FIELD_MISSING"
               },
               {
-                "fix": "Generate a JSON prior-art receipt and pass its path with `--prior-art-receipt <path>`.",
-                "meaning": "the matched `workflows.work_stages` profile requires `--prior-art-receipt <path>` and none was given",
+                "fix": "Generate a JSON receipt satisfying the configured schema and pass `--prior-art-receipt <path>` or `--receipt <path>`.",
+                "meaning": "the matched `workflows.work_stages` profile or stage requires a JSON receipt (`--prior-art-receipt <path>` on open, or `--receipt <path>` on hand/close/dispatch) and none was provided or sealed",
                 "reason": "WORK_STAGE_RECEIPT_MISSING"
               }
             ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "WORK_STAGE_RECEIPT_INVALID",
+            "fix": "Fix the receipt JSON fields named in the message (and ensure `workId`, if present, matches the work id), then run the command again.",
+            "meaning": "a `--receipt <path>` JSON file supplied to `works hand` or `works close` failed JSON Schema validation or its `workId` field did not match the target work; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -99423,6 +99956,13 @@
                 "reason": "WORK_STAGE_ROLE_MISMATCH"
               }
             ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "WORK_STAGE_ROUND_CONFLICT",
+            "fix": "Follow the command in the message to hand off to the next stage with failure reasons, close with `--non-convergence`, or record a human answer (`works ask` + `works settle`) to start a new cycle.",
+            "meaning": "a staged work has reached `max_rounds` internal hand-overs into the target stage since the last human answer (`works ask` + `works settle`) or advance to a later stage; nothing was recorded",
             "refused": true,
             "retryable": false
           },
@@ -99967,6 +100507,11 @@
             "meaning": "the canon server is away, and the answer is the copy this machine has of a work the caller holds; the message says from when it is, and what others did since is not in it"
           },
           {
+            "code": "WORK_DIRECTIVE_SHARED",
+            "fix": "Review the named open work(s) if they belong to the same deliverable; standing-principle citations need no action.",
+            "meaning": "another open work already references the same `--directive <id>` citation; the work opens normally and the warning lists the open work id(s) and holder(s) for coordination"
+          },
+          {
             "code": "WORK_ITEM_CHANGED",
             "fix": "Look at the work against the item as it is now, then `canon items mark <item> looked --for <work>`.",
             "meaning": "an item that a work this session holds is about means something else now, or is dropped; the message names the item and the work. It is said once, with the next answer of a `canon works` command other than `open` and `list`, or of an `items` command that writes"
@@ -100013,7 +100558,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.81.0"
+    "version": "0.82.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

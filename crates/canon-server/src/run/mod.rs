@@ -48,12 +48,13 @@ pub const RUN_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) const ARCHIVE_DIR: &str = ".canon/archive";
 
 /// The arguments whose value names a file canon reads the bytes of: a client uploads it.
-const UPLOAD_ARGUMENTS: [&str; 8] = [
+const UPLOAD_ARGUMENTS: [&str; 9] = [
     "approval",
     "artifact",
     "evaluation",
     "file",
     "priorArtReceipt",
+    "receipt",
     "report",
     "rows",
     "signatureFile",

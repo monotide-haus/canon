@@ -14,6 +14,21 @@ use crate::cli_error::{CliError, refused};
 use crate::context::resolve_repo_root;
 
 fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
+    if super::directive_guard::is_multi_actor_value(&args.receiver) {
+        return Err(at(
+            refused(
+                "WORK_PERFORMER_CONFLICT",
+                format!(
+                    "`--receiver {}` names multiple actors; hand off to one actor at a time",
+                    args.receiver
+                ),
+            ),
+            "/receiver",
+        )
+        .hint(atip::Hint::text(
+            "pass one actor id to `--receiver <actor>`",
+        )));
+    }
     let repo = resolve_repo_root(&args.repo);
     let brief = args
         .file
@@ -25,10 +40,13 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         .as_deref()
         .map(|file| lines::states(&repo, file).map(|states| (file, states)))
         .transpose()?;
-    let asked = serde_json::json!({
+    let mut asked = serde_json::json!({
         "call": "works hand", "id": args.id, "receiver": args.receiver, "stage": args.stage,
         "brief": brief, "rows": states.as_ref().map(|(_, states)| states), "number": args.number,
     });
+    if let Some(receipt) = &args.receipt {
+        asked["receipt"] = receipt.to_string_lossy().as_ref().into();
+    }
     let mut call = Call::begin(
         &args.repo,
         &args.author,
@@ -42,12 +60,19 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         let held = own::require(place, found, &call.caller, args.number)?;
         described::require_described(found)?;
         super::stages::require_hand_stage_order(found, args.stage.as_deref())?;
-        let handed_stage = super::stages::require_stage_actor(
+        super::stage_receipt::require_hand_round_limit(place, found, args.stage.as_deref())?;
+        let handed_stage = super::stages::require_stage_actor_for_hand(
             place,
             found,
             &args.receiver,
             args.stage.as_deref(),
             "/receiver",
+        )?;
+        let receipt = super::stage_receipt::validate_hand_stage_receipt(
+            place,
+            found,
+            handed_stage.as_deref().or(args.stage.as_deref()),
+            args.receipt.as_deref(),
         )?;
         let list = view::list(found);
         if let Some((file, states)) = &states {
@@ -72,6 +97,7 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         let hand_over = WorkHandOver {
             to: args.receiver.clone(),
             stage: handed_stage,
+            receipt,
             how: HandOver::Given {
                 brief,
                 rows: view::left(list, &states),

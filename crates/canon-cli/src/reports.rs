@@ -261,6 +261,10 @@ fn build_rows() -> Vec<ReportRow> {
             "works check-dispatch",
             "WorkCheckDispatchReport",
         ),
+        entry::<crate::works::report::WorkCheckDirectiveReport>(
+            "works check-directive",
+            "WorkCheckDirectiveReport",
+        ),
         entry::<crate::roadmap::calibration::WorkCalibrateReport>(
             "works calibrate",
             "WorkCalibrateReport",

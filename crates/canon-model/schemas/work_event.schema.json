@@ -1391,6 +1391,17 @@
             "$ref": "#/$defs/ChangeEntry"
           }
         },
+        "close_receipt": {
+          "description": "Sealed JSON receipt verified against the work profile's `require_close_receipt_schema` (0.82).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkReceipt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "closing_rev": {
           "description": "Repository HEAD commit at the time of close, used for `basis_rev` freshness checks (0.78).",
           "type": [
@@ -1522,6 +1533,17 @@
       "description": "`hand_over`: who holds the work from here on.",
       "type": "object",
       "properties": {
+        "receipt": {
+          "description": "Sealed JSON receipt verified against the target stage's `require_receipt_schema` (0.82).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkReceipt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "stage": {
           "description": "Optional target stage id when handing off a staged work (0.81).",
           "type": [
@@ -1912,12 +1934,26 @@
       ]
     },
     "WorkReceipt": {
-      "description": "A verified JSON receipt attached to a work at opening (0.81).",
+      "description": "A verified JSON receipt attached to a work at opening, stage hand-over, or close (0.81, 0.82).",
       "type": "object",
       "properties": {
         "path": {
           "description": "Path supplied by the caller.",
           "type": "string"
+        },
+        "schema": {
+          "description": "Repository-relative JSON Schema path verified against, when required by a stage or profile rule (0.82).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_sha256": {
+          "description": "Content digest (`sha256:<hex>`) of the JSON Schema verified against (0.82).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "sha256": {
           "description": "Content digest (`sha256:<hex>`).",

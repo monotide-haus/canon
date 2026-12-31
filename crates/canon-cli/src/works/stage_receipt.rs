@@ -1,0 +1,400 @@
+//! Stage-entry receipt validation, close-receipt validation, and mechanical round caps for `canon works` (0.82).
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use canon_model::work_event::{WorkOpening, WorkReceipt};
+use canon_model::{WorkContent, WorkEventId};
+
+use super::arguments::at;
+use super::find::Found;
+use super::place::Place;
+use super::stages;
+use crate::cli_error::{CliError, refused};
+use crate::workflow::evidence_schema::{EvidenceSchema, mismatch};
+
+/// Maximum accepted size of a stage or close receipt JSON file (2 MiB).
+const MAX_RECEIPT_BYTES: u64 = 2 * 1024 * 1024;
+
+/// Read, validate (`workId` cross-check + optional Draft 2020-12 schema), and SHA-256 seal a JSON receipt file.
+pub(crate) fn read_and_validate_receipt(
+    repo: &Path,
+    work_id: &str,
+    given: &Path,
+    schema_paths: &[&str],
+    field: &str,
+) -> Result<WorkReceipt, CliError> {
+    let resolved = if given.is_file() {
+        given.to_path_buf()
+    } else {
+        repo.join(given)
+    };
+    let meta = std::fs::metadata(&resolved).map_err(|err| {
+        at(
+            refused(
+                "WORK_FILE_INVALID",
+                format!("receipt `{}` could not be read: {err}", given.display()),
+            ),
+            field,
+        )
+        .hint(atip::Hint::text(
+            "pass `--receipt <path>` pointing to a readable JSON object file",
+        ))
+    })?;
+    if !meta.is_file() {
+        return Err(at(
+            refused(
+                "WORK_FILE_INVALID",
+                format!("receipt `{}` is not a regular file", given.display()),
+            ),
+            field,
+        ));
+    }
+    if meta.len() > MAX_RECEIPT_BYTES {
+        return Err(at(
+            refused(
+                "WORK_FILE_INVALID",
+                format!(
+                    "receipt `{}` exceeds {} bytes",
+                    given.display(),
+                    MAX_RECEIPT_BYTES
+                ),
+            ),
+            field,
+        ));
+    }
+    let bytes = std::fs::read(&resolved).map_err(|err| {
+        at(
+            refused(
+                "WORK_FILE_INVALID",
+                format!("receipt `{}` could not be read: {err}", given.display()),
+            ),
+            field,
+        )
+    })?;
+    let parsed: serde_json::Value = serde_json::from_slice(&bytes).map_err(|err| {
+        at(
+            refused(
+                "WORK_FILE_INVALID",
+                format!("receipt `{}` is not valid JSON: {err}", given.display()),
+            ),
+            field,
+        )
+        .hint(atip::Hint::text(
+            "write a valid JSON object receipt and pass its path with `--receipt <path>`",
+        ))
+    })?;
+    let Some(obj) = parsed.as_object() else {
+        return Err(at(
+            refused(
+                "WORK_FILE_INVALID",
+                format!("receipt `{}` must be a JSON object", given.display()),
+            ),
+            field,
+        )
+        .hint(atip::Hint::text(
+            "write a JSON object receipt and pass its path with `--receipt <path>`",
+        )));
+    };
+
+    // Cross-check `workId` when present to prevent replaying another work's receipt.
+    if let Some(declared) = obj.get("workId") {
+        let declared_str = declared.as_str().map_or_default(str::trim);
+        if declared_str != work_id {
+            return Err(at(
+                refused(
+                    "WORK_STAGE_RECEIPT_INVALID",
+                    format!(
+                        "receipt `{}` declares `workId` `{}` which does not match target work `{work_id}`",
+                        given.display(),
+                        if declared_str.is_empty() {
+                            declared.to_string()
+                        } else {
+                            declared_str.to_string()
+                        }
+                    ),
+                ),
+                field,
+            )
+            .expected([work_id])
+            .hint(atip::Hint::text(format!(
+                "generate a receipt for work `{work_id}` (or set `workId` to `{work_id}`)"
+            ))));
+        }
+    }
+
+    let mut primary_schema: Option<String> = None;
+    let mut primary_schema_sha256: Option<String> = None;
+    for schema_path in schema_paths {
+        let loaded = EvidenceSchema::load(repo, schema_path);
+        let validator = loaded.compiled.map_err(|why| {
+            refused(
+                "CONFIG_INVALID",
+                format!("configured receipt schema `{schema_path}` cannot be loaded: {why}"),
+            )
+            .hint(atip::Hint::text(
+                "fix the schema path or Draft 2020-12 JSON Schema file and run `canon workflows check`",
+            ))
+        })?;
+        if let Some(why) = mismatch(&validator, &parsed) {
+            return Err(at(
+                refused(
+                    "WORK_STAGE_RECEIPT_INVALID",
+                    format!(
+                        "receipt `{}` does not satisfy schema `{schema_path}`: {why}",
+                        given.display()
+                    ),
+                ),
+                field,
+            )
+            .hint(atip::Hint::text(format!(
+                "fix the fields named above to satisfy `{schema_path}` and pass `--receipt <path>` again"
+            ))));
+        }
+        if primary_schema.is_none() {
+            primary_schema = Some((*schema_path).to_string());
+            primary_schema_sha256 = loaded.digest;
+        }
+    }
+
+    let digest = canon_model::sha256_digest(&bytes);
+    Ok(WorkReceipt {
+        path: given.to_string_lossy().to_string(),
+        sha256: digest,
+        schema: primary_schema,
+        schema_sha256: primary_schema_sha256,
+    })
+}
+
+/// Validate and seal `--receipt` for `canon works hand` when the target stage declares `require_receipt_schema`
+/// (or when `--receipt` was explicitly provided).
+pub(crate) fn validate_hand_stage_receipt(
+    place: &Place,
+    found: &Found,
+    target_stage: Option<&str>,
+    receipt_path: Option<&Path>,
+) -> Result<Option<WorkReceipt>, CliError> {
+    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let required_schema: Option<String> = found.work.opening().and_then(|(_, opening)| {
+        let stage_id = target_stage.or_else(|| stages::active_stage_id(found, opening))?;
+        stages::find_rule(&wf_config, opening, stage_id)
+            .and_then(|rule| rule.require_receipt_schema.clone())
+    });
+
+    if let Some(schema_path) = required_schema.as_deref() {
+        let stage_name = target_stage.unwrap_or("active");
+        let Some(path) = receipt_path else {
+            return Err(at(
+                refused(
+                    "WORK_STAGE_INPUT_REQUIRED",
+                    format!(
+                        "stage `{stage_name}` of work {} requires `--receipt <path>` satisfying `{schema_path}`",
+                        found.id
+                    ),
+                )
+                .reason("WORK_STAGE_RECEIPT_MISSING"),
+                "/receipt",
+            )
+            .hint(atip::Hint::text(format!(
+                "generate a JSON receipt satisfying `{schema_path}` and pass `--receipt <path>` to `canon works hand`"
+            ))));
+        };
+        let sealed =
+            read_and_validate_receipt(&place.repo, &found.id, path, &[schema_path], "/receipt")?;
+        return Ok(Some(sealed));
+    }
+
+    match receipt_path {
+        Some(path) => Ok(Some(read_and_validate_receipt(
+            &place.repo,
+            &found.id,
+            path,
+            &[],
+            "/receipt",
+        )?)),
+        None => Ok(None),
+    }
+}
+
+/// Validate and seal `--receipt` for `canon works close` when any active `work_stages` profile declares
+/// `require_close_receipt_schema` (or when `--receipt` was explicitly provided).
+pub(crate) fn validate_close_receipt(
+    place: &Place,
+    found: &Found,
+    opening: &WorkOpening,
+    receipt_path: Option<&Path>,
+) -> Result<Option<WorkReceipt>, CliError> {
+    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let mut required_schemas: Vec<String> = Vec::new();
+    for (_, profile) in
+        stages::active_profiles(&wf_config, opening.surface.as_deref(), opening.work_kind)
+    {
+        if let Some(schema) = &profile.require_close_receipt_schema
+            && !required_schemas.contains(schema)
+        {
+            required_schemas.push(schema.clone());
+        }
+    }
+    if !required_schemas.is_empty() {
+        let Some(path) = receipt_path else {
+            return Err(at(
+                refused(
+                    "WORK_STAGE_INPUT_REQUIRED",
+                    format!(
+                        "closing work {} requires `--receipt <path>` satisfying `{}`",
+                        found.id,
+                        required_schemas.join("`, `")
+                    ),
+                )
+                .reason("WORK_STAGE_RECEIPT_MISSING"),
+                "/receipt",
+            )
+            .hint(atip::Hint::text(format!(
+                "generate a close receipt satisfying `{}` and pass `--receipt <path>` to `canon works close`",
+                required_schemas[0]
+            ))));
+        };
+        let refs: Vec<&str> = required_schemas.iter().map(String::as_str).collect();
+        let sealed = read_and_validate_receipt(&place.repo, &found.id, path, &refs, "/receipt")?;
+        return Ok(Some(sealed));
+    }
+
+    match receipt_path {
+        Some(path) => Ok(Some(read_and_validate_receipt(
+            &place.repo,
+            &found.id,
+            path,
+            &[],
+            "/receipt",
+        )?)),
+        None => Ok(None),
+    }
+}
+
+/// Latest sealed receipt recorded via `works hand --stage <stage_id> --receipt <path>`.
+pub(crate) fn sealed_stage_receipt<'a>(
+    found: &'a Found,
+    stage_id: &str,
+) -> Option<&'a WorkReceipt> {
+    for event in found.work.events.iter().rev() {
+        if let WorkContent::HandOver(hand) = &event.content
+            && hand.stage.as_deref() == Some(stage_id)
+            && let Some(receipt) = &hand.receipt
+        {
+            return Some(receipt);
+        }
+    }
+    None
+}
+
+/// Number of internal entries/rounds into `stage_id` since the last human answer (`Ask` settled via `Settle`)
+/// or advance to a later stage in the opening plan.
+///
+/// Resets to 0 whenever:
+/// - a `WorkContent::Settle` settles a prior `WorkContent::Ask` (a person answered / requested revision), or
+/// - a `WorkContent::HandOver` moves the work to a later stage (e.g. `mockup -> approval`, presented for review).
+pub(crate) fn stage_round_count(found: &Found, opening: &WorkOpening, stage_id: &str) -> u32 {
+    let target_idx = opening.stages.iter().position(|s| s.stage == stage_id);
+    let mut count: u32 = u32::from(target_idx == Some(0));
+    let mut ask_ids: BTreeSet<WorkEventId> = BTreeSet::new();
+
+    for event in &found.work.events {
+        match &event.content {
+            WorkContent::Ask(_) => {
+                ask_ids.insert(event.event_id);
+            }
+            WorkContent::Settle(settle) if ask_ids.contains(&settle.of) => {
+                count = 0;
+            }
+            WorkContent::HandOver(hand) => {
+                if let Some(hand_stage) = hand.stage.as_deref() {
+                    if hand_stage == stage_id {
+                        count = count.saturating_add(1);
+                    } else if let (Some(t_idx), Some(h_idx)) = (
+                        target_idx,
+                        opening.stages.iter().position(|s| s.stage == hand_stage),
+                    ) && h_idx > t_idx
+                    {
+                        count = 0;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    count
+}
+
+/// Whether a person's `Ask` was settled (`WorkContent::Settle`) after the latest `HandOver` into `active_stage`.
+/// Used to permit controlled backward rework (e.g. `approval -> mockup`) after a human revision decision.
+pub(crate) fn has_human_answer_since_stage_entry(found: &Found, active_stage: &str) -> bool {
+    let mut ask_ids: BTreeSet<WorkEventId> = BTreeSet::new();
+    let mut settled_since_entry = false;
+    for event in &found.work.events {
+        match &event.content {
+            WorkContent::Ask(_) => {
+                ask_ids.insert(event.event_id);
+            }
+            WorkContent::HandOver(hand) if hand.stage.as_deref() == Some(active_stage) => {
+                settled_since_entry = false;
+            }
+            WorkContent::Settle(settle) if ask_ids.contains(&settle.of) => {
+                settled_since_entry = true;
+            }
+            _ => {}
+        }
+    }
+    settled_since_entry
+}
+
+/// Enforce `WorkStageRule.max_rounds` on `canon works hand --stage <stage>`.
+/// Refuses the `(max_rounds + 1)`-th internal round since the last human answer or forward advance,
+/// printing the exact next command to escalate to the next stage (or close with `--non-convergence`).
+pub(crate) fn require_hand_round_limit(
+    place: &Place,
+    found: &Found,
+    target_stage: Option<&str>,
+) -> Result<(), CliError> {
+    let Some((_, opening)) = found.work.opening() else {
+        return Ok(());
+    };
+    let Some(stage_id) = target_stage.or_else(|| stages::active_stage_id(found, opening)) else {
+        return Ok(());
+    };
+    let wf_config = crate::workflow::define::config(&place.repo)?;
+    let Some(rule) = stages::find_rule(&wf_config, opening, stage_id) else {
+        return Ok(());
+    };
+    let Some(max_rounds) = rule.max_rounds else {
+        return Ok(());
+    };
+    let current = stage_round_count(found, opening, stage_id);
+    if current < max_rounds {
+        return Ok(());
+    }
+
+    let next_stage = opening
+        .stages
+        .iter()
+        .position(|s| s.stage == stage_id)
+        .and_then(|idx| opening.stages.get(idx + 1));
+
+    let next_cmd = match next_stage {
+        Some(next) => format!(
+            "canon works hand {} --receiver {} --stage {} --file <brief>",
+            found.id, next.owner, next.stage
+        ),
+        None => format!(
+            "canon works close {} --non-convergence <gate> --attempts {current} --escalated-to <owner>",
+            found.id
+        ),
+    };
+    let msg = format!(
+        "stage `{stage_id}` of work {} reached max_rounds ({current}/{max_rounds}) since the last human answer; cannot start another internal rework round",
+        found.id
+    );
+    let hint = format!(
+        "present the work with failure reasons via `{next_cmd}`, or record a human answer (`canon works ask` + `canon works settle`) to reset the counter"
+    );
+    Err(at(refused("WORK_STAGE_ROUND_CONFLICT", msg), "/stage").hint(atip::Hint::text(hint)))
+}

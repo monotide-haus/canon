@@ -52,7 +52,7 @@ pub enum WorkContent {
     Block(WorkStop),
     /// The end of a question, a wait or a block.
     Settle(WorkSettlement),
-    Close(WorkClosing),
+    Close(Box<WorkClosing>),
     /// Independent or self-recorded revalidation of a closed work (0.78).
     Revalidate(WorkRevalidation),
     Withdraw {
@@ -232,13 +232,19 @@ pub struct WorkStageAssignment {
     pub role: Option<String>,
 }
 
-/// A verified JSON receipt attached to a work at opening (0.81).
+/// A verified JSON receipt attached to a work at opening, stage hand-over, or close (0.81, 0.82).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkReceipt {
     /// Path supplied by the caller.
     pub path: String,
     /// Content digest (`sha256:<hex>`).
     pub sha256: String,
+    /// Repository-relative JSON Schema path verified against, when required by a stage or profile rule (0.82).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<String>,
+    /// Content digest (`sha256:<hex>`) of the JSON Schema verified against (0.82).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema_sha256: Option<String>,
 }
 
 /// `align`: direct milestone bindings or off-roadmap reason recorded on an open work after opening (0.76.2).
@@ -502,6 +508,9 @@ pub struct WorkHandOver {
     /// Optional target stage id when handing off a staged work (0.81).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage: Option<String>,
+    /// Sealed JSON receipt verified against the target stage's `require_receipt_schema` (0.82).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<WorkReceipt>,
     #[serde(flatten)]
     pub how: HandOver,
 }
@@ -1039,6 +1048,9 @@ pub struct WorkClosing {
     /// Set to `true` when a qualifying work opened before `workflows.works_since` closed without a started workflow (0.77.1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workflow_unstarted: Option<bool>,
+    /// Sealed JSON receipt verified against the work profile's `require_close_receipt_schema` (0.82).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close_receipt: Option<WorkReceipt>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -49,7 +49,49 @@ impl Definitions {
         }
         defs.check_triggers();
         defs.check_min_versions();
+        defs.check_work_stage_schemas(repo);
         Ok(defs)
+    }
+
+    fn check_work_stage_schemas(&mut self, repo: &Path) {
+        let profiles: Vec<(String, canon_model::files::canon_yaml::WorkStageProfile)> = self
+            .config
+            .work_stages
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        for (profile_name, profile) in profiles {
+            let base = format!("/workflows/work_stages/{}", escape(&profile_name));
+            if let Some(path) = &profile.require_close_receipt_schema {
+                let loaded = self
+                    .schemas
+                    .entry(path.clone())
+                    .or_insert_with(|| EvidenceSchema::load(repo, path));
+                if let Err(why) = &loaded.compiled {
+                    self.problems.push(Problem::new(
+                        "canon.yaml",
+                        format!("{base}/require_close_receipt_schema"),
+                        format!("close receipt schema {why}"),
+                    ));
+                }
+            }
+            for (i, stage) in profile.stages.iter().enumerate() {
+                let Some(path) = &stage.require_receipt_schema else {
+                    continue;
+                };
+                let loaded = self
+                    .schemas
+                    .entry(path.clone())
+                    .or_insert_with(|| EvidenceSchema::load(repo, path));
+                if let Err(why) = &loaded.compiled {
+                    self.problems.push(Problem::new(
+                        "canon.yaml",
+                        format!("{base}/stages/{i}/require_receipt_schema"),
+                        format!("stage receipt schema {why}"),
+                    ));
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ reading

@@ -199,7 +199,12 @@ pub(crate) static TABLES: Tables = Tables {
         name(&["works ask"], "whom"),
         name(&["works search"], "word"),
         name(
-            &["works hand", "works list", "works check-dispatch"],
+            &[
+                "works hand",
+                "works list",
+                "works check-dispatch",
+                "works check-directive",
+            ],
             "receiver",
         ),
         name(&["works open", "works describe"], "surface"),

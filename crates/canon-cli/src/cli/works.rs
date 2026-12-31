@@ -76,6 +76,8 @@ pub enum WorkCommand {
     Withdraw(WorkWithdrawArgs),
     /// Check whether an actor is allowed to hold or receive the active (or named) stage of a work
     CheckDispatch(WorkCheckDispatchArgs),
+    /// Check whether directive(s) already have conflicting open works for another owner
+    CheckDirective(WorkCheckDirectiveArgs),
     /// Calibrate raw duration estimates against actuals from closed works or an external TSV file
     Calibrate(WorkCalibrateArgs),
 }
@@ -520,6 +522,9 @@ pub struct WorkHandArgs {
     /// Target stage id of a staged work (defaults to the work's active stage)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub stage: Option<String>,
+    /// Path to a JSON receipt verified against the target stage's `require_receipt_schema` and sealed with SHA-256
+    #[arg(long, value_name = "PATH")]
+    pub receipt: Option<PathBuf>,
     /// The brief for them: a text file
     #[arg(long, value_name = "PATH")]
     pub file: Option<PathBuf>,
@@ -780,6 +785,9 @@ pub struct WorkCloseArgs {
     /// JSON file supplying structured `requested`, `changed`, `unmet`, and `no_change_reason` entries
     #[arg(long, value_name = "PATH")]
     pub closing_report: Option<PathBuf>,
+    /// Path to a JSON close receipt verified against the work profile's `require_close_receipt_schema` and sealed with SHA-256
+    #[arg(long, value_name = "PATH")]
+    pub receipt: Option<PathBuf>,
     /// The number of your hold (default: the hold this actor and session have)
     #[arg(long, value_name = "N")]
     pub number: Option<u32>,
@@ -1000,6 +1008,23 @@ pub struct WorkCheckDispatchArgs {
     /// Specific stage id to check (defaults to the work's active stage)
     #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub stage: Option<String>,
+    /// Directive id(s) to check for conflicting open works targeting `directive:<id>` (repeatable)
+    #[arg(long, value_name = "N")]
+    pub directive: Vec<String>,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct WorkCheckDirectiveArgs {
+    /// Directive id(s) to check for conflicting open works targeting `directive:<id>` (repeatable)
+    #[arg(long, value_name = "N")]
+    pub directive: Vec<String>,
+    /// Target actor id to check against existing open works for the directive(s)
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub receiver: String,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[arg(from_global)]
