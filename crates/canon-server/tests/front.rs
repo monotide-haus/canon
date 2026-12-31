@@ -3073,6 +3073,7 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
     ("items.replace", "the design sections it is about"),
     ("works.ask", "the work of its number; the tests of the works ask a person"),
     ("works.block", "the work of its number"),
+    ("works.check-dispatch", "the work of its number"),
     ("works.claim", "the work of its number; the tests of the works claim one"),
     ("works.close", "the work of its number; the tests of the works close one"),
     ("works.describe", "a work that came from another tool"),
