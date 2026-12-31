@@ -106,7 +106,8 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
     );
     assert_eq!(verified["selfOnly"], json!(false));
 
-    // Tamper with the stored work_event JSON file's output_excerpt and verify `receipt_tampered` fires
+    // Simulate a writer forging `output_excerpt` while re-sealing the record's envelope JCS digest;
+    // the self-excluding `receipt_sha256` seal must still detect the tamper and raise `receipt_tampered`.
     let ledger_dir = shop.repo().join(paths::LEDGER_DIR).join("kind=work_event");
     let mut tampered = false;
     for folder in fs::read_dir(&ledger_dir).unwrap() {
@@ -115,7 +116,12 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
             if path.extension().and_then(|e| e.to_str()) == Some("json") {
                 let text = fs::read_to_string(&path).unwrap();
                 if text.contains("verify-ok-42") {
-                    fs::write(&path, text.replace("verify-ok-42", "tampered-output")).unwrap();
+                    let mut val: Value =
+                        serde_json::from_str(&text.replace("verify-ok-42", "tampered-output"))
+                            .unwrap();
+                    let new_digest = canon_model::jcs::record_jcs_digest(&val).unwrap();
+                    val["digest"] = json!(new_digest);
+                    fs::write(&path, serde_json::to_string_pretty(&val).unwrap()).unwrap();
                     tampered = true;
                 }
             }
@@ -209,7 +215,7 @@ fn gap8_non_convergence_closes_and_flags_escalation() {
             "--non-convergence",
             "ci/e2e-flake",
         ],
-        "INPUT_INVALID",
+        "WORK_RESULT_INVALID",
     );
 
     // Full GAP-8 escalation closes without requiring --what-changed
@@ -596,7 +602,7 @@ steps:
         ],
     );
     assert!(
-        put_a["warnings"]
+        put_a["meta"]["warnings"]
             .as_array()
             .unwrap_or(&vec![])
             .iter()
