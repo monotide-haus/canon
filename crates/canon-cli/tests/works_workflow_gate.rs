@@ -1227,13 +1227,7 @@ fn works_close_cross_repo_change_and_without_code_auto_resolution() {
     let commit_url = format!("https://github.com/acme/app/commit/{app_commit}");
     server.shop("acme/app").ok(
         "ada",
-        &[
-            "changes",
-            "link",
-            "app-login",
-            "--url",
-            &commit_url,
-        ],
+        &["changes", "link", "app-login", "--url", &commit_url],
     );
     let delivered_code = format!("code=acme/app@{app_commit}");
 

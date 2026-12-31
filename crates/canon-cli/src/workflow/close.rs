@@ -224,8 +224,14 @@ fn closing(
         }
     }
     let brief_wf = super::commands::brief_workflow_tag(repo, change);
-    let followed =
-        super::commands::followed_workflows(ctx, change, &events, level.as_ref(), &forced, brief_wf);
+    let followed = super::commands::followed_workflows(
+        ctx,
+        change,
+        &events,
+        level.as_ref(),
+        &forced,
+        brief_wf,
+    );
     if !followed.iter().any(|w| w == wf) {
         return Err(conflict(
             "WORKFLOW_CLOSE_NOT_FOLLOWED",

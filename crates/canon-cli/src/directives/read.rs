@@ -100,7 +100,7 @@ pub(crate) fn non_implementing_config(repo: &Path) -> NonImplementingWorks {
     let section: Option<DirectivesSection> = document
         .get("directives")
         .and_then(|v| serde_yaml::from_value(v.clone()).ok());
-    section.map(|s| s.non_implementing).unwrap_or_default()
+    section.map_or_default(|s| s.non_implementing)
 }
 
 /// Whether `work` matches `canon.yaml`'s `directives.non_implementing` criteria.
@@ -190,10 +190,7 @@ fn works(
             }
             continue;
         }
-        let delivs = deliverables_by_key
-            .get(&key)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+        let delivs = deliverables_by_key.get(&key).map_or_default(Vec::as_slice);
         work.non_implementing = is_non_implementing(non_implementing, &work, delivs);
         last = Some(key);
         index_by_key.insert(key, works.len());
@@ -244,7 +241,10 @@ fn works(
                     let is_closed = covered.is_some_and(|held| !held.readable);
                     if is_closed && !is_private && work.state != WorkState::Withdrawn {
                         for num in matched_numbers {
-                            closed.entry(num).or_default().insert(work.repository.clone());
+                            closed
+                                .entry(num)
+                                .or_default()
+                                .insert(work.repository.clone());
                         }
                     }
                     continue;
@@ -257,10 +257,7 @@ fn works(
                         }
                     }
                 } else {
-                    let delivs = deliverables_by_key
-                        .get(&key)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default();
+                    let delivs = deliverables_by_key.get(&key).map_or_default(Vec::as_slice);
                     work.non_implementing = is_non_implementing(non_implementing, &work, delivs);
                     index_by_key.insert(key, works.len());
                     works.push((matched_numbers, work));

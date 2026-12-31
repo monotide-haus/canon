@@ -529,7 +529,13 @@ static SHARED: Tables = Tables {
             .outside(&["Add-login", "add_login", "-a", "a-", "a--b", ""]),
         DomainRow::new(Scope::ValueName("CHANGE_REF"), Domain::matching(CHANGE_REF))
             .inside(&["add-login", "acme/app:add-login", "a.b/c_d:a1-b2"])
-            .outside(&["Add-login", "acme:add-login", "acme/app:Add-login", "acme/app:", ""]),
+            .outside(&[
+                "Add-login",
+                "acme:add-login",
+                "acme/app:Add-login",
+                "acme/app:",
+                "",
+            ]),
         DomainRow::new(Scope::ValueName("SUBJECT_ID"), Domain::matching(KEBAB))
             .inside(&["demo", "a-1"])
             .outside(&["Demo", "de mo", "a--b"]),

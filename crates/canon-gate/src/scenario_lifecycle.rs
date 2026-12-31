@@ -86,7 +86,7 @@ pub fn resolve_scenario_state_tip<'a>(
         return Err("empty scenario_state group".to_string());
     }
     if by_digest.len() == 1 {
-        let (&ref dig, &only) = by_digest.iter().next().expect("len == 1");
+        let (dig, &only) = by_digest.iter().next().expect("len == 1");
         if let Some(target) = only.corrects_digest.as_deref() {
             return Err(format!(
                 "scenario_state record `{}` declares `corrects_digest: {target}` with no matching predecessor",

@@ -256,8 +256,9 @@ fn migrate(args: &DirectiveMigrateLinksArgs) -> Result<DirectiveMigrateLinksRepo
                 .iter()
                 .any(|r| direct_links.contains(&(directive.clone(), work.clone(), r.clone()))),
         };
-        let already_line = line_links.contains(&(directive.clone(), work.clone(), repository.clone()))
-            || line_links.contains(&(directive.clone(), work.clone(), None));
+        let already_line =
+            line_links.contains(&(directive.clone(), work.clone(), repository.clone()))
+                || line_links.contains(&(directive.clone(), work.clone(), None));
         if already_direct || already_line {
             report.skipped_already_linked += 1;
             report.items.push(MigratedLinkItem {

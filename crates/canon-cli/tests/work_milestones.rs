@@ -899,7 +899,11 @@ fn works_milestone_25_records_only_hub_with_works_require_enforces_without_local
     let off_id = off["data"]["id"].as_str().expect("id");
     let got_off = server.run("acme/hub", "ada", &["works", "get", off_id]);
     assert_eq!(got_off["ok"], true, "{got_off:#}");
-    assert_eq!(got_off["data"]["milestonesUnknown"], Value::Null, "{got_off:#}");
+    assert_eq!(
+        got_off["data"]["milestonesUnknown"],
+        Value::Null,
+        "{got_off:#}"
+    );
     assert_eq!(got_off["data"]["offRoadmap"], "routine ops", "{got_off:#}");
 
     // 3. Opening a work for `acme/shop` on an item counted by `acme/shop`'s milestone succeeds
@@ -921,6 +925,13 @@ fn works_milestone_25_records_only_hub_with_works_require_enforces_without_local
     let linked_id = linked["data"]["id"].as_str().expect("id");
     let got_linked = server.run("acme/hub", "ada", &["works", "get", linked_id]);
     assert_eq!(got_linked["ok"], true, "{got_linked:#}");
-    assert_eq!(got_linked["data"]["milestonesUnknown"], Value::Null, "{got_linked:#}");
-    assert_eq!(got_linked["data"]["milestones"][0]["id"], "first", "{got_linked:#}");
+    assert_eq!(
+        got_linked["data"]["milestonesUnknown"],
+        Value::Null,
+        "{got_linked:#}"
+    );
+    assert_eq!(
+        got_linked["data"]["milestones"][0]["id"], "first",
+        "{got_linked:#}"
+    );
 }

@@ -1034,7 +1034,8 @@ workflows:
 fn works_open_no_claim_with_brief_allows_non_first_stage_opener_and_preserves_draft() {
     let repo = write_staged_repo();
     let brief_path = repo.path().join("initial-brief.md");
-    let brief_body = "# Login Screen Brief\n\nPreserve this initial brief for the first stage owner.\n";
+    let brief_body =
+        "# Login Screen Brief\n\nPreserve this initial brief for the first stage owner.\n";
     fs::write(&brief_path, brief_body).expect("write initial brief");
 
     // Without `--no-claim`, `product-owner` (not in `mockup.allowed_actors`) is refused with WORK_STAGE_ROLE_DENIED.
@@ -1063,7 +1064,10 @@ fn works_open_no_claim_with_brief_allows_non_first_stage_opener_and_preserves_dr
         ],
     );
     assert_eq!(code, 2, "{denied}");
-    assert_eq!(denied["error"]["code"], "WORK_STAGE_ROLE_DENIED", "{denied}");
+    assert_eq!(
+        denied["error"]["code"], "WORK_STAGE_ROLE_DENIED",
+        "{denied}"
+    );
 
     // With `--no-claim --brief <PATH>`, `product-owner` succeeds and saves the initial brief draft without claiming.
     let (code, opened) = run_json(
@@ -1104,9 +1108,7 @@ fn works_open_no_claim_with_brief_allows_non_first_stage_opener_and_preserves_dr
         got["data"]["owner"].is_null(),
         "work opened with --no-claim must be unclaimed: {got}"
     );
-    let saved_body = got["data"]["draft"]["text"]
-        .as_str()
-        .unwrap_or_default();
+    let saved_body = got["data"]["draft"]["text"].as_str().unwrap_or_default();
     assert!(
         saved_body.contains("Preserve this initial brief"),
         "initial brief must be persisted and visible on works get: {got}"

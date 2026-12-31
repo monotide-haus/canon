@@ -1356,7 +1356,10 @@ fn adopted_pre_cutoff_change_waives_unfinished_workflow_when_surface_passed() {
             "pre-cutoff legacy workflow waived",
         ],
     );
-    assert_eq!(code, 0, "pre-cutoff with surface pass must succeed: {moved:#}");
+    assert_eq!(
+        code, 0,
+        "pre-cutoff with surface pass must succeed: {moved:#}"
+    );
 
     // `canon status` surfaces `adoptedWithWaivedWorkflows == 1`.
     let (code, status) = run_canon_json(root, &["status"]);
@@ -1553,13 +1556,7 @@ fn workflows_close_closes_adopted_change_and_refuses_active_change() {
     // Closing while subject is still active (proposed) MUST be refused with WORKFLOW_CLOSE_CONFLICT.
     let (code, refused) = run_canon_json(
         root,
-        &[
-            "workflows",
-            "close",
-            "close-ch",
-            "--workflow",
-            "flow@1.0.0",
-        ],
+        &["workflows", "close", "close-ch", "--workflow", "flow@1.0.0"],
     );
     assert_eq!(code, 2, "{refused:#}");
     assert_eq!(refused["error"]["code"], "WORKFLOW_CLOSE_CONFLICT");
@@ -1655,5 +1652,8 @@ fn workflows_close_closes_adopted_change_and_refuses_active_change() {
         "workflows status must record the close event: {wf_status:#}"
     );
     let (code, gate) = run_canon_json(root, &["gate", "check"]);
-    assert_eq!(code, 0, "closed workflow must no longer fail gate check: {gate:#}");
+    assert_eq!(
+        code, 0,
+        "closed workflow must no longer fail gate check: {gate:#}"
+    );
 }

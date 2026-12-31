@@ -400,34 +400,72 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("dashboard_briefs.rs", &["dashboard"]),
     ("demo.rs", &["demo-init", "demo-review"]),
     // `Unmet::error`, emitted by `brief approve --delegated`.
-    ("decision.rs", &["findings settle", "workflows retire", "workflows close"]),
+    (
+        "decision.rs",
+        &["findings settle", "workflows retire", "workflows close"],
+    ),
     (
         "delegation/check.rs",
-        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
+        &[
+            "briefs approve",
+            "findings settle",
+            "workflows retire",
+            "workflows close",
+        ],
     ),
     (
         "delegation/evaluate.rs",
-        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
+        &[
+            "briefs approve",
+            "findings settle",
+            "workflows retire",
+            "workflows close",
+        ],
     ),
     (
         "delegation/mod.rs",
-        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
+        &[
+            "briefs approve",
+            "findings settle",
+            "workflows retire",
+            "workflows close",
+        ],
     ),
     (
         "delegation/scope.rs",
-        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
+        &[
+            "briefs approve",
+            "findings settle",
+            "workflows retire",
+            "workflows close",
+        ],
     ),
     (
         "delegation/standing.rs",
-        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
+        &[
+            "briefs approve",
+            "findings settle",
+            "workflows retire",
+            "workflows close",
+        ],
     ),
     (
         "delegation/steps.rs",
-        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
+        &[
+            "briefs approve",
+            "findings settle",
+            "workflows retire",
+            "workflows close",
+        ],
     ),
     (
         "delegation/unmet.rs",
-        &["briefs approve", "findings settle", "workflows retire", "workflows close"],
+        &[
+            "briefs approve",
+            "findings settle",
+            "workflows retire",
+            "workflows close",
+        ],
     ),
     (
         "directives/mod.rs",

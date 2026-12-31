@@ -267,14 +267,13 @@ pub fn closures(events: &[WorkflowEvent]) -> BTreeMap<&str, &WorkflowEvent> {
 
 /// Whether a `close` event names a workflow version (`<id>@<version>`) and says why.
 pub fn well_formed_close(event: &WorkflowEvent) -> bool {
-    event
-        .workflow
+    event.workflow.as_deref().is_some_and(|wf| {
+        wf.split_once('@')
+            .is_some_and(|(id, ver)| !id.is_empty() && !ver.is_empty())
+    }) && event
+        .rationale
         .as_deref()
-        .is_some_and(|wf| wf.split_once('@').is_some_and(|(id, ver)| !id.is_empty() && !ver.is_empty()))
-        && event
-            .rationale
-            .as_deref()
-            .is_some_and(|why| !why.trim().is_empty())
+        .is_some_and(|why| !why.trim().is_empty())
 }
 
 /// Where `event` is read among those of its `seq`, `tracks` being where the lower numbers left the steps.

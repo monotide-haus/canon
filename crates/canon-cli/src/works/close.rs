@@ -49,15 +49,15 @@ pub fn parse_change_ref(raw: &str) -> Result<WorkChangeRef, String> {
                 "`{trimmed}` is not a valid `<owner>/<repo>:<change-id>` reference"
             ));
         }
-        let change =
-            ChangeId::parse(slug).map_err(|_| format!("`{slug}` is not a valid change id"))?;
+        let change = ChangeId::parse(slug)
+            .map_err(|err| format!("`{slug}` is not a valid change id: {err}"))?;
         Ok(WorkChangeRef {
             repo: Some(repo.to_string()),
             change,
         })
     } else {
-        let change =
-            ChangeId::parse(trimmed).map_err(|_| format!("`{trimmed}` is not a valid change id"))?;
+        let change = ChangeId::parse(trimmed)
+            .map_err(|err| format!("`{trimmed}` is not a valid change id: {err}"))?;
         Ok(WorkChangeRef { repo: None, change })
     }
 }
@@ -1158,18 +1158,16 @@ fn check_repo_changes_started(
 }
 
 /// Other covered repositories referenced by a work's `for_repositories`, targets, or delivered PRs/commits.
-fn referenced_repos(
-    place: &Place,
-    opening: &WorkOpening,
-    results: &[WorkResult],
-) -> Vec<String> {
+fn referenced_repos(place: &Place, opening: &WorkOpening, results: &[WorkResult]) -> Vec<String> {
     let mut repos = Vec::new();
     let mut push = |name: &str| {
         if !name.is_empty()
             && !name.eq_ignore_ascii_case("none")
             && !name.eq_ignore_ascii_case(&place.here)
             && is_repository(name)
-            && !repos.iter().any(|seen: &String| seen.eq_ignore_ascii_case(name))
+            && !repos
+                .iter()
+                .any(|seen: &String| seen.eq_ignore_ascii_case(name))
         {
             repos.push(name.to_string());
         }

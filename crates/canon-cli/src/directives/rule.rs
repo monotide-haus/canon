@@ -578,14 +578,11 @@ impl Known {
             Some(DirectiveContent::Done {
                 work: done_work, ..
             }) => {
-                let works = done_work
-                    .as_deref()
-                    .map(|wid| {
-                        self.works_of(number)
-                            .filter(|w| w.id == wid && !is_excluded(w))
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default();
+                let works = done_work.as_deref().map_or_default(|wid| {
+                    self.works_of(number)
+                        .filter(|w| w.id == wid && !is_excluded(w))
+                        .collect::<Vec<_>>()
+                });
                 return Own {
                     state: DirectiveState::Done,
                     line: last,
@@ -649,7 +646,9 @@ impl Known {
                 let since = last.map(|line| line.event.envelope.at);
                 let works: Vec<&Work> = self
                     .works_of(number)
-                    .filter(|work| !is_excluded(work) && work.has_delivered && work.ended_at > since)
+                    .filter(|work| {
+                        !is_excluded(work) && work.has_delivered && work.ended_at > since
+                    })
                     .collect();
                 let (state, line) = match last.map(|line| &line.event.content) {
                     // Closed work(s) naming a directive without an explicit proof line NEVER produce `done`;

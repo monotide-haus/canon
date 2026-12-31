@@ -28,7 +28,7 @@ pub enum DirectiveCommand {
     #[command(
         after_help = "Examples:\n  canon directives mark 41/1 settled --into design#login --into design#lockout\n  canon directives mark 41/2 answered --decision '#412'\n  canon directives mark 41/2 done --evidence 'acme/app#42' --work w1\n  canon directives mark 41 standing --enforced-by 'lint:no-unwrap'\n  canon directives mark 41/3 nothing --reason 'the page has had it since May'\n  canon directives mark 41/2 open --reason 'the answer leaves out the second screen'\n  canon directives mark 41 exclude-work --work w1 --reason 'unrelated triage work'\n  canon directives mark 41 link-work --work w2 --work-repo acme/app\n  canon directives mark 41 merged --pr 42 --rev aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  canon directives mark 41 released --tag v1.2.0 --rev aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n`settled` turns into `done` by itself once each item was built after this line. The items are of the repository you call it in.\nA line is only ever added: the last one counts."
     )]
-    Mark(DirectiveMarkArgs),
+    Mark(Box<DirectiveMarkArgs>),
     /// Bulk-import directive-to-work links from a JSON file without mutating closed works (skips duplicates and missing works, reports counts)
     #[command(
         name = "migrate-links",

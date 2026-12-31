@@ -1381,7 +1381,10 @@ fn scenario_amend_01_appends_approver_correction_keeps_original_and_rejects_fork
     assert_eq!(ledger_files(repo, "scenario_state").len(), 3);
 
     git(repo, &["add", "-A"]);
-    git(repo, &["commit", "-q", "-m", "amended scenario_state chain"]);
+    git(
+        repo,
+        &["commit", "-q", "-m", "amended scenario_state chain"],
+    );
 
     let gate_ok = run(repo, &["gate", "check", "--json"]);
     assert!(

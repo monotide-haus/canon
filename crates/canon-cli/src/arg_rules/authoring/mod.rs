@@ -319,26 +319,14 @@ pub(crate) static TABLES: Tables = Tables {
                 Rule::forbids_in(
                     "mark",
                     &[
-                        "settled",
-                        "answered",
-                        "standing",
-                        "merged",
-                        "released",
-                        "nothing",
-                        "open",
+                        "settled", "answered", "standing", "merged", "released", "nothing", "open",
                     ],
                     &["work"],
                 ),
                 Rule::forbids_in(
                     "mark",
                     &[
-                        "settled",
-                        "answered",
-                        "done",
-                        "standing",
-                        "merged",
-                        "released",
-                        "nothing",
+                        "settled", "answered", "done", "standing", "merged", "released", "nothing",
                         "open",
                     ],
                     &["work-repo"],

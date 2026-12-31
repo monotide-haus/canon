@@ -1064,7 +1064,6 @@ fn execute_amend(
     let id = scenario_id.as_str();
 
     let feature_present = canon_fmt::util::feature_files(&spec_root.root)
-        .into_iter()
         .filter_map(|path| crate::inventory::feature_file_scan(&path))
         .any(|file| {
             file.scan

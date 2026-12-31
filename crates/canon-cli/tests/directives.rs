@@ -1514,7 +1514,14 @@ fn directives_083_needs_verification_done_standing_exclude_link_precedence_and_n
     let dry = mark(
         &shop,
         "901",
-        &["done", "--evidence", "acme/shop#42", "--work", &w1, "--dry-run"],
+        &[
+            "done",
+            "--evidence",
+            "acme/shop#42",
+            "--work",
+            &w1,
+            "--dry-run",
+        ],
     );
     assert_ne!(
         dry["unchanged"], true,
@@ -1542,7 +1549,11 @@ fn directives_083_needs_verification_done_standing_exclude_link_precedence_and_n
     );
 
     // 3. `standing --enforced-by` marks a standing directive and removes it from `--left`.
-    mark(&shop, "902", &["standing", "--enforced-by", "lint:no-unwrap"]);
+    mark(
+        &shop,
+        "902",
+        &["standing", "--enforced-by", "lint:no-unwrap"],
+    );
     assert_eq!(state(&shop, "902"), "standing");
     assert_eq!(
         states(&shop.ok("ada", &["directives", "list", "902", "--left"])),
@@ -1592,7 +1603,13 @@ fn directives_083_needs_verification_done_standing_exclude_link_precedence_and_n
     let reopen_w4 = format!("after:{w4}");
     let w5 = shop.opened(
         "triage-bot",
-        &["design#login", "--directive", "905", "--because", &reopen_w4],
+        &[
+            "design#login",
+            "--directive",
+            "905",
+            "--because",
+            &reopen_w4,
+        ],
     );
     let commit = git(shop.repo(), &["rev-parse", "HEAD"]);
     shop.ok(

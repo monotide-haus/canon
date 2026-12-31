@@ -563,8 +563,10 @@ impl<'a> Context<'a> {
                     ApprovedWorkflow::Read(Some(ref tag)) if tag == workflow
                 );
                 let already_started = events.iter().any(|e| {
-                    !matches!(e.event, WorkflowEventKind::Retire | WorkflowEventKind::Close)
-                        && e.workflow.as_deref() == Some(workflow)
+                    !matches!(
+                        e.event,
+                        WorkflowEventKind::Retire | WorkflowEventKind::Close
+                    ) && e.workflow.as_deref() == Some(workflow)
                 }) || self
                     .tagged()
                     .iter()

@@ -72,31 +72,32 @@ pub fn fetch_texts(config: &DirectivesConfig, ids: &[String]) -> TextLookup {
         .into();
 
     let sep = if base_url.contains('?') { '&' } else { '?' };
+    let ctx = ChunkRequest {
+        agent: &agent,
+        config,
+        token: token.as_deref(),
+        base_url,
+        sep,
+    };
     let mut remaining_splits = MAX_BAD_REQUEST_SPLITS;
 
     for chunk in ids.chunks(DIRECTIVE_TEXT_BATCH_MAX) {
-        fetch_chunk(
-            &agent,
-            config,
-            token.as_deref(),
-            base_url,
-            sep,
-            chunk,
-            &mut remaining_splits,
-            &mut out,
-        );
+        fetch_chunk(&ctx, chunk, &mut remaining_splits, &mut out);
     }
 
     out
 }
 
-#[allow(clippy::too_many_arguments)]
-fn fetch_chunk(
-    agent: &ureq::Agent,
-    config: &DirectivesConfig,
-    token: Option<&str>,
-    base_url: &str,
+struct ChunkRequest<'a> {
+    agent: &'a ureq::Agent,
+    config: &'a DirectivesConfig,
+    token: Option<&'a str>,
+    base_url: &'a str,
     sep: char,
+}
+
+fn fetch_chunk(
+    ctx: &ChunkRequest<'_>,
     chunk: &[String],
     remaining_splits: &mut usize,
     out: &mut TextLookup,
@@ -109,13 +110,13 @@ fn fetch_chunk(
         .map(|id| encode_query_value(id))
         .collect::<Vec<String>>()
         .join(",");
-    let url = format!("{base_url}{sep}ids={encoded_ids}");
-    let mut req = agent.get(&url).header("Accept", "application/json");
-    if let Some(secret) = token {
-        let value = format!("{}{secret}", config.token_prefix);
-        req = req.header(&config.token_header, &value);
+    let url = format!("{}{}ids={encoded_ids}", ctx.base_url, ctx.sep);
+    let mut req = ctx.agent.get(&url).header("Accept", "application/json");
+    if let Some(secret) = ctx.token {
+        let value = format!("{}{secret}", ctx.config.token_prefix);
+        req = req.header(&ctx.config.token_header, &value);
     }
-    for (name, value) in &config.headers {
+    for (name, value) in &ctx.config.headers {
         req = req.header(name, value);
     }
     match req.call() {
@@ -125,26 +126,8 @@ fn fetch_chunk(
                 if matches!(status, 400 | 422) && chunk.len() > 1 && *remaining_splits > 0 {
                     *remaining_splits -= 1;
                     let mid = chunk.len() / 2;
-                    fetch_chunk(
-                        agent,
-                        config,
-                        token,
-                        base_url,
-                        sep,
-                        &chunk[..mid],
-                        remaining_splits,
-                        out,
-                    );
-                    fetch_chunk(
-                        agent,
-                        config,
-                        token,
-                        base_url,
-                        sep,
-                        &chunk[mid..],
-                        remaining_splits,
-                        out,
-                    );
+                    fetch_chunk(ctx, &chunk[..mid], remaining_splits, out);
+                    fetch_chunk(ctx, &chunk[mid..], remaining_splits, out);
                     return;
                 }
                 out.upstream_error = Some(format!("directive text source returned HTTP {status}"));
@@ -427,10 +410,22 @@ mod tests {
         let _ = TcpStream::connect(addr);
         let _ = handle.join();
 
-        assert_eq!(lookup.texts.get("d_1").map(String::as_str), Some("Text for d_1"));
-        assert_eq!(lookup.texts.get("d_2").map(String::as_str), Some("Text for d_2"));
-        assert_eq!(lookup.texts.get("d_3").map(String::as_str), Some("Text for d_3"));
-        assert_eq!(lookup.texts.get("d_4").map(String::as_str), Some("Text for d_4"));
+        assert_eq!(
+            lookup.texts.get("d_1").map(String::as_str),
+            Some("Text for d_1")
+        );
+        assert_eq!(
+            lookup.texts.get("d_2").map(String::as_str),
+            Some("Text for d_2")
+        );
+        assert_eq!(
+            lookup.texts.get("d_3").map(String::as_str),
+            Some("Text for d_3")
+        );
+        assert_eq!(
+            lookup.texts.get("d_4").map(String::as_str),
+            Some("Text for d_4")
+        );
         assert!(!lookup.texts.contains_key("poison_bad"));
         assert!(lookup.upstream_error.is_some());
     }
