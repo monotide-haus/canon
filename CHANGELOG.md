@@ -2,6 +2,31 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.79.0 (2026-12-31)
+
+Add execution-receipt sealing (`--run-verify` with RFC 8785 JCS `receipt_sha256` tamper detection), structural code-diff hygiene telemetry (`diffHygiene`), non-convergence escalation closing (`--non-convergence`, `--attempts`, `--escalated-to`), external `decision:<ref>` verification (`#527`), structural `--work-kind fix` bypass guard, daily opened/closed counts and workflow skip summaries on `works report`, `board`, and `canon-server` portfolio APIs, a read-only Vault research endpoint and `/web/board` dashboard pages, and `[from --outcome] ` fallback reporting.
+
+### Added
+
+- Execution-receipt runner and tamper detection (`GAP-6`): `canon works close --run-verify <CMD>` and `canon works verify --run-verify <CMD>` execute a verification command locally, capture exit code and bounded output, seal `receipt_sha256` via RFC 8785 JCS over `{command, exit_code, output_excerpt, basis_rev, issuer_session}`, and surface tampered seals as `receipt_tampered` in `canon works report` (refused with `REMOTE_OPERATION_UNSUPPORTED` on `canon-server`).
+- Structural code-diff hygiene telemetry (`GAP-7`): `canon works close` computes `diff_hygiene` (`added_suppressions`, `outside_scope_files`, `dangling_deleted_refs`, `suppression_lines`) strictly from git diff metrics and surfaces `hygiene_suppressions` in `canon works report`.
+- Non-convergence escalation (`GAP-8`): `canon works close --non-convergence <GATE> --attempts <N> --escalated-to <TARGET>` closes unresolvable verification failures honestly and flags `non_convergence` in `canon works report`.
+- External `decision:<ref>` existence verification (`#527`): `works.decision_verifier` in `canon.yaml` or `CANON_DECISION_VERIFIER` (`http(s)://`, `file:<path>`, or local command) verifies `decision:<ref>` deliverables fail-closed with `WORK_RESULT_INVALID`.
+- Daily opened/closed split (`daily`) and workflow skip attribution (`workflowSkips` with `actor` and `rationale`) on `canon works report`, `canon board`, and `canon-server` `/web/api/board`.
+- `[from --outcome] ` fallback distinction (`fromOutcome`, `outcomeFallback` vs `explicitWhatChanged`, `outcome_fallback` flag) on `canon works report`.
+- Read-only Vault research proxy (`GET /web/api/vault/research`) configured via `vault: { indexUrl, timeoutMs }` in `canon-server` (zero local DB persistence) and dashboard `/web/board` + `/web/{owner}/{name}/board` views.
+- Pre-release `forca` CLI compatibility check script (`scripts/check-forca-compat.sh` and `just forca-compat`).
+
+### Changed
+
+- Structural `fix`-vs-new-feature closing guard: under `workflows.required: true`, `canon works close` refuses `--work-kind fix` works without a started workflow when git diff metrics add 3+ new non-test source files and >=200 lines (`WORKFLOW_REQUIRED`), without prose word blocklists.
+- `canon works settle-released --release-version`: enforce strict `semver::Version::parse` instead of loose dot-separated parsing.
+
+### Fixed
+
+- `canon texts put`: allow uploading unlocked workflow definitions one by one when a referenced `handsTo` target workflow is not yet saved, emitting a warning until `canon workflows lock`.
+- `canon-cli` internal cleanups: cache `workflows.works_since` lookup per repository in `tags.rs` and avoid redundant `place.settle()` calls in `settle_released.rs`.
+
 ## 0.78.0 (2026-12-31)
 
 Add formal verification evidence and model-digest staleness gates (GT-1507), operator-verifiable closing narratives with `canon works verify` / `canon works report` / `canon works wait --wait-kind release` / `canon works settle-released`, review reproduction proof fields on findings and reviews (`P2`), and `workflows.works_since` grandfathering for legacy unapproved briefs.

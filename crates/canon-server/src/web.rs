@@ -564,8 +564,12 @@ impl Pages {
                     }
                 }
                 "limit" => {
-                    let parsed: usize = v.trim().parse().map_err(|_| {
-                        refusal(422, "INPUT_INVALID", "`limit` must be a positive integer")
+                    let parsed: usize = v.trim().parse().map_err(|err| {
+                        refusal(
+                            422,
+                            "INPUT_INVALID",
+                            &format!("`limit` must be a positive integer: {err}"),
+                        )
                     })?;
                     if parsed == 0 {
                         return Err(refusal(
@@ -960,8 +964,7 @@ fn normalize_vault_items(root: &Value) -> Vec<Value> {
                 .iter()
                 .find_map(|key| root.get(*key).and_then(Value::as_array))
         })
-        .map(Vec::as_slice)
-        .unwrap_or_default();
+        .map_or_default(Vec::as_slice);
     let mut out = Vec::with_capacity(raw_slice.len());
     for entry in raw_slice {
         let Some(obj) = entry.as_object() else {
