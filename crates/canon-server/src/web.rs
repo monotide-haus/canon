@@ -840,7 +840,19 @@ impl Pages {
                 _ => {}
             }
         }
-        let _authorized_repo = self.resolve_directives_repo(repo_param.as_deref(), caller)?;
+        // When a single directives repository is configured, always authorize against it;
+        // never let `?repo=` substitute an unrelated repository the caller happens to access.
+        let effective_repo = if self
+            .directives
+            .as_ref()
+            .and_then(|cfg| cfg.repository.as_ref())
+            .is_some()
+        {
+            None
+        } else {
+            repo_param.as_deref()
+        };
+        let _authorized_repo = self.resolve_directives_repo(effective_repo, caller)?;
         if ids.len() > directives_text::DIRECTIVE_TEXT_BATCH_MAX {
             return Err(refusal(
                 422,
