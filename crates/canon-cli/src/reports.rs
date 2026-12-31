@@ -201,6 +201,7 @@ fn build_rows() -> Vec<ReportRow> {
     };
     let mut schemas: Vec<ReportRow> = vec![
         entry::<crate::board::BoardReport>("board", "BoardReport"),
+        entry::<crate::board::PortfolioBoardReport>("board", "PortfolioBoardReport"),
         entry::<change::ChangeNewReport<'static>>("changes create", "ChangeNewReport"),
         entry::<crate::change_read::ChangeView>("changes get", "ChangeShowReport"),
         entry::<crate::change_read::ChangeListReport>("changes list", "ChangeListReport"),

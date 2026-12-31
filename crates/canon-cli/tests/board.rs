@@ -652,3 +652,163 @@ fn works_board_01_exposes_milestone_stage_lacks_done_at_and_top_level_stages() {
         "non-done milestone must omit doneAt: {m_open:#}"
     );
 }
+
+#[test]
+fn works_board_10_unlinked_milestone_is_unknown_and_counted_in_summary() {
+    let shop = shop();
+    write(shop.repo(), "canon.yaml", &board_roadmap_settings(None));
+    write_roadmap(
+        &shop,
+        json!([
+            {
+                "id": "m-unlinked",
+                "title": "Unlinked Milestone",
+                "order": 1,
+                "links": {}
+            },
+            {
+                "id": "m-planned",
+                "title": "Planned Linked Milestone",
+                "order": 2,
+                "links": { "items": ["design#login"] }
+            }
+        ]),
+    );
+
+    let answer = shop.answer("cy", &["board"]);
+    assert_eq!(answer["ok"], true, "{answer:#}");
+    assert_eq!(answer["meta"]["output"], "BoardReport", "{answer:#}");
+    let data = &answer["data"];
+    assert_eq!(data["summary"]["milestonesTotal"], 2, "{data:#}");
+    assert_eq!(data["summary"]["milestonesUnknown"], 1, "{data:#}");
+    let milestones = data["milestones"].as_array().unwrap();
+    let unlinked = milestones.iter().find(|m| m["id"] == "m-unlinked").unwrap();
+    assert_eq!(unlinked["state"], "unknown", "{unlinked:#}");
+    assert_eq!(unlinked["counted"]["what"], "nothing", "{unlinked:#}");
+    let planned = milestones.iter().find(|m| m["id"] == "m-planned").unwrap();
+    assert_eq!(planned["state"], "planned", "{planned:#}");
+}
+
+#[test]
+fn works_board_11_portfolio_repos_aggregates_local_repos_errors_fields_and_since() {
+    let shop_a = shop();
+    write(shop_a.repo(), "canon.yaml", &board_roadmap_settings(None));
+    write_roadmap(
+        &shop_a,
+        json!([
+            {
+                "id": "m-unlinked",
+                "title": "Unlinked",
+                "order": 1,
+                "links": {}
+            },
+            {
+                "id": "m-login",
+                "title": "Login",
+                "order": 2,
+                "links": { "items": ["design#login"] }
+            }
+        ]),
+    );
+    let open_a = shop_a.ok(
+        "ada",
+        &["works", "open", "design#login", "--title", "Login work"],
+    );
+    assert!(open_a["id"].is_string(), "{open_a:#}");
+
+    let shop_b = shop();
+    write(shop_b.repo(), "canon.yaml", &board_roadmap_settings(None));
+    let w_done = shop_b.ok(
+        "ada",
+        &["works", "open", "design#login", "--title", "Done work"],
+    )["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let closed = shop_b.answer(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w_done,
+            "--delivered",
+            "code=docs/design.md",
+            "--what-changed",
+            "Done",
+        ],
+    );
+    assert_eq!(closed["ok"], true, "{closed:#}");
+    write_roadmap(
+        &shop_b,
+        json!([
+            {
+                "id": "m-done",
+                "title": "Done",
+                "order": 1,
+                "links": { "works": [w_done] }
+            }
+        ]),
+    );
+
+    let missing_dir = shop_a.repo().join("does-not-exist");
+    let repos_arg = format!(
+        "{},{},{}",
+        shop_a.repo().display(),
+        shop_b.repo().display(),
+        missing_dir.display()
+    );
+
+    let answer = shop_a.answer("cy", &["board", "--repos", &repos_arg, "--since", "7d"]);
+    assert_eq!(answer["ok"], true, "{answer:#}");
+    assert_eq!(
+        answer["meta"]["output"], "PortfolioBoardReport",
+        "{answer:#}"
+    );
+    let data = &answer["data"];
+    assert_eq!(data["since"], "7d", "{data:#}");
+    assert_eq!(data["omittedRepos"], 0, "{data:#}");
+    assert_eq!(data["repos"].as_array().map(Vec::len), Some(2), "{data:#}");
+    assert_eq!(data["errors"].as_array().map(Vec::len), Some(1), "{data:#}");
+    assert_eq!(data["summary"]["reposTotal"], 3, "{data:#}");
+    assert_eq!(data["summary"]["worksOpen"], 1, "{data:#}");
+    assert_eq!(data["summary"]["milestonesTotal"], 3, "{data:#}");
+    assert_eq!(data["summary"]["milestonesDone"], 1, "{data:#}");
+    assert_eq!(data["summary"]["milestonesUnknown"], 1, "{data:#}");
+
+    let projected = shop_a.answer(
+        "cy",
+        &["board", "--repos", &repos_arg, "--fields", "summary,errors"],
+    );
+    assert_eq!(projected["ok"], true, "{projected:#}");
+    assert_eq!(
+        projected["meta"]["output"], "PortfolioBoardReport",
+        "{projected:#}"
+    );
+    assert!(projected["data"].get("summary").is_some(), "{projected:#}");
+    assert!(projected["data"].get("errors").is_some(), "{projected:#}");
+    assert!(projected["data"].get("repos").is_none(), "{projected:#}");
+
+    let human = shop_a.run("cy", &["board", "--repos", &repos_arg]);
+    assert!(human.status.success(), "{}", said(&human));
+    assert!(
+        said(&human).contains("portfolio board"),
+        "expected portfolio summary header: {}",
+        said(&human)
+    );
+
+    let dup_arg = format!(
+        "{},{}",
+        shop_a.repo().display(),
+        shop_a.repo().join(".").display()
+    );
+    let deduped = shop_a.answer("cy", &["board", "--repos", &dup_arg]);
+    assert_eq!(deduped["ok"], true, "{deduped:#}");
+    assert_eq!(deduped["data"]["summary"]["reposTotal"], 1, "{deduped:#}");
+    assert_eq!(deduped["data"]["summary"]["worksOpen"], 1, "{deduped:#}");
+
+    let blank_out = shop_a.run("cy", &["board", "--repos", " , ", "--json"]);
+    assert!(!blank_out.status.success(), "{}", said(&blank_out));
+    let blank: Value = serde_json::from_slice(&blank_out.stdout).expect("blank error JSON");
+    assert_eq!(blank["ok"], false, "{blank:#}");
+    assert_eq!(blank["error"]["code"], "INPUT_INVALID", "{blank:#}");
+}

@@ -485,7 +485,7 @@ fn milestones_commands_01_list_says_each_state_in_order_and_what_it_was_counted_
             ("subjects", "done", "subjects"),
             ("tagged", "done", "release"),
             ("untagged", "planned", "release"),
-            ("unnamed", "planned", "nothing"),
+            ("unnamed", "unknown", "nothing"),
         ],
         "{answer:#}"
     );

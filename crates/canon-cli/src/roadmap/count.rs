@@ -332,7 +332,10 @@ impl Tally {
     }
 
     fn judgement(self) -> Judgement {
-        let state = if !self.not_read.is_empty() || self.closed_repositories.is_some() {
+        let state = if !self.not_read.is_empty()
+            || self.closed_repositories.is_some()
+            || matches!(self.counted, Counted::Nothing)
+        {
             MilestoneState::Unknown
         } else if self.done {
             MilestoneState::Done
@@ -798,11 +801,11 @@ mod tests {
     }
 
     #[test]
-    fn milestones_state_02_nothing_named_and_dropped_items_alone_are_not_done() {
+    fn milestones_state_02_nothing_named_is_unknown_and_dropped_items_alone_are_not_done() {
         let judged = World::default().judge(json!({}));
         assert_eq!(
             (judged.state, judged.counted),
-            (MilestoneState::Planned, Counted::Nothing)
+            (MilestoneState::Unknown, Counted::Nothing)
         );
         let world = World::of(&[("d#a", ItemState::Dropped), ("d#b", ItemState::Note)]);
         let judged = world.judge(json!({"items": ["d#a", "d#b"]}));

@@ -205,6 +205,7 @@
 {"id": "replaced-by", "valueName": "CHANGE_ID", "concept": "the change that replaced this one"}
 {"id": "repo", "valueName": "DIR", "concept": "repository to act on"}
 {"id": "repo-name", "valueName": "NAME", "concept": "repository segment of a regime key"}
+{"id": "repos", "valueName": "REPO", "concept": "repositories to aggregate into a portfolio board (comma-separated paths or <owner>/<name> names)"}
 {"id": "report", "valueName": "FORMAT:PATH", "concept": "test report in a named format"}
 {"id": "report-case", "valueName": "NAME", "concept": "case of a test report"}
 {"id": "repro-cmd", "valueName": "TEXT", "concept": "command that reproduces a finding"}

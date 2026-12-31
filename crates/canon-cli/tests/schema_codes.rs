@@ -1082,6 +1082,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("board/delta.rs", &["board"]),
     ("board/helpers.rs", &["board"]),
     ("board/mod.rs", &["board"]),
+    ("board/portfolio.rs", &["board"]),
     ("graph_audit.rs", &["graph audit"]),
 ];
 

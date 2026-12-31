@@ -116,7 +116,10 @@ pub const FACTS: &[LeafFacts] = &[
     leaf("adapter-validate").out(&[report("AdapterValidateReport")]),
     leaf("artifacts prune").idem(ReplaySafe).out(&[report("ArtifactsPruneReport")]),
     leaf("artifacts verify").out(&[report("ArtifactsVerifyReport")]),
-    leaf("board").out(&[report("BoardReport")]),
+    leaf("board").out(&[
+        when(report("BoardReport"), "--repos is not given"),
+        when(report("PortfolioBoardReport"), "--repos is given"),
+    ]),
     leaf("briefs approve").idem(ReplaySafe).out(&[when(report("BriefApproveReport"), "one change is approved"), when(report("BriefApproveManyReport"), "several changes are approved in one answer")]),
     leaf("briefs attribute").idem(ReplaySafe).out(&[report("BriefAttributeReport")]),
     leaf("briefs check").out(&[report("BriefCheckReport")]),

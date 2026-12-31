@@ -143,6 +143,9 @@ impl Front {
         let mut body = Vec::new();
         request.as_reader().read_to_end(&mut body).expect("a body");
         let url = request.url().to_string();
+        if url.starts_with("/repos/acme/forbidden") {
+            return problem(403, "OWNER_DENIED");
+        }
         let Some(rest) = url.strip_prefix(&format!("/repos/{REPOSITORY}")) else {
             return problem(404, "REPOSITORY_NOT_FOUND");
         };
@@ -1526,4 +1529,92 @@ fn server_client_20_a_call_that_does_not_say_how_it_knew_records_no_origin() {
         origins_of(&read, session, &mut found);
         assert_eq!(found, [origin], "{read}");
     }
+}
+
+#[test]
+fn server_client_21_board_repos_aggregates_remote_repositories_without_repository_setting() {
+    let server = Double::start();
+    server.login();
+    let here = TempDir::new().unwrap();
+    // Only `--server` (via CANON_SERVER) is set, with no `--repository` / CANON_REPOSITORY / canon.yaml.
+    let env = [("CANON_SERVER", server.url.as_str())];
+
+    let out = client(
+        here.path(),
+        server.home.path(),
+        &[
+            "board",
+            "--repos",
+            &format!("{REPOSITORY},acme/missing,acme/forbidden"),
+            "--json",
+        ],
+        &env,
+    );
+    assert!(out.status.success(), "{}", said(&out));
+    let doc = harness::document(&out);
+    assert_eq!(doc["ok"], true, "{doc:#}");
+    assert_eq!(doc["meta"]["output"], "PortfolioBoardReport", "{doc:#}");
+    assert_eq!(
+        doc["data"]["repos"].as_array().map(Vec::len),
+        Some(1),
+        "{doc:#}"
+    );
+    assert_eq!(doc["data"]["repos"][0]["repo"], REPOSITORY, "{doc:#}");
+    assert_eq!(doc["data"]["omittedRepos"], 2, "{doc:#}");
+    assert_eq!(doc["data"]["errors"], json!([]), "{doc:#}");
+    assert_eq!(doc["data"]["summary"]["reposTotal"], 1, "{doc:#}");
+
+    let unauth_home = TempDir::new().unwrap();
+    let unauth = client(
+        here.path(),
+        unauth_home.path(),
+        &["board", "--repos", REPOSITORY, "--json"],
+        &env,
+    );
+    assert_eq!(
+        code(&unauth),
+        (Some(2), "AUTHENTICATION_REQUIRED".into()),
+        "{}",
+        said(&unauth)
+    );
+
+    let blank = client(
+        here.path(),
+        server.home.path(),
+        &["board", "--repos", " , ", "--json"],
+        &env,
+    );
+    assert_eq!(
+        code(&blank),
+        (Some(2), "INPUT_INVALID".into()),
+        "{}",
+        said(&blank)
+    );
+
+    let projected = client(
+        here.path(),
+        server.home.path(),
+        &[
+            "board",
+            "--repos",
+            &format!("{REPOSITORY},acme/missing"),
+            "--fields",
+            "summary,omittedRepos",
+            "--json",
+        ],
+        &env,
+    );
+    assert!(projected.status.success(), "{}", said(&projected));
+    let proj_doc = harness::document(&projected);
+    assert!(proj_doc["data"].get("summary").is_some(), "{proj_doc:#}");
+    assert_eq!(proj_doc["data"]["omittedRepos"], 1, "{proj_doc:#}");
+    assert!(proj_doc["data"].get("repos").is_none(), "{proj_doc:#}");
+
+    let invalid = client(
+        here.path(),
+        server.home.path(),
+        &["board", "--repos", "not-a-repo", "--json"],
+        &env,
+    );
+    assert_eq!(code(&invalid), (Some(2), "INPUT_INVALID".into()));
 }

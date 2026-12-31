@@ -2,10 +2,12 @@
 
 mod delta;
 mod helpers;
+mod portfolio;
 mod types;
 
 pub(crate) use delta::parse_since;
 pub use delta::{parse_since_arg, parse_since_shape_only};
+pub(crate) use portfolio::{print_portfolio_human, PortfolioBuilder};
 pub use types::*;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -44,42 +46,44 @@ const TIMELINE_LIMIT: usize = 50;
 
 /// Assemble the single-snapshot board report for `args`.
 fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
-    crate::fields::select(
-        "board",
-        crate::cli::fields_text(&args.fields).as_deref(),
-        None,
-    )?;
-    crate::directives::check_numbers("/directives", &args.directives)?;
-
     let repo = resolve_repo_root(&args.repo);
+    build_for_repo(&repo, &args.directives, args.since.as_deref())
+}
+
+/// Assemble a single-repository board report for an explicit repository path.
+pub(crate) fn build_for_repo(
+    repo: &std::path::Path,
+    directives_arg: &[String],
+    since_arg: Option<&str>,
+) -> Result<BoardReport, CliError> {
+    crate::directives::check_numbers("/directives", directives_arg)?;
+
     let now = Utc::now();
     let today = now.date_naive();
     let as_of = view::time(now);
 
     // Single snapshot read of items, works DB, item states, ledger status, and roadmap.
-    let (items, left_out) = Items::read_apart(&repo)?;
-    let mut place = Place::with_items(&repo, &items, &left_out)?;
+    let (items, left_out) = Items::read_apart(repo)?;
+    let mut place = Place::with_items(repo, &items, &left_out)?;
     place.items = items;
 
-    let states = States::of(&repo, &place.items, Lines::read(&repo)?, Some(&place))?;
+    let states = States::of(repo, &place.items, Lines::read(repo)?, Some(&place))?;
     let work_rows = all_for_board(&place)?;
     let hidden_count = work_rows.iter().filter(|row| row.found.hidden).count();
     let uncounted_private = states.private_not_counted.max(hidden_count);
 
-    let status_report = crate::status::resolve_for_status(&repo);
-    let gate_ctx = GateContext::load(GateCtx::from_repo(&repo), &SchemaRegistry::load(), now).ok();
+    let status_report = crate::status::resolve_for_status(repo);
+    let gate_ctx = GateContext::load(GateCtx::from_repo(repo), &SchemaRegistry::load(), now).ok();
 
-    let roadmap_section = load_roadmap_section(&repo)?;
-    let roadmap_path = resolve_roadmap_path(
-        &repo,
-        roadmap_section.as_ref().map(|sec| sec.path.as_path()),
-    );
-    let raw_extras = read_raw_roadmap_extras(&repo, &roadmap_path);
-    let milestones_doc = milestones::roadmap(&repo)?.unwrap_or_default();
-    let (milestone_events, milestone_event_unread) = read_milestone_events(&repo);
+    let roadmap_section = load_roadmap_section(repo)?;
+    let roadmap_path =
+        resolve_roadmap_path(repo, roadmap_section.as_ref().map(|sec| sec.path.as_path()));
+    let raw_extras = read_raw_roadmap_extras(repo, &roadmap_path);
+    let milestones_doc = milestones::roadmap(repo)?.unwrap_or_default();
+    let (milestone_events, milestone_event_unread) = read_milestone_events(repo);
     let held_up = standing_block_targets(&place, now)?;
 
-    let since_dt = match args.since.as_deref() {
+    let since_dt = match since_arg {
         Some(raw) => {
             let spec = delta::parse_since(raw)
                 .map_err(|msg| refused("INPUT_INVALID", msg).field("/since"))?;
@@ -92,7 +96,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
     let status_extras = roadmap_section
         .as_ref()
         .and_then(|sec| sec.status_path.as_deref())
-        .and_then(|status_path| read_status_extras(&repo, status_path));
+        .and_then(|status_path| read_status_extras(repo, status_path));
 
     // Unread source notices accumulated across items, states, and directives.
     let mut unread = Vec::new();
@@ -126,7 +130,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
 
     // Collect every directive number referenced by works, milestones, or `--directives`.
     let mut directive_numbers: BTreeSet<String> = BTreeSet::new();
-    for number in &args.directives {
+    for number in directives_arg {
         let bare = crate::directives::bare(number);
         if !bare.is_empty() {
             directive_numbers.insert(bare.to_string());
@@ -160,7 +164,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         } else {
             let numbers_vec: Vec<String> = directive_numbers.into_iter().collect();
             let numbers_ref: Vec<&str> = numbers_vec.iter().map(String::as_str).collect();
-            let read = crate::directives::read::read(&repo, numbers_ref.iter().copied())?;
+            let read = crate::directives::read::read(repo, numbers_ref.iter().copied())?;
             let (lines, dir_unread) = crate::directives::list::lines(&read, &numbers_ref, true);
             for item in dir_unread {
                 push_unread(&mut unread, &mut unread_seen, item);
@@ -510,14 +514,14 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
             }
             ledger_subjects.insert(sid, subject.status);
         }
-        let live = collect_live_changes(&repo, ctx);
+        let live = collect_live_changes(repo, ctx);
         let named: BTreeSet<ChangeId> = milestones_doc
             .iter()
             .flat_map(|m| &m.links.changes)
             .filter(|c| live.contains(*c))
             .filter_map(|c| ChangeId::parse(c).ok())
             .collect();
-        let shipped = crate::change_state::shipped_of_many(&repo, ctx, &named);
+        let shipped = crate::change_state::shipped_of_many(repo, ctx, &named);
         for cid in &named {
             let owning_subjects = change_subjects(ctx, cid);
             let started = owning_subjects
@@ -595,7 +599,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
                 .all(|h| h.readable && h.not_ready.is_none())
             && states.not_compared.is_empty();
         let needs_tags = milestones_doc.iter().any(|m| m.links.release.is_some());
-        let tags = read_git_tags(&repo, needs_tags);
+        let tags = read_git_tags(repo, needs_tags);
         let lines_ref = states.lines();
         let judged_fn = |id: &str| states.judged(id);
         let held_closed_fn = |id: &str| {
@@ -1130,6 +1134,10 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         .filter(|m| m.state == MilestoneState::Done)
         .count();
     let milestones_late = milestones.iter().filter(|m| m.late).count();
+    let milestones_unknown = milestones
+        .iter()
+        .filter(|m| m.state == MilestoneState::Unknown)
+        .count();
     let subjects_blocked = subjects
         .iter()
         .filter(|s| s.open_blockers > 0 || !s.reasons.is_empty())
@@ -1143,6 +1151,7 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         milestones_total: milestones.len(),
         milestones_done,
         milestones_late,
+        milestones_unknown,
         subjects_total: subjects.len(),
         subjects_blocked,
         directives_total: directives.summary.total,
@@ -1293,8 +1302,8 @@ fn print_human(report: &BoardReport) {
         s.works_open, s.works_blocked, s.works_closed, s.works_total
     );
     println!(
-        "  milestones: {} done, {} late / {} total",
-        s.milestones_done, s.milestones_late, s.milestones_total
+        "  milestones: {} done, {} late, {} unknown / {} total",
+        s.milestones_done, s.milestones_late, s.milestones_unknown, s.milestones_total
     );
     println!(
         "  subjects: {} total ({} blocked)  directives: {} open / {} total  blockers: {}",
@@ -1350,7 +1359,32 @@ fn print_human(report: &BoardReport) {
 }
 
 pub(crate) fn run(args: &BoardArgs) -> u8 {
-    match build(args) {
+    if !args.repos.is_empty() {
+        return match portfolio::build_local(args) {
+            Ok(report) => {
+                crate::json_out::set_repo_unused();
+                if args.json {
+                    crate::json_out::data("board", &report);
+                    return 0;
+                }
+                print_portfolio_human(&report);
+                0
+            }
+            Err(e) => e.emit("canon board", args.json),
+        };
+    }
+    let result = (|| {
+        if let Some(chosen) = crate::fields::choose_output(
+            "board",
+            Some("BoardReport"),
+            crate::cli::fields_text(&args.fields).as_deref(),
+            None,
+        )? {
+            chosen.activate();
+        }
+        build(args)
+    })();
+    match result {
         Ok(report) => {
             if args.json {
                 crate::json_out::data("board", &report);

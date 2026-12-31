@@ -84,6 +84,7 @@ pub struct BoardSummary {
     pub milestones_total: usize,
     pub milestones_done: usize,
     pub milestones_late: usize,
+    pub milestones_unknown: usize,
     pub subjects_total: usize,
     pub subjects_blocked: usize,
     pub directives_total: usize,
@@ -452,3 +453,116 @@ pub struct BoardReport {
 }
 
 impl Report for BoardReport {}
+
+/// Arbitrary JSON object embedded inside a portfolio board entry (`summary`, `delta`, `burnup`,
+/// `hotSheet`, repo-tagged hot-sheet / waiting / workflow-skip items).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct PortfolioObject(pub Value);
+
+impl JsonSchema for PortfolioObject {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "PortfolioObject".into()
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "object",
+            "description": "A JSON object forwarded or repo-tagged inside a multi-repository portfolio board report"
+        })
+    }
+}
+
+/// Arbitrary JSON array forwarded inside a portfolio repository entry (`milestones`, `blockers`,
+/// `daily`, `workflowSkips`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub struct PortfolioArray(pub Value);
+
+impl JsonSchema for PortfolioArray {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "PortfolioArray".into()
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "array",
+            "description": "A JSON array forwarded from one repository's board report"
+        })
+    }
+}
+
+/// One repository entry inside [`PortfolioBoardReport::repos`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioRepo {
+    pub repo: String,
+    pub health: String,
+    pub summary: PortfolioObject,
+    pub milestones: PortfolioArray,
+    pub blockers: PortfolioArray,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delta: Option<PortfolioObject>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub burnup: Option<PortfolioObject>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hot_sheet: Option<PortfolioObject>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub daily: Option<PortfolioArray>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workflow_skips: Option<PortfolioArray>,
+}
+
+/// One requested repository whose board read failed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioError {
+    pub repo: String,
+    pub error: String,
+}
+
+/// Portfolio-wide rollup counts across aggregated repositories.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioSummary {
+    pub repos_total: usize,
+    pub repos_healthy: usize,
+    pub works_open: usize,
+    pub works_blocked: usize,
+    pub milestones_total: usize,
+    pub milestones_done: usize,
+    pub milestones_unknown: usize,
+    pub milestones_at_risk: usize,
+    pub milestones_late: usize,
+    pub waiting_on_operator: usize,
+}
+
+/// Three-bucket executive hot sheet aggregated across repositories.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioHotSheet {
+    pub completed: Vec<PortfolioObject>,
+    pub at_risk_or_blocked: Vec<PortfolioObject>,
+    pub needs_decision: Vec<PortfolioObject>,
+}
+
+/// The `canon board --repos` multi-repository portfolio report.
+#[derive(Debug, Serialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioBoardReport {
+    pub as_of: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    pub repos: Vec<PortfolioRepo>,
+    pub errors: Vec<PortfolioError>,
+    pub omitted_repos: usize,
+    pub summary: PortfolioSummary,
+    pub waiting_on_operator: Vec<PortfolioObject>,
+    pub hot_sheet: PortfolioHotSheet,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub daily: Vec<DailyWorkCount>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workflow_skips: Vec<PortfolioObject>,
+}
+
+impl Report for PortfolioBoardReport {}
