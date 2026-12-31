@@ -27,8 +27,8 @@ use std::path::{Path, PathBuf};
 /// when the ledger cannot be read or a write fails.
 pub fn run_store(repo: &Path, max_artifact_mib: u64, dry_run: bool, json: bool) -> u8 {
     use canon_gate::artifact_store::{
-        blob_display, ensure_lfs_attributes, require_lfs, stored_blob, working_tree_path,
-        ArtifactStoreError, StoreLock, StoreOutcome, MIB,
+        ArtifactStoreError, MIB, StoreLock, StoreOutcome, blob_display, ensure_lfs_attributes,
+        require_lfs, stored_blob, working_tree_path,
     };
 
     let repo = resolve_repo_root(repo);
@@ -87,14 +87,14 @@ pub fn run_store(repo: &Path, max_artifact_mib: u64, dry_run: bool, json: bool) 
             return code;
         }
         // `attachments: lfs` without git-lfs refuses before the lock file, a blob or the filter file is written.
-        if attachments == Attachments::Lfs {
-            if let Err(e) = require_lfs(&repo) {
-                return crate::artifacts::store_refusal(
-                    &e,
-                    format!("the artifact store cannot be used: {e}"),
-                )
-                .emit("canon artifacts store", json);
-            }
+        if attachments == Attachments::Lfs
+            && let Err(e) = require_lfs(&repo)
+        {
+            return crate::artifacts::store_refusal(
+                &e,
+                format!("the artifact store cannot be used: {e}"),
+            )
+            .emit("canon artifacts store", json);
         }
     }
     // One hold of the store lock for the whole pass, so "already
@@ -109,14 +109,15 @@ pub fn run_store(repo: &Path, max_artifact_mib: u64, dry_run: bool, json: bool) 
             return crate::artifacts::store_error(&e).emit("canon artifacts store", json);
         }
     };
-    if lock.is_some() && attachments == Attachments::Lfs {
-        if let Err(e) = ensure_lfs_attributes(&repo) {
-            return crate::artifacts::store_refusal(
-                &e,
-                format!("the artifact store cannot be used: {e}"),
-            )
-            .emit("canon artifacts store", json);
-        }
+    if lock.is_some()
+        && attachments == Attachments::Lfs
+        && let Err(e) = ensure_lfs_attributes(&repo)
+    {
+        return crate::artifacts::store_refusal(
+            &e,
+            format!("the artifact store cannot be used: {e}"),
+        )
+        .emit("canon artifacts store", json);
     }
     for (path, sha256) in &files {
         let observed = stored_blob(&repo, sha256);
@@ -172,7 +173,10 @@ pub fn run_store(repo: &Path, max_artifact_mib: u64, dry_run: bool, json: bool) 
                     "ARTIFACTS_STORE_INCOMPLETE"
                 };
                 if !stored.is_empty() {
-                    crate::incomplete::read_first("canon artifacts verify --json", "read which bound files the store holds now: the blobs this run stored stay, and the same call stores the rest");
+                    crate::incomplete::read_first(
+                        "canon artifacts verify --json",
+                        "read which bound files the store holds now: the blobs this run stored stay, and the same call stores the rest",
+                    );
                 }
                 let error = crate::cli_error::refused(
                     code,
@@ -219,7 +223,10 @@ pub fn run_store(repo: &Path, max_artifact_mib: u64, dry_run: bool, json: bool) 
         );
     }
     if !missing.is_empty() {
-        crate::say!(json, "the bytes behind a file not stored are gone; `canon gate check` reports a latest record bound to one as stale-evidence — re-run and re-attest it with `canon evidence add`");
+        crate::say!(
+            json,
+            "the bytes behind a file not stored are gone; `canon gate check` reports a latest record bound to one as stale-evidence — re-run and re-attest it with `canon evidence add`"
+        );
     }
     if stored.is_empty() && missing.is_empty() {
         crate::json_out::mark_unchanged();

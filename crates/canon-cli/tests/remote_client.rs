@@ -17,7 +17,7 @@ use std::process::Output;
 use std::sync::{Arc, Mutex};
 
 use canon_model::server::{self, Run};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
 const TOKEN: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -975,11 +975,13 @@ fn server_workload_08_a_token_file_that_holds_none_for_this_server_sends_nothing
     }
     // opening a FIFO would wait for a writer
     let pipe = scratch.path().join("pipe");
-    assert!(std::process::Command::new("mkfifo")
-        .arg(&pipe)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .unwrap()
+            .success()
+    );
     refused(&server.url, &pipe.display().to_string(), None);
     std::fs::write(dir.path().join("relative"), &own).unwrap();
     refused(&server.url, "relative", Some(&own));

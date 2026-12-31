@@ -132,8 +132,8 @@ fn prompt_manifest(file: &str) -> String {
 // ---- adapter authorize ------------------------------------------------------
 
 #[test]
-fn dispatch_manifest_08_adapter_authorize_reports_execution_authorized_when_the_policy_budget_covers_the_declared_capabilities(
-) {
+fn dispatch_manifest_08_adapter_authorize_reports_execution_authorized_when_the_policy_budget_covers_the_declared_capabilities()
+ {
     let dir = repo();
     let d = dir.path();
     let policy = d.join(".canon/policy.yaml");
@@ -154,8 +154,8 @@ fn dispatch_manifest_08_adapter_authorize_reports_execution_authorized_when_the_
 }
 
 #[test]
-fn dispatch_manifest_09_adapter_authorize_denies_by_default_when_the_policy_declares_no_capability_budget(
-) {
+fn dispatch_manifest_09_adapter_authorize_denies_by_default_when_the_policy_declares_no_capability_budget()
+ {
     let dir = repo();
     let b = refused(
         dir.path(),
@@ -179,8 +179,8 @@ fn dispatch_manifest_09_adapter_authorize_denies_by_default_when_the_policy_decl
 }
 
 #[test]
-fn dispatch_manifest_10_adapter_authorize_on_a_missing_response_file_is_refused_as_a_fixable_invocation(
-) {
+fn dispatch_manifest_10_adapter_authorize_on_a_missing_response_file_is_refused_as_a_fixable_invocation()
+ {
     let dir = repo();
     let before = snapshot(dir.path());
     let b = refused(
@@ -249,8 +249,8 @@ fn dispatch_manifest_12_adapter_validate_rejects_a_response_whose_envelope_break
 }
 
 #[test]
-fn dispatch_manifest_13_adapter_validate_on_a_missing_response_file_is_refused_as_a_fixable_invocation(
-) {
+fn dispatch_manifest_13_adapter_validate_on_a_missing_response_file_is_refused_as_a_fixable_invocation()
+ {
     let dir = repo();
     let before = snapshot(dir.path());
     let b = refused(
@@ -282,17 +282,19 @@ fn dispatch_manifest_14_context_pack_add_stores_an_immutable_pack_and_prints_its
         "{id}"
     );
     assert_eq!(b["data"]["selectedDocs"][0]["path"], "README.md");
-    assert!(b["data"]["selectedDocs"][0]["version"]
-        .as_str()
-        .unwrap()
-        .starts_with("sha256:"));
+    assert!(
+        b["data"]["selectedDocs"][0]["version"]
+            .as_str()
+            .unwrap()
+            .starts_with("sha256:")
+    );
     let again = ok(d, &["context-packs", "create", "--manifest", "cm.json"]);
     assert_eq!(again["data"]["id"], id);
 }
 
 #[test]
-fn dispatch_manifest_15_context_pack_add_refuses_a_manifest_that_names_a_missing_input_and_stores_nothing(
-) {
+fn dispatch_manifest_15_context_pack_add_refuses_a_manifest_that_names_a_missing_input_and_stores_nothing()
+ {
     let dir = repo_with_context();
     let d = dir.path();
     std::fs::write(
@@ -418,8 +420,8 @@ fn dispatch_manifest_20_prompt_add_registers_a_prompt_bundle_under_name_and_vers
 }
 
 #[test]
-fn dispatch_manifest_21_prompt_add_refuses_an_operand_that_is_not_name_at_version_and_writes_nothing(
-) {
+fn dispatch_manifest_21_prompt_add_refuses_an_operand_that_is_not_name_at_version_and_writes_nothing()
+ {
     let dir = repo_with_prompt();
     let d = dir.path();
     let before = snapshot(d);
@@ -441,8 +443,8 @@ fn dispatch_manifest_21_prompt_add_refuses_an_operand_that_is_not_name_at_versio
 }
 
 #[test]
-fn dispatch_manifest_22_prompt_add_refuses_different_content_under_an_already_registered_name_and_version(
-) {
+fn dispatch_manifest_22_prompt_add_refuses_different_content_under_an_already_registered_name_and_version()
+ {
     let dir = repo_with_prompt();
     let d = dir.path();
     let first = ok(
@@ -540,8 +542,8 @@ fn dispatch_manifest_25_dispatch_end_closes_a_begun_run_with_its_outcome() {
 }
 
 #[test]
-fn dispatch_manifest_26_dispatch_end_on_an_already_ended_run_is_refused_and_the_manifest_is_unchanged(
-) {
+fn dispatch_manifest_26_dispatch_end_on_an_already_ended_run_is_refused_and_the_manifest_is_unchanged()
+ {
     let dir = repo();
     let d = dir.path();
     let run_id = begin(d);
@@ -608,8 +610,8 @@ fn authoring_demo_01_demo_init_scaffolds_a_demo_repo_whose_gate_starts_red() {
 }
 
 #[test]
-fn authoring_demo_02_demo_init_in_a_directory_that_already_has_a_canon_yaml_is_refused_and_changes_nothing(
-) {
+fn authoring_demo_02_demo_init_in_a_directory_that_already_has_a_canon_yaml_is_refused_and_changes_nothing()
+ {
     let dir = demo_repo();
     let d = dir.path();
     let before = snapshot(d);
@@ -624,8 +626,8 @@ fn authoring_demo_02_demo_init_in_a_directory_that_already_has_a_canon_yaml_is_r
 
 // 0.31 F1: a canon.yaml whose .gitignore holds no canon lines refuses too, and its policy file survives.
 #[test]
-fn authoring_demo_02_demo_init_refuses_a_config_whose_gitignore_has_no_canon_lines_and_keeps_the_policy(
-) {
+fn authoring_demo_02_demo_init_refuses_a_config_whose_gitignore_has_no_canon_lines_and_keeps_the_policy()
+ {
     let dir = TempDir::new().unwrap();
     let d = dir.path();
     std::fs::write(
@@ -663,8 +665,8 @@ fn authoring_demo_03_demo_review_records_the_reviewer_review_and_the_gate_turns_
 }
 
 #[test]
-fn authoring_demo_04_demo_review_in_a_directory_that_demo_init_never_set_up_is_refused_and_changes_nothing(
-) {
+fn authoring_demo_04_demo_review_in_a_directory_that_demo_init_never_set_up_is_refused_and_changes_nothing()
+ {
     let dir = TempDir::new().unwrap();
     let d = dir.path();
     let before = snapshot(d);
@@ -714,8 +716,8 @@ fn dispatch_manifest_30_context_pack_verify_on_a_malformed_pack_id_is_a_usage_er
 }
 
 #[test]
-fn dispatch_manifest_31_adapter_authorize_on_a_response_whose_envelope_breaks_a_rule_is_refused_as_a_fixable_invocation(
-) {
+fn dispatch_manifest_31_adapter_authorize_on_a_response_whose_envelope_breaks_a_rule_is_refused_as_a_fixable_invocation()
+ {
     let dir = repo();
     let d = dir.path();
     let before = snapshot(d);

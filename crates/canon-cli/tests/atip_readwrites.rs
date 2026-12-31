@@ -348,8 +348,8 @@ fn refused_calls() -> Vec<(&'static str, Vec<&'static str>, Option<&'static str>
 }
 
 #[test]
-fn atip_readwrites_01_a_refused_call_leaves_the_repository_home_and_temp_dir_as_they_were_whatever_the_index(
-) {
+fn atip_readwrites_01_a_refused_call_leaves_the_repository_home_and_temp_dir_as_they_were_whatever_the_index()
+ {
     let world = world();
     let before = world.snapshot();
     for (what, argv, code) in refused_calls() {
@@ -794,7 +794,11 @@ fn atip_readwrites_09_a_refused_dashboard_call_is_one_envelope_and_serves_nothin
             "{argv:?}: {}",
             String::from_utf8_lossy(&out.stderr)
         );
-        assert_eq!(world.snapshot(), before, "{argv:?}: a refused call wrote (the dashboard snapshot is written only when it serves)");
+        assert_eq!(
+            world.snapshot(),
+            before,
+            "{argv:?}: a refused call wrote (the dashboard snapshot is written only when it serves)"
+        );
     }
 }
 

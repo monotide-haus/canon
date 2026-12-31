@@ -205,7 +205,7 @@ use canon_store::tier::{StoreError, Tier, TierQuery};
 
 use crate::failure_class::{FailureClass, Violation};
 use divergence::promote_divergences;
-use run_seq::{promote_with_run_seq, EvidenceIndex, NO_PARTITION};
+use run_seq::{EvidenceIndex, NO_PARTITION, promote_with_run_seq};
 use verbatim::promote_verbatim;
 
 /// One candidate that reached the committed ledger.
@@ -792,13 +792,30 @@ fn staged_in_scope(
     match scope {
         Scope::All => {
             let staged = staging.read(&TierQuery::kind(kind))?;
-            Ok((staged.records, staged.violations.into_iter().map(|violation| refuse(violation.subject, violation.detail)).collect()))
+            Ok((
+                staged.records,
+                staged
+                    .violations
+                    .into_iter()
+                    .map(|violation| refuse(violation.subject, violation.detail))
+                    .collect(),
+            ))
         }
         Scope::One(relative) => match staging.read_at(kind, relative) {
-            Ok(read) => Ok((read.records, read.violations.into_iter().map(|violation| refuse(violation.subject, violation.detail)).collect())),
-            Err(StoreError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
-                Ok((Vec::new(), vec![refuse(relative.display().to_string(), "nothing is staged at this path — it left staging before this promotion read it")]))
-            }
+            Ok(read) => Ok((
+                read.records,
+                read.violations
+                    .into_iter()
+                    .map(|violation| refuse(violation.subject, violation.detail))
+                    .collect(),
+            )),
+            Err(StoreError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => Ok((
+                Vec::new(),
+                vec![refuse(
+                    relative.display().to_string(),
+                    "nothing is staged at this path — it left staging before this promotion read it",
+                )],
+            )),
             Err(e) => Err(e),
         },
     }

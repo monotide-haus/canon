@@ -4,12 +4,12 @@
 use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
-use canon_model::{paths, ChangeId};
+use canon_model::{ChangeId, paths};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::brief_approve::sha256_hex;
-use crate::change_read::{change_dir, read_failed, write_failed, PartState};
+use crate::change_read::{PartState, change_dir, read_failed, write_failed};
 use crate::cli::text::{FileGetArgs, FileListArgs, FilePutArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
@@ -229,22 +229,22 @@ fn put(repo: &Path, args: &FilePutArgs) -> Result<(FilePutReport, bool), CliErro
     let current = held.as_deref().map(sha256_hex);
     let changed = held.as_deref() != Some(bytes.as_slice());
     if changed {
-        if let Some(expected) = &args.expected {
-            if !crate::texts::expects(expected, current.as_deref()) {
-                let now = current.as_deref().map_or_else(
-                    || "does not exist".to_string(),
-                    |sha| format!("is sha256 {sha} now"),
-                );
-                return Err(crate::cli_error::refused(
-                    "FILE_CONFLICT",
-                    format!("`{path}` {now}: it moved since it was read, and nothing was written"),
-                )
-                .field("/expected")
-                .expected([current.unwrap_or_else(|| "none".to_string())])
-                .hint(atip::Hint::text(
-                    "read the change's files again, then write with the sha256 it answers",
-                )));
-            }
+        if let Some(expected) = &args.expected
+            && !crate::texts::expects(expected, current.as_deref())
+        {
+            let now = current.as_deref().map_or_else(
+                || "does not exist".to_string(),
+                |sha| format!("is sha256 {sha} now"),
+            );
+            return Err(crate::cli_error::refused(
+                "FILE_CONFLICT",
+                format!("`{path}` {now}: it moved since it was read, and nothing was written"),
+            )
+            .field("/expected")
+            .expected([current.unwrap_or_else(|| "none".to_string())])
+            .hint(atip::Hint::text(
+                "read the change's files again, then write with the sha256 it answers",
+            )));
         }
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|e| write_failed(&path, &e))?;

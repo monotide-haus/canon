@@ -7,7 +7,7 @@ use super::act::{self, Call};
 use super::report::WorkWithdrawReport;
 use super::{hold, open_state};
 use crate::cli::works::WorkWithdrawArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 fn withdraw(args: &WorkWithdrawArgs) -> Result<(WorkWithdrawReport, bool), CliError> {
     let asked =

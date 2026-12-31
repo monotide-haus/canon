@@ -13,7 +13,6 @@ use std::process::{Command, Output};
 use std::time::{Duration, SystemTime};
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 struct Repo {
     dir: tempfile::TempDir,
@@ -166,7 +165,7 @@ fn json(output: &Output) -> Value {
 }
 
 fn sha(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 fn commit_all(repo: &Path) {
@@ -176,12 +175,14 @@ fn commit_all(repo: &Path) {
         &["add", "-A"],
         &["commit", "-q", "-m", "x"],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
 }
 
@@ -190,12 +191,14 @@ fn new_repo() -> Repo {
     let repo = Repo {
         dir: tempfile::tempdir().unwrap(),
     };
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(repo.path())
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo.path())
+            .status()
+            .unwrap()
+            .success()
+    );
     repo.ok(&["init", "--repo", ".", "--no-policy"]);
     commit_all(repo.path());
     repo.ok(&[
@@ -430,8 +433,8 @@ fn state(repo: &Repo) -> (Output, Output) {
 /// artifacts.prune.04: the digest of the preview deletes the blobs no record binds (a superseded record's among them); `artifacts verify` and
 /// `gate check` answer as they did, and what was deleted is told in counts and bytes with the git-history note.
 #[test]
-fn artifacts_prune_04_committing_the_plan_deletes_the_unbound_blobs_and_verify_and_the_gate_answer_as_before(
-) {
+fn artifacts_prune_04_committing_the_plan_deletes_the_unbound_blobs_and_verify_and_the_gate_answer_as_before()
+ {
     let repo = new_repo();
     repo.attest(V1, true);
     repo.attest(V2, true);

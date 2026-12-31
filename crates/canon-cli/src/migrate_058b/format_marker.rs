@@ -6,16 +6,16 @@ use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
+use super::admission::NO_RECORD_COMMANDS;
 use super::admission::command_path_from_matches;
 use super::admission::repo_root_from_matches;
-use super::admission::NO_RECORD_COMMANDS;
 use super::git_state::git_head_sha;
-use super::journal::read_journal;
 use super::journal::JournalState;
+use super::journal::read_journal;
 use super::unmigrated::find_unmigrated_item;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
 use crate::cli_error::CliErrorExt as _;
+use crate::cli_error::refused;
 use crate::migrate_layout;
 
 // ============================================================================
@@ -67,7 +67,7 @@ fn check_known_format(repo: &Path) -> Result<(), CliError> {
                 std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
             ) =>
         {
-            return Ok(())
+            return Ok(());
         }
         Err(err) => (
             format!(
@@ -129,15 +129,14 @@ pub fn ensure_format_marker_if_clean(repo: &Path) {
         return;
     }
     // Auto-clear a `complete` migration journal only on writing commands once HEAD moved past baseline_commit.
-    if let Ok(Some(journal)) = read_journal(repo) {
-        if journal.state == JournalState::Complete
-            && migrate_layout::records_are_current(read_format_marker(repo).as_deref())
-        {
-            let head = git_head_sha(repo);
-            if head.is_some() && head != journal.baseline_commit {
-                let _ = fs::remove_file(repo.join(paths::MIGRATE_JOURNAL_FILE));
-                let _ = fs::remove_file(repo.join(paths::MIGRATE_DIR).join("plan.json"));
-            }
+    if let Ok(Some(journal)) = read_journal(repo)
+        && journal.state == JournalState::Complete
+        && migrate_layout::records_are_current(read_format_marker(repo).as_deref())
+    {
+        let head = git_head_sha(repo);
+        if head.is_some() && head != journal.baseline_commit {
+            let _ = fs::remove_file(repo.join(paths::MIGRATE_JOURNAL_FILE));
+            let _ = fs::remove_file(repo.join(paths::MIGRATE_DIR).join("plan.json"));
         }
     }
     if read_format_marker(repo).as_deref() == Some(paths::FORMAT_VERSION) {

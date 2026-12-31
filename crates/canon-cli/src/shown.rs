@@ -212,7 +212,9 @@ fn pick(
     let on_disk = begins(now);
     if known.is_empty() {
         return if on_disk {
-            Err(refuse(format!("`{given}` names only the text now on disk, which is neither committed nor shown here: show it with `canon briefs get <change> --body`, or give the whole digest")))
+            Err(refuse(format!(
+                "`{given}` names only the text now on disk, which is neither committed nor shown here: show it with `canon briefs get <change> --body`, or give the whole digest"
+            )))
         } else {
             Ok(given.to_string())
         };
@@ -224,7 +226,11 @@ fn pick(
         (Some(only), true) => Ok(only),
         (first, _) => {
             let several: Vec<String> = first.into_iter().chain(known).collect();
-            let message = format!("`{given}` names {} texts of this brief ({}): give more digits, or the whole digest", several.len(), several.join(", "));
+            let message = format!(
+                "`{given}` names {} texts of this brief ({}): give more digits, or the whole digest",
+                several.len(),
+                several.join(", ")
+            );
             Err(refuse(message).expected(several.iter().map(String::as_str)))
         }
     }

@@ -23,7 +23,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_model::{paths, ChangeId};
+use canon_model::{ChangeId, paths};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -424,7 +424,9 @@ pub fn approve(repo: &Path, body: &[u8]) -> Reply {
     match (&request.change_id, &request.sha256, &request.briefs) {
         (Some(id), Some(sha256), None) => approve_one(repo, id, sha256, &request),
         (None, None, Some(briefs)) if !briefs.is_empty() => approve_many(repo, briefs, &request),
-        _ => bad_request("the body names either one brief (`changeId` and `sha256`) or `briefs`, a non-empty list of `{changeId, sha256}`"),
+        _ => bad_request(
+            "the body names either one brief (`changeId` and `sha256`) or `briefs`, a non-empty list of `{changeId, sha256}`",
+        ),
     }
 }
 

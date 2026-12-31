@@ -14,7 +14,7 @@ use crate::lint::options::DEFAULT_MAX_RUN_AGE_DAYS;
 use crate::lint::{At, Level, Options, RuleId};
 use crate::scenario_lifecycle::junit_case_packages;
 use crate::staleness::{
-    first_of, is_unanswered, match_surface, GitMemo, GreenCell, StaleCell, Staleness, Unresolvable,
+    GitMemo, GreenCell, StaleCell, Staleness, Unresolvable, first_of, is_unanswered, match_surface,
 };
 
 /// Reason tag on the repository-level violation when the latest default-branch `ci_run` is older
@@ -145,12 +145,12 @@ impl<'a> CiRunIndex<'a> {
         }
         // Renamed-test fallback: if the original case name is gone, accept a case in the run that
         // carries the scenario id token (dotted or underscored).
-        if matched.is_empty() {
-            if let Some(sid) = scenario_id {
-                for case in self.cases {
-                    if case_carries_scenario_id(case, sid) {
-                        matched.push(case);
-                    }
+        if matched.is_empty()
+            && let Some(sid) = scenario_id
+        {
+            for case in self.cases {
+                if case_carries_scenario_id(case, sid) {
+                    matched.push(case);
                 }
             }
         }
@@ -380,20 +380,20 @@ pub(crate) fn evaluate_ci_run_staleness(
         // All bound tests passed: emit non-blocking `test_changed` advisory if a bound test file
         // changed since the evidence commit (only for evidence on/after the rule's start day).
         let after_since = rule_since.is_none_or(|since| cell.at >= since);
-        if after_since {
-            if let Some(sha) = cell.asks_about(code_tree) {
-                let test_files: Vec<&str> = bound_cases
-                    .iter()
-                    .filter_map(|(att, _)| att.test_file.as_deref())
+        if after_since && let Some(sha) = cell.asks_about(code_tree) {
+            let test_files: Vec<&str> = bound_cases
+                .iter()
+                .filter_map(|(att, _)| att.test_file.as_deref())
+                .collect();
+            if !test_files.is_empty()
+                && let Some(changed) = memo.changed_files_since(repo, sha.as_str())
+            {
+                let moved: Vec<&str> = test_files
+                    .into_iter()
+                    .filter(|file| changed.iter().any(|c| c == file))
                     .collect();
-                if !test_files.is_empty() {
-                    if let Some(changed) = memo.changed_files_since(repo, sha.as_str()) {
-                        let moved: Vec<&str> = test_files
-                            .into_iter()
-                            .filter(|file| changed.iter().any(|c| c == file))
-                            .collect();
-                        if !moved.is_empty() {
-                            violations.push(
+                if !moved.is_empty() {
+                    violations.push(
                                 Violation::new(
                                     FailureClass::StaleEvidence,
                                     cell.subject.clone(),
@@ -406,8 +406,6 @@ pub(crate) fn evaluate_ci_run_staleness(
                                 .with_reason(TEST_CHANGED)
                                 .lint(RuleId::CI_RUN_STALE, warn_level),
                             );
-                        }
-                    }
                 }
             }
         }
@@ -517,7 +515,7 @@ mod tests {
 
     use super::*;
     use crate::context::GateCtx;
-    use crate::staleness::{compute, looked, Standing};
+    use crate::staleness::{Standing, compute, looked};
 
     fn git(repo: &Path, args: &[&str]) -> String {
         GitCall::new(repo)
@@ -913,7 +911,10 @@ mod tests {
             }],
         );
         // Under default warn level, nothing blocks.
-        write_policy(dir.path(), "lint:\n  rules:\n    ci-run-stale: { level: warn, options: { max_run_age_days: 7 } }\n");
+        write_policy(
+            dir.path(),
+            "lint:\n  rules:\n    ci-run-stale: { level: warn, options: { max_run_age_days: 7 } }\n",
+        );
         let ctx_warn = load_ctx(dir.path(), now, Some("tree-now"));
         let res_warn = compute(&ctx_warn);
         assert_eq!(
@@ -921,17 +922,24 @@ mod tests {
             "warn must not block: {:?}",
             res_warn.violations
         );
-        assert!(res_warn
-            .violations
-            .iter()
-            .any(|v| v.reason.as_deref() == Some(CI_RUN_STALE)));
-        assert!(res_warn
-            .violations
-            .iter()
-            .any(|v| v.reason.as_deref() == Some(NO_TEST_CASE)));
+        assert!(
+            res_warn
+                .violations
+                .iter()
+                .any(|v| v.reason.as_deref() == Some(CI_RUN_STALE))
+        );
+        assert!(
+            res_warn
+                .violations
+                .iter()
+                .any(|v| v.reason.as_deref() == Some(NO_TEST_CASE))
+        );
 
         // Under error level, ci_run_stale and changed surface_ref block, while no_test_case and test_changed stay warn.
-        write_policy(dir.path(), "lint:\n  rules:\n    ci-run-stale: { level: error, options: { max_run_age_days: 7 } }\n");
+        write_policy(
+            dir.path(),
+            "lint:\n  rules:\n    ci-run-stale: { level: error, options: { max_run_age_days: 7 } }\n",
+        );
         let ctx_err = load_ctx(dir.path(), now, Some("tree-now"));
         let res_err = compute(&ctx_err);
         assert_eq!(
@@ -939,15 +947,21 @@ mod tests {
             "expected ci_run_stale + gate.stale.12: {:?}",
             res_err.violations
         );
-        assert!(res_err.violations[..res_err.blocking]
-            .iter()
-            .any(|v| v.reason.as_deref() == Some(CI_RUN_STALE)));
-        assert!(res_err.violations[..res_err.blocking]
-            .iter()
-            .any(|v| v.subject == "gate.stale.12"));
-        assert!(res_err.violations[res_err.blocking..]
-            .iter()
-            .any(|v| v.reason.as_deref() == Some(NO_TEST_CASE)));
+        assert!(
+            res_err.violations[..res_err.blocking]
+                .iter()
+                .any(|v| v.reason.as_deref() == Some(CI_RUN_STALE))
+        );
+        assert!(
+            res_err.violations[..res_err.blocking]
+                .iter()
+                .any(|v| v.subject == "gate.stale.12")
+        );
+        assert!(
+            res_err.violations[res_err.blocking..]
+                .iter()
+                .any(|v| v.reason.as_deref() == Some(NO_TEST_CASE))
+        );
     }
 
     #[test]
@@ -1098,10 +1112,11 @@ mod tests {
             "test_changed must be non-blocking: {:?}",
             res.violations
         );
-        assert!(res
-            .violations
-            .iter()
-            .any(|v| v.reason.as_deref() == Some(TEST_CHANGED)));
+        assert!(
+            res.violations
+                .iter()
+                .any(|v| v.reason.as_deref() == Some(TEST_CHANGED))
+        );
         assert!(
             cells.is_empty(),
             "non-blocking test_changed must not mark StaleCell: {cells:?}"

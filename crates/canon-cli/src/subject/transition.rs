@@ -2,12 +2,12 @@
 
 use super::report::report_subject_warning;
 use super::ship::{
-    asks_review, divergent_cells, reopen_violation, review_checks, ship_standing, ShipReads,
-    ADVISORY_HINT,
+    ADVISORY_HINT, ShipReads, asks_review, divergent_cells, reopen_violation, review_checks,
+    ship_standing,
 };
 use super::show::report_review_guard;
 use super::status::{is_valid_transition, parse_status, status_str};
-use super::{find_subject, Actor};
+use super::{Actor, find_subject};
 use crate::cli_error::CliErrorExt as _;
 use crate::context::{resolve_canon_yaml, resolve_repo_root};
 use canon_gate::lint::{At, Level};
@@ -69,7 +69,17 @@ pub fn run_move(
         ("--reason", reason, "the transition note, with the actor"),
     ] {
         if text.is_some_and(|text| text.trim().is_empty() || text.contains(['\n', '\r'])) {
-            return crate::cli_error::refused("SUBJECT_ARGUMENT_INVALID", format!("{flag} must be one non-empty line; it is recorded on the subject as {recorded}")).hint(atip::Hint::text("`canon schema subjects.move` lists the accepted arguments and their forms")).field(flag).emit("canon subjects move", json);
+            return crate::cli_error::refused(
+                "SUBJECT_ARGUMENT_INVALID",
+                format!(
+                    "{flag} must be one non-empty line; it is recorded on the subject as {recorded}"
+                ),
+            )
+            .hint(atip::Hint::text(
+                "`canon schema subjects.move` lists the accepted arguments and their forms",
+            ))
+            .field(flag)
+            .emit("canon subjects move", json);
         }
     }
 
@@ -184,23 +194,23 @@ pub fn run_move(
     // A policy that no longer matches its approval fails closed (0.22 D3):
     // shipping or reopening would grade against bytes no human approved, and
     // `--override-reason` waives only review checks.
-    if ships || reopens || hotfixes {
-        if let Some((closed, detail)) = crate::policy_approval::closed_failure(&repo) {
-            let error = match closed {
-                crate::policy_approval::Closed::Unreadable => {
-                    let detail = match crate::policy_approval::approval_state(&repo) {
-                        crate::policy_approval::ApprovalState::Unreadable { detail } => detail,
-                        _ => detail,
-                    };
-                    crate::policy_approval::unreadable_refusal(&detail, "canon subjects move")
-                }
-                crate::policy_approval::Closed::Changed => {
-                    crate::cli_error::failed("POLICY_APPROVAL_STALE", detail)
-                        .hint(atip::Hint::text(crate::policy_approval::reapprove_hint()))
-                }
-            };
-            return error.emit("canon subjects move", json);
-        }
+    if (ships || reopens || hotfixes)
+        && let Some((closed, detail)) = crate::policy_approval::closed_failure(&repo)
+    {
+        let error = match closed {
+            crate::policy_approval::Closed::Unreadable => {
+                let detail = match crate::policy_approval::approval_state(&repo) {
+                    crate::policy_approval::ApprovalState::Unreadable { detail } => detail,
+                    _ => detail,
+                };
+                crate::policy_approval::unreadable_refusal(&detail, "canon subjects move")
+            }
+            crate::policy_approval::Closed::Changed => {
+                crate::cli_error::failed("POLICY_APPROVAL_STALE", detail)
+                    .hint(atip::Hint::text(crate::policy_approval::reapprove_hint()))
+            }
+        };
+        return error.emit("canon subjects move", json);
     }
     // A reopen moves a subject back to fix its gaps, so the review guard
     // that gates moving forward into its scope does not run on it;
@@ -210,10 +220,10 @@ pub fn run_move(
         !reopens && !adopts && !hotfixes && !pir_restores && asks_review(&policy.lint, target);
     // Advisory mode (0.62) and the levels of the rules. Where no level can be told, nothing is judged by a default.
     let mut tolerance = crate::advisory::Tolerance::of(&repo);
-    if reviews || !policy.lint.problems().is_empty() {
-        if let Err(error) = tolerance.levels() {
-            return error.emit("canon subjects move", json);
-        }
+    if (reviews || !policy.lint.problems().is_empty())
+        && let Err(error) = tolerance.levels()
+    {
+        return error.emit("canon subjects move", json);
     }
     let gate_context = if ships || reviews || reopens || adopts || pir_restores {
         match GateContext::load(GateCtx::from_repo(&repo), &schemas, Utc::now())
@@ -249,10 +259,10 @@ pub fn run_move(
         _ => (changes, Vec::new()),
     };
     // 0.31: reopen and ship judge each of these briefs; one in the 0.30 format refuses the move.
-    if ships || reopens {
-        if let Some(error) = crate::old_briefs::refusal_among(&repo, &judged) {
-            return error.emit("canon subjects move", json);
-        }
+    if (ships || reopens)
+        && let Some(error) = crate::old_briefs::refusal_among(&repo, &judged)
+    {
+        return error.emit("canon subjects move", json);
     }
     let pending_note: Vec<String> = (!pending_drafts.is_empty())
         .then(|| crate::brief::pending_draft_line(&pending_drafts))
@@ -665,7 +675,10 @@ pub fn run_move(
             "canon subjects move: override recorded by `{actor_id}` for the {count} violation(s) above: {reason}; a gap that appears later is not covered"
         );
     } else if override_reason.is_some() {
-        crate::warn_err!("OVERRIDE_REASON_UNUSED", "canon subjects move: --override-reason not recorded — no review check refused this transition");
+        crate::warn_err!(
+            "OVERRIDE_REASON_UNUSED",
+            "canon subjects move: --override-reason not recorded — no review check refused this transition"
+        );
     }
     if let (true, Some(reason)) = (reopens, reason) {
         let change = judged.last().cloned();

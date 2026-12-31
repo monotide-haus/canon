@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::files::rel_slash;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 
 pub(crate) fn in_git_work_tree(repo: &Path) -> bool {
     GitCall::new(repo)

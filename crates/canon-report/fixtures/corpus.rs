@@ -434,10 +434,9 @@ fn build_git_tier(git_root: &Path) {
             TaskStatus::Done,
             Some("faithful evidence recorded".into()),
         )
-        .with_scenario_refs(vec![ScenarioId::parse(
-            scope_status::FULLY_GREEN_SCENARIO_ID,
-        )
-        .unwrap()]),
+        .with_scenario_refs(vec![
+            ScenarioId::parse(scope_status::FULLY_GREEN_SCENARIO_ID).unwrap(),
+        ]),
     )
     .unwrap();
     tier.write(
@@ -452,10 +451,9 @@ fn build_git_tier(git_root: &Path) {
             TaskStatus::Done,
             Some("divergent evidence recorded".into()),
         )
-        .with_scenario_refs(vec![ScenarioId::parse(
-            scope_status::UNAUTHORED_SCENARIO_ID,
-        )
-        .unwrap()]),
+        .with_scenario_refs(vec![
+            ScenarioId::parse(scope_status::UNAUTHORED_SCENARIO_ID).unwrap(),
+        ]),
     )
     .unwrap();
     tier.write(&Task::new(

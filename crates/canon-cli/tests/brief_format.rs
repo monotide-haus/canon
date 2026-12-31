@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
-use sha2::Digest as _;
 use tempfile::TempDir;
 
 fn canon_as(repo: &Path, role: Option<&str>, args: &[&str]) -> Output {
@@ -168,7 +167,9 @@ fn old_brief(title: &str, korean: bool, waivers: &str) -> String {
 }
 
 fn old_chore(title: &str) -> String {
-    format!("# {title}\n\n<!-- canon:kind chore -->\n\n<!-- canon:section intent role=context -->\n## Intent\n\n{title}\n\nThe client has a security fix.\n\n<!-- canon:section category role=context -->\n## Category\n\nci\n\n<!-- canon:section invariants role=normative -->\n## Invariants\n\n- Requests and responses stay byte-identical. ==**No behavior changes.**==\n\n<!-- canon:section checks role=normative -->\n## Checks\n\n- The suite runs again at the chore commit. ==**The suite is the check.**==\n\n<!-- canon:section out-of-scope role=context -->\n## Out of scope\n\nNone.\n")
+    format!(
+        "# {title}\n\n<!-- canon:kind chore -->\n\n<!-- canon:section intent role=context -->\n## Intent\n\n{title}\n\nThe client has a security fix.\n\n<!-- canon:section category role=context -->\n## Category\n\nci\n\n<!-- canon:section invariants role=normative -->\n## Invariants\n\n- Requests and responses stay byte-identical. ==**No behavior changes.**==\n\n<!-- canon:section checks role=normative -->\n## Checks\n\n- The suite runs again at the chore commit. ==**The suite is the check.**==\n\n<!-- canon:section out-of-scope role=context -->\n## Out of scope\n\nNone.\n"
+    )
 }
 
 const NEW_CHORE: &str = "---\nkind: chore\n---\n\n# K\n\n## Intent\n\nK\n\nWhy.\n\n## Category\n\nci\n\n## Invariants\n\n- Nothing changes. ==**No behavior changes.**==\n\n## Checks\n\n- The suite runs again. ==**The suite is the check.**==\n\n## Out of scope\n\nNone.\n";
@@ -184,7 +185,7 @@ fn approved(text: &str) -> String {
 /// The digest canon 0.61 and earlier wrote on an `Approved:` line: of the whole file without it.
 fn whole_file_digest(text: &str) -> String {
     let body = canon_ingest::markdown::without_field(text, "Approved:");
-    format!("sha256:{:x}", sha2::Sha256::digest(body.as_bytes()))
+    canon_model::sha256_digest(body.as_bytes())
 }
 
 /// The pin a chore's change review holds of the brief `text`: of its contract, in a repository that requires no section.
@@ -341,8 +342,8 @@ fn todo_in_scope(text: &str) -> String {
 
 /// authoring.brief-check.17
 #[test]
-fn authoring_brief_check_17_english_headings_without_comments_pass_and_every_reader_finds_the_same_sections(
-) {
+fn authoring_brief_check_17_english_headings_without_comments_pass_and_every_reader_finds_the_same_sections()
+ {
     let dir = repo(None);
     let r = dir.path();
     ok(
@@ -619,8 +620,8 @@ fn authoring_brief_check_18_a_misspelt_heading_and_a_deleted_or_moved_section_ar
 
 /// authoring.brief-check.19
 #[test]
-fn authoring_brief_check_19_the_language_never_changes_the_headings_and_a_note_with_one_known_heading_is_legacy(
-) {
+fn authoring_brief_check_19_the_language_never_changes_the_headings_and_a_note_with_one_known_heading_is_legacy()
+ {
     let ko_repo = repo(Some("ko"));
     let en_repo = repo(Some("en"));
     let text = new_brief("A", "", "").replace(
@@ -791,8 +792,8 @@ fn authoring_brief_check_20_a_frontmatter_waiver_clears_one_rule_is_listed_and_l
 
 /// authoring.brief-check.21
 #[test]
-fn authoring_brief_check_21_invalid_waivers_and_unreadable_frontmatter_are_blockers_that_waive_nothing(
-) {
+fn authoring_brief_check_21_invalid_waivers_and_unreadable_frontmatter_are_blockers_that_waive_nothing()
+ {
     let dir = repo(None);
     let r = dir.path();
     ok(
@@ -1100,10 +1101,15 @@ fn authoring_change_08_change_new_writes_the_title_and_empty_headed_sections_wit
         let text = read_brief(r, "x");
         assert!(!text.contains("<!--"), "{text}");
         if kind == "chore" {
-            assert_eq!(text, "---\nkind: chore\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Category\n\n## Invariants\n\n## Checks\n\n## Out of scope\n", "{text}");
+            assert_eq!(
+                text,
+                "---\nkind: chore\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Category\n\n## Invariants\n\n## Checks\n\n## Out of scope\n",
+                "{text}"
+            );
         } else {
             assert_eq!(
-                text, "---\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Desired outcome\n\n## User flow\n\n## Step detail\n\n## Acceptance\n\n## Questions and assumptions\n\n## Out of scope\n",
+                text,
+                "---\ntouches:\n---\n\n# Add login\n\n## Intent\n\nAdd login\n\n## Desired outcome\n\n## User flow\n\n## Step detail\n\n## Acceptance\n\n## Questions and assumptions\n\n## Out of scope\n",
                 "headings stay English with language {language:?}"
             );
         }
@@ -1204,8 +1210,8 @@ fn authoring_brief_check_24_a_filled_section_that_keeps_a_todo_is_still_a_placeh
 
 /// authoring.brief-check.25
 #[test]
-fn authoring_brief_check_25_an_old_format_brief_gets_one_blocker_and_its_waiver_comments_are_not_read(
-) {
+fn authoring_brief_check_25_an_old_format_brief_gets_one_blocker_and_its_waiver_comments_are_not_read()
+ {
     let dir = repo(None);
     let r = dir.path();
     ok(
@@ -1327,7 +1333,11 @@ fn building_repo() -> TempDir {
             "A",
         ],
     );
-    write_text(r, ".canon/specs/kind=feature/area=cart/add.feature", "Feature: cart add\n  # canon: {\"schema\":1,\"at\":\"2026-10-01T00:00:00Z\",\"actor\":{\"agent_id\":\"x\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-10-01T00:00:00Z\",\"actor\":{\"agent_id\":\"x\"}}\n  @subject:demo\n  @cart.add.01\n  Scenario: Add one\n    Given an empty cart\n    When one item is added\n    Then the cart holds 1\n");
+    write_text(
+        r,
+        ".canon/specs/kind=feature/area=cart/add.feature",
+        "Feature: cart add\n  # canon: {\"schema\":1,\"at\":\"2026-10-01T00:00:00Z\",\"actor\":{\"agent_id\":\"x\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-10-01T00:00:00Z\",\"actor\":{\"agent_id\":\"x\"}}\n  @subject:demo\n  @cart.add.01\n  Scenario: Add one\n    Given an empty cart\n    When one item is added\n    Then the cart holds 1\n",
+    );
     ok(r, &["inventory", "sync"]);
     for to in ["specced", "building"] {
         ok(r, &["subjects", "move", "demo", "--to", to]);
@@ -1433,8 +1443,8 @@ fn ship_check_after(brief: &str) -> (Value, bool) {
 
 /// evidence.add.131
 #[test]
-fn evidence_add_131_is_refused_when_a_brief_it_judges_is_old_format_and_an_override_does_not_waive_it(
-) {
+fn evidence_add_131_is_refused_when_a_brief_it_judges_is_old_format_and_an_override_does_not_waive_it()
+ {
     let dir = building_repo();
     let r = dir.path();
     for text in [
@@ -1610,8 +1620,8 @@ fn authoring_brief_check_25_scenario_new_flow_refuses_an_old_format_brief_with_i
 
 /// subject.lifecycle.47
 #[test]
-fn subject_lifecycle_47_ship_and_reopen_refuse_an_old_brief_the_subject_answers_for_and_ignore_one_it_does_not(
-) {
+fn subject_lifecycle_47_ship_and_reopen_refuse_an_old_brief_the_subject_answers_for_and_ignore_one_it_does_not()
+ {
     let dir = building_repo();
     let r = dir.path();
     let status_of = |subject: &str| {
@@ -2054,8 +2064,8 @@ fn ingest_plans_13_the_intent_summary_is_the_first_paragraph_of_the_intent_secti
 
 /// report.dashboard.16: the page itself is exercised in tests/dashboard_briefs.rs; the reader both share is checked here.
 #[test]
-fn report_dashboard_16_the_shared_reader_gives_each_section_its_key_and_role_and_flags_the_old_format(
-) {
+fn report_dashboard_16_the_shared_reader_gives_each_section_its_key_and_role_and_flags_the_old_format()
+ {
     let sections = canon_cli::brief_check::parse_sections(&new_brief("A", "", ""));
     assert_eq!(
         (sections[0].key.as_str(), sections[0].role, sections[0].line),
@@ -2300,8 +2310,8 @@ fn old_chore_with_review(r: &Path) -> Value {
 
 /// authoring.migrate.22
 #[test]
-fn authoring_migrate_22_commit_rewrites_every_brief_keeps_approvals_and_a_second_run_has_nothing_to_do(
-) {
+fn authoring_migrate_22_commit_rewrites_every_brief_keeps_approvals_and_a_second_run_has_nothing_to_do()
+ {
     let dir = old_repo();
     let r = dir.path();
     // A comment line between two lines of a paragraph, and a chore marker with its category, as 0.30 read them.
@@ -2575,9 +2585,11 @@ fn authoring_migrate_24_a_plan_that_re_binds_is_human_only_and_one_that_does_not
         assert_eq!(tree(r), before, "{role}: the tree is unchanged");
     }
     // A preview is open to every role.
-    assert!(canon_as(r, Some("planner"), &["migrate", "--json"])
-        .status
-        .success());
+    assert!(
+        canon_as(r, Some("planner"), &["migrate", "--json"])
+            .status
+            .success()
+    );
     // A plan that re-binds nothing (no approval, no review) runs under an orchestrator.
     let plain = repo(None);
     let p = plain.path();
@@ -2712,8 +2724,8 @@ fn subject_lifecycle_57_a_relayed_migrate_commit_records_the_relay_in_the_backup
 
 /// authoring.migrate.25
 #[test]
-fn authoring_migrate_25_revert_restores_byte_for_byte_refuses_a_changed_file_and_a_stopped_run_is_finished(
-) {
+fn authoring_migrate_25_revert_restores_byte_for_byte_refuses_a_changed_file_and_a_stopped_run_is_finished()
+ {
     let dir = old_repo();
     let r = dir.path();
     ok(

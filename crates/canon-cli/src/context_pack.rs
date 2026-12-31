@@ -11,11 +11,10 @@ use std::path::{Component, Path, PathBuf};
 
 use canon_model::records::StrategyRef;
 use canon_model::secret_scan;
-use canon_store::git::{GitCall, DIFF_SHAPE, STATUS_SHAPE};
+use canon_store::git::{DIFF_SHAPE, GitCall, STATUS_SHAPE};
 use canon_store::write_atomic;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::cli_error::CliError;
 use crate::json_out::Report;
@@ -33,7 +32,9 @@ pub enum ContextPackError {
     },
     #[error("serializing context pack: {0}")]
     Serialize(String),
-    #[error("invalid selected path `{0}`: paths must be relative, stay inside the repository, and contain no symlink")]
+    #[error(
+        "invalid selected path `{0}`: paths must be relative, stay inside the repository, and contain no symlink"
+    )]
     UnsafePath(String),
     #[error("unsupported context input manifest version {0}; expected 1")]
     InvalidManifestVersion(u32),
@@ -96,7 +97,7 @@ fn io(path: &Path, source: std::io::Error) -> ContextPackError {
 }
 
 fn digest(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
+    canon_model::sha256_digest(bytes)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -778,10 +779,10 @@ fn safe_path(repo: &Path, relative: &Path) -> Result<PathBuf, ContextPackError> 
 fn ensure_registry(repo: &Path) -> Result<(), ContextPackError> {
     for relative in [".canon", CONTEXT_PACK_DIR, PROMPT_REGISTRY_DIR] {
         let path = repo.join(relative);
-        if let Ok(metadata) = std::fs::symlink_metadata(&path) {
-            if metadata.file_type().is_symlink() {
-                return Err(ContextPackError::UnsafePath(relative.to_string()));
-            }
+        if let Ok(metadata) = std::fs::symlink_metadata(&path)
+            && metadata.file_type().is_symlink()
+        {
+            return Err(ContextPackError::UnsafePath(relative.to_string()));
         }
     }
     Ok(())
@@ -1197,11 +1198,17 @@ mod tests {
     fn dispatch_secret_scan_40_a_note_of_git_carries_no_machine_path_and_no_secret() {
         let repo = Path::new("/srv/ci/repo");
         assert_eq!(
-            unread_note(repo, "a b.txt", "error: open(\"/srv/ci/repo/a b.txt\"): Permission denied\nfatal: cannot hash a b.txt"),
+            unread_note(
+                repo,
+                "a b.txt",
+                "error: open(\"/srv/ci/repo/a b.txt\"): Permission denied\nfatal: cannot hash a b.txt"
+            ),
             "a b.txt: error: open(\"a b.txt\"): Permission denied; fatal: cannot hash a b.txt"
         );
         let token = format!("ghp_{}", "a1B2".repeat(9));
-        let said = format!("fatal: unable to access 'https://ann:{token}@example.com/x/': no; see /home/ann/.gitconfig, ~/keys and C:\\Users\\ann\\x {token}");
+        let said = format!(
+            "fatal: unable to access 'https://ann:{token}@example.com/x/': no; see /home/ann/.gitconfig, ~/keys and C:\\Users\\ann\\x {token}"
+        );
         let note = unread_note(repo, "git diff", &said);
         for gone in ["ann", "example.com", "a1B2", ".gitconfig", "keys"] {
             assert!(!note.contains(gone), "{gone}: {note}");
@@ -1264,8 +1271,8 @@ mod tests {
 
     /// dispatch.secret-scan.13 (F2 failure path): the refusal names the file, the line and the rule, never the value, and stores nothing.
     #[test]
-    fn dispatch_secret_scan_13_a_secret_refusal_names_the_file_the_line_and_the_rule_and_stores_nothing(
-    ) {
+    fn dispatch_secret_scan_13_a_secret_refusal_names_the_file_the_line_and_the_rule_and_stores_nothing()
+     {
         let dir = fixture();
         fs::write(
             dir.path().join("secret.txt"),
@@ -1388,8 +1395,8 @@ mod tests {
 
     /// dispatch.secret-scan.26 (F5): the pack stores' status entries and the empty ones are dropped.
     #[test]
-    fn dispatch_secret_scan_26_the_status_entries_of_the_pack_stores_and_the_empty_ones_are_dropped(
-    ) {
+    fn dispatch_secret_scan_26_the_status_entries_of_the_pack_stores_and_the_empty_ones_are_dropped()
+     {
         assert_eq!(filter_registry_status(b""), b"");
         assert_eq!(filter_registry_status(b"\0"), b"");
         assert_eq!(filter_registry_status(b"?? a\0"), b"?? a\0");
@@ -1398,8 +1405,8 @@ mod tests {
 
     /// dispatch.secret-scan.24 (F5): a clean repository's pack is not dirty and carries the digest of "clean", also when an earlier pack left files in the pack store.
     #[test]
-    fn dispatch_secret_scan_24_a_clean_repository_is_not_dirty_and_a_pack_it_left_does_not_dirty_it(
-    ) {
+    fn dispatch_secret_scan_24_a_clean_repository_is_not_dirty_and_a_pack_it_left_does_not_dirty_it()
+     {
         let dir = committed_fixture();
         let first = create(dir.path(), &ContextPackSpec::default()).unwrap();
         assert!(first.repo.commit.is_some());
@@ -1425,8 +1432,8 @@ mod tests {
 
     /// dispatch.secret-scan.25 (F5 failure path): a changed tracked file or an untracked file outside the pack stores is dirty, and the digest is the diff, a NUL and each status entry with one NUL.
     #[test]
-    fn dispatch_secret_scan_25_a_change_outside_the_pack_stores_is_dirty_and_each_status_entry_ends_in_one_nul(
-    ) {
+    fn dispatch_secret_scan_25_a_change_outside_the_pack_stores_is_dirty_and_each_status_entry_ends_in_one_nul()
+     {
         let dir = committed_fixture();
         create(dir.path(), &ContextPackSpec::default()).unwrap();
         fs::write(dir.path().join("stray.txt"), b"x\n").unwrap();

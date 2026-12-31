@@ -69,7 +69,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use canon_model::fold::{fold_to_current_state, FoldedState};
+use canon_model::fold::{FoldedState, fold_to_current_state};
 use canon_model::{
     Change, ChangeId, EvidenceRecord, EvidenceVerdict, ProjectId, Scenario, ScenarioId, Subject,
     SubjectId,
@@ -1031,13 +1031,15 @@ mod tests {
     fn a_section_without_an_evidence_rule_is_also_silent() {
         let mut corpus = Corpus::new();
         corpus.scenarios = vec![scenario("p.a.01", None)];
-        assert!(run(
-            corpus,
-            Some(Wanted {
-                ..Wanted::default()
-            })
-        )
-        .is_empty());
+        assert!(
+            run(
+                corpus,
+                Some(Wanted {
+                    ..Wanted::default()
+                })
+            )
+            .is_empty()
+        );
     }
 
     /// The defect the whole change exists for: a spec nobody attested
@@ -1443,11 +1445,13 @@ mod tests {
         assert!(run(corpus(None, Some("s-impl")), distinct()).is_empty());
         assert!(run(corpus(Some("s-impl"), None), distinct()).is_empty());
         // Without distinct_actor no identity rule applies.
-        assert!(run(
-            corpus(Some("s-impl"), Some("s-impl")),
-            reviewing(CLAIMED_DONE.to_vec(), false)
-        )
-        .is_empty());
+        assert!(
+            run(
+                corpus(Some("s-impl"), Some("s-impl")),
+                reviewing(CLAIMED_DONE.to_vec(), false)
+            )
+            .is_empty()
+        );
     }
 
     #[test]
@@ -1709,9 +1713,11 @@ mod tests {
             pinned_review(&base, "reviewer-2", Signed, 1),
             pinned_review(&base, "reviewer-2", Indeterminate, 2),
         ]);
-        assert!(SpecCoverageCheck.run(&ctx)[0]
-            .detail
-            .contains("`reviewer-2` indeterminate"));
+        assert!(
+            SpecCoverageCheck.run(&ctx)[0]
+                .detail
+                .contains("`reviewer-2` indeterminate")
+        );
         // ...and the other way round, the later signature counts.
         let ctx = with(vec![
             pinned_review(&base, "reviewer-2", Indeterminate, 1),

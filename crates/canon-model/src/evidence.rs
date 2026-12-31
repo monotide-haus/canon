@@ -150,7 +150,7 @@ pub fn validate_envelope_shape(candidate: &RawRecord) -> Result<(), EvidenceViol
     match obj.get("at") {
         Some(serde_json::Value::String(s)) if chrono::DateTime::parse_from_rfc3339(s).is_ok() => {}
         Some(serde_json::Value::String(_)) => {
-            return malformed("at", "`at` is not a valid RFC3339 timestamp")
+            return malformed("at", "`at` is not a valid RFC3339 timestamp");
         }
         _ => return malformed("at", "missing or non-string `at` field"),
     }

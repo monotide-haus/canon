@@ -48,8 +48,8 @@ pub use format_marker::{
     refuse_if_newer_format, write_format_marker,
 };
 pub use journal::{
-    read_journal, FileIntentState, FileOpKind, JournalFileIntent, JournalState, MigrateJournal,
-    SqliteRowFingerprint,
+    FileIntentState, FileOpKind, JournalFileIntent, JournalState, MigrateJournal,
+    SqliteRowFingerprint, read_journal,
 };
 pub use plan::{EffectiveApprovalState, Plan058b, PlannedWrite};
 pub use restore_progress::run_restore_progress;

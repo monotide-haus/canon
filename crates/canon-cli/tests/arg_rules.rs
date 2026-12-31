@@ -24,10 +24,10 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use atip::doc::Rule as RuleKind;
 use rule_support::calls::{self, Source};
-use rule_support::search::{code_of, constraints, solve, Found, Goal};
+use rule_support::search::{Found, Goal, code_of, constraints, solve};
 use rule_support::view::{doc_of, pointer};
-use rule_support::{declared_role, docs, label, provision, violated, words_of, Outcome};
-use serde_json::{json, Value};
+use rule_support::{Outcome, declared_role, docs, label, provision, violated, words_of};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// The story repo (`tests/harness::fixture`) and the home the calls run with, built once.
@@ -117,16 +117,18 @@ fn in_parallel<T: Sync>(jobs: &[T], work: impl Fn(&T) -> Vec<String> + Sync) -> 
     let problems = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..6 {
-            scope.spawn(|| loop {
-                let at = {
-                    let mut next = next.lock().expect("the counter");
-                    let at = *next;
-                    *next += 1;
-                    at
-                };
-                let Some(job) = jobs.get(at) else { return };
-                let found = work(job);
-                problems.lock().expect("the problems").extend(found);
+            scope.spawn(|| {
+                loop {
+                    let at = {
+                        let mut next = next.lock().expect("the counter");
+                        let at = *next;
+                        *next += 1;
+                        at
+                    };
+                    let Some(job) = jobs.get(at) else { return };
+                    let found = work(job);
+                    problems.lock().expect("the problems").extend(found);
+                }
             });
         }
     });

@@ -3,13 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_gate::lint::{At, RuleId};
 use canon_gate::GateContext;
+use canon_gate::lint::{At, RuleId};
 use canon_model::files::workflow::{EvidenceSpec, VerifyMode};
 use canon_model::{WorkflowEvent, WorkflowEventId, WorkflowEventKind};
 
 use super::artifact::ArtifactGateError;
-use super::define::{Definitions, LockState, LOCK_FILE};
+use super::define::{Definitions, LOCK_FILE, LockState};
 use super::progress::Settling;
 use super::waivers::{waived_trigger, withdrawn_waivers};
 
@@ -225,7 +225,9 @@ fn record_violations(
     if event.event != WorkflowEventKind::Skip || event.workflow.is_some() || event.step.is_some() {
         return report(
             subject,
-            format!("waives trigger `{trigger_id}` with invalid event kind or non-empty workflow/step (WORKFLOW_TRIGGER_WAIVE_INVALID)"),
+            format!(
+                "waives trigger `{trigger_id}` with invalid event kind or non-empty workflow/step (WORKFLOW_TRIGGER_WAIVE_INVALID)"
+            ),
         );
     }
     if event.waived_trigger.is_some() && event.waived_once.is_some() {
@@ -244,7 +246,9 @@ fn record_violations(
     if trigger.waive_roles.is_empty() {
         return report(
             subject,
-            format!("waives unwaivable trigger `{trigger_id}` (`waive_roles` is empty) (WORKFLOW_TRIGGER_UNWAIVABLE)"),
+            format!(
+                "waives unwaivable trigger `{trigger_id}` (`waive_roles` is empty) (WORKFLOW_TRIGGER_UNWAIVABLE)"
+            ),
         );
     }
     let role = event.workflow_role.as_deref();
@@ -321,7 +325,10 @@ impl Standing<'_> {
         if step.skippable || step.not_needed_when.is_some() {
             return;
         }
-        let detail = format!("{}workflow_event {} skips non-skippable step `{}` of `{}` (WORKFLOW_STEP_NOT_SKIPPABLE)", self.prefix, event.event_id, step.id, self.workflow);
+        let detail = format!(
+            "{}workflow_event {} skips non-skippable step `{}` of `{}` (WORKFLOW_STEP_NOT_SKIPPABLE)",
+            self.prefix, event.event_id, step.id, self.workflow
+        );
         self.step(event, NOT_SKIPPABLE, detail, out);
     }
 

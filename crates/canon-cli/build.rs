@@ -19,8 +19,8 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use flate2::write::GzEncoder;
 use flate2::Compression;
+use flate2::write::GzEncoder;
 
 const DIST_ENV: &str = "CANON_DASHBOARD_DIST";
 
@@ -42,7 +42,11 @@ fn main() {
 
     if let Some(dist) = std::env::var_os(DIST_ENV) {
         let dist = PathBuf::from(dist);
-        assert!(dist.join("index.html").is_file(), "{DIST_ENV}={} has no index.html: build the app first (`bun install --frozen-lockfile && bun run --cwd packages/dashboard build`)", dist.display());
+        assert!(
+            dist.join("index.html").is_file(),
+            "{DIST_ENV}={} has no index.html: build the app first (`bun install --frozen-lockfile && bun run --cwd packages/dashboard build`)",
+            dist.display()
+        );
         let dist = dist.canonicalize().expect("the app directory resolves");
         println!("cargo:rerun-if-changed={}", dist.display());
         let gz_dir = out.join("dashboard");

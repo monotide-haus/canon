@@ -24,8 +24,8 @@ use serde_json::json;
 
 use crate::config::{CodeSource, Config};
 use crate::git::{Git, GitError};
-use crate::run::{Found, Repository, StoreError, RECORDS_REF};
-use crate::store::{at, unavailable, unlock, Store};
+use crate::run::{Found, RECORDS_REF, Repository, StoreError};
+use crate::store::{Store, at, unavailable, unlock};
 use crate::works::Works;
 
 /// How long a fetch for one request may take; with canon's own 60 s a client waits less than two minutes.

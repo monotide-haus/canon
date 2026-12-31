@@ -29,7 +29,7 @@ use serde::Serialize;
 
 use super::change_dir::{self, ChangeDirLayout};
 use crate::plan_adapter::{
-    resolve_path_source, PlanAdapter, PlanParseOutcome, PlanSourceConfig, PlanSourceHandle,
+    PlanAdapter, PlanParseOutcome, PlanSourceConfig, PlanSourceHandle, resolve_path_source,
 };
 use crate::plan_registry::NATIVE_DIALECT;
 use crate::plan_writeback::{FlipDocOutcome, PlanTaskLocation, PlanWriteBack, WriteBackError};
@@ -198,16 +198,22 @@ mod tests {
                 ("add-login#2".to_string(), TaskStatus::Open)
             ]
         );
-        assert!(outcome
-            .tasks
-            .iter()
-            .all(|t| t.envelope.actor.agent_id == "canon-plan-import-canon"));
+        assert!(
+            outcome
+                .tasks
+                .iter()
+                .all(|t| t.envelope.actor.agent_id == "canon-plan-import-canon")
+        );
     }
 
     #[test]
     fn a_pointer_brief_is_not_a_change_and_locates_no_task() {
         let tmp = tempfile::tempdir().unwrap();
-        write(tmp.path(), "ext-change/brief.md", "# Brief\n\nSource: docs/superpowers/plans/ext-change.md\n\nApproved: ana 2026-10-12 — \"go\"\n");
+        write(
+            tmp.path(),
+            "ext-change/brief.md",
+            "# Brief\n\nSource: docs/superpowers/plans/ext-change.md\n\nApproved: ana 2026-10-12 — \"go\"\n",
+        );
         write(tmp.path(), "ext-change/tasks.md", "- [ ] 1 Stray row\n");
         write(
             tmp.path(),

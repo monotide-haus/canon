@@ -145,7 +145,7 @@ export function ApproveForm({
               <Presence
                 as="span"
                 kind="fade"
-                collapse={false}
+                shouldCollapse={false}
                 isVisible={needed !== ""}
                 className="col-start-1 row-start-1"
               >

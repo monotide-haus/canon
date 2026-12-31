@@ -56,9 +56,9 @@ use canon_model::envelope::RecordKind;
 use canon_model::{RawRecord, ScenarioId};
 use serde_json::Value;
 
-use crate::git_tier::{name_key, GitTier, RecordNames, SharedRead};
+use crate::git_tier::{GitTier, RecordNames, SharedRead, name_key};
 use crate::partition::{content_digest, resolve_partition};
-use crate::tier::{raw_record_at, raw_record_schema, StoreError};
+use crate::tier::{StoreError, raw_record_at, raw_record_schema};
 
 /// The directory beside the ledger holding the archive.
 pub const ARCHIVE_DIR_NAME: &str = "archive";
@@ -128,10 +128,10 @@ fn text<'a>(json: &'a Value, field: &str) -> Option<&'a str> {
 /// [`canon_model::Finding::identity_key`] as well, since two reviewers' findings under one id are two
 /// findings (an open record and its own close are one) and compaction must not archive one for the other.
 fn group_key(kind: RecordKind, natural_key: &str, raw: &RawRecord) -> String {
-    if kind == RecordKind::Finding {
-        if let Ok(finding) = canon_model::Finding::from_body(&raw.0) {
-            return format!("key|{natural_key}|{}", finding.identity_key());
-        }
+    if kind == RecordKind::Finding
+        && let Ok(finding) = canon_model::Finding::from_body(&raw.0)
+    {
+        return format!("key|{natural_key}|{}", finding.identity_key());
     }
     format!("key|{natural_key}")
 }
@@ -1055,7 +1055,11 @@ mod tests {
             seqs.sort_unstable();
             seqs
         };
-        assert_eq!(held, vec![2, 3], "run_seq 3 wins the fold; run_seq 2 is the latest acceptance `acceptance::held` reads; run_seq 1 is history");
+        assert_eq!(
+            held,
+            vec![2, 3],
+            "run_seq 3 wins the fold; run_seq 2 is the latest acceptance `acceptance::held` reads; run_seq 1 is history"
+        );
         assert_eq!(archived(&tier, RecordKind::Divergence), 1);
     }
 

@@ -151,7 +151,9 @@ impl Limit {
                 "the limit of {}{unit}, one past round {earlier}, the highest recorded before the cap of {max_rounds} began at {since} (`review-rounds`)",
                 self.round
             ),
-            _ => format!("the policy's cap of {max_rounds}{unit} (`review-rounds`, for rounds since {since})"),
+            _ => format!(
+                "the policy's cap of {max_rounds}{unit} (`review-rounds`, for rounds since {since})"
+            ),
         }
     }
 }
@@ -298,15 +300,19 @@ fn violations(ctx: &GateContext, only: Option<&[ChangeId]>) -> Vec<Violation> {
             return vec![Violation::new(
                 FailureClass::ReviewRoundCap,
                 SECTION_SUBJECT,
-                format!("policy.yaml does not parse ({detail}); whether it caps review rounds (`review-rounds`) cannot be told, so it is not read as no cap"),
-            )]
+                format!(
+                    "policy.yaml does not parse ({detail}); whether it caps review rounds (`review-rounds`) cannot be told, so it is not read as no cap"
+                ),
+            )];
         }
         Err(CapUnreadable::Section(detail)) => {
             return vec![Violation::new(
                 FailureClass::ReviewRoundCap,
                 SECTION_SUBJECT,
-                format!("what policy.yaml says of the review round cap is unusable ({detail}); refusing rather than treating it as no cap"),
-            )]
+                format!(
+                    "what policy.yaml says of the review round cap is unusable ({detail}); refusing rather than treating it as no cap"
+                ),
+            )];
         }
         Ok(Some(cap)) => Some(cap),
     };
@@ -520,8 +526,8 @@ mod tests {
     /// reviewer's next plan review moved to the archive is still a plan-stage finding, so the gate judges its round in
     /// the plan stage. Read without the archive it would be a code-stage round and the subject `c#code.4`.
     #[test]
-    fn a_stage_less_finding_naming_a_plan_review_only_the_archive_holds_is_judged_in_the_plan_stage(
-    ) {
+    fn a_stage_less_finding_naming_a_plan_review_only_the_archive_holds_is_judged_in_the_plan_stage()
+     {
         let dir = tempfile::TempDir::new().unwrap();
         crate::selftest::write_policy_always_in_force(
             dir.path(),

@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use canon_gate::{promote as gate_promote, promote_staged, PromoteReport, Promoted, STAGED_KINDS};
+use canon_gate::{PromoteReport, Promoted, STAGED_KINDS, promote as gate_promote, promote_staged};
 use canon_model::RecordKind;
 use canon_store::git_tier::GitTier;
 use schemars::JsonSchema;
@@ -102,14 +102,15 @@ pub fn run_promote(repo: &Path, kind: Option<RecordKind>, dry_run: bool, json: b
         }
     };
     let staging_dir = evidence_staging_dir(&ctx.ledger_root);
-    if !dry_run && holds_a_file(&staging_dir) {
-        if let Some(code) = crate::write_mode::refuse_unwritable(
+    if !dry_run
+        && holds_a_file(&staging_dir)
+        && let Some(code) = crate::write_mode::refuse_unwritable(
             &[staging_dir.as_path(), ctx.ledger_root.as_path()],
             "canon gate promote",
             json,
-        ) {
-            return code;
-        }
+        )
+    {
+        return code;
     }
     let staging = GitTier::new(evidence_staging_dir(&ctx.ledger_root));
     let committed = GitTier::new(ctx.ledger_root);
@@ -119,13 +120,12 @@ pub fn run_promote(repo: &Path, kind: Option<RecordKind>, dry_run: bool, json: b
     };
     // The gate judges every staged record before the first is promoted: one refused makes the whole run a refusal that wrote nothing
     // (spec 8.3, 11.2), and the records stay staged.
-    if !dry_run {
-        if let Ok(preview) = drain(true) {
-            if !preview.refused.is_empty() {
-                crate::say_raw!(json, "{}", format_candidate_lines(&preview, true));
-                return refused_promotion(&preview.refused).emit("canon gate promote", json);
-            }
-        }
+    if !dry_run
+        && let Ok(preview) = drain(true)
+        && !preview.refused.is_empty()
+    {
+        crate::say_raw!(json, "{}", format_candidate_lines(&preview, true));
+        return refused_promotion(&preview.refused).emit("canon gate promote", json);
     }
     let promoted = drain(dry_run);
     match promoted {
@@ -181,7 +181,10 @@ pub(crate) fn refused_promotion(refused: &[canon_gate::promote::Refused]) -> Cli
             "promotion landed nothing".to_string(),
         ));
     }
-    crate::gate_refusal::refusal(causes, "the records stay staged: fix each one the error names (or re-add it), then run `canon gate promote` again")
+    crate::gate_refusal::refusal(
+        causes,
+        "the records stay staged: fix each one the error names (or re-add it), then run `canon gate promote` again",
+    )
 }
 
 /// The `--json` data for one [`PromoteReport`].

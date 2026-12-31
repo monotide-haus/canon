@@ -417,13 +417,17 @@ fn gate_plan_session_01_the_harness_session_is_the_reviewers() {
 
     // `CANON_SESSION` fills it as well, and an explicit session that equals the harness's is accepted.
     let again = review_args("a", "r8", Some("s7"), &bound);
-    assert!(run_env(r, &again, &[("PI_SESSION_ID", "s7")])
-        .status
-        .success());
+    assert!(
+        run_env(r, &again, &[("PI_SESSION_ID", "s7")])
+            .status
+            .success()
+    );
     let env_filled = review_args("a", "r6", None, &bound);
-    assert!(run_env(r, &env_filled, &[("CANON_SESSION", "s5")])
-        .status
-        .success());
+    assert!(
+        run_env(r, &env_filled, &[("CANON_SESSION", "s5")])
+            .status
+            .success()
+    );
     let sessions: Vec<String> = reviews(r)
         .iter()
         .map(|review| review["actor"]["session_id"].as_str().unwrap().to_string())

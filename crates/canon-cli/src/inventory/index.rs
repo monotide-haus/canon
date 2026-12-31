@@ -4,17 +4,17 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use canon_model::ids::SpecDigest;
-use canon_model::{paths, ProjectId, RecordKind, Scenario, ScenarioId, ScenarioStep};
+use canon_model::{ProjectId, RecordKind, Scenario, ScenarioId, ScenarioStep, paths};
 use canon_store::file_lock::{FileLock, FileLockError};
 use canon_store::fold_latest_by_key;
 use canon_store::git_tier::{GitTier, SharedRead};
 use canon_store::tier::{StoreError, TierQuery};
 use serde::Deserialize as _;
 
+use super::InventoryError;
 use super::corpus::feature_file_scan;
 use super::refresh::split_pre_0_17;
 use super::sync::SyncCtx;
-use super::InventoryError;
 
 /// What a scenario record and the scan of its scenario are compared by to tell a stale index ([`stale_roots_against`](super::refresh::stale_roots_against)),
 /// as one digest.
@@ -190,7 +190,10 @@ pub(crate) struct IndexLock {
 
 /// Take [`IndexLock`] for the repo rooted at `repo`.
 pub(crate) fn lock_index(repo: &Path) -> Result<IndexLock, InventoryError> {
-    match FileLock::acquire(&repo.join(paths::SCENARIO_INDEX_LOCK_FILE), index_lock_wait()) {
+    match FileLock::acquire(
+        &repo.join(paths::SCENARIO_INDEX_LOCK_FILE),
+        index_lock_wait(),
+    ) {
         Ok(lock) => Ok(IndexLock { _lock: lock }),
         Err(FileLockError::Busy(waited)) => Err(InventoryError::Locked(format!(
             "another canon process has been writing the scenario index for {}s (it holds `{}`); retry once it finishes",

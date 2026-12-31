@@ -269,7 +269,9 @@ mod tests {
                 assert!(!reason.is_empty());
             }
             ArtifactDispatchOutcome::Parsed(_) => {
-                panic!("a records-source adapter must never silently parse through the config-driven scan path")
+                panic!(
+                    "a records-source adapter must never silently parse through the config-driven scan path"
+                )
             }
         }
     }

@@ -32,13 +32,15 @@ fn git_repo() -> tempfile::TempDir {
         &["config", "user.name", "t"],
         &["config", "user.email", "t@example.com"],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(dir.path())
-            .output()
-            .unwrap()
-            .status
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(dir.path())
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
     }
     dir
 }

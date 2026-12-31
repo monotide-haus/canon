@@ -17,8 +17,8 @@ mod hermetic;
 use std::path::Path;
 
 use canon_learn::{
-    demote_strategy, manifest_guidance_for_replay, DemotionPolicy, ParquetStrategyStore,
-    StrategyId, StrategyItem, StrategyItemFields, StrategyStore, TrajectoryId,
+    DemotionPolicy, ParquetStrategyStore, StrategyId, StrategyItem, StrategyItemFields,
+    StrategyStore, TrajectoryId, demote_strategy, manifest_guidance_for_replay,
 };
 use canon_model::ids::{RegimeKey, RoleId};
 use canon_model::records::Run;

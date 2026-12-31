@@ -1,10 +1,10 @@
 //! The `delegation` key of the policy: its entries, what each may approve, and why an entry is refused.
 
-use super::{Act, Requires, KEY};
+use super::{Act, KEY, Requires};
 use crate::role::Role;
+use canon_model::RecordKind;
 use canon_model::files::brief::{Kind, Touch};
 use canon_model::files::policy_yaml::ReviewHolds;
-use canon_model::RecordKind;
 use canon_policy::{BindingSet, CompiledPolicy};
 
 /// The keys every entry has.
@@ -191,7 +191,7 @@ fn entry_of(index: usize, entry: &serde_yaml::Value) -> ParsedEntry {
                     REQUIRED_KEYS.join(", "),
                     SCOPE_KEYS.join(", ")
                 )
-                .into())
+                .into());
             }
             None => return Err("a key is not a string".into()),
         }

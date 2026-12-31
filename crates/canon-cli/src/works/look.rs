@@ -7,7 +7,7 @@ use super::act::{self, Call};
 use super::event::Work;
 use super::report::WorkEventReport;
 use crate::cli::works::{VerdictArg, WorkLookArgs};
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// The answers "separately" of a work that nobody has looked at.
 pub(crate) fn unread(work: &Work) -> impl Iterator<Item = &WorkEvent> {

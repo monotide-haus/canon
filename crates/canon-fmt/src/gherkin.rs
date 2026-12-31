@@ -882,7 +882,9 @@ mod tests {
 
     #[test]
     fn provenance_comment_in_contiguous_tag_comment_block_above_header_is_detected() {
-        let text = format!("Feature: X\n{PROV}\n\n{PROV}\n  @subject:s @lane:behavior\n  @a.b.01\n  Scenario: One\n    Given a\n");
+        let text = format!(
+            "Feature: X\n{PROV}\n\n{PROV}\n  @subject:s @lane:behavior\n  @a.b.01\n  Scenario: One\n    Given a\n"
+        );
         let scan = scan(&text);
         assert_eq!(scan.missing_provenance_count(), 0);
     }
@@ -981,7 +983,17 @@ mod tests {
         );
         assert_eq!(
             scan.scenarios,
-            vec![ScenarioScan { scenario_id: "world.hotdeal.02".to_string(), title: "Buying triggers the coupon".to_string(), subject_tags: vec![], lane_tags: vec![], case_tags: vec![], proof_tags: vec![], flow_tags: vec![], formal_tags: vec![], unknown_namespace_tags: vec![] }],
+            vec![ScenarioScan {
+                scenario_id: "world.hotdeal.02".to_string(),
+                title: "Buying triggers the coupon".to_string(),
+                subject_tags: vec![],
+                lane_tags: vec![],
+                case_tags: vec![],
+                proof_tags: vec![],
+                flow_tags: vec![],
+                formal_tags: vec![],
+                unknown_namespace_tags: vec![]
+            }],
             "only the tag within the scenario block pairs; the pre-`Feature:` tag is drained, never paired to a later scenario"
         );
     }
@@ -1384,9 +1396,18 @@ mod tests {
         );
         assert_eq!(bodies["a.b.01"].title, "One");
         assert_eq!(bodies["a.b.03"].title, "Three");
-        assert_eq!(bodies["a.b.01"].text, "@feature-tag\nBackground:\nGiven an empty cart\n@a.b.01 @case:happy\nScenario: One\nGiven a\n\"\"\"\n# kept inside a doc string\n\n\"\"\"");
-        assert_eq!(bodies["a.b.02"].text, "@feature-tag\nBackground:\nGiven an empty cart\n@a.b.02\nScenario Outline: Two\nGiven <n>\n@examples-tag\nExamples:\n| n |\n| 1 |");
-        assert_eq!(bodies["a.b.03"].text, "@feature-tag\nBackground:\nGiven an empty cart\n@rule-tag\nRule: Within a rule\nBackground:\nGiven a rule background\n@a.b.03\nExample: Three\nGiven c");
+        assert_eq!(
+            bodies["a.b.01"].text,
+            "@feature-tag\nBackground:\nGiven an empty cart\n@a.b.01 @case:happy\nScenario: One\nGiven a\n\"\"\"\n# kept inside a doc string\n\n\"\"\""
+        );
+        assert_eq!(
+            bodies["a.b.02"].text,
+            "@feature-tag\nBackground:\nGiven an empty cart\n@a.b.02\nScenario Outline: Two\nGiven <n>\n@examples-tag\nExamples:\n| n |\n| 1 |"
+        );
+        assert_eq!(
+            bodies["a.b.03"].text,
+            "@feature-tag\nBackground:\nGiven an empty cart\n@rule-tag\nRule: Within a rule\nBackground:\nGiven a rule background\n@a.b.03\nExample: Three\nGiven c"
+        );
         assert_eq!(shown("|1:a2:bc"), "| a | bc |");
         assert_eq!(
             shown("|9:a"),

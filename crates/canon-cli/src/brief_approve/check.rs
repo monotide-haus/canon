@@ -4,16 +4,16 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_gate::lint::Level;
 use canon_gate::GateContext;
+use canon_gate::lint::Level;
 use canon_ingest::contract::Standing;
 use canon_model::files::brief::BriefRead;
 use canon_model::{ChangeId, ReferenceWaiver};
 
 use crate::advisory::Tolerance;
 use crate::brief_approve::policy::PolicyPlan;
-use crate::brief_approve::{already_approved_so, approved_text, hint_for, refuse, Item, Opts};
-use crate::brief_check::{check_to_read, Finding, Waiver};
+use crate::brief_approve::{Item, Opts, already_approved_so, approved_text, hint_for, refuse};
+use crate::brief_check::{Finding, Waiver, check_to_read};
 use crate::cli_error::CliError;
 use crate::delegation::ApprovalDelegation;
 
@@ -273,15 +273,16 @@ pub(crate) fn check_one(
             .hint(atip::Hint::text("fix or waive the citations the message names, then ask the human to approve")));
         }
     }
-    if head_same {
-        if let (Some(head), Some(q)) = (head_approved.as_ref(), want_quote.as_ref()) {
-            if let Some(existing_q) = head.quoted_from.as_ref() {
-                let same_provenance = head.on_behalf_of.as_deref() == Some(by)
-                    && existing_q.source == q.source
-                    && existing_q.via == q.via
-                    && existing_q.exact == q.exact;
-                if !same_provenance {
-                    return Err(crate::cli_error::refused(
+    if head_same
+        && let (Some(head), Some(q)) = (head_approved.as_ref(), want_quote.as_ref())
+        && let Some(existing_q) = head.quoted_from.as_ref()
+    {
+        let same_provenance = head.on_behalf_of.as_deref() == Some(by)
+            && existing_q.source == q.source
+            && existing_q.via == q.via
+            && existing_q.exact == q.exact;
+        if !same_provenance {
+            return Err(crate::cli_error::refused(
                         "INPUT_INVALID",
                         format!(
                             "{} already carries a relayed approval whose provenance (`{}`) differs from the supplied `--relay-ref` (`{}`)",
@@ -293,8 +294,6 @@ pub(crate) fn check_one(
                     .hint(atip::Hint::text(
                         format!("do not overwrite existing approval provenance; reopen or edit the brief{} before recording a new human decision", crate::served::in_brief(checked.change.as_str())),
                     )));
-                }
-            }
         }
     }
     // A repair of the display line keeps the digest the record holds.
@@ -470,9 +469,13 @@ fn verify_shown(
         .hint(atip::Hint::text("read the brief as it is now (reload the page), then approve it again")));
     }
     let message = if delegated {
-        format!("{brief} is {now} now, but the approver read {digest}; a delegated approval binds to the brief as it was read, so nothing was recorded")
+        format!(
+            "{brief} is {now} now, but the approver read {digest}; a delegated approval binds to the brief as it was read, so nothing was recorded"
+        )
     } else {
-        format!("{brief} is {now} now, but the human was shown {digest}; the human must answer for the brief as it is, so nothing was recorded")
+        format!(
+            "{brief} is {now} now, but the human was shown {digest}; the human must answer for the brief as it is, so nothing was recorded"
+        )
     };
     Err(crate::cli_error::refused("RELAY_DIGEST_STALE", message)
         .field("/digest")

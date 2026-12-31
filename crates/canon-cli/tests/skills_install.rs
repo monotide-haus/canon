@@ -369,12 +369,16 @@ fn canonical_check_and_doctor_report_projected_drift_and_legacy_remnant() {
     assert!(check.statuses.iter().any(|status| status.state != "ok"));
 
     let doctor = skills::doctor(Some(&source), &target, None).unwrap();
-    assert!(doctor
-        .iter()
-        .any(|line| line.contains("stale:") || line.contains("missing:")));
-    assert!(doctor
-        .iter()
-        .any(|line| line.contains("legacy-remnant:") && line.contains("canon-old")));
+    assert!(
+        doctor
+            .iter()
+            .any(|line| line.contains("stale:") || line.contains("missing:"))
+    );
+    assert!(
+        doctor
+            .iter()
+            .any(|line| line.contains("legacy-remnant:") && line.contains("canon-old"))
+    );
     assert!(
         legacy.exists(),
         "doctor must report legacy remnants without deleting them"
@@ -469,18 +473,24 @@ fn canonical_check_and_doctor_report_omp_pi_drift_and_remnant() {
         check.providers,
         vec![skills::Provider::Omp, skills::Provider::Pi]
     );
-    assert!(check
-        .statuses
-        .iter()
-        .any(|status| status.provider == skills::Provider::Omp && status.state == "stale"));
+    assert!(
+        check
+            .statuses
+            .iter()
+            .any(|status| status.provider == skills::Provider::Omp && status.state == "stale")
+    );
 
     let doctor = skills::doctor(Some(&source), &target, names("omp,pi").as_deref()).unwrap();
-    assert!(doctor
-        .iter()
-        .any(|line| line.contains("stale:") && line.contains(".omp")));
-    assert!(doctor
-        .iter()
-        .any(|line| line.contains("legacy-remnant:") && line.contains("canon-old")));
+    assert!(
+        doctor
+            .iter()
+            .any(|line| line.contains("stale:") && line.contains(".omp"))
+    );
+    assert!(
+        doctor
+            .iter()
+            .any(|line| line.contains("legacy-remnant:") && line.contains("canon-old"))
+    );
     assert!(
         legacy.exists(),
         "doctor must report legacy remnants without deleting them"
@@ -636,9 +646,11 @@ fn canonical_legacy_codex_migration_keeps_files_the_lock_does_not_prove() {
         "# mine\n",
         "an unrecorded file is kept"
     );
-    assert!(!target
-        .join(".codex/skills/canon/reference/topic.md")
-        .exists());
+    assert!(
+        !target
+            .join(".codex/skills/canon/reference/topic.md")
+            .exists()
+    );
     assert!(
         !target.join(".codex/skills/canon/scripts").exists(),
         "the emptied scripts directory is removed"
@@ -1210,9 +1222,11 @@ fn skills_install_52_explicit_providers_rewrite_the_config_list_that_later_runs_
             "{list}: the providers parse back"
         );
     }
-    assert!(fs::read_to_string(target.join("canon.yaml"))
-        .unwrap()
-        .ends_with("skills:\r\n  providers: [omp]\r\n"));
+    assert!(
+        fs::read_to_string(target.join("canon.yaml"))
+            .unwrap()
+            .ends_with("skills:\r\n  providers: [omp]\r\n")
+    );
 
     // No canon.yaml: install never creates one.
     let bare = tmp.path().join("bare");
@@ -1928,10 +1942,12 @@ fn skills_install_61_install_prunes_only_selected_providers_and_only_what_the_lo
             .all(|orphan| orphan.provider == skills::Provider::Claude),
         "{report:?}"
     );
-    assert!(!target
-        .join(CLAUDE_PROJECTION)
-        .join("reference/retired/old.md")
-        .exists());
+    assert!(
+        !target
+            .join(CLAUDE_PROJECTION)
+            .join("reference/retired/old.md")
+            .exists()
+    );
     assert_eq!(
         fs::read_to_string(&mine).unwrap(),
         "# mine, never in the lock\n",
@@ -2096,10 +2112,12 @@ fn skills_install_62_check_ignores_unselected_providers_and_files_already_gone()
 
     let report = skills::check(Some(&source), &target, names("claude").as_deref()).unwrap();
     assert_eq!(report.orphans.len(), 2);
-    assert!(report
-        .orphans
-        .iter()
-        .all(|orphan| orphan.provider == skills::Provider::Claude));
+    assert!(
+        report
+            .orphans
+            .iter()
+            .all(|orphan| orphan.provider == skills::Provider::Claude)
+    );
 
     fs::remove_file(
         target

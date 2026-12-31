@@ -16,7 +16,7 @@
 
 mod support;
 
-use canon_report::{marts, ReportInputs};
+use canon_report::{ReportInputs, marts};
 use canon_store::tier::Tier;
 use support::corpus;
 
@@ -532,7 +532,11 @@ fn a_task_with_no_declared_scenario_refs_contributes_no_scope_status_row() {
     let result = marts::fetch_scope_status(&inputs(dir.path()).roots).unwrap();
 
     assert!(
-        result.rows.iter().all(|r| r.get("task_id").and_then(|v| v.as_str()) != Some(corpus::scope_status::NO_SCENARIO_REFS_TASK_ID)),
+        result
+            .rows
+            .iter()
+            .all(|r| r.get("task_id").and_then(|v| v.as_str())
+                != Some(corpus::scope_status::NO_SCENARIO_REFS_TASK_ID)),
         "a task with empty scenario_refs (fixture task 3) must never surface in mart_scope_status, got {:?}",
         result.rows
     );
@@ -560,7 +564,8 @@ fn subjects_matches_the_fixture_corpus_exactly() {
     assert_eq!(row["status"], corpus::subjects::STATUS);
     assert_eq!(row["scenario_count"], corpus::subjects::SCENARIO_COUNT);
     assert_eq!(
-        row["covered_scenarios"], corpus::subjects::COVERED_SCENARIOS,
+        row["covered_scenarios"],
+        corpus::subjects::COVERED_SCENARIOS,
         "one of the two linked scenarios carries a latest Faithful verdict; the other has no evidence"
     );
 }

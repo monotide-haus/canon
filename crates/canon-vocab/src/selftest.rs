@@ -130,7 +130,7 @@ pub fn selftest() -> Result<usize, Vec<String>> {
         Err(e) => {
             return Err(vec![format!(
                 "could not build the canon.core fixture project: {e}"
-            )])
+            )]);
         }
     };
 

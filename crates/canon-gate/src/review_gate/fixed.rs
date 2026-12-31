@@ -16,8 +16,8 @@ use crate::freshness::{no_evidence_after, scenario_evidence, scenarios_without_e
 use crate::history::{archived_evidence_naming, archived_findings, archived_reviews};
 use crate::lint::{At, Level, RuleId};
 use crate::remedy::{
-    distinct_projects, reverify_remedy, reverify_scenarios, scoped_reverify_remedy,
-    BRIEF_REVIEW_MARK, LOOK_MARK, REVERIFY_MARK,
+    BRIEF_REVIEW_MARK, LOOK_MARK, REVERIFY_MARK, distinct_projects, reverify_remedy,
+    reverify_scenarios, scoped_reverify_remedy,
 };
 use crate::spec_coverage::{latest_scenario, subject_change_ids, subject_scenarios};
 
@@ -172,7 +172,9 @@ impl FixedBlocker<'_> {
                 )
             });
         Some(Look {
-            text: format!("{who} reads the fix{commit} and records one signed review: `{command}`{others}{earlier}; new evidence does not stand in for it, and one review settles every blocker closed before it that asks about that scenario"),
+            text: format!(
+                "{who} reads the fix{commit} and records one signed review: `{command}`{others}{earlier}; new evidence does not stand in for it, and one review settles every blocker closed before it that asks about that scenario"
+            ),
             command,
         })
     }
@@ -528,9 +530,18 @@ pub(crate) fn fixed_blocker_violation(
             "is closed `fixed` but not re-verified: {} evidenced scenario(s) ({}) have {REVERIFY_MARK} the finding was closed `fixed` ({}); {}{}",
             unmet.len(),
             reverify_scenarios(unmet),
-            fixed.closed.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-            if fixed.is_scoped() { scoped_reverify_remedy(unmet) } else { reverify_remedy(ctx, unmet, distinct_projects(ctx) > 1) },
-            look.as_ref().map_or_else(String::new, |look| format!("; it also {LOOK_MARK}{}", look.text))
+            fixed
+                .closed
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            if fixed.is_scoped() {
+                scoped_reverify_remedy(unmet)
+            } else {
+                reverify_remedy(ctx, unmet, distinct_projects(ctx) > 1)
+            },
+            look.as_ref().map_or_else(String::new, |look| format!(
+                "; it also {LOOK_MARK}{}",
+                look.text
+            ))
         ),
     };
     let violation = Violation::new(

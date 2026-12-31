@@ -38,8 +38,7 @@ pub const BANK: Side = Side {
     feature: "bank.till",
 };
 
-pub const BRIEF: &str =
-    "---\nkind: feature\ntouches: []\n---\n\n# A change\n\n## Intent\n\nWords.\n\n## User flow\n\n\
+pub const BRIEF: &str = "---\nkind: feature\ntouches: []\n---\n\n# A change\n\n## Intent\n\nWords.\n\n## User flow\n\n\
 1. F1 the buyer saves the cart → the cart is kept → the buyer goes on.\n";
 
 pub fn command(repo: &Path, args: &[&str]) -> Command {

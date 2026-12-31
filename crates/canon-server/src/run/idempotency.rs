@@ -2,12 +2,12 @@
 
 use std::path::Path;
 
-use canon_model::server::{Run, BYTES_ALONE};
+use canon_model::server::{BYTES_ALONE, Run};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::refusal::invalid;
-use super::{log_problem, Acting, Invocation, Output};
+use super::{Acting, Invocation, Output, log_problem};
 use crate::errors::error;
 
 /// The answer of a write kept beside the records, in the same history commit, for a repeat of its key.

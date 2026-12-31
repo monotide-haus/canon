@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cli::{Cli, Command, ScenarioCommand};
 use crate::cli_error::CliError;
-use crate::write_lock::{canonical_root, Hold};
+use crate::write_lock::{Hold, canonical_root};
 
 /// What one element of a batch closes.
 #[derive(Debug, Serialize, Deserialize)]

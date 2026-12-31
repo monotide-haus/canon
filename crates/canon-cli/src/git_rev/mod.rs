@@ -51,14 +51,14 @@ mod seed;
 
 pub use differ::TreeDiffer;
 pub(crate) use differ::{code_tree_from, code_tree_keeping};
-pub(crate) use files::{committed_dir, spec_root_prefixes, ExportedDir};
+pub(crate) use files::{ExportedDir, committed_dir, spec_root_prefixes};
 pub use files::{committed_file, read_text, tracked_files, worktree_files};
 use held::kept_code_tree;
 pub use held::{
-    code_tree, hold_one_reading, keep_code_index, keep_code_trees, kept_worktree_tree,
-    worktree_tree, KeptIndex, OneReading,
+    KeptIndex, OneReading, code_tree, hold_one_reading, keep_code_index, keep_code_trees,
+    kept_worktree_tree, worktree_tree,
 };
-pub(crate) use seed::{os_path, Times};
+pub(crate) use seed::{Times, os_path};
 
 /// The code of a working tree or a commit.
 #[derive(Debug, Clone, PartialEq, Eq)]

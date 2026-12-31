@@ -144,7 +144,11 @@ mod tests {
     #[test]
     fn a_missing_required_field_yields_a_load_error_never_defaulted() {
         let tmp = tempfile::TempDir::new().unwrap();
-        write(tmp.path(), "plugin.yaml", "id: bad\nnamespace: bad\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n");
+        write(
+            tmp.path(),
+            "plugin.yaml",
+            "id: bad\nnamespace: bad\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n",
+        );
         let err = load_plugin_dir(tmp.path()).unwrap_err();
         assert_eq!(err.code(), "E-PLUGIN-MANIFEST");
     }

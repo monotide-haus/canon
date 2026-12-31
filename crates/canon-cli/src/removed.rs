@@ -11,7 +11,7 @@ use clap::Command;
 
 use serde_json::{Map, Value};
 
-use crate::removed_028::{Kind, Row, NONE, ROWS, V31, V49, V71};
+use crate::removed_028::{Kind, NONE, ROWS, Row, V31, V49, V71};
 
 /// The commands whose `--kind` names a record kind. A `<kind>_record` value
 /// of it was the 0.23 spelling.
@@ -429,35 +429,36 @@ pub fn find(root: &Command, args: &[String]) -> Option<Removed> {
                     if name == "kind"
                         && RETIRED_KIND_COMMANDS.contains(&here.as_str())
                         && hits.is_empty()
+                        && let Some(old) = value.and_then(retired_kind)
                     {
-                        if let Some(old) = value.and_then(retired_kind) {
-                            return Some(Removed {
-                                command: here,
-                                used: format!("--kind {old}"),
-                                replacement: String::new(),
-                                note: "",
-                                field: "--kind".into(),
-                                since: "0.39.0",
-                                line: None,
-                                retired_kind: true,
-                                removed_value: None,
-                            });
-                        }
+                        return Some(Removed {
+                            command: here,
+                            used: format!("--kind {old}"),
+                            replacement: String::new(),
+                            note: "",
+                            field: "--kind".into(),
+                            since: "0.39.0",
+                            line: None,
+                            retired_kind: true,
+                            removed_value: None,
+                        });
                     }
-                    if name == "kind" && KIND_COMMANDS.contains(&here.as_str()) && hits.is_empty() {
-                        if let Some(new) = value.and_then(kind_replacement) {
-                            return Some(Removed {
-                                command: here,
-                                used: format!("--kind {new}_record"),
-                                replacement: format!("--kind {new}"),
-                                note: "",
-                                field: "--kind".into(),
-                                since: "0.24.0",
-                                line: None,
-                                retired_kind: false,
-                                removed_value: None,
-                            });
-                        }
+                    if name == "kind"
+                        && KIND_COMMANDS.contains(&here.as_str())
+                        && hits.is_empty()
+                        && let Some(new) = value.and_then(kind_replacement)
+                    {
+                        return Some(Removed {
+                            command: here,
+                            used: format!("--kind {new}_record"),
+                            replacement: format!("--kind {new}"),
+                            note: "",
+                            field: "--kind".into(),
+                            since: "0.24.0",
+                            line: None,
+                            retired_kind: false,
+                            removed_value: None,
+                        });
                     }
                     if arg.get_action().takes_values() && inline.is_none() {
                         i += 1;
@@ -515,15 +516,15 @@ pub fn find(root: &Command, args: &[String]) -> Option<Removed> {
                     }
                 }
                 None => {
-                    if let Some(row) = first.and_then(|c| option_row(&format!("-{c}"), &here)) {
-                        if hits.is_empty() {
-                            return Some(Removed::from_row(
-                                row,
-                                here,
-                                format!("-{}", first.unwrap_or_default()),
-                                format!("-{}", first.unwrap_or_default()),
-                            ));
-                        }
+                    if let Some(row) = first.and_then(|c| option_row(&format!("-{c}"), &here))
+                        && hits.is_empty()
+                    {
+                        return Some(Removed::from_row(
+                            row,
+                            here,
+                            format!("-{}", first.unwrap_or_default()),
+                            format!("-{}", first.unwrap_or_default()),
+                        ));
                     }
                 }
             }
@@ -538,15 +539,15 @@ pub fn find(root: &Command, args: &[String]) -> Option<Removed> {
                 .map(String::as_str)
                 .take_while(|a| !a.starts_with('-'))
                 .collect();
-            if let Some(row) = command_row(&here, token, &following) {
-                if hits.is_empty() {
-                    return Some(Removed::from_row(
-                        row,
-                        here,
-                        row.old.to_string(),
-                        row.old.to_string(),
-                    ));
-                }
+            if let Some(row) = command_row(&here, token, &following)
+                && hits.is_empty()
+            {
+                return Some(Removed::from_row(
+                    row,
+                    here,
+                    row.old.to_string(),
+                    row.old.to_string(),
+                ));
             }
         }
         i += 1;
@@ -605,18 +606,18 @@ pub fn find(root: &Command, args: &[String]) -> Option<Removed> {
         return Some(Removed::from_row(row, command, used.clone(), used));
     }
     let here = path.join(" ");
-    if cmd.has_subcommands() && !stray {
-        if let Some(row) = ROWS
+    if cmd.has_subcommands()
+        && !stray
+        && let Some(row) = ROWS
             .iter()
             .find(|row| row.kind == Kind::Bare && row.old == here)
-        {
-            return Some(Removed::from_row(
-                row,
-                here.clone(),
-                format!("canon {here} without a subcommand"),
-                here,
-            ));
-        }
+    {
+        return Some(Removed::from_row(
+            row,
+            here.clone(),
+            format!("canon {here} without a subcommand"),
+            here,
+        ));
     }
     None
 }
@@ -738,10 +739,11 @@ pub fn step_hint(root: &Command, removed: &Removed, args: &[String]) -> Option<a
         let Some(mut text) = value(&mut i) else {
             continue;
         };
-        if typed == "kind" && removed.field == "--kind" {
-            if let Some(kind) = kind_replacement(&text) {
-                text = kind.to_string();
-            }
+        if typed == "kind"
+            && removed.field == "--kind"
+            && let Some(kind) = kind_replacement(&text)
+        {
+            text = kind.to_string();
         }
         let typed_value = if crate::input::is_integer(arg) {
             text.parse::<i64>()
@@ -810,10 +812,11 @@ pub fn step_hint(root: &Command, removed: &Removed, args: &[String]) -> Option<a
     } else {
         let mut positionals: Vec<&clap::Arg> = leaf.get_positionals().collect();
         positionals.sort_by_key(|arg| arg.get_index());
-        if positionals.is_empty() && leaf.get_arguments().any(|arg| arg.get_long() == Some("id")) {
-            if let Some(id) = operands.next() {
-                arguments.insert("id".into(), Value::String(id));
-            }
+        if positionals.is_empty()
+            && leaf.get_arguments().any(|arg| arg.get_long() == Some("id"))
+            && let Some(id) = operands.next()
+        {
+            arguments.insert("id".into(), Value::String(id));
         }
         for arg in positionals {
             let name = atip::id::clap_argument_name(arg);

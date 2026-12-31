@@ -135,7 +135,7 @@ export function briefTitleId(changeId: string): string {
 /** The mark of a brief that a refused approval named: it fades in beside the name. */
 export function RefusedBadge({ isVisible }: { isVisible: boolean }) {
   return (
-    <Presence as="span" kind="fade" collapse={false} isVisible={isVisible} className="flex">
+    <Presence as="span" kind="fade" shouldCollapse={false} isVisible={isVisible} className="flex">
       <Badge variant="soft" tone="destructive">
         <CircleAlert aria-hidden="true" data-icon="inline-start" />
         Refused

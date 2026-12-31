@@ -8,7 +8,7 @@ use chrono::Utc;
 
 use crate::brief_approve::check::Checked;
 use crate::brief_approve::policy::PolicyPlan;
-use crate::brief_approve::{approved_text, brief_title, refuse, Approved, RelayAnswer};
+use crate::brief_approve::{Approved, RelayAnswer, approved_text, brief_title, refuse};
 use crate::cli_error::CliError;
 
 /// Writes one approved brief (and, first, the policy approval) at `when_dt`, recording the code tree `checked` saw.
@@ -43,7 +43,13 @@ pub(crate) fn write_one(
         None
     };
     if let Some(passed) = &checked.passed {
-        crate::json_out::warn("BRIEF_CITATION_REVIEWED", format!("{} names code and is approved over it, because its standing approving plan review read this text: {passed}", checked.brief));
+        crate::json_out::warn(
+            "BRIEF_CITATION_REVIEWED",
+            format!(
+                "{} names code and is approved over it, because its standing approving plan review read this text: {passed}",
+                checked.brief
+            ),
+        );
     }
     let op_id = crate::op_journal::new_operation_id();
     let states = crate::change_state::local_states(repo);
@@ -62,10 +68,10 @@ pub(crate) fn write_one(
     } else {
         when_dt
     };
-    if let Some(prev) = prev_head.as_ref() {
-        if at_dt <= prev.envelope.at {
-            at_dt = prev.envelope.at + chrono::Duration::milliseconds(1);
-        }
+    if let Some(prev) = prev_head.as_ref()
+        && at_dt <= prev.envelope.at
+    {
+        at_dt = prev.envelope.at + chrono::Duration::milliseconds(1);
     }
     if at_dt.timestamp_subsec_nanos() == 0 {
         at_dt += chrono::Duration::microseconds(1);
@@ -217,7 +223,16 @@ pub(crate) fn write_one(
     })?;
     if !checked.warned.is_empty() {
         let rules: BTreeSet<&str> = checked.warned.iter().map(|f| f.rule.as_str()).collect();
-        crate::json_out::warn("BRIEF_INVALID", format!("canon briefs approve: {} is approved with {} finding(s) at warn ({}); `canon briefs check {}` shows them", checked.brief, checked.warned.len(), rules.into_iter().collect::<Vec<_>>().join(", "), checked.change.as_str()));
+        crate::json_out::warn(
+            "BRIEF_INVALID",
+            format!(
+                "canon briefs approve: {} is approved with {} finding(s) at warn ({}); `canon briefs check {}` shows them",
+                checked.brief,
+                checked.warned.len(),
+                rules.into_iter().collect::<Vec<_>>().join(", "),
+                checked.change.as_str()
+            ),
+        );
     }
 
     Ok((

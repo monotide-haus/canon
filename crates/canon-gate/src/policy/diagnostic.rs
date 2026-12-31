@@ -4,8 +4,8 @@ use std::path::PathBuf;
 
 #[cfg(doc)]
 use super::{POLICY_BINDING_KIND, POLICY_YAML_RELATIVE_PATH};
-use canon_model::files::policy_yaml::KNOWN_TOP_LEVEL_KEYS;
 use canon_model::RecordKind;
+use canon_model::files::policy_yaml::KNOWN_TOP_LEVEL_KEYS;
 
 use crate::lint::LintProblem;
 #[cfg(doc)]
@@ -91,16 +91,29 @@ impl std::fmt::Display for PolicyDiagnostic {
                 )
             }
             PolicyDiagnostic::SchemaUnavailable { kind } => {
-                write!(f, "SchemaRegistry has no schema for {kind:?} — every {{cel: ...}} predicate falls back to its documented default")
+                write!(
+                    f,
+                    "SchemaRegistry has no schema for {kind:?} — every {{cel: ...}} predicate falls back to its documented default"
+                )
             }
             PolicyDiagnostic::InvalidSection { section, detail } => {
-                write!(f, "{section}: section is present but unusable ({detail}) — the owning check refuses rather than treating it as absent")
+                write!(
+                    f,
+                    "{section}: section is present but unusable ({detail}) — the owning check refuses rather than treating it as absent"
+                )
             }
             PolicyDiagnostic::InvalidLint(LintProblem { entry, detail }) => {
-                write!(f, "{entry}: {detail} — the gate refuses rather than guessing what the policy asks")
+                write!(
+                    f,
+                    "{entry}: {detail} — the gate refuses rather than guessing what the policy asks"
+                )
             }
             PolicyDiagnostic::UnknownKey { key } => {
-                write!(f, "{key}: unknown top-level key (known keys: {}) — the gate refuses rather than ignoring it", KNOWN_TOP_LEVEL_KEYS.join(", "))
+                write!(
+                    f,
+                    "{key}: unknown top-level key (known keys: {}) — the gate refuses rather than ignoring it",
+                    KNOWN_TOP_LEVEL_KEYS.join(", ")
+                )
             }
         }
     }

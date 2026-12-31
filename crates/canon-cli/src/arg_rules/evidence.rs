@@ -4,8 +4,8 @@ use super::{Rule, Validator};
 use atip::domain::Domain;
 
 use super::{
-    DomainRow, Scope, Tables, ANSWER_RELAYED, CALENDAR, CALENDAR_DATE_TIME, LINE_TEXT, NOT_BLANK,
-    ONE_LINE, ROLE_DESCRIPTION, SESSION_ID, SHA256_HEX, TRIMMED_ONE_LINE, VIA_DESCRIPTION,
+    ANSWER_RELAYED, CALENDAR, CALENDAR_DATE_TIME, DomainRow, LINE_TEXT, NOT_BLANK, ONE_LINE,
+    ROLE_DESCRIPTION, SESSION_ID, SHA256_HEX, Scope, TRIMMED_ONE_LINE, Tables, VIA_DESCRIPTION,
 };
 
 /// A risk surface that is not empty, is trimmed and carries no `\n`, `\r` or NUL (the shape every `--surface-ref` has; the

@@ -231,23 +231,23 @@ use crate::advisory::Tolerance;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::gate::{evidence_staging_dir, typed_evidence_contract_for_task};
-use add_all::run_add_all;
 pub(crate) use add_all::EvidencePromotionPartialReport;
-use approval_payload::{approval_binding, ApprovalRefusal};
+use add_all::run_add_all;
 pub use approval_payload::{
-    run_approval_payload, ApprovalPayloadArgs, EvidenceApprovalPayloadReport,
+    ApprovalPayloadArgs, EvidenceApprovalPayloadReport, run_approval_payload,
 };
+use approval_payload::{ApprovalRefusal, approval_binding};
 pub use args::{
-    accept_surface_ref, audit_verdict, parse_surface_ref, parse_verdict, verdict_parser,
-    EvidenceArgError, EvidenceArgs, EvidenceCheckInput, AUDIT_KIND,
+    AUDIT_KIND, EvidenceArgError, EvidenceArgs, EvidenceCheckInput, accept_surface_ref,
+    audit_verdict, parse_surface_ref, parse_verdict, verdict_parser,
 };
 use args::{audit_of, normalized_strings, resolve_evidence_check, warn_unmatched_surface_refs};
 use argument_checks::check_all_scenarios_flags;
 pub(crate) use argument_checks::{check_add, check_add_all, check_audit};
 use briefs::{brief_override_of, brief_refusals, overrides_of, report_brief_refusals};
 use canon_gate::{
-    find_signer_by_principal, load_allowed_signers, scan_note_text, verify_and_wrap_signature,
-    ApprovalError, GateContext, GateCtx, Violation,
+    ApprovalError, GateContext, GateCtx, Violation, find_signer_by_principal, load_allowed_signers,
+    scan_note_text, verify_and_wrap_signature,
 };
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::approval::RISK_APPROVAL_PAYLOAD_TYPE;
@@ -270,7 +270,7 @@ pub use report::{
 use stale_reviews::{print_stale_reviews, stale_review_notices};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-pub use store::{run_store, ArtifactsStoreReport};
+pub use store::{ArtifactsStoreReport, run_store};
 
 /// The refusal for a note a fabrication-marker scan rejected: one line per
 /// violation, exit 1 like every other gate-red refusal of this command
@@ -450,10 +450,10 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     }
     // #104: an id no configured spec root carries is refused before
     // anything is staged, bound or written (`evidence add-all` included).
-    if let Some(project_id) = &args.project_id {
-        if let Err(error) = crate::inventory::require_spec_root(&repo, project_id) {
-            return error.emit(&args.full(), args.json);
-        }
+    if let Some(project_id) = &args.project_id
+        && let Err(error) = crate::inventory::require_spec_root(&repo, project_id)
+    {
+        return error.emit(&args.full(), args.json);
     }
     let audit = match audit_of(args) {
         Ok(audit) => audit,
@@ -474,10 +474,10 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         Some(audit) => Some(audit_verdict(audit.result)),
         None => args.verification.or(args.validation),
     };
-    if let Some(reason) = &args.override_reason {
-        if reason.trim().is_empty() || first_row_line_break(reason).is_some() {
-            return crate::cli_error::refused("EVIDENCE_ARGUMENT_INVALID", "--override-reason must be one non-empty line; it is recorded on the evidence record as the accountable reason").field("/overrideReason").hint(atip::Hint::text("`canon schema evidence.add` lists the accepted arguments and their forms")).emit(&args.full(), args.json);
-        }
+    if let Some(reason) = &args.override_reason
+        && (reason.trim().is_empty() || first_row_line_break(reason).is_some())
+    {
+        return crate::cli_error::refused("EVIDENCE_ARGUMENT_INVALID", "--override-reason must be one non-empty line; it is recorded on the evidence record as the accountable reason").field("/overrideReason").hint(atip::Hint::text("`canon schema evidence.add` lists the accepted arguments and their forms")).emit(&args.full(), args.json);
     }
     for surface in &args.surface_ref {
         if let Err(error) = parse_surface_ref(surface) {
@@ -556,10 +556,10 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
     // (module doc) — an id no import pass would persist as a `Task`
     // record is not an id evidence may be attested against. Skipped
     // entirely for a scenario-only record: there is no task to admit.
-    if let Some(task_id) = &args.task_id {
-        if let Err(e) = crate::dispatch::validate_task_binding(&repo, task_id) {
-            return e.to_cli_error().emit(&args.full(), args.json);
-        }
+    if let Some(task_id) = &args.task_id
+        && let Err(e) = crate::dispatch::validate_task_binding(&repo, task_id)
+    {
+        return e.to_cli_error().emit(&args.full(), args.json);
     }
     let attachments = match crate::artifacts::storage_of(&repo) {
         Ok(storage) => storage.attachments,
@@ -627,17 +627,16 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
     };
     // an audit answers the verdict in force; recording new evidence is how a gap is closed, and goes on
-    if args.kind == AUDIT_KIND {
-        if let Err(error) = crate::round_cap::whole_evidence(&gate_context) {
-            return error.emit(&args.full(), args.json);
-        }
+    if args.kind == AUDIT_KIND
+        && let Err(error) = crate::round_cap::whole_evidence(&gate_context)
+    {
+        return error.emit(&args.full(), args.json);
     }
-    if let (Some(project), Some(scenario)) = (&args.project_id, &args.scenario_id) {
-        if let Some(error) =
+    if let (Some(project), Some(scenario)) = (&args.project_id, &args.scenario_id)
+        && let Some(error) =
             crate::scenario_state::closed_refusal(&gate_context.scenario_states, project, scenario)
-        {
-            return error.emit(&args.full(), args.json);
-        }
+    {
+        return error.emit(&args.full(), args.json);
     }
     let (refusals, carried) = match brief_refusals(
         &repo,
@@ -737,31 +736,31 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
             return err.into_cli_error().emit(&args.full(), args.json);
         }
-        if let Some(key) = args.idempotency_key.as_deref() {
-            if crate::op_journal::find_by_idempotency_key(&repo, key).is_some() {
-                crate::json_out::mark_unchanged();
-                crate::say!(
-                    args.json,
-                    "canon evidence add: unchanged — idempotency key `{key}` already recorded; nothing written"
+        if let Some(key) = args.idempotency_key.as_deref()
+            && crate::op_journal::find_by_idempotency_key(&repo, key).is_some()
+        {
+            crate::json_out::mark_unchanged();
+            crate::say!(
+                args.json,
+                "canon evidence add: unchanged — idempotency key `{key}` already recorded; nothing written"
+            );
+            if args.json {
+                crate::json_out::data(
+                    args.command(),
+                    &EvidenceAddReport {
+                        records: Vec::new(),
+                        skipped: None,
+                        brief_skipped: None,
+                        look_skipped: None,
+                        cases_without_scenario_id: None,
+                        reports: None,
+                        unnamed: None,
+                        stale_reviews: Vec::new(),
+                        overrides: overrides_of(args, &refusals),
+                    },
                 );
-                if args.json {
-                    crate::json_out::data(
-                        args.command(),
-                        &EvidenceAddReport {
-                            records: Vec::new(),
-                            skipped: None,
-                            brief_skipped: None,
-                            look_skipped: None,
-                            cases_without_scenario_id: None,
-                            reports: None,
-                            unnamed: None,
-                            stale_reviews: Vec::new(),
-                            overrides: overrides_of(args, &refusals),
-                        },
-                    );
-                }
-                return 0;
             }
+            return 0;
         }
     }
 
@@ -950,10 +949,9 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         }
         if let Err(decode_err) = canon_model::approval::decode_ed25519_signature(&signature_bytes) {
             let (reason, msg) = match decode_err {
-                canon_model::approval::SignatureDecodeError::Empty => (
-                    "SIGNATURE_REQUIRED",
-                    "signature file is empty",
-                ),
+                canon_model::approval::SignatureDecodeError::Empty => {
+                    ("SIGNATURE_REQUIRED", "signature file is empty")
+                }
                 canon_model::approval::SignatureDecodeError::SshSignatureRetired => (
                     "SSH_SIGNATURE_RETIRED",
                     "armored SSH signatures are retired in 0.58b; sign the DSSE PAE bytes with Ed25519",
@@ -1099,7 +1097,11 @@ pub fn run_add(repo: &Path, args: &EvidenceArgs) -> u8 {
         None => format!("verdict {}", verdict_slug(verdict)),
     };
     if let Some(existing) = repeat_of_latest(&ledger_root, picked.as_ref(), &body) {
-        crate::say!(args.json, "canon evidence add: unchanged — an identical record for {subject} ({outcome}) is already {}; nothing written", existing.describe());
+        crate::say!(
+            args.json,
+            "canon evidence add: unchanged — an identical record for {subject} ({outcome}) is already {}; nothing written",
+            existing.describe()
+        );
         if args.json {
             let entry = EvidenceRecordEntry {
                 landing: existing.landing(),

@@ -1,13 +1,13 @@
 //! The approval of one brief under a grant, the entries it lists, and the note of edits since the review.
 
-use super::check::{check, Who};
+use super::check::{Who, check};
 use super::marker::ApprovalDelegation;
-use super::standing::{load_context, reviews_hold, Standing};
+use super::standing::{Standing, load_context, reviews_hold};
 use super::touches::BriefFacts;
 #[cfg(doc)]
 use super::unmet::Met;
 use super::unmet::Unmet;
-use super::{Act, Requires, FLAG};
+use super::{Act, FLAG, Requires};
 use crate::cli_error::CliError;
 use crate::role::Role;
 use canon_gate::GateContext;

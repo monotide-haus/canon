@@ -3,7 +3,7 @@
 use super::identity::event_identity;
 use canon_ingest::artifact_adapter::ArtifactEvent;
 use canon_ingest::verdict::{
-    derive_native_divergence_verdict, derive_native_review_verdict, derive_verdict, VerdictRow,
+    VerdictRow, derive_native_divergence_verdict, derive_native_review_verdict, derive_verdict,
 };
 use canon_model::ids::RegimeKey;
 use canon_model::records::DivergenceStatus;
@@ -553,13 +553,13 @@ mod tests {
     use super::*;
     use crate::artifact_ingest::identity::regime_hash;
     use crate::artifact_ingest::identity::trajectory_content_digest;
+    use crate::artifact_ingest::tests::APP_FINDING;
+    use crate::artifact_ingest::tests::RESOLUTION;
     use crate::artifact_ingest::tests::derived_from;
     use crate::artifact_ingest::tests::finding;
     use crate::artifact_ingest::tests::native_divergence;
     use crate::artifact_ingest::tests::regime;
     use crate::artifact_ingest::tests::verdict_row;
-    use crate::artifact_ingest::tests::APP_FINDING;
-    use crate::artifact_ingest::tests::RESOLUTION;
     use canon_ingest::artifact_adapter::ArtifactEventKind as Kind;
     use canon_ingest::artifact_adapter::ArtifactJoinKey;
 
@@ -586,7 +586,10 @@ mod tests {
         let via_dispatch = derive_verdict_for_event(&event);
         assert_eq!(
             via_dispatch,
-            derive_verdict(canon_ingest::artifact_adapter::ArtifactEventKind::CodeReviewFinding, None),
+            derive_verdict(
+                canon_ingest::artifact_adapter::ArtifactEventKind::CodeReviewFinding,
+                None
+            ),
             "a spoofed `native_kind` in S4 `detail` must NOT hijack dispatch — the frozen S4 table still applies"
         );
         assert!(
@@ -743,7 +746,10 @@ mod tests {
             task,
             "world.firstbuy-hotdeal.14: code-review finding, remediation resolved"
         );
-        assert_eq!(context, "code-review finding: reveal reads the client cart\nremediation resolved: re-read the grant from the result");
+        assert_eq!(
+            context,
+            "code-review finding: reveal reads the client cart\nremediation resolved: re-read the grant from the result"
+        );
         assert!(
             !context.contains("canon ingest-records") && !context.contains("VerdictRow"),
             "a strategy's content never describes the ingest driver: {context}"
@@ -891,7 +897,9 @@ mod tests {
         let (_, context) = group.get(&key).unwrap().trajectory_text(&key);
         assert_eq!(
             context,
-            format!("resolved divergence: {RESOLUTION}\npreceded on this artifact by:\n  - open divergence: {APP_FINDING}\n  - open divergence: {SIM_FINDING}"),
+            format!(
+                "resolved divergence: {RESOLUTION}\npreceded on this artifact by:\n  - open divergence: {APP_FINDING}\n  - open divergence: {SIM_FINDING}"
+            ),
             "the outcome AND both findings it closed, the findings visibly marked as antecedents"
         );
     }

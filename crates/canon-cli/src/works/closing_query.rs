@@ -11,14 +11,14 @@ use chrono::Utc;
 
 use super::db::one_moment;
 use super::find;
-use super::place::{db_error, reader, Place};
+use super::place::{Place, db_error, reader};
 use super::report::{
     ClosingReportItem, DailyWorkCount, RevalidationSummary, WorkClosingQueryReport,
     WorkClosingQuerySummary, WorkflowSkipSummary,
 };
 use super::view;
 use crate::cli::works::WorkReportArgs;
-use crate::cli_error::{failed, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, failed};
 use crate::context::resolve_repo_root;
 
 /// Detects gaps in numbered demands (e.g. `42/1` and `42/3` without `42/2`, or `1` and `3` without `2`).
@@ -27,15 +27,15 @@ fn has_numbered_demand_gap(demands: &[DemandOutcome]) -> bool {
     for item in demands {
         let bare = crate::directives::bare(item.demand.trim());
         if let Some((prefix, tail)) = bare.rsplit_once('/') {
-            if let Ok(n) = tail.parse::<u64>() {
-                if n >= 1 {
-                    groups.entry(format!("{prefix}/")).or_default().insert(n);
-                }
+            if let Ok(n) = tail.parse::<u64>()
+                && n >= 1
+            {
+                groups.entry(format!("{prefix}/")).or_default().insert(n);
             }
-        } else if let Ok(n) = bare.parse::<u64>() {
-            if n >= 1 {
-                groups.entry(String::new()).or_default().insert(n);
-            }
+        } else if let Ok(n) = bare.parse::<u64>()
+            && n >= 1
+        {
+            groups.entry(String::new()).or_default().insert(n);
         }
     }
     groups.values().any(|nums| {
@@ -164,13 +164,12 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
                     continue;
                 }
             }
-            if let Some(opened_at) = found.work.opened_at() {
-                if since_dt.is_none_or(|since| opened_at >= since)
-                    && until_dt.is_none_or(|until| opened_at <= until)
-                {
-                    let day = opened_at.format("%Y-%m-%d").to_string();
-                    daily_map.entry(day).or_default().0 += 1;
-                }
+            if let Some(opened_at) = found.work.opened_at()
+                && since_dt.is_none_or(|since| opened_at >= since)
+                && until_dt.is_none_or(|until| opened_at <= until)
+            {
+                let day = opened_at.format("%Y-%m-%d").to_string();
+                daily_map.entry(day).or_default().0 += 1;
             }
         }
     }

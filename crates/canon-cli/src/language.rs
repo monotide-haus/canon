@@ -483,7 +483,9 @@ mod tests {
 
     #[test]
     fn code_urls_headings_and_meta_lines_are_not_prose() {
-        let t = tally("## Heading in English\nSource: docs/some-plan.md\nApproved: someone\n`parseConfig()` https://example.com/a/b src/main.rs 로그인한 사용자는 목록을 본다\n");
+        let t = tally(
+            "## Heading in English\nSource: docs/some-plan.md\nApproved: someone\n`parseConfig()` https://example.com/a/b src/main.rs 로그인한 사용자는 목록을 본다\n",
+        );
         assert_eq!((t.latin, t.hangul > 0), (0, true), "{t:?}");
     }
 

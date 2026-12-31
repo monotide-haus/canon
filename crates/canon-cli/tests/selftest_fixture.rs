@@ -200,7 +200,10 @@ fn fresh_snapshot_matches_the_committed_dashboard_fixture_contract() {
         .iter()
         .map(|t| t.table.as_str())
         .collect();
-    assert_eq!(fresh_tables, fixture_tables, "a fresh snapshot's table list/order must match the committed dashboard fixture's SHARED SNAPSHOT CONTRACT exactly");
+    assert_eq!(
+        fresh_tables, fixture_tables,
+        "a fresh snapshot's table list/order must match the committed dashboard fixture's SHARED SNAPSHOT CONTRACT exactly"
+    );
 
     for (fixture_table, fresh_table) in fixture_manifest
         .tables
@@ -316,5 +319,8 @@ fn report_and_snapshot_share_a_stable_digest_across_independent_runs() {
         manifest_a.source_digest, "—",
         "a repo with real evidence + policy must never digest to the empty-corpus placeholder"
     );
-    assert_eq!(manifest_a.source_digest, manifest_b.source_digest, "source_digest must be byte-stable across two independent --snapshot runs over unchanged input — the same property canon report --check's byte-diff gate depends on");
+    assert_eq!(
+        manifest_a.source_digest, manifest_b.source_digest,
+        "source_digest must be byte-stable across two independent --snapshot runs over unchanged input — the same property canon report --check's byte-diff gate depends on"
+    );
 }

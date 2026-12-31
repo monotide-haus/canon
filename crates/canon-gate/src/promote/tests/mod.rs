@@ -174,9 +174,11 @@ fn promote_staged_commits_only_the_named_candidate_under_the_batch_rules() {
         .write(&finding("s43-findings-are-records", 1, 1))
         .unwrap()
         .location;
-    assert!(promote_staged(&staging, &committed, Path::new(&first))
-        .unwrap()
-        .is_clean());
+    assert!(
+        promote_staged(&staging, &committed, Path::new(&first))
+            .unwrap()
+            .is_clean()
+    );
     let mut duplicate = finding("s43-findings-are-records", 1, 1);
     duplicate.summary = "a different finding under the same key".to_string();
     let second = staging.write(&duplicate).unwrap().location;
@@ -325,11 +327,13 @@ fn a_retried_promote_of_an_unassigned_kind_recovers_instead_of_erroring() {
         1,
         "exactly one committed record, however many retries"
     );
-    assert!(staging
-        .read(&TierQuery::kind(RecordKind::Finding))
-        .unwrap()
-        .records
-        .is_empty());
+    assert!(
+        staging
+            .read(&TierQuery::kind(RecordKind::Finding))
+            .unwrap()
+            .records
+            .is_empty()
+    );
 }
 
 /// s43 round 1, blocker 1 — the race the required-`--seq` rationale
@@ -787,11 +791,13 @@ fn promote_assigns_monotonic_gap_free_run_seq_within_one_invocation() {
     assert_eq!(seqs, vec![Some(1), Some(2)], "no gaps, strictly increasing");
 
     // Staging is now empty (both candidates landed + were deleted).
-    assert!(staging
-        .read(&TierQuery::kind(RecordKind::Evidence))
-        .unwrap()
-        .records
-        .is_empty());
+    assert!(
+        staging
+            .read(&TierQuery::kind(RecordKind::Evidence))
+            .unwrap()
+            .records
+            .is_empty()
+    );
     // Both committed files exist, each carrying its own run_seq.
     let landed = committed
         .read(&TierQuery::kind(RecordKind::Evidence))
@@ -872,10 +878,12 @@ fn a_staged_file_with_a_refused_record_is_refused_whole() {
     for _ in 0..2 {
         let report = promote(&staging, &committed, false).unwrap();
         assert_eq!((report.promoted.len(), report.refused.len()), (0, 1));
-        assert!(report.refused[0]
-            .violation
-            .subject
-            .contains("world.firstbuy-hotdeal.26"));
+        assert!(
+            report.refused[0]
+                .violation
+                .subject
+                .contains("world.firstbuy-hotdeal.26")
+        );
     }
     assert!(evidence_names(&dir, "ledger").is_empty());
     assert_eq!(std::fs::read(staging.root().join(&staged)).unwrap(), before);
@@ -1045,11 +1053,13 @@ fn promote_refuses_a_candidate_with_no_derivable_partition_key() {
         report.refused[0].violation.class,
         FailureClass::MalformedEvidence
     );
-    assert!(committed
-        .read(&TierQuery::kind(RecordKind::Evidence))
-        .unwrap()
-        .records
-        .is_empty());
+    assert!(
+        committed
+            .read(&TierQuery::kind(RecordKind::Evidence))
+            .unwrap()
+            .records
+            .is_empty()
+    );
 }
 
 #[test]
@@ -1214,11 +1224,13 @@ fn a_retried_finding_promote_recognises_an_archived_commit() {
         2,
         "nothing was appended"
     );
-    assert!(staging
-        .read(&TierQuery::kind(RecordKind::Finding))
-        .unwrap()
-        .records
-        .is_empty());
+    assert!(
+        staging
+            .read(&TierQuery::kind(RecordKind::Finding))
+            .unwrap()
+            .records
+            .is_empty()
+    );
 }
 
 /// The `ReviewEvidence` BLOCKER (module doc's recovery section): the

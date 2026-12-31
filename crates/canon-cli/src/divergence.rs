@@ -59,8 +59,8 @@ pub enum DivergenceStateError {
 }
 
 /// `--judgment` clap value parser (`verification` or `validation`, 0.58a F3).
-pub fn judgment_parser(
-) -> impl clap::builder::TypedValueParser<Value = canon_model::EvidenceJudgmentKind> {
+pub fn judgment_parser()
+-> impl clap::builder::TypedValueParser<Value = canon_model::EvidenceJudgmentKind> {
     crate::cli_error::closed_set(["verification", "validation"], |word| {
         canon_model::EvidenceJudgmentKind::parse(word)
             .ok_or("expected one of: verification, validation")
@@ -253,7 +253,12 @@ pub fn run_stage(
         same_scenario,
         None,
     ) {
-        crate::say!(json, "canon divergences add: unchanged — an identical divergence for {} is already {}; nothing written", scenario_id.as_str(), existing.describe());
+        crate::say!(
+            json,
+            "canon divergences add: unchanged — an identical divergence for {} is already {}; nothing written",
+            scenario_id.as_str(),
+            existing.describe()
+        );
         crate::json_out::mark_unchanged();
         if json {
             crate::json_out::data(
@@ -627,7 +632,7 @@ pub fn run_accept(repo: &Path, args: &AcceptArgs) -> u8 {
                     crate::served::place("canon.yaml", "canon.yaml"),
                     crate::served::or(" (`canon init-check` names the problem)", "")
                 )))
-                .emit(CMD, args.json)
+                .emit(CMD, args.json);
         }
     };
     if let Err(error) = crate::round_cap::whole_evidence(&context) {
@@ -857,10 +862,10 @@ fn resolve_accept_target(
                 if entry.verdict != canon_model::EvidenceVerdict::Divergent {
                     continue;
                 }
-                if let Some(req_role) = want_role {
-                    if role_opt.as_deref() != Some(req_role.as_str()) {
-                        continue;
-                    }
+                if let Some(req_role) = want_role
+                    && role_opt.as_deref() != Some(req_role.as_str())
+                {
+                    continue;
                 }
                 let parsed_role = role_opt.as_deref().and_then(|r| RoleId::parse(r).ok());
                 let covered = matches!(

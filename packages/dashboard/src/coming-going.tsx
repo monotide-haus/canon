@@ -25,7 +25,7 @@ export function Arrivals({
       <Presence
         key={index}
         isVisible={one?.isVisible ?? false}
-        {...(isCrossing ? { kind: "fade", collapse: false, className: IN_ONE_CELL } : {})}
+        {...(isCrossing ? { kind: "fade", shouldCollapse: false, className: IN_ONE_CELL } : {})}
       >
         {one?.content}
       </Presence>
@@ -41,7 +41,7 @@ export function Leaving({ hasLeft, children }: { hasLeft: boolean; children: Rea
   return (
     // Off until then: what changes its height inside glides by itself, and this box would only follow late.
     <GlideHeight isDisabled={!hasLeft}>
-      <Presence collapse={false} isVisible={!hasLeft}>
+      <Presence shouldCollapse={false} isVisible={!hasLeft}>
         {children}
       </Presence>
     </GlideHeight>

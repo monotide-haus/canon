@@ -15,7 +15,7 @@ use serde::Serialize;
 
 use super::begin::DispatchArgError;
 use super::error::DispatchError;
-use super::{open_run_store, persist_run, DISPATCH_DIR};
+use super::{DISPATCH_DIR, open_run_store, persist_run};
 use crate::cli_error::CliErrorExt as _;
 use crate::context::resolve_repo_root;
 
@@ -192,20 +192,20 @@ pub(crate) fn read_dispatched_manifest(
                 return Err(DispatchError::Denied {
                     path: manifest_path.display().to_string(),
                     detail: e.to_string(),
-                })
+                });
             }
             crate::read_cause::Cause::Unavailable => {
                 return Err(DispatchError::ManifestUnavailable {
                     path: manifest_path.display().to_string(),
                     detail: e.to_string(),
-                })
+                });
             }
             // Not UTF-8 text, a directory where the file belongs, a path that is no directory: a manifest canon wrote that cannot be read as a run record.
             _ => {
                 return Err(DispatchError::Unreadable {
                     path: manifest_path.display().to_string(),
                     detail: e.to_string(),
-                })
+                });
             }
         },
     };
@@ -524,7 +524,7 @@ pub fn run_end(repo: &Path, run_id: RunId, status: RunStatus, json: bool) -> Exi
 mod tests {
     use super::*;
     use crate::dispatch::begin::begin_tests::{regime, repo_without_plan_sources, role};
-    use crate::dispatch::begin::{begin, DispatchBinding, DispatchMetadata};
+    use crate::dispatch::begin::{DispatchBinding, DispatchMetadata, begin};
 
     #[test]
     fn ending_a_run_preserves_lineage_bytes() {

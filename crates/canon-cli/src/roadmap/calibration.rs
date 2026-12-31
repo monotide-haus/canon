@@ -15,12 +15,12 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::cli::works::WorkCalibrateArgs;
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
 use crate::reports::Report;
 use crate::works::db::one_moment;
 use crate::works::find;
-use crate::works::place::{db_error, reader, Place};
+use crate::works::place::{Place, db_error, reader};
 
 /// Default prior scale factor (`actual_active_min / estimate_raw_min = 0.10`).
 pub(crate) const PRIOR_RATIO: f64 = 0.10;
@@ -257,32 +257,41 @@ pub(crate) fn calibrate_rows(rows: &[CalibrationRow], source: &str) -> WorkCalib
                 if let Some(elapsed) = row.elapsed_min.filter(|v| v.is_finite() && *v >= 0.0) {
                     bucket.direct_elapsed.push(elapsed);
                 }
-                if let (Some(active), Some(elapsed)) = (row.active_min, row.elapsed_min) {
-                    if active.is_finite() && elapsed.is_finite() && active >= 0.0 && elapsed > 0.0 {
-                        bucket
-                            .direct_efficiency
-                            .push((active / elapsed).clamp(0.0, 1.0));
-                    }
+                if let (Some(active), Some(elapsed)) = (row.active_min, row.elapsed_min)
+                    && active.is_finite()
+                    && elapsed.is_finite()
+                    && active >= 0.0
+                    && elapsed > 0.0
+                {
+                    bucket
+                        .direct_efficiency
+                        .push((active / elapsed).clamp(0.0, 1.0));
                 }
                 if let Some(tokens) = row.tokens_total {
                     bucket.direct_tokens.push(tokens);
                 }
-                if let (Some(active), Some(est)) = (row.active_min, row.estimate_raw_min) {
-                    if active.is_finite() && est.is_finite() && active > 0.0 && est > 0.0 {
-                        let ratio = active / est;
-                        bucket.paired_ratios.push(ratio);
-                        bucket.paired_log_ratios.push(ratio.ln());
-                        direct_paired_rows += 1;
-                    }
+                if let (Some(active), Some(est)) = (row.active_min, row.estimate_raw_min)
+                    && active.is_finite()
+                    && est.is_finite()
+                    && active > 0.0
+                    && est > 0.0
+                {
+                    let ratio = active / est;
+                    bucket.paired_ratios.push(ratio);
+                    bucket.paired_log_ratios.push(ratio.ln());
+                    direct_paired_rows += 1;
                 }
             }
             Some(AttributionMethod::SessionProrata) => {
                 prorata_rows += 1;
                 bucket.prorata_count += 1;
-                if let (Some(active), Some(est)) = (row.active_min, row.estimate_raw_min) {
-                    if active.is_finite() && est.is_finite() && active > 0.0 && est > 0.0 {
-                        bucket.prorata_ratios.push(active / est);
-                    }
+                if let (Some(active), Some(est)) = (row.active_min, row.estimate_raw_min)
+                    && active.is_finite()
+                    && est.is_finite()
+                    && active > 0.0
+                    && est > 0.0
+                {
+                    bucket.prorata_ratios.push(active / est);
                 }
             }
             None => {
@@ -449,15 +458,12 @@ pub(crate) fn parse_actuals_tsv(text: &str) -> Result<Vec<CalibrationRow>, CliEr
         names: &[&str],
     ) -> Option<&'a str> {
         for &name in names {
-            if let Some(&idx) = headers.get(name) {
-                if let Some(val) = cols.get(idx) {
-                    let trimmed = val.trim();
-                    if !trimmed.is_empty()
-                        && trimmed != "-"
-                        && !trimmed.eq_ignore_ascii_case("null")
-                    {
-                        return Some(trimmed);
-                    }
+            if let Some(&idx) = headers.get(name)
+                && let Some(val) = cols.get(idx)
+            {
+                let trimmed = val.trim();
+                if !trimmed.is_empty() && trimmed != "-" && !trimmed.eq_ignore_ascii_case("null") {
+                    return Some(trimmed);
                 }
             }
         }

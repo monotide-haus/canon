@@ -109,10 +109,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
 use canon_gate::GateContext;
+use canon_gate::spec_coverage::{latest_subjects, subject_change_ids};
 use canon_ingest::contract::{self, ContractChanges};
-use canon_model::{paths, ChangeId, PassedRefusal, Subject, SubjectStatus};
+use canon_model::{ChangeId, PassedRefusal, Subject, SubjectStatus, paths};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -121,15 +121,15 @@ mod governing;
 
 use approval::format_record_display_line;
 pub use approval::{
-    approval_in, approval_of, approval_tree, approved_at, approved_at_token, has_approval_meaning,
-    split_tree_marker, tree_marker, Approval,
+    Approval, approval_in, approval_of, approval_tree, approved_at, approved_at_token,
+    has_approval_meaning, split_tree_marker, tree_marker,
 };
 pub(crate) use approval::{
-    approval_value, delegation_from_record, persons_scope, persons_standing, recorded_digest,
-    PersonsScope,
+    PersonsScope, approval_value, delegation_from_record, persons_scope, persons_standing,
+    recorded_digest,
 };
 use governing::Answers;
-pub use governing::{attested_briefs, governing, old_format_governing, Governing, Reason};
+pub use governing::{Governing, Reason, attested_briefs, governing, old_format_governing};
 
 /// The error code readers print when a brief changed after its approval in what is asked again: the approval is void.
 pub const CHANGED_CODE: &str = "BRIEF_APPROVAL_STALE";
@@ -323,7 +323,11 @@ impl BriefStatus {
         if self.changed {
             return self.record_digest_hint();
         }
-        let call = format!("show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves {page}); never unset your role to run it", self.change.as_deref().unwrap_or("<change>"), page = crate::served::approval_place());
+        let call = format!(
+            "show the human the brief (`canon briefs get {0} --body`), ask them, and on their explicit approval record it with `canon briefs approve {0} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves {page}); never unset your role to run it",
+            self.change.as_deref().unwrap_or("<change>"),
+            page = crate::served::approval_place()
+        );
         format!("when they answer, {call}")
     }
 }
@@ -557,7 +561,9 @@ pub fn pending_draft_line(drafts: &[ChangeId]) -> String {
     } else {
         ("are pending drafts", "`@flow:<change>.*`".to_string())
     };
-    format!("{names} {verb} (never approved, not a chore, no scenario tagged {tags}): not part of this transition, which judges the subject's tagged, approved and chore changes")
+    format!(
+        "{names} {verb} (never approved, not a chore, no scenario tagged {tags}): not part of this transition, which judges the subject's tagged, approved and chore changes"
+    )
 }
 
 /// How the human's answer to `blockers` is recorded, for the briefs that wait
@@ -597,7 +603,10 @@ pub fn approve_all_call(blockers: &[&BriefStatus]) -> String {
         .filter_map(|b| b.change.as_deref())
         .collect::<Vec<_>>()
         .join(" ");
-    format!("show the human each brief (`canon briefs get <change> --body`), ask them, and on their explicit approval record it with `canon briefs approve {ids} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves {page}); never unset your role to run it", page = crate::served::approval_place())
+    format!(
+        "show the human each brief (`canon briefs get <change> --body`), ask them, and on their explicit approval record it with `canon briefs approve {ids} --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or the human approves {page}); never unset your role to run it",
+        page = crate::served::approval_place()
+    )
 }
 
 /// Why `canon evidence add` stops an attestation that answers to `brief` (0.48), or `None` when the brief lets it through: its
@@ -671,11 +680,17 @@ pub fn adoption_warning(
     let brief = brief_of(repo, &states, subject, std::slice::from_ref(change))
         .filter(|brief| brief.enforced)?;
     let (change, subject_id) = (change.as_str(), subject.subject_id.as_str());
-    Some(crate::json_out::Warning::new("BRIEF_ADOPTION_UNAPPROVED", format!(
-        "subject `{subject_id}` is {} and change `{change}` is not approved ({}): the subject's existing scenarios keep accepting evidence, and while no scenario is tagged `@flow:{change}.*` it can still be reopened and shipped for its approved scope; once a scenario is tagged `@flow:{change}.*`, those scenarios wait for the approval and `{subject_id}` cannot ship until the brief is approved; to take the adoption back run `canon subjects unadopt {subject_id} --change {change}`",
-        serde_json::to_value(subject.status).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default(),
-        brief.unanswered()
-    )))
+    Some(crate::json_out::Warning::new(
+        "BRIEF_ADOPTION_UNAPPROVED",
+        format!(
+            "subject `{subject_id}` is {} and change `{change}` is not approved ({}): the subject's existing scenarios keep accepting evidence, and while no scenario is tagged `@flow:{change}.*` it can still be reopened and shipped for its approved scope; once a scenario is tagged `@flow:{change}.*`, those scenarios wait for the approval and `{subject_id}` cannot ship until the brief is approved; to take the adoption back run `canon subjects unadopt {subject_id} --change {change}`",
+            serde_json::to_value(subject.status)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_string))
+                .unwrap_or_default(),
+            brief.unanswered()
+        ),
+    ))
 }
 
 /// One line per evidence record attested under a brief override (0.16

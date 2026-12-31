@@ -134,7 +134,7 @@ impl PromotionGate for OccurrencePromotionGate {
 #[cfg(test)]
 mod tests {
     use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
-    use canon_model::ids::{regime_key, RoleId};
+    use canon_model::ids::{RoleId, regime_key};
 
     use super::*;
     use crate::ids::TrajectoryId;
@@ -210,7 +210,10 @@ mod tests {
 
         let decision = gate.evaluate(&regime(), &samples, now);
         assert!(!decision.is_promote(), "{decision:?}");
-        assert_eq!(decision.reason(), "0 corroborating successes since the last contradiction (need n_min 3) in the trailing 30-day window");
+        assert_eq!(
+            decision.reason(),
+            "0 corroborating successes since the last contradiction (need n_min 3) in the trailing 30-day window"
+        );
     }
 
     #[test]
@@ -345,8 +348,8 @@ mod tests {
     /// the window tracks `as_of`, not a clock frozen at gate-construction
     /// time.
     #[test]
-    fn a_sample_outside_as_of_minus_window_is_excluded_and_advancing_as_of_can_drop_a_sample_out_of_view(
-    ) {
+    fn a_sample_outside_as_of_minus_window_is_excluded_and_advancing_as_of_can_drop_a_sample_out_of_view()
+     {
         let gate = OccurrencePromotionGate::new(1, Duration::days(7));
         let as_of = fixed_as_of();
         let window_start = as_of - Duration::days(7);

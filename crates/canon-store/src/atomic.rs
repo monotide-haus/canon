@@ -378,8 +378,11 @@ mod tests {
         trace::take();
         write_atomic(&path, b"x").unwrap();
         let events = trace::take();
-        let [trace::Event::FileSync(synced), trace::Event::Rename { from, to }, trace::Event::DirSync(parent)] =
-            events.as_slice()
+        let [
+            trace::Event::FileSync(synced),
+            trace::Event::Rename { from, to },
+            trace::Event::DirSync(parent),
+        ] = events.as_slice()
         else {
             panic!("expected file sync, rename, directory sync in that order, got {events:?}");
         };
@@ -441,8 +444,8 @@ mod tests {
     /// directory sync. Skipped (and says so) as root, who can open any directory, and on Windows.
     #[cfg(unix)]
     #[test]
-    fn tier_durability_05_an_unreadable_parent_fails_the_directory_sync_naming_the_directory_skipped_as_root(
-    ) {
+    fn tier_durability_05_an_unreadable_parent_fails_the_directory_sync_naming_the_directory_skipped_as_root()
+     {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let parent = dir.path().join("closed");
@@ -475,8 +478,8 @@ mod tests {
     /// `#[cfg(debug_assertions)]`, so a release build neither has them nor copies a path for them. The release build itself is held by `cargo build --release`
     /// and `cargo test --release --no-run` over this crate and `canon-gate`.
     #[test]
-    fn tier_durability_release_02_every_trace_call_in_the_writers_stands_under_cfg_debug_assertions(
-    ) {
+    fn tier_durability_release_02_every_trace_call_in_the_writers_stands_under_cfg_debug_assertions()
+     {
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
         for file in ["src/atomic.rs", "../canon-gate/src/artifact_store.rs"] {
             let text = std::fs::read_to_string(manifest.join(file)).unwrap();

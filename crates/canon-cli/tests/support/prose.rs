@@ -133,10 +133,10 @@ pub fn spec_document(value: &mut Value) {
 /// One envelope with its prose emptied; the `data` of `canon schema` is a schema document.
 fn envelope(value: &mut Value) {
     blank_paths(value, ENVELOPE);
-    if value.pointer("/meta/operation").and_then(Value::as_str) == Some("schema") {
-        if let Some(data) = value.get_mut("data") {
-            spec_document(data);
-        }
+    if value.pointer("/meta/operation").and_then(Value::as_str) == Some("schema")
+        && let Some(data) = value.get_mut("data")
+    {
+        spec_document(data);
     }
 }
 
@@ -152,12 +152,12 @@ pub fn output(text: &str) -> String {
     let mut out = Lines::default();
     let mut in_next = false;
     for line in text.lines() {
-        if line.starts_with('{') {
-            if let Ok(mut value) = serde_json::from_str::<Value>(line) {
-                envelope(&mut value);
-                out.keep(&value.to_string());
-                continue;
-            }
+        if line.starts_with('{')
+            && let Ok(mut value) = serde_json::from_str::<Value>(line)
+        {
+            envelope(&mut value);
+            out.keep(&value.to_string());
+            continue;
         }
         text_line(line, &mut in_next, &mut out);
     }
@@ -230,23 +230,22 @@ fn text_line(line: &str, in_next: &mut bool, out: &mut Lines) {
     if let Some((machine, _)) = body.split_once(" — ") {
         body = machine.trim_end();
     }
-    if *in_next || body.starts_with("next:") {
-        if let Some((command, _)) = body.split_once(" # ") {
-            body = command.trim_end();
-        }
+    if (*in_next || body.starts_with("next:"))
+        && let Some((command, _)) = body.split_once(" # ")
+    {
+        body = command.trim_end();
     }
     let prefix = command_prefix(body);
     if let Some(end) = prefix {
         let rest = body[end..].trim_start();
-        if let Some((code, _)) = rest.split_once(':') {
-            if code.starts_with(|c: char| c.is_ascii_uppercase())
-                && code
-                    .chars()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
-            {
-                out.keep(&format!("{indent}{} {code}:", &body[..end]));
-                return;
-            }
+        if let Some((code, _)) = rest.split_once(':')
+            && code.starts_with(|c: char| c.is_ascii_uppercase())
+            && code
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        {
+            out.keep(&format!("{indent}{} {code}:", &body[..end]));
+            return;
         }
     }
     let after_next = body.strip_prefix("next:").map_or(body, str::trim_start);

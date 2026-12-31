@@ -13,25 +13,25 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use canon_model::evidence_file::{self, identity, is_summary};
-use canon_server::archive::{daily, refill, send, sweep, Originals};
+use canon_server::archive::{Originals, daily, refill, send, sweep};
 use canon_server::code::{Code, Credential, Credentials, Source};
 use canon_server::config::{Archive, Config};
 use canon_server::host::Host as RecordsHost;
-use canon_server::import::{import, Request};
+use canon_server::import::{Request, import};
 use canon_server::lake::{Lake, LakeError, OldEvidence};
 use canon_server::run::{
-    Acting, Caller, Invocation, Kind, Operations, Output, Records as _, Repositories, Repository,
-    Writer, RECORDS_REF,
+    Acting, Caller, Invocation, Kind, Operations, Output, RECORDS_REF, Records as _, Repositories,
+    Repository, Writer,
 };
-use canon_server::store::{is_left_out, Store};
+use canon_server::store::{Store, is_left_out};
 use chrono::{DateTime, TimeDelta, Utc};
-use fixture::{canon, canon_binary, files, finding, git, junit, Fixture, REPOSITORY, SCENARIOS};
+use fixture::{Fixture, REPOSITORY, SCENARIOS, canon, canon_binary, files, finding, git, junit};
 use git_host::{Host, Push};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const EVIDENCE: &str = ".canon/archive/kind=evidence/";
 const KEEP: u32 = 30;
@@ -459,7 +459,9 @@ fn killed(world: &World, at: &str) {
     // the parent of git is the server
     let script = match at {
         "before-the-commit" => "case \"$*\" in *write-tree*) kill -9 $PPID; exit 1;; esac",
-        "in-the-commit" => "case \"$*\" in *update-ref*refs/canon/records*) kill -9 $PPID; exit 1;; esac",
+        "in-the-commit" => {
+            "case \"$*\" in *update-ref*refs/canon/records*) kill -9 $PPID; exit 1;; esac"
+        }
         "after-the-commit" => {
             "case \"$*\" in *update-ref*refs/canon/records*) REAL \"$@\"; kill -9 $PPID; exit 1;; esac"
         }
@@ -635,9 +637,11 @@ fn server_archive_04_and_05_nobody_waits_for_the_upload_and_a_second_run_is_refu
     });
     world.holds(&before);
     let findings = world.records();
-    assert!(findings
-        .keys()
-        .any(|path| path.contains("sign-in-page_2_1_")));
+    assert!(
+        findings
+            .keys()
+            .any(|path| path.contains("sign-in-page_2_1_"))
+    );
 }
 
 /// A program in DuckDB's place that notes how it was called and then runs `then`, lines of shell. `$DIR` is its folder.

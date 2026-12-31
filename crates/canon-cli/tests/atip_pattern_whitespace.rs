@@ -17,7 +17,7 @@ use std::process::{Command, Output, Stdio};
 use std::sync::LazyLock;
 
 use canon_cli::json_out::DECLARED_MINOR;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// The 17 patterns canon 0.36.0 printed with white space listed by hand, and where (`<command> --<option>`, `<command> <operand>`, `tree --<option>`).
@@ -582,7 +582,14 @@ fn atip_claim15_03_no_declared_pattern_lists_white_space_and_each_says_it_as_the
         "historical declarations missing White_Space: {:?}",
         before.difference(&after).collect::<Vec<_>>()
     );
-    assert_eq!((golden.iter().map(|(_, places)| places.len()).sum::<usize>(), golden.len()), (53, 17), "53 declarations, 17 distinct patterns of 0.36.0 (59 less the six `tree --<option>` places)");
+    assert_eq!(
+        (
+            golden.iter().map(|(_, places)| places.len()).sum::<usize>(),
+            golden.len()
+        ),
+        (53, 17),
+        "53 declarations, 17 distinct patterns of 0.36.0 (59 less the six `tree --<option>` places)"
+    );
     assert_eq!(
         golden
             .iter()
@@ -756,8 +763,8 @@ fn atip_claim15_04_the_property_is_the_white_space_of_the_old_lists_over_every_s
 }
 
 #[test]
-fn atip_claim15_05_the_checks_find_a_listed_class_a_shorthand_an_alias_and_a_value_that_changed_sides(
-) {
+fn atip_claim15_05_the_checks_find_a_listed_class_a_shorthand_an_alias_and_a_value_that_changed_sides()
+ {
     // A list of white space by hand is found, in every pattern of 0.36.0.
     for (old, _) in golden() {
         assert_found(

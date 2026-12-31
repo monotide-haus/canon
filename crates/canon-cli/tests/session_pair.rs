@@ -222,12 +222,14 @@ fn divergence_add_defer_and_resolve_record_the_session() {
             "start",
         ][..],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     ok(
         repo,
@@ -366,8 +368,8 @@ fn an_option_the_leaf_lacks_is_a_usage_error_with_and_without_input() {
 }
 
 #[test]
-fn an_unknown_option_is_refused_with_the_leaf_options_expected_and_names_attribution_on_a_read_leaf(
-) {
+fn an_unknown_option_is_refused_with_the_leaf_options_expected_and_names_attribution_on_a_read_leaf()
+ {
     let dir = repo();
     let repo = dir.path();
     let refused = |args: &[&str]| -> Value {

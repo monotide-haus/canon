@@ -343,8 +343,8 @@ fn failed(dir: &Path, args: &[&str], code: &str) -> Value {
 
 /// atip.codeexit.06: the negative answer of a check is exit 1, a `*_FAILED` code and the result in `data`.
 #[test]
-fn atip_codeexit_06_a_check_command_that_answers_no_is_exit_1_with_its_failed_code_and_the_result_in_data(
-) {
+fn atip_codeexit_06_a_check_command_that_answers_no_is_exit_1_with_its_failed_code_and_the_result_in_data()
+ {
     let dir = git_repo();
     let d = dir.path();
     ok(d, &["init", "--no-harness"], None);
@@ -376,12 +376,14 @@ fn atip_codeexit_06_a_check_command_that_answers_no_is_exit_1_with_its_failed_co
     std::fs::write(d.join("doc.md"), "hi\n").unwrap();
     std::fs::write(d.join("m.json"), r#"{"manifestVersion":1,"capabilityVersion":1,"selectedDocs":["doc.md"],"examples":[],"toolSchemas":[],"injectedGuidance":[]}"#).unwrap();
     for args in [&["add", "-A"][..], &["commit", "-q", "-m", "m"]] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(d)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(d)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     let id = ok(
         d,
@@ -533,12 +535,14 @@ fn atip_codeexit_08_a_command_that_cannot_start_is_exit_2_with_its_code_and_writ
         &["config", "user.email", "t@example.com"],
         &["commit", "-q", "--allow-empty", "-m", "x"],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(l)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(l)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     ok(l, &["init", "--no-harness"], None);
     let app = l.join("packages/dashboard");
@@ -588,7 +592,7 @@ fn atip_codeexit_09_the_retry_values_of_the_commands_that_cannot_start_are_the_t
 #[cfg(debug_assertions)]
 #[test]
 fn atip_codeexit_01_an_exit_2_error_cannot_be_emitted_with_data() {
-    use canon_cli::cli_error::{failed, refused, CliErrorExt as _};
+    use canon_cli::cli_error::{CliErrorExt as _, failed, refused};
     let refusal = refused("ACTOR_DENIED", "x");
     assert_eq!(refusal.exit(), 2);
     let result = std::panic::catch_unwind(|| {

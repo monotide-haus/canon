@@ -16,8 +16,8 @@ use super::digests::sha256_file;
 use super::git_state::git_canon_tree_sha;
 use super::git_state::git_head_sha;
 use super::git_state::in_git_work_tree;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 
 // ============================================================================
 // Part B: Crash-Safe Migration Journal, 3-Set Reconciliation & Recovery (F3)
@@ -229,14 +229,15 @@ pub(crate) fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Res
     }
 
     // Set 3: non-owned tracked/unignored paths under `.canon/` must match `baseline_tree` unchanged.
-    if in_git_work_tree(repo) {
-        if let Some(baseline_commit) = &journal.baseline_commit {
-            let head = git_head_sha(repo);
-            let head_moved = head.as_deref() != Some(baseline_commit.as_str());
-            if head_moved {
-                let current_canon_tree = git_canon_tree_sha(repo);
-                if journal.baseline_tree.is_some() && current_canon_tree != journal.baseline_tree {
-                    return Err(refused(
+    if in_git_work_tree(repo)
+        && let Some(baseline_commit) = &journal.baseline_commit
+    {
+        let head = git_head_sha(repo);
+        let head_moved = head.as_deref() != Some(baseline_commit.as_str());
+        if head_moved {
+            let current_canon_tree = git_canon_tree_sha(repo);
+            if journal.baseline_tree.is_some() && current_canon_tree != journal.baseline_tree {
+                return Err(refused(
                         "PLAN_STALE",
                         format!(
                             "git HEAD moved from migration baseline `{baseline_commit}` to `{}` and altered `.canon/` tree",
@@ -244,25 +245,24 @@ pub(crate) fn reconcile_three_sets(repo: &Path, journal: &MigrateJournal) -> Res
                         ),
                     )
                     .reason("JOURNAL_MISMATCH"));
-                }
             }
-            for path in changed_under_canon(repo)? {
-                let path = path.as_str();
-                if is_excluded_control_path(path)
-                    || owned.contains(path)
-                    || is_unfinished_write(&owned, path)
-                    || journal.uncommitted.contains(path)
-                {
-                    continue;
-                }
-                return Err(refused(
+        }
+        for path in changed_under_canon(repo)? {
+            let path = path.as_str();
+            if is_excluded_control_path(path)
+                || owned.contains(path)
+                || is_unfinished_write(&owned, path)
+                || journal.uncommitted.contains(path)
+            {
+                continue;
+            }
+            return Err(refused(
                     "PLAN_STALE",
                     format!(
                         "unexpected non-owned change under `.canon/` during migration reconciliation: `{path}`"
                     ),
                 )
                 .reason("JOURNAL_MISMATCH"));
-            }
         }
     }
 

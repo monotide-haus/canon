@@ -20,7 +20,7 @@
 
 use std::path::Path;
 
-use canon_model::{paths, ChangeId};
+use canon_model::{ChangeId, paths};
 
 use crate::cli_error::CliError;
 use crate::status::{NextStep, StepActor};
@@ -47,7 +47,10 @@ pub fn message(found: &[(&str, &str)]) -> String {
         .join("; ");
     format!(
         "{each} is in the format canon 0.30 and earlier wrote; canon 0.31 finds sections by their English `##` heading and keeps waivers in the frontmatter{}",
-        crate::served::or(". Hint: run `canon migrate --json` to preview the rewrite (a bare run only previews, and `--commit --plan-digest <digest>` applies it; re-binding an `Approved:` line takes the human's explicit answer, recorded with `--relayed-via <tool>` or by the human running it)", "")
+        crate::served::or(
+            ". Hint: run `canon migrate --json` to preview the rewrite (a bare run only previews, and `--commit --plan-digest <digest>` applies it; re-binding an `Approved:` line takes the human's explicit answer, recorded with `--relayed-via <tool>` or by the human running it)",
+            ""
+        )
     )
 }
 
@@ -128,7 +131,10 @@ pub fn refusal_among(repo: &Path, changes: &[ChangeId]) -> Option<CliError> {
 pub fn migrate_step(found: &[OldBrief]) -> NextStep {
     NextStep {
         command: "canon migrate --json".into(),
-        why: format!("{} brief(s) are in the format canon 0.30 wrote; the preview lists what it rewrites, whether it re-binds an `Approved:` line (then the commit takes the human's explicit answer) and the exact command that applies it", found.len()),
+        why: format!(
+            "{} brief(s) are in the format canon 0.30 wrote; the preview lists what it rewrites, whether it re-binds an `Approved:` line (then the commit takes the human's explicit answer) and the exact command that applies it",
+            found.len()
+        ),
         actor: StepActor::Agent,
         role: Some(crate::role::Role::Orchestrator),
     }
@@ -152,11 +158,17 @@ pub fn announce(repo: &Path) {
     } else {
         String::new()
     };
-    crate::json_out::warn("OLD_BRIEF_FORMAT_FOUND", format!(
-        "{} brief(s) are in the format canon 0.30 and earlier wrote ({names}{more}); commands that write and judge them are refused until {}",
-        found.len(),
-        crate::served::or("`canon migrate` rewrites them. Hint: run `canon migrate --json` to preview the rewrite", "they are rewritten with `## ` headings and saved with `canon texts put`")
-    ));
+    crate::json_out::warn(
+        "OLD_BRIEF_FORMAT_FOUND",
+        format!(
+            "{} brief(s) are in the format canon 0.30 and earlier wrote ({names}{more}); commands that write and judge them are refused until {}",
+            found.len(),
+            crate::served::or(
+                "`canon migrate` rewrites them. Hint: run `canon migrate --json` to preview the rewrite",
+                "they are rewritten with `## ` headings and saved with `canon texts put`"
+            )
+        ),
+    );
     crate::json_out::prepend_next(migrate_step(&found));
 }
 
@@ -175,7 +187,11 @@ mod tests {
     #[test]
     fn only_markers_and_shipped_korean_headings_make_a_brief_old() {
         let dir = tempfile::tempdir().unwrap();
-        brief(dir.path(), "new", "# t\n\n## Intent\n\nx\n\n## Out of scope\n\ny\n\n<!-- The human records their answer -->\n");
+        brief(
+            dir.path(),
+            "new",
+            "# t\n\n## Intent\n\nx\n\n## Out of scope\n\ny\n\n<!-- The human records their answer -->\n",
+        );
         brief(
             dir.path(),
             "marked",

@@ -6,15 +6,15 @@ use std::path::{Path, PathBuf};
 
 use canon_fmt::Violation;
 use canon_gate::GateCtx;
-use canon_model::{paths, Actor, ProjectId, RecordKind, ScenarioId};
+use canon_model::{Actor, ProjectId, RecordKind, ScenarioId, paths};
 use canon_store::git_tier::GitTier;
 use canon_store::tier::StoreError;
 
-use super::corpus::{scan_feature_corpus_detailed, ScannedScenario};
+use super::InventoryError;
+use super::corpus::{ScannedScenario, scan_feature_corpus_detailed};
 use super::index::{latest_index, lock_index};
 use super::plan::plan_one_root;
-use super::roots::{default_root_id, load_spec_roots, SpecRoot};
-use super::InventoryError;
+use super::roots::{SpecRoot, default_root_id, load_spec_roots};
 use crate::context::resolve_repo_root;
 
 /// Rebindable roots inventory-sync reads through (design D3,
@@ -357,8 +357,8 @@ pub(crate) fn sync_one_root(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use canon_model::ids::SpecDigest;
     use canon_model::Scenario;
+    use canon_model::ids::SpecDigest;
     use canon_store::tier::TierQuery;
     use tempfile::TempDir;
 
@@ -480,7 +480,11 @@ pub(crate) mod tests {
         let repo = TempDir::new().unwrap();
         // No provenance comment on either header -> MissingProvenance
         // violation (S11 `canon-fmt::check`).
-        write(&repo.path().join(paths::SPECS_DIR), "kind=feature/world/hotdeal.feature", "Feature: world hotdeal\n\n  @world.hotdeal.01\n  Scenario: Opening the hotdeal overlay\n    Given a precondition\n");
+        write(
+            &repo.path().join(paths::SPECS_DIR),
+            "kind=feature/world/hotdeal.feature",
+            "Feature: world hotdeal\n\n  @world.hotdeal.01\n  Scenario: Opening the hotdeal overlay\n    Given a precondition\n",
+        );
 
         let outcome = run_sync(repo.path(), None).unwrap();
         assert!(!outcome.is_clean());
@@ -731,8 +735,20 @@ pub(crate) mod tests {
         // one-record-per-key contract, so this root aborts (0 writes)
         // via `sync_errors`, NOT a frozen `FmtFailureClass` violation.
         let dup_root = repo.path().join("apps/dup/specs");
-        write(&dup_root, "kind=feature/area=world/hotdeal.feature", &format!("Feature: world hotdeal\n{prov}\n\n  @world.hotdeal.01\n  Scenario: First\n{prov}\n    Given x\n"));
-        write(&dup_root, "kind=feature/area=world/hotdeal-again.feature", &format!("Feature: world hotdeal again\n{prov}\n\n  @world.hotdeal.01\n  Scenario: Second\n{prov}\n    Given y\n"));
+        write(
+            &dup_root,
+            "kind=feature/area=world/hotdeal.feature",
+            &format!(
+                "Feature: world hotdeal\n{prov}\n\n  @world.hotdeal.01\n  Scenario: First\n{prov}\n    Given x\n"
+            ),
+        );
+        write(
+            &dup_root,
+            "kind=feature/area=world/hotdeal-again.feature",
+            &format!(
+                "Feature: world hotdeal again\n{prov}\n\n  @world.hotdeal.01\n  Scenario: Second\n{prov}\n    Given y\n"
+            ),
+        );
         // Root `app-ok`: a clean, distinct root that must still materialize.
         write_clean_feature(
             &repo.path().join("apps/ok/specs"),
@@ -741,7 +757,11 @@ pub(crate) mod tests {
             "02",
             "Applying the coupon",
         );
-        write(repo.path(), "canon.yaml", "specs:\n  roots:\n    - id: app-dup\n      root: apps/dup/specs\n    - id: app-ok\n      root: apps/ok/specs\n");
+        write(
+            repo.path(),
+            "canon.yaml",
+            "specs:\n  roots:\n    - id: app-dup\n      root: apps/dup/specs\n    - id: app-ok\n      root: apps/ok/specs\n",
+        );
 
         // run_sync does NOT short-circuit (returns Ok, not Err): the
         // duplicate is a per-root abort, never a whole-sync InventoryError.

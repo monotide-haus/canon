@@ -215,23 +215,21 @@ fn closed_options() -> BTreeSet<String> {
         .filter(|l| l.starts_with('|'))
     {
         for (i, span) in line.split('`').enumerate() {
-            if i % 2 == 1 {
-                if let Some(option) = span
+            if i % 2 == 1
+                && let Some(option) = span
                     .trim()
                     .split_once(", ")
                     .map_or(span.trim(), |(_, rest)| rest)
                     .strip_prefix("--")
-                {
-                    if option.contains('{') {
-                        out.insert(
-                            option
-                                .split(|c: char| !(c.is_ascii_lowercase() || c == '-'))
-                                .next()
-                                .unwrap()
-                                .to_string(),
-                        );
-                    }
-                }
+                && option.contains('{')
+            {
+                out.insert(
+                    option
+                        .split(|c: char| !(c.is_ascii_lowercase() || c == '-'))
+                        .next()
+                        .unwrap()
+                        .to_string(),
+                );
             }
         }
     }

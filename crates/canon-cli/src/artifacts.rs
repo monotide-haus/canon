@@ -16,8 +16,8 @@
 use std::path::{Path, PathBuf};
 
 use canon_gate::artifact_store::{
-    bound_files, check_bound_files, is_sha256_hex, store_dir, ArtifactStoreError, FileStatus,
-    Observed,
+    ArtifactStoreError, FileStatus, Observed, bound_files, check_bound_files, is_sha256_hex,
+    store_dir,
 };
 use canon_gate::{GateContext, GateCtx};
 use canon_policy::SchemaRegistry;
@@ -69,7 +69,7 @@ pub(crate) fn store_refusal(e: &ArtifactStoreError, message: impl Into<String>) 
 ///
 /// A file that changed since it was bound is the caller's own code (`EVIDENCE_BINDING_STALE`, `REVIEW_ARTIFACT_STALE`).
 pub(crate) fn store_code(e: &ArtifactStoreError) -> (&'static str, Option<&'static str>) {
-    use crate::read_cause::{of_io, Cause};
+    use crate::read_cause::{Cause, of_io};
     match e {
         ArtifactStoreError::Changed { .. } => ("EVIDENCE_BINDING_STALE", None),
         ArtifactStoreError::LfsUnavailable(_) => ("ARTIFACTS_STORE_REQUIRED", None),
@@ -286,8 +286,12 @@ impl StaleTempsFound {
     /// The line the human output gets: none when there are none.
     fn line(&self) -> Option<String> {
         match (self.files, self.bytes, &self.unreadable) {
-            (Some(files), Some(bytes), _) if files > 0 => Some(format!("stale temp file(s) {files} ({bytes} bytes) left by writes that died; `canon artifacts prune` lists and deletes them")),
-            (_, _, Some(why)) => Some(format!("stale temp files: could not be counted, the artifact store directory cannot be read: {why}")),
+            (Some(files), Some(bytes), _) if files > 0 => Some(format!(
+                "stale temp file(s) {files} ({bytes} bytes) left by writes that died; `canon artifacts prune` lists and deletes them"
+            )),
+            (_, _, Some(why)) => Some(format!(
+                "stale temp files: could not be counted, the artifact store directory cannot be read: {why}"
+            )),
             _ => None,
         }
     }
@@ -321,7 +325,7 @@ pub(crate) fn local_blobs(repo: &Path) -> std::io::Result<(Vec<LocalBlob>, Vec<S
             return Err(std::io::Error::other(format!(
                 "{} is not a real directory",
                 dir.display()
-            )))
+            )));
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((Vec::new(), Vec::new())),
         Err(e) => return Err(e),

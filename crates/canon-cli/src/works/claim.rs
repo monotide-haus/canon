@@ -4,11 +4,11 @@ use chrono::Utc;
 
 use super::find::Found;
 use super::hold::{self, Caller, Hold};
-use super::place::{writer, Place};
+use super::place::{Place, writer};
 use super::report::{Released, WorkHoldReport};
 use super::{found, open_state, view};
 use crate::cli::works::WorkClaimArgs;
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
 
 /// What a holder goes on from: the brief, the draft and the rows left.
@@ -79,7 +79,10 @@ fn take(place: &mut Place, found: &Found, caller: &Caller) -> Result<Taken, CliE
                 &tx,
                 &held.actor,
                 &held.session,
-                &format!("{by} holds the work {id} now, which you held: no call had come from your session for {} hours", silent_after / 3600),
+                &format!(
+                    "{by} holds the work {id} now, which you held: no call had come from your session for {} hours",
+                    silent_after / 3600
+                ),
             )?;
         }
     }

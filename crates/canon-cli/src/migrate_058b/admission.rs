@@ -6,12 +6,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use super::format_marker::read_format_marker;
-use super::journal::read_journal;
 use super::journal::JournalState;
+use super::journal::read_journal;
 use super::unmigrated::find_unmigrated_item;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
 use crate::cli_error::CliErrorExt as _;
+use crate::cli_error::refused;
 use crate::migrate_layout;
 
 /// Commands permitted while a repo is unmigrated or has an unfinished migration journal.

@@ -479,7 +479,10 @@ fn authoring_migrate_07_legacy_reviews_pinned_before_the_move_are_pinned_current
         let repo = dir.path();
         git(repo, &["init", "-q"]);
         write(repo, "canon.yaml", &storage_applied(OLD_YAML));
-        policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
+        policy::put(
+            repo,
+            "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n",
+        );
         write(repo, "specs/kind=feature/area=cart/add.feature", CART);
         let pin = commit_all(repo, "cart add");
         ok(
@@ -522,8 +525,10 @@ fn authoring_migrate_07_legacy_reviews_pinned_before_the_move_are_pinned_current
     let dir = legacy_repo();
     let repo = dir.path();
     ok_commit(repo);
-    assert!(read(repo, "canon.yaml")
-        .contains("      root: .canon/specs\n      former_roots: [specs]\n"));
+    assert!(
+        read(repo, "canon.yaml")
+            .contains("      root: .canon/specs\n      former_roots: [specs]\n")
+    );
     ok(repo, &["gate", "check"]);
 }
 
@@ -554,8 +559,10 @@ fn authoring_migrate_08_a_canon_yaml_it_cannot_edit_safely_is_refused() {
 
 /// `canon.yaml` once the `old_repo()` migration is complete.
 fn migrated_yaml() -> String {
-    storage_applied(&OLD_YAML.replace("      root: specs\n", "      root: .canon/specs\n      former_roots: [specs]\n"))
-        + "\n# Harnesses the canon skill is installed for: any of claude, codex, omp, pi\n# (`[]` for none). `canon skills-install`, `canon skills-check` and `canon skills-doctor`\n# follow this list; `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.\nskills:\n  providers: [claude, codex]\n"
+    storage_applied(&OLD_YAML.replace(
+        "      root: specs\n",
+        "      root: .canon/specs\n      former_roots: [specs]\n",
+    )) + "\n# Harnesses the canon skill is installed for: any of claude, codex, omp, pi\n# (`[]` for none). `canon skills-install`, `canon skills-check` and `canon skills-doctor`\n# follow this list; `canon skills-install --harness <name>` (once per name) or `--no-harness` rewrites it.\nskills:\n  providers: [claude, codex]\n"
 }
 
 fn set_mode(path: &Path, mode: u32) {
@@ -624,8 +631,8 @@ fn authoring_migrate_09_a_run_stopped_before_its_canon_yaml_write_is_finished_by
 /// no new entry stops `migrate --commit` as `MIGRATION_INCOMPLETE` / `STOPPED` (exit 1) with canon.yaml as it was, and the next run finishes it.
 /// The same wording of the promise as `authoring_migrate_09_…` and `atip_incomplete_10_…`, which keep their own scenarios. Skipped as root.
 #[test]
-fn tier_durability_07_a_canon_yaml_that_cannot_be_replaced_stops_the_migrate_incomplete_and_the_next_run_finishes(
-) {
+fn tier_durability_07_a_canon_yaml_that_cannot_be_replaced_stops_the_migrate_incomplete_and_the_next_run_finishes()
+ {
     let dir = old_repo();
     let repo = dir.path();
     let Some(blocked) = ReadOnlyRoot::new(repo) else {
@@ -853,8 +860,8 @@ fn commit_json(repo: &Path, env: &[(&str, &str)]) -> (Output, serde_json::Value)
 /// rebuilt) and `INDEX` while it rebuilds the scenario index (a corpus the rebuild finds violations in, with the report in `data.index`). What it did
 /// stays done, `meta.next` leads with `canon status`, and running it again finishes the rest.
 #[test]
-fn atip_incomplete_10_a_migrate_that_stopped_after_it_began_is_incomplete_with_the_reason_where_it_stopped(
-) {
+fn atip_incomplete_10_a_migrate_that_stopped_after_it_began_is_incomplete_with_the_reason_where_it_stopped()
+ {
     // STOPPED: canon.yaml cannot be replaced (the repo root takes no new entry; skipped as root), after the corpus and the change moved (authoring.migrate.09).
     let dir = old_repo();
     let repo = dir.path();

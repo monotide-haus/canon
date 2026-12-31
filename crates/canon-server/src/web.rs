@@ -30,14 +30,14 @@ mod web_portfolio;
 
 use base64::Engine as _;
 use serde::Deserialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::config::{Config, VaultConfig};
 use crate::errors::error;
-use crate::identity::{header, Identities};
+use crate::identity::{Identities, header};
 use crate::run::{
-    log_problem, Acting, Body, Caller, Identify, Invocation, Kind, Operations, Output, Repository,
-    Web, WebResponse,
+    Acting, Body, Caller, Identify, Invocation, Kind, Operations, Output, Repository, Web,
+    WebResponse, log_problem,
 };
 
 /// The words a click records beside the approver's name: `briefs approve` takes no approval without words.
@@ -1048,10 +1048,10 @@ fn normalize_vault_items(root: &Value) -> Vec<Value> {
             .filter_map(Value::as_str)
             .map(|s| Value::String(s.to_string()))
             .collect();
-        if let Some(area) = first_str(obj, &["area"]) {
-            if !tags_vec.iter().any(|v| v.as_str() == Some(area)) {
-                tags_vec.push(Value::String(area.to_string()));
-            }
+        if let Some(area) = first_str(obj, &["area"])
+            && !tags_vec.iter().any(|v| v.as_str() == Some(area))
+        {
+            tags_vec.push(Value::String(area.to_string()));
         }
         if !tags_vec.is_empty() {
             norm.insert("tags".to_string(), Value::Array(tags_vec));

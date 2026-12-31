@@ -24,7 +24,9 @@ use serde_json::Value;
 const FEATURE: &str = ".canon/specs/kind=feature/area=shop/cart.feature";
 
 fn feature(subject_tag: &str) -> String {
-    let mut text = String::from("Feature: shop cart\n  # canon: {\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n");
+    let mut text = String::from(
+        "Feature: shop cart\n  # canon: {\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n",
+    );
     for n in 1..=6 {
         let tag = if n == 1 { subject_tag } else { "" };
         text.push_str(&format!(
@@ -67,12 +69,14 @@ fn ok(repo: &Path, args: &[&str]) -> String {
 fn shop_repo(subject_tag: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(repo)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success()
+    );
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     commit_all(repo);
     let path = repo.join(FEATURE);
@@ -641,8 +645,7 @@ fn playwright_repo() -> tempfile::TempDir {
 }
 
 fn digest_of(path: &Path) -> String {
-    use sha2::{Digest, Sha256};
-    format!("{:x}", Sha256::digest(std::fs::read(path).unwrap()))
+    canon_model::sha256_hex(std::fs::read(path).unwrap())
 }
 
 /// evidence.add.93 (0.24 D4, #83): each record of a batch binds the
@@ -745,8 +748,7 @@ fn evidence_add_94_a_cucumber_embedding_is_stored_by_digest() {
             .unwrap()
             .to_string()
     };
-    use sha2::{Digest, Sha256};
-    let digest = format!("{:x}", Sha256::digest(b"first frame"));
+    let digest = canon_model::sha256_hex(b"first frame");
     assert_eq!(
         sha(&first, "reports/cucumber.json.attachments/adds/1.png"),
         digest
@@ -1020,10 +1022,15 @@ fn evidence_add_98_a_single_scenario_binds_its_cases_attachments() {
 fn evidence_add_99_new_screenshot_bytes_keep_a_review_current() {
     let dir = playwright_repo();
     let repo = dir.path();
-    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
-    assert!(attest_all(repo, "junit:reports/junit.xml", &[])
-        .status
-        .success());
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n",
+    );
+    assert!(
+        attest_all(repo, "junit:reports/junit.xml", &[])
+            .status
+            .success()
+    );
     ok(
         repo,
         &[
@@ -1262,7 +1269,10 @@ fn shell_words(line: &str) -> Vec<String> {
 fn evidence_add_86_a_write_that_stales_a_pinned_review_names_the_re_pin() {
     let dir = shop_repo("");
     let repo = dir.path();
-    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n",
+    );
     let attest = |id: &str| {
         canon(
             repo,
@@ -1525,12 +1535,14 @@ fn commit_all(repo: &std::path::Path) {
         &["add", "-A"],
         &["commit", "-q", "-m", "x"],
     ] {
-        assert!(std::process::Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
 }
 

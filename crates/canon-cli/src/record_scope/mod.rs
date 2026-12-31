@@ -33,9 +33,9 @@ use canon_store::snapshot::Snapshot;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::brief_check::{flow_indexes_over, FlowError, FlowIndex, TaggedScenario};
+use crate::brief_check::{FlowError, FlowIndex, TaggedScenario, flow_indexes_over};
 
-use crate::record_index::{archive_names, listing, File, Index, Swept, ARCHIVE};
+use crate::record_index::{ARCHIVE, File, Index, Swept, archive_names, listing};
 pub(crate) use crate::record_index::{hold, wrote};
 
 mod judged;
@@ -130,7 +130,7 @@ impl Keys {
                 return Keys {
                     violation: Some(violation),
                     ..Keys::default()
-                }
+                };
             }
         };
         let text = |field: &str| raw.0[field].as_str().map(str::to_string);

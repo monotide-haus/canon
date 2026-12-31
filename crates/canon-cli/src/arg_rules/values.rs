@@ -13,7 +13,7 @@
 
 use atip::domain::Domain;
 
-use super::{DomainRow, Scope, Tables, KEBAB, LINE_TEXT, NOT_BLANK, REGIME_KEY};
+use super::{DomainRow, KEBAB, LINE_TEXT, NOT_BLANK, REGIME_KEY, Scope, Tables};
 
 /// Values the one-line text domain takes: the white space around is the parser's to trim, the middle keeps its spaces and its no-break
 /// spaces, and any script is text.

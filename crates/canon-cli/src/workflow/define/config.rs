@@ -140,22 +140,21 @@ pub fn validate_work_stages(
                     ),
                 ));
             }
-            if let Some(wf) = &stage.workflow {
-                if wf.trim().is_empty() || wf.trim() != wf {
-                    return Err((
-                        format!("{sbase}/workflow"),
-                        "stage `workflow` must be non-empty without surrounding whitespace"
-                            .to_string(),
-                    ));
-                }
+            if let Some(wf) = &stage.workflow
+                && (wf.trim().is_empty() || wf.trim() != wf)
+            {
+                return Err((
+                    format!("{sbase}/workflow"),
+                    "stage `workflow` must be non-empty without surrounding whitespace".to_string(),
+                ));
             }
-            if let Some(role) = &stage.role {
-                if role.trim().is_empty() || role.trim() != role {
-                    return Err((
-                        format!("{sbase}/role"),
-                        "stage `role` must be non-empty without surrounding whitespace".to_string(),
-                    ));
-                }
+            if let Some(role) = &stage.role
+                && (role.trim().is_empty() || role.trim() != role)
+            {
+                return Err((
+                    format!("{sbase}/role"),
+                    "stage `role` must be non-empty without surrounding whitespace".to_string(),
+                ));
             }
             for (j, pat) in stage.allowed_actors.iter().enumerate() {
                 if pat.trim().is_empty() {
@@ -364,7 +363,7 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
         Err(e) => {
             return Err(crate::read_cause::config_error(format!(
                 "canon.yaml could not be read: {e}"
-            )))
+            )));
         }
     };
     let document: serde_yaml::Value = serde_yaml::from_str(&text)

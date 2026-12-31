@@ -8,9 +8,9 @@ use std::path::Path;
 use canon_model::envelope::RecordKind;
 use canon_model::work_event::WorkState;
 use canon_model::{
-    layout, paths, Actor, CanonRecord, DirectiveContent, DirectiveEvent, DirectiveEventId,
-    Envelope, ItemContent, ItemEvent, ItemEventId, RoleId, SessionId, Sha, WorkContent, WorkEvent,
-    WorkEventId, WorkId,
+    Actor, CanonRecord, DirectiveContent, DirectiveEvent, DirectiveEventId, Envelope, ItemContent,
+    ItemEvent, ItemEventId, RoleId, SessionId, Sha, WorkContent, WorkEvent, WorkEventId, WorkId,
+    layout, paths,
 };
 use canon_store::git::{GitCall, GitError};
 use chrono::{DateTime, Utc};
@@ -19,7 +19,7 @@ use sha2::{Digest as _, Sha256};
 
 use super::hold::Caller;
 use super::place::Place;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// Why the events of a work cannot be written: nobody else would ever see them.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -66,13 +66,13 @@ fn refuse_ignored_file(repo: &Path, event: &str, what: &str, kept: &str) -> Resu
         Err(GitError::Exit { stderr, .. })
             if String::from_utf8_lossy(&stderr).contains("not a git repository") =>
         {
-            return Ok(())
+            return Ok(());
         }
         Err(error) => {
             return Err(Ignored {
                 why: format!("git cannot say whether it ignores {what}: {error}"),
                 hint: "make `git status` work in this folder, then run this again".to_string(),
-            })
+            });
         }
     };
     // <file>, <line>, <pattern>, <path>; the pattern is the rule that decides, which may be one that brings the path back
@@ -86,12 +86,19 @@ fn refuse_ignored_file(repo: &Path, event: &str, what: &str, kept: &str) -> Resu
         return Ok(());
     }
     let hint = if pattern == paths::LEDGER_IGNORED {
-        format!("add the line `{kept}` to `.gitignore` below that one, or let `canon migrate` do it, then run this again")
+        format!(
+            "add the line `{kept}` to `.gitignore` below that one, or let `canon migrate` do it, then run this again"
+        )
     } else {
-        format!("take the rule `{pattern}` out of `{file}`, or let it leave `{}/` alone, then run this again", paths::LEDGER_DIR)
+        format!(
+            "take the rule `{pattern}` out of `{file}`, or let it leave `{}/` alone, then run this again",
+            paths::LEDGER_DIR
+        )
     };
     Err(Ignored {
-        why: format!("git ignores {what} by the rule `{pattern}` (`{file}` line {line}), so nobody else would see this one"),
+        why: format!(
+            "git ignores {what} by the rule `{pattern}` (`{file}` line {line}), so nobody else would see this one"
+        ),
         hint,
     })
 }
@@ -134,7 +141,7 @@ impl<'a> Ids<'a> {
         Ids {
             repository: place.here.clone(),
             key,
-            asked: format!("{:x}", Sha256::digest(asked.to_string())),
+            asked: canon_model::sha256_hex(asked.to_string()),
         }
     }
 

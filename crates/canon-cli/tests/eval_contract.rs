@@ -22,7 +22,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SCRIPT: &[u8] = b"#!/bin/sh\necho eval\n";
 
 fn sha256(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
+    canon_model::sha256_digest(bytes)
 }
 
 /// The stub `SKILL.md` an install writes from `SKILL_SOURCE`'s frontmatter.
@@ -46,7 +46,7 @@ fn bundle_hash(files: &BTreeMap<&'static str, Vec<u8>>) -> String {
         hasher.update(bytes);
         hasher.update([0]);
     }
-    format!("sha256:{:x}", hasher.finalize())
+    format!("sha256:{}", canon_model::hex_lower(hasher.finalize()))
 }
 
 fn write_skill_source(root: &Path) {
@@ -137,9 +137,11 @@ fn context_json_is_byte_stable_and_has_the_public_capability_shape() {
         "CEL projection must cover exactly the kind projection"
     );
     assert!(surface["enums"].as_object().is_some_and(|v| !v.is_empty()));
-    assert!(surface["joinKeys"]
-        .as_object()
-        .is_some_and(|v| !v.is_empty()));
+    assert!(
+        surface["joinKeys"]
+            .as_object()
+            .is_some_and(|v| !v.is_empty())
+    );
     assert!(surface["policy"].is_object());
     assert!(surface["policy"]["risk_tiers"].is_object());
     assert!(surface["vocab"].is_object());

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use canon_gate::lint::{Level, LintPolicy, Since, RULES};
+use canon_gate::lint::{Level, LintPolicy, RULES, Since};
 use chrono::SecondsFormat;
 use schemars::JsonSchema;
 use serde::Serialize;

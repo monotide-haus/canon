@@ -7,8 +7,8 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use super::error::SkillsError;
-use super::provider::Provider;
 use super::provider::ALL_PROVIDERS;
+use super::provider::Provider;
 
 pub(crate) fn provider_skill_root(target_dir: &Path, provider: Provider) -> PathBuf {
     target_dir.join(provider.descriptor().root).join("skills")
@@ -92,7 +92,12 @@ fn resolve_provider(
 ) -> Result<(Provider, Option<SkillsLink>), SkillsError> {
     let root = provider.descriptor().root;
     if is_symlink(&target_dir.join(root)) {
-        return Err(target_invalid("SYMLINK_UNMANAGED", format!("{root} is a symlink; canon accepts a link only at `{root}/skills`, to the skills directory of another provider")));
+        return Err(target_invalid(
+            "SYMLINK_UNMANAGED",
+            format!(
+                "{root} is a symlink; canon accepts a link only at `{root}/skills`, to the skills directory of another provider"
+            ),
+        ));
     }
     let skills = target_dir.join(root).join("skills");
     if !is_symlink(&skills) {
@@ -132,7 +137,12 @@ fn resolve_provider(
     if is_symlink(&target_dir.join(target_root))
         || is_symlink(&target_dir.join(target_root).join("skills"))
     {
-        return Err(target_invalid("SYMLINK_UNMANAGED", format!("{link} links to {target_root}/skills through another symlink; canon follows one link, one step")));
+        return Err(target_invalid(
+            "SYMLINK_UNMANAGED",
+            format!(
+                "{link} links to {target_root}/skills through another symlink; canon follows one link, one step"
+            ),
+        ));
     }
     Ok((
         owner,

@@ -117,9 +117,11 @@ fn en_brief(extra: &str) -> String {
 #[test]
 fn a_fresh_ko_repo_writes_a_ko_brief_whose_only_findings_are_placeholders_until_it_is_filled_in() {
     let dir = repo_with_change(Some("ko"));
-    assert!(std::fs::read_to_string(dir.path().join("canon.yaml"))
-        .unwrap()
-        .contains("\nlanguage: ko\n"));
+    assert!(
+        std::fs::read_to_string(dir.path().join("canon.yaml"))
+            .unwrap()
+            .contains("\nlanguage: ko\n")
+    );
     let brief = std::fs::read_to_string(brief_path(dir.path())).unwrap();
     assert!(
         brief.contains("## Intent") && brief.contains("## User flow") && !brief.contains("<!--"),

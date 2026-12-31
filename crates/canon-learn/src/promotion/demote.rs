@@ -39,7 +39,7 @@ use crate::ids::{StrategyId, TrajectoryId};
 use crate::store::StrategyStore;
 use crate::strategy::DemotionEvidence;
 
-use super::{git_tier_path, DemotionRecord};
+use super::{DemotionRecord, git_tier_path};
 
 /// `demote_strategy`'s git-tier file policy (S7 design D4): soft-flag
 /// (the default — `hard_delete: false`) leaves the file in place with
@@ -180,7 +180,7 @@ fn soft_flag_front_matter(path: &Path, reason: &str) -> Result<(), LearnError> {
 
 #[cfg(test)]
 mod tests {
-    use canon_model::ids::{regime_key, RegimeKey, RoleId};
+    use canon_model::ids::{RegimeKey, RoleId, regime_key};
 
     use super::*;
     use crate::store::ParquetStrategyStore;
@@ -281,8 +281,8 @@ mod tests {
     }
 
     #[test]
-    fn learn_promotion_09_default_policy_soft_flags_an_existing_git_tier_file_leaving_other_front_matter_intact(
-    ) {
+    fn learn_promotion_09_default_policy_soft_flags_an_existing_git_tier_file_leaving_other_front_matter_intact()
+     {
         let dir = tempfile::tempdir().unwrap();
         let store = ParquetStrategyStore::open(dir.path().join("strategies"));
         let item = strategy_item();

@@ -73,7 +73,10 @@ fn repo() -> tempfile::TempDir {
     )
     .unwrap();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n",
+    );
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", "init"]);
     for (id, case) in [("demo.one.01", "happy"), ("demo.one.02", "failure")] {
@@ -153,12 +156,11 @@ fn removed_records(repo: &Path, id: &str) -> usize {
             let path = entry.path();
             if path.is_dir() {
                 stack.push(path);
-            } else if let Ok(text) = std::fs::read_to_string(&path) {
-                if text.contains(id) && text.contains("\"removed\": true")
-                    || text.contains(id) && text.contains("\"removed\":true")
-                {
-                    found += 1;
-                }
+            } else if let Ok(text) = std::fs::read_to_string(&path)
+                && (text.contains(id) && text.contains("\"removed\": true")
+                    || text.contains(id) && text.contains("\"removed\":true"))
+            {
+                found += 1;
             }
         }
     }

@@ -296,8 +296,8 @@ fn without_storage(text: &str) -> String {
 /// `.gitignore` and leaves no sidecar of the old name; a second run has nothing to do; after a new row `migrate-revert` moves the
 /// file back with it and the old line returns.
 #[test]
-fn remote_release051_24_migrate_moves_the_progress_database_and_only_its_gitignore_line_and_revert_moves_it_back(
-) {
+fn remote_release051_24_migrate_moves_the_progress_database_and_only_its_gitignore_line_and_revert_moves_it_back()
+ {
     let repo = Repo::v050();
     repo.plant_old_db(false);
     repo.commit_all("0.50 state");
@@ -390,8 +390,8 @@ fn remote_release051_24_migrate_moves_the_progress_database_and_only_its_gitigno
 /// row written since restores the copy, retired rows included; with a row written since it keeps that row and says how
 /// many deleted rows it cannot restore.
 #[test]
-fn remote_release051_25_one_migrate_takes_a_0_48_repository_to_0_51_and_the_revert_restores_what_it_can(
-) {
+fn remote_release051_25_one_migrate_takes_a_0_48_repository_to_0_51_and_the_revert_restores_what_it_can()
+ {
     for write_after in [false, true] {
         let repo = Repo::v050();
         let yaml = fs::read_to_string(repo.path().join("canon.yaml")).unwrap();
@@ -494,8 +494,8 @@ fn remote_release051_25_one_migrate_takes_a_0_48_repository_to_0_51_and_the_reve
 /// F9: every path that opens the progress database refuses the old name the same way and creates nothing; the commands that
 /// do not open it answer.
 #[test]
-fn remote_release051_26_every_reader_of_the_progress_database_refuses_the_old_name_and_creates_nothing(
-) {
+fn remote_release051_26_every_reader_of_the_progress_database_refuses_the_old_name_and_creates_nothing()
+ {
     let repo = Repo::v050();
     repo.plant_old_db(false);
     for args in [
@@ -549,8 +549,8 @@ fn remote_release051_26_every_reader_of_the_progress_database_refuses_the_old_na
 
 /// F9: the old file and the new one together, a file that is no database, and a file another connection holds.
 #[test]
-fn remote_release051_27_both_names_a_file_that_is_no_database_and_a_held_file_are_refused_and_nothing_moves(
-) {
+fn remote_release051_27_both_names_a_file_that_is_no_database_and_a_held_file_are_refused_and_nothing_moves()
+ {
     let repo = Repo::v050();
     repo.plant_old_db(false);
     repo.commit_all("0.50 state");

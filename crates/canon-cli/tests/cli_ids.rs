@@ -392,9 +392,11 @@ fn context_capability_47_the_bare_spelling_preserves_durable_record_identity() {
     let review = one("review");
     assert_eq!(common(&review), identity);
     assert_eq!(review["actor"]["session_id"], "s-3");
-    assert!(review["review_id"]
-        .as_str()
-        .is_some_and(|id| id.len() == 26));
+    assert!(
+        review["review_id"]
+            .as_str()
+            .is_some_and(|id| id.len() == 26)
+    );
     let finding = one("finding");
     assert_eq!(
         serde_json::json!([finding["change_id"], finding["round"], finding["seq"]]),
@@ -408,8 +410,8 @@ fn context_capability_47_the_bare_spelling_preserves_durable_record_identity() {
 
 /// context.capability.48: the id-suffixed spelling on the same line exits 2 and writes nothing.
 #[test]
-fn context_capability_48_the_old_change_spelling_on_the_same_line_exits_2_and_the_ledger_is_unchanged(
-) {
+fn context_capability_48_the_old_change_spelling_on_the_same_line_exits_2_and_the_ledger_is_unchanged()
+ {
     let dir = repo_with_change();
     let repo = dir.path();
     let args = [
@@ -507,8 +509,8 @@ fn context_capability_49_every_removed_id_spelling_is_a_usage_error_naming_the_b
 
 /// context.capability.50: not an option, not removed; a command that never had it gets the ordinary error; 0.28's `--task` runs again.
 #[test]
-fn context_capability_50_a_token_after_the_separator_or_an_option_value_is_never_read_as_an_old_id_spelling(
-) {
+fn context_capability_50_a_token_after_the_separator_or_an_option_value_is_never_read_as_an_old_id_spelling()
+ {
     let dir = repo_with_change();
     let repo = dir.path();
     for args in [
@@ -580,8 +582,8 @@ fn context_capability_50_a_token_after_the_separator_or_an_option_value_is_never
 
 /// context.capability.51: several old spellings are refused once; the hint line runs as printed.
 #[test]
-fn context_capability_51_a_line_with_several_old_id_spellings_is_refused_once_and_its_hint_line_runs(
-) {
+fn context_capability_51_a_line_with_several_old_id_spellings_is_refused_once_and_its_hint_line_runs()
+ {
     let dir = repo_with_change();
     let repo = dir.path();
     let typed = [
@@ -682,8 +684,8 @@ fn context_capability_51_a_line_with_several_old_id_spellings_is_refused_once_an
 
 /// context.capability.52: the document with the bare keys and the flags write the same bytes.
 #[test]
-fn context_capability_52_an_input_document_keyed_by_the_bare_option_names_writes_what_the_flags_write(
-) {
+fn context_capability_52_an_input_document_keyed_by_the_bare_option_names_writes_what_the_flags_write()
+ {
     let flags = repo_with_change();
     let document = repo_with_change();
     let (a, b) = (flags.path(), document.path());
@@ -782,8 +784,8 @@ fn context_capability_52_an_input_document_keyed_by_the_bare_option_names_writes
 
 /// context.capability.53: a second element with an old key refuses the whole batch.
 #[test]
-fn context_capability_53_a_batch_whose_second_element_keeps_an_old_id_key_is_refused_and_writes_nothing(
-) {
+fn context_capability_53_a_batch_whose_second_element_keeps_an_old_id_key_is_refused_and_writes_nothing()
+ {
     let dir = repo_with_roots(&["root"]);
     let repo = dir.path();
     let before = harness::tree(repo);
@@ -884,8 +886,8 @@ fn context_capability_54_with_two_spec_roots_a_missing_project_is_refused_in_the
 
 /// context.capability.55: an unknown root and an unknown review.
 #[test]
-fn context_capability_55_an_unknown_project_root_and_an_unknown_finding_review_are_refused_naming_the_new_options(
-) {
+fn context_capability_55_an_unknown_project_root_and_an_unknown_finding_review_are_refused_naming_the_new_options()
+ {
     let dir = repo_with_roots(&["root"]);
     let repo = dir.path();
     let before = harness::tree(repo);
@@ -1413,7 +1415,10 @@ fn context_capability_60_a_rewritten_scenario_without_a_new_review_is_reported_b
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", "x"]);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n",
+    );
     write_feature(repo, BASE);
     let evidence = [
         "evidence",

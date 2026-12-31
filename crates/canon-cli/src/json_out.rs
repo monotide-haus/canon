@@ -31,7 +31,7 @@ use std::sync::PoisonError;
 
 use schemars::JsonSchema;
 use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 pub use crate::reports::Report;
 

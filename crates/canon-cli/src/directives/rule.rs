@@ -543,15 +543,14 @@ impl Known {
         // whole-directive work closing cannot mark a multi-part directive `done` while earlier numbered parts remain unresolved.
         let mut child_indices_by_parent: BTreeMap<&str, BTreeSet<u64>> = BTreeMap::new();
         for (part, _) in &parts {
-            if let Some((parent, suffix)) = part.rsplit_once('/') {
-                if let Ok(index) = suffix.parse::<u64>() {
-                    if index >= 1 {
-                        child_indices_by_parent
-                            .entry(parent)
-                            .or_default()
-                            .insert(index);
-                    }
-                }
+            if let Some((parent, suffix)) = part.rsplit_once('/')
+                && let Ok(index) = suffix.parse::<u64>()
+                && index >= 1
+            {
+                child_indices_by_parent
+                    .entry(parent)
+                    .or_default()
+                    .insert(index);
             }
         }
         let mut gap_states = Vec::new();
@@ -559,13 +558,13 @@ impl Known {
             let Some(&max_index) = indices.iter().next_back() else {
                 continue;
             };
-            if (indices.len() as u64) < max_index {
-                if let Some(missing) = (1..max_index).find(|i| !indices.contains(i)) {
-                    let gap = format!("{parent}/{missing}");
-                    if !self.named.contains_key(&gap) {
-                        let of_gap = self.own(&gap);
-                        gap_states.push(self.if_all_was_read(of_gap.state, self.closed(&gap)));
-                    }
+            if (indices.len() as u64) < max_index
+                && let Some(missing) = (1..max_index).find(|i| !indices.contains(i))
+            {
+                let gap = format!("{parent}/{missing}");
+                if !self.named.contains_key(&gap) {
+                    let of_gap = self.own(&gap);
+                    gap_states.push(self.if_all_was_read(of_gap.state, self.closed(&gap)));
                 }
             }
         }
@@ -1185,8 +1184,8 @@ mod tests {
     }
 
     #[test]
-    fn directives_state_03_of_two_repositories_the_later_line_wins_and_one_repository_replaces_its_own(
-    ) {
+    fn directives_state_03_of_two_repositories_the_later_line_wins_and_one_repository_replaces_its_own()
+     {
         let (a, b) = ("app:d#a", "app:d#b");
         play(&[
             Item(a, ItemState::Open),

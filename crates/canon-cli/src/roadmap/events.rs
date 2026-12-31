@@ -5,7 +5,7 @@ use std::path::Path;
 
 use canon_model::envelope::{Envelope, RecordKind};
 use canon_model::{
-    paths, Actor, MilestoneContent, MilestoneEvent, MilestoneEventId, MilestoneHealth, RoleId,
+    Actor, MilestoneContent, MilestoneEvent, MilestoneEventId, MilestoneHealth, RoleId, paths,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::TierQuery;
@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use super::{load_effective_roadmap_section, normalize_rel_str, resolve_contained_file};
 use crate::cli::milestones::{MilestoneHealthArgs, MilestoneRescheduleArgs};
-use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, failed, refused};
 use crate::context::resolve_repo_root;
 use crate::reports::Report;
 use crate::works::place::writer;
@@ -107,10 +107,10 @@ pub fn summarize_by_milestone(repo: &Path) -> HashMap<String, MilestoneEventSumm
 }
 
 pub(crate) fn parse_target_date(raw: &str) -> Result<NaiveDate, CliError> {
-    if raw.len() == 10 {
-        if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
-            return Ok(date);
-        }
+    if raw.len() == 10
+        && let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+    {
+        return Ok(date);
     }
     Err(refused(
         "INPUT_INVALID",

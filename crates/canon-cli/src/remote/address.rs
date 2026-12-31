@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// The environment variable that names the server.
 pub const SERVER_ENV: &str = "CANON_SERVER";
@@ -298,11 +298,15 @@ pub fn resolve(root: &Path) -> Result<Option<Address>, CliError> {
         (Some(server), Some(repository)) => Ok(Some(Address { server, repository })),
         (None, _) => Err(refused(
             "REMOTE_SETTINGS_REQUIRED",
-            format!("a repository of a canon server is named and no server: set `--server` or `{SERVER_ENV}` to {SERVER_FORM}"),
+            format!(
+                "a repository of a canon server is named and no server: set `--server` or `{SERVER_ENV}` to {SERVER_FORM}"
+            ),
         )),
         (_, None) => Err(refused(
             "REMOTE_SETTINGS_REQUIRED",
-            format!("a canon server is named and no repository: set `--repository` or `{REPOSITORY_ENV}` to {REPOSITORY_FORM}, or unset the server to work on the files here"),
+            format!(
+                "a canon server is named and no repository: set `--repository` or `{REPOSITORY_ENV}` to {REPOSITORY_FORM}, or unset the server to work on the files here"
+            ),
         )),
     }
 }

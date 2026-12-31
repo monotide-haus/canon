@@ -5,7 +5,7 @@ use std::path::Path;
 use canon_model::ChangeId;
 use chrono::Utc;
 
-use crate::brief_approve::check::{check_one, Checked};
+use crate::brief_approve::check::{Checked, check_one};
 use crate::brief_approve::command::answer;
 use crate::brief_approve::policy::policy_plan;
 use crate::brief_approve::write::{already, write_one};

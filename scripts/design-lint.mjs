@@ -40,7 +40,8 @@ let colour = 0;
 for (const { file, line, rule, message } of failures) {
   const blocks = COLOUR_RULES.has(rule);
   if (blocks) colour += 1;
-  console.log(`${blocks ? "error" : "warning"} ${file}:${line} ${rule} ${message}`);
+  const oneLine = String(message).replace(/\s*\n\s*/g, " ");
+  console.log(`${blocks ? "error" : "warning"} ${file}:${line} ${rule} ${oneLine}`);
 }
 for (const { rule, file, expires } of staleWaivers) {
   console.log(`warning ${file} ${rule}: the waiver until ${expires} has expired or holds nothing`);

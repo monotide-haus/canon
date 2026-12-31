@@ -8,7 +8,7 @@ use canon_model::files::canon_yaml::{HeadingIds, ItemSource};
 use serde_json::Value;
 
 use super::files::Files;
-use super::{invalid, is_item_name, Item, Items, LeftOut, Source, SourceKind, STANDING, SUBJECTS};
+use super::{Item, Items, LeftOut, STANDING, SUBJECTS, Source, SourceKind, invalid, is_item_name};
 use crate::brief_refs::{anchors_of, headings_of, id_at_end};
 use crate::cli_error::CliError;
 
@@ -97,7 +97,7 @@ impl Reading<'_> {
                 return Err(invalid(
                     place,
                     "a source has either `headings` or `json`, and not both",
-                ))
+                ));
             }
         };
         self.found.sources.push(Source {
@@ -135,13 +135,17 @@ impl Reading<'_> {
                 if let Some((_, other)) = id_at_end(&heading.title) {
                     return Err(invalid(
                         &format!("{path}:{line}"),
-                        format!("the heading ends in two ids, `{{#{other}}}` and `{{#{name}}}`: an item has one"),
+                        format!(
+                            "the heading ends in two ids, `{{#{other}}}` and `{{#{name}}}`: an item has one"
+                        ),
                     ));
                 }
                 if !is_item_name(&name) {
                     return Err(invalid(
                         &format!("{path}:{line}"),
-                        format!("`{{#{name}}}` is no id of an item: it holds a `#` or a control character"),
+                        format!(
+                            "`{{#{name}}}` is no id of an item: it holds a `#` or a control character"
+                        ),
                     ));
                 }
                 let id = match source.ids {

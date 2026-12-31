@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use canon_model::{paths, ProjectId};
+use canon_model::{ProjectId, paths};
 
 use super::InventoryError;
 
@@ -94,9 +94,10 @@ pub(crate) fn load_spec_roots_with_former(
     // mistyped override never silently syncs zero roots and reports a
     // hollow exit-0 success (only an ABSENT `specs:` key -> default).
     if specs.roots.is_empty() {
-        return Err(InventoryError::Config(
-            format!("canon.yaml has a `specs:` section but no `specs.roots[]` entries — fail-loud: only an ABSENT `specs:` key resolves the single default root; a present `specs:` must declare at least one root{}", crate::served::within("canon.yaml")),
-        ));
+        return Err(InventoryError::Config(format!(
+            "canon.yaml has a `specs:` section but no `specs.roots[]` entries — fail-loud: only an ABSENT `specs:` key resolves the single default root; a present `specs:` must declare at least one root{}",
+            crate::served::within("canon.yaml")
+        )));
     }
 
     let mut roots = Vec::with_capacity(specs.roots.len());
@@ -289,7 +290,11 @@ mod tests {
     #[test]
     fn a_monorepo_declares_multiple_named_roots() {
         let dir = TempDir::new().unwrap();
-        write(dir.path(), "canon.yaml", "specs:\n  roots:\n    - id: app-a\n      root: apps/a/specs\n    - id: app-b\n      root: apps/b/specs\n");
+        write(
+            dir.path(),
+            "canon.yaml",
+            "specs:\n  roots:\n    - id: app-a\n      root: apps/a/specs\n    - id: app-b\n      root: apps/b/specs\n",
+        );
         let roots = load_spec_roots(&dir.path().join("canon.yaml")).unwrap();
         assert_eq!(
             roots,

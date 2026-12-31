@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::files::DIGEST_PATTERN;
 use crate::files::lint::LevelAndOptions;
 use crate::files::policy_yaml::FlatOrCel;
-use crate::files::DIGEST_PATTERN;
 use crate::{ApprovalMeaning, ApprovalRelay, QuotedFrom};
 
 /// `.canon/policy.approval.json`: who approved the policy, and which bytes they approved.

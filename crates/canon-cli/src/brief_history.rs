@@ -17,11 +17,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use canon_ingest::contract::{self, Version, WholeFile};
-use canon_model::{paths, ChangeId};
+use canon_model::{ChangeId, paths};
 use canon_store::code_commit;
 use canon_store::git::GitCall;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::cat_file::CatFile;
 
@@ -160,7 +159,7 @@ impl Place {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 /// A commit that holds a version of a brief other than one of its parents does.

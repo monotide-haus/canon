@@ -76,78 +76,242 @@ const RECORD_WRITER: &str =
 /// (spec 12.7). A leaf that writes and is not here fails the audit test, so a new writer must be judged when it is added.
 /// The reasons are what the CHANGELOG of 0.35 lists.
 pub const POLICY: &[(&str, Holds, &str)] = &[
-    ("artifacts prune", Holds::OnCommit, "a destructive commit: deletes the local blobs that no record binds"),
-    ("artifacts store", Holds::Always, "writes blobs into the artifact store that `artifacts prune` hashes and removes, and refreshes the scenario index"),
-    ("briefs approve", Holds::Always, "rewrites the `Approved:` line of a brief, a file `migrate` rewrites and re-binds"),
-    ("briefs attribute", Holds::Always, "appends to the `authors.jsonl` beside a brief, a file `migrate` moves with the change"),
-    ("changes link", Holds::Always, "writes the links.json beside a brief and the write record"),
-    ("changes unlink", Holds::Always, "writes the links.json beside a brief and the write record"),
-    ("texts put", Holds::Always, "writes a brief, feature file, workflow definition, evidence schema or settings file and the write record"),
-    ("files put", Holds::Always, "writes a file beside a brief, a directory `migrate` moves"),
-    ("changes create", Holds::Always, "writes a Change record and its brief: a record `migrate` renames and a file it moves"),
+    (
+        "artifacts prune",
+        Holds::OnCommit,
+        "a destructive commit: deletes the local blobs that no record binds",
+    ),
+    (
+        "artifacts store",
+        Holds::Always,
+        "writes blobs into the artifact store that `artifacts prune` hashes and removes, and refreshes the scenario index",
+    ),
+    (
+        "briefs approve",
+        Holds::Always,
+        "rewrites the `Approved:` line of a brief, a file `migrate` rewrites and re-binds",
+    ),
+    (
+        "briefs attribute",
+        Holds::Always,
+        "appends to the `authors.jsonl` beside a brief, a file `migrate` moves with the change",
+    ),
+    (
+        "changes link",
+        Holds::Always,
+        "writes the links.json beside a brief and the write record",
+    ),
+    (
+        "changes unlink",
+        Holds::Always,
+        "writes the links.json beside a brief and the write record",
+    ),
+    (
+        "texts put",
+        Holds::Always,
+        "writes a brief, feature file, workflow definition, evidence schema or settings file and the write record",
+    ),
+    (
+        "files put",
+        Holds::Always,
+        "writes a file beside a brief, a directory `migrate` moves",
+    ),
+    (
+        "changes create",
+        Holds::Always,
+        "writes a Change record and its brief: a record `migrate` renames and a file it moves",
+    ),
     ("changes defer", Holds::Always, RECORD_WRITER),
     ("changes drop", Holds::Always, RECORD_WRITER),
     ("changes reopen", Holds::Always, RECORD_WRITER),
     ("context-packs create", Holds::Always, CANON_DIR_WRITER),
-    ("dashboard", Holds::Never, "a server that runs until stopped, so it cannot hold the lock for its run: it regenerates only the derived snapshot, and the one brief a page approves is written under the lock (`dashboard_briefs::approve`)"),
-    ("demo-init", Holds::Never, "scaffolds a throwaway demo repository of its own: no plan of another repository reads it"),
-    ("demo-review", Holds::Never, "writes one record into the throwaway demo repository `demo-init` made"),
-    ("runs create", Holds::Always, "writes the run manifest and a Run record"),
-    ("runs end", Holds::Always, "rewrites the run manifest and its Run record"),
+    (
+        "dashboard",
+        Holds::Never,
+        "a server that runs until stopped, so it cannot hold the lock for its run: it regenerates only the derived snapshot, and the one brief a page approves is written under the lock (`dashboard_briefs::approve`)",
+    ),
+    (
+        "demo-init",
+        Holds::Never,
+        "scaffolds a throwaway demo repository of its own: no plan of another repository reads it",
+    ),
+    (
+        "demo-review",
+        Holds::Never,
+        "writes one record into the throwaway demo repository `demo-init` made",
+    ),
+    (
+        "runs create",
+        Holds::Always,
+        "writes the run manifest and a Run record",
+    ),
+    (
+        "runs end",
+        Holds::Always,
+        "rewrites the run manifest and its Run record",
+    ),
     ("divergences accept", Holds::Always, RECORD_WRITER),
     ("divergences add", Holds::Always, RECORD_WRITER),
     ("divergences defer", Holds::Always, RECORD_WRITER),
     ("divergences resolve", Holds::Always, RECORD_WRITER),
-    ("evidence add", Holds::Always, "appends evidence records and stores their bound files in the artifact store, which `artifacts prune` reads"),
-    ("ci-runs add", Holds::Always, "appends one `ci_run` record to the ledger and moves older active `ci_run` records beyond `--keep` to the archive"),
-    ("evidence add-all", Holds::Always, "appends one evidence record for each scenario of a report and stores their bound files in the artifact store, which `artifacts prune` reads"),
-    ("evidence audit", Holds::Always, "appends an audit record and stores its bound files in the artifact store"),
-    ("export", Holds::Never, "writes the --output file and one line to the append-only access audit, which no plan reads"),
-    ("features create", Holds::Always, "writes a .feature file under a spec root, which `migrate` moves"),
+    (
+        "evidence add",
+        Holds::Always,
+        "appends evidence records and stores their bound files in the artifact store, which `artifacts prune` reads",
+    ),
+    (
+        "ci-runs add",
+        Holds::Always,
+        "appends one `ci_run` record to the ledger and moves older active `ci_run` records beyond `--keep` to the archive",
+    ),
+    (
+        "evidence add-all",
+        Holds::Always,
+        "appends one evidence record for each scenario of a report and stores their bound files in the artifact store, which `artifacts prune` reads",
+    ),
+    (
+        "evidence audit",
+        Holds::Always,
+        "appends an audit record and stores its bound files in the artifact store",
+    ),
+    (
+        "export",
+        Holds::Never,
+        "writes the --output file and one line to the append-only access audit, which no plan reads",
+    ),
+    (
+        "features create",
+        Holds::Always,
+        "writes a .feature file under a spec root, which `migrate` moves",
+    ),
     ("findings create", Holds::Always, RECORD_WRITER),
     ("findings close", Holds::Always, RECORD_WRITER),
-    ("findings settle", Holds::OnCommit, "records settlements on a commit; the bare run previews"),
-    ("workflows lock", Holds::Always, "appends to .canon/workflows.lock, a file `migrate` keeps under .canon/"),
+    (
+        "findings settle",
+        Holds::OnCommit,
+        "records settlements on a commit; the bare run previews",
+    ),
+    (
+        "workflows lock",
+        Holds::Always,
+        "appends to .canon/workflows.lock, a file `migrate` keeps under .canon/",
+    ),
     ("workflows done", Holds::Always, RECORD_WRITER),
     ("workflows skip", Holds::Always, RECORD_WRITER),
     ("workflows judge", Holds::Always, RECORD_WRITER),
     ("workflows verify", Holds::Always, RECORD_WRITER),
     ("workflows waive", Holds::Always, RECORD_WRITER),
     ("workflows unwaive", Holds::Always, RECORD_WRITER),
-    ("workflows retire", Holds::OnCommit, "records retirements on a commit; the bare run previews"),
-    ("gate install-hooks", Holds::Always, "writes the git hook and .canon/pre-commit.sh, files `migrate` rewrites"),
+    (
+        "workflows retire",
+        Holds::OnCommit,
+        "records retirements on a commit; the bare run previews",
+    ),
+    (
+        "gate install-hooks",
+        Holds::Always,
+        "writes the git hook and .canon/pre-commit.sh, files `migrate` rewrites",
+    ),
     ("gate promote", Holds::Always, RECORD_WRITER),
-    ("tasks done", Holds::Always, "flips a task checkbox in a plan file and records its evidence"),
-    ("ingest-records", Holds::Unless("watch"), "appends records to the ledger; `--watch` polls until stopped, so it holds the lock for each pass, not for the polling"),
+    (
+        "tasks done",
+        Holds::Always,
+        "flips a task checkbox in a plan file and records its evidence",
+    ),
+    (
+        "ingest-records",
+        Holds::Unless("watch"),
+        "appends records to the ledger; `--watch` polls until stopped, so it holds the lock for each pass, not for the polling",
+    ),
     ("ingest-plans", Holds::Always, RECORD_WRITER),
-    ("init", Holds::Always, "writes canon.yaml, .gitignore and the skill files, which `migrate` reads; `init-check` and `--dry-run` write nothing"),
-    ("inventory sync", Holds::Always, "rewrites the scenario index records in the ledger; `--dry-run` writes nothing"),
+    (
+        "init",
+        Holds::Always,
+        "writes canon.yaml, .gitignore and the skill files, which `migrate` reads; `init-check` and `--dry-run` write nothing",
+    ),
+    (
+        "inventory sync",
+        Holds::Always,
+        "rewrites the scenario index records in the ledger; `--dry-run` writes nothing",
+    ),
     ("strategies promote", Holds::Always, RECORD_WRITER),
     ("strategies rollback", Holds::Always, RECORD_WRITER),
-    ("ledger compact", Holds::OnCommit, "a destructive commit: moves superseded ledger files into the archive"),
-    ("migrate", Holds::OnCommit, "a destructive commit: moves, rewrites and renames what the plan lists"),
-    ("migrate-revert", Holds::OnCommit, "a destructive commit: restores the tree and the git index to the snapshot the migrate took"),
-    ("milestones reschedule", Holds::Always, "rewrites the milestone target in the roadmap and appends a milestone_event record to the ledger"),
+    (
+        "ledger compact",
+        Holds::OnCommit,
+        "a destructive commit: moves superseded ledger files into the archive",
+    ),
+    (
+        "migrate",
+        Holds::OnCommit,
+        "a destructive commit: moves, rewrites and renames what the plan lists",
+    ),
+    (
+        "migrate-revert",
+        Holds::OnCommit,
+        "a destructive commit: restores the tree and the git index to the snapshot the migrate took",
+    ),
+    (
+        "milestones reschedule",
+        Holds::Always,
+        "rewrites the milestone target in the roadmap and appends a milestone_event record to the ledger",
+    ),
     ("milestones health", Holds::Always, RECORD_WRITER),
     ("plugins sync", Holds::Always, RECORD_WRITER),
-    ("policy approve", Holds::Always, "writes .canon/policy-approval.yaml, a file `migrate` backs up"),
+    (
+        "policy approve",
+        Holds::Always,
+        "writes .canon/policy-approval.yaml, a file `migrate` backs up",
+    ),
     ("prompts create", Holds::Always, CANON_DIR_WRITER),
-    ("purge", Holds::OnCommit, "a destructive commit: deletes records and appends the audit line"),
-    ("login", Holds::Never, "writes the user's credentials file, outside the repository"),
-    ("logout", Holds::Never, "writes the user's credentials file, outside the repository"),
-    ("report build", Holds::Never, "writes its scratch files under the system temp dir and a derived report no plan reads"),
-    ("report snapshot", Holds::Never, "writes the derived, gitignored dashboard snapshot no plan reads"),
+    (
+        "purge",
+        Holds::OnCommit,
+        "a destructive commit: deletes records and appends the audit line",
+    ),
+    (
+        "login",
+        Holds::Never,
+        "writes the user's credentials file, outside the repository",
+    ),
+    (
+        "logout",
+        Holds::Never,
+        "writes the user's credentials file, outside the repository",
+    ),
+    (
+        "report build",
+        Holds::Never,
+        "writes its scratch files under the system temp dir and a derived report no plan reads",
+    ),
+    (
+        "report snapshot",
+        Holds::Never,
+        "writes the derived, gitignored dashboard snapshot no plan reads",
+    ),
     ("reviews brief", Holds::Always, RECORD_WRITER),
     ("reviews change", Holds::Always, RECORD_WRITER),
     ("reviews scenario", Holds::Always, RECORD_WRITER),
     ("reviews surface", Holds::Always, RECORD_WRITER),
-    ("scenarios create", Holds::Always, "appends a scenario to a .feature file under a spec root, which `migrate` moves"),
+    (
+        "scenarios create",
+        Holds::Always,
+        "appends a scenario to a .feature file under a spec root, which `migrate` moves",
+    ),
     ("scenarios retire", Holds::Always, RECORD_WRITER),
     ("scenarios supersede", Holds::Always, RECORD_WRITER),
-    ("skills-install", Holds::Always, "writes the skill files and the install lock, which `migrate` rewrites"),
+    (
+        "skills-install",
+        Holds::Always,
+        "writes the skill files and the install lock, which `migrate` rewrites",
+    ),
     ("subjects adopt", Holds::Always, RECORD_WRITER),
     ("subjects create", Holds::Always, RECORD_WRITER),
-    ("subjects move", Holds::With("to"), "`--to` rewrites the subject's records; without it the leaf reads"),
+    (
+        "subjects move",
+        Holds::With("to"),
+        "`--to` rewrites the subject's records; without it the leaf reads",
+    ),
     ("subjects unadopt", Holds::Always, RECORD_WRITER),
     ("items replace", Holds::Always, RECORD_WRITER),
     ("items defer", Holds::Always, RECORD_WRITER),
@@ -157,10 +321,22 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("works describe", Holds::Always, RECORD_WRITER),
     ("works searched", Holds::Always, RECORD_WRITER),
     ("works align", Holds::Always, RECORD_WRITER),
-    ("works claim", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),
+    (
+        "works claim",
+        Holds::Never,
+        "writes only the database of the works, which has a lock of its own and no plan reads",
+    ),
     ("works take-over", Holds::Always, RECORD_WRITER),
-    ("works save", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),
-    ("works release", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),
+    (
+        "works save",
+        Holds::Never,
+        "writes only the database of the works, which has a lock of its own and no plan reads",
+    ),
+    (
+        "works release",
+        Holds::Never,
+        "writes only the database of the works, which has a lock of its own and no plan reads",
+    ),
     ("works hand", Holds::Always, RECORD_WRITER),
     ("works ask", Holds::Always, RECORD_WRITER),
     ("works wait", Holds::Always, RECORD_WRITER),
@@ -171,9 +347,17 @@ pub const POLICY: &[(&str, Holds, &str)] = &[
     ("works close", Holds::Always, RECORD_WRITER),
     ("works verify", Holds::Always, RECORD_WRITER),
     ("works withdraw", Holds::Always, RECORD_WRITER),
-    ("works-index", Holds::Never, "writes only the database of the works, which has a lock of its own and no plan reads"),
+    (
+        "works-index",
+        Holds::Never,
+        "writes only the database of the works, which has a lock of its own and no plan reads",
+    ),
     ("works-import", Holds::Always, RECORD_WRITER),
-    ("works-backup", Holds::Never, "writes the --output file, which no plan reads"),
+    (
+        "works-backup",
+        Holds::Never,
+        "writes the --output file, which no plan reads",
+    ),
 ];
 
 /// The leaves of [`META`] whose effect is not `read` and that [`POLICY`] does not judge.
@@ -226,12 +410,11 @@ impl ExcludeChange {
     fn undo(&self) {
         if self.created {
             let _ = std::fs::remove_file(&self.exclude);
-        } else if let Ok(text) = std::fs::read_to_string(&self.exclude) {
-            if let Some(before) = text.strip_suffix(&self.added) {
-                if let Ok(file) = std::fs::OpenOptions::new().write(true).open(&self.exclude) {
-                    let _ = file.set_len(before.len() as u64);
-                }
-            }
+        } else if let Ok(text) = std::fs::read_to_string(&self.exclude)
+            && let Some(before) = text.strip_suffix(&self.added)
+            && let Ok(file) = std::fs::OpenOptions::new().write(true).open(&self.exclude)
+        {
+            let _ = file.set_len(before.len() as u64);
         }
         if let Some(dir) = &self.info_dir {
             let _ = std::fs::remove_dir(dir);
@@ -551,7 +734,11 @@ mod tests {
 
     #[test]
     fn every_leaf_that_writes_is_judged_once() {
-        assert_eq!(unjudged(), Vec::<&str>::new(), "a leaf that writes must say whether it holds the repository write lock (`write_lock::POLICY`)");
+        assert_eq!(
+            unjudged(),
+            Vec::<&str>::new(),
+            "a leaf that writes must say whether it holds the repository write lock (`write_lock::POLICY`)"
+        );
         let mut seen = std::collections::BTreeSet::new();
         for (path, ..) in POLICY {
             assert!(

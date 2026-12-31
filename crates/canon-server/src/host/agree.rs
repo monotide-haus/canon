@@ -8,20 +8,20 @@ use std::time::Instant;
 use serde_json::json;
 
 use super::refs::{
-    chain, forget, held_by, host_tips, is_in, not_known, now, object, push, refs, refusal, tag,
-    vet, Move, Pins, Pushed, Tips,
+    Move, Pins, Pushed, Tips, chain, forget, held_by, host_tips, is_in, not_known, now, object,
+    push, refs, refusal, tag, vet,
 };
 use super::tend::{files_of, hosted};
 use super::trouble::Trouble;
 use super::{
-    log, Host, ASIDE, BRANCH, CODE, CONFIRMED, FETCH, HOSTED, OPERATION, PINS, PINS_BRANCH, PUSH,
-    REPLACED, TAKEN,
+    ASIDE, BRANCH, CODE, CONFIRMED, FETCH, HOSTED, Host, OPERATION, PINS, PINS_BRANCH, PUSH,
+    REPLACED, TAKEN, log,
 };
-use crate::code::{ask, Remote, FIRST_FETCH};
+use crate::code::{FIRST_FETCH, Remote, ask};
 use crate::git::Git;
 use crate::lfs;
-use crate::run::{Repository, StoreError, Writer, RECORDS_REF};
-use crate::store::{at, commit_object, history, records_tip, revision, unavailable, Note, Store};
+use crate::run::{RECORDS_REF, Repository, StoreError, Writer};
+use crate::store::{Note, Store, at, commit_object, history, records_tip, revision, unavailable};
 
 impl Store {
     /// Before a write: the folder is on the host's state and nothing lies aside, or the write is refused. `call` is its key.

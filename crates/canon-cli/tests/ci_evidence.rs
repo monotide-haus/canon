@@ -15,8 +15,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// What GitHub Actions sets, and what `--from-ci` reads.
@@ -168,10 +167,7 @@ fn records(repo: &Path, scenario: Option<&str>) -> Vec<Value> {
 }
 
 fn sha256_of(repo: &Path, path: &str) -> String {
-    format!(
-        "{:x}",
-        Sha256::digest(std::fs::read(repo.join(path)).unwrap())
-    )
+    canon_model::sha256_hex(std::fs::read(repo.join(path)).unwrap())
 }
 
 fn head(repo: &Path) -> String {
@@ -181,7 +177,9 @@ fn head(repo: &Path) -> String {
 // ── The shop repo: evidence.ci-run.* ──
 
 fn shop_feature() -> String {
-    let mut text = String::from("Feature: shop cart\n  # canon: {\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n");
+    let mut text = String::from(
+        "Feature: shop cart\n  # canon: {\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n",
+    );
     for n in 1..=6 {
         text.push_str(&format!(
             "\n  # canon: {{\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @shop.cart.0{n}\n  Scenario: Cart behavior number {n}\n    When the shopper does thing {n}\n    Then the cart shows result {n}\n"
@@ -457,7 +455,10 @@ fn evidence_ci_run_03_the_same_attempt_is_unchanged_and_another_attempt_is_new()
 fn evidence_ci_run_04_a_review_stays_current_when_ci_records_the_same_suite() {
     let dir = shop_repo();
     let repo = dir.path();
-    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n",
+    );
     write(repo, REPORT, SUITE);
     let first = plain_batch(repo, REPORT, &[]);
     assert_eq!(first.status.code(), Some(0), "{}", text(&first));
@@ -774,7 +775,9 @@ const GATE_FEATURE_IDS: [&str; 2] = ["game.run.01", "game.run.02"];
 
 /// A report of `n` passing cases: one for each scenario of the repo and `n - 2` with no scenario id.
 fn suite_of(n: usize) -> String {
-    let mut text = String::from("<testsuite>\n  <testcase name=\"game.run.01: health below zero keeps the run alive\"/>\n  <testcase name=\"game.run.02: a restart clears the score\"/>\n");
+    let mut text = String::from(
+        "<testsuite>\n  <testcase name=\"game.run.01: health below zero keeps the run alive\"/>\n  <testcase name=\"game.run.02: a restart clears the score\"/>\n",
+    );
     for i in 0..n.saturating_sub(2) {
         text.push_str(&format!("  <testcase name=\"helper {i}\"/>\n"));
     }
@@ -1114,8 +1117,7 @@ fn gate_ci_run_04_a_ci_record_of_a_dirty_work_tree_is_dirty_worktree() {
 /// gate.ci-run.05 (F4, failure path): `min_cases` is compared with `passed + failed` over the record's reports: 99 is short, 100 is whole.
 #[test]
 fn gate_ci_run_05_min_cases_decides_a_partial_run() {
-    let policy =
-        "lint:\n  rules:\n    ci-run: { level: error, options: { scope: [verifying, shipped], min_cases: 100 } }\n";
+    let policy = "lint:\n  rules:\n    ci-run: { level: error, options: { scope: [verifying, shipped], min_cases: 100 } }\n";
     let dir = gate_repo(policy);
     let repo = dir.path();
     write(repo, REPORT, &suite_of(99));
@@ -1257,8 +1259,9 @@ fn gate_ci_run_07_a_malformed_policy_fails_gate_check_naming_the_rule_and_the_op
         );
     }
     // A well-formed key is what it says, and `min_cases` with a scope is read.
-    let dir =
-        gate_repo("lint:\n  rules:\n    ci-run: { level: error, options: { scope: [verifying], min_cases: 5 } }\n");
+    let dir = gate_repo(
+        "lint:\n  rules:\n    ci-run: { level: error, options: { scope: [verifying], min_cases: 5 } }\n",
+    );
     assert_eq!(canon(dir.path(), &["gate", "check"]).status.code(), Some(0));
 }
 
@@ -1302,8 +1305,7 @@ fn ci_run_in(report: &Value) -> Value {
 /// gate.ci-run.09 (F5): `context` and `status` say the requirement in one line, and the level is `custom`.
 #[test]
 fn gate_ci_run_09_context_and_status_name_the_requirement() {
-    let policy =
-        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    ci-run: { level: error, options: { min_cases: 100 } }\n";
+    let policy = "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    ci-run: { level: error, options: { min_cases: 100 } }\n";
     let dir = gate_repo(policy);
     let repo = dir.path();
     let report = status(repo);
@@ -1344,7 +1346,10 @@ fn gate_ci_run_09_context_and_status_name_the_requirement() {
 /// gate.ci-run.10 (F5, failure path): without the rule there is no line.
 #[test]
 fn gate_ci_run_10_no_policy_no_ci_run_line() {
-    for policy in ["", "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n"] {
+    for policy in [
+        "",
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    ] {
         let dir = gate_repo(policy);
         let repo = dir.path();
         let report = status(repo);
@@ -1466,7 +1471,7 @@ fn evidence_add_141_a_report_naming_its_machine_has_one_digest_through_a_from_ci
     let repo = dir.path();
     let report = SUITE.replacen("<testsuite>", "<testsuite hostname=\"runner-7\">", 1);
     write(repo, REPORT, &report);
-    let stored = format!("{:x}", Sha256::digest(SUITE));
+    let stored = canon_model::sha256_hex(SUITE);
 
     let out = ci_batch(repo, REPORT, "1", &[]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));

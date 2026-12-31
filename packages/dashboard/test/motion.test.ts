@@ -156,7 +156,7 @@ const PANELS = {
   loading: "main [role='status'][aria-busy='true']",
   first: "#panel-trust-matrix",
   panels: "[id^='panel-']",
-  banner: "[data-slot='alert-banner']",
+  banner: "[data-slot='callout']",
   alert: "[role='alert']",
 };
 

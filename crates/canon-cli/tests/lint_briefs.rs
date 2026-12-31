@@ -132,7 +132,11 @@ fn base() -> TempDir {
     for status in ["specced", "building"] {
         ok(repo, &["subjects", "move", "demo", "--to", status]);
     }
-    write(repo, "docs/design/x.md", "# Design\n\n## Layer\n\nThe layer.\n\n## Module map {#module-map}\n\n```yaml\nmodules:\n  - name: records\n```\n");
+    write(
+        repo,
+        "docs/design/x.md",
+        "# Design\n\n## Layer\n\nThe layer.\n\n## Module map {#module-map}\n\n```yaml\nmodules:\n  - name: records\n```\n",
+    );
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-qm", "x"]);
     dir
@@ -207,9 +211,7 @@ fn breaking(rule: &str) -> Draft {
     let intent = "Visitors lose their cart when they switch devices.";
     let detail = "The server issues the session.";
     match rule {
-        "brief.section-missing" => {
-            swapped(FEATURE, "\n## Out of scope\n\nSocial sign-in.\n", "")
-        }
+        "brief.section-missing" => swapped(FEATURE, "\n## Out of scope\n\nSocial sign-in.\n", ""),
         "brief.section-order" => {
             let at = |heading: &str| FEATURE.find(heading).unwrap();
             let (questions, scope) = (at("## Questions"), at("## Out of scope"));
@@ -222,13 +224,17 @@ fn breaking(rule: &str) -> Draft {
         }
         "brief.placeholder" => swapped(FEATURE, "Social sign-in.", "TODO the providers."),
         "brief.flow-no-steps" => {
-            let text = FEATURE.replace("1. F1 The", "1. The").replace("2. F2 The", "2. The");
+            let text = FEATURE
+                .replace("1. F1 The", "1. The")
+                .replace("2. F2 The", "2. The");
             draft(text)
         }
         "brief.detail-mismatch" => swapped(FEATURE, "### F2 Failed", "### F3 Failed"),
         "brief.flow-uncovered" => draft(format!("{FEATURE}{APPROVED}")),
         "brief.flow-no-failure" => Draft {
-            scenarios: Some("Feature: Login\n\n  @subject:demo @flow:add-login.F1 @case:happy\n  @world.login.01\n  Scenario: Valid\n    Given a form\n\n  @subject:demo @flow:add-login.F2 @case:happy\n  @world.login.02\n  Scenario: Wrong\n    Given a form\n"),
+            scenarios: Some(
+                "Feature: Login\n\n  @subject:demo @flow:add-login.F1 @case:happy\n  @world.login.01\n  Scenario: Valid\n    Given a form\n\n  @subject:demo @flow:add-login.F2 @case:happy\n  @world.login.02\n  Scenario: Wrong\n    Given a form\n",
+            ),
             ..draft(format!("{FEATURE}{APPROVED}"))
         },
         "brief.chore-section" => swapped(
@@ -244,7 +250,9 @@ fn breaking(rule: &str) -> Draft {
         ),
         "brief.design-ref" => requiring(DESIGN),
         "brief.conditional-ref" => {
-            let mut draft = requiring("    conditional:\n      - id: core\n        when_touches: [\"src/**\"]\n        design:\n          paths: [\"docs/design/**/*.md\"]\n");
+            let mut draft = requiring(
+                "    conditional:\n      - id: core\n        when_touches: [\"src/**\"]\n        design:\n          paths: [\"docs/design/**/*.md\"]\n",
+            );
             draft.text = format!("---\ntouches: [src/login.rs]\n---\n\n{FEATURE}");
             draft
         }
@@ -253,30 +261,46 @@ fn breaking(rule: &str) -> Draft {
         "brief.stray-heading" => swapped(FEATURE, "## Intent", "## Notes\n\nText.\n\n## Intent"),
         "brief.set-aside" => Draft {
             config: PATTERNS.into(),
-            ..swapped(FEATURE, "None.\n", "- Rejected: a second cookie for each device.\n")
+            ..swapped(
+                FEATURE,
+                "None.\n",
+                "- Rejected: a second cookie for each device.\n",
+            )
         },
         "brief.legacy" => draft("# Add login\n\n## Why\n\nVisitors lose their cart.\n".into()),
         "prose.code-citation" => swapped(FEATURE, detail, "The server calls `issue_session`."),
         "prose.evaluative" => swapped(FEATURE, intent, "It is important that carts stay."),
         "prose.connective" => swapped(FEATURE, detail, "Therefore the server issues the session."),
         "prose.contrast" => swapped(FEATURE, detail, "The session is not a file but a cookie."),
-        "prose.colloquial" => swapped(FEATURE, "None.\n", "- 조직 밖 초대 대상자의 캘린더 공유 기본값이 맞는지 확인해요.\n"),
+        "prose.colloquial" => swapped(
+            FEATURE,
+            "None.\n",
+            "- 조직 밖 초대 대상자의 캘린더 공유 기본값이 맞는지 확인해요.\n",
+        ),
         "prose.degree" => swapped(FEATURE, detail, "The server issues the session very fast."),
-        "prose.sentence-length" => {
-            swapped(FEATURE, detail, &format!("The server {}waits.", "word ".repeat(40)))
-        }
+        "prose.sentence-length" => swapped(
+            FEATURE,
+            detail,
+            &format!("The server {}waits.", "word ".repeat(40)),
+        ),
         "prose.paragraph-length" => swapped(FEATURE, detail, &"The server waits. ".repeat(6)),
-        "prose.key-sentence" => {
-            swapped(FEATURE, " ==**The cart follows the account.**==", "")
-        }
+        "prose.key-sentence" => swapped(FEATURE, " ==**The cart follows the account.**==", ""),
         "prose.parenthetical" => swapped(
             FEATURE,
             detail,
             "The server (one of the pool) issues the session (a signed cookie) at once (within a second).",
         ),
-        "prose.decision-history" => swapped(FEATURE, detail, "The server has issued it since 2026-09-14."),
+        "prose.decision-history" => swapped(
+            FEATURE,
+            detail,
+            "The server has issued it since 2026-09-14.",
+        ),
         "prose.ai-vocabulary" => swapped(FEATURE, detail, "The server issues a robust session."),
-        "prose.ko-ending" => swapped(FEATURE, "None.\n", "- 조직 밖 초대 대상자의 캘린더 공유 기본값을 정해야 합니다.\n"),
+        "prose.ko-ending" => swapped(
+            FEATURE,
+            "None.\n",
+            "- 조직 밖 초대 대상자의 캘린더 공유 기본값을 정해야 합니다.\n",
+        ),
         "prose.ja-ending" => swapped(
             JAPANESE,
             "参加者の予定が見えない。",
@@ -285,7 +309,11 @@ fn breaking(rule: &str) -> Draft {
         "prose.ja-wording" => swapped(JAPANESE, "予定を表示する。", "予定を表示することができる。"),
         "prose.length" => swapped(FEATURE, intent, &format!("{intent} ").repeat(16)),
 
-        "brief.section-duplicate" => swapped(FEATURE, "## Questions", "## Intent\n\nAgain.\n\n## Questions"),
+        "brief.section-duplicate" => swapped(
+            FEATURE,
+            "## Questions",
+            "## Intent\n\nAgain.\n\n## Questions",
+        ),
         "brief.flow-duplicate-id" => swapped(FEATURE, "2. F2 The", "2. F1 The"),
         "brief.waiver-invalid" => draft(format!(
             "---\nwaive:\n  - rule: brief.nothing\n    section: intent\n    reason: why\n---\n\n{FEATURE}"
@@ -667,7 +695,9 @@ fn brief_set_aside_04_the_label_is_read_in_its_language_and_over_a_list() {
     );
 
     let waived = swapped(
-        &format!("---\nwaive:\n  - rule: brief.set-aside\n    section: questions\n    reason: told elsewhere\n---\n\n{FEATURE}"),
+        &format!(
+            "---\nwaive:\n  - rule: brief.set-aside\n    section: questions\n    reason: told elsewhere\n---\n\n{FEATURE}"
+        ),
         "None.\n",
         "- Rejected: a second cookie.\n",
     );

@@ -59,7 +59,11 @@ pub fn run_adopt(
                 )
             } else {
                 crate::json_out::mark_unchanged();
-                format!("canon subjects adopt: change `{}` is already linked to subject `{}`; nothing written", change_id.as_str(), subject_id.as_str())
+                format!(
+                    "canon subjects adopt: change `{}` is already linked to subject `{}`; nothing written",
+                    change_id.as_str(),
+                    subject_id.as_str()
+                )
             };
             let warnings: Vec<crate::json_out::Warning> =
                 crate::brief::adoption_warning(repo, &subject, change_id)
@@ -113,7 +117,11 @@ pub fn run_unadopt(
                 )
             } else {
                 crate::json_out::mark_unchanged();
-                format!("canon subjects unadopt: change `{}` is not linked to subject `{}`; nothing written", change_id.as_str(), subject_id.as_str())
+                format!(
+                    "canon subjects unadopt: change `{}` is not linked to subject `{}`; nothing written",
+                    change_id.as_str(),
+                    subject_id.as_str()
+                )
             };
             report_subject(
                 repo,
@@ -195,11 +203,18 @@ fn unadopt_change(
             "FLOW_TAGGED",
             format!(
                 "scenario(s) {} owned by subject `{}` carry a `@flow:{}.*` tag; unadopting the change would make them fall back to an older approval",
-                tagged.iter().map(|s| format!("`{s}`")).collect::<Vec<_>>().join(", "),
+                tagged
+                    .iter()
+                    .map(|s| format!("`{s}`"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 subject_id.as_str(),
                 change_id.as_str()
             ),
-            format!("remove or retag the `@flow:{0}.*` tags on those scenarios first, then run `canon subjects unadopt` again; to take the whole change out of the plan instead, a human decides with `canon changes defer {0}` or `canon changes drop {0}`", change_id.as_str()),
+            format!(
+                "remove or retag the `@flow:{0}.*` tags on those scenarios first, then run `canon subjects unadopt` again; to take the whole change out of the plan instead, a human decides with `canon changes defer {0}` or `canon changes drop {0}`",
+                change_id.as_str()
+            ),
         ));
     }
     let canon_yaml_path = resolve_canon_yaml(&resolved);
@@ -257,7 +272,11 @@ fn unadopt_change(
             );
             // Past the subject's write, the unlink is half done: a failure after the work began (exit 1), with the repair that finishes it.
             if on_subject && !dry_run {
-                let message = format!("subject `{}` no longer lists change `{}`, but the change record could not be written: {e}; complete the unlink with `{repair}`", subject_id.as_str(), change_id.as_str());
+                let message = format!(
+                    "subject `{}` no longer lists change `{}`, but the change record could not be written: {e}; complete the unlink with `{repair}`",
+                    subject_id.as_str(),
+                    change_id.as_str()
+                );
                 return Ok(UnadoptOutcome::Failed(
                     crate::cli_error::failed("CHANGE_ADOPTION_INCOMPLETE", message)
                         .reason("WRITE_FAILED")
@@ -368,20 +387,37 @@ pub(crate) fn adopt_change(
 fn change_not_found(repo: &Path, change_id: &ChangeId) -> CliError {
     let id = change_id.as_str();
     let changes = resolve_repo_root(repo).join(canon_model::paths::CHANGES_DIR);
-    let (message, hint) = match canon_ingest::plan_adapters::canon::left_brief(&changes, change_id) {
+    let (message, hint) = match canon_ingest::plan_adapters::canon::left_brief(&changes, change_id)
+    {
         Some(left) => {
             // A server has none of the product's files on its disk, so it cannot say that the plan is missing.
-            let nothing = if left.plan_exists || crate::served::served() { "" } else { ", where nothing is" };
-            let restore = if left.plan_exists { "" } else { "put the plan back or correct the path; " };
-            let steps = format!("{restore}list the folder of the plan under `plans.sources` in canon.yaml (the plan's change takes the id of its file name) and run `canon ingest-plans`; or, if this brief is the change itself, write its `Source:` line as a sentence, not a path alone, and run `canon ingest-plans`; then run `canon subjects adopt` again");
+            let nothing = if left.plan_exists || crate::served::served() {
+                ""
+            } else {
+                ", where nothing is"
+            };
+            let restore = if left.plan_exists {
+                ""
+            } else {
+                "put the plan back or correct the path; "
+            };
+            let steps = format!(
+                "{restore}list the folder of the plan under `plans.sources` in canon.yaml (the plan's change takes the id of its file name) and run `canon ingest-plans`; or, if this brief is the change itself, write its `Source:` line as a sentence, not a path alone, and run `canon ingest-plans`; then run `canon subjects adopt` again"
+            );
             (
                 format!("change `{id}` does not exist: the `Source:` line of {} points at {}{nothing}, so the change is left to that external plan", left.brief, left.plan),
                 crate::served::or(&steps, "whoever runs the server imports the change from that plan; then run `canon subjects adopt` again").to_string(),
             )
         }
         None => (
-            format!("change `{id}` does not exist{}", crate::served::or(" (import it with `canon ingest-plans` first)", "")),
-            format!("{}check the id against the changes `canon status` lists, then run `canon subjects adopt` again", crate::served::or("import the change with `canon ingest-plans`, or ", "")),
+            format!(
+                "change `{id}` does not exist{}",
+                crate::served::or(" (import it with `canon ingest-plans` first)", "")
+            ),
+            format!(
+                "{}check the id against the changes `canon status` lists, then run `canon subjects adopt` again",
+                crate::served::or("import the change with `canon ingest-plans`, or ", "")
+            ),
         ),
     };
     crate::cli_error::refused("CHANGE_NOT_FOUND", message).hint(atip::Hint::text(hint))

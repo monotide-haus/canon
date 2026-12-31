@@ -272,8 +272,12 @@ fn obligation_violation(
             "{sample} and has no audit record — an external evaluator must re-audit it; record its result with `canon evidence audit <SCENARIO_ID>`"
         ),
         AuditState::Indeterminate(record) => {
-            let (id, version) = record.audit.as_ref().map_or(("?", "?"), |a| (a.evaluator_id.as_str(), a.evaluator_version.as_str()));
-            format!("{sample}, but its latest audit is indeterminate (evaluator `{id}` {version}) — an undecided audit is not an audit; have the evaluator re-audit it")
+            let (id, version) = record.audit.as_ref().map_or(("?", "?"), |a| {
+                (a.evaluator_id.as_str(), a.evaluator_version.as_str())
+            });
+            format!(
+                "{sample}, but its latest audit is indeterminate (evaluator `{id}` {version}) — an undecided audit is not an audit; have the evaluator re-audit it"
+            )
         }
         AuditState::Confirmed(_) | AuditState::Refuted(_) => return None,
     };
@@ -346,7 +350,7 @@ mod tests {
     use crate::ledger::latest_verdicts;
     use crate::lint::LintPolicy;
     use crate::policy::PolicyResolution;
-    use crate::{set_aside::SetAside, Derived};
+    use crate::{Derived, set_aside::SetAside};
     use std::collections::BTreeSet;
 
     fn sample(rate: f64, seed: &str) -> AuditSample {

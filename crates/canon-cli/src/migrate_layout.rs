@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use canon_model::evidence_file::{self, is_summary};
-use canon_model::{paths, RawRecord, RecordKind};
+use canon_model::{RawRecord, RecordKind, paths};
 use canon_store::evidence_files;
 use canon_store::git_tier::GitTier;
 use canon_store::partition::{expected_relative_path, hive_object_key};
@@ -23,7 +23,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 use crate::safety::Effect;
 
 /// The longest pause between two records of one command's file.
@@ -255,7 +255,10 @@ pub(crate) fn plan(repo: &Path) -> Result<Option<Planned>, CliError> {
     for path in &misnamed.left {
         crate::json_out::warn(
             "RECORD_MISNAMED",
-            format!("`{}` has a name that is not the one its content makes, and no file of the right name holds the same: it stays as it is, and `canon gate check` reports it", relative(repo, path)),
+            format!(
+                "`{}` has a name that is not the one its content makes, and no file of the right name holds the same: it stays as it is, and `canon gate check` reports it",
+                relative(repo, path)
+            ),
         );
     }
     let records = fingerprint_of(repo, &roots, &misnamed)?;
@@ -717,7 +720,7 @@ fn fingerprint_of(repo: &Path, roots: &Roots, misnamed: &Misnamed) -> Result<Str
                 unsound
                     .filter(|(path, _)| !misnamed.copies.contains_key(&root.join(path)))
                     .map(|(_, bytes)| {
-                        let bytes = format!("{:x}", Sha256::digest(bytes));
+                        let bytes = canon_model::sha256_hex(bytes);
                         (staged, kind.as_str(), bytes)
                     }),
             );
@@ -746,7 +749,10 @@ fn fingerprint_of(repo: &Path, roots: &Roots, misnamed: &Misnamed) -> Result<Str
     for (staged, kind, digest) in found {
         hash.update(format!("{staged} {kind} {digest}\n"));
     }
-    Ok(format!("sha256:{:x}", hash.finalize()))
+    Ok(format!(
+        "sha256:{}",
+        canon_model::hex_lower(hash.finalize())
+    ))
 }
 
 fn invalid(repo: &Path, path: &Path, why: &str) -> CliError {

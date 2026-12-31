@@ -1,9 +1,9 @@
 //! `canon evidence add-all`: one record per owner of a report's cases, staged and promoted as one batch.
 
-use super::args::{normalized_strings, warn_unmatched_surface_refs, EvidenceArgs};
+use super::args::{EvidenceArgs, normalized_strings, warn_unmatched_surface_refs};
 use super::briefs::{
-    all_held, allow_briefs, brief_override_of, carried_among, holds_of, overrides_of,
-    say_held_back, say_override, unapproved, BriefHold, BriefRefusal,
+    BriefHold, BriefRefusal, all_held, allow_briefs, brief_override_of, carried_among, holds_of,
+    overrides_of, say_held_back, say_override, unapproved,
 };
 use super::own_looks::{own_look_line, own_look_refusal, own_looks, say_looked_at};
 use super::record::{committed, record_body, repeats_of_latest, with_proof_of};
@@ -18,7 +18,7 @@ use crate::brief::Carried;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::gate::evidence_staging_dir;
 use canon_gate::lint::RuleId;
-use canon_gate::{scan_note_text, GateCtx};
+use canon_gate::{GateCtx, scan_note_text};
 use canon_model::{Actor, ChangeId, Envelope, EvidenceRecord, RawRecord, RecordKind, ScenarioId};
 use canon_store::git_tier::GitTier;
 use canon_store::storage::Attachments;
@@ -363,7 +363,13 @@ pub(crate) fn run_add_all(
     for ((record, id), repeat) in records.iter().zip(&recorded).zip(&repeats) {
         if let Some(existing) = repeat {
             let eff = record.effective_verdict();
-            crate::say!(args.json, "canon evidence add: unchanged — an identical record for {} (verdict {}) is already {}; nothing written", id.as_str(), verdict_slug(eff), existing.describe());
+            crate::say!(
+                args.json,
+                "canon evidence add: unchanged — an identical record for {} (verdict {}) is already {}; nothing written",
+                id.as_str(),
+                verdict_slug(eff),
+                existing.describe()
+            );
             unchanged.push(EvidenceRecordEntry {
                 landing: existing.landing(),
                 subject: id.as_str().to_string(),
@@ -481,7 +487,11 @@ pub(crate) fn run_add_all(
     written.extend(unchanged);
     let mut skipped = Vec::new();
     for (id, case) in &batch.unindexed {
-        crate::say!(json, "canon evidence add: skipped {id} — not an indexed scenario of spec root `{}` (case `{case}`); index it (`canon inventory sync`) or fix the test name", project_id.as_str());
+        crate::say!(
+            json,
+            "canon evidence add: skipped {id} — not an indexed scenario of spec root `{}` (case `{case}`); index it (`canon inventory sync`) or fix the test name",
+            project_id.as_str()
+        );
         skipped.push(SkippedCase {
             scenario_id: id.clone(),
             case: case.clone(),
@@ -682,13 +692,13 @@ fn land_batch_inner(
                 return Err(unwritable(
                     "WRITE_DENIED",
                     format!("{} is read-only", dir.display()),
-                ))
+                ));
             }
             Err(e) => {
                 return Err(unwritable(
                     crate::read_cause::write_code_of_text(&e.to_string()),
                     format!("cannot prepare {}: {e}", dir.display()),
-                ))
+                ));
             }
         }
     }
@@ -733,7 +743,9 @@ fn land_batch_inner(
                 } else {
                     refusal.lines.trim_end().to_string()
                 };
-                let error = format!("promoting the {count} record(s) of the batch ({staged}) was refused after the gate had passed them: {why}; they stay staged");
+                let error = format!(
+                    "promoting the {count} record(s) of the batch ({staged}) was refused after the gate had passed them: {why}; they stay staged"
+                );
                 let _ = held.stored();
                 *stopped = Some(Stopped);
                 return Err(crate::cli_error::failed("EVIDENCE_INCOMPLETE", error).reason(refusal.error.code()).hint(atip::Hint::text("read what was done (`canon gate promote --dry-run`), then run `canon gate promote` to finish")));
@@ -991,8 +1003,8 @@ mod tests {
 
     /// A report-derived record the gate passed but refuses while promoting yields `EVIDENCE_INCOMPLETE`, not an input batch error.
     #[test]
-    fn atip_codeexit_05_a_refusal_found_while_promoting_is_evidence_incomplete_without_an_input_pointer(
-    ) {
+    fn atip_codeexit_05_a_refusal_found_while_promoting_is_evidence_incomplete_without_an_input_pointer()
+     {
         let (tmp, ledger_root, files) = batch_fixture();
         let repo = tmp.path();
         let implementer = || Actor::new("impl", RoleId::parse("implementer").unwrap());

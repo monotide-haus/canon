@@ -34,8 +34,8 @@ use std::fs;
 use std::io::Read as _;
 use std::path::Path;
 
-use atip::plan::{self as contract, PlanDigest, DIGEST_PREFIX};
 use atip::Step;
+use atip::plan::{self as contract, DIGEST_PREFIX, PlanDigest};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
@@ -390,7 +390,10 @@ pub(crate) fn digest_named(given: &str) -> String {
 /// `PLAN_STALE`, its preview step leading `meta.next`.
 fn refuse_stale(stale: contract::Failure) -> CliError {
     for step in &stale.next {
-        crate::json_out::prepend_next(Plan::next_of(step, "the plan changed or the digest is not this command's; plan it again, review it, then commit it"));
+        crate::json_out::prepend_next(Plan::next_of(
+            step,
+            "the plan changed or the digest is not this command's; plan it again, review it, then commit it",
+        ));
     }
     stale.error
 }
@@ -407,7 +410,10 @@ fn nothing_shown(note: Option<&Note>, operation: &str, arguments: &Map<String, V
         let finished = Step::new(operation, arguments.clone())
             .with("commit", true)
             .with("planDigest", digest);
-        crate::json_out::prepend_next(Plan::next_of(&finished, "the preview did not hold the words this commit adds: this is the finished call, with the digest the preview showed"));
+        crate::json_out::prepend_next(Plan::next_of(
+            &finished,
+            "the preview did not hold the words this commit adds: this is the finished call, with the digest the preview showed",
+        ));
         return error.hint(
             atip::Hint::from(finished).with_text("a preview given the same words needs no digest"),
         );
@@ -573,13 +579,12 @@ impl Plan {
             }
         }
         #[cfg(debug_assertions)]
-        if commit {
-            if let Some(millis) = std::env::var("CANON_TEST_PAUSE_AFTER_GATE_MS")
+        if commit
+            && let Some(millis) = std::env::var("CANON_TEST_PAUSE_AFTER_GATE_MS")
                 .ok()
                 .and_then(|text| text.parse::<u64>().ok())
-            {
-                std::thread::sleep(std::time::Duration::from_millis(millis));
-            }
+        {
+            std::thread::sleep(std::time::Duration::from_millis(millis));
         }
         Ok(commit)
     }
@@ -661,9 +666,13 @@ impl Plan {
             } else if complete {
                 "a person reads the list and decides, then commits it".to_string()
             } else if commit.arguments.contains_key("planDigest") {
-                format!("a person reads the list and decides, then commits it with {words} and --approver; {delegated}")
+                format!(
+                    "a person reads the list and decides, then commits it with {words} and --approver; {delegated}"
+                )
             } else {
-                format!("a person reads the list and decides, previews it again with {words} and --approver, then commits it with the step that preview gives; {delegated}")
+                format!(
+                    "a person reads the list and decides, previews it again with {words} and --approver, then commits it with the step that preview gives; {delegated}"
+                )
             };
             crate::json_out::data_with_next(
                 command,

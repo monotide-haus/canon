@@ -11,14 +11,14 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use canon_model::files::canon_yaml::RoadmapWorks;
-use rusqlite::{params, OptionalExtension as _};
+use rusqlite::{OptionalExtension as _, params};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::count::{count, Tree, Unread};
+use super::count::{Tree, Unread, count};
 use super::{load_effective_roadmap_section, milestones};
-use crate::cli_error::{failed, refused, CliError};
-use crate::items::{scenarios, Fate, Lines};
+use crate::cli_error::{CliError, failed, refused};
+use crate::items::{Fate, Lines, scenarios};
 use crate::works::compare::ItemRef;
 use crate::works::db::DbError;
 use crate::works::find::{self, Found};
@@ -455,13 +455,13 @@ impl<'p> Roadmaps<'p> {
                 return Ok(Roadmap {
                     is_closed: true,
                     ..Roadmap::default()
-                })
+                });
             }
             _ => {
                 return Ok(Roadmap::not_read(
                     repository,
                     "no canon server says what that repository holds",
-                ))
+                ));
             }
         };
         if let Some(why) = &covered.not_ready {
@@ -476,7 +476,7 @@ impl<'p> Roadmaps<'p> {
                     return Ok(Roadmap::not_read(
                         repository,
                         "the server has not read its roadmap yet",
-                    ))
+                    ));
                 }
             }
         };
@@ -661,10 +661,10 @@ impl<'p> Roadmaps<'p> {
         }
         for raw in direct {
             let (repository, mid) = parse_milestone_ref(raw, default_repo);
-            if let Some(roadmap) = self.read.get(repository) {
-                if let Some(at) = roadmap.milestones.iter().position(|held| held.id == mid) {
-                    found.insert((repository, at));
-                }
+            if let Some(roadmap) = self.read.get(repository)
+                && let Some(at) = roadmap.milestones.iter().position(|held| held.id == mid)
+            {
+                found.insert((repository, at));
             }
         }
         unknown.closed_repositories = Some(closed).filter(|count| *count > 0);

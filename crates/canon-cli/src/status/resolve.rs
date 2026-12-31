@@ -5,7 +5,7 @@ use std::path::Path;
 
 use canon_gate::review_gate::open_blockers;
 use canon_gate::spec_coverage::{latest_scenarios, latest_subjects, subject_change_ids};
-use canon_gate::{latest_verdicts, GateContext, GateCtx, PolicyResolution};
+use canon_gate::{GateContext, GateCtx, PolicyResolution, latest_verdicts};
 use canon_model::{ChangeId, ProjectId, Scenario, ScenarioId, Subject};
 use canon_policy::SchemaRegistry;
 use chrono::Utc;
@@ -19,10 +19,10 @@ use crate::status::assemble::{
     gate_findings, lint_standing, record_warnings,
 };
 use crate::status::report::{NextStep, StatusReport, StepActor, SubjectSummary};
-use crate::status::steps::{awaits_brief, project_flag, subject_steps, StepInputs};
-use crate::status::subjects::{rank, summarize, Derived, Joins};
+use crate::status::steps::{StepInputs, awaits_brief, project_flag, subject_steps};
+use crate::status::subjects::{Derived, Joins, rank, summarize};
 use crate::status::totals::junit_index;
-use crate::status::{policy_diagnosis, policy_step, DISPLAY_ORDER, NEXT_ORDER};
+use crate::status::{DISPLAY_ORDER, NEXT_ORDER, policy_diagnosis, policy_step};
 
 /// Build the report for an already-resolved repo root. The caller has
 /// refreshed a stale scenario index (a writer that reports does, first);

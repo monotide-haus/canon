@@ -3,8 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use canon_model::work_event::{Assignment, Deliverable, SearchNote};
 use canon_model::WorkContent;
+use canon_model::work_event::{Assignment, Deliverable, SearchNote};
 
 use super::act::{self, Call};
 use super::arguments::at;
@@ -13,7 +13,7 @@ use super::open::{names, notes, pairs, warn_unsearched};
 use super::open_state;
 use super::report::WorkEventReport;
 use crate::cli::works::WorkSearchedArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// The notes `args` give. Every row they name has to be delivered by the work and to have its record whole. Beside a
 /// `--closest` of the same row, `--looked` and `--words` are not recorded, as an opening records none.

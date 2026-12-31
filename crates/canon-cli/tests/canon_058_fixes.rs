@@ -90,7 +90,10 @@ fn init_repo() -> TempDir {
     .unwrap();
     std::fs::create_dir_all(r.join(".canon/specs/kind=feature/area=demo")).unwrap();
     std::fs::write(r.join(".canon/format"), "0.58\n").unwrap();
-    policy::put(r, "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        r,
+        "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     std::fs::write(
         r.join(".canon/specs/kind=feature/area=demo/flow.feature"),
         "Feature: demo flow\n  # canon: {\"schema\":1,\"at\":\"2026-12-18T00:00:00Z\",\"actor\":{\"agent_id\":\"seed\"}}\n\n  # canon: {\"schema\":1,\"at\":\"2026-12-18T00:00:00Z\",\"actor\":{\"agent_id\":\"seed\"}}\n  @subject:demo\n  @case:happy\n  @demo.flow.01\n  Scenario: Demo happy path\n    Given a demo setup\n    When it runs\n    Then it passes\n",

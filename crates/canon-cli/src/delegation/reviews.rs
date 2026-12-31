@@ -2,11 +2,11 @@
 
 use super::scope::out_of_scope;
 use super::standing::{read, reviews_hold};
-use super::touches::{risks, BriefFacts};
+use super::touches::{BriefFacts, risks};
 use crate::brief_bind::Judge;
 use crate::brief_words::Words;
-use canon_gate::lint::RuleId;
 use canon_gate::GateContext;
+use canon_gate::lint::RuleId;
 use canon_ingest::contract;
 use canon_ingest::contract::{ContractChanges, Standing as BriefStanding};
 use canon_model::files::brief::{BriefRead, Touch};
@@ -264,7 +264,12 @@ pub(crate) fn round_call(ctx: &GateContext, change: &ChangeId, round: u32) -> (S
     match plan_limit(ctx, change) {
         Some(limit) if refused && round > limit.round => (
             format!("--round {round} --escalation <ref>"),
-            format!("; round {round} is past {}: the team rule sends the open P0/P1 findings to the human after round {}, so the round needs an escalation to the human, recorded with `--escalation <ref>` ({})", limit.named(" review rounds"), limit.round, crate::round_cap::ESCALATION_SHAPES),
+            format!(
+                "; round {round} is past {}: the team rule sends the open P0/P1 findings to the human after round {}, so the round needs an escalation to the human, recorded with `--escalation <ref>` ({})",
+                limit.named(" review rounds"),
+                limit.round,
+                crate::round_cap::ESCALATION_SHAPES
+            ),
         ),
         _ => (format!("--round {round}"), String::new()),
     }

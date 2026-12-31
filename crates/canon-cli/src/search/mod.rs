@@ -24,7 +24,7 @@ use serde::Serialize;
 use crate::cli::top::{SearchArgs, TraceArgs};
 use crate::cli_error::CliErrorExt as _;
 use crate::json_out::Report;
-use index::{snippet, Index, IndexError, IndexInfo, Seed};
+use index::{Index, IndexError, IndexInfo, Seed, snippet};
 use inputs::{Corpus, InputError};
 
 /// The node kinds: every record kind in the index, and `brief` (a section or a flow step).
@@ -160,7 +160,12 @@ fn load_corpus(command: &str, repo: &std::path::Path, json: bool) -> Result<Corp
         }
     };
     if let Some(why) = &corpus.references_unchecked {
-        crate::json_out::warn("REFERENCES_UNCHECKED", format!("{command}: the references of the records were not checked, so the index holds no placeholder node ({why})"));
+        crate::json_out::warn(
+            "REFERENCES_UNCHECKED",
+            format!(
+                "{command}: the references of the records were not checked, so the index holds no placeholder node ({why})"
+            ),
+        );
     }
     Ok(corpus)
 }

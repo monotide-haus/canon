@@ -36,13 +36,13 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::code::{CredentialFiles, Credentials, Remote};
 use crate::config::Config;
-use crate::run::Repository;
 #[cfg(doc)]
 use crate::run::RECORDS_REF;
+use crate::run::Repository;
 #[cfg(doc)]
 use crate::store::Store;
 use trouble::Trouble;
@@ -177,7 +177,7 @@ fn log(event: &str, repository: &Repository, facts: &Value) {
 
 #[cfg(test)]
 mod tests {
-    use super::refs::{judge, Pushed};
+    use super::refs::{Pushed, judge};
 
     #[test]
     fn only_words_that_say_so_count_as_a_refusal() {

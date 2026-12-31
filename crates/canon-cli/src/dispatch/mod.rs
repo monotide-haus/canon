@@ -109,15 +109,15 @@ use crate::context::resolve_canon_yaml;
 
 pub(crate) use begin::validate_task_binding;
 pub use begin::{
-    begin, parse_prompt_bundle, parse_run_id, parse_task_id, run_begin, Begun, DispatchArgError,
-    DispatchBeginReport, DispatchBinding, DispatchMetadata,
+    Begun, DispatchArgError, DispatchBeginReport, DispatchBinding, DispatchMetadata, begin,
+    parse_prompt_bundle, parse_run_id, parse_task_id, run_begin,
 };
 pub use diff::{
-    diff, run_diff, ClassifiedEdge, DispatchDiffReport, EdgeClass, EdgeCounts, EdgeEntry,
-    PlanActualDiff, TaskEdge,
+    ClassifiedEdge, DispatchDiffReport, EdgeClass, EdgeCounts, EdgeEntry, PlanActualDiff, TaskEdge,
+    diff, run_diff,
 };
 pub(crate) use end::read_dispatched_manifest;
-pub use end::{end, parse_run_status, run_end, run_status_parser, DispatchEndReport, Ended};
+pub use end::{DispatchEndReport, Ended, end, parse_run_status, run_end, run_status_parser};
 pub use error::DispatchError;
 
 /// The private side-channel directory a dispatch record lands under,
@@ -508,7 +508,11 @@ mod store_tests {
         other.envelope.actor.model = Some("another-model".into());
         other.envelope.at += TimeDelta::seconds(1);
         persist_run(&store, &other).expect("other content is a new version");
-        assert_eq!(run_versions(tmp.path()), stored + 1, "the other content is stored as a new version, neither dropped nor written over the first");
+        assert_eq!(
+            run_versions(tmp.path()),
+            stored + 1,
+            "the other content is stored as a new version, neither dropped nor written over the first"
+        );
         let rows = queried_runs(tmp.path());
         assert_eq!(rows.len(), 1, "one run_id resolves to one row: {rows:?}");
         assert!(

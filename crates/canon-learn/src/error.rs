@@ -13,7 +13,9 @@ pub enum LearnError {
     /// time — fail loud, not fail soft"). Distinct from
     /// [`LearnError::JoinKey`] — the role slug itself may be
     /// perfectly well-formed and still be unregistered.
-    #[error("role {0:?} is not registered in this repo's role registry (canon.yaml `learn.roles`, or the built-in set)")]
+    #[error(
+        "role {0:?} is not registered in this repo's role registry (canon.yaml `learn.roles`, or the built-in set)"
+    )]
     UnregisteredRole(String),
 
     /// A [`crate::trajectory::Trajectory`] was constructed with zero
@@ -28,7 +30,9 @@ pub enum LearnError {
     /// segment — the regime key's role is the single retrieval axis
     /// (design decision 2), so every verdict folded into one trajectory
     /// must agree with it.
-    #[error("verdict role {verdict_role:?} does not match this trajectory's regime_key role {regime_role:?}")]
+    #[error(
+        "verdict role {verdict_role:?} does not match this trajectory's regime_key role {regime_role:?}"
+    )]
     VerdictRoleMismatch {
         verdict_role: String,
         regime_role: String,
@@ -91,9 +95,7 @@ pub enum LearnError {
     /// BOTH coordinates: the likeliest way to reach it is an id that DOES
     /// exist, under a different regime, and an error naming only the id
     /// would send its reader hunting for a row sitting right there.
-    #[error(
-        "delete_by_id: no stored trajectory matches id {id:?} under regime_key {regime_key:?}"
-    )]
+    #[error("delete_by_id: no stored trajectory matches id {id:?} under regime_key {regime_key:?}")]
     UnknownTrajectoryRow { regime_key: String, id: String },
 
     /// `demote_strategy` (or `StrategyStore::find_by_id`/`mark_demoted`)
@@ -114,7 +116,9 @@ pub enum LearnError {
     /// "must not leave a trajectory pending once a covering verdict
     /// arrives" — allowing this call would let a caller re-open an
     /// already-resolved trajectory).
-    #[error("mark_trajectory_verdict cannot set VerdictOutcome::Pending — Pending is only the unset default, never a covering-verdict write")]
+    #[error(
+        "mark_trajectory_verdict cannot set VerdictOutcome::Pending — Pending is only the unset default, never a covering-verdict write"
+    )]
     CannotMarkVerdictPending,
 
     /// `canon.yaml`'s `learn:` section failed to parse.

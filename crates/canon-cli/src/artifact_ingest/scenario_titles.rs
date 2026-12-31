@@ -277,9 +277,9 @@ fn compact_scenario_title(raw: &str) -> String {
 mod tests {
     use super::*;
     use crate::artifact_ingest::identity::event_project_id;
-    use crate::artifact_ingest::regime_evidence::group_by_regime;
     use crate::artifact_ingest::regime_evidence::AntecedentIndex;
     use crate::artifact_ingest::regime_evidence::DerivedVerdict;
+    use crate::artifact_ingest::regime_evidence::group_by_regime;
     use crate::artifact_ingest::tests::derived_from;
     use crate::artifact_ingest::tests::finding;
     use crate::artifact_ingest::tests::regime;
@@ -386,7 +386,10 @@ mod tests {
                 "2026-07-14T21:38:36Z",
             )],
         );
-        assert_eq!(task, "platformer.moving.01: review attestation — A moving platform carries the standing player");
+        assert_eq!(
+            task,
+            "platformer.moving.01: review attestation — A moving platform carries the standing player"
+        );
     }
 
     #[test]
@@ -459,7 +462,10 @@ mod tests {
                 serde_json::json!({"at": "2026-07-14T19:27:35Z", "kind": "scenario", "scenario_id": "platformer.moving.03", "title": "No project_id at all"}),
             ),
         ]);
-        assert!(index.titles.is_empty(), "a blank title, an absent title, and an absent project_id each contribute nothing: {index:?}");
+        assert!(
+            index.titles.is_empty(),
+            "a blank title, an absent title, and an absent project_id each contribute nothing: {index:?}"
+        );
     }
 
     #[test]

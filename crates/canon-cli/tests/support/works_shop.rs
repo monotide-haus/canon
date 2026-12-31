@@ -5,10 +5,10 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
 use canon_model::{
-    paths, Actor, ChangeId, Envelope, RecordKind, RoleId, Subject, SubjectId, SubjectStatus,
-    WorkEvent,
+    Actor, ChangeId, Envelope, RecordKind, RoleId, Subject, SubjectId, SubjectStatus, WorkEvent,
+    paths,
 };
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::hermetic;

@@ -55,12 +55,14 @@ fn fresh_repo_with_tasks() -> tempfile::TempDir {
         &["config", "user.email", "t@example.com"],
         &["commit", "-q", "--allow-empty", "-m", "x"],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     ok(
         run_canon(&["init", "--no-agents-md", "--no-policy"], repo),

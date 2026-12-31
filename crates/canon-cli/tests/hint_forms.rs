@@ -183,8 +183,8 @@ fn nodes(command: &clap::Command, path: &mut Vec<String>, out: &mut Vec<(Vec<Str
 /// The hints the binary builds at run time (the removed-spelling hints of `canon brief` and `canon report` run bare,
 /// the usage hints made from the clap tree): every group run bare, every leaf with an option it does not have.
 #[test]
-fn atip_contract11_10_every_hint_the_binary_prints_for_a_bare_group_or_a_bad_option_follows_the_rule(
-) {
+fn atip_contract11_10_every_hint_the_binary_prints_for_a_bare_group_or_a_bad_option_follows_the_rule()
+ {
     let root = canon_cli::cli::command();
     let mut all = Vec::new();
     nodes(&root, &mut Vec::new(), &mut all);

@@ -10,12 +10,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_model::envelope_check::{line_digest, validate_kind_matches_content, validate_line};
-use canon_model::{layout, EvidenceViolation, PreservationEvent, RawRecord, RecordKind};
+use canon_model::{EvidenceViolation, PreservationEvent, RawRecord, RecordKind, layout};
 use serde::Deserialize as _;
-use serde_json::value::RawValue;
 use serde_json::Value;
+use serde_json::value::RawValue;
 
-use crate::git_tier::{read_counted, GitTier};
+use crate::git_tier::{GitTier, read_counted};
 use crate::tier::StoreError;
 
 const KIND: RecordKind = RecordKind::PreservationEvent;

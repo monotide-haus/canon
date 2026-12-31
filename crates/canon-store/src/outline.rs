@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
-use canon_model::evidence::{EvidenceViolation, RawRecord};
 use canon_model::ScenarioId;
+use canon_model::evidence::{EvidenceViolation, RawRecord};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 

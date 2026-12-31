@@ -10,12 +10,12 @@ use std::path::PathBuf;
 use canon_model::envelope::RecordKind;
 use canon_model::{CanonRecord as _, DirectiveEvent};
 use canon_store::git_tier::GitTier;
-use rusqlite::{params, OptionalExtension as _};
+use rusqlite::{OptionalExtension as _, params};
 use serde::Deserialize as _;
 
 use crate::brief_approve::sha256_hex;
 use crate::works::db::Db;
-use crate::works::index::{shown, IndexError, ListedFiles};
+use crate::works::index::{IndexError, ListedFiles, shown};
 
 /// Begins what is noted when the files cannot be told by their times: the digest of what they said follows.
 const READ_AGAIN: &str = "?";

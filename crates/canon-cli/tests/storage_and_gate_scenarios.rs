@@ -20,7 +20,6 @@ use canon_store::git_tier::GitTier;
 use canon_store::tier::{Tier, TierQuery};
 use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 mod support;
@@ -41,7 +40,7 @@ fn stdout_json(o: &Output) -> Value {
 }
 
 fn sha(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 /// Every file under `dir` (but `.git`) with its bytes: equal snapshots mean an unchanged tree.
@@ -318,8 +317,8 @@ fn evidence_add_121_an_approval_payload_prints_the_exact_bytes_to_sign_and_write
 }
 
 #[test]
-fn evidence_add_130_an_approval_payload_for_a_scenario_the_index_does_not_hold_is_refused_and_prints_no_bytes(
-) {
+fn evidence_add_130_an_approval_payload_for_a_scenario_the_index_does_not_hold_is_refused_and_prints_no_bytes()
+ {
     let repo = new_repo();
     let before = snapshot(repo.path());
     let args = [
@@ -423,8 +422,8 @@ fn evidence_add_130_an_approval_payload_for_a_scenario_the_index_does_not_hold_i
 }
 
 #[test]
-fn evidence_add_122_an_approval_payload_is_refused_without_a_task_or_scenario_or_with_an_unreadable_time_and_prints_no_bytes(
-) {
+fn evidence_add_122_an_approval_payload_is_refused_without_a_task_or_scenario_or_with_an_unreadable_time_and_prints_no_bytes()
+ {
     let repo = new_repo();
     let before = snapshot(repo.path());
 
@@ -579,8 +578,8 @@ fn inflate(repo: &Path) {
 }
 
 #[test]
-fn tier_storage_12_ledger_compact_previews_the_superseded_versions_then_moves_them_on_the_previewed_digest(
-) {
+fn tier_storage_12_ledger_compact_previews_the_superseded_versions_then_moves_them_on_the_previewed_digest()
+ {
     let dir = compact_repo();
     let repo = dir.path();
     for offset in [0, 10, 20] {
@@ -652,8 +651,8 @@ fn tier_storage_12_ledger_compact_previews_the_superseded_versions_then_moves_th
 }
 
 #[test]
-fn tier_storage_13_ledger_compact_refuses_a_plan_that_changed_a_commit_without_a_digest_and_a_ledger_with_no_archive(
-) {
+fn tier_storage_13_ledger_compact_refuses_a_plan_that_changed_a_commit_without_a_digest_and_a_ledger_with_no_archive()
+ {
     let dir = compact_repo();
     let repo = dir.path();
     for offset in [0, 10, 20] {
@@ -703,8 +702,8 @@ fn tier_storage_13_ledger_compact_refuses_a_plan_that_changed_a_commit_without_a
 // ───────────────────────── export ─────────────────────────
 
 #[test]
-fn tier_storage_14_export_prints_a_redacted_retention_manifest_and_writes_it_to_a_private_file_on_request(
-) {
+fn tier_storage_14_export_prints_a_redacted_retention_manifest_and_writes_it_to_a_private_file_on_request()
+ {
     let repo = new_repo();
     let out = repo.canon(&["export", "--kind", "scenario", "--json"]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
@@ -770,8 +769,8 @@ fn tier_storage_14_export_prints_a_redacted_retention_manifest_and_writes_it_to_
 }
 
 #[test]
-fn tier_storage_15_export_refuses_sensitive_records_without_policy_permission_an_unknown_kind_and_an_unreadable_bound(
-) {
+fn tier_storage_15_export_refuses_sensitive_records_without_policy_permission_an_unknown_kind_and_an_unreadable_bound()
+ {
     let repo = new_repo();
     let before = snapshot(repo.path());
 
@@ -866,8 +865,8 @@ fn out_text(o: &Output) -> String {
 }
 
 #[test]
-fn tier_storage_16_purge_previews_the_removal_set_then_deletes_exactly_that_set_on_the_previewed_digest(
-) {
+fn tier_storage_16_purge_previews_the_removal_set_then_deletes_exactly_that_set_on_the_previewed_digest()
+ {
     let fixture = purge_fixture();
     assert_eq!(progress_runs(&fixture), 2);
     let before = snapshot(fixture.root.path());
@@ -942,8 +941,8 @@ fn tier_storage_16_previews_run_in_parallel_leave_no_file_beside_the_database() 
 }
 
 #[test]
-fn tier_storage_17_purge_refuses_a_stale_digest_a_kind_outside_its_two_and_a_missing_cutoff_and_deletes_nothing(
-) {
+fn tier_storage_17_purge_refuses_a_stale_digest_a_kind_outside_its_two_and_a_missing_cutoff_and_deletes_nothing()
+ {
     let fixture = purge_fixture();
     let preview = fixture.run_canon(&["purge", "--kind", "run", "--before", "2026-06-01"]);
     let digest = support::preview_digest(&support::stdout(&preview)).unwrap();
@@ -1014,8 +1013,8 @@ fn hook_repo() -> TempDir {
 }
 
 #[test]
-fn gate_check_105_gate_install_hooks_writes_the_hook_commands_and_the_pre_commit_script_and_a_second_run_writes_nothing(
-) {
+fn gate_check_105_gate_install_hooks_writes_the_hook_commands_and_the_pre_commit_script_and_a_second_run_writes_nothing()
+ {
     let dir = hook_repo();
     let repo = dir.path();
 
@@ -1188,8 +1187,8 @@ fn gate_check_106_gate_install_hooks_with_dry_run_reports_what_it_would_install_
 }
 
 #[test]
-fn gate_check_107_gate_install_hooks_refuses_a_repo_that_is_no_directory_and_an_unreadable_timeout_and_writes_nothing(
-) {
+fn gate_check_107_gate_install_hooks_refuses_a_repo_that_is_no_directory_and_an_unreadable_timeout_and_writes_nothing()
+ {
     let dir = hook_repo();
     let repo = dir.path();
     std::fs::write(repo.join("afile"), "x").unwrap();
@@ -1284,8 +1283,8 @@ fn policy_show(repo: &Path) -> Value {
 }
 
 #[test]
-fn policy_expressions_33_policy_show_reports_the_policy_digest_and_whether_its_approval_holds_no_longer_holds_or_is_absent(
-) {
+fn policy_expressions_33_policy_show_reports_the_policy_digest_and_whether_its_approval_holds_no_longer_holds_or_is_absent()
+ {
     let dir = policy_repo();
     let repo = dir.path();
     let before = snapshot(repo);

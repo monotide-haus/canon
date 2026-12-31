@@ -55,8 +55,8 @@ use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use canon_model::family::feature::FeatureProvenance;
 use canon_model::family::FamilyKind;
+use canon_model::family::feature::FeatureProvenance;
 use canon_model::{Actor, ChangeId, ProjectId, ProofLevel, ScenarioId, SubjectId};
 use chrono::{DateTime, Utc};
 
@@ -90,10 +90,14 @@ fn is_segment(s: &str) -> bool {
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ScaffoldArgError {
     /// `<area>.<surface>` without exactly one `.`.
-    #[error("invalid <area>.<surface> `{0}`: expected exactly one `.` separator (grammar `[a-z0-9-]+\\.[a-z0-9-]+`, matching `ScenarioId`'s own first two segments)")]
+    #[error(
+        "invalid <area>.<surface> `{0}`: expected exactly one `.` separator (grammar `[a-z0-9-]+\\.[a-z0-9-]+`, matching `ScenarioId`'s own first two segments)"
+    )]
     AreaSurfaceSeparator(String),
     /// `<area>.<surface>` with a segment outside `[a-z0-9-]+`.
-    #[error("invalid <area>.<surface> `{0}`: both segments must match `[a-z0-9-]+` (matching `ScenarioId`'s own first two segments)")]
+    #[error(
+        "invalid <area>.<surface> `{0}`: both segments must match `[a-z0-9-]+` (matching `ScenarioId`'s own first two segments)"
+    )]
     AreaSurfaceSegment(String),
     /// `<lane>` that is not a kebab-case slug.
     #[error("invalid lane `{0}`: expected a kebab-case slug (`[a-z0-9]+(-[a-z0-9]+)*`)")]
@@ -341,7 +345,11 @@ fn resolve_spec_root<'a>(
     };
     match (project, roots) {
         (Some(id), _) => roots.iter().find(|r| &r.id == id).ok_or_else(|| {
-            format!("`--project {}` names no configured `specs.roots[]` entry (configured ids: {})", id.as_str(), configured())
+            format!(
+                "`--project {}` names no configured `specs.roots[]` entry (configured ids: {})",
+                id.as_str(),
+                configured()
+            )
         }),
         (None, [one]) => Ok(one),
         (None, many) => Err(format!(
@@ -481,12 +489,11 @@ impl Planner {
             ("lane", spec.lane.as_deref()),
             ("case", spec.case.as_deref()),
         ] {
-            if let Some(value) = value {
-                if let Some(violation) =
+            if let Some(value) = value
+                && let Some(violation) =
                     crate::subject::enum_membership_violation(&self.repo_root, axis, value)
-                {
-                    return Err(crate::cli_error::refused("SCAFFOLD_ARGUMENT_INVALID", violation).hint(atip::Hint::text("`canon schema scenarios.create` lists the accepted arguments and their forms")).field(atip::pointer([axis])));
-                }
+            {
+                return Err(crate::cli_error::refused("SCAFFOLD_ARGUMENT_INVALID", violation).hint(atip::Hint::text("`canon schema scenarios.create` lists the accepted arguments and their forms")).field(atip::pointer([axis])));
             }
         }
         let tag = &spec.tag;
@@ -908,24 +915,23 @@ pub fn run_feature_new(
         String::new()
     };
 
-    if !feature_path.exists() {
-        if let Some(code) =
+    if !feature_path.exists()
+        && let Some(code) =
             crate::write_mode::refuse_unwritable(&[&feature_path], "canon features create", json)
-        {
-            return code;
-        }
+    {
+        return code;
     }
-    if let Some(parent) = feature_path.parent() {
-        if let Err(e) = fs::create_dir_all(parent) {
-            return crate::cli_error::refused(
-                "WRITE_FAILED",
-                format!("failed to create `{}`: {e}", parent.display()),
-            )
-            .hint(atip::Hint::text(crate::served::operators(
-                "check that the path is writable and the disk has room, then run the command again",
-            )))
-            .emit("canon features create", json);
-        }
+    if let Some(parent) = feature_path.parent()
+        && let Err(e) = fs::create_dir_all(parent)
+    {
+        return crate::cli_error::refused(
+            "WRITE_FAILED",
+            format!("failed to create `{}`: {e}", parent.display()),
+        )
+        .hint(atip::Hint::text(crate::served::operators(
+            "check that the path is writable and the disk has room, then run the command again",
+        )))
+        .emit("canon features create", json);
     }
 
     let content = format!("Feature: {title}\n{}\n", provenance_line(at, actor));
@@ -936,7 +942,10 @@ pub fn run_feature_new(
     {
         Ok(mut file) => match file.write_all(content.as_bytes()) {
             Ok(()) => {
-                let next = format!("canon scenarios create --id {}.{}.01 --title '<label>'{project_hint} [--feature <path>]", area_surface.area, area_surface.surface);
+                let next = format!(
+                    "canon scenarios create --id {}.{}.01 --title '<label>'{project_hint} [--feature <path>]",
+                    area_surface.area, area_surface.surface
+                );
                 crate::say!(
                     json,
                     "canon features create: wrote {} — {}",
@@ -1072,8 +1081,8 @@ mod tests {
     }
 
     #[test]
-    fn append_scenario_block_inserts_exactly_one_blank_line_regardless_of_existing_trailing_newlines(
-    ) {
+    fn append_scenario_block_inserts_exactly_one_blank_line_regardless_of_existing_trailing_newlines()
+     {
         let prov = "  # canon: {}";
         let no_trailing = "Feature: x";
         let one_trailing = "Feature: x\n";
@@ -1174,8 +1183,8 @@ mod tests {
     }
 
     #[test]
-    fn resolve_spec_root_refuses_a_project_id_no_configured_root_carries_and_lists_the_ones_that_exist(
-    ) {
+    fn resolve_spec_root_refuses_a_project_id_no_configured_root_carries_and_lists_the_ones_that_exist()
+     {
         let dir = repo_with_spec_roots(2);
         let roots = spec_roots_of(&dir);
         let err =
@@ -1211,10 +1220,11 @@ mod tests {
             ),
             0
         );
-        assert!(dir
-            .path()
-            .join("specs-p0/kind=feature/area=world/hotdeal.feature")
-            .is_file());
+        assert!(
+            dir.path()
+                .join("specs-p0/kind=feature/area=world/hotdeal.feature")
+                .is_file()
+        );
     }
 
     #[test]
@@ -1233,10 +1243,11 @@ mod tests {
             ),
             0
         );
-        assert!(dir
-            .path()
-            .join("specs-p1/kind=feature/area=world/hotdeal.feature")
-            .is_file());
+        assert!(
+            dir.path()
+                .join("specs-p1/kind=feature/area=world/hotdeal.feature")
+                .is_file()
+        );
         assert!(
             !dir.path().join("specs-p0").exists(),
             "the unnamed root must be left entirely alone"

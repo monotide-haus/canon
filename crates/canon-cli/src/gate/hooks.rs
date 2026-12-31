@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use canon_gate::{install_hooks, HookEntry, InstallOutcome, PRE_COMMIT_SCRIPT};
+use canon_gate::{HookEntry, InstallOutcome, PRE_COMMIT_SCRIPT, install_hooks};
 use canon_model::paths;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -80,13 +80,12 @@ pub fn run_install_hooks(
             }
         }
     }
-    if writes_script {
-        if let Err(e) = crate::write_mode::check_creatable(&script_path, true)
+    if writes_script
+        && let Err(e) = crate::write_mode::check_creatable(&script_path, true)
             .and_then(|()| crate::write_mode::check_writable(&script_path))
-        {
-            return crate::write_mode::unwritable(&script_path, &e)
-                .emit("canon gate install-hooks", json);
-        }
+    {
+        return crate::write_mode::unwritable(&script_path, &e)
+            .emit("canon gate install-hooks", json);
     }
 
     // One write that fails and left nothing written is the I/O category's `WRITE_FAILED`; the second file failing after the first was
@@ -132,7 +131,9 @@ pub fn run_install_hooks(
                 if matches!(claude_outcome, InstallOutcome::Installed)
                     || matches!(codex_outcome, InstallOutcome::Installed)
                 {
-                    crate::incomplete::read_status("read what the install wrote before it stopped: the hook files are installed, the pre-commit script is not");
+                    crate::incomplete::read_status(
+                        "read what the install wrote before it stopped: the hook files are installed, the pre-commit script is not",
+                    );
                     return crate::cli_error::failed("HOOKS_INSTALL_INCOMPLETE", message)
                         .reason("WRITE_FAILED").hint(atip::Hint::text("the hook files stay installed; check that the path of the script is writable and the disk has room, then run `canon gate install-hooks` again"))
                         .emit("canon gate install-hooks", json);
@@ -172,9 +173,16 @@ pub fn run_install_hooks(
             script_path.display()
         );
     } else {
-        crate::say!(json, "canon gate install-hooks: the pre-commit script {} is not written here (a canon gate hook or the script already exists)", script_path.display());
+        crate::say!(
+            json,
+            "canon gate install-hooks: the pre-commit script {} is not written here (a canon gate hook or the script already exists)",
+            script_path.display()
+        );
     }
-    crate::say!(json, "canon gate install-hooks: no git hook was installed; copy the script to .git/hooks/pre-commit or call it from a hook runner");
+    crate::say!(
+        json,
+        "canon gate install-hooks: no git hook was installed; copy the script to .git/hooks/pre-commit or call it from a hook runner"
+    );
     if !changed && !script_written {
         crate::json_out::mark_unchanged();
     }

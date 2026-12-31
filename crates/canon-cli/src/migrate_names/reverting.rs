@@ -4,18 +4,18 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
-use super::applying::git;
-use super::applying::is_git_tree;
-use super::planning::rel;
-use super::tree::derived;
-use super::tree::index_entries;
-use super::tree::scan;
-use super::tree::Entry;
-use super::tree::Manifest;
 use super::JOURNAL;
 use super::MANIFEST;
 use super::SEALED;
 use super::SNAPSHOT_DIR;
+use super::applying::git;
+use super::applying::is_git_tree;
+use super::planning::rel;
+use super::tree::Entry;
+use super::tree::Manifest;
+use super::tree::derived;
+use super::tree::index_entries;
+use super::tree::scan;
 use crate::safety::Effect;
 
 /// The files the revert would restore or remove that differ from what the migrate left (or did not exist then, or
@@ -263,11 +263,23 @@ pub fn revert_plan(
         &diff.restore,
     );
     if !acts.is_empty() {
-        return Err(RevertRefusal::conflict(format!("a human's approval was made after `canon migrate` ran, and a revert would discard it: {}; nothing was written. Revert by hand, or approve again after the revert", acts.join(", "))));
+        return Err(RevertRefusal::conflict(format!(
+            "a human's approval was made after `canon migrate` ran, and a revert would discard it: {}; nothing was written. Revert by hand, or approve again after the revert",
+            acts.join(", ")
+        )));
     }
     let later = changed_since_migrate(repo, backup, &manifest, &diff)?;
     if !later.is_empty() {
-        return Err(RevertRefusal::conflict(format!("{} changed after `canon migrate` ran, and a revert would discard {}: {}; nothing was written. Revert by hand, or keep the change and leave the migrate in place", if later.len() == 1 { "a file" } else { "files" }, if later.len() == 1 { "that change" } else { "those changes" }, later.join(", "))));
+        return Err(RevertRefusal::conflict(format!(
+            "{} changed after `canon migrate` ran, and a revert would discard {}: {}; nothing was written. Revert by hand, or keep the change and leave the migrate in place",
+            if later.len() == 1 { "a file" } else { "files" },
+            if later.len() == 1 {
+                "that change"
+            } else {
+                "those changes"
+            },
+            later.join(", ")
+        )));
     }
     Ok(RevertPlan {
         backup: backup.to_path_buf(),
@@ -280,7 +292,7 @@ pub fn revert_plan(
 
 #[cfg(unix)]
 fn restore_file(target: &Path, copy: &Path, entry: &Entry) -> Result<(), String> {
-    use std::os::unix::fs::{symlink, PermissionsExt};
+    use std::os::unix::fs::{PermissionsExt, symlink};
     if let Some(link) = &entry.link {
         symlink(link, target)
             .map_err(|e| format!("could not restore the link {}: {e}", target.display()))
@@ -367,7 +379,13 @@ pub fn revert_apply(repo: &Path, plan: &RevertPlan) -> Result<(), String> {
     if left.is_empty() {
         Ok(())
     } else {
-        Err(format!("the revert ran but the repo still differs from the backup in {} file(s), {} unexpected and {} index state; restore from {}", left.restore.len(), left.remove.len(), if left.index { "the" } else { "no" }, plan.backup.display()))
+        Err(format!(
+            "the revert ran but the repo still differs from the backup in {} file(s), {} unexpected and {} index state; restore from {}",
+            left.restore.len(),
+            left.remove.len(),
+            if left.index { "the" } else { "no" },
+            plan.backup.display()
+        ))
     }
 }
 
@@ -412,7 +430,7 @@ pub fn run_revert(
                     "MIGRATION_INVALID"
                 },
                 e.message,
-            )
+            );
         }
     };
     let relative = rel(&repo, plan.backup());
@@ -461,12 +479,11 @@ pub fn run_revert(
         }
         return 0;
     }
-    if plan.rebinds() {
-        if let Some(error) =
+    if plan.rebinds()
+        && let Some(error) =
             crate::migrate_briefs::human_only("canon migrate-revert", &safe_plan.commit_command())
-        {
-            return error.emit("canon migrate-revert", json);
-        }
+    {
+        return error.emit("canon migrate-revert", json);
     }
     let committed = safe_plan.committed();
     if let Err(e) = revert_apply(&repo, &plan) {

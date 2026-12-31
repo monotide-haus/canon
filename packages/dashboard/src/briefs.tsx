@@ -53,7 +53,7 @@ function Briefs() {
             <BriefsPage data={loaded.data} />
           ) : (
             <InlineAlert
-              tone="error"
+              tone="destructive"
               message={`Failed to load the briefs: ${loaded.failure}`}
               className="wrap-anywhere"
             />

@@ -119,8 +119,8 @@ fn atip_checkorder_16_a_default_is_read_and_a_constraint_sees_only_what_was_give
 /// atip.checkorder.16 (the failure path): a limit of 0 or -3 is parsed as an integer and refused by the domain stage; text that is no integer is refused
 /// before the domain by the parse of the relaxed tree, which has no domain to name.
 #[test]
-fn atip_checkorder_16_an_integer_outside_its_bound_is_a_domain_and_no_integer_is_a_failure_to_parse(
-) {
+fn atip_checkorder_16_an_integer_outside_its_bound_is_a_domain_and_no_integer_is_a_failure_to_parse()
+ {
     let dir = repo();
     for outside in ["0", "-3"] {
         let (reason, field, message) = refusal(dir.path(), &[&format!("--limit={outside}")]);

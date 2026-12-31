@@ -307,10 +307,12 @@ fn atip_contract11_05_schema_lists_every_warning_and_explains_each() {
         &[],
     ));
     assert_eq!(one["data"]["kind"], "error");
-    assert!(!one["data"]["error"]["reasons"]
-        .as_array()
-        .unwrap()
-        .is_empty());
+    assert!(
+        !one["data"]["error"]["reasons"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

@@ -9,8 +9,8 @@ use std::path::Path;
 
 use super::Draft;
 use super::Roots;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 use crate::migrate_058b::digests::seal_value_digest;
 use crate::migrate_058b::files::rel_slash;
 use crate::migrate_058b::rewrite::rewrite_references_in_value;
@@ -108,45 +108,43 @@ pub(crate) fn verify_references(
     // Build planned evidence `(key, digest)` lookup set for `pins.evidence` validation.
     let mut planned_evidence_pins: BTreeSet<(String, String)> = BTreeSet::new();
     for (kind, val, dig) in planned_records.values() {
-        if *kind == RecordKind::Evidence {
-            if let Ok(name) = resolve_name(RecordKind::Evidence, val) {
-                planned_evidence_pins.insert((name.key.clone(), dig.clone()));
-                let hex = dig.strip_prefix("sha256:").unwrap_or(dig.as_str());
-                let dig8 = &hex[..8.min(hex.len())];
-                planned_evidence_pins.insert((name.key, dig8.to_string()));
-            }
+        if *kind == RecordKind::Evidence
+            && let Ok(name) = resolve_name(RecordKind::Evidence, val)
+        {
+            planned_evidence_pins.insert((name.key.clone(), dig.clone()));
+            let hex = dig.strip_prefix("sha256:").unwrap_or(dig.as_str());
+            let dig8 = &hex[..8.min(hex.len())];
+            planned_evidence_pins.insert((name.key, dig8.to_string()));
         }
     }
 
     // Verify every finding `pointer` and legacy `pins.evidence` in `planned_records` resolves cleanly
     // to a planned record with matching digest (`REFERENCE_UNRESOLVED` on dangling or mismatched targets per F2).
     for (cur_rel, (_kind, val, _cur_dig)) in planned_records {
-        if let Some(ptr) = val.get("pointer").and_then(Value::as_object) {
-            if let Some(target_path) = ptr.get("path").and_then(Value::as_str) {
-                if target_path.starts_with(".canon/ledger/")
-                    || target_path.starts_with(".canon/archive/")
-                {
-                    let Some((_tk, _tv, target_dig)) = planned_records.get(target_path) else {
-                        return Err(refused(
-                            "MIGRATION_INVALID",
-                            format!(
-                                "finding `{cur_rel}` pointer references unresolved record `{target_path}`"
-                            ),
-                        )
-                        .reason("REFERENCE_UNRESOLVED"));
-                    };
-                    if let Some(expected_dig) = ptr.get("digest").and_then(Value::as_str) {
-                        if expected_dig != target_dig {
-                            return Err(refused(
+        if let Some(ptr) = val.get("pointer").and_then(Value::as_object)
+            && let Some(target_path) = ptr.get("path").and_then(Value::as_str)
+            && (target_path.starts_with(".canon/ledger/")
+                || target_path.starts_with(".canon/archive/"))
+        {
+            let Some((_tk, _tv, target_dig)) = planned_records.get(target_path) else {
+                return Err(refused(
+                    "MIGRATION_INVALID",
+                    format!(
+                        "finding `{cur_rel}` pointer references unresolved record `{target_path}`"
+                    ),
+                )
+                .reason("REFERENCE_UNRESOLVED"));
+            };
+            if let Some(expected_dig) = ptr.get("digest").and_then(Value::as_str)
+                && expected_dig != target_dig
+            {
+                return Err(refused(
                                 "MIGRATION_INVALID",
                                 format!(
                                     "finding `{cur_rel}` pointer digest `{expected_dig}` does not match `{target_path}` (`{target_dig}`)"
                                 ),
                             )
                             .reason("REFERENCE_UNRESOLVED"));
-                        }
-                    }
-                }
             }
         }
         if let Some(ev_pins) = val
@@ -156,25 +154,24 @@ pub(crate) fn verify_references(
             .and_then(Value::as_array)
         {
             for item in ev_pins {
-                if let Some(eobj) = item.as_object() {
-                    if let (Some(k), Some(d)) = (
+                if let Some(eobj) = item.as_object()
+                    && let (Some(k), Some(d)) = (
                         eobj.get("key").and_then(Value::as_str),
                         eobj.get("digest").and_then(Value::as_str),
-                    ) {
-                        let d_hex = d.strip_prefix("sha256:").unwrap_or(d);
-                        let d_short = &d_hex[..8.min(d_hex.len())];
-                        if !planned_evidence_pins.contains(&(k.to_string(), d.to_string()))
-                            && !planned_evidence_pins
-                                .contains(&(k.to_string(), d_short.to_string()))
-                        {
-                            return Err(refused(
+                    )
+                {
+                    let d_hex = d.strip_prefix("sha256:").unwrap_or(d);
+                    let d_short = &d_hex[..8.min(d_hex.len())];
+                    if !planned_evidence_pins.contains(&(k.to_string(), d.to_string()))
+                        && !planned_evidence_pins.contains(&(k.to_string(), d_short.to_string()))
+                    {
+                        return Err(refused(
                                 "MIGRATION_INVALID",
                                 format!(
                                     "record `{cur_rel}` pins.evidence references unresolved evidence (`{k}`, `{d}`)"
                                 ),
                             )
                             .reason("REFERENCE_UNRESOLVED"));
-                        }
                     }
                 }
             }

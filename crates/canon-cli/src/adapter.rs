@@ -140,7 +140,7 @@ impl AdapterError {
     /// not there, that this user may not read, that the system failed to read in a way a repeat can pass, or that cannot be used is a
     /// refusal of the file; a broken policy is the config's (`CONFIG_INVALID`, reason `POLICY`).
     pub(crate) fn refusal_code(&self) -> (&'static str, Option<&'static str>) {
-        use crate::read_cause::{of_io, Cause};
+        use crate::read_cause::{Cause, of_io};
         match self {
             AdapterError::Io { source, .. } => match of_io(source) {
                 Cause::NotFound => ("ADAPTER_FILE_NOT_FOUND", None),
@@ -634,10 +634,12 @@ mod tests {
             assert!(!result.execution_authorized);
             assert!(!result.execution_performed);
             assert!(!result.sandbox_enforced);
-            assert!(result
-                .reasons
-                .iter()
-                .any(|reason| reason.contains("runtime_enforced=false")));
+            assert!(
+                result
+                    .reasons
+                    .iter()
+                    .any(|reason| reason.contains("runtime_enforced=false"))
+            );
         }
     }
 

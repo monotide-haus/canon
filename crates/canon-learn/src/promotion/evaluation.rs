@@ -2,12 +2,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_model::approval::{
-    ApprovalKey, DsseEnvelope, StrategyPromotionStatement, ED25519_ALGORITHM,
-    STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    ApprovalKey, DsseEnvelope, ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    StrategyPromotionStatement,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::error::PromotionEvidenceError;
 use crate::ids::{StrategyId, TrajectoryId};
@@ -99,7 +98,7 @@ struct ApprovalIntegrity<'a> {
 
 fn sha256<T: Serialize>(value: &T) -> String {
     let bytes = serde_json::to_vec(value).expect("promotion integrity payload is serializable");
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 /// Field list for [`PromotionEvaluation::new`].
@@ -358,10 +357,10 @@ impl PromotionApproval {
         if self.approver_identity.trim().is_empty() || self.approver_role != "human" {
             return Err(PromotionEvidenceError::ApproverNotHuman);
         }
-        if let Some(signer_key) = self.signer_key.as_deref() {
-            if signer_key != self.approver_identity {
-                return Err(PromotionEvidenceError::ApprovalActorMismatch);
-            }
+        if let Some(signer_key) = self.signer_key.as_deref()
+            && signer_key != self.approver_identity
+        {
+            return Err(PromotionEvidenceError::ApprovalActorMismatch);
         }
         if self.integrity_digest != self.recomputed_integrity_digest() {
             return Err(PromotionEvidenceError::ApprovalIntegrity);
@@ -454,7 +453,7 @@ pub fn strategy_digest(candidate: &StrategyItem) -> String {
 
 #[cfg(test)]
 mod tests {
-    use canon_model::ids::{regime_key, RegimeKey, RoleId};
+    use canon_model::ids::{RegimeKey, RoleId, regime_key};
 
     use super::*;
     use crate::strategy::StrategyItemFields;

@@ -372,9 +372,10 @@ fn the_revert_names_a_backup_and_undoes_the_other_steps_too() {
         before,
         "the migrate moved the spec root and rewrote canon.yaml and .gitignore"
     );
-    assert!(repo
-        .join(".canon/specs/kind=feature/area=cart/add.feature")
-        .is_file());
+    assert!(
+        repo.join(".canon/specs/kind=feature/area=cart/add.feature")
+            .is_file()
+    );
 
     revert(&repo, &["--backup", &backup]);
     // `.canon/` itself stays: it holds the backup, which the comparison leaves out.

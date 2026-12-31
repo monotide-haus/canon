@@ -30,7 +30,6 @@ use canon_store::code_commit;
 use canon_store::fold_latest_by_key;
 use chrono::{DateTime, Utc};
 use quick_xml::events::{BytesStart, Event};
-use sha2::{Digest, Sha256};
 
 use crate::artifact_store::working_tree_path;
 use crate::context::{GateCheck, GateContext};
@@ -568,7 +567,7 @@ fn report_bytes(repo: &Path, attachment: &EvidenceAttachment) -> Option<Vec<u8>>
             .ok()
             .flatten()
             .or_else(|| std::fs::read(working_tree_path(repo, &attachment.path)?).ok())?;
-        (format!("{:x}", Sha256::digest(&bytes)) == attachment.sha256).then_some(bytes)
+        (canon_model::sha256_hex(&bytes) == attachment.sha256).then_some(bytes)
     })
 }
 

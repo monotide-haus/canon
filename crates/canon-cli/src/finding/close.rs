@@ -1,7 +1,7 @@
 //! `canon findings close`: who may close, and the disposition transition it stages.
 
 #[cfg(doc)]
-use super::add::{run_add, FindingArgs};
+use super::add::{FindingArgs, run_add};
 #[cfg(doc)]
 use super::arguments::CLOSE_DISPOSITION_VALUES;
 use super::{check_tag_of, closing_actor, committed_findings, highest_seq, severity_slug};
@@ -354,10 +354,10 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         args.disposition,
         FindingDisposition::Rejected | FindingDisposition::Deferred
     );
-    if let Some(role) = closer.as_ref().filter(|role| role.as_str() != "reviewer") {
-        if dismisses {
-            return closer_not_reviewer(args, Some(role)).emit("canon findings close", args.json);
-        }
+    if let Some(role) = closer.as_ref().filter(|role| role.as_str() != "reviewer")
+        && dismisses
+    {
+        return closer_not_reviewer(args, Some(role)).emit("canon findings close", args.json);
     }
     // The session the record carries: the one named, else the harness's (0.68). A harness id canon does not accept stops only the close
     // that is judged by it.
@@ -374,12 +374,12 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     // voice. It runs BEFORE the lookup so a caller who named the wrong
     // flags is told that, rather than being told a finding they spelled
     // correctly does not exist.
-    if let (disposition, Some(rev)) = (args.disposition, &args.resolution_rev) {
-        if disposition != FindingDisposition::Fixed {
-            return crate::cli_error::refused("FINDING_RESOLUTION_REV_CONFLICT", format!("--resolution-rev {rev} was given with --disposition {}; only a `fixed` finding was closed by a commit, so drop the revision or set --disposition fixed",
+    if let (disposition, Some(rev)) = (args.disposition, &args.resolution_rev)
+        && disposition != FindingDisposition::Fixed
+    {
+        return crate::cli_error::refused("FINDING_RESOLUTION_REV_CONFLICT", format!("--resolution-rev {rev} was given with --disposition {}; only a `fixed` finding was closed by a commit, so drop the revision or set --disposition fixed",
                 disposition.as_str()
             )).hint(atip::Hint::text("drop --resolution-rev, or set --disposition fixed")).field("/resolutionRev").emit("canon findings close", args.json);
-        }
     }
 
     // `--reason`, refused before any lookup or write: owed by `rejected`
@@ -549,10 +549,10 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
         return 0;
     }
 
-    if dismisses {
-        if let Some(refusal) = dismisses_own_blocker(&repo, args, &existing, session.as_ref()) {
-            return refusal.emit("canon findings close", args.json);
-        }
+    if dismisses
+        && let Some(refusal) = dismisses_own_blocker(&repo, args, &existing, session.as_ref())
+    {
+        return refusal.emit("canon findings close", args.json);
     }
 
     // Rebuilt FROM the committed record, so every content field survives
@@ -647,10 +647,8 @@ fn run_close_as(repo: &Path, args: &FindingCloseArgs, declared: Option<crate::ro
     }
     if let Some(reason) = &args.reason {
         transitioned = transitioned.with_reason(reason.trim());
-    } else if updating_fixed_sha {
-        if let Some(reason) = &existing.reason {
-            transitioned = transitioned.with_reason(reason.as_str());
-        }
+    } else if updating_fixed_sha && let Some(reason) = &existing.reason {
+        transitioned = transitioned.with_reason(reason.as_str());
     }
     // The scenarios it is about carry over: a close takes no list of its
     // own, and dropping them would widen the re-verification to the suite.
@@ -819,7 +817,7 @@ fn record_file(body: &serde_json::Value) -> String {
 mod tests {
     use super::*;
     use crate::finding::add::run_add;
-    use crate::finding::arguments::{close_disposition_parser, CLOSE_DISPOSITION_VALUES};
+    use crate::finding::arguments::{CLOSE_DISPOSITION_VALUES, close_disposition_parser};
     use crate::finding::tests::{args, git_repo, staged_bodies};
 
     /// A close by a caller who declared the role its disposition needs (`rejected` and `deferred` are the reviewer's), else none, whoever
@@ -1054,7 +1052,10 @@ mod tests {
         let staged = staged_bodies(dir.path());
         assert_eq!(staged.len(), 1);
         assert_eq!(staged[0]["disposition"].as_str(), Some("rejected"));
-        assert!(staged[0].get("resolution_sha").is_none(), "moving off `fixed` clears the sha rather than leaving it to contradict the disposition");
+        assert!(
+            staged[0].get("resolution_sha").is_none(),
+            "moving off `fixed` clears the sha rather than leaving it to contradict the disposition"
+        );
     }
 
     /// `close` moves an EXISTING finding. Authoring a new one is `add`,

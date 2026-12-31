@@ -2,7 +2,7 @@
 
 use base64::Engine as _;
 use ring::signature::KeyPair as _;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 pub fn b64(bytes: &[u8]) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)

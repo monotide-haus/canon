@@ -13,6 +13,7 @@ use std::process::ExitCode;
 
 use serde_json::{Map, Value};
 
+use crate::cli::DivergenceCliCommand;
 use crate::cli::brief::BriefCommand;
 use crate::cli::change::ChangeCommand;
 use crate::cli::evidence::EvidenceCommand;
@@ -24,7 +25,6 @@ use crate::cli::review::ReviewCommand;
 use crate::cli::scenario::ScenarioCommand;
 use crate::cli::text::TextCommand;
 use crate::cli::workflow::WorkflowCommand;
-use crate::cli::DivergenceCliCommand;
 use crate::cli::{AuthorArgs, Cli, Command, DirectiveCommand, ItemCommand, WorkCommand};
 use crate::cli_error::{CliError, CliErrorExt as _};
 

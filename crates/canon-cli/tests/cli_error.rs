@@ -390,7 +390,11 @@ fn every_code_declares_its_exit_and_retryability_and_the_d4_families_map_to_two(
     assert_eq!(exit_of("GATE_CHECK_FAILED"), 1);
     assert_eq!(exit_of("CONFIG_REQUIRED"), 2);
     assert_eq!(exit_of("INPUT_INVALID"), 2);
-    assert_eq!(exit_of("POLICY_APPROVAL_CORRUPT"), 2, "a broken approval refuses the ship before it runs (codes-stored): exit 2, like every refusal");
+    assert_eq!(
+        exit_of("POLICY_APPROVAL_CORRUPT"),
+        2,
+        "a broken approval refuses the ship before it runs (codes-stored): exit 2, like every refusal"
+    );
     assert!(
         canon_cli::cli_error::code_info("DISPATCH_RUN_UNAVAILABLE")
             .unwrap()
@@ -406,7 +410,7 @@ fn every_code_declares_its_exit_and_retryability_and_the_d4_families_map_to_two(
 
 #[test]
 fn a_cli_error_takes_its_exit_and_retryability_from_the_registry() {
-    use canon_cli::cli_error::{failed, refused, CliErrorExt as _};
+    use canon_cli::cli_error::{CliErrorExt as _, failed, refused};
     assert_eq!(refused("BRIEF_NOT_FOUND", "x").exit(), 2);
     assert_eq!(
         failed("BRIEF_NOT_FOUND", "x").exit(),

@@ -19,14 +19,16 @@ use crate::advisory::Tolerance;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::review::{
-    collect_authoring_sessions, ensure_review_dir, same_review_kind, stored_review_id, ReviewEntry,
-    ReviewReport,
+    ReviewEntry, ReviewReport, collect_authoring_sessions, ensure_review_dir, same_review_kind,
+    stored_review_id,
 };
 
 /// Surface slug error for `canon reviews surface <NAME>`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SurfaceSlugError {
-    #[error("`{0}` is not a surface slug: use lowercase letters, digits, and single hyphens (e.g. `onboarding`, `checkout-sheet`)")]
+    #[error(
+        "`{0}` is not a surface slug: use lowercase letters, digits, and single hyphens (e.g. `onboarding`, `checkout-sheet`)"
+    )]
     Malformed(String),
 }
 
@@ -381,39 +383,39 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
             subject_verdicts.get(*id).copied().unwrap_or(args.verdict) == SurfaceVerdict::Pass
         })
         .collect();
-    if !passing_subjects.is_empty() {
-        if let Some(reviewer_session) = &resolved_session {
-            let indexed = canon_gate::spec_coverage::all_scenarios(&gate_context);
-            let mut target_scenarios = Vec::new();
-            let mut passing_changes = Vec::new();
-            for id in &passing_subjects {
-                target_scenarios.extend(canon_gate::spec_coverage::subject_scenarios(
-                    &gate_context,
-                    id,
-                ));
-                if let Some(subject) = latest_subjects.iter().find(|s| &s.subject_id == *id) {
-                    for change in
-                        canon_gate::spec_coverage::subject_change_ids(&gate_context, subject)
-                    {
-                        if !passing_changes.contains(&change) {
-                            passing_changes.push(change);
-                        }
+    if !passing_subjects.is_empty()
+        && let Some(reviewer_session) = &resolved_session
+    {
+        let indexed = canon_gate::spec_coverage::all_scenarios(&gate_context);
+        let mut target_scenarios = Vec::new();
+        let mut passing_changes = Vec::new();
+        for id in &passing_subjects {
+            target_scenarios.extend(canon_gate::spec_coverage::subject_scenarios(
+                &gate_context,
+                id,
+            ));
+            if let Some(subject) = latest_subjects.iter().find(|s| &s.subject_id == *id) {
+                for change in canon_gate::spec_coverage::subject_change_ids(&gate_context, subject)
+                {
+                    if !passing_changes.contains(&change) {
+                        passing_changes.push(change);
                     }
                 }
             }
-            let mut blocked_sessions =
-                collect_authoring_sessions(&repo, &gate_context, None, &target_scenarios, &indexed);
-            for change in &passing_changes {
-                blocked_sessions.extend(collect_authoring_sessions(
-                    &repo,
-                    &gate_context,
-                    Some(change),
-                    &[],
-                    &indexed,
-                ));
-            }
-            if blocked_sessions.contains(reviewer_session.id.as_str()) {
-                return crate::cli_error::refused(
+        }
+        let mut blocked_sessions =
+            collect_authoring_sessions(&repo, &gate_context, None, &target_scenarios, &indexed);
+        for change in &passing_changes {
+            blocked_sessions.extend(collect_authoring_sessions(
+                &repo,
+                &gate_context,
+                Some(change),
+                &[],
+                &indexed,
+            ));
+        }
+        if blocked_sessions.contains(reviewer_session.id.as_str()) {
+            return crate::cli_error::refused(
                     "REVIEW_DENIED",
                     format!(
                         "session `{}` attested evidence or authored a brief for a subject covered by surface `{}`; a passing surface review must come from an independent session",
@@ -426,7 +428,6 @@ pub fn run_surface(repo: &Path, args: &SurfaceArgs) -> u8 {
                     "have an independent reviewer in a separate session run `canon reviews surface`",
                 ))
                 .emit(COMMAND, args.json);
-            }
         }
     }
     let meaning_digest = canon_gate::exception_status::compute_surface_meaning_digest(

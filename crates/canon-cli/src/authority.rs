@@ -9,10 +9,10 @@
 use std::path::Path;
 
 use canon_model::{
-    decision_authority, delegation_authority, policy_authority, UNAPPROVED_POLICY_AUTHORITY,
+    UNAPPROVED_POLICY_AUTHORITY, decision_authority, delegation_authority, policy_authority,
 };
 
-use crate::policy_approval::{approval_state, ApprovalState};
+use crate::policy_approval::{ApprovalState, approval_state};
 
 /// Resolve the policy authority string in force at `repo`:
 /// `policy:sha256:<hex>` when `.canon/policy.approval.json` matches `.canon/policy.yaml`,

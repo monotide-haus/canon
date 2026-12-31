@@ -614,44 +614,48 @@ levels:
     git(repo, &["commit", "-q", "-m", "add scale"]);
     let pre_auth = git(repo, &["rev-parse", "HEAD"]);
     write_file(repo, "auth/login.rs", "pub fn login() {}\n");
-    assert!(run(
-        repo,
-        &[
-            "workflows",
-            "judge",
-            "chg-one",
-            "--level",
-            "quick",
-            "--answer",
-            "touches-sec=no",
-            "--actor",
-            "impl-1",
-            "--session",
-            "s-impl-1",
-        ],
-    )
-    .status
-    .success());
-    assert!(run(
-        repo,
-        &[
-            "workflows",
-            "skip",
-            "chg-one",
-            "--workflow",
-            "sec-check@1.0.0",
-            "--step",
-            "scan",
-            "--rationale",
-            "skipped under quick scale",
-            "--actor",
-            "impl-1",
-            "--session",
-            "s-impl-1",
-        ],
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            repo,
+            &[
+                "workflows",
+                "judge",
+                "chg-one",
+                "--level",
+                "quick",
+                "--answer",
+                "touches-sec=no",
+                "--actor",
+                "impl-1",
+                "--session",
+                "s-impl-1",
+            ],
+        )
+        .status
+        .success()
+    );
+    assert!(
+        run(
+            repo,
+            &[
+                "workflows",
+                "skip",
+                "chg-one",
+                "--workflow",
+                "sec-check@1.0.0",
+                "--step",
+                "scan",
+                "--rationale",
+                "skipped under quick scale",
+                "--actor",
+                "impl-1",
+                "--session",
+                "s-impl-1",
+            ],
+        )
+        .status
+        .success()
+    );
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", "quick skip bypass attempt"]);
     let skip_bypass = run(
@@ -955,24 +959,26 @@ steps:
     let dir = init_workflow_repo(extra, &[("workflows/dual-gate/1.0.0.yaml", wf)], None);
     let repo = dir.path();
 
-    assert!(run(
-        repo,
-        &[
-            "workflows",
-            "done",
-            "chg-one",
-            "--workflow",
-            "dual-gate@1.0.0",
-            "--step",
-            "review",
-            "--actor",
-            "doer",
-            "--session",
-            "sess-doer",
-        ],
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            repo,
+            &[
+                "workflows",
+                "done",
+                "chg-one",
+                "--workflow",
+                "dual-gate@1.0.0",
+                "--step",
+                "review",
+                "--actor",
+                "doer",
+                "--session",
+                "sess-doer",
+            ],
+        )
+        .status
+        .success()
+    );
 
     // 1. Self-verification from the doer's own session is refused with WORKFLOW_SELF_VERIFY.
     let self_v = run(
@@ -1000,28 +1006,30 @@ steps:
     assert_eq!(json(&self_v)["error"]["reason"], "WORKFLOW_SELF_VERIFY");
 
     // 2. role-a passes in sess-b.
-    assert!(run(
-        repo,
-        &[
-            "workflows",
-            "verify",
-            "chg-one",
-            "--workflow",
-            "dual-gate@1.0.0",
-            "--step",
-            "review",
-            "--result",
-            "pass",
-            "--workflow-role",
-            "role-a",
-            "--actor",
-            "rev-a",
-            "--session",
-            "sess-b",
-        ],
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            repo,
+            &[
+                "workflows",
+                "verify",
+                "chg-one",
+                "--workflow",
+                "dual-gate@1.0.0",
+                "--step",
+                "review",
+                "--result",
+                "pass",
+                "--workflow-role",
+                "role-a",
+                "--actor",
+                "rev-a",
+                "--session",
+                "sess-b",
+            ],
+        )
+        .status
+        .success()
+    );
 
     // 3. role-b tries to verify using the SAME session `sess-b` -> WORKFLOW_VERIFY_SESSION_COLLISION!
     let coll = run(
@@ -1476,26 +1484,28 @@ steps:
         "artifacts/receipt.json",
         r#"{"class":"A","refs":{"items":["one"]}}"#,
     );
-    assert!(run(
-        repo,
-        &[
-            "workflows",
-            "done",
-            "chg-one",
-            "--workflow",
-            "artifact-wf@1.0.0",
-            "--step",
-            "prepare",
-            "--evidence",
-            "artifacts/receipt.json",
-            "--actor",
-            "doer",
-            "--session",
-            "sess-1",
-        ],
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            repo,
+            &[
+                "workflows",
+                "done",
+                "chg-one",
+                "--workflow",
+                "artifact-wf@1.0.0",
+                "--step",
+                "prepare",
+                "--evidence",
+                "artifacts/receipt.json",
+                "--actor",
+                "doer",
+                "--session",
+                "sess-1",
+            ],
+        )
+        .status
+        .success()
+    );
 
     // An escaping path at gate time. A link out of the repository that holds the very bytes recorded: only where the file
     // is stands against it.
@@ -1822,24 +1832,26 @@ briefs:
         "apps/app/web/view.tsx",
         "export const View = () => null;\n",
     );
-    assert!(run(
-        repo,
-        &[
-            "workflows",
-            "done",
-            "chg-one",
-            "--workflow",
-            "ui-check@1.0.0",
-            "--step",
-            "verify-ui",
-            "--actor",
-            "impl",
-            "--session",
-            "s-impl",
-        ],
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            repo,
+            &[
+                "workflows",
+                "done",
+                "chg-one",
+                "--workflow",
+                "ui-check@1.0.0",
+                "--step",
+                "verify-ui",
+                "--actor",
+                "impl",
+                "--session",
+                "s-impl",
+            ],
+        )
+        .status
+        .success()
+    );
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", "ui change with workflow"]);
 
@@ -1984,24 +1996,26 @@ briefs:
     );
 
     // 4. Piggybacking a completed change via `.canon/changes/<slug>/tasks.md` MUST NOT satisfy `--diff` auto-candidate lookup.
-    assert!(run(
-        repo,
-        &[
-            "workflows",
-            "done",
-            "chg-one",
-            "--workflow",
-            "ui-check@1.0.0",
-            "--step",
-            "verify-ui",
-            "--actor",
-            "impl-1",
-            "--session",
-            "s-impl-1",
-        ],
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            repo,
+            &[
+                "workflows",
+                "done",
+                "chg-one",
+                "--workflow",
+                "ui-check@1.0.0",
+                "--step",
+                "verify-ui",
+                "--actor",
+                "impl-1",
+                "--session",
+                "s-impl-1",
+            ],
+        )
+        .status
+        .success()
+    );
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", "complete chg-one"]);
     let pre_piggy = git(repo, &["rev-parse", "HEAD"]);

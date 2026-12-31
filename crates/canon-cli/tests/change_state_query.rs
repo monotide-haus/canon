@@ -11,7 +11,7 @@ mod hermetic;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const YAML: &str = "storage:\n  mode: local\n  attachments: git\nspecs:\n  roots:\n    - id: root\n      root: .canon/specs\nwrite:\n  promote: auto\n";
@@ -269,8 +269,8 @@ fn change_drop_16_query_reads_the_current_state_by_change_by_state_and_with_hist
 /// change.drop.16: `canon search` finds the current record by a word of its reason or of its refs, and the change and its subject are
 /// among the neighbours; a superseded version is no hit.
 #[test]
-fn change_drop_16_search_finds_the_record_by_reason_and_refs_with_its_change_and_subject_as_neighbours(
-) {
+fn change_drop_16_search_finds_the_record_by_reason_and_refs_with_its_change_and_subject_as_neighbours()
+ {
     let dir = repo_with(YAML);
     let r = dir.path();
 

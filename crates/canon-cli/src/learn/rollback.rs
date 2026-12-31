@@ -1,14 +1,14 @@
 //! `canon strategies rollback`: withdrawing a promoted strategy, and its refusals.
 
-use super::{policy_fix, read_signature, POLICY_UNREADABLE};
+use super::{POLICY_UNREADABLE, policy_fix, read_signature};
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use canon_gate::ApprovalError;
 use canon_learn::StrategyStore;
 use canon_learn::TrajectoryStore;
 use canon_learn::{
-    plan_rollback_authenticated, AuthenticatedRollback, LearnConfig, ParquetStrategyStore,
-    ParquetTrajectoryStore, PlannedRollback, StrategyId, StrategyLifecycle,
+    AuthenticatedRollback, LearnConfig, ParquetStrategyStore, ParquetTrajectoryStore,
+    PlannedRollback, StrategyId, StrategyLifecycle, plan_rollback_authenticated,
 };
 use canon_model::{
     Actor, Envelope, PreservationEvent, PreservationEventType, PreservationObject,
@@ -90,35 +90,35 @@ pub fn run_rollback(request: &RollbackRequest<'_>) -> ExitCode {
     if let Err(err) = crate::op_journal::reconcile_ops(&repo) {
         return ExitCode::from(err.into_cli_error().emit("canon strategies rollback", json));
     }
-    if let Some(key) = idempotency_key {
-        if let Some(existing) = crate::op_journal::find_by_idempotency_key(&repo, key) {
-            crate::json_out::mark_unchanged();
-            crate::say!(
-                json,
-                "unchanged: idempotency key `{key}` already recorded; nothing written"
+    if let Some(key) = idempotency_key
+        && let Some(existing) = crate::op_journal::find_by_idempotency_key(&repo, key)
+    {
+        crate::json_out::mark_unchanged();
+        crate::say!(
+            json,
+            "unchanged: idempotency key `{key}` already recorded; nothing written"
+        );
+        if json {
+            let data = StrategyRollbackReport {
+                strategy_id: strategy_id.to_string(),
+                actor: actor.to_string(),
+                reason: reason.to_string(),
+                rolled_back_at: existing.envelope.at,
+                evaluation_digest: None,
+                approval_digest: None,
+                contradicting_trajectory_id: contradicting.map(str::to_string),
+                outcome_provenance: "idempotent".to_string(),
+            };
+            crate::next::finish(
+                &repo,
+                "strategies rollback",
+                &crate::next::Scope::Repo,
+                false,
+                true,
+                &data,
             );
-            if json {
-                let data = StrategyRollbackReport {
-                    strategy_id: strategy_id.to_string(),
-                    actor: actor.to_string(),
-                    reason: reason.to_string(),
-                    rolled_back_at: existing.envelope.at,
-                    evaluation_digest: None,
-                    approval_digest: None,
-                    contradicting_trajectory_id: contradicting.map(str::to_string),
-                    outcome_provenance: "idempotent".to_string(),
-                };
-                crate::next::finish(
-                    &repo,
-                    "strategies rollback",
-                    &crate::next::Scope::Repo,
-                    false,
-                    true,
-                    &data,
-                );
-            }
-            return ExitCode::SUCCESS;
         }
+        return ExitCode::SUCCESS;
     }
     let config = match LearnConfig::from_manifest(
         &std::fs::read_to_string(repo.join("canon.yaml")).unwrap_or_default(),

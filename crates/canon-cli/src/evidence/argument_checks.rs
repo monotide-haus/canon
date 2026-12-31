@@ -1,6 +1,6 @@
 //! The checks of the arguments of `evidence add`, `add-all` and `audit` that run before anything is read.
 
-use super::args::{ArgRefusal, EvidenceArgs, EvidenceCheckInput, AUDIT_KIND};
+use super::args::{AUDIT_KIND, ArgRefusal, EvidenceArgs, EvidenceCheckInput};
 use crate::cli_error::CliError;
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::{EvidenceCheckKind, ProofLevel, ScenarioId};
@@ -39,10 +39,16 @@ pub(crate) fn check_all_scenarios_flags(args: &EvidenceArgs) -> Result<(), ArgRe
         ));
     }
     if args.reports.is_empty() {
-        return Err(ArgRefusal::required("--report", "`evidence add-all` splits a --report <format>:<path> by the scenario each case belongs to; none was given"));
+        return Err(ArgRefusal::required(
+            "--report",
+            "`evidence add-all` splits a --report <format>:<path> by the scenario each case belongs to; none was given",
+        ));
     }
     if args.project_id.is_none() {
-        return Err(ArgRefusal::required("--project", "`evidence add-all` needs --project: the cases are matched against that spec root's indexed scenarios"));
+        return Err(ArgRefusal::required(
+            "--project",
+            "`evidence add-all` needs --project: the cases are matched against that spec root's indexed scenarios",
+        ));
     }
     Ok(())
 }
@@ -387,7 +393,15 @@ pub(crate) fn check_approval(args: &crate::cli::evidence::EvidenceAddArgs) -> Re
         return Ok(());
     }
     if let Some(at) = given.iter().position(|one| !*one) {
-        return missing("authenticated approval requires --approver, --approval-role human, --signature-file and --approval-at", ["--approver", "--approval-role", "--signature-file", "--approval-at"][at]);
+        return missing(
+            "authenticated approval requires --approver, --approval-role human, --signature-file and --approval-at",
+            [
+                "--approver",
+                "--approval-role",
+                "--signature-file",
+                "--approval-at",
+            ][at],
+        );
     }
     let approver = args.approver.as_deref().unwrap_or_default();
     if approver.trim().is_empty()
@@ -457,7 +471,10 @@ fn check_artifact_scopes(
         match crate::evidence_attach::parse_artifact(value) {
             (None, path) if all_scenarios => {
                 return Err(refuse(
-                    format!("--artifact `{}` would be bound to every scenario's record of the batch; no record is written", path.display()),
+                    format!(
+                        "--artifact `{}` would be bound to every scenario's record of the batch; no record is written",
+                        path.display()
+                    ),
                     "let the report carry per-test attachments (Playwright's JUnit reporter writes `[[ATTACHMENT|<path>]]` per test; Cucumber JSON embeddings do the same), or bind a file to one scenario with `--artifact <scenario-id>=<path>`",
                 ));
             }
@@ -468,7 +485,10 @@ fn check_artifact_scopes(
                     format!("this record is for `{}`", id.as_str())
                 });
                 return Err(refuse(
-                    format!("--artifact `{scope}={}` is scoped to scenario `{scope}`, but {own}", path.display()),
+                    format!(
+                        "--artifact `{scope}={}` is scoped to scenario `{scope}`, but {own}",
+                        path.display()
+                    ),
                     "pass the plain path (`--artifact <path>`) to bind the file to this record, or `--artifact <this-scenario-id>=<path>`; a path that really contains `=` is written `./<path>`",
                 ));
             }

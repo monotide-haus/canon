@@ -2,7 +2,7 @@
 
 #[cfg(doc)]
 use super::check::check;
-use super::policy::{declared_in, Declared, Grant};
+use super::policy::{Declared, Grant, declared_in};
 use super::{Act, FLAG, KEY};
 use crate::cli_error::CliError;
 use crate::policy_approval;

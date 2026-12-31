@@ -25,17 +25,17 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use canon_model::works_place::{
-    CoveredRepository, NamedSession, SeenSession, WorksNote, WorksPlace, WORKS_ENV,
+    CoveredRepository, NamedSession, SeenSession, WORKS_ENV, WorksNote, WorksPlace,
 };
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::line::Line;
 use crate::run::{
-    canon_command, finish, log_problem, own_environment, Caller, Code, Folder, Kept, Kind, Records,
-    Repository, StoreError,
+    Caller, Code, Folder, Kept, Kind, Records, Repository, StoreError, canon_command, finish,
+    log_problem, own_environment,
 };
-use crate::store::{at, records_held, unavailable, Store};
+use crate::store::{Store, at, records_held, unavailable};
 
 const DB: &str = "works.db";
 /// The folder of the backups that holds the events of private works.

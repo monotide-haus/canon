@@ -348,28 +348,28 @@ use crate::dispatch::DispatchError;
 use crate::stores::StoreCliError;
 use canon_ingest::artifact_adapter::{ArtifactEvent, ArtifactJoinKey, ArtifactSourceHandle};
 use canon_ingest::artifact_registry::{ArtifactDispatchOutcome, ArtifactSourceKind};
-use canon_ingest::verdict::{attach_regime_key, VerdictRow};
+use canon_ingest::verdict::{VerdictRow, attach_regime_key};
 use canon_learn::{
-    mark_trajectory_verdict, store_trajectory, LearnConfig, LearnError, ParquetStrategyStore,
-    ParquetTrajectoryStore, RewardRegistry, RoleRegistry, VerdictOutcome,
+    LearnConfig, LearnError, ParquetStrategyStore, ParquetTrajectoryStore, RewardRegistry,
+    RoleRegistry, VerdictOutcome, mark_trajectory_verdict, store_trajectory,
 };
 use canon_model::envelope::RecordKind;
 use canon_model::ids::{RegimeKey, RunId};
 use canon_model::records::RunStatus;
 use canon_store::store::Store;
-use convergence::{plan_trajectory, rebuild_namespace_converged, PersistPlan};
+use convergence::{PersistPlan, plan_trajectory, rebuild_namespace_converged};
 use identity::{
     event_identity, event_project_id, join_key_identity, regime_hash, repo_label,
     trajectory_content_digest, trajectory_derivation_key,
 };
 pub use outcome::{
-    format_human, format_json, ArtifactAdapterSummary, ArtifactIngestOutcome, ConvergenceConflict,
-    PersistedTrajectory,
+    ArtifactAdapterSummary, ArtifactIngestOutcome, ConvergenceConflict, PersistedTrajectory,
+    format_human, format_json,
 };
 use records::{read_kind_records, read_records_for};
 use regime_evidence::{
-    antecedents_before, derive_verdict_for_event, group_by_regime, index_antecedents,
-    DerivedVerdict,
+    DerivedVerdict, antecedents_before, derive_verdict_for_event, group_by_regime,
+    index_antecedents,
 };
 use scenario_titles::ScenarioTitleIndex;
 pub(crate) use source_config::load_artifact_source_config;
@@ -390,7 +390,9 @@ pub enum ArtifactIngestError {
     /// `canon.yaml`'s `artifacts:` section still sets a key canon
     /// removed (`openspec_root`, 0.54) — refused, never read as absent,
     /// and surfaced as `CONFIG_INVALID` with reason `ARTIFACTS`.
-    #[error("canon.yaml `artifacts.{0}` was removed in canon 0.54.0 and is no longer read; remove the key")]
+    #[error(
+        "canon.yaml `artifacts.{0}` was removed in canon 0.54.0 and is no longer read; remove the key"
+    )]
     RemovedKey(&'static str),
     /// `artifacts.native_records: true` configured together with ANY
     /// raw-artifact path field (`ledger_root`/`divergences_root`) —
@@ -540,7 +542,7 @@ fn resolve_dispatched_run(repo: &Path, run_id: Option<&RunId>) -> Result<(), Art
             return Err(ArtifactIngestError::UnknownRun {
                 run_id: named,
                 path,
-            })
+            });
         }
         Err(DispatchError::RunIdMismatch {
             path,

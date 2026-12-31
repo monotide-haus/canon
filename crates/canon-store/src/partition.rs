@@ -387,7 +387,9 @@ pub(crate) fn validate_namespaced_kind(namespaced_kind: &str) -> Result<(), Evid
     {
         return Err(malformed(
             "namespaced_kind",
-            format!("`{namespaced_kind}` collides with a core RecordKind -- an overlay kind may never alias a core kind directory"),
+            format!(
+                "`{namespaced_kind}` collides with a core RecordKind -- an overlay kind may never alias a core kind directory"
+            ),
         ));
     }
     let mut parts = namespaced_kind.split('.');
@@ -400,7 +402,9 @@ pub(crate) fn validate_namespaced_kind(namespaced_kind: &str) -> Result<(), Evid
     if !is_kebab_token(namespace) || !is_kebab_token(kind) {
         return Err(malformed(
             "namespaced_kind",
-            format!("`{namespaced_kind}` -- both `<namespace>` and `<kind>` must match [a-z0-9]+(-[a-z0-9]+)*"),
+            format!(
+                "`{namespaced_kind}` -- both `<namespace>` and `<kind>` must match [a-z0-9]+(-[a-z0-9]+)*"
+            ),
         ));
     }
     Ok(())
@@ -461,10 +465,10 @@ pub(crate) fn overlay_name_matches_body(escaped_key: &str, body: &Value) -> bool
     };
     let strings = || obj.values().filter_map(Value::as_str);
     escaped_key.split('_').all(|part| {
-        if let Some(value) = layout::unescape(part) {
-            if strings().any(|s| s == value) {
-                return true;
-            }
+        if let Some(value) = layout::unescape(part)
+            && strings().any(|s| s == value)
+        {
+            return true;
         }
         part.len() == 17 && part.starts_with('h') && strings().any(|s| layout::shortened(s) == part)
     })
@@ -545,28 +549,32 @@ mod tests {
             "app-a_world.firstbuy-hotdeal.26_3_1"
         );
         let path = expected_relative_path(RecordKind::Review, &review).unwrap();
-        assert!(path
-            .to_str()
-            .unwrap()
-            .starts_with("kind=review/area=world/app-a_scenario_world.firstbuy-hotdeal.26_"));
+        assert!(
+            path.to_str()
+                .unwrap()
+                .starts_with("kind=review/area=world/app-a_scenario_world.firstbuy-hotdeal.26_")
+        );
         let of_a_change = json!({"kind": "review", "project_id": "app-a", "change_id": "add-login", "pin": "abc123", "reviewer": "r"});
         let path = expected_relative_path(RecordKind::Review, &of_a_change).unwrap();
-        assert!(path
-            .to_str()
-            .unwrap()
-            .starts_with("kind=review/area=-/app-a_change_add-login_"));
+        assert!(
+            path.to_str()
+                .unwrap()
+                .starts_with("kind=review/area=-/app-a_change_add-login_")
+        );
         let finding = json!({"kind": "finding", "change_id": "add-login", "round": 1, "seq": 2});
         let path = expected_relative_path(RecordKind::Finding, &finding).unwrap();
-        assert!(path
-            .to_str()
-            .unwrap()
-            .starts_with("kind=finding/change=add-login/add-login_1_2_"));
+        assert!(
+            path.to_str()
+                .unwrap()
+                .starts_with("kind=finding/change=add-login/add-login_1_2_")
+        );
         let event = json!({"kind": "work_event", "work_id": "w1", "event_id": "01M9ZZN98KG7C8RR2WP9J5VPK8"});
         let path = expected_relative_path(RecordKind::WorkEvent, &event).unwrap();
-        assert!(path
-            .to_str()
-            .unwrap()
-            .starts_with("kind=work_event/work=w1/w1_01m9zzn98kg7c8rr2wp9j5vpk8_"));
+        assert!(
+            path.to_str()
+                .unwrap()
+                .starts_with("kind=work_event/work=w1/w1_01m9zzn98kg7c8rr2wp9j5vpk8_")
+        );
     }
 
     /// What 0.30 to 0.63.0 wrote is the old layout, and only where 0.63.1 keeps it elsewhere.
@@ -723,8 +731,10 @@ mod tests {
             key.natural_key, "implementer/canon/join-spine/9c93d024b1a2",
             "typed value, never escaped"
         );
-        assert!(stem(RecordKind::StrategyItem, &json)
-            .starts_with("implementer+2fcanon+2fjoin-spine+2f9c93d024b1a2_"));
+        assert!(
+            stem(RecordKind::StrategyItem, &json)
+                .starts_with("implementer+2fcanon+2fjoin-spine+2f9c93d024b1a2_")
+        );
         let free = json!({"kind": "strategy_item", "regime_key": "Sess_1/x"});
         assert!(stem(RecordKind::StrategyItem, &free).starts_with("+53ess+5f1+2fx_"));
     }

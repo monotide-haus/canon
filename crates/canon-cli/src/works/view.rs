@@ -2,13 +2,13 @@
 
 use std::collections::{HashMap, HashSet};
 
+use canon_model::WorkContent;
 use canon_model::work_event::{
     HandOver, ImportedDraft, RowOutcome, RowState, WorkImport, WorkResult, WorkRow, WorkState,
 };
 use canon_model::works_place::shown_time;
-use canon_model::WorkContent;
 use chrono::{DateTime, Utc};
-use rusqlite::{params, OptionalExtension as _};
+use rusqlite::{OptionalExtension as _, params};
 use sha2::{Digest as _, Sha256};
 
 use super::compare::{ItemRef, Overlap, Shared};
@@ -307,7 +307,7 @@ pub(crate) fn saved_drafts(place: &Place) -> Result<HashMap<String, SavedDraft>,
             hash.update(part.len().to_le_bytes());
             hash.update(part);
         }
-        let digest = format!("{:x}", hash.finalize());
+        let digest = canon_model::hex_lower(hash.finalize());
         Ok((row.get(0)?, SavedDraft { at, digest }))
     })?;
     Ok(drafts.collect::<Result<_, _>>()?)

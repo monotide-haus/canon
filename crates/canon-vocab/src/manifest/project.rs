@@ -70,13 +70,14 @@ pub fn load_project(project_dir: &Path) -> Result<Option<ProjectConfig>, Project
         source,
     })?;
     // A server reads nothing outside the repository's folder, however the profile came to stand there.
-    if let Some(dir) = &raw.vocab_dir {
-        if std::env::var_os(paths::SERVED_ENV).is_some() && !paths::names_below(project_dir, dir) {
-            return Err(ProjectConfigError::Outside {
-                path,
-                dir: dir.clone(),
-            });
-        }
+    if let Some(dir) = &raw.vocab_dir
+        && std::env::var_os(paths::SERVED_ENV).is_some()
+        && !paths::names_below(project_dir, dir)
+    {
+        return Err(ProjectConfigError::Outside {
+            path,
+            dir: dir.clone(),
+        });
     }
 
     let mut profiles = BTreeMap::new();
@@ -155,8 +156,10 @@ mod tests {
         .unwrap();
         let cfg = load_project(tmp.path()).unwrap().unwrap();
         assert_eq!(cfg.vocab_dir, tmp.path().join(DEFAULT_VOCAB_DIR));
-        assert!(cfg.graph.profiles["default"]
-            .plugins
-            .contains_key("consumer.extra"));
+        assert!(
+            cfg.graph.profiles["default"]
+                .plugins
+                .contains_key("consumer.extra")
+        );
     }
 }

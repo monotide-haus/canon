@@ -7,7 +7,7 @@ mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 // ── harness ──────────────────────────────────────────────────────────────
@@ -67,11 +67,15 @@ const LOCAL_YAML: &str = "storage:\n  mode: local\n  attachments: git\nspecs:\n 
 const IGNORE: &str = ".canon/index/\n.canon/progress.db*\n";
 
 fn feature_text(scenarios: &str) -> String {
-    format!("Feature: loop run\n  {PROV}\n\n  Background:\n    Given a backgroundword step\n\n{scenarios}")
+    format!(
+        "Feature: loop run\n  {PROV}\n\n  Background:\n    Given a backgroundword step\n\n{scenarios}"
+    )
 }
 
 fn two_scenarios() -> String {
-    format!("  @loop.run.01 @flow:loop-change.F1\n  Scenario: One\n  {PROV}\n    Given one\n\n  @loop.run.02\n  Scenario: Two\n  {PROV}\n    Given two\n")
+    format!(
+        "  @loop.run.01 @flow:loop-change.F1\n  Scenario: One\n  {PROV}\n    Given one\n\n  @loop.run.02\n  Scenario: Two\n  {PROV}\n    Given two\n"
+    )
 }
 
 const BRIEF: &str = "# Loop change\n\n## Intent\n\nMake the loop visible.\n\n## Desired outcome\n\n- A reader sees the briefsectionword chain.\n\n## User flow\n\n1. F1 The reviewer runs the flowstepword trace.\n2. F2 The reviewer reads it.\n\n## Step detail\n\n### F1\n\nDetail one.\n\n### F2\n\nDetail two.\n\n## Acceptance\n\n- F1: a chain.\n\n## Questions and assumptions\n\n- none\n\n## Out of scope\n\n- none\n";
@@ -340,8 +344,8 @@ fn tree(dir: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
 
 /// search.index.01
 #[test]
-fn search_index_01_a_search_with_no_index_builds_it_and_writes_an_ignore_file_that_holds_only_a_star(
-) {
+fn search_index_01_a_search_with_no_index_builds_it_and_writes_an_ignore_file_that_holds_only_a_star()
+ {
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);
@@ -390,8 +394,8 @@ fn search_index_02_a_finding_promoted_just_before_a_search_is_among_its_results(
 
 /// search.index.03
 #[test]
-fn search_index_03_deleting_the_index_file_and_searching_again_gives_the_same_result_apart_from_the_rebuilt_field(
-) {
+fn search_index_03_deleting_the_index_file_and_searching_again_gives_the_same_result_apart_from_the_rebuilt_field()
+ {
     let l = the_loop();
     let r = l.dir.path();
     let ledger_before = tree(&r.join(".canon/ledger"));
@@ -451,17 +455,19 @@ fn search_index_04_a_corrupt_index_file_is_deleted_and_rebuilt_once_with_a_warni
         "{:?}",
         warnings(&out)
     );
-    assert!(std::fs::read(r.join(".canon/index/search.db"))
-        .unwrap()
-        .starts_with(b"SQLite format 3"));
+    assert!(
+        std::fs::read(r.join(".canon/index/search.db"))
+            .unwrap()
+            .starts_with(b"SQLite format 3")
+    );
     let next = data(&search_in(r, &["token"]));
     assert_eq!(next["index"]["rebuilt"], false);
 }
 
 /// search.index.05
 #[test]
-fn search_index_05_an_index_directory_that_cannot_be_written_is_built_in_memory_with_a_warning_naming_the_path(
-) {
+fn search_index_05_an_index_directory_that_cannot_be_written_is_built_in_memory_with_a_warning_naming_the_path()
+ {
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);
@@ -660,8 +666,8 @@ fn search_index_08_a_staged_record_is_not_read_by_the_index() {
 
 /// search.index.09
 #[test]
-fn search_index_09_the_read_leaves_name_the_cache_in_their_effect_note_init_ignores_it_and_until_then_they_warn(
-) {
+fn search_index_09_the_read_leaves_name_the_cache_in_their_effect_note_init_ignores_it_and_until_then_they_warn()
+ {
     let dir = repo();
     let r = dir.path();
     std::fs::write(r.join(".gitignore"), ".canon/progress.db*\n").unwrap();
@@ -694,10 +700,12 @@ fn search_index_09_the_read_leaves_name_the_cache_in_their_effect_note_init_igno
 
     let init = with_home(&["init", "--no-harness", "--no-agents-md", "--no-policy"]);
     assert!(init.status.success(), "{}", text(&init));
-    assert!(std::fs::read_to_string(r.join(".gitignore"))
-        .unwrap()
-        .lines()
-        .any(|l| l == ".canon/index/"));
+    assert!(
+        std::fs::read_to_string(r.join(".gitignore"))
+            .unwrap()
+            .lines()
+            .any(|l| l == ".canon/index/")
+    );
     let after = with_home(&["search", "loop", "--json"]);
     assert!(warnings(&after).is_empty(), "{:?}", warnings(&after));
 
@@ -714,8 +722,8 @@ fn search_index_09_the_read_leaves_name_the_cache_in_their_effect_note_init_igno
 
 /// search.index.10
 #[test]
-fn search_index_10_searches_that_run_at_the_same_time_on_a_stale_index_all_succeed_and_leave_one_usable_index(
-) {
+fn search_index_10_searches_that_run_at_the_same_time_on_a_stale_index_all_succeed_and_leave_one_usable_index()
+ {
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);
@@ -744,9 +752,11 @@ fn search_index_10_searches_that_run_at_the_same_time_on_a_stale_index_all_succe
         hits.sort();
         assert_eq!(hits, ["finding:loop-change_1_1", "finding:loop-change_1_2"]);
     }
-    assert!(std::fs::read(r.join(".canon/index/search.db"))
-        .unwrap()
-        .starts_with(b"SQLite format 3"));
+    assert!(
+        std::fs::read(r.join(".canon/index/search.db"))
+            .unwrap()
+            .starts_with(b"SQLite format 3")
+    );
     let leftovers: Vec<_> = std::fs::read_dir(r.join(".canon/index"))
         .unwrap()
         .flatten()
@@ -759,8 +769,8 @@ fn search_index_10_searches_that_run_at_the_same_time_on_a_stale_index_all_succe
 
 /// search.index.11
 #[test]
-fn search_index_11_any_change_to_a_record_a_brief_a_feature_file_or_the_progress_store_makes_the_index_stale_and_the_next_run_rebuilds_before_reading(
-) {
+fn search_index_11_any_change_to_a_record_a_brief_a_feature_file_or_the_progress_store_makes_the_index_stale_and_the_next_run_rebuilds_before_reading()
+ {
     let dir = repo_with(LOCAL_YAML, &two_scenarios());
     let r = dir.path();
     assert_eq!(
@@ -915,8 +925,8 @@ fn search_query_01_a_keyword_search_returns_ranked_hits_with_their_neighbors_and
 
 /// search.query.02
 #[test]
-fn search_query_02_a_finding_summary_written_in_korean_is_found_by_a_two_character_word_and_by_a_word_of_three_or_more_characters(
-) {
+fn search_query_02_a_finding_summary_written_in_korean_is_found_by_a_two_character_word_and_by_a_word_of_three_or_more_characters()
+ {
     let dir = repo();
     let r = dir.path();
     let run = review(r, &["loop.run.01"], &[]);
@@ -951,19 +961,21 @@ fn search_query_02_a_finding_summary_written_in_korean_is_found_by_a_two_charact
         ["finding:loop-change_1_1", "finding:loop-change_1_2"],
         "a two-character query lists its hits by id"
     );
-    assert!(short["hits"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|h| h["score"] == 0.0));
+    assert!(
+        short["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|h| h["score"] == 0.0)
+    );
     let three = data(&search_in(r, &["로직이"]));
     assert_eq!(hit_ids(&three), ["finding:loop-change_1_1"]);
 }
 
 /// search.query.03
 #[test]
-fn search_query_03_kind_keeps_only_seeds_of_those_kinds_limit_caps_the_hits_and_expand_sets_the_hops(
-) {
+fn search_query_03_kind_keeps_only_seeds_of_those_kinds_limit_caps_the_hits_and_expand_sets_the_hops()
+ {
     let dir = repo();
     let r = dir.path();
     let run = review(r, &["loop.run.01"], &[]);
@@ -1001,16 +1013,20 @@ fn search_query_03_kind_keeps_only_seeds_of_those_kinds_limit_caps_the_hits_and_
         r,
         &["loop", "--node-kind", "finding", "--node-kind", "scenario"],
     ));
-    assert!(two["hits"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|h| h["kind"] == "finding" || h["kind"] == "scenario"));
-    assert!(two["hits"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|h| h["kind"] == "scenario"));
+    assert!(
+        two["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|h| h["kind"] == "finding" || h["kind"] == "scenario")
+    );
+    assert!(
+        two["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["kind"] == "scenario")
+    );
 
     let one = data(&search_in(r, &["loop", "--top", "1"]));
     assert_eq!(one["hits"].as_array().unwrap().len(), 1);
@@ -1045,11 +1061,13 @@ fn search_query_03_kind_keeps_only_seeds_of_those_kinds_limit_caps_the_hits_and_
         two_hops["neighbors"].as_array().unwrap().len()
             > one_hop["neighbors"].as_array().unwrap().len()
     );
-    assert!(one_hop["neighbors"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|n| n["hops"] == 1));
+    assert!(
+        one_hop["neighbors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|n| n["hops"] == 1)
+    );
 }
 
 /// search.query.04
@@ -1384,8 +1402,8 @@ fn roles(chain: &[Value]) -> Vec<String> {
 
 /// search.trace.01
 #[test]
-fn search_trace_01_tracing_a_finding_lists_the_review_the_finding_its_fix_the_re_review_and_the_evidence_in_time_order_with_the_archived_versions(
-) {
+fn search_trace_01_tracing_a_finding_lists_the_review_the_finding_its_fix_the_re_review_and_the_evidence_in_time_order_with_the_archived_versions()
+ {
     let l = the_loop();
     let r = l.dir.path();
     let out = trace_in(r, "loop-change_1_1");
@@ -1563,8 +1581,8 @@ fn search_trace_08_json_keeps_the_whole_commit_and_two_alike_commits_are_shown_l
 
 /// search.trace.03
 #[test]
-fn search_trace_03_tracing_a_review_id_starts_from_every_review_the_run_wrote_and_a_26_character_operand_with_no_review_is_read_as_a_sha_prefix(
-) {
+fn search_trace_03_tracing_a_review_id_starts_from_every_review_the_run_wrote_and_a_26_character_operand_with_no_review_is_read_as_a_sha_prefix()
+ {
     let dir = repo();
     let r = dir.path();
     let out = canon(
@@ -1803,8 +1821,8 @@ fn ghost_findings(r: &Path) {
 
 /// search.graph.01
 #[test]
-fn search_graph_01_a_finding_about_a_change_with_no_source_gets_a_marked_placeholder_node_and_no_error(
-) {
+fn search_graph_01_a_finding_about_a_change_with_no_source_gets_a_marked_placeholder_node_and_no_error()
+ {
     let dir = repo();
     let r = dir.path();
     ghost_findings(r);
@@ -1824,11 +1842,13 @@ fn search_graph_01_a_finding_about_a_change_with_no_source_gets_a_marked_placeho
         placeholder["refs"], 2,
         "the number of references that name it"
     );
-    assert!(doc["edges"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|e| e["to"] == "change:ghost-change" && e["rel"] == "change_id"));
+    assert!(
+        doc["edges"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["to"] == "change:ghost-change" && e["rel"] == "change_id")
+    );
     let by_name = data(&search_in(r, &["ghost-change"]));
     assert!(
         by_name["hits"]
@@ -1864,8 +1884,8 @@ fn search_graph_02_tracing_a_placeholder_id_exits_2() {
 
 /// search.graph.03
 #[test]
-fn search_graph_03_the_placeholder_ids_are_the_distinct_ids_canon_query_reports_as_having_no_source(
-) {
+fn search_graph_03_the_placeholder_ids_are_the_distinct_ids_canon_query_reports_as_having_no_source()
+ {
     let dir = repo();
     let r = dir.path();
     let actor = json!({"agent_id": "t", "role": "reviewer"});
@@ -2001,8 +2021,8 @@ fn atip_contract11_14_a_search_of_an_empty_text_is_refused_and_writes_no_index()
 }
 
 #[test]
-fn atip_contract11_14_a_refused_trace_leaves_a_fresh_index_as_it_was_and_a_trace_that_answers_still_writes_it(
-) {
+fn atip_contract11_14_a_refused_trace_leaves_a_fresh_index_as_it_was_and_a_trace_that_answers_still_writes_it()
+ {
     let dir = repo();
     let r = dir.path();
     finding(r, "1", "1", "Token is logged", &[]);

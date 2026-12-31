@@ -7,8 +7,8 @@ mod hermetic;
 #[path = "support/works_shop.rs"]
 mod works_shop;
 
-use serde_json::{json, Value};
-use works_shop::{git, said, served, shop, write, Shop, SETTINGS};
+use serde_json::{Value, json};
+use works_shop::{SETTINGS, Shop, git, said, served, shop, write};
 
 fn board_roadmap_settings(status_path: Option<&str>) -> String {
     let mut cfg =
@@ -32,8 +32,8 @@ fn write_roadmap(shop: &Shop, milestones: Value) {
 }
 
 #[test]
-fn works_board_01_single_snapshot_returns_works_milestones_subjects_directives_blockers_timeline_health_and_flags(
-) {
+fn works_board_01_single_snapshot_returns_works_milestones_subjects_directives_blockers_timeline_health_and_flags()
+ {
     let shop = shop();
     write(shop.repo(), "canon.yaml", &board_roadmap_settings(None));
     write_roadmap(
@@ -373,8 +373,8 @@ fn works_board_05_succeeds_with_empty_milestones_and_omits_status_fields_when_ab
 }
 
 #[test]
-fn works_board_06_omits_private_work_details_increments_uncounted_private_and_marks_milestones_partial(
-) {
+fn works_board_06_omits_private_work_details_increments_uncounted_private_and_marks_milestones_partial()
+ {
     let shop = shop();
     write(shop.repo(), "canon.yaml", &board_roadmap_settings(None));
     write_roadmap(

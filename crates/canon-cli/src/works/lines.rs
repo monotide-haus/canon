@@ -5,7 +5,7 @@ use std::path::Path;
 
 use canon_model::work_event::{RowOutcome, RowState, WorkRow};
 
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// The largest file taken. A list of a hundred thousand rows fits.
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
@@ -60,7 +60,7 @@ pub(crate) fn rows(repo: &Path, file: &Path) -> Result<Vec<WorkRow>, CliError> {
                     "/rows",
                     file,
                     format!("line {} gives `{id}` another version than before", at + 1),
-                ))
+                ));
             }
         }
     }
@@ -92,7 +92,7 @@ pub(crate) fn states(repo: &Path, file: &Path) -> Result<Vec<RowOutcome>, CliErr
                         "line {} is not `<row><TAB><state><TAB><proof>` with the state `done`, `open`, `not_applicable`, `deferred` or `dropped`",
                         at + 1
                     ),
-                ))
+                ));
             }
         };
         if id.is_empty() || !seen.insert(id.to_string()) {

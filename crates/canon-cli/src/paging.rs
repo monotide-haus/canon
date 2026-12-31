@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 
 use clap::Args;
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::cli_error::CliError;
 
@@ -288,8 +288,8 @@ mod tests {
     }
 
     #[test]
-    fn a_cursor_of_this_operation_with_other_arguments_is_arguments_changed_and_the_page_size_is_free(
-    ) {
+    fn a_cursor_of_this_operation_with_other_arguments_is_arguments_changed_and_the_page_size_is_free()
+     {
         let items = vec!["a", "b", "c", "d"];
         let (_, meta) = paginate(
             "query",

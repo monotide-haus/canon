@@ -122,13 +122,13 @@ mod transition;
 
 pub(crate) use adoption::{adopt_command, change_owners, lookup_adoption, persist_adoption};
 pub use adoption::{run_adopt, run_unadopt};
-pub use create::{enum_membership_in, enum_membership_violation, run_new, NewSubject};
-pub use report::{override_lines, SubjectMoveReport, SubjectPreviewReport, SubjectReport};
-pub(crate) use ship::{ship_refusals, shipped_gate_gaps, shipped_under_advisory, ShipReads};
+pub use create::{NewSubject, enum_membership_in, enum_membership_violation, run_new};
+pub use report::{SubjectMoveReport, SubjectPreviewReport, SubjectReport, override_lines};
+pub(crate) use ship::{ShipReads, ship_refusals, shipped_gate_gaps, shipped_under_advisory};
 pub use show::run_show;
 pub use status::{
-    is_valid_transition, parse_change_id, parse_status, parse_subject_id, status_parser,
-    SubjectMoveError,
+    SubjectMoveError, is_valid_transition, parse_change_id, parse_status, parse_subject_id,
+    status_parser,
 };
 pub use transition::run_move;
 

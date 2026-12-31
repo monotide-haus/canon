@@ -149,12 +149,14 @@ fn scratch_repo() -> TempDir {
             "fixture",
         ],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     dir
 }
@@ -212,15 +214,15 @@ fn atip_l0_01_status_json_names_the_tool_its_version_and_the_contract() {
     );
     assert!(meta.get("canonVersion").is_none(), "canonVersion is gone");
     assert_eq!(meta["operation"], "status");
-    assert!(meta["schemaVersion"]
-        .as_str()
-        .is_some_and(|v| v.split('.').count() == 2));
-    assert!(atip::check::envelope_problems(
-        &canon_cli::spec::projection().catalog,
-        &document,
-        None
-    )
-    .is_empty());
+    assert!(
+        meta["schemaVersion"]
+            .as_str()
+            .is_some_and(|v| v.split('.').count() == 2)
+    );
+    assert!(
+        atip::check::envelope_problems(&canon_cli::spec::projection().catalog, &document, None)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -529,12 +531,10 @@ fn atip_l0_10_projected_and_paged_output_holds_only_defined_meta_members() {
     // A key the contract does not define fails the envelope validation.
     let mut document = json(&canon(repo.path(), &["status", "--json"]));
     document["meta"]["hasMore"] = Value::Bool(false);
-    assert!(!atip::check::envelope_problems(
-        &canon_cli::spec::projection().catalog,
-        &document,
-        None
-    )
-    .is_empty());
+    assert!(
+        !atip::check::envelope_problems(&canon_cli::spec::projection().catalog, &document, None)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -720,12 +720,14 @@ fn atip_l0_15_an_unknown_command_answers_unknown_command() {
     );
     let half = json(&canon(dir.path(), &["findings", "lisst", "--json"]));
     assert_eq!(half["error"]["code"], "OPERATION_NOT_FOUND");
-    assert!(half["error"]["expected"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(Value::as_str)
-        .any(|word| word == "findings.list"));
+    assert!(
+        half["error"]["expected"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|word| word == "findings.list")
+    );
     assert_eq!(
         half["error"]["suggestions"][0], "list",
         "the nearest word comes first: {half}"
@@ -966,12 +968,10 @@ fn atip_l0_20_a_panic_answers_internal_with_exit_one_never_101() {
     let document = json(&out);
     assert_eq!(document["error"]["code"], "INTERNAL");
     assert_eq!(document["error"]["retryable"], false);
-    assert!(atip::check::envelope_problems(
-        &canon_cli::spec::projection().catalog,
-        &document,
-        None
-    )
-    .is_empty());
+    assert!(
+        atip::check::envelope_problems(&canon_cli::spec::projection().catalog, &document, None)
+            .is_empty()
+    );
     let text = hermetic::canon()
         .args(["status"])
         .current_dir(dir.path())
@@ -1046,7 +1046,9 @@ fn atip_l0_22_input_dash_on_a_terminal_is_input_invalid() {
         repo.path(),
         &["scenarios", "create", "--input", "-", "--json"],
     ) else {
-        panic!("atip.l0.22 needs the `script` command to give canon a terminal on stdin; install it or run the case on a machine that has it");
+        panic!(
+            "atip.l0.22 needs the `script` command to give canon a terminal on stdin; install it or run the case on a machine that has it"
+        );
     };
     // The pty echoes its own control characters ahead of the document: take it from the first `{"ok"`.
     let at = text
@@ -1057,12 +1059,10 @@ fn atip_l0_22_input_dash_on_a_terminal_is_input_invalid() {
     assert_eq!(document["error"]["field"], "");
     assert_eq!(document["error"]["reason"], "STDIN_TTY", "{document}");
     assert!(document["error"].get("x-canon").is_none(), "{document}");
-    assert!(atip::check::envelope_problems(
-        &canon_cli::spec::projection().catalog,
-        &document,
-        None
-    )
-    .is_empty());
+    assert!(
+        atip::check::envelope_problems(&canon_cli::spec::projection().catalog, &document, None)
+            .is_empty()
+    );
 }
 
 #[test]
@@ -1180,12 +1180,10 @@ fn atip_l0_29_input_twice_or_without_a_value_is_usage_on_input() {
         assert_eq!(document["error"]["code"], "INPUT_INVALID", "{document}");
         assert_eq!(document["error"]["field"], "");
         assert!(document["error"].get("x-canon").is_none(), "{document}");
-        assert!(atip::check::envelope_problems(
-            &canon_cli::spec::projection().catalog,
-            &document,
-            None
-        )
-        .is_empty());
+        assert!(
+            atip::check::envelope_problems(&canon_cli::spec::projection().catalog, &document, None)
+                .is_empty()
+        );
     }
     assert_eq!(
         before,
@@ -1372,8 +1370,8 @@ fn atip_contract11_03_a_source_over_the_limits_is_input_too_large_with_its_reaso
 }
 
 #[test]
-fn atip_contract11_04_every_reason_canon_emits_is_registered_under_its_code_and_a_missing_one_fails(
-) {
+fn atip_contract11_04_every_reason_canon_emits_is_registered_under_its_code_and_a_missing_one_fails()
+ {
     // The registry the answer prints is the one the check reads: reasons are unique within their code and
     // every row validates against the vendored registry-entry schema.
     let table = canon_cli::cli_error::all_codes();

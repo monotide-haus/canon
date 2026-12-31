@@ -10,7 +10,6 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 // ── The binary and git ──
@@ -254,7 +253,7 @@ fn gate_staleness_off_02_the_same_repository_with_mode_absent_or_require_reports
 }
 
 fn sha(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 /// A project under `policy` whose evidence binds `reports/smoke.json`, and whose stored blob is then lost and the report rewritten.
@@ -308,7 +307,10 @@ fn gate_staleness_off_04_status_in_a_shallow_clone_prints_no_unresolvable_warnin
         "mode off asks git nothing"
     );
 
-    policy::put(shallow.path(), "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n");
+    policy::put(
+        shallow.path(),
+        "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n",
+    );
     assert!(
         status_warnings(shallow.path()).contains(&"STALENESS_UNRESOLVABLE".to_string()),
         "the same clone without the mode says the base commit is missing"
@@ -335,7 +337,10 @@ fn gate_staleness_off_07_mode_warn_lists_the_stale_cell_in_one_advisory_and_exit
     let item = items[0].as_str().unwrap();
     assert!(item.starts_with(SCENARIO), "{item}");
 
-    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n",
+    );
     let (_, violations, _) = gate(repo, None);
     let detail = &violations
         .iter()

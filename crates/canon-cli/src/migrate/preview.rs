@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use super::effects::storage_detail;
 use super::Plan;
 use super::RootConfigEdit;
+use super::effects::storage_detail;
 use crate::migrate_briefs;
 use crate::migrate_names;
 use crate::migrate_progress;
@@ -99,9 +99,20 @@ pub(crate) fn print_plan(
     log.line("canon migrate: plan:");
     for root in &plan.roots {
         let config = match &root.config {
-            Some(RootConfigEdit::Entry { new_root, former, explicit_root: true, .. }) => format!("; canon.yaml root: {new_root}, former_roots: [{former}]"),
-            Some(RootConfigEdit::Entry { former, explicit_root: false, .. }) => format!("; canon.yaml former_roots: [{former}]"),
-            Some(RootConfigEdit::Section { new_root, former }) => format!("; canon.yaml gains specs.roots: id root, root: {new_root}, former_roots: [{former}]"),
+            Some(RootConfigEdit::Entry {
+                new_root,
+                former,
+                explicit_root: true,
+                ..
+            }) => format!("; canon.yaml root: {new_root}, former_roots: [{former}]"),
+            Some(RootConfigEdit::Entry {
+                former,
+                explicit_root: false,
+                ..
+            }) => format!("; canon.yaml former_roots: [{former}]"),
+            Some(RootConfigEdit::Section { new_root, former }) => format!(
+                "; canon.yaml gains specs.roots: id root, root: {new_root}, former_roots: [{former}]"
+            ),
             None => String::new(),
         };
         match &root.from {

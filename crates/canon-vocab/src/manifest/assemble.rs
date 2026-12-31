@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::manifest::resolve::{ActivePlugin, InstalledPlugins, CORE_PLUGIN_ID};
+use crate::manifest::resolve::{ActivePlugin, CORE_PLUGIN_ID, InstalledPlugins};
 use crate::manifest::snapshot::{CapabilitySnapshot, ResolvedPlugin};
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]

@@ -15,12 +15,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use canon_server::code::{Code, Credential, Credentials, Source};
-use canon_server::import::{import, Request};
+use canon_server::import::{Request, import};
 use canon_server::run::{Repository, StoreError};
 use canon_server::store::Store;
-use fixture::{canon, canon_binary, files, git, Fixture, REPOSITORY};
+use fixture::{Fixture, REPOSITORY, canon, canon_binary, files, git};
 use git_host::{Host, Manner};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const NAMED: usize = 300;
 /// What a git process asks beside the named commits: for the branches, and for the name of the default one.
@@ -126,8 +126,8 @@ fn visits(host: &Host) -> usize {
 }
 
 #[test]
-fn server_import_01_and_02_named_commits_are_asked_for_together_and_one_that_is_lost_costs_one_more_visit(
-) {
+fn server_import_01_and_02_named_commits_are_asked_for_together_and_one_that_is_lost_costs_one_more_visit()
+ {
     let lost = ["cd".repeat(20), "0f".repeat(20)];
     for lost in [&[][..], &lost[..]] {
         let fixture = naming(lost);

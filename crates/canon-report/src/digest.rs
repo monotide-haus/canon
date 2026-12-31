@@ -717,7 +717,9 @@ mod tests {
         std::fs::create_dir_all(git_root.join("kind=weird")).unwrap();
         let baseline = digest();
         assert!(
-            GitTier::new(&git_root).scan_namespaced_kind("weird").is_err(),
+            GitTier::new(&git_root)
+                .scan_namespaced_kind("weird")
+                .is_err(),
             "this test is only meaningful while `scan_namespaced_kind` refuses the name — if it starts accepting it, `overlay_texts` may be rerouted through it"
         );
 
@@ -810,7 +812,9 @@ mod tests {
         .unwrap();
         assert_eq!(
             baseline,
-            DigestHeader::compute(dir.path(), &git_root).unwrap().combined_digest(),
+            DigestHeader::compute(dir.path(), &git_root)
+                .unwrap()
+                .combined_digest(),
             "`run` is a documented exclusion (manifest.rs); a run-only change must NOT move `source_digest`"
         );
     }

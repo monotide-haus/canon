@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::LazyLock;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------- harness
@@ -535,11 +535,13 @@ fn every_spec_example_document_writes_what_its_flags_write() {
     let problems = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..threads {
-            scope.spawn(|| loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some(leaf) = leaves.get(i) else { break };
-                let found = example_problems(leaf, base.path(), home.path());
-                problems.lock().unwrap().extend(found);
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(leaf) = leaves.get(i) else { break };
+                    let found = example_problems(leaf, base.path(), home.path());
+                    problems.lock().unwrap().extend(found);
+                }
             });
         }
     });
@@ -813,7 +815,14 @@ fn an_object_is_one_invocation_and_an_array_or_ndjson_is_a_batch() {
     );
 
     // NDJSON on stdin
-    let out = canon(repo, home.path(), &["subjects", "create", "--input", "-", "--json"], Some("{\"id\":\"epsilon\",\"domain\":\"dev\",\"title\":\"E\"}\n{\"id\":\"zeta\",\"domain\":\"dev\",\"title\":\"Z\"}\n"));
+    let out = canon(
+        repo,
+        home.path(),
+        &["subjects", "create", "--input", "-", "--json"],
+        Some(
+            "{\"id\":\"epsilon\",\"domain\":\"dev\",\"title\":\"E\"}\n{\"id\":\"zeta\",\"domain\":\"dev\",\"title\":\"Z\"}\n",
+        ),
+    );
     assert_eq!(json_of(&out)["data"]["items"].as_array().unwrap().len(), 2);
 
     // a file holding one object is one JSON value: the ordinary report
@@ -1441,11 +1450,13 @@ fn a_batch_stops_at_the_first_write_failure_and_a_rerun_reports_unchanged() {
     );
     let body = json_of(&out);
     assert_eq!(out.status.code(), Some(0), "{body}");
-    assert!(body["data"]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|i| i["status"] == "unchanged"));
+    assert!(
+        body["data"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|i| i["status"] == "unchanged")
+    );
     validates(
         &spec_command("evidence.add"),
         "BatchEvidenceAddReport",

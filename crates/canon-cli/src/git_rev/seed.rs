@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use canon_store::git::{GitCall, ScratchIndex};
 
 use crate::git_rev::scratch::Scratch;
-use crate::git_rev::{git, text, why, INDEX_CONFIG};
+use crate::git_rev::{INDEX_CONFIG, git, text, why};
 
 /// One call on the seeded index. It never fetches an object from a remote: what a partial clone lacks is unknown here.
 pub(crate) fn on_index(
@@ -404,7 +404,7 @@ mod tests {
     use super::*;
     use crate::git_rev::differ::TreeDiffer;
     use crate::git_rev::held::{code_tree, hold_one_reading, keep_code_index, read_code};
-    use crate::git_rev::{resolve_rev, DEFAULT_REV};
+    use crate::git_rev::{DEFAULT_REV, resolve_rev};
 
     /// A committed repository whose files are an hour old and whose index caches their stat.
     fn repo(files: &[(&str, &str)]) -> tempfile::TempDir {

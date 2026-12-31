@@ -22,10 +22,10 @@ use std::path::{Path, PathBuf};
 use canon_gate::lint::{At, Outcome, RuleId};
 use canon_gate::policy::PolicyResolution;
 use canon_gate::review_round_cap::{
-    highest_round, plan_review_ids, violation_change, CapUnreadable, Limit,
+    CapUnreadable, Limit, highest_round, plan_review_ids, violation_change,
 };
 use canon_gate::{FailureClass, GateContext, GateCtx, ReviewCap, Violation};
-use canon_model::layout::{name, split_key, Component};
+use canon_model::layout::{Component, name, split_key};
 use canon_model::{ChangeId, Escalation, Finding, FindingStage, RecordKind, Review, ReviewId};
 use canon_store::git_tier::{GitTier, SharedRead};
 use canon_store::snapshot::Snapshot;
@@ -300,7 +300,9 @@ pub(crate) fn whole_evidence(ctx: &GateContext) -> Result<(), CliError> {
 
 /// The refusal over the file `path`, which does not read at `place`; `rule` says why that stops the write.
 fn unread(path: &str, place: &str, detail: &str, rule: &str) -> CliError {
-    let here = format!("restore it from git history: `git log --oneline -- {path}`, then `git checkout <commit> -- {path}`; a file git has no commit of is for a person to mend");
+    let here = format!(
+        "restore it from git history: `git log --oneline -- {path}`, then `git checkout <commit> -- {path}`; a file git has no commit of is for a person to mend"
+    );
     let there = format!(
         "whoever runs the server restores `{path}` from the history of the records, or mends it where the history holds none"
     );

@@ -96,9 +96,15 @@ fn run_adapter_authorize(
         Err(error) => {
             // Every refusal of `authorize` is exit 2: a response that cannot be read or validated, or a policy file that is broken. Exit 1 stays with ADAPTER_AUTHORIZATION_FAILED.
             let hint = match error {
-                crate::adapter::AdapterError::Io { .. } => "check that the --response path names a readable file; `canon adapter-validate --response <file>` re-checks it",
-                crate::adapter::AdapterError::Policy(_) => "fix the policy file `.canon/policy.yaml` (its adapter_capabilities section), then run `canon adapter-authorize` again",
-                _ => "fix the response envelope the message names; `canon adapter-validate --response <file>` re-checks it",
+                crate::adapter::AdapterError::Io { .. } => {
+                    "check that the --response path names a readable file; `canon adapter-validate --response <file>` re-checks it"
+                }
+                crate::adapter::AdapterError::Policy(_) => {
+                    "fix the policy file `.canon/policy.yaml` (its adapter_capabilities section), then run `canon adapter-authorize` again"
+                }
+                _ => {
+                    "fix the response envelope the message names; `canon adapter-validate --response <file>` re-checks it"
+                }
             };
             let (code, reason) = error.refusal_code();
             let refusal =

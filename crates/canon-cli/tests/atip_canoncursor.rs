@@ -160,12 +160,14 @@ fn fixture() -> TempDir {
             "fixture",
         ],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     for n in 1..=3 {
         ok(
@@ -485,8 +487,8 @@ fn atip_canoncursor_01_the_next_call_holds_the_explicit_arguments_and_the_cursor
 }
 
 #[test]
-fn atip_canoncursor_02_the_environment_and_an_explicit_default_bind_the_cursor_and_the_page_size_does_not(
-) {
+fn atip_canoncursor_02_the_environment_and_an_explicit_default_bind_the_cursor_and_the_page_size_does_not()
+ {
     let repo = fixture();
     for (name, args) in listings() {
         let (_, plain) = first_page(repo.path(), &args, &["--limit", "1"], &[]);
@@ -607,7 +609,12 @@ fn atip_canoncursor_03_the_cursor_is_one_ascii_word_and_a_changed_character_is_f
     for (name, args) in listings() {
         let (_, next) = first_page(repo.path(), &args, &["--limit", "1"], &[]);
         let cursor = cursor_of(&next);
-        assert!(cursor.bytes().all(|byte| byte.is_ascii_alphanumeric() || b".-_".contains(&byte)), "{name}: one word of ASCII without quotes or whitespace, so it is an argv word as it is: {cursor}");
+        assert!(
+            cursor
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b".-_".contains(&byte)),
+            "{name}: one word of ASCII without quotes or whitespace, so it is an argv word as it is: {cursor}"
+        );
         // A character of a cursor, changed, is no cursor of this command (the crate's check covers the whole text).
         for at in (0..cursor.len()).step_by(5).chain([cursor.len() - 1]) {
             let mut bytes = cursor.clone().into_bytes();
@@ -685,8 +692,8 @@ fn atip_canoncursor_05_limit_with_all_is_usage_naming_the_first_name_of_the_rule
 }
 
 #[test]
-fn atip_canoncursor_06_other_arguments_are_arguments_changed_another_command_is_foreign_and_a_gone_record_is_expired(
-) {
+fn atip_canoncursor_06_other_arguments_are_arguments_changed_another_command_is_foreign_and_a_gone_record_is_expired()
+ {
     let repo = fixture();
     let other = fixture();
     let changed: Vec<(&str, Vec<&str>, Vec<&str>)> = vec![
@@ -944,8 +951,8 @@ fn atip_canoncursor_08_fields_is_checked_the_same_in_text_mode_and_in_json_mode(
 }
 
 #[test]
-fn atip_canoncursor_09_limit_cursor_all_and_fields_are_the_reserved_control_arguments_of_the_paged_operations(
-) {
+fn atip_canoncursor_09_limit_cursor_all_and_fields_are_the_reserved_control_arguments_of_the_paged_operations()
+ {
     let repo = fixture();
     let catalog = &canon_cli::spec::projection().catalog;
     for operation in ["query", "findings.list", "divergences.list", "export"] {
@@ -1032,19 +1039,21 @@ fn atip_canoncursor_10_a_flag_only_key_of_a_document_is_flag_only_key_at_its_poi
         "nothing was written, no audit line included"
     );
     // The same documents with the option on the command line are accepted.
-    assert!(canon(
-        repo.path(),
-        &[
-            "export",
-            "--input",
-            r#"{"kind":"subject"}"#,
-            "--limit",
-            "1",
-            "--json"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        canon(
+            repo.path(),
+            &[
+                "export",
+                "--input",
+                r#"{"kind":"subject"}"#,
+                "--limit",
+                "1",
+                "--json"
+            ]
+        )
+        .status
+        .success()
+    );
 }
 
 /// A cursor the 0.34 binary issued for `canon query --kind subject --limit 1 --json` (hex of `query`, a unit separator, an 8-byte binding in hex, a unit separator and the key).
@@ -1131,8 +1140,8 @@ fn atip_canoncursor_14_a_call_given_by_input_is_carried_as_argv_options() {
 }
 
 #[test]
-fn atip_canoncursor_15_a_fields_value_that_cannot_be_read_is_the_same_usage_in_text_mode_and_in_json_mode(
-) {
+fn atip_canoncursor_15_a_fields_value_that_cannot_be_read_is_the_same_usage_in_text_mode_and_in_json_mode()
+ {
     let repo = fixture();
     // A path the command always keeps (`round`) or another output's (`summary`) cannot be selected: it is refused like an unknown one.
     let bad: Vec<(&str, Vec<&str>, &str)> = vec![
@@ -1304,9 +1313,40 @@ fn atip_canoncursor_16_a_cursor_continues_the_same_call_written_in_another_order
         };
         let reversed: Vec<(String, Option<String>)> = options.iter().rev().cloned().collect();
         let cases: Vec<(&str, Vec<String>)> = vec![
-            ("the options in the reverse order, a value apart from its option, the page size and the cursor apart from their options", [words.clone(), apart(&reversed), vec!["--limit".into(), "1".into(), "--cursor".into(), cursor.clone()]].concat()),
-            ("each option as --name=value, the cursor first", [words.clone(), vec![format!("--cursor={cursor}")], joined(&options), vec!["--limit=1".into()]].concat()),
-            ("the cursor and the page size between the options", [words, joined(&reversed[..1]), vec![format!("--cursor={cursor}"), "--limit=1".into()], joined(&reversed[1..])].concat()),
+            (
+                "the options in the reverse order, a value apart from its option, the page size and the cursor apart from their options",
+                [
+                    words.clone(),
+                    apart(&reversed),
+                    vec![
+                        "--limit".into(),
+                        "1".into(),
+                        "--cursor".into(),
+                        cursor.clone(),
+                    ],
+                ]
+                .concat(),
+            ),
+            (
+                "each option as --name=value, the cursor first",
+                [
+                    words.clone(),
+                    vec![format!("--cursor={cursor}")],
+                    joined(&options),
+                    vec!["--limit=1".into()],
+                ]
+                .concat(),
+            ),
+            (
+                "the cursor and the page size between the options",
+                [
+                    words,
+                    joined(&reversed[..1]),
+                    vec![format!("--cursor={cursor}"), "--limit=1".into()],
+                    joined(&reversed[1..]),
+                ]
+                .concat(),
+            ),
         ];
         for (what, call) in cases {
             let out = json(&run(repo.path(), &call, &[]));
@@ -1345,8 +1385,8 @@ fn dash_repo() -> TempDir {
 }
 
 #[test]
-fn atip_canoncursor_17_a_next_page_has_one_cursor_and_a_value_that_starts_with_a_dash_stays_part_of_its_option(
-) {
+fn atip_canoncursor_17_a_next_page_has_one_cursor_and_a_value_that_starts_with_a_dash_stays_part_of_its_option()
+ {
     let repo = fixture();
     let mut continued = 0;
     for (name, args) in listings() {

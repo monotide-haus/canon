@@ -26,7 +26,7 @@ pub(crate) fn permit(call: &Invocation<'_>, facts: &Operation) -> Result<(), ati
             };
         }
         (Kind::Person, Acting::Agent { .. }) => {
-            return Err(denied("a person's sign-on is taken by the web pages only"))
+            return Err(denied("a person's sign-on is taken by the web pages only"));
         }
         (_, Acting::Person) => return Err(denied("only a signed-on person acts as a person")),
         (_, Acting::Agent { actor, role, .. }) => (actor, role),
@@ -189,13 +189,13 @@ pub(crate) fn check_unread(
         }
     }
     // a test file is one of the code: nothing of the server's folder is taken for it, by whatever path
-    if let Some(path) = input.get("testFile").and_then(Value::as_str) {
-        if leaves_the_folder(path) || folder.join(path).symlink_metadata().is_ok() {
-            return Err(invalid(
-                "testFile",
-                "name a test file of the code, by its path from the repository's root",
-            ));
-        }
+    if let Some(path) = input.get("testFile").and_then(Value::as_str)
+        && (leaves_the_folder(path) || folder.join(path).symlink_metadata().is_ok())
+    {
+        return Err(invalid(
+            "testFile",
+            "name a test file of the code, by its path from the repository's root",
+        ));
     }
     Ok(())
 }

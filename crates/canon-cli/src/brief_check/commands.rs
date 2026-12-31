@@ -11,10 +11,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::advisory::Tolerance;
-use crate::brief_check::load::{check_one, lint_of, rel, resolve_change, Checked, Phase};
+use crate::brief_check::load::{Checked, Phase, check_one, lint_of, rel, resolve_change};
 use crate::brief_check::structure::excerpt;
 use crate::brief_check::{
-    Counts, Evaluation, Finding, Waiver, CODE_CITATION_RULE, EXIT_BLOCKERS, REPLACED_RULE,
+    CODE_CITATION_RULE, Counts, EXIT_BLOCKERS, Evaluation, Finding, REPLACED_RULE, Waiver,
 };
 use crate::brief_template::{guidance, heading_of};
 use crate::brief_words::Words;
@@ -165,9 +165,16 @@ fn approve_step(ev: &Evaluation, fresh: &str) -> Step {
         let named = changes
             .as_ref()
             .map_or_default(|changes| format!(": {changes}"));
-        format!("the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve {page})", crate::brief::CHANGED_CODE, page = crate::served::approval_place())
+        format!(
+            "the brief changed after its approval ({}{named}); show the human the changed brief (`canon briefs get --body`), ask them, and record their explicit approval with `canon briefs approve --relayed-via <the question tool> --relay-ref <source>` (or they approve {page})",
+            crate::brief::CHANGED_CODE,
+            page = crate::served::approval_place()
+        )
     } else {
-        format!("{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve {page}); never unset your role to run it", page = crate::served::approval_place())
+        format!(
+            "{fresh}; show the human the brief (`canon briefs get --body`), ask them, and on their explicit approval record it with `canon briefs approve --approver <their name> --note \"<their words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>` (or they approve {page}); never unset your role to run it",
+            page = crate::served::approval_place()
+        )
     };
     Step {
         step: "approve",
@@ -433,7 +440,7 @@ pub fn run_body(repo: &Path, change: Option<&ChangeId>, json: bool) -> u8 {
                 .hint(atip::Hint::text(crate::served::operators(
                     "check that brief.md is a readable UTF-8 file, then run the command again",
                 ))),
-            )
+            );
         }
     };
     let Ok(text) = String::from_utf8(bytes) else {

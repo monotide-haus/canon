@@ -32,7 +32,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_model::envelope::RecordKind;
-use canon_model::fold::{fold_to_current_state, FoldedState};
+use canon_model::fold::{FoldedState, fold_to_current_state};
 use canon_model::ids::{ProjectId, ScenarioId};
 use canon_model::records::{Divergence, EvidenceRecord};
 use canon_store::git_tier::GitTier;

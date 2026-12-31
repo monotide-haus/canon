@@ -402,7 +402,7 @@ function ApprovalBar({
   return (
     <Presence
       kind="fade"
-      collapse={false}
+      shouldCollapse={false}
       isVisible={isNeeded && isAhead}
       className="fixed inset-x-0 bottom-0 z-10 md:hidden"
     >
@@ -468,7 +468,7 @@ export function ChangePage({
           <Swap view={change.status}>
             <StatusBadge status={change.status} />
           </Swap>
-          <Presence as="span" kind="fade" collapse={false} isVisible={canApprove}>
+          <Presence as="span" kind="fade" shouldCollapse={false} isVisible={canApprove}>
             <a
               className="hidden text-xs underline underline-offset-2 md:inline-flex md:items-center md:pointer-coarse:min-h-target"
               href="#approval"

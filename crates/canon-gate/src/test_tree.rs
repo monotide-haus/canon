@@ -130,15 +130,15 @@ impl<'n> TestTree<'n> {
         let sources_unread = each_file(repo, &sources, |path, text| {
             let package = owner(path, &package_at);
             let at = package.map(|(at, _)| at);
-            if tree.index(at, text) {
-                if let Some((at, below)) = package {
-                    let module = if moved.contains(&at) {
-                        String::new()
-                    } else {
-                        module_of(below)
-                    };
-                    tree.hidden.insert((at, module));
-                }
+            if tree.index(at, text)
+                && let Some((at, below)) = package
+            {
+                let module = if moved.contains(&at) {
+                    String::new()
+                } else {
+                    module_of(below)
+                };
+                tree.hidden.insert((at, module));
             }
             read.push((at, text.to_string()));
         })
@@ -224,11 +224,7 @@ impl<'n> TestTree<'n> {
                 parent.tests.iter().any(|(_, generator)| *generator) || (function && !past_module);
             past_module |= here(&parent.modules);
         }
-        if unsettled {
-            Look::Untold
-        } else {
-            Look::Gone
-        }
+        if unsettled { Look::Untold } else { Look::Gone }
     }
 
     /// Note what one `.rs` file of `package` defines of the names asked about. `true` when it includes what a build
@@ -303,10 +299,10 @@ impl<'n> TestTree<'n> {
                 }
                 Token::Word("mod") => {
                     let after = lexer.at;
-                    if let Some(Token::Word(name)) = lexer.next() {
-                        if let Some(places) = self.names.get_mut(name) {
-                            places.modules.extend(package);
-                        }
+                    if let Some(Token::Word(name)) = lexer.next()
+                        && let Some(places) = self.names.get_mut(name)
+                    {
+                        places.modules.extend(package);
                     }
                     lexer.at = after;
                 }
@@ -941,7 +937,9 @@ made_by_a_macro!(from_an_argument);
     #[test]
     fn gate_deleted_test_02_names_the_text_cannot_give_are_not_gone() {
         let manifest = |target: &str| {
-            format!("[package]\nname = \"demo\"\n[[{target}]]\nname = \"own\"\nharness = false # its own\n")
+            format!(
+                "[package]\nname = \"demo\"\n[[{target}]]\nname = \"own\"\nharness = false # its own\n"
+            )
         };
         let benched = checkout(&[("Cargo.toml", &manifest("bench"))]);
         assert_eq!(of_demo(benched.path(), "deleted"), Look::Gone);

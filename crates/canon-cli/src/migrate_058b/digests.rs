@@ -10,8 +10,8 @@ use std::fs;
 use std::path::Path;
 
 use super::journal::SqliteRowFingerprint;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 
 // ============================================================================
 // Low-Level Deterministic & FS/Git Utilities
@@ -61,7 +61,7 @@ pub(crate) fn pretty_json_bytes(val: &Value) -> Result<Vec<u8>, CliError> {
 pub(crate) fn sha256_prefixed(bytes: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(bytes);
-    format!("sha256:{:x}", h.finalize())
+    format!("sha256:{}", canon_model::hex_lower(h.finalize()))
 }
 
 pub(crate) fn sha256_value(val: &Value) -> String {

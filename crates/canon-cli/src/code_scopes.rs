@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use canon_model::path_glob::{Anchor, Glob};
-use canon_model::{paths, ScenarioId};
+use canon_model::{ScenarioId, paths};
 use canon_store::code_commit;
 use canon_store::git::GitCall;
 
@@ -233,7 +233,7 @@ fn parse(value: &serde_yaml::Value) -> Result<BTreeMap<String, Vec<String>>, Str
                 None => {
                     return Err(format!(
                         "`{key}` has a pattern that is not a non-empty string"
-                    ))
+                    ));
                 }
             }
         }

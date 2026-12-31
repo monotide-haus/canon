@@ -79,16 +79,21 @@ fn reviewed_repo() -> tempfile::TempDir {
 fn reviewed_repo_of(feature: &str, subject: Option<&str>) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(repo)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success()
+    );
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     commit_all(repo);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n",
+    );
     if let Some(id) = subject {
         ok(
             repo,
@@ -158,7 +163,9 @@ fn appending_a_scenario_leaves_its_siblings_reviews_current() {
     let repo = dir.path();
     write_feature(
         repo,
-        &format!("{BASE}\n  # canon: {{\"schema\":1,\"at\":\"2026-10-11T00:00:00Z\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @cart.add.03\n  Scenario: Removing an item empties the cart\n    When the shopper removes the item\n    Then the cart is empty\n"),
+        &format!(
+            "{BASE}\n  # canon: {{\"schema\":1,\"at\":\"2026-10-11T00:00:00Z\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @cart.add.03\n  Scenario: Removing an item empties the cart\n    When the shopper removes the item\n    Then the cart is empty\n"
+        ),
     );
     let out = gate(repo, 1);
     assert!(out.contains("unreviewed-promotion cart.add.03"), "{out}");
@@ -230,7 +237,9 @@ fn review_add_106_the_gate_names_only_the_review_that_clears_a_scenario() {
     );
     write_feature(
         repo,
-        &format!("{changed}\n  # canon: {{\"schema\":1,\"at\":\"2026-10-11T00:00:00Z\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @cart.add.03\n  Scenario: Removing an item empties the cart\n    When the shopper removes the item\n    Then the cart is empty\n"),
+        &format!(
+            "{changed}\n  # canon: {{\"schema\":1,\"at\":\"2026-10-11T00:00:00Z\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @cart.add.03\n  Scenario: Removing an item empties the cart\n    When the shopper removes the item\n    Then the cart is empty\n"
+        ),
     );
     let out = gate(repo, 1);
     for (id, said) in [
@@ -377,16 +386,21 @@ fn evidence_records(repo: &Path) -> usize {
 fn reviewed_against_a_report() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(repo)
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repo)
+            .status()
+            .unwrap()
+            .success()
+    );
     ok(repo, &["init", "--repo", ".", "--no-policy"]);
     commit_all(repo);
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    review-missing: { level: error, options: { scope: all } }\n    open-blocker: { level: error, options: { scope: all } }\n    blocker-unverified: { level: error, options: { scope: all } }\n",
+    );
     write_feature(repo, BASE);
     record_suite(repo, REPORT);
     for id in ["cart.add.01", "cart.add.02"] {
@@ -488,11 +502,13 @@ fn commit_all(repo: &std::path::Path) {
         &["add", "-A"],
         &["commit", "-q", "-m", "x"],
     ] {
-        assert!(std::process::Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            std::process::Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
 }

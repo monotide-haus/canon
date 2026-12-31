@@ -158,9 +158,11 @@ fn ingest_removal_02_selftest_suite_session_ingest_is_a_closed_value_refusal() {
 #[test]
 fn ingest_removal_08_the_skills_bundle_no_longer_carries_the_session_ingest_guide() {
     let root = repo_root();
-    assert!(!root
-        .join("canon/skills/reference/canon-session-ingest.md")
-        .exists());
+    assert!(
+        !root
+            .join("canon/skills/reference/canon-session-ingest.md")
+            .exists()
+    );
     for path in [
         "canon/skills/SKILL.src.md",
         "canon/knowledge-index.json",
@@ -373,8 +375,8 @@ fn ingest_removal_04_dispatch_begin_and_end_write_the_run_to_the_progress_store(
 
 /// ingest.removal.10 (F6): no `ingest.sessions.*` scenario remains in the corpus; the progress-store-location scenario moved to `plans.feature` as `ingest.plans.14` with its flow tag and body.
 #[test]
-fn ingest_removal_10_the_session_scenarios_left_with_their_feature_file_and_the_progress_store_one_moved(
-) {
+fn ingest_removal_10_the_session_scenarios_left_with_their_feature_file_and_the_progress_store_one_moved()
+ {
     let ingest = repo_root().join(".canon/specs/kind=feature/area=ingest");
     assert!(!ingest.join("sessions.feature").exists());
     let plans = fs::read_to_string(ingest.join("plans.feature")).unwrap();
@@ -503,7 +505,10 @@ fn ingest_removal_16_the_old_evidence_of_a_tombstoned_scenario_is_not_stale_evid
             .status
             .success()
     );
-    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 2 } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 2 } }\n",
+    );
     for id in ["gone.leaf.01", "kept.leaf.01"] {
         assert_eq!(
             canon_in(
@@ -605,7 +610,10 @@ fn one_scenario_past_the_ceiling(repo: &Path) {
             .status
             .success()
     );
-    policy::put(repo, "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 2 } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-stale: { level: error, options: { max_commits_behind: 2 } }\n",
+    );
     assert_eq!(
         canon_in(
             repo,
@@ -666,8 +674,8 @@ fn one_scenario_past_the_ceiling(repo: &Path) {
 
 /// gate.tombstone-corpus.01 (F1): deleting the last feature file leaves an empty scenario list, and the tombstone, not the empty list, says the scenario is gone.
 #[test]
-fn gate_tombstone_corpus_01_the_old_evidence_of_the_last_deleted_scenario_is_not_stale_evidence_and_not_unresolvable(
-) {
+fn gate_tombstone_corpus_01_the_old_evidence_of_the_last_deleted_scenario_is_not_stale_evidence_and_not_unresolvable()
+ {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     one_scenario_past_the_ceiling(repo);

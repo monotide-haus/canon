@@ -4,7 +4,7 @@
 
 mod support;
 
-use canon_report::{report, ReportInputs};
+use canon_report::{ReportInputs, report};
 
 #[test]
 fn rendering_the_same_fixture_twice_is_byte_identical() {

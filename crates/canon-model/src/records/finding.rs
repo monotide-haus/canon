@@ -1,11 +1,11 @@
 //! The finding record: one review issue, kept coherent on every way of building or reading it.
 
-use super::{
-    is_false, present_value, Escalation, FindingDisposition, FindingSeverity, FindingStage,
-    FirstFixed,
-};
 #[cfg(doc)]
 use super::{Divergence, DivergenceStatus, Review};
+use super::{
+    Escalation, FindingDisposition, FindingSeverity, FindingStage, FirstFixed, is_false,
+    present_value,
+};
 use crate::envelope::{CanonRecord, Envelope, RecordActivity, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass};
 use crate::ids::{ChangeId, ReviewId, ScenarioId, Sha};
@@ -853,11 +853,7 @@ impl Finding {
 
     /// [`Finding::identity_key`] as a digest (`sha256:<hex>`): what a settlement names its finding by (0.62).
     pub fn identity_digest(&self) -> String {
-        use sha2::{Digest as _, Sha256};
-        format!(
-            "sha256:{:x}",
-            Sha256::digest(self.identity_key().as_bytes())
-        )
+        crate::sha256_digest(self.identity_key().as_bytes())
     }
 
     /// The `disposition` ⇔ `resolution_sha` biconditional, re-checked
@@ -1041,10 +1037,11 @@ mod tests {
         let open = finding(1, 1)
             .introduced_unknown()
             .raised_in_review(review_id);
-        assert!(open
-            .clone()
-            .fixed_by(sha('b'))
-            .is_disposition_transition_of(&open));
+        assert!(
+            open.clone()
+                .fixed_by(sha('b'))
+                .is_disposition_transition_of(&open)
+        );
         assert!(
             !open
                 .clone()
@@ -1301,7 +1298,10 @@ mod tests {
                 RoleId::parse("implementer").unwrap(),
             ),
         );
-        assert!(fixed.is_disposition_transition_of(&open), "a transition is authored later, by whoever closed it — the envelope carries exactly that and must not be compared");
+        assert!(
+            fixed.is_disposition_transition_of(&open),
+            "a transition is authored later, by whoever closed it — the envelope carries exactly that and must not be compared"
+        );
     }
 
     #[test]

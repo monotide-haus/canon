@@ -106,9 +106,11 @@ fn atip_schemadoc_12_help_without_the_pointer_is_found_and_only_that_help() {
 
     // The line atip builds for the tree makes the same tree conformant.
     let mut pointed = atip::project::point_help_at_schema(bare(), "canon", atip::doc::Level::L1);
-    assert!(tree_helps(&mut pointed)
-        .iter()
-        .all(|(_, help)| points_at_schema(help)));
+    assert!(
+        tree_helps(&mut pointed)
+            .iter()
+            .all(|(_, help)| points_at_schema(help))
+    );
 
     // A line that names `canon schema` without `--json`, and a pointer that is not on the first line, are no pointer.
     assert!(!points_at_schema(

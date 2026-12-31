@@ -97,7 +97,9 @@ fn conflict(reason: &'static str, message: String, hint: String) -> CliError {
 fn unreadable(why: impl std::fmt::Display) -> CliError {
     conflict(
         "SOURCES_UNREADABLE",
-        format!("canon cannot read the sources a reference may resolve in, so it calls none missing: {why}"),
+        format!(
+            "canon cannot read the sources a reference may resolve in, so it calls none missing: {why}"
+        ),
         "fix or remove what the message names, then run the command again".to_string(),
     )
 }
@@ -398,7 +400,10 @@ fn settle(repo: &Path, call: &SettleCall<'_>, json: bool) -> Result<(), CliError
     };
     if report.items.is_empty() {
         // Nothing to settle: the call says what is settled already, writes nothing, and so does a repeat of it.
-        crate::say!(json, "canon findings settle: no finding with a missing source is left to settle; nothing written");
+        crate::say!(
+            json,
+            "canon findings settle: no finding with a missing source is left to settle; nothing written"
+        );
         say_settled(json, &report.already_settled);
         crate::json_out::mark_unchanged();
         if let Mode::Commit(_) = &call.mode {

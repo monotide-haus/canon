@@ -245,11 +245,13 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
         .collect();
     assert_eq!(listed, registry);
     assert_eq!(listed.len(), 325);
-    assert!(v["errors"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|entry| entry.get("exit").is_none()));
+    assert!(
+        v["errors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|entry| entry.get("exit").is_none())
+    );
     let verdicts: Vec<&str> = v["errors"]
         .as_array()
         .unwrap()
@@ -277,11 +279,13 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
             "WORKS_IMPORT_FAILED"
         ]
     );
-    assert!(v["errors"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|e| !e["meaning"].as_str().unwrap().is_empty()));
+    assert!(
+        v["errors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|e| !e["meaning"].as_str().unwrap().is_empty())
+    );
     let human = canon(&["schema", "--errors"]);
     assert!(
         human.status.success()
@@ -297,11 +301,13 @@ fn atip_codestable_06_the_schema_registry_distinguishes_verdicts_from_execution_
 fn enum_arguments_list_their_values_and_defaults() {
     let m = operation("init");
     let policy = argument_of(&m, "policy");
-    assert!(policy["possibleValues"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|p| p == "strict"));
+    assert!(
+        policy["possibleValues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p == "strict")
+    );
     // `init` sets up the directory as given (default `.`); every other operation has no `--repo` default: absent means discovery.
     assert_eq!(argument_of(&m, "repo")["default"], ".");
     let gate = operation("gate.check");
@@ -344,15 +350,19 @@ fn enum_arguments_list_their_values_and_defaults() {
         "sharing does not add --repo to operations that do not take it"
     );
     let declared = json(&["schema", "gate.check", "--json"]);
-    assert!(declared["arguments"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|argument| argument == "repo"));
-    assert!(argument_of(&declared, "repo")["defaultNote"]
-        .as_str()
-        .unwrap()
-        .contains("canon.yaml"));
+    assert!(
+        declared["arguments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|argument| argument == "repo")
+    );
+    assert!(
+        argument_of(&declared, "repo")["defaultNote"]
+            .as_str()
+            .unwrap()
+            .contains("canon.yaml")
+    );
 }
 
 #[test]

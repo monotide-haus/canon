@@ -9,16 +9,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use canon_model::family::{layout_problem, FamilyKind, LedgerKind};
+use canon_model::family::{FamilyKind, LedgerKind, layout_problem};
 
 use crate::gherkin;
-use crate::report::{FmtFailureClass, FmtReport, Violation, PROVENANCE_FIX};
+use crate::report::{FmtFailureClass, FmtReport, PROVENANCE_FIX, Violation};
 use crate::resolve;
 use crate::schema_registry::{self, SchemaCheck};
 use crate::sha::is_full_sha;
 use crate::util::{
-    feature_files, pre_0_17_feature_file, pre_0_17_layout_detail, relative, walk_files,
-    PRE_0_17_FEATURES_DIR,
+    PRE_0_17_FEATURES_DIR, feature_files, pre_0_17_feature_file, pre_0_17_layout_detail, relative,
+    walk_files,
 };
 
 pub fn check(root: &Path) -> FmtReport {
@@ -209,17 +209,17 @@ fn check_schema_conformance(
 
 fn check_sha_fields(json: &serde_json::Value, fields: &[&str], rel: &Path, report: &mut FmtReport) {
     for field in fields {
-        if let Some(value) = json.get(*field).and_then(|v| v.as_str()) {
-            if !is_full_sha(value) {
-                report.violations.push(Violation::new(
-                    FmtFailureClass::AbbreviatedSha,
-                    rel,
-                    format!(
-                        "`{field}` is `{value}` ({} chars, expected 40)",
-                        value.len()
-                    ),
-                ));
-            }
+        if let Some(value) = json.get(*field).and_then(|v| v.as_str())
+            && !is_full_sha(value)
+        {
+            report.violations.push(Violation::new(
+                FmtFailureClass::AbbreviatedSha,
+                rel,
+                format!(
+                    "`{field}` is `{value}` ({} chars, expected 40)",
+                    value.len()
+                ),
+            ));
         }
     }
 }
@@ -312,14 +312,14 @@ fn check_divergences(
                     format!("`{event_type}` event has no `actor` field"),
                 ));
             }
-            if let Some(sha) = json.get("app_sha").and_then(|v| v.as_str()) {
-                if !is_full_sha(sha) {
-                    report.violations.push(Violation::new(
-                        FmtFailureClass::AbbreviatedSha,
-                        &rel,
-                        format!("`app_sha` is `{sha}` ({} chars, expected 40)", sha.len()),
-                    ));
-                }
+            if let Some(sha) = json.get("app_sha").and_then(|v| v.as_str())
+                && !is_full_sha(sha)
+            {
+                report.violations.push(Violation::new(
+                    FmtFailureClass::AbbreviatedSha,
+                    &rel,
+                    format!("`app_sha` is `{sha}` ({} chars, expected 40)", sha.len()),
+                ));
             }
             if event_type == "review" {
                 if let Some(port_ref) = json.get("port_ref").and_then(|v| v.as_str()) {

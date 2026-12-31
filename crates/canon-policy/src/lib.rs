@@ -121,9 +121,9 @@ pub mod registry;
 pub mod selftest;
 pub mod validate;
 
-pub use bindings::{bindings_for, BindingSet, FunctionSig};
+pub use bindings::{BindingSet, FunctionSig, bindings_for};
 pub use diagnostics::Diagnostic;
-pub use eval::{evaluate, EvalBudget, PolicyError, PolicyValue};
+pub use eval::{EvalBudget, PolicyError, PolicyValue, evaluate};
 pub use registry::{CelType, SchemaRegistry};
 pub use selftest::selftest;
-pub use validate::{compile, CompiledPolicy};
+pub use validate::{CompiledPolicy, compile};

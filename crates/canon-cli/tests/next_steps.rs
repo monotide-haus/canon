@@ -915,11 +915,13 @@ fn a_flow_step_with_only_a_happy_scenario_is_asked_for_its_failure_case_with_its
     assert!(command.starts_with("canon scenarios create --id auth.login.03 --subject demo --case happy --flow F2 --title"), "{none}");
     assert_eq!(roles_of(repo, "F2"), ["implementer"], "{none}");
     // Placeholders keep the step out of `meta.next`.
-    assert!(status_report(repo, None)["next"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|entry| entry["arguments"]["flow"] != "F2"));
+    assert!(
+        status_report(repo, None)["next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|entry| entry["arguments"]["flow"] != "F2")
+    );
 
     // F2 gains only its happy scenario: the same step now asks for the failure case,
     // and the write's own `next:` line is the step status names first.

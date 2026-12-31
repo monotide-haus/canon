@@ -10,8 +10,8 @@ use canon_model::{
     Actor, Envelope, ItemEvent, RecordKind, RoleId, Subject, SubjectId, SubjectStatus,
 };
 use canon_store::store::Store;
-use serde_json::{json, Value};
-use works_shop::{git, said, shop, write, Server, Shop, SETTINGS};
+use serde_json::{Value, json};
+use works_shop::{SETTINGS, Server, Shop, git, said, shop, write};
 
 const ROADMAP: &str = "spec/roadmap.json";
 
@@ -216,8 +216,8 @@ fn milestones_state_12_a_renamed_or_split_item_is_counted_without_a_change_of_th
 }
 
 #[test]
-fn milestones_state_15_an_open_work_of_a_repository_that_is_not_read_makes_an_items_milestone_unknown(
-) {
+fn milestones_state_15_an_open_work_of_a_repository_that_is_not_read_makes_an_items_milestone_unknown()
+ {
     let mut server = Server::of(["acme/shop".to_string(), "acme/other".to_string()]);
     roadmap(
         server.shop("acme/shop"),
@@ -516,8 +516,8 @@ fn milestones_commands_01_list_says_each_state_in_order_and_what_it_was_counted_
 }
 
 #[test]
-fn milestones_commands_02_a_milestone_that_is_not_there_and_a_roadmap_that_does_not_read_are_refused(
-) {
+fn milestones_commands_02_a_milestone_that_is_not_there_and_a_roadmap_that_does_not_read_are_refused()
+ {
     let shop = shop();
     assert_eq!(
         shop.ok("ada", &["milestones", "list"])["milestones"],

@@ -2,8 +2,8 @@
 
 use canon_model::envelope::RecordActivity;
 use canon_model::envelope::RecordKind;
-use canon_model::provenance::is_valid_authority;
 use canon_model::provenance::UNRECORDED_AUTHORITY;
+use canon_model::provenance::is_valid_authority;
 use serde_json::Map;
 use serde_json::Value;
 
@@ -31,10 +31,10 @@ pub(crate) fn upgrade_record_value(kind: RecordKind, val: &Value) -> Value {
             Value::String(UNRECORDED_AUTHORITY.to_string()),
         );
     }
-    if !obj.contains_key("activity") {
-        if let Some(act) = default_activity_for_kind(kind, &obj) {
-            obj.insert("activity".to_string(), Value::String(act.to_string()));
-        }
+    if !obj.contains_key("activity")
+        && let Some(act) = default_activity_for_kind(kind, &obj)
+    {
+        obj.insert("activity".to_string(), Value::String(act.to_string()));
     }
 
     // Rename legacy `verdict` -> `verification` on Evidence and nested check pins
@@ -53,10 +53,10 @@ pub(crate) fn upgrade_record_value(kind: RecordKind, val: &Value) -> Value {
                 .and_then(Value::as_array_mut)
             {
                 for pin in checks {
-                    if let Some(pobj) = pin.as_object_mut() {
-                        if let Some(v) = pobj.remove("verdict") {
-                            pobj.entry("verification".to_string()).or_insert(v);
-                        }
+                    if let Some(pobj) = pin.as_object_mut()
+                        && let Some(v) = pobj.remove("verdict")
+                    {
+                        pobj.entry("verification".to_string()).or_insert(v);
                     }
                 }
             }
@@ -71,10 +71,10 @@ pub(crate) fn upgrade_record_value(kind: RecordKind, val: &Value) -> Value {
                 .and_then(Value::as_array_mut)
             {
                 for pin in checks {
-                    if let Some(pobj) = pin.as_object_mut() {
-                        if let Some(v) = pobj.remove("verdict") {
-                            pobj.entry("verification".to_string()).or_insert(v);
-                        }
+                    if let Some(pobj) = pin.as_object_mut()
+                        && let Some(v) = pobj.remove("verdict")
+                    {
+                        pobj.entry("verification".to_string()).or_insert(v);
                     }
                 }
             }

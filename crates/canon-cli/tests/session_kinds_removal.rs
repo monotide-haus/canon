@@ -411,8 +411,8 @@ fn verdict_of(repo: &Repo, args: &[&str]) -> (Option<i32>, String, Value, Vec<St
 /// F7: files of `kind=session/` and `kind=event/` whose bodies cannot be read (not UTF-8, empty, truncated, the wrong shape) add no violation, warning or error to `status`,
 /// `gate check`, `inventory sync` and `ledger compact`: each says what it says without them, and the files are as they were. The same truncated body under a live kind is named.
 #[test]
-fn tier_retired_20_unreadable_bodies_in_the_retired_directories_change_nothing_and_under_a_live_kind_are_named(
-) {
+fn tier_retired_20_unreadable_bodies_in_the_retired_directories_change_nothing_and_under_a_live_kind_are_named()
+ {
     let repo = Repo::init();
     let commands: [&[&str]; 4] = [
         &["status"],

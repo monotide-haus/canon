@@ -221,10 +221,22 @@ const KNOWN_BUGS: &[(&str, &str, &str)] = &[];
 /// Replay-safe, content-keyed or once leaves whose example cannot run to
 /// success in the fixture, and the state they need.
 const IDEMPOTENCY_NEEDS_STATE: &[(&str, &str)] = &[
-    ("workflows retire", "a newer locked version of the workflow: the fixture has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)"),
-    ("reviews brief", "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)"),
-    ("texts put", "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)"),
-    ("changes reopen", "a deferred change: the scratch repo's add-login was never closed, so the reopen is refused (CHANGE_CONFLICT, NOT_DEFERRED)"),
+    (
+        "workflows retire",
+        "a newer locked version of the workflow: the fixture has delivery@1.0.0 alone (WORKFLOW_NOT_FOUND)",
+    ),
+    (
+        "reviews brief",
+        "the digest `canon brief show <change> --body` prints for the brief as it is now: the example's is a stale one (RELAY_DIGEST_STALE)",
+    ),
+    (
+        "texts put",
+        "the sha256 `texts get` answers for the text as it is now: the example's `none` is for a text that does not exist (TEXT_CONFLICT)",
+    ),
+    (
+        "changes reopen",
+        "a deferred change: the scratch repo's add-login was never closed, so the reopen is refused (CHANGE_CONFLICT, NOT_DEFERRED)",
+    ),
     (
         "strategies rollback",
         "a human's signed approval: an ssh key pinned as an allowed signer in .canon/policy.yaml, and a signature over the rollback payload, which needs ssh-keygen",
@@ -477,7 +489,10 @@ fn every_write_leaf_has_one_refusal_recipe_naming_a_code_it_lists() {
     let rows: Vec<&str> = REFUSALS.iter().map(|r| r.leaf).collect();
     let table: BTreeSet<String> = rows.iter().map(std::string::ToString::to_string).collect();
     assert_eq!(rows.len(), table.len(), "a leaf has two recipes: {rows:?}");
-    assert_eq!(table, spec_leaves, "REFUSALS and the spec's write and destructive leaves differ (a new write leaf needs a row)");
+    assert_eq!(
+        table, spec_leaves,
+        "REFUSALS and the spec's write and destructive leaves differ (a new write leaf needs a row)"
+    );
 
     let registry = all_codes();
     let mut problems = Vec::new();
@@ -1053,13 +1068,13 @@ fn a_declared_idempotent_write_leaf_is_a_no_op_the_second_time() {
                         "the second run reports meta.unchanged: it moved into data".to_string(),
                     ));
                 }
-                if let Some(unchanged) = unchanged_of(&document) {
-                    if unchanged != true {
-                        found.push((
-                            name.clone(),
-                            format!("the second run reports unchanged = {unchanged}"),
-                        ));
-                    }
+                if let Some(unchanged) = unchanged_of(&document)
+                    && unchanged != true
+                {
+                    found.push((
+                        name.clone(),
+                        format!("the second run reports unchanged = {unchanged}"),
+                    ));
                 }
             }
         }

@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
@@ -465,10 +465,12 @@ fn report_dashboard_05_lists_only_live_unapproved_briefs_with_sections_and_findi
         .collect();
     assert_eq!(steps, ["F1", "F2"]);
     assert_eq!(flow["heading"], "User flow");
-    assert!(flow["steps"][1]["text"]
-        .as_str()
-        .unwrap()
-        .starts_with("F2 The visitor submits a wrong password"));
+    assert!(
+        flow["steps"][1]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("F2 The visitor submits a wrong password")
+    );
     let advisories: Vec<&Value> = ready["findings"]
         .as_array()
         .unwrap()
@@ -1699,10 +1701,12 @@ fn report_dashboard_02_a_missing_repo_is_refused_and_not_created() {
     );
     let error: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(error["error"]["code"], "REPO_INVALID");
-    assert!(error["error"]["hint"]["text"]
-        .as_str()
-        .unwrap()
-        .contains("--repo"));
+    assert!(
+        error["error"]["hint"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("--repo")
+    );
     assert!(!missing.exists(), "the refused repo was created");
 }
 
@@ -1779,8 +1783,8 @@ fn format_approvals_04_the_dashboard_answers_409_policy_approval_corrupt_and_wri
 /// answers 409 with `POLICY_APPROVAL_CORRUPT` for the request and for each brief, keeping the hint to restore the file or have a
 /// person approve the policy (reloading the page does not help), and nothing is written.
 #[test]
-fn format_approvals_04_the_dashboard_refuses_several_briefs_over_an_unreadable_approval_with_its_restore_hint(
-) {
+fn format_approvals_04_the_dashboard_refuses_several_briefs_over_an_unreadable_approval_with_its_restore_hint()
+ {
     let dir = repo_with_more_briefs();
     let repo = dir.path();
     std::fs::write(repo.join(".canon/policy.approval.json"), "{not json").unwrap();
@@ -1843,8 +1847,8 @@ fn data(repo: &Path, args: &[&str]) -> Value {
 
 /// report.dashboard.40
 #[test]
-fn report_dashboard_40_a_delegated_approval_carries_the_number_canon_trace_finds_its_plan_review_by(
-) {
+fn report_dashboard_40_a_delegated_approval_carries_the_number_canon_trace_finds_its_plan_review_by()
+ {
     let dir = repo_with_briefs();
     let repo = dir.path();
     // A plan review records the commit it was made at.

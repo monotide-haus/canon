@@ -11,10 +11,10 @@
 //! approve` refuses it (`RECORD_CORRUPT`) rather than overwrite the entries it holds, and `canon status` warns
 //! (`APPROVAL_RELAY_UNREADABLE`).
 
+use canon_model::QuotedFrom;
 use canon_model::files::approval::{
     ApprovalRelayEntry, ApprovalRelayEntryV1, ApprovalRelayEntryV2,
 };
-use canon_model::QuotedFrom;
 use std::path::{Path, PathBuf};
 
 use crate::file_schema::{self, File};
@@ -93,13 +93,13 @@ pub fn entry_of(
     approved_at: Option<&str>,
 ) -> Result<Option<ApprovalRelayEntry>, Unreadable> {
     let entries = read(brief)?;
-    if let Some(at) = approved_at {
-        if let Some(found) = entries.iter().find(|e| match e {
+    if let Some(at) = approved_at
+        && let Some(found) = entries.iter().find(|e| match e {
             ApprovalRelayEntry::V2(v2) => v2.digest == digest && v2.approved_at == at,
             ApprovalRelayEntry::V1(_) => false,
-        }) {
-            return Ok(Some(found.clone()));
-        }
+        })
+    {
+        return Ok(Some(found.clone()));
     }
     Ok(entries
         .into_iter()

@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use canon_model::RecordKind;
 use serde_json::Value;
 
-use super::inputs::{loop_fields, BriefNode, Corpus, FeatureScenario, Version};
+use super::inputs::{BriefNode, Corpus, FeatureScenario, Version, loop_fields};
 
 /// A node of the graph.
 #[derive(Debug, Clone)]
@@ -441,10 +441,10 @@ pub fn build(corpus: &Corpus) -> Graph {
                 .or_default()
                 .push(id.clone());
         }
-        if version.kind == RecordKind::Review {
-            if let Some(review_id) = text(&version.body.0, "review_id") {
-                reviews_by_id.entry(review_id).or_default().push(id.clone());
-            }
+        if version.kind == RecordKind::Review
+            && let Some(review_id) = text(&version.body.0, "review_id")
+        {
+            reviews_by_id.entry(review_id).or_default().push(id.clone());
         }
     }
     for (id, scenario) in &scenario_nodes {
@@ -601,14 +601,16 @@ pub fn build(corpus: &Corpus) -> Graph {
         }
         let (from, to) = (&items[link.from], &items[link.to]);
         let counts = |item: &Item| item.kind == RecordKind::Finding || item.current;
-        if let (Some(a), Some(b)) = (&from.node, &to.node) {
-            if counts(from) && counts(to) && a != b {
-                edges.insert(Edge {
-                    from: a.clone(),
-                    to: b.clone(),
-                    rel: link.rel.to_string(),
-                });
-            }
+        if let (Some(a), Some(b)) = (&from.node, &to.node)
+            && counts(from)
+            && counts(to)
+            && a != b
+        {
+            edges.insert(Edge {
+                from: a.clone(),
+                to: b.clone(),
+                rel: link.rel.to_string(),
+            });
         }
     }
 

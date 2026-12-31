@@ -13,10 +13,10 @@ use canon_model::{
 };
 use canon_store::tier::Tier;
 use lint_repo::{
-    append_approved, approve_at, bare, canon, commit, drop_evidence, evidence, gate, json_of,
-    ledger, of_rule, ok, plant_broken_finding, plant_evidence, plant_finding, plant_review,
-    plant_subject, records, replace, repo, ship_at, subjects_of, text, write, ALWAYS, BY, CHANGE,
-    FEATURE, PAID, REFUSED, SUBJECT,
+    ALWAYS, BY, CHANGE, FEATURE, PAID, REFUSED, SUBJECT, append_approved, approve_at, bare, canon,
+    commit, drop_evidence, evidence, gate, json_of, ledger, of_rule, ok, plant_broken_finding,
+    plant_evidence, plant_finding, plant_review, plant_subject, records, replace, repo, ship_at,
+    subjects_of, text, write,
 };
 use serde_json::Value;
 
@@ -315,7 +315,10 @@ const CASES: &[Case] = &[
     Case {
         shipped: true,
         ..case("workflow-trigger", "", APPROVAL, |repo| {
-            workflow(repo, "  triggers:\n    - id: ui\n      paths: [\"apps/**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n");
+            workflow(
+                repo,
+                "  triggers:\n    - id: ui\n      paths: [\"apps/**\"]\n      require_workflows: [\"delivery@1.0.0\"]\n",
+            );
             frontmatter(repo, "touches: [apps/shop.ts]");
         })
     },
@@ -864,11 +867,15 @@ fn gate_lint_12_a_scenario_of_a_missing_subject_counts_once() {
     write(
         repo,
         "specs/kind=feature/area=ghost/add.feature",
-        &format!("Feature: ghost\n{BY}\n{BY}  @subject:ghost\n  @case:failure\n  @ghost.pay.01\n  Scenario: Nobody's\n    Given a cart\n"),
+        &format!(
+            "Feature: ghost\n{BY}\n{BY}  @subject:ghost\n  @case:failure\n  @ghost.pay.01\n  Scenario: Nobody's\n    Given a cart\n"
+        ),
     );
     commit(repo);
     let both = |missing: &str, case: &str| {
-        format!("lint: {{ rules: {{ evidence-missing: {{ level: {missing}, options: {{ scope: [verifying] }} }}, case-missing: {{ level: {case}, options: {{ scope: [verifying], cases: [failure] }} }} }} }}\n")
+        format!(
+            "lint: {{ rules: {{ evidence-missing: {{ level: {missing}, options: {{ scope: [verifying] }} }}, case-missing: {{ level: {case}, options: {{ scope: [verifying], cases: [failure] }} }} }} }}\n"
+        )
     };
     let advisory = {
         let until = (chrono::Utc::now() + chrono::Duration::days(5)).format("%Y-%m-%d");

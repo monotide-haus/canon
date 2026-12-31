@@ -9,7 +9,7 @@ use std::process::Output;
 #[path = "support/hermetic.rs"]
 mod hermetic;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const AREA: &str = ".canon/specs/kind=feature/area=app";

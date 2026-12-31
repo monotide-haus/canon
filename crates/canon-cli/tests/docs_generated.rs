@@ -29,7 +29,10 @@ fn website_generated_01_every_generated_block_is_what_the_spec_renders() {
             }
         }
     }
-    assert!(stale.is_empty(), "generated blocks are out of date in {stale:?}; run CANON_BLESS_DOCS=1 cargo test -p canon-cli --test docs_generated and commit");
+    assert!(
+        stale.is_empty(),
+        "generated blocks are out of date in {stale:?}; run CANON_BLESS_DOCS=1 cargo test -p canon-cli --test docs_generated and commit"
+    );
 }
 
 #[test]
@@ -88,7 +91,10 @@ fn atip_release050_07_the_removed_tables_are_byte_identical_to_the_generated_one
         seen >= 7,
         "the CHANGELOG carries the removed, removed-031, removed-049, removed-051, removed-054, removed-063 and removed-071 blocks"
     );
-    assert!(drifted.is_empty(), "generated removed tables differ from the files in {drifted:?}; run CANON_BLESS_DOCS=1 cargo test -p canon-cli --test docs_generated and commit");
+    assert!(
+        drifted.is_empty(),
+        "generated removed tables differ from the files in {drifted:?}; run CANON_BLESS_DOCS=1 cargo test -p canon-cli --test docs_generated and commit"
+    );
 }
 
 /// A row whose spelling nothing replaced prints `none` and its reason, and a table of other rows prints none of that.

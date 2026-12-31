@@ -126,8 +126,7 @@ impl ProviderSelection {
 const MARKER_LIST: &str = ".claude, .codex, .omp or .pi";
 
 /// How to choose providers when none is selected.
-pub const CHOOSE_PROVIDERS: &str =
-    "choose with `canon skills-install --harness claude` (once for each of claude, codex, omp, pi) or `canon skills-install --no-harness`";
+pub const CHOOSE_PROVIDERS: &str = "choose with `canon skills-install --harness claude` (once for each of claude, codex, omp, pi) or `canon skills-install --no-harness`";
 
 /// `claude,omp`, or `none` for an empty list.
 pub fn provider_names(providers: &[Provider]) -> String {

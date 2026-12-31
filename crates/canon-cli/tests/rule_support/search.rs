@@ -14,9 +14,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use atip::doc::{Constraint, Rule as RuleKind, When};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::{harness, violated, Given};
+use super::{Given, harness, violated};
 use super::{samples_authoring, samples_evidence, samples_reads};
 
 // ------------------------------------------------------------------------------------------------ the documents
@@ -231,15 +231,15 @@ pub fn sample(doc: &Value, example: &[String], argument: &Value) -> String {
     {
         return value;
     }
-    if let Ok(parsed) = parse_call(doc, example) {
-        if let Some(value) = parsed.text.get(name).and_then(|values| values.first()) {
-            return value.clone();
-        }
+    if let Ok(parsed) = parse_call(doc, example)
+        && let Some(value) = parsed.text.get(name).and_then(|values| values.first())
+    {
+        return value.clone();
     }
-    if let Some(members) = argument["possibleValues"].as_array() {
-        if let Some(first) = members.first().and_then(Value::as_str) {
-            return first.to_string();
-        }
+    if let Some(members) = argument["possibleValues"].as_array()
+        && let Some(first) = members.first().and_then(Value::as_str)
+    {
+        return first.to_string();
     }
     let by_name = match argument["valueName"].as_str().unwrap_or_default() {
         "CHANGE_ID" => "add-login",

@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use canon_model::work_event::{
-    compute_receipt_sha256, ChangeEntry, DemandOutcome, DiffHygiene, NonConvergence,
-    ObservationKind, ObservationSurface, RowState, UnmetEntry,
+    ChangeEntry, DemandOutcome, DiffHygiene, NonConvergence, ObservationKind, ObservationSurface,
+    RowState, UnmetEntry, compute_receipt_sha256,
 };
 use serde::Deserialize;
 
@@ -19,7 +19,7 @@ use super::find::Found;
 use super::lines;
 use super::place::Place;
 use crate::cli::works::WorkCloseArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// Optional JSON document accepted by `canon works close --closing-report <PATH>`.
 #[derive(Debug, Default, Deserialize)]
@@ -514,7 +514,9 @@ pub(crate) fn validate_verified_at(
     }
     Err(invalid(
         field,
-        format!("`{trimmed}` is not a verifiable commit, file, URL, `evidence:<id>`, or structured `<scheme>:<target>` locator"),
+        format!(
+            "`{trimmed}` is not a verifiable commit, file, URL, `evidence:<id>`, or structured `<scheme>:<target>` locator"
+        ),
         "pass a real commit SHA, existing file path, `evidence:<id>`, URL, `<owner/repo>#<N>`, or structured runtime locator such as `pod:<name>` or `live:<env>`, or omit `--verified-at`",
     ))
 }
@@ -525,10 +527,10 @@ pub(crate) fn normalize_basis_rev(place: &Place, rev: Option<&str>) -> Option<St
     if raw.is_empty() {
         return None;
     }
-    if !place.is_without_code() {
-        if let Ok(resolved) = crate::git_rev::resolve_rev(&place.repo, raw) {
-            return Some(resolved);
-        }
+    if !place.is_without_code()
+        && let Ok(resolved) = crate::git_rev::resolve_rev(&place.repo, raw)
+    {
+        return Some(resolved);
     }
     Some(raw.to_string())
 }
@@ -973,16 +975,16 @@ pub(crate) fn build_closing_narrative(
                 entry.observation = Some(ObservationKind::Inferred);
             }
         }
-        if let (Some(cmd), Some(code)) = (entry.command.as_deref(), entry.exit_code) {
-            if entry.receipt_sha256.is_none() {
-                entry.receipt_sha256 = Some(compute_receipt_sha256(
-                    cmd,
-                    code,
-                    entry.output_excerpt.as_deref(),
-                    entry.basis_rev.as_deref(),
-                    issuer_session,
-                ));
-            }
+        if let (Some(cmd), Some(code)) = (entry.command.as_deref(), entry.exit_code)
+            && entry.receipt_sha256.is_none()
+        {
+            entry.receipt_sha256 = Some(compute_receipt_sha256(
+                cmd,
+                code,
+                entry.output_excerpt.as_deref(),
+                entry.basis_rev.as_deref(),
+                issuer_session,
+            ));
         }
     }
 

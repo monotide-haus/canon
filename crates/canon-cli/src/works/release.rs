@@ -1,7 +1,7 @@
 //! `canon works release`: letting go of a work, or of every work a session holds.
 
 use super::hold;
-use super::place::{db_error, writer, Place};
+use super::place::{Place, db_error, writer};
 use super::report::WorkReleaseReport;
 use super::{found, own};
 use crate::cli::works::WorkReleaseArgs;

@@ -10,7 +10,7 @@ use canon_store::git_tier::GitTier;
 use canon_store::outline::ArchivedFacts;
 
 use super::{
-    keys, sweep_archived_evidence, sweep_evidence, sweep_kind, Bodies, Facts, Index, ARCHIVE,
+    ARCHIVE, Bodies, Facts, Index, keys, sweep_archived_evidence, sweep_evidence, sweep_kind,
 };
 use crate::cli_error::CliError;
 use crate::scenario_state::of_root;

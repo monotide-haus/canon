@@ -137,12 +137,12 @@ impl AskedFor {
     /// Which of the policy pins ask for `workflow`, in words; `None` when none does.
     pub fn why(&self, workflow: &str) -> Option<String> {
         let mut reasons = Vec::new();
-        if let Some((level, always)) = &self.level {
-            if always.iter().any(|w| w == workflow) {
-                reasons.push(format!(
-                    "the change's scale level `{level}` always follows it"
-                ));
-            }
+        if let Some((level, always)) = &self.level
+            && always.iter().any(|w| w == workflow)
+        {
+            reasons.push(format!(
+                "the change's scale level `{level}` always follows it"
+            ));
         }
         for (trigger, _) in self.triggers.iter().filter(|(_, w)| w == workflow) {
             reasons.push(format!(
@@ -474,7 +474,7 @@ impl<'a> Context<'a> {
                         "--workflow needs --step: the step of the workflow the record was made in",
                     )
                     .field("/step")
-                    .hint(atip::Hint::text("pass --workflow and --step together")))
+                    .hint(atip::Hint::text("pass --workflow and --step together")));
                 }
             };
         let effective = self.defs.resolve(workflow)?;
@@ -523,40 +523,40 @@ impl<'a> Context<'a> {
     /// asks for a retired version takes records for it again, since the gate then asks for its steps.
     pub fn check_not_retired(&self, change: &ChangeId, workflow: &str) -> Result<(), CliError> {
         let events = self.change_events(change);
-        if let Some(retirement) = progress::retirements(&events).get(workflow).copied() {
-            if !self.asked_for(change)?.asks(workflow) {
-                let trigger = self
-                    .defs
-                    .config
-                    .triggers
-                    .iter()
-                    .find(|trigger| trigger.require_workflows.iter().any(|w| w.0 == workflow));
-                return Err(retired(
-                    change,
-                    workflow,
-                    retirement.successor.as_deref().unwrap_or_default(),
-                    trigger,
-                ));
-            }
+        if let Some(retirement) = progress::retirements(&events).get(workflow).copied()
+            && !self.asked_for(change)?.asks(workflow)
+        {
+            let trigger = self
+                .defs
+                .config
+                .triggers
+                .iter()
+                .find(|trigger| trigger.require_workflows.iter().any(|w| w.0 == workflow));
+            return Err(retired(
+                change,
+                workflow,
+                retirement.successor.as_deref().unwrap_or_default(),
+                trigger,
+            ));
         }
-        if let Some((id, _)) = workflow.split_once('@') {
-            if let Some(min_ver) = self.defs.config.min_versions.get(id) {
-                let floor = format!("{id}@{min_ver}");
-                if progress::is_newer(workflow, &floor) {
-                    let brief_approved = matches!(
-                        super::commands::approved_workflow_tag(&self.repo, self, change)?,
-                        ApprovedWorkflow::Read(Some(ref tag)) if tag == workflow
-                    );
-                    let already_started = events.iter().any(|e| {
-                        e.event != WorkflowEventKind::Retire
-                            && e.workflow.as_deref() == Some(workflow)
-                    }) || self
-                        .tagged()
-                        .iter()
-                        .any(|t| t.workflow == workflow && t.id_in(change).is_some())
-                        || brief_approved;
-                    if !already_started {
-                        return Err(super::define::refusal(
+        if let Some((id, _)) = workflow.split_once('@')
+            && let Some(min_ver) = self.defs.config.min_versions.get(id)
+        {
+            let floor = format!("{id}@{min_ver}");
+            if progress::is_newer(workflow, &floor) {
+                let brief_approved = matches!(
+                    super::commands::approved_workflow_tag(&self.repo, self, change)?,
+                    ApprovedWorkflow::Read(Some(ref tag)) if tag == workflow
+                );
+                let already_started = events.iter().any(|e| {
+                    e.event != WorkflowEventKind::Retire && e.workflow.as_deref() == Some(workflow)
+                }) || self
+                    .tagged()
+                    .iter()
+                    .any(|t| t.workflow == workflow && t.id_in(change).is_some())
+                    || brief_approved;
+                if !already_started {
+                    return Err(super::define::refusal(
                             "WORKFLOW_RETIRE_CONFLICT",
                             "WORKFLOW_RETIRED",
                             format!(
@@ -568,7 +568,6 @@ impl<'a> Context<'a> {
                         .hint(atip::Hint::text(format!(
                             "start under `{floor}` or newer: pass `--workflow {floor}`"
                         ))));
-                    }
                 }
             }
         }

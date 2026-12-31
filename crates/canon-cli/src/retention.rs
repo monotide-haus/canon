@@ -7,14 +7,14 @@ use std::path::{Path, PathBuf};
 use canon_learn::{LearnConfig, ParquetTrajectoryStore, TrajectoryStore};
 use canon_model::envelope::RecordKind;
 use canon_store::store::{PurgeOutcome, RetentionService, Store};
-use canon_store::tier::{raw_record_at, TierQuery};
+use canon_store::tier::{TierQuery, raw_record_at};
 use chrono::{DateTime, Utc};
 use serde_json::json;
 
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_canon_yaml;
 use crate::json_out::Report;
-use crate::safety::{path_digest, Effect, Mode, Plan, Preview, Reads};
+use crate::safety::{Effect, Mode, Plan, Preview, Reads, path_digest};
 use crate::stores::StoreCliError;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -27,7 +27,9 @@ pub enum RetentionError {
     Store(#[from] canon_store::tier::StoreError),
     #[error("learn: {0}")]
     Learn(#[from] canon_learn::LearnError),
-    #[error("partial purge: {matched} record(s) matched; at least {deleted} deleted: {reason}; the stores are non-transactional")]
+    #[error(
+        "partial purge: {matched} record(s) matched; at least {deleted} deleted: {reason}; the stores are non-transactional"
+    )]
     PartialPurge {
         matched: usize,
         deleted: usize,
@@ -48,8 +50,12 @@ pub enum RetentionError {
 /// What to do about a refusal of [`store_code`].
 fn store_hint(code: &str) -> &'static str {
     match code {
-        "RETENTION_STORE_CORRUPT" => "restore the damaged file the message names from a copy, or remove it",
-        "RETENTION_STORE_UNAVAILABLE" => "check that the store the message names can be opened (wait a moment if the system failed the read)",
+        "RETENTION_STORE_CORRUPT" => {
+            "restore the damaged file the message names from a copy, or remove it"
+        }
+        "RETENTION_STORE_UNAVAILABLE" => {
+            "check that the store the message names can be opened (wait a moment if the system failed the read)"
+        }
         "RETENTION_STORE_DENIED" => "make the file the message names readable by this user",
         _ => "fix the file or setting the message names",
     }
@@ -65,7 +71,7 @@ fn store_hint(code: &str) -> &'static str {
 /// not there or is no file or directory (the caller's wrong path) is `RETENTION_STORE_INVALID`, and only an error a repeat can pass
 /// (`EIO`, an interrupted or timed-out call) is `RETENTION_STORE_UNAVAILABLE`.
 fn store_code(error: &RetentionError) -> &'static str {
-    use crate::read_cause::{of_io, Cause};
+    use crate::read_cause::{Cause, of_io};
     use canon_store::tier::StoreError;
     let by_cause = |io: &std::io::Error| match of_io(io) {
         Cause::Denied => "RETENTION_STORE_DENIED",
@@ -627,12 +633,19 @@ pub fn run_purge(
                 store_code(&err)
             };
             if incomplete {
-                crate::incomplete::read_status("read what the purge deleted before it stopped (`data` names the counts): what was deleted stays deleted");
+                crate::incomplete::read_status(
+                    "read what the purge deleted before it stopped (`data` names the counts): what was deleted stays deleted",
+                );
             }
             let hint = if incomplete {
-                format!("run `{base}` again to see what remains, then commit its plan with `--commit --plan-digest <planDigest>`")
+                format!(
+                    "run `{base}` again to see what remains, then commit its plan with `--commit --plan-digest <planDigest>`"
+                )
             } else {
-                format!("{}, then run `{base}` again and commit its plan with `--commit --plan-digest <planDigest>`", store_hint(code))
+                format!(
+                    "{}, then run `{base}` again and commit its plan with `--commit --plan-digest <planDigest>`",
+                    store_hint(code)
+                )
             };
             let error =
                 crate::cli_error::refused(code, err.to_string()).hint(atip::Hint::text(hint));
@@ -770,11 +783,11 @@ impl crate::json_out::Report for ExportAnswer {}
 
 /// `canon export`: the window must not be empty.
 pub(crate) fn check_window(args: &crate::cli::top::ExportArgs) -> Result<(), CliError> {
-    if let (Some(after), Some(before)) = (args.after, args.before) {
-        if after > before {
-            return Err(crate::cli_error::refused("INPUT_INVALID", "`--after` is later than `--before`; the window would be empty").reason("VALIDATOR")
+    if let (Some(after), Some(before)) = (args.after, args.before)
+        && after > before
+    {
+        return Err(crate::cli_error::refused("INPUT_INVALID", "`--after` is later than `--before`; the window would be empty").reason("VALIDATOR")
                 .field("/after").hint(atip::Hint::text("give `--after` an earlier time than `--before` (`--after` is inclusive, `--before` exclusive)")));
-        }
     }
     Ok(())
 }

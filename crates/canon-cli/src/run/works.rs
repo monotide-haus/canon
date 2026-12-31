@@ -2,8 +2,8 @@
 
 use std::process::ExitCode;
 
-use crate::cli::works::{WorksBackupArgs, WorksImportArgs, WorksIndexArgs};
 use crate::cli::WorkCommand;
+use crate::cli::works::{WorksBackupArgs, WorksImportArgs, WorksIndexArgs};
 use crate::works::{
     align, check_dispatch, claim, close, closing_query, describe, get, hand, import, list, look,
     machine, open, release, save, search, searched, settle, settle_released, stops, take_over,

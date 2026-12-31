@@ -3,9 +3,9 @@
 use canon_model::ItemContent;
 use chrono::Utc;
 
-use super::say::{say, Call, ItemLineReport};
+use super::say::{Call, ItemLineReport, say};
 use crate::cli::items::ItemDeferArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 use crate::works::act;
 
 fn defer(args: &ItemDeferArgs) -> Result<(ItemLineReport, bool), CliError> {

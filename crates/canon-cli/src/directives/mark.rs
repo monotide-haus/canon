@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use canon_model::envelope::RecordKind;
-use canon_model::{paths, DirectiveContent, DirectiveEvent, DirectiveEventId};
+use canon_model::{DirectiveContent, DirectiveEvent, DirectiveEventId, paths};
 use rusqlite::OptionalExtension as _;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -14,9 +14,9 @@ use serde::Serialize;
 use super::rule::{Known, Line, SettledInto};
 use super::{note, read};
 use crate::cli::directives::{DirectiveMarkArg, DirectiveMarkArgs};
-use crate::cli_error::{failed, refused, CliError};
-use crate::items::say::{not_found, Call, EMPTY_PLACES};
+use crate::cli_error::{CliError, failed, refused};
 use crate::items::ItemState;
+use crate::items::say::{Call, EMPTY_PLACES, not_found};
 use crate::json_out::Report;
 use crate::works::act;
 use crate::works::compare::ItemRef;

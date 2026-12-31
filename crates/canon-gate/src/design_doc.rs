@@ -323,10 +323,12 @@ fn collect_fenced_mask(lines: &[&str]) -> Vec<bool> {
         };
         if let Some((open_ch, open_len)) = active {
             fenced[idx] = true;
-            if let Some((ch, len)) = fence_mark {
-                if ch == open_ch && len >= open_len && bare[len..].trim().is_empty() {
-                    active = None;
-                }
+            if let Some((ch, len)) = fence_mark
+                && ch == open_ch
+                && len >= open_len
+                && bare[len..].trim().is_empty()
+            {
+                active = None;
             }
         } else if let Some((ch, len)) = fence_mark {
             fenced[idx] = true;
@@ -468,11 +470,12 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
     }
 
     // 1. design-doc/frontmatter-required (chapter level) + frontmatter status-slot check
-    if let Some(yaml) = &fm.yaml {
-        if let Some(map) = yaml.as_mapping() {
-            for key in STATUS_FRONTMATTER_KEYS {
-                if map.contains_key(serde_yaml::Value::String((*key).to_string())) {
-                    findings.push(DesignDocFinding {
+    if let Some(yaml) = &fm.yaml
+        && let Some(map) = yaml.as_mapping()
+    {
+        for key in STATUS_FRONTMATTER_KEYS {
+            if map.contains_key(serde_yaml::Value::String((*key).to_string())) {
+                findings.push(DesignDocFinding {
                         rule: RULE_NO_STATUS_PROSE.to_string(),
                         level: DesignDocLevel::Warn,
                         section: None,
@@ -484,7 +487,6 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
                         ),
                         hint: "remove status/progress fields from design-doc frontmatter and track delivery state in canon".to_string(),
                     });
-                }
             }
         }
     }
@@ -772,9 +774,10 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
         }
 
         // Structural status column outside `{#open-questions}`
-        if !is_open_questions_table {
-            if let Some(col_header) = header_cells.iter().find(|h| is_status_column_header(h)) {
-                findings.push(DesignDocFinding {
+        if !is_open_questions_table
+            && let Some(col_header) = header_cells.iter().find(|h| is_status_column_header(h))
+        {
+            findings.push(DesignDocFinding {
                     rule: RULE_NO_STATUS_PROSE.to_string(),
                     level: DesignDocLevel::Warn,
                     section: sec,
@@ -786,7 +789,6 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
                     ),
                     hint: "remove the status column from this table or move unresolved tracking items into {#open-questions}".to_string(),
                 });
-            }
         }
 
         let actor_col = lower_headers
@@ -811,51 +813,51 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
                 let row_sec = section_at_line(&sections, line_no);
 
                 // Extract inline `supersedes` pairs if present.
-                if let Some(sup_col) = supersedes_col {
-                    if let Some(sup_cell) = cells.get(sup_col) {
-                        let old_ids: Vec<String> = rx
-                            .ground_id
-                            .find_iter(sup_cell)
-                            .map(|m| m.as_str().to_string())
-                            .collect();
-                        let row_new_id = cells
-                            .first()
-                            .and_then(|c| rx.ground_id.find(c))
-                            .or_else(|| {
-                                ground_col
-                                    .and_then(|g| cells.get(g))
-                                    .and_then(|c| rx.ground_id.find(c))
-                            })
-                            .map(|m| m.as_str().to_string());
-                        if let Some(new_id) = row_new_id {
-                            for old_id in old_ids {
-                                if old_id != new_id {
-                                    inline_supersedes
-                                        .entry(old_id)
-                                        .or_insert_with(|| new_id.clone());
-                                }
+                if let Some(sup_col) = supersedes_col
+                    && let Some(sup_cell) = cells.get(sup_col)
+                {
+                    let old_ids: Vec<String> = rx
+                        .ground_id
+                        .find_iter(sup_cell)
+                        .map(|m| m.as_str().to_string())
+                        .collect();
+                    let row_new_id = cells
+                        .first()
+                        .and_then(|c| rx.ground_id.find(c))
+                        .or_else(|| {
+                            ground_col
+                                .and_then(|g| cells.get(g))
+                                .and_then(|c| rx.ground_id.find(c))
+                        })
+                        .map(|m| m.as_str().to_string());
+                    if let Some(new_id) = row_new_id {
+                        for old_id in old_ids {
+                            if old_id != new_id {
+                                inline_supersedes
+                                    .entry(old_id)
+                                    .or_insert_with(|| new_id.clone());
                             }
                         }
                     }
                 }
 
                 // Flag `open` status duplicated inside decision table.
-                if let Some(st_col) = status_col {
-                    if cells.get(st_col).is_some_and(|s| {
+                if let Some(st_col) = status_col
+                    && cells.get(st_col).is_some_and(|s| {
                         s.trim().eq_ignore_ascii_case("open") || s.contains("미결")
-                    }) {
-                        findings.push(DesignDocFinding {
-                            rule: RULE_DECISION_GROUNDED.to_string(),
-                            level: DesignDocLevel::Error,
-                            section: row_sec.clone(),
-                            line: line_no,
-                            excerpt: trim_excerpt(lines[row_idx]),
-                            matched: Some("open".to_string()),
-                            message: "open decision duplicated inside decision table".to_string(),
-                            hint: "move unresolved items to the chapter's {#open-questions} table"
-                                .to_string(),
-                        });
-                    }
+                    })
+                {
+                    findings.push(DesignDocFinding {
+                        rule: RULE_DECISION_GROUNDED.to_string(),
+                        level: DesignDocLevel::Error,
+                        section: row_sec.clone(),
+                        line: line_no,
+                        excerpt: trim_excerpt(lines[row_idx]),
+                        matched: Some("open".to_string()),
+                        message: "open decision duplicated inside decision table".to_string(),
+                        hint: "move unresolved items to the chapter's {#open-questions} table"
+                            .to_string(),
+                    });
                 }
 
                 // Validate actor column when present (`operator` | `owner` | `other (<owner>)`).
@@ -1016,9 +1018,11 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
         let is_quote = trimmed.starts_with('>');
 
         // 6. design-doc/no-status-prose (warn): structural Markdown task checkboxes `- [ ]` / `- [x]`
-        if !is_quote && !in_known_limitations {
-            if let Some(m) = rx.task_checkbox.find(line) {
-                findings.push(DesignDocFinding {
+        if !is_quote
+            && !in_known_limitations
+            && let Some(m) = rx.task_checkbox.find(line)
+        {
+            findings.push(DesignDocFinding {
                     rule: RULE_NO_STATUS_PROSE.to_string(),
                     level: DesignDocLevel::Warn,
                     section: sec.clone(),
@@ -1028,24 +1032,26 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
                     message: "task checklist item (`- [ ]` / `- [x]`) tracks progress; keep delivery checklists in canon works/board instead of design docs".to_string(),
                     hint: "replace task checkboxes with declarative requirements or track tasks in canon".to_string(),
                 });
-            }
         }
 
         // 7. design-doc/tech-constraint-dated (warn)
-        if !is_quote && !in_known_limitations && rx.tech_subject.is_match(line) {
-            if let Some(m) = rx.tech_constraint.find(line) {
-                let mut lacking = Vec::new();
-                if !rx.version_ref.is_match(line) {
-                    lacking.push("version");
-                }
-                if !rx.date_ref.is_match(line) {
-                    lacking.push("YYYY-MM-DD date");
-                }
-                if !rx.primary_doc_ref.is_match(line) {
-                    lacking.push("primary doc link");
-                }
-                if !lacking.is_empty() {
-                    findings.push(DesignDocFinding {
+        if !is_quote
+            && !in_known_limitations
+            && rx.tech_subject.is_match(line)
+            && let Some(m) = rx.tech_constraint.find(line)
+        {
+            let mut lacking = Vec::new();
+            if !rx.version_ref.is_match(line) {
+                lacking.push("version");
+            }
+            if !rx.date_ref.is_match(line) {
+                lacking.push("YYYY-MM-DD date");
+            }
+            if !rx.primary_doc_ref.is_match(line) {
+                lacking.push("primary doc link");
+            }
+            if !lacking.is_empty() {
+                findings.push(DesignDocFinding {
                         rule: RULE_TECH_CONSTRAINT_DATED.to_string(),
                         level: DesignDocLevel::Warn,
                         section: sec.clone(),
@@ -1059,7 +1065,6 @@ pub fn check_design_doc(path: &str, text: &str, options: &DesignDocOptions) -> D
                         ),
                         hint: "record the verified stack version, check date (YYYY-MM-DD), and primary documentation link".to_string(),
                     });
-                }
             }
         }
 

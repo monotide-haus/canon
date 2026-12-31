@@ -6,7 +6,7 @@ use std::path::Path;
 use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::spec_coverage::latest_subjects;
 use canon_gate::staleness::StaleCell;
-use canon_gate::{audit, GateContext, PolicyDiagnostic, PolicyResolution, Violation};
+use canon_gate::{GateContext, PolicyDiagnostic, PolicyResolution, Violation, audit};
 use canon_model::{AuditResult, ChangeId, RecordKind, Subject};
 
 use crate::json_out::Warning;
@@ -14,7 +14,7 @@ use crate::status::report::{
     AuditEntry, AuditSummary, LintLine, LintStanding, NextStep, PolicyStatus, ReplacedChange,
     StatusReport, SubjectSummary,
 };
-use crate::status::{policy_diagnosis, NEXT_LIMIT, STATUS_VERSION};
+use crate::status::{NEXT_LIMIT, STATUS_VERSION, policy_diagnosis};
 
 /// What a report says of the records it read; `whole` as in [`unread_records`].
 pub(crate) fn record_warnings(

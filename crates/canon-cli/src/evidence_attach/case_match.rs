@@ -90,7 +90,9 @@ pub enum CaseMatchError {
     #[error("no --scenario to match the report by; name the case with --report-case")]
     NothingToMatchBy,
     /// Nothing in the report matched. `wanted` reads `for scenario `x` or named `y``.
-    #[error("no case {wanted} among its {total} case(s); start the test name with the scenario id or tag it, or name the case with --report-case")]
+    #[error(
+        "no case {wanted} among its {total} case(s); start the test name with the scenario id or tag it, or name the case with --report-case"
+    )]
     NoMatch { wanted: String, total: usize },
 }
 
@@ -208,8 +210,8 @@ mod tests {
     use super::*;
     use crate::evidence_attach::report_formats::parse_cucumber;
     use crate::evidence_attach::report_formats::parse_junit;
-    use crate::evidence_attach::tests::names;
     use crate::evidence_attach::tests::JUNIT;
+    use crate::evidence_attach::tests::names;
     use canon_model::ReportOutcome;
 
     /// The id must match as a whole token (`cart.add.01` is not
@@ -228,10 +230,12 @@ mod tests {
             names(&match_cases(&cases, &[], Some("cart.add.04")).unwrap())[0].1,
             ReportOutcome::Passed
         );
-        assert!(match_cases(&cases, &[], Some("cart.add.09"))
-            .unwrap_err()
-            .to_string()
-            .contains("5 case(s)"));
+        assert!(
+            match_cases(&cases, &[], Some("cart.add.09"))
+                .unwrap_err()
+                .to_string()
+                .contains("5 case(s)")
+        );
         assert_eq!(
             names(
                 &match_cases(

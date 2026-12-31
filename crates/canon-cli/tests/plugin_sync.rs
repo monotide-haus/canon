@@ -285,7 +285,10 @@ fn a_porting_sync_and_query_round_trip_leaves_core_scenario_files_byte_identical
     query_scenarios_with_plugin(dir.path());
 
     let after = snapshot_bytes(&scenario_dir);
-    assert_eq!(before, after, "a `canon plugin sync porting` + `canon query --plugin porting` round-trip must never alter a core Scenario file's bytes");
+    assert_eq!(
+        before, after,
+        "a `canon plugin sync porting` + `canon query --plugin porting` round-trip must never alter a core Scenario file's bytes"
+    );
 }
 
 // ── canon-gate source isolation (non-negotiable, tasks.md 4.4/design.md D5) ──
@@ -348,7 +351,9 @@ fn write_inventory_at(dir: &Path, at: &str, covered_by: &str) {
     write(
         dir,
         ".canon/specs/inventory/kind=inventory/area=idolive/surface=hub/hub.yaml",
-        &format!("schema: 1\nkind: inventory\nat: \"{at}\"\nactor:\n  agent_id: test\nidolive.hub.hub-header:\n  upstream:\n    pin: a\n    file: f.tsx\n    symbol: S\n    lines: \"1-2\"\n  covered_by: {covered_by}\n"),
+        &format!(
+            "schema: 1\nkind: inventory\nat: \"{at}\"\nactor:\n  agent_id: test\nidolive.hub.hub-header:\n  upstream:\n    pin: a\n    file: f.tsx\n    symbol: S\n    lines: \"1-2\"\n  covered_by: {covered_by}\n"
+        ),
     );
 }
 
@@ -473,8 +478,8 @@ fn plugin_sync_from_a_subdirectory_resolves_the_repo_root_tier() {
 /// error and what was written, `meta.next` leads with `canon status`. Syncing again, nothing stopping it, writes the candidate that was left and finds the
 /// first already there.
 #[test]
-fn atip_incomplete_08_a_plugin_sync_that_could_not_write_a_candidate_is_incomplete_and_the_written_ones_stay(
-) {
+fn atip_incomplete_08_a_plugin_sync_that_could_not_write_a_candidate_is_incomplete_and_the_written_ones_stay()
+ {
     let dir = tempfile::tempdir().unwrap();
     write_repo(dir.path());
     sync_inventory(dir.path());

@@ -207,8 +207,7 @@ fn init_rerun_with_no_agents_md_leaves_an_existing_canon_yaml_alone_and_reports_
 }
 
 /// Every canon `.gitignore` line, as a repo set up by `canon init` 0.17+ has them.
-const CANON_GITIGNORE: &str =
-    ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n.canon/works.db*\n";
+const CANON_GITIGNORE: &str = ".canon/progress.db*\n.canon/audit/\n.canon/ledger/kind=scenario/\n.canon/archive/kind=scenario/\n.canon/scenario-index.lock\n.canon/artifact-store.lock\n.canon/repo-write.lock\n.canon/dashboard-snapshot/\n.canon/learn/\n.canon/migrate-backup/\n.canon/migrate/\n.canon/index/\n.canon/works.db*\n";
 
 /// authoring.init.97 (#35): `canon init` re-run on a repo an older canon
 /// set up adds the canon `.gitignore` lines it lacks, each once, and keeps
@@ -294,7 +293,7 @@ fn old_block(block: &str) -> String {
     block.replacen("<!-- canon:begin -->\n\n", "<!-- canon:begin -->\n", 1)
 }
 
-/// Prettier 3.10.3 and oxfmt 0.84.0, with their defaults, leave the block as `init` writes it: the one line they add to the
+/// Prettier 3.10.3 and oxfmt 0.85.0, with their defaults, leave the block as `init` writes it: the one line they add to the
 /// block of an earlier canon is the blank line after the opening marker.
 #[test]
 fn authoring_init_105_the_block_init_writes_is_as_markdown_formatters_leave_it() {
@@ -551,9 +550,11 @@ fn init_keeps_an_existing_policy_yaml_byte_identical() {
 #[test]
 fn init_starter_policy_makes_the_gate_report_an_unevidenced_scenario() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(run_canon(&["init", "--repo", "."], dir.path())
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--repo", "."], dir.path())
+            .status
+            .success()
+    );
     let empty = run_canon(&["gate", "check"], dir.path());
     assert_eq!(
         empty.status.code(),
@@ -578,9 +579,11 @@ fn init_starter_policy_makes_the_gate_report_an_unevidenced_scenario() {
         dir.path(),
     );
     assert!(scenario.status.success(), "{}", stderr(&scenario));
-    assert!(run_canon(&["inventory", "sync"], dir.path())
-        .status
-        .success());
+    assert!(
+        run_canon(&["inventory", "sync"], dir.path())
+            .status
+            .success()
+    );
     let red = run_canon(&["gate", "check"], dir.path());
     assert_eq!(red.status.code(), Some(1), "{}", stdout(&red));
     assert!(stdout(&red).contains("cart.add.01"), "{}", stdout(&red));
@@ -642,9 +645,11 @@ fn authoring_init_30_default_init_writes_the_strict_starter_under_a_level_line()
     assert!(human.contains("\n  level: strict\n"), "{human}");
 
     let explicit = tempfile::tempdir().unwrap();
-    assert!(run_canon(&["init", "--policy", "strict"], explicit.path())
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--policy", "strict"], explicit.path())
+            .status
+            .success()
+    );
     assert_eq!(
         std::fs::read_to_string(explicit.path().join(".canon/policy.yaml")).unwrap(),
         policy,
@@ -699,9 +704,11 @@ fn authoring_init_31_light_starter_requires_evidence_only() {
         dir.path(),
     );
     assert!(scenario.status.success(), "{}", stderr(&scenario));
-    assert!(run_canon(&["inventory", "sync"], dir.path())
-        .status
-        .success());
+    assert!(
+        run_canon(&["inventory", "sync"], dir.path())
+            .status
+            .success()
+    );
     let gate = stdout(&run_canon(&["gate", "check"], dir.path()));
     assert!(gate.contains("cart.add.01"), "{gate}");
     assert!(
@@ -737,7 +744,10 @@ fn authoring_init_32_standard_starter_adds_a_failure_case() {
         ]
     );
     for line in ["    # strict:\n", "    # review-missing: error\n"] {
-        assert!(policy.contains(line), "the standard starter must say how to raise it to strict and that a human approves the edit; missing {line:?}: {policy}");
+        assert!(
+            policy.contains(line),
+            "the standard starter must say how to raise it to strict and that a human approves the edit; missing {line:?}: {policy}"
+        );
     }
 
     assert_eq!(status_level(dir.path()), "standard");
@@ -780,12 +790,16 @@ fn authoring_init_34_a_policy_level_with_no_policy_is_refused() {
 #[test]
 fn init_then_inventory_sync_succeeds_with_zero_further_edits() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(run_canon(&["init", "--repo", "."], dir.path())
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--repo", "."], dir.path())
+            .status
+            .success()
+    );
 
     let prov = "  # canon: {\"schema\":1,\"at\":\"2026-07-10T00:00:00Z\",\"actor\":{\"agent_id\":\"a-human\"}}";
-    let feature_text = format!("Feature: world hotdeal\n{prov}\n\n  @world.hotdeal.01\n  Scenario: Apply a hotdeal coupon\n{prov}\n    Given a step\n");
+    let feature_text = format!(
+        "Feature: world hotdeal\n{prov}\n\n  @world.hotdeal.01\n  Scenario: Apply a hotdeal coupon\n{prov}\n    Given a step\n"
+    );
     write(
         dir.path(),
         ".canon/specs/kind=feature/area=world/hotdeal.feature",
@@ -793,15 +807,21 @@ fn init_then_inventory_sync_succeeds_with_zero_further_edits() {
     );
 
     let out = run_canon(&["inventory", "sync", "--repo", "."], dir.path());
-    assert!(out.status.success(), "canon inventory sync must succeed against a freshly-init'd repo with zero further config edits: {}", stderr(&out));
+    assert!(
+        out.status.success(),
+        "canon inventory sync must succeed against a freshly-init'd repo with zero further config edits: {}",
+        stderr(&out)
+    );
 }
 
 #[test]
 fn init_then_ingest_plans_exits_0_as_a_clean_no_op() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(run_canon(&["init", "--repo", "."], dir.path())
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--repo", "."], dir.path())
+            .status
+            .success()
+    );
     // Top-level dirs no plan source may mistake for changes.
     write(dir.path(), "specs/README.md", "specs\n");
     write(dir.path(), "src/main.rs", "fn main() {}\n");
@@ -833,9 +853,11 @@ fn init_then_ingest_plans_exits_0_as_a_clean_no_op() {
 #[test]
 fn check_config_on_the_freshly_scaffolded_config_reports_all_sections_pass() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(run_canon(&["init", "--repo", "."], dir.path())
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--repo", "."], dir.path())
+            .status
+            .success()
+    );
 
     let out = run_canon(&["init-check", "--repo", "."], dir.path());
     assert!(
@@ -914,12 +936,14 @@ fn check_config_treats_an_absent_plans_key_as_not_configured_not_a_failure() {
 /// immediately runs a Run-writing command (`canon dispatch begin`)
 /// cleanly, persisting into the scaffolded sqlite progress store.
 #[test]
-fn ingest_removal_14_init_then_dispatch_begin_writes_the_sqlite_progress_tier_with_zero_env_or_services(
-) {
+fn ingest_removal_14_init_then_dispatch_begin_writes_the_sqlite_progress_tier_with_zero_env_or_services()
+ {
     let dir = tempfile::tempdir().unwrap();
-    assert!(run_canon(&["init", "--repo", "."], dir.path())
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--repo", "."], dir.path())
+            .status
+            .success()
+    );
     assert!(
         !dir.path().join(".canon/progress.db").exists(),
         "canon init itself must not eagerly create the progress store's db file"
@@ -1111,9 +1135,11 @@ fn authoring_init_91_providers_codex_installs_only_the_agents_projection() {
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert_eq!(projected(&repo), vec![".agents/skills/canon"]);
     assert!(!repo.join(".codex").exists() && !repo.join(".claude/skills").exists());
-    assert!(std::fs::read_to_string(repo.join("canon.yaml"))
-        .unwrap()
-        .ends_with("skills:\n  providers: [codex]\n"));
+    assert!(
+        std::fs::read_to_string(repo.join("canon.yaml"))
+            .unwrap()
+            .ends_with("skills:\n  providers: [codex]\n")
+    );
     assert!(
         repo.join("AGENTS.md").is_file() && repo.join(".canon/policy.yaml").is_file(),
         "the other writes still happen"
@@ -1174,9 +1200,11 @@ fn authoring_init_93_an_explicit_empty_choice_is_recorded() {
         stdout(&out)
     );
     assert!(projected(&repo).is_empty());
-    assert!(std::fs::read_to_string(repo.join("canon.yaml"))
-        .unwrap()
-        .ends_with("skills:\n  providers: []\n"));
+    assert!(
+        std::fs::read_to_string(repo.join("canon.yaml"))
+            .unwrap()
+            .ends_with("skills:\n  providers: []\n")
+    );
     let check = hermetic::canon()
         .args(["skills-check"])
         .current_dir(&repo)
@@ -1270,9 +1298,11 @@ fn authoring_init_95_a_missing_skill_source_override_is_reported_with_the_retry(
         "{}",
         stderr(&out)
     );
-    assert!(std::fs::read_to_string(repo.join("canon.yaml"))
-        .unwrap()
-        .ends_with("skills:\n  providers: [pi]\n"));
+    assert!(
+        std::fs::read_to_string(repo.join("canon.yaml"))
+            .unwrap()
+            .ends_with("skills:\n  providers: [pi]\n")
+    );
     assert!(projected(&repo).is_empty());
 
     // Without the override directory the retry installs the stub the binary carries.
@@ -1310,9 +1340,11 @@ fn authoring_init_98_the_derived_directories_dashboard_and_report_write_stay_out
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     git(repo, &["init", "-q"]);
-    assert!(run_canon(&["init", "--repo", ".", "--no-policy"], repo)
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--repo", ".", "--no-policy"], repo)
+            .status
+            .success()
+    );
     let gitignore = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
     for dir in DERIVED_DIRS {
         assert_eq!(
@@ -1376,9 +1408,11 @@ fn authoring_init_99_check_config_warns_about_a_missing_gitignore_line_and_names
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     git(repo, &["init", "-q"]);
-    assert!(run_canon(&["init", "--repo", ".", "--no-policy"], repo)
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--repo", ".", "--no-policy"], repo)
+            .status
+            .success()
+    );
     let clean = run_canon(&["init-check", "--repo", "."], repo);
     assert!(
         clean.status.success() && !stdout(&clean).contains("[WARN]"),
@@ -1469,9 +1503,11 @@ fn authoring_init_100_a_scenario_edit_and_a_reader_run_leave_only_the_feature_mo
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
     git(repo, &["init", "-q"]);
-    assert!(run_canon(&["init", "--repo", ".", "--no-policy"], repo)
-        .status
-        .success());
+    assert!(
+        run_canon(&["init", "--repo", ".", "--no-policy"], repo)
+            .status
+            .success()
+    );
     let gitignore = std::fs::read_to_string(repo.join(".gitignore")).unwrap();
     assert!(
         gitignore
@@ -1559,21 +1595,24 @@ fn change_drop_23_this_repos_gitignore_does_not_ignore_change_state_records() {
         own.lines().any(|line| line.trim() == ".canon/ledger/*"),
         "this repository ignores the ledger and re-includes per kind"
     );
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(dir.path())
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(dir.path())
+            .status()
+            .unwrap()
+            .success()
+    );
     write(dir.path(), ".gitignore", &own);
 
     assert!(
         !ignored(dir.path(), CHANGE_STATE_RECORD),
         "a change_state record is tracked: `!.canon/ledger/kind=change_state/`"
     );
-    assert!(own
-        .lines()
-        .any(|line| line.trim() == "!.canon/ledger/kind=change_state/"));
+    assert!(
+        own.lines()
+            .any(|line| line.trim() == "!.canon/ledger/kind=change_state/")
+    );
     assert!(
         ignored(
             dir.path(),
@@ -1596,9 +1635,10 @@ fn change_drop_23_this_repos_gitignore_does_not_ignore_change_state_records() {
         ),
         "a preservation_event record is tracked: `!.canon/ledger/kind=preservation_event/`"
     );
-    assert!(own
-        .lines()
-        .any(|line| line.trim() == "!.canon/ledger/kind=preservation_event/"));
+    assert!(
+        own.lines()
+            .any(|line| line.trim() == "!.canon/ledger/kind=preservation_event/")
+    );
     assert!(
         ignored(
             dir.path(),
@@ -1613,9 +1653,10 @@ fn change_drop_23_this_repos_gitignore_does_not_ignore_change_state_records() {
         ),
         "a scenario_state record is tracked: `!.canon/ledger/kind=scenario_state/`"
     );
-    assert!(own
-        .lines()
-        .any(|line| line.trim() == "!.canon/ledger/kind=scenario_state/"));
+    assert!(
+        own.lines()
+            .any(|line| line.trim() == "!.canon/ledger/kind=scenario_state/")
+    );
     assert!(
         ignored(
             dir.path(),
@@ -1631,12 +1672,14 @@ fn change_drop_23_this_repos_gitignore_does_not_ignore_change_state_records() {
 fn change_drop_23_a_gitignore_without_the_reinclude_ignores_the_records_and_init_made_repos_do_not()
 {
     let hand = tempfile::tempdir().unwrap();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(hand.path())
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(hand.path())
+            .status()
+            .unwrap()
+            .success()
+    );
     write(
         hand.path(),
         ".gitignore",
@@ -1657,12 +1700,14 @@ fn change_drop_23_a_gitignore_without_the_reinclude_ignores_the_records_and_init
     );
 
     let made = tempfile::tempdir().unwrap();
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(made.path())
-        .status()
-        .unwrap()
-        .success());
+    assert!(
+        Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(made.path())
+            .status()
+            .unwrap()
+            .success()
+    );
     let out = run_canon(&["init", "--repo", ".", "--no-harness"], made.path());
     assert!(out.status.success(), "{}", stderr(&out));
     let gitignore = std::fs::read_to_string(made.path().join(".gitignore")).unwrap();
@@ -1730,9 +1775,11 @@ fn a_gitignore_that_names_the_kinds_it_keeps_gets_the_works() {
         let dir = tempfile::tempdir().unwrap();
         let repo = dir.path();
         git(repo, &["init", "-q"]);
-        assert!(run_canon(&["init", "--repo", ".", "--no-policy"], repo)
-            .status
-            .success());
+        assert!(
+            run_canon(&["init", "--repo", ".", "--no-policy"], repo)
+                .status
+                .success()
+        );
         write(repo, ".gitignore", old);
         assert!(ignored(repo, WORK_RECORD));
         let checked = stdout(&run_canon(&["init-check", "--repo", "."], repo));

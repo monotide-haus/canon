@@ -68,7 +68,7 @@ pub(crate) fn read_marks(
             return Err(invalid(
                 &format!("{at}, `{name}`"),
                 "it holds neither a list nor an object of retired ids",
-            ))
+            ));
         }
     }
     Ok(())

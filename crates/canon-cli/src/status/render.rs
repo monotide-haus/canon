@@ -151,21 +151,46 @@ pub fn render(report: &StatusReport) -> String {
                     _ => String::new(),
                 };
                 let _ = match (&brief.approval, &brief.brief, &brief.change) {
-                    (Some(_), Some(_), _) if brief.changed => writeln!(out, "      brief{of}: not approved ({}); {}", brief.unanswered(), brief.record()),
+                    (Some(_), Some(_), _) if brief.changed => writeln!(
+                        out,
+                        "      brief{of}: not approved ({}); {}",
+                        brief.unanswered(),
+                        brief.record()
+                    ),
                     (Some(approval), Some(path), _) if brief.legacy_approval => writeln!(
                         out,
                         "      brief{of}: approved in {path} — {approval}\n      advisory: that approval has no digest, so it does not follow the brief's text; to bind it, {}",
                         brief.record_digest_hint()
                     ),
-                    (Some(approval), Some(path), _) if brief.carried => writeln!(out, "      brief{of}: approved in {path} — {approval}\n      advisory: {}", brief.holds()),
-                    (Some(approval), Some(path), _) => writeln!(out, "      brief{of}: approved in {path} — {approval}"),
-                    (None, Some(_), _) => writeln!(out, "      brief{of}: not approved ({})", brief.unanswered()),
-                    (_, None, Some(change)) => writeln!(out, "      brief{of}: not approved (change `{change}` has no brief; advisory, nothing to approve yet)"),
-                    _ => writeln!(out, "      brief{of}: not approved (no adopted change; advisory, nothing to approve yet)"),
+                    (Some(approval), Some(path), _) if brief.carried => writeln!(
+                        out,
+                        "      brief{of}: approved in {path} — {approval}\n      advisory: {}",
+                        brief.holds()
+                    ),
+                    (Some(approval), Some(path), _) => {
+                        writeln!(out, "      brief{of}: approved in {path} — {approval}")
+                    }
+                    (None, Some(_), _) => writeln!(
+                        out,
+                        "      brief{of}: not approved ({})",
+                        brief.unanswered()
+                    ),
+                    (_, None, Some(change)) => writeln!(
+                        out,
+                        "      brief{of}: not approved (change `{change}` has no brief; advisory, nothing to approve yet)"
+                    ),
+                    _ => writeln!(
+                        out,
+                        "      brief{of}: not approved (no adopted change; advisory, nothing to approve yet)"
+                    ),
                 };
                 if let (Some(held), Some(change)) = (brief.held_scenarios, brief.change.as_deref())
                 {
-                    let _ = writeln!(out, "      brief{of}: {held} scenario(s) held; `canon evidence add-all` skips them until `canon briefs approve {change}`{} answers it", crate::served::or(" (or `canon migrate` for a 0.30 brief)", ""));
+                    let _ = writeln!(
+                        out,
+                        "      brief{of}: {held} scenario(s) held; `canon evidence add-all` skips them until `canon briefs approve {change}`{} answers it",
+                        crate::served::or(" (or `canon migrate` for a 0.30 brief)", "")
+                    );
                 }
                 for line in brief
                     .workflow
@@ -180,7 +205,15 @@ pub fn render(report: &StatusReport) -> String {
                         .chore_reviews
                         .iter()
                         .any(|(change, _)| Some(change.as_str()) == brief.change.as_deref());
-                    let _ = writeln!(out, "      chore{of}: the code tree is the one it was approved on, so it asks for no evidence{}", if asked { "; its change-level review is still asked" } else { "" });
+                    let _ = writeln!(
+                        out,
+                        "      chore{of}: the code tree is the one it was approved on, so it asks for no evidence{}",
+                        if asked {
+                            "; its change-level review is still asked"
+                        } else {
+                            ""
+                        }
+                    );
                 }
                 if let Some(exempt) = &brief.scope_exempt {
                     let keys = exempt
@@ -189,7 +222,11 @@ pub fn render(report: &StatusReport) -> String {
                         .map(|k| format!("`{k}`"))
                         .collect::<Vec<_>>()
                         .join(", ");
-                    let _ = writeln!(out, "      chore{of}: {} scenario(s) need no new evidence by code scope ({keys}): no path in their scope changed since their evidence", exempt.scenarios);
+                    let _ = writeln!(
+                        out,
+                        "      chore{of}: {} scenario(s) need no new evidence by code scope ({keys}): no path in their scope changed since their evidence",
+                        exempt.scenarios
+                    );
                 }
             }
             if !s.pending_drafts.is_empty() {
@@ -204,7 +241,15 @@ pub fn render(report: &StatusReport) -> String {
                 } else {
                     "are pending drafts"
                 };
-                let _ = writeln!(out, "      {names} {verb}: not yet part of the subject's scope (never approved, not a chore, no scenario tagged `@flow:<change>.*`); reopen, evidence and ship do not read {}", if s.pending_drafts.len() == 1 { "it" } else { "them" });
+                let _ = writeln!(
+                    out,
+                    "      {names} {verb}: not yet part of the subject's scope (never approved, not a chore, no scenario tagged `@flow:<change>.*`); reopen, evidence and ship do not read {}",
+                    if s.pending_drafts.len() == 1 {
+                        "it"
+                    } else {
+                        "them"
+                    }
+                );
             }
             for closed in &s.set_aside_changes {
                 let refs = if closed.refs.is_empty() {
@@ -218,7 +263,11 @@ pub fn render(report: &StatusReport) -> String {
                     closed.change, closed.state, closed.approver, closed.at, closed.reason
                 );
                 if closed.state == "deferred" {
-                    let _ = writeln!(out, "      bring it back with `canon changes reopen {} --reason \"<why>\" --approver <name>` (a human decides; the brief then needs a new approval)", closed.change);
+                    let _ = writeln!(
+                        out,
+                        "      bring it back with `canon changes reopen {} --reason \"<why>\" --approver <name>` (a human decides; the brief then needs a new approval)",
+                        closed.change
+                    );
                 }
             }
             for replaced in &s.replaced_changes {
@@ -238,7 +287,10 @@ pub fn render(report: &StatusReport) -> String {
                     );
                 }
                 if let Some(command) = &replaced.drop_command {
-                    let _ = writeln!(out, "      no verdict moved; giving `{change}` up is a person's decision: `{command}`");
+                    let _ = writeln!(
+                        out,
+                        "      no verdict moved; giving `{change}` up is a person's decision: `{command}`"
+                    );
                 }
             }
             if !s.set_aside_scenarios.is_empty() {
@@ -260,7 +312,11 @@ pub fn render(report: &StatusReport) -> String {
                         (true, Some(change)) => format!(" [{change}]"),
                         _ => String::new(),
                     };
-                    let _ = writeln!(out, "      brief check{of}: {} blocker(s), {} advisory(ies); `canon briefs get` names the next step", counts.blockers, counts.advisories);
+                    let _ = writeln!(
+                        out,
+                        "      brief check{of}: {} blocker(s), {} advisory(ies); `canon briefs get` names the next step",
+                        counts.blockers, counts.advisories
+                    );
                 }
             }
             for step in &s.flow {
@@ -288,9 +344,18 @@ pub fn render(report: &StatusReport) -> String {
             }
             if !s.red.is_empty() {
                 if status != SubjectStatus::Shipped {
-                    let _ = writeln!(out, "      gate: red — {}; record the whole suite from CI (`canon evidence add-all --from-ci`, see the canon-gate skill)", s.red.join(", "));
+                    let _ = writeln!(
+                        out,
+                        "      gate: red — {}; record the whole suite from CI (`canon evidence add-all --from-ci`, see the canon-gate skill)",
+                        s.red.join(", ")
+                    );
                 } else if awaits_brief(s) {
-                    let _ = writeln!(out, "      gate: red — {}; reopening is refused until the brief above is approved (answer it, or remove its `@flow:` tags{}, after which `canon subjects unadopt` can take the change back)", s.red.join(", "), crate::served::within(".canon/specs"));
+                    let _ = writeln!(
+                        out,
+                        "      gate: red — {}; reopening is refused until the brief above is approved (answer it, or remove its `@flow:` tags{}, after which `canon subjects unadopt` can take the change back)",
+                        s.red.join(", "),
+                        crate::served::within(".canon/specs")
+                    );
                 } else if !s.reopens {
                     let _ = writeln!(
                         out,
@@ -391,7 +456,10 @@ pub fn render(report: &StatusReport) -> String {
         {
             let _ = writeln!(out, "next: nothing for your role right now");
         } else {
-            let _ = writeln!(out, "next: nothing — every subject is shipped or retired and every scenario has a subject");
+            let _ = writeln!(
+                out,
+                "next: nothing — every subject is shipped or retired and every scenario has a subject"
+            );
         }
     } else {
         let _ = writeln!(out, "next:");

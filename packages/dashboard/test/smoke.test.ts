@@ -168,7 +168,7 @@ async function followLink(page: Page, name: "Panels" | "Briefs"): Promise<void> 
 }
 
 const bannerText = (page: Page) =>
-  page.$eval("[data-slot='alert-banner']", (banner) => banner.textContent ?? "");
+  page.$eval("[data-slot='callout']", (banner) => banner.textContent ?? "");
 const panelCount = (page: Page) => page.$$eval("[id^='panel-']", (panels) => panels.length);
 
 /** What each panel shows, as the page draws it. */
@@ -293,7 +293,7 @@ test(
       // It can be neither dismissed nor collapsed, and it is no alert.
       expect(
         await page.$$eval(
-          "[data-slot='alert-banner'] :is(button, [aria-expanded]), [role='alert']",
+          "[data-slot='callout'] :is(button, [aria-expanded]), [role='alert']",
           (found) => found.length,
         ),
       ).toBe(0);

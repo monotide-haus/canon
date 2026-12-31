@@ -25,7 +25,7 @@ pub mod evidence_file;
 pub mod family;
 pub mod files;
 pub mod fold;
-pub mod gen;
+pub mod r#gen;
 pub mod ids;
 pub mod item_event;
 pub mod jcs;
@@ -48,12 +48,12 @@ pub mod work_event;
 pub mod works_place;
 
 pub use approval::{
-    build_dsse_envelope, decode_ed25519_signature, decode_spki_base64, dsse_pae,
-    ed25519_raw_public_key, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey,
-    DsseEnvelope, DsseSignature, RetiredApproval, RiskApprovalStatement, SignatureDecodeError,
-    StrategyPromotionStatement, StrategyRollbackStatement, ED25519_ALGORITHM, ED25519_SPKI_LEN,
-    ED25519_SPKI_PREFIX, RISK_APPROVAL_PAYLOAD_TYPE, STRATEGY_PROMOTION_PAYLOAD_TYPE,
-    STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    ApprovalKey, DsseEnvelope, DsseSignature, ED25519_ALGORITHM, ED25519_SPKI_LEN,
+    ED25519_SPKI_PREFIX, RISK_APPROVAL_PAYLOAD_TYPE, RetiredApproval, RiskApprovalStatement,
+    STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE, SignatureDecodeError,
+    StrategyPromotionStatement, StrategyRollbackStatement, build_dsse_envelope,
+    decode_ed25519_signature, decode_spki_base64, dsse_pae, ed25519_raw_public_key,
+    ed25519_spki_der, ed25519_spki_fingerprint, hex_lower, sha256_digest, sha256_hex,
 };
 pub use directive_event::{DirectiveContent, DirectiveEvent};
 pub use envelope::{
@@ -61,21 +61,21 @@ pub use envelope::{
     SessionOrigin,
 };
 pub use evidence::{
-    validate_evidence, validate_evidence_batch, EvidenceViolation, FailureClass, RawRecord,
+    EvidenceViolation, FailureClass, RawRecord, validate_evidence, validate_evidence_batch,
 };
-pub use fold::{fold_to_current_state, BindingSnapshot, FoldedState};
+pub use fold::{BindingSnapshot, FoldedState, fold_to_current_state};
 pub use ids::{
-    regime_key, ChangeId, DirectiveEventId, ItemEventId, JoinKeyError, MilestoneEventId, PrNumber,
-    ProjectId, RegimeKey, ReviewId, RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest,
-    SubjectId, TaskId, TotalOrder, WorkEventId, WorkId, WorkflowEventId,
+    ChangeId, DirectiveEventId, ItemEventId, JoinKeyError, MilestoneEventId, PrNumber, ProjectId,
+    RegimeKey, ReviewId, RoleId, RunId, ScenarioId, SessionId, Sha, SpecDigest, SubjectId, TaskId,
+    TotalOrder, WorkEventId, WorkId, WorkflowEventId, regime_key,
 };
 pub use item_event::{ItemContent, ItemEvent};
 pub use jcs::{canonicalize_value, is_valid_jcs_digest, record_jcs_digest};
 pub use milestone_event::{MilestoneContent, MilestoneEvent, MilestoneHealth};
 pub use provenance::{
-    decision_authority, delegation_authority, is_ticket_reference, is_valid_authority,
-    policy_authority, validate_quote_source, ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom,
-    RecordPointer, TextQuote, UNAPPROVED_POLICY_AUTHORITY, UNRECORDED_AUTHORITY,
+    ApprovalMeaning, EvidenceJudgmentKind, QuotedFrom, RecordPointer, TextQuote,
+    UNAPPROVED_POLICY_AUTHORITY, UNRECORDED_AUTHORITY, decision_authority, delegation_authority,
+    is_ticket_reference, is_valid_authority, policy_authority, validate_quote_source,
 };
 pub use records::{
     ActDelegation, ApprovalRelay, AuditResult, BriefOverride, Change, ChangeDecision, ChangeState,

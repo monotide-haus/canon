@@ -68,8 +68,8 @@ use crate::diagnostic::{
     Diagnostic, E_PLUGIN_BODY_MISSING, E_PLUGIN_BODY_TYPE, E_PLUGIN_BODY_UNDECLARED,
 };
 use crate::manifest::snapshot::OverlayDecl;
-use crate::overlay::{compose_overlay_body, write_overlay, OverlayEnvelope, OverlayWriteError};
-use crate::project::{project_overlay, ProjectedOverlay};
+use crate::overlay::{OverlayEnvelope, OverlayWriteError, compose_overlay_body, write_overlay};
+use crate::project::{ProjectedOverlay, project_overlay};
 use crate::resolve_plugin_snapshot::resolve_plugin_snapshot;
 
 const PLUGIN_ID: &str = "selftest-coverage";
@@ -211,9 +211,18 @@ fn body_missing_covered_only(id: &str) -> RawRecord {
 /// `crate::project`'s fail-soft diagnostic for the injected
 /// schema-drifted on-disk record.
 const EXPECTED_DIAGNOSTICS: &[(&str, &str)] = &[
-    (E_PLUGIN_BODY_MISSING, "missing declared field `surface_ref`"),
-    (E_PLUGIN_BODY_UNDECLARED, "field `bogus_field` is outside the overlay's declared schema (envelope \u{222A} join-key \u{222A} declared fields)"),
-    (E_PLUGIN_BODY_TYPE, "declared field `covered` does not match its manifest type"),
+    (
+        E_PLUGIN_BODY_MISSING,
+        "missing declared field `surface_ref`",
+    ),
+    (
+        E_PLUGIN_BODY_UNDECLARED,
+        "field `bogus_field` is outside the overlay's declared schema (envelope \u{222A} join-key \u{222A} declared fields)",
+    ),
+    (
+        E_PLUGIN_BODY_TYPE,
+        "declared field `covered` does not match its manifest type",
+    ),
     (E_PLUGIN_BODY_MISSING, "missing declared field `covered`"),
 ];
 
@@ -297,13 +306,13 @@ fn run_fixture() -> Result<FixtureRun, String> {
                 return Err(format!(
                     "{label} body must be rejected before write, but wrote {}",
                     receipt.location
-                ))
+                ));
             }
             Err(OverlayWriteError::Validation(diags)) => malformed_validate_diags.extend(diags),
             Err(other) => {
                 return Err(format!(
                     "{label} body: unexpected write_overlay error: {other}"
-                ))
+                ));
             }
         }
     }
@@ -460,7 +469,9 @@ fn check_projection_malformed_skipped(run: &FixtureRun) -> Result<(), String> {
 fn check_projection_unmatched_absent(run: &FixtureRun) -> Result<(), String> {
     let key = (project_id(), scenario_id("world.selftest.04"));
     if let Some(fields) = run.projected.get(&key) {
-        return Err(format!("a core scenario with no overlay record must project unmodified (absent from the map), got {fields:?}"));
+        return Err(format!(
+            "a core scenario with no overlay record must project unmodified (absent from the map), got {fields:?}"
+        ));
     }
     Ok(())
 }
@@ -483,7 +494,9 @@ fn check_diagnostic_oracle(run: &FixtureRun) -> Result<(), String> {
     if missing.is_empty() && extra.is_empty() {
         Ok(())
     } else {
-        Err(format!("diagnostic set mismatch -- missing (expected, never produced): {missing:?}; extra (produced, never expected): {extra:?}"))
+        Err(format!(
+            "diagnostic set mismatch -- missing (expected, never produced): {missing:?}; extra (produced, never expected): {extra:?}"
+        ))
     }
 }
 

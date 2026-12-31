@@ -382,7 +382,9 @@ fn atip_codeexit_01_the_brief_and_the_task_refusals_are_exit_2_and_write_nothing
 #[test]
 fn atip_codeexit_01_the_task_evidence_refusals_are_exit_2_and_write_nothing() {
     let atom = |kind: &str, evidence_ref: &str| {
-        format!("- id: it-typed#1\n  tag: task\n  attrs:\n    desc: \"typed pilot task\"\n    status: open\n    evidence:\n      kind: {kind}\n      ref: \"{evidence_ref}\"\n")
+        format!(
+            "- id: it-typed#1\n  tag: task\n  attrs:\n    desc: \"typed pilot task\"\n    status: open\n    evidence:\n      kind: {kind}\n      ref: \"{evidence_ref}\"\n"
+        )
     };
     let repo_with_atom = |kind: &str, evidence_ref: &str| {
         let dir = git_repo();

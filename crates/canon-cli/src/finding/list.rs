@@ -1,6 +1,6 @@
 //! `canon findings list`: the current version of a change's findings, as a page and as a table.
 
-use super::citations::{resolve_pointer_by_digest, ResolvedRecordPointer};
+use super::citations::{ResolvedRecordPointer, resolve_pointer_by_digest};
 use super::{finding_id, severity_slug};
 use crate::cli_error::CliErrorExt as _;
 use crate::context::resolve_repo_root;
@@ -253,7 +253,11 @@ pub fn run_list(repo: &Path, args: &FindingListArgs) -> u8 {
         }
     }
     if staged > 0 {
-        crate::say_err!(args.json, "canon findings list: {staged} staged finding(s) on change `{}` are not listed until committed — run `canon gate promote`", args.change_id);
+        crate::say_err!(
+            args.json,
+            "canon findings list: {staged} staged finding(s) on change `{}` are not listed until committed — run `canon gate promote`",
+            args.change_id
+        );
     }
     0
 }

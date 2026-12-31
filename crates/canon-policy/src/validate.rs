@@ -120,7 +120,7 @@ pub fn compile(source: &str, bindings: &BindingSet) -> Result<CompiledPolicy, Ve
         Err(_) => {
             return Err(vec![Diagnostic::Syntax(format!(
                 "CEL parser panicked on input: {source:?}"
-            ))])
+            ))]);
         }
     };
 
@@ -600,15 +600,16 @@ fn check_call(
         if *expected_ty == CelType::Dyn {
             continue;
         }
-        if let Some(actual) = resolve_static_type(arg, bindings, locals) {
-            if actual != CelType::Dyn && &actual != expected_ty {
-                diagnostics.push(Diagnostic::TypeMismatch {
-                    function: sig.name.to_string(),
-                    arg_index: index,
-                    expected: expected_ty.clone(),
-                    got: actual,
-                });
-            }
+        if let Some(actual) = resolve_static_type(arg, bindings, locals)
+            && actual != CelType::Dyn
+            && &actual != expected_ty
+        {
+            diagnostics.push(Diagnostic::TypeMismatch {
+                function: sig.name.to_string(),
+                arg_index: index,
+                expected: expected_ty.clone(),
+                got: actual,
+            });
         }
     }
 }

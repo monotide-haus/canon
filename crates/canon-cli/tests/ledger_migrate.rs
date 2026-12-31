@@ -18,8 +18,7 @@ use std::process::{Command, Output};
 
 use canon_store::sqlite_tier::SqliteTier;
 use canon_store::tier::RowRekey;
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------------------
@@ -351,7 +350,7 @@ fn combined(out: &Output) -> String {
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 /// The record's canonical form: compact, object keys sorted at every depth.
@@ -877,7 +876,13 @@ fn ledger_migrate_04_preview_lists_everything_and_writes_nothing() {
     assert!(human.status.success());
     let out = text(&human.stdout);
     let last = out.trim_end().lines().last().unwrap();
-    assert_eq!(last, format!("planDigest {digest}; nothing written. To act: canon migrate --commit --plan-digest={digest}"), "{out}");
+    assert_eq!(
+        last,
+        format!(
+            "planDigest {digest}; nothing written. To act: canon migrate --commit --plan-digest={digest}"
+        ),
+        "{out}"
+    );
     assert_unchanged(&before, &repo, "the human preview");
 }
 
@@ -1251,8 +1256,18 @@ fn pin_evidence_of_file(path: &str) -> Value {
 fn ledger_migrate_07_pre_0_23_reviews_keep_their_standing() {
     let repo = Repo::old();
     // The fixture: 02 pins the digest of its latest evidence, 03 an older one.
-    assert_eq!(pin_evidence_of_file(".canon/ledger/kind=review/area=auth/root__auth.login.02__1111111111111111111111111111111111111111__1c4b26b9031c.json"), json!([{"key": "auth.login.02", "digest": "f778690a0216"}]));
-    assert_eq!(pin_evidence_of_file(".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json"), json!([{"key": "auth.login.03", "digest": "0d75c144dd76"}]));
+    assert_eq!(
+        pin_evidence_of_file(
+            ".canon/ledger/kind=review/area=auth/root__auth.login.02__1111111111111111111111111111111111111111__1c4b26b9031c.json"
+        ),
+        json!([{"key": "auth.login.02", "digest": "f778690a0216"}])
+    );
+    assert_eq!(
+        pin_evidence_of_file(
+            ".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json"
+        ),
+        json!([{"key": "auth.login.03", "digest": "0d75c144dd76"}])
+    );
 
     repo.migrate();
 
@@ -1268,14 +1283,25 @@ fn ledger_migrate_07_pre_0_23_reviews_keep_their_standing() {
     );
     // 03 (stale): left as it was, and the gate still reports it, alone.
     let (path, stale) = review_of(&repo, "auth.login.03");
-    assert_eq!(fs::read(&path).unwrap(), fixture_bytes(".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json"), "review 03 was rewritten");
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        fixture_bytes(
+            ".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json"
+        ),
+        "review 03 was rewritten"
+    );
     assert_eq!(
         stale["pins"]["evidence"],
         json!([{"key": "auth.login.03", "digest": "0d75c144dd76"}])
     );
     // The 0.23-pinned and the change reviews are untouched by pass 1.
     let (path, _) = review_of(&repo, "auth.login.01");
-    assert_eq!(fs::read(path).unwrap(), fixture_bytes(".canon/ledger/kind=review/area=auth/root__auth.login.01__78c4ae0b565453a98ac671ab231ac18ea07db208__83a30eec3002.json"));
+    assert_eq!(
+        fs::read(path).unwrap(),
+        fixture_bytes(
+            ".canon/ledger/kind=review/area=auth/root__auth.login.01__78c4ae0b565453a98ac671ab231ac18ea07db208__83a30eec3002.json"
+        )
+    );
     repo.migrate_058b();
     repo.move_policy();
     let (gate, _) = repo.json(&["gate", "check"]);
@@ -1312,11 +1338,21 @@ fn ledger_migrate_13_stale_and_uncheckable_reviews_are_left_and_listed() {
     assert!(reason_of("auth.login.03").is_some(), "{done}");
     // 04: pre-0.15, no pins at all, its commit is not here. 03: stale. Both byte-identical after pass 1.
     for (id, fixture) in [
-        ("auth.login.04", ".canon/ledger/kind=review/area=auth/root__auth.login.04__3333333333333333333333333333333333333333__ed582aaa9491.json"),
-        ("auth.login.03", ".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json"),
+        (
+            "auth.login.04",
+            ".canon/ledger/kind=review/area=auth/root__auth.login.04__3333333333333333333333333333333333333333__ed582aaa9491.json",
+        ),
+        (
+            "auth.login.03",
+            ".canon/ledger/kind=review/area=auth/root__auth.login.03__2222222222222222222222222222222222222222__d5d475c40d64.json",
+        ),
     ] {
         let (path, _) = review_of(&repo, id);
-        assert_eq!(fs::read(path).unwrap(), fixture_bytes(fixture), "{id} was rewritten");
+        assert_eq!(
+            fs::read(path).unwrap(),
+            fixture_bytes(fixture),
+            "{id} was rewritten"
+        );
     }
     repo.migrate_058b();
     repo.move_policy();
@@ -1634,7 +1670,7 @@ fn ledger_migrate_11_evidence_written_after_the_move_shows_up_in_git_status() {
     assert_eq!(body["kind"], "evidence");
     assert_eq!(body["scenario_id"], "auth.login.01");
     let bytes = fs::read(repo.path().join(&path)).unwrap();
-    assert_eq!(digest, &format!("{:x}", sha2::Sha256::digest(&bytes))[..8]);
+    assert_eq!(digest, &canon_model::sha256_hex(&bytes)[..8]);
 }
 
 // ---------------------------------------------------------------------------
@@ -1671,9 +1707,11 @@ fn ledger_migrate_12b_canon_never_writes_the_old_key() {
         );
     }
     let new_evidence = add["data"]["records"][0]["committed"].as_str().unwrap();
-    assert!(!repo
-        .read(&format!(".canon/ledger/{new_evidence}"))
-        .contains("evidence_record"));
+    assert!(
+        !repo
+            .read(&format!(".canon/ledger/{new_evidence}"))
+            .contains("evidence_record")
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1759,9 +1797,10 @@ fn ledger_migrate_16_one_run_renames_the_ledger_and_rewrites_the_briefs() {
             "{change}: {text}"
         );
     }
-    assert!(repo
-        .read(".canon/changes/tidy/brief.md")
-        .starts_with("---\nkind: chore\n---\n\n# "));
+    assert!(
+        repo.read(".canon/changes/tidy/brief.md")
+            .starts_with("---\nkind: chore\n---\n\n# ")
+    );
     // 0.62: the new pin is of the rewrite's contract; the old one was of the whole file.
     let new_digest = canon_model::SpecDigest::of(
         canon_ingest::contract::canonical(&canon_ingest::contract::contract(

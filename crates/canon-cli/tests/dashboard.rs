@@ -113,11 +113,10 @@ fn spawn_dashboard(repo: &Path, snapshot: &Path) -> LiveDashboard {
                         .next()
                         .and_then(|tail| tail.split('/').next())
                         .and_then(|p| p.parse::<u16>().ok())
+                        && line.contains("serving http://")
                     {
-                        if line.contains("serving http://") {
-                            let _ = tx.send(Some(port));
-                            return;
-                        }
+                        let _ = tx.send(Some(port));
+                        return;
                     }
                 }
                 Err(_) => {
@@ -247,7 +246,9 @@ fn dashboard_serves_the_built_app_at_root_and_the_live_snapshot_route() {
     );
     let dist_dir = repo.join("packages/dashboard/dist");
     if !dist_dir.join("index.html").is_file() {
-        eprintln!("skipping: packages/dashboard is not built (no dist/index.html) — run `bun run build` in packages/dashboard first");
+        eprintln!(
+            "skipping: packages/dashboard is not built (no dist/index.html) — run `bun run build` in packages/dashboard first"
+        );
         return;
     }
 
@@ -266,7 +267,10 @@ fn dashboard_serves_the_built_app_at_root_and_the_live_snapshot_route() {
     let expected_manifest = std::fs::read(snapshot_dir.join("manifest.json")).unwrap();
     let (code, body) = http_get(live.port, "/live-snapshot/manifest.json");
     assert_eq!(code, 200);
-    assert_eq!(body, expected_manifest, "the served manifest.json must be byte-identical to the committed fixture — never regenerated over an explicit, already-populated --snapshot dir");
+    assert_eq!(
+        body, expected_manifest,
+        "the served manifest.json must be byte-identical to the committed fixture — never regenerated over an explicit, already-populated --snapshot dir"
+    );
 
     // One of the declared Parquet tables, byte-identical too.
     let expected_parquet = std::fs::read(snapshot_dir.join("mart_trust_matrix.parquet")).unwrap();

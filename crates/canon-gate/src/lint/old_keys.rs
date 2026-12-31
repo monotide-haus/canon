@@ -6,12 +6,12 @@
 
 use canon_model::files::lint::LintSection;
 use chrono::{DateTime, Utc};
-use serde::de::DeserializeOwned;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_yaml::{Mapping, Value};
 
-use super::options::{shown, Predicates};
-use super::resolve::{rules, LintProblem};
+use super::options::{Predicates, shown};
+use super::resolve::{LintProblem, rules};
 use super::rules::RuleId;
 
 /// The top-level keys that moved into `lint`.

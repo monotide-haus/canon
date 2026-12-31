@@ -6,12 +6,12 @@ use std::fs;
 use std::path::Component;
 use std::path::Path;
 
-use super::preview::rel;
-use super::refusal::preview_refusal;
+use super::OLD_DEFAULT_ROOT;
 use super::Plan;
 use super::RootConfigEdit;
 use super::RootMove;
-use super::OLD_DEFAULT_ROOT;
+use super::preview::rel;
+use super::refusal::preview_refusal;
 use crate::cli_error::CliError;
 use crate::skills;
 use crate::skills::ProviderOrigin;

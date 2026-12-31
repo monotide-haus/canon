@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
+use crate::context::ContextOptions;
 #[cfg(doc)]
 use crate::context::resolve::summarize_field;
 use crate::context::resolve::{require_review_line, resolve_surface};
 use crate::context::surface::{ContextReport, PolicyFieldSurface};
-use crate::context::ContextOptions;
 
 /// Phase 2, JSON mode (design D5): `serde_json::to_string_pretty`, no
 /// additional resolution step — matching `run_context`'s own `--json`
@@ -180,8 +180,15 @@ pub fn render_outline(surface: &ContextReport, fields: Option<&[String]>) -> Str
             .collect();
         let _ = writeln!(out, "  reviewFields: {}", fields.join(", "));
         let _ = match &surface.review.require_review {
-            Some(rr) => writeln!(out, "  require_review: {}", require_review_line(&rr.scope, rr.distinct_actor, rr.block_on_findings)),
-            None => writeln!(out, "  require_review: <absent — review is not required before a subject is claimed done>"),
+            Some(rr) => writeln!(
+                out,
+                "  require_review: {}",
+                require_review_line(&rr.scope, rr.distinct_actor, rr.block_on_findings)
+            ),
+            None => writeln!(
+                out,
+                "  require_review: <absent — review is not required before a subject is claimed done>"
+            ),
         };
     }
 

@@ -6,7 +6,7 @@ mod hermetic;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const CANON: &str = env!("CARGO_BIN_EXE_canon");
 

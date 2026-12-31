@@ -514,7 +514,9 @@ pub fn layout_problem(
             return Some(LayoutViolation {
                 expected: expected_str(),
                 actual: relative_path.display().to_string(),
-                detail: format!("leaf filename is `{leaf}`, expected `{exact}` (derived from the record's own content)"),
+                detail: format!(
+                    "leaf filename is `{leaf}`, expected `{exact}` (derived from the record's own content)"
+                ),
             });
         }
     } else if !descriptor.leaf.matches_shape(leaf) {

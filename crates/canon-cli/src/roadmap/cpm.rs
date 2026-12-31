@@ -104,12 +104,14 @@ pub(crate) fn analyze(
         }
         let mut seen_preds = BTreeSet::new();
         for dep in &m.depends_on {
-            if let Some(&p) = index_by_id.get(dep.as_str()) {
-                if p != u && milestones[p].state != MilestoneState::Done && seen_preds.insert(p) {
-                    preds[u].push(p);
-                    succs[p].push(u);
-                    in_degree[u] += 1;
-                }
+            if let Some(&p) = index_by_id.get(dep.as_str())
+                && p != u
+                && milestones[p].state != MilestoneState::Done
+                && seen_preds.insert(p)
+            {
+                preds[u].push(p);
+                succs[p].push(u);
+                in_degree[u] += 1;
             }
         }
     }

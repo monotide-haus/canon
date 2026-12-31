@@ -229,9 +229,11 @@ fn finding_add_44_a_taken_seq_is_refused_naming_the_next_free_seq() {
     // The hint is right: the seq it names is free, and the next refusal names the one after it.
     assert!(create(r, "5", "finding 5").status.success());
     let again = create(r, "2", "yet another");
-    assert!(json(&again)["error"]["hint"]
-        .to_string()
-        .contains("--seq 6"));
+    assert!(
+        json(&again)["error"]["hint"]
+            .to_string()
+            .contains("--seq 6")
+    );
 }
 
 /// finding.list.06 (F4, failure path): `findings list` shows both findings two reviewers recorded under one id, each at its latest version.

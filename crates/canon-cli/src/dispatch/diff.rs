@@ -374,11 +374,11 @@ pub fn run_diff(repo: &Path, json: bool) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use canon_model::RoleId;
     use canon_model::envelope::{Actor, Envelope};
     use canon_model::ids::RunId;
     use canon_model::records::Run;
     use canon_model::records::RunStatus;
-    use canon_model::RoleId;
     use chrono::Utc;
     use serde_json::Value;
     use tempfile::TempDir;

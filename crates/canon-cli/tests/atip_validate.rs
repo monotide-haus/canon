@@ -7,7 +7,7 @@ mod harness;
 mod hermetic;
 
 use harness::{leaves, options};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// A deterministic sequence of numbers, so a failure repeats.
 struct Seed(u64);
@@ -73,9 +73,11 @@ fn candidates(domain: &Value, seed: &mut Seed) -> Vec<Value> {
             let alphabet: Vec<char> = alphabet.chars().collect();
             for _ in 0..400 {
                 let length = seed.next(30);
-                values.push(json!((0..length)
-                    .map(|_| alphabet[seed.next(alphabet.len())])
-                    .collect::<String>()));
+                values.push(json!(
+                    (0..length)
+                        .map(|_| alphabet[seed.next(alphabet.len())])
+                        .collect::<String>()
+                ));
             }
         }
         for sample in [
@@ -226,7 +228,11 @@ fn admits_answers_as_the_validator_does_for_every_domain_canon_declares() {
         declared.iter().all(|one| asked.contains(&key(&one.domain))),
         "an argument's domain was not asked"
     );
-    println!("{} arguments declare a domain, {patterns} of them a pattern; {} distinct domains; {pairs} values asked", declared.len(), asked.len());
+    println!(
+        "{} arguments declare a domain, {patterns} of them a pattern; {} distinct domains; {pairs} values asked",
+        declared.len(),
+        asked.len()
+    );
     assert!(
         !declared.is_empty() && patterns > 0,
         "canon declares {} domains, {patterns} of them patterns",

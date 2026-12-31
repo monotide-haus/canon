@@ -91,7 +91,9 @@ fn feature_file(id: &str) -> (String, String) {
     let mut parts = id.split('.');
     let (area, surface) = (parts.next().unwrap(), parts.next().unwrap());
     let stamp = "# canon: {\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}";
-    let body = format!("Feature: {surface}\n  {stamp}\n\n  {stamp}\n  @subject:demo\n  @{id}\n  Scenario: Behavior of {id}\n    When the user acts\n    Then it works\n");
+    let body = format!(
+        "Feature: {surface}\n  {stamp}\n\n  {stamp}\n  @subject:demo\n  @{id}\n  Scenario: Behavior of {id}\n    When the user acts\n    Then it works\n"
+    );
     (
         format!(".canon/specs/kind=feature/area={area}/{surface}.feature"),
         body,
@@ -714,7 +716,10 @@ fn gate_code_scopes_09_evidence_whose_tree_cannot_be_had_is_asked_for() {
 #[test]
 fn gate_code_scopes_10_a_pattern_that_matches_no_file_and_a_key_that_matches_no_scenario_are_named()
 {
-    let dir = repo_with("code_scopes:\n  core: [\"core/**\", \"nothing/**\"]\n  app: [\"app/**\"]\n  ghost: [\"core/**\"]\n", true);
+    let dir = repo_with(
+        "code_scopes:\n  core: [\"core/**\", \"nothing/**\"]\n  app: [\"app/**\"]\n  ghost: [\"core/**\"]\n",
+        true,
+    );
     let r = dir.path();
     let status = status_json(r);
     let warnings: Vec<String> = status["meta"]["warnings"]

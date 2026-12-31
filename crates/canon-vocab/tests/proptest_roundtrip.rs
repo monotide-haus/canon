@@ -12,7 +12,7 @@ use canon_model::{Actor, Envelope, RecordKind, RoleId, TaskStatus};
 use canon_vocab::manifest::schema::DirectiveDecl;
 use canon_vocab::manifest::snapshot::CapabilitySnapshot;
 use canon_vocab::manifest::types::{AttrDecl, Type};
-use canon_vocab::{compile_task, decompile_task, AtomRecord};
+use canon_vocab::{AtomRecord, compile_task, decompile_task};
 use proptest::prelude::*;
 
 const EVIDENCE_KINDS: [&str; 3] = ["test-run", "manual-review", "ci-log"];

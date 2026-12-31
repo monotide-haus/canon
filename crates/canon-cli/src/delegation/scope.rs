@@ -1,9 +1,9 @@
 //! What a brief touches that a grant's scope leaves out.
 
+use super::KEY;
 use super::policy::Grant;
 use super::touches::BriefFacts;
 use super::unmet::Unmet;
-use super::KEY;
 use canon_gate::GateContext;
 use canon_model::ChangeId;
 use canon_policy::{EvalBudget, PolicyValue};
@@ -38,18 +38,18 @@ pub(crate) fn out_of_scope(
             format!("entry {entry} of `{KEY}:` has `untouched`, and `{id}` has no brief"),
         ));
     }
-    if let (Some(kinds), Some(brief)) = (&scope.kinds, brief) {
-        if !kinds.contains(&brief.kind) {
-            return Some(Unmet::new(
-                "SCOPE_KINDS",
-                None,
-                format!(
-                    "entry {entry} of `{KEY}:` limits `kinds` to [{}], and `{id}` is a {} brief",
-                    names(kinds.iter().map(|kind| kind.as_str()).collect()),
-                    brief.kind.as_str()
-                ),
-            ));
-        }
+    if let (Some(kinds), Some(brief)) = (&scope.kinds, brief)
+        && !kinds.contains(&brief.kind)
+    {
+        return Some(Unmet::new(
+            "SCOPE_KINDS",
+            None,
+            format!(
+                "entry {entry} of `{KEY}:` limits `kinds` to [{}], and `{id}` is a {} brief",
+                names(kinds.iter().map(|kind| kind.as_str()).collect()),
+                brief.kind.as_str()
+            ),
+        ));
     }
     if let (Some(untouched), Some(brief)) = (&scope.untouched, brief) {
         let Some(touches) = &brief.touches else {
@@ -79,9 +79,20 @@ pub(crate) fn out_of_scope(
             let kept = if released.is_empty() {
                 String::new()
             } else {
-                format!("; [{}] was read by its approval or approving plan review and the brief no longer lists it: only a new approval, or before any a new approving plan review, accepts a changed list", names(released))
+                format!(
+                    "; [{}] was read by its approval or approving plan review and the brief no longer lists it: only a new approval, or before any a new approving plan review, accepts a changed list",
+                    names(released)
+                )
             };
-            return Some(Unmet::new("SCOPE_UNTOUCHED", None, format!("entry {entry} of `{KEY}:` keeps [{}] out of the delegation, and `touches` of `{id}` holds [{}]{kept}", names(untouched.iter().map(|touch| touch.as_str()).collect()), names(found))));
+            return Some(Unmet::new(
+                "SCOPE_UNTOUCHED",
+                None,
+                format!(
+                    "entry {entry} of `{KEY}:` keeps [{}] out of the delegation, and `touches` of `{id}` holds [{}]{kept}",
+                    names(untouched.iter().map(|touch| touch.as_str()).collect()),
+                    names(found)
+                ),
+            ));
         }
     }
     if let Some(when) = &scope.when {

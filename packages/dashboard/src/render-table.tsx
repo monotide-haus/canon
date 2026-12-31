@@ -171,7 +171,7 @@ function tableColumn(panel: Panel, column: ColumnDef, rows: readonly Row[]): Dat
     // As wide as its widest value or head line, so nothing is cut: a wide table scrolls.
     width: "max-content",
     align: isNumeric(rows, column.key) ? "end" : "start",
-    mono: MONO_COLUMNS[column.key],
+    isMono: MONO_COLUMNS[column.key],
     cell: (row) => cellContent(column, row[column.key]),
     ...(column.key === panel.name
       ? { isRowHeader: true }
@@ -179,7 +179,7 @@ function tableColumn(panel: Panel, column: ColumnDef, rows: readonly Row[]): Dat
           hideBelow: "3xl",
           // Folded under the name, the label and its value are one run of text: it breaks between the two only when
           // the pair is wider than the line, and the value takes the ink. The part's own label would not break.
-          secondaryLabel: false,
+          showSecondaryLabel: false,
           secondary: (row) => (
             <span>
               <span className="font-sans">{column.label}</span>{" "}
@@ -231,7 +231,7 @@ function PanelTable({ panel, rows }: { panel: Panel; rows: readonly Row[] }) {
       columns={columns}
       rows={drawn}
       getRowId={rowId}
-      virtualize={false}
+      isVirtualized={false}
       empty={rows.length === 0 ? "no rows in this snapshot" : "No row contains this text"}
     />
   );

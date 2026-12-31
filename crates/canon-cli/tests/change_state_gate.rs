@@ -171,7 +171,9 @@ fn feature_brief(repo: &Path, change: &str) {
 }
 
 fn chore_brief(approved: &str) -> String {
-    format!("---\nkind: chore\n---\n\n# Bump the client\n\n## Intent\n\nBump the client\n\nApproved: Journey {approved} — \"go\"\n")
+    format!(
+        "---\nkind: chore\n---\n\n# Bump the client\n\n## Intent\n\nBump the client\n\nApproved: Journey {approved} — \"go\"\n"
+    )
 }
 
 /// One scenario `id` (`<area>.<surface>.<nn>`) in project `demo`, owned by `demo-subject`, tagged with `flows`
@@ -195,7 +197,9 @@ fn write_scenario(repo: &Path, id: &str, flows: &[&str], provenance: &str) {
     let dir = repo.join(format!("specs-demo/kind=feature/area={area}"));
     std::fs::create_dir_all(&dir).unwrap();
     let tags: String = flows.iter().map(|f| format!("  @flow:{f}\n")).collect();
-    let text = format!("Feature: {area} {surface}\n  {provenance}\n\n  {provenance}\n  @subject:demo-subject\n{tags}  @{id}\n  Scenario: {id} seeded\n    Given a step\n");
+    let text = format!(
+        "Feature: {area} {surface}\n  {provenance}\n\n  {provenance}\n  @subject:demo-subject\n{tags}  @{id}\n  Scenario: {id} seeded\n    Given a step\n"
+    );
     std::fs::write(dir.join(format!("{surface}.feature")), text).unwrap();
 }
 
@@ -478,8 +482,8 @@ fn change_drop_09_a_closed_change_stops_turning_gate_check_red_and_stops_being_a
 /// change.drop.10: the scenarios only a closed change made are set aside, `status` and `gate check` say so, and the
 /// closed change's open blocker finding stays on record but no longer blocks.
 #[test]
-fn change_drop_10_the_scenarios_only_a_closed_change_made_are_set_aside_and_its_blocker_does_not_block(
-) {
+fn change_drop_10_the_scenarios_only_a_closed_change_made_are_set_aside_and_its_blocker_does_not_block()
+ {
     let dir = two_changes();
     let r = dir.path();
     scenario(r, "world.gone.01", &["c-gone.F1"], IN_WINDOW);
@@ -542,8 +546,8 @@ fn change_drop_10_the_scenarios_only_a_closed_change_made_are_set_aside_and_its_
 
 /// change.drop.11: a set-aside scenario's divergent verdict and its stale evidence no longer turn `gate check` red.
 #[test]
-fn change_drop_11_a_set_aside_scenarios_stale_evidence_and_divergent_verdict_do_not_turn_gate_check_red(
-) {
+fn change_drop_11_a_set_aside_scenarios_stale_evidence_and_divergent_verdict_do_not_turn_gate_check_red()
+ {
     let dir = two_changes();
     let r = dir.path();
     // Two surfaces (`diverged`, `gone`): a scenario file holds one surface, so the two scenarios do not share a file.
@@ -587,8 +591,8 @@ fn change_drop_11_a_set_aside_scenarios_stale_evidence_and_divergent_verdict_do_
 /// an open change stays required, so does an untagged one, and `status`, `gate check` and `subject move` set aside
 /// the same scenarios. A subject whose every scenario is set aside is refused at ship like one with none.
 #[test]
-fn change_drop_12_what_another_change_requires_stays_required_and_the_readers_set_aside_the_same_scenarios(
-) {
+fn change_drop_12_what_another_change_requires_stays_required_and_the_readers_set_aside_the_same_scenarios()
+ {
     let dir = two_changes();
     let r = dir.path();
     scenario(r, "world.gone.01", &["c-gone.F1"], IN_WINDOW);

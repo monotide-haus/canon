@@ -43,7 +43,7 @@ impl Words {
                 )
                 .hint(atip::Hint::text(crate::served::operators(
                     "make the policy file readable by this user, then run the command again",
-                ))))
+                ))));
             }
         };
         let Ok(serde_yaml::Value::Mapping(policy)) = serde_yaml::from_str(&raw) else {
@@ -95,10 +95,10 @@ pub fn answers(brief: &Brief) -> Vec<Waiver> {
                 return None;
             }
             let match_text = entry.match_text.clone();
-            if let Some(text) = &match_text {
-                if text.trim().is_empty() {
-                    return None;
-                }
+            if let Some(text) = &match_text
+                && text.trim().is_empty()
+            {
+                return None;
             }
             Some(Waiver {
                 rule,

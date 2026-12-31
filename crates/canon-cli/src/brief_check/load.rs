@@ -7,18 +7,18 @@ use canon_gate::lint::{Level, LintPolicy, RuleId};
 use canon_gate::policy::PolicyResolution;
 use canon_gate::{FailureClass, GateContext, GateCtx, Violation};
 use canon_ingest::markdown::field;
-use canon_model::{paths, ChangeId, SubjectId, SubjectStatus};
+use canon_model::{ChangeId, SubjectId, SubjectStatus, paths};
 use canon_store::snapshot::Snapshot;
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::advisory::Tolerance;
-use crate::brief_check::flow::{flow_scenarios_among, FlowError, FlowScenarios};
+use crate::brief_check::flow::{FlowError, FlowScenarios, flow_scenarios_among};
 use crate::brief_check::prose::strip_list_marker;
 use crate::brief_check::structure::{excerpt, leading_flow_id, sections};
 use crate::brief_check::{
-    evaluate_with_approval, is_chore, Counts, Evaluation, Finding, References, RepoRules,
-    UNATTRIBUTED_RULE,
+    Counts, Evaluation, Finding, References, RepoRules, UNATTRIBUTED_RULE, evaluate_with_approval,
+    is_chore,
 };
 use crate::brief_refs::Refs;
 use crate::brief_words::Words;

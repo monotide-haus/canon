@@ -19,9 +19,9 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use canon_model::layout::work_folder;
 use canon_model::server::Run;
-use canon_model::works_place::{shown_time, AnswerGround, NamedSession, WorksNote, WorksPlace};
+use canon_model::works_place::{AnswerGround, NamedSession, WorksNote, WorksPlace, shown_time};
 use chrono::{DateTime, NaiveDate, Utc};
-use ring::digest::{digest, SHA256};
+use ring::digest::{SHA256, digest};
 
 use super::{Acting, Answer, Ends, Invocation, Output, Records, Repository};
 
@@ -264,7 +264,7 @@ impl Kept {
                         return Some(held);
                     }
                     Some(from) if from.records == ends.records && from.code == ends.code => {
-                        return Some(held)
+                        return Some(held);
                     }
                     Some(from) => from.clone(),
                     None => {
@@ -516,10 +516,10 @@ impl Kept {
     /// The session `session` called at `at`: the answers that show it as a holder say so from now on.
     pub(crate) fn called(&self, session: &NamedSession, at: DateTime<Utc>) {
         for given in self.held().answers.values_mut() {
-            if let Some(holder) = &mut given.ground.holder {
-                if holder.session == *session {
-                    holder.seen = holder.seen.max(at.timestamp());
-                }
+            if let Some(holder) = &mut given.ground.holder
+                && holder.session == *session
+            {
+                holder.seen = holder.seen.max(at.timestamp());
             }
         }
     }

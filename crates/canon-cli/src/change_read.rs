@@ -7,12 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use canon_gate::staleness::Standing;
 use canon_gate::GateContext;
+use canon_gate::staleness::Standing;
 use canon_model::layout::{split_stem, unescape};
 use canon_model::{
-    paths, ChangeDecision, ChangeId, EvidenceRecord, EvidenceVerdict, EvidenceViolation, Finding,
-    FindingDisposition, FindingSeverity, RawRecord, RecordKind, Review,
+    ChangeDecision, ChangeId, EvidenceRecord, EvidenceVerdict, EvidenceViolation, Finding,
+    FindingDisposition, FindingSeverity, RawRecord, RecordKind, Review, paths,
 };
 use canon_store::code_commit;
 use canon_store::git::GitCall;
@@ -20,7 +20,7 @@ use canon_store::git_tier::GitTier;
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::{Deserialize as _, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::brief_approve::sha256_hex;
 use crate::brief_check::FlowScenarios;

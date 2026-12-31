@@ -57,12 +57,12 @@ use std::path::{Path, PathBuf};
 
 use canon_model::ids::TotalOrder;
 use canon_model::{
-    fold_to_current_state, paths, Actor, BindingSnapshot, Divergence, DivergenceFields,
-    DivergenceStatus, Envelope, FoldedState, ProjectId, RecordKind, RoleId, ScenarioId, Sha,
+    Actor, BindingSnapshot, Divergence, DivergenceFields, DivergenceStatus, Envelope, FoldedState,
+    ProjectId, RecordKind, RoleId, ScenarioId, Sha, fold_to_current_state, paths,
 };
 use chrono::{DateTime, Utc};
 
-use crate::inventory::{run_sync_with_ctx, RootSyncOutcome, SyncCtx};
+use crate::inventory::{RootSyncOutcome, SyncCtx, run_sync_with_ctx};
 
 /// A scratch directory for one selftest fixture, deleted best-effort on
 /// drop — module doc's "no `tempfile` dependency" discipline, ported
@@ -111,7 +111,9 @@ fn provenance_comment() -> String {
 /// `#[cfg(test)]` helper of the identical name/shape).
 fn write_clean_feature(spec_root: &Path, area: &str, surface: &str, nn: &str, title: &str) {
     let prov = provenance_comment();
-    let text = format!("Feature: {area} {surface}\n{prov}\n\n  @{area}.{surface}.{nn}\n  Scenario: {title}\n{prov}\n    Given a precondition\n");
+    let text = format!(
+        "Feature: {area} {surface}\n{prov}\n\n  @{area}.{surface}.{nn}\n  Scenario: {title}\n{prov}\n    Given a precondition\n"
+    );
     write(
         spec_root,
         &format!("kind=feature/area={area}/{surface}.feature"),
@@ -158,12 +160,16 @@ fn build_duplicate_scenario(dir: &Path) {
     write(
         &root,
         "kind=feature/area=world/hotdeal.feature",
-        &format!("Feature: world hotdeal\n{prov}\n\n  @world.hotdeal.01\n  Scenario: First\n{prov}\n    Given x\n"),
+        &format!(
+            "Feature: world hotdeal\n{prov}\n\n  @world.hotdeal.01\n  Scenario: First\n{prov}\n    Given x\n"
+        ),
     );
     write(
         &root,
         "kind=feature/area=world/hotdeal-again.feature",
-        &format!("Feature: world hotdeal again\n{prov}\n\n  @world.hotdeal.01\n  Scenario: Second\n{prov}\n    Given y\n"),
+        &format!(
+            "Feature: world hotdeal again\n{prov}\n\n  @world.hotdeal.01\n  Scenario: Second\n{prov}\n    Given y\n"
+        ),
     );
 }
 
@@ -575,7 +581,10 @@ mod tests {
             !missing.is_empty(),
             "the real subject must be reported missing against a wrong-subject oracle"
         );
-        assert!(!extra.is_empty(), "the real subject must ALSO be reported extra — over-triggering is never silently accepted");
+        assert!(
+            !extra.is_empty(),
+            "the real subject must ALSO be reported extra — over-triggering is never silently accepted"
+        );
     }
 
     /// Spec Req 3 Scenario 2, made concrete (assignment acceptance

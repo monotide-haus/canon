@@ -61,8 +61,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn records_put_back_to_before_the_last_write_were_moved_by_another_and_a_write_under_way_was_not(
-    ) {
+    fn records_put_back_to_before_the_last_write_were_moved_by_another_and_a_write_under_way_was_not()
+     {
         let (ours, widget) = (Ours::default(), Repository::parse("acme/widget").unwrap());
         let at = |tip: &str| ours.others(&widget, tip);
         let first = at("one");

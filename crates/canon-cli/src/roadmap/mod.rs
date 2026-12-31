@@ -25,7 +25,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::cli_error::{refused, CliError, CliErrorExt};
+use crate::cli_error::{CliError, CliErrorExt, refused};
 use crate::context::resolve_repo_root;
 use crate::gate::checked_ctx;
 use crate::works::compare::ItemRef;
@@ -589,14 +589,14 @@ fn validate_roadmap_file(
             ));
         }
     }
-    if let Some(schema_val) = obj.get("$schema") {
-        if !schema_val.is_string() {
-            violations.push(schema_violation(
-                "ROADMAP_INVALID_SCHEMA",
-                format!("{rel_label}#/$schema"),
-                "`$schema` must be a string",
-            ));
-        }
+    if let Some(schema_val) = obj.get("$schema")
+        && !schema_val.is_string()
+    {
+        violations.push(schema_violation(
+            "ROADMAP_INVALID_SCHEMA",
+            format!("{rel_label}#/$schema"),
+            "`$schema` must be a string",
+        ));
     }
     match obj.get("schemaVersion").and_then(Value::as_u64) {
         Some(2) => {}
@@ -1282,12 +1282,11 @@ fn collect_live_changes(repo: &Path, ctx: &GateContext) -> BTreeSet<String> {
     let changes_dir = repo.join(".canon").join("changes");
     if let Ok(entries) = std::fs::read_dir(&changes_dir) {
         for entry in entries.flatten() {
-            if entry.path().is_dir() {
-                if let Some(name) = entry.file_name().to_str() {
-                    if !name.starts_with('.') {
-                        changes.insert(name.to_string());
-                    }
-                }
+            if entry.path().is_dir()
+                && let Some(name) = entry.file_name().to_str()
+                && !name.starts_with('.')
+            {
+                changes.insert(name.to_string());
             }
         }
     }
@@ -1419,14 +1418,13 @@ fn is_semver(s: &str) -> bool {
     {
         return false;
     }
-    if let Some(p) = pre {
-        if p.is_empty()
+    if let Some(p) = pre
+        && (p.is_empty()
             || !p
                 .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
-        {
-            return false;
-        }
+                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-'))
+    {
+        return false;
     }
     true
 }

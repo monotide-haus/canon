@@ -266,10 +266,10 @@ mod tests {
 
     use super::*;
     use crate::ids::TrajectoryId;
-    use crate::promotion::{demote_strategy, DemotionPolicy};
+    use crate::promotion::{DemotionPolicy, demote_strategy};
     use crate::store::ParquetStrategyStore;
     use crate::strategy::StrategyItemFields;
-    use canon_model::ids::{regime_key, RegimeKey, RoleId};
+    use canon_model::ids::{RegimeKey, RoleId, regime_key};
 
     fn seed(store: &ParquetStrategyStore, content: &str) -> StrategyId {
         let id = StrategyId::new();

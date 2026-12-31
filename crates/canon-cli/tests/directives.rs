@@ -10,8 +10,8 @@ mod works_shop;
 use std::process::Output;
 
 use canon_model::paths;
-use serde_json::{json, Value};
-use works_shop::{git, said, shop, write, Server, Shop};
+use serde_json::{Value, json};
+use works_shop::{Server, Shop, git, said, shop, write};
 
 fn get(shop: &Shop, number: &str) -> Value {
     let id = number.replace('/', "~");
@@ -1164,8 +1164,8 @@ fn directives_server_04_a_closed_repository_is_counted_only_where_it_names_the_n
 }
 
 #[test]
-fn directives_server_05_a_private_work_counts_for_whoever_may_write_there_and_is_counted_for_the_others(
-) {
+fn directives_server_05_a_private_work_counts_for_whoever_may_write_there_and_is_counted_for_the_others()
+ {
     let mut server = two();
     server.private = true;
     server.read_only = Some("acme/api");

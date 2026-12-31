@@ -132,17 +132,17 @@ pub use config::{DemotionConfig, LearnConfig, PromotionRoleConfig};
 pub use distill::{distill_namespace, distill_trajectory};
 pub use error::{LearnError, PromotionEvidenceError};
 pub use guidance::{
-    manifest_guidance_for_replay, retrieve_first_nonempty, retrieve_guidance, DEFAULT_K,
+    DEFAULT_K, manifest_guidance_for_replay, retrieve_first_nonempty, retrieve_guidance,
 };
 pub use ids::{StrategyId, StrategyIdentity, TrajectoryId};
 pub use mark_verdict::mark_trajectory_verdict;
 pub use promotion::{
-    demote_strategy, evaluate_now, plan_promotion, plan_promotion_approved,
-    plan_rollback_authenticated, promote_strategy, promote_strategy_approved, rollback_strategy,
-    rollback_strategy_authenticated, AuthenticatedRollback, CrnPromotionGate, DemotionPolicy,
-    DemotionRecord, OccurrencePromotionGate, PlannedRollback, Promotion, PromotionApproval,
-    PromotionDecision, PromotionEvaluation, PromotionEvaluationFields, PromotionGate,
-    RollbackRecord,
+    AuthenticatedRollback, CrnPromotionGate, DemotionPolicy, DemotionRecord,
+    OccurrencePromotionGate, PlannedRollback, Promotion, PromotionApproval, PromotionDecision,
+    PromotionEvaluation, PromotionEvaluationFields, PromotionGate, RollbackRecord, demote_strategy,
+    evaluate_now, plan_promotion, plan_promotion_approved, plan_rollback_authenticated,
+    promote_strategy, promote_strategy_approved, rollback_strategy,
+    rollback_strategy_authenticated,
 };
 pub use rebuild::rebuild_namespace;
 pub use retrieve::retrieve;
@@ -153,7 +153,7 @@ pub use strategy::{DemotionEvidence, StrategyItem, StrategyItemFields, StrategyL
 pub use trajectory::Trajectory;
 pub use verdict_outcome::{TrajectoryVerdict, VerdictOutcome};
 pub use webhook::{
-    evaluate_no_rollback_timer, handle_pull_request_merged, handle_workflow_run, JoinedMerge,
-    WebhookConfig, WebhookError, WebhookOutcome,
+    JoinedMerge, WebhookConfig, WebhookError, WebhookOutcome, evaluate_no_rollback_timer,
+    handle_pull_request_merged, handle_workflow_run,
 };
 pub use write::store_trajectory;

@@ -11,20 +11,20 @@
 use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
 
-use canon_model::files::canon_yaml::WorksSection;
-use canon_model::works_place::{SeenSession, WorksPlace, WORKS_ENV};
 use canon_model::SessionId;
+use canon_model::files::canon_yaml::WorksSection;
+use canon_model::works_place::{SeenSession, WORKS_ENV, WorksPlace};
 use canon_store::git::GitCall;
 use chrono::Utc;
 
 use super::compare::Covered;
 use super::db::{Db, DbError};
 use super::hold::{self, Called, Caller};
-use super::index::{index_with, IndexError, Indexed};
+use super::index::{IndexError, Indexed, index_with};
 use super::items::{Items, LeftOut};
 use super::{note, notices};
 use crate::cli::AuthorArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 use crate::items::Lines;
 
 /// Where a configured external decision verifier came from (#527).

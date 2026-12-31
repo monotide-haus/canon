@@ -42,7 +42,7 @@ use std::path::{Path, PathBuf};
 use canon_model::{Finding, FindingSettlement, RawRecord, RecordKind, SettledTarget};
 use canon_store::code_commit;
 use canon_store::git::GitCall;
-use canon_store::git_tier::{count_read, GitTier};
+use canon_store::git_tier::{GitTier, count_read};
 use schemars::JsonSchema;
 use serde::{Deserialize as _, Serialize};
 use serde_json::Value;

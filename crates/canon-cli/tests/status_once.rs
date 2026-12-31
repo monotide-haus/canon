@@ -8,10 +8,10 @@ mod records;
 
 use std::path::Path;
 
-use canon_cli::next::{scoped, After, Scope};
+use canon_cli::next::{After, Scope, scoped};
 use canon_cli::status::StatusReport;
 use canon_cli::work_count::{self, Work};
-use canon_store::git_tier::{reads_under, FileStamp};
+use canon_store::git_tier::{FileStamp, reads_under};
 use clap::Parser as _;
 use serde_json::Value;
 use tempfile::TempDir;

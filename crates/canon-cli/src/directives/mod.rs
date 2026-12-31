@@ -15,7 +15,7 @@ pub(crate) mod rule;
 
 pub use rule::DirectiveState;
 
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 use crate::works::compare::DIRECTIVE;
 
 /// A recorded number without the prefix `directive:`, which canon 0.65 let a caller write before one.

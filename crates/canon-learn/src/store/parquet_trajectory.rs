@@ -22,14 +22,14 @@ use arrow::record_batch::RecordBatch;
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_model::ids::{RegimeKey, RoleId, RunId};
 use chrono::{DateTime, Utc};
-use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::arrow::ArrowWriter;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use serde::{Deserialize, Serialize};
 
 use crate::error::LearnError;
 use crate::ids::TrajectoryId;
-use crate::store::path::namespace_dir;
 use crate::store::TrajectoryStore;
+use crate::store::path::namespace_dir;
 use crate::trajectory::Trajectory;
 use crate::verdict_outcome::{TrajectoryVerdict, VerdictOutcome};
 
@@ -58,7 +58,7 @@ impl VerdictRowWire {
             other => {
                 return Err(LearnError::MalformedRow(format!(
                     "unknown VerdictRow polarity {other:?}"
-                )))
+                )));
             }
         };
         let becomes = match self.becomes.as_str() {
@@ -68,7 +68,7 @@ impl VerdictRowWire {
             other => {
                 return Err(LearnError::MalformedRow(format!(
                     "unknown VerdictRow becomes {other:?}"
-                )))
+                )));
             }
         };
         Ok(VerdictRow {
@@ -190,14 +190,12 @@ fn encode_trajectory(trajectory: &Trajectory) -> Result<Vec<u8>, LearnError> {
         .map_err(|e| LearnError::Parquet(e.to_string()))?;
     let columns: Vec<ArrayRef> = vec![
         Arc::new(StringArray::from(vec![trajectory.id.to_string()])),
-        Arc::new(StringArray::from(vec![trajectory
-            .regime_key
-            .as_str()
-            .to_string()])),
-        Arc::new(StringArray::from(vec![trajectory
-            .regime_key
-            .role()
-            .to_string()])),
+        Arc::new(StringArray::from(vec![
+            trajectory.regime_key.as_str().to_string(),
+        ])),
+        Arc::new(StringArray::from(vec![
+            trajectory.regime_key.role().to_string(),
+        ])),
         Arc::new(StringArray::from(vec![trajectory.recorded_at.to_rfc3339()])),
         Arc::new(StringArray::from(vec![body])),
     ];

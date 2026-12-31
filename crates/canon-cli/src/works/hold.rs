@@ -8,7 +8,7 @@
 use canon_model::work_event::{HandOver, WorkHandOver, WorkImport};
 use canon_model::{WorkContent, WorkEvent};
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Connection, OptionalExtension as _, Transaction};
+use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 
 use super::db::DbError;
 use super::event::Work;
@@ -239,10 +239,10 @@ fn left_by(work: &Work) -> Option<Hold> {
             });
         }
     }
-    if let (Some(left), Some(last)) = (&mut left, handed_over(work).map(|(at, ..)| at).max()) {
-        if last > left.since {
-            left.since = last;
-        }
+    if let (Some(left), Some(last)) = (&mut left, handed_over(work).map(|(at, ..)| at).max())
+        && last > left.since
+    {
+        left.since = last;
     }
     left
 }
@@ -381,7 +381,7 @@ pub fn held_by(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::works::db::Db;

@@ -99,23 +99,23 @@ pub fn check(kind_str: &str, value: &serde_json::Value) -> Option<SchemaCheck> {
 /// violation kind, and for an enum violation with no locatable field or
 /// empty option set.
 fn format_violation(kind_str: &str, error: &jsonschema::ValidationError<'_>) -> String {
-    if let ValidationErrorKind::Enum { options } = error.kind() {
-        if let (Some(field), Some(members)) = (
+    if let ValidationErrorKind::Enum { options } = error.kind()
+        && let (Some(field), Some(members)) = (
             last_path_segment(error.instance_path().as_str()),
             options.as_array(),
-        ) {
-            if !members.is_empty() {
-                let render = |m: &serde_json::Value| {
-                    m.as_str().map_or_else(|| m.to_string(), str::to_string)
-                };
-                let rendered = members.iter().map(render).collect::<Vec<_>>().join(", ");
-                let got = error
-                    .instance()
-                    .as_str()
-                    .map_or_else(|| error.instance().to_string(), str::to_string);
-                return format!("`{got}` is not a valid value for `{field}` of `{kind_str}` (expected one of: {rendered})");
-            }
-        }
+        )
+        && !members.is_empty()
+    {
+        let render =
+            |m: &serde_json::Value| m.as_str().map_or_else(|| m.to_string(), str::to_string);
+        let rendered = members.iter().map(render).collect::<Vec<_>>().join(", ");
+        let got = error
+            .instance()
+            .as_str()
+            .map_or_else(|| error.instance().to_string(), str::to_string);
+        return format!(
+            "`{got}` is not a valid value for `{field}` of `{kind_str}` (expected one of: {rendered})"
+        );
     }
     format!("{error} (at instance path `{}`)", error.instance_path())
 }

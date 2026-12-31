@@ -9,11 +9,11 @@ use canon_store::code_commit;
 
 use crate::cli_error::CliError;
 use crate::git_rev::files::spec_root_prefixes;
-use crate::git_rev::scratch::{uncomputed, Filtered, Scratch};
-use crate::git_rev::seed::{copy_index, gone_attributes, on_index, os_path, unprove, Seed, Times};
+use crate::git_rev::scratch::{Filtered, Scratch, uncomputed};
+use crate::git_rev::seed::{Seed, Times, copy_index, gone_attributes, on_index, os_path, unprove};
+use crate::git_rev::{CodeTree, DEFAULT_REV, code_exclude, no_commit, resolve_rev};
 #[cfg(doc)]
 use crate::git_rev::{bind, differ::TreeDiffer};
-use crate::git_rev::{code_exclude, no_commit, resolve_rev, CodeTree, DEFAULT_REV};
 
 /// The code of one repository's working tree, read over its `HEAD`.
 #[derive(Debug)]

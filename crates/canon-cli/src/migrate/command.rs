@@ -4,6 +4,8 @@ use canon_model::paths;
 use std::path::Path;
 use std::path::PathBuf;
 
+use super::MigrateReport;
+use super::RelayArgs;
 use super::apply::apply;
 use super::apply::rebuild_index;
 use super::apply::snapshot_paths;
@@ -18,8 +20,6 @@ use super::refusal::preview_refusal;
 use super::refusal::stopped;
 use super::work_tree::in_git_work_tree;
 use super::work_tree::uncommitted;
-use super::MigrateReport;
-use super::RelayArgs;
 use crate::cli_error::CliErrorExt as _;
 use crate::context::resolve_repo_root;
 use crate::migrate_briefs;
@@ -132,7 +132,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
                 e,
                 "fix what the message names, then run `canon migrate` again",
             )
-            .emit("canon migrate", json)
+            .emit("canon migrate", json);
         }
     };
     if git {
@@ -152,7 +152,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
                 e,
                 "fix what the message names, then run `canon migrate` again",
             )
-            .emit("canon migrate", json)
+            .emit("canon migrate", json);
         }
     };
     // 0.58b F1/F2/F3: once earlier structural migrations (progress, storage, ledger naming,
@@ -182,10 +182,10 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     if let Some(code) = crate::migrate_058b::maybe_run_layout(&repo, mode, more_left, json) {
         return code;
     }
-    if !has_pre_058b_work {
-        if let Some(code) = crate::migrate_058b::maybe_run(&repo, mode, &relay_args, json) {
-            return code;
-        }
+    if !has_pre_058b_work
+        && let Some(code) = crate::migrate_058b::maybe_run(&repo, mode, &relay_args, json)
+    {
+        return code;
     }
     // 0.60.1 #314: this run does the earlier-format steps, and the ledger stage or the policy is a run of its own after it.
     let second_run = if has_pre_058b_work {
@@ -243,8 +243,8 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     listed.extend(retired.effects());
     // 0.73: the policy after every step that needs no person, so that its approval holds none of them up. The rebuild of the
     // index is none: a corpus that is not clean plans it every time.
-    if listed.iter().all(|effect| !acts_on_a_file(effect)) {
-        if let Some(code) = crate::migrate_lint::run(
+    if listed.iter().all(|effect| !acts_on_a_file(effect))
+        && let Some(code) = crate::migrate_lint::run(
             &repo,
             mode,
             &relay_args,
@@ -253,9 +253,9 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
                 left: &briefs.kept_lines(),
             },
             json,
-        ) {
-            return code;
-        }
+        )
+    {
+        return code;
     }
     print_plan(
         &repo,
@@ -290,7 +290,9 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
     let mut quoted_from = None;
     if matches!(mode, Mode::Commit(_)) && (briefs.rebinds() || relay_args.via.is_some()) {
         let human_call = safe_plan.commit_command();
-        let relay_call = format!("{human_call} --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>");
+        let relay_call = format!(
+            "{human_call} --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source> --actor <your actor id>"
+        );
         let call = crate::relay::Call {
             via: relay_args.via.as_deref(),
             actor: relay_args.actor.as_deref(),
@@ -558,7 +560,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
                     format!("failed to write .canon/artifacts/.gitattributes: {e}"),
                     "check that .canon/artifacts is writable, then run `canon migrate` again",
                 )
-                .emit("canon migrate", json)
+                .emit("canon migrate", json);
             }
         }
     }
@@ -576,7 +578,7 @@ pub fn run(repo: &crate::cli::RepoArgs, mode: &Mode, relay_args: RelayArgs, json
                     format!("failed to write {}: {e}", paths::RECORD_ATTRIBUTES_FILE),
                     "check that .canon is writable, then run `canon migrate` again",
                 )
-                .emit("canon migrate", json)
+                .emit("canon migrate", json);
             }
         }
     }

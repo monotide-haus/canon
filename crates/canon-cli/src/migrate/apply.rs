@@ -5,14 +5,14 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use super::MigrateReport;
+use super::Plan;
 use super::command::SecondRun;
 use super::preview::rel;
 use super::refusal::stopped;
 use super::work_tree::git_output;
 use super::work_tree::git_run;
 use super::work_tree::is_tracked;
-use super::MigrateReport;
-use super::Plan;
 use crate::cli_error::CliErrorExt as _;
 use crate::migrate_names;
 use crate::migrate_progress;
@@ -126,11 +126,10 @@ pub(crate) fn rebuild_index(
                 }
             };
             // What the migrate left, for `canon migrate-revert` to tell a later change from the migrate's own.
-            if let Some(dir) = backup_dir.as_deref().filter(|_| seal) {
-                if let Err(e) = migrate_names::seal(repo, &repo.join(dir)).and_then(|()| migrate_progress::seal(repo, &repo.join(dir))) {
+            if let Some(dir) = backup_dir.as_deref().filter(|_| seal)
+                && let Err(e) = migrate_names::seal(repo, &repo.join(dir)).and_then(|()| migrate_progress::seal(repo, &repo.join(dir))) {
                     log.line(format!("canon migrate: note — {e}; `canon migrate-revert` cannot tell later changes from the migrate's own"));
                 }
-            }
             if let Some(second_run) = second_run {
                 log.line(second_run.line());
             }

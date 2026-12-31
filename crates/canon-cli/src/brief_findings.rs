@@ -29,10 +29,10 @@
 
 use std::path::Path;
 
-use canon_gate::history::{archived_reviews, review_history, unreadable_archived_reviews};
-use canon_gate::review_gate::{fixed_blockers, BriefReview, BriefStep, FixedBlocker};
 use canon_gate::GateContext;
-use canon_model::{paths, ChangeId, Finding, FindingStage, PlanVerdict, RecordKind, Review};
+use canon_gate::history::{archived_reviews, review_history, unreadable_archived_reviews};
+use canon_gate::review_gate::{BriefReview, BriefStep, FixedBlocker, fixed_blockers};
+use canon_model::{ChangeId, Finding, FindingStage, PlanVerdict, RecordKind, Review, paths};
 
 use crate::authors::{self, Author};
 use crate::brief_bind::Judge;
@@ -113,14 +113,14 @@ fn judge(ctx: &GateContext, fixed: &FixedBlocker<'_>) -> Option<BriefReview> {
             ),
         ));
     }
-    if let (None, Ok((body, judge))) = (&corrupt, &brief) {
-        if !authors::stands(&records.list, judge, body) {
-            // The step reads the brief: canon does not know the planner, and a step has to run as it stands.
-            first.push((
+    if let (None, Ok((body, judge))) = (&corrupt, &brief)
+        && !authors::stands(&records.list, judge, body)
+    {
+        // The step reads the brief: canon does not know the planner, and a step has to run as it stands.
+        first.push((
                 format!("canon briefs get {id}"),
                 format!("the planner who wrote the brief records it with `{} {id} --actor <planner id> --session <its session>` (no author record carries the brief as it is now, so a brief review of it is refused)", authors::COMMAND),
             ));
-        }
     }
 
     let mut text = String::new();

@@ -800,7 +800,10 @@ fn canon_gate_check_verdicts_are_byte_identical_with_and_without_a_prior_plan_im
     assert!(after.status.success(), "stderr: {}", stderr(&after));
     let after_text = stdout(&after);
 
-    assert_eq!(before_text, after_text, "canon gate check verdicts must be byte-identical with and without a prior `canon ingest plans` run");
+    assert_eq!(
+        before_text, after_text,
+        "canon gate check verdicts must be byte-identical with and without a prior `canon ingest plans` run"
+    );
 }
 
 // ── s18 `loud-plan-import-diagnostics` (B1) ──
@@ -866,7 +869,10 @@ fn a_change_dir_with_no_brief_exits_non_zero_with_a_named_diagnostic() {
             failure["error"].get("details").is_none(),
             "run #{run_number}: one cause is the error itself, no details: {failure}"
         );
-        assert!(!dir.path().join(".canon/ledger/kind=change").exists(), "run #{run_number}: nothing was persisted, so a malformed-only source is never skipped and no cursor advanced");
+        assert!(
+            !dir.path().join(".canon/ledger/kind=change").exists(),
+            "run #{run_number}: nothing was persisted, so a malformed-only source is never skipped and no cursor advanced"
+        );
     }
 }
 
@@ -995,7 +1001,11 @@ fn a_source_with_some_malformed_dirs_but_at_least_one_persisted_record_stays_cle
     .unwrap();
 
     let first_output = run_canon(&["ingest-plans", "--json"], dir.path());
-    assert!(first_output.status.success(), "a source with SOME malformed dirs but at least one persisted record must stay clean: stderr={}", stderr(&first_output));
+    assert!(
+        first_output.status.success(),
+        "a source with SOME malformed dirs but at least one persisted record must stay clean: stderr={}",
+        stderr(&first_output)
+    );
     assert!(
         warnings_of(&first_output).is_empty(),
         "a clean pass carries no meta.warnings: {}",
@@ -1142,8 +1152,8 @@ fn ingest_plans_11_canon_changes_are_read_first_with_no_plans_entry() {
 /// ingest.removal.15 (F2 failure path): a plans source that holds no readable change (a change dir with no brief) is refused as in 0.38: exit 2,
 /// `INGEST_SOURCE_INVALID`, no data, no record and no plan cursor file.
 #[test]
-fn ingest_removal_15_a_source_with_no_readable_change_is_refused_and_writes_no_record_and_no_cursor_file(
-) {
+fn ingest_removal_15_a_source_with_no_readable_change_is_refused_and_writes_no_record_and_no_cursor_file()
+ {
     let dir = tempfile::tempdir().unwrap();
     write_canon_yaml(dir.path(), "storage:\n  mode: local\n  attachments: git\n");
     write_unbriefed_change(dir.path(), "widget-feature");

@@ -29,8 +29,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
 use crate::git_rev::{
-    code_exclude, code_tree, code_tree_from, code_tree_keeping, is_code, spec_root_prefixes, Times,
-    INDEX_CONFIG,
+    INDEX_CONFIG, Times, code_exclude, code_tree, code_tree_from, code_tree_keeping, is_code,
+    spec_root_prefixes,
 };
 
 /// What the file has to say of itself to be read: this canon, and this shape.
@@ -158,7 +158,7 @@ fn feed(hash: &mut Sha256, part: &[u8]) {
 }
 
 fn hex(hash: Sha256) -> String {
-    format!("{:x}", hash.finalize())
+    canon_model::hex_lower(hash.finalize())
 }
 
 fn digest(bytes: &[u8]) -> String {
@@ -590,10 +590,10 @@ impl CodeTrees {
     /// ([`Self::taking`]), when nothing kept answers.
     pub(crate) fn worktree(&mut self) -> Option<String> {
         // `commit` asks whether there is a `place`, so it keeps its own while the named commit is looked up
-        if code_commit::named().is_some() {
-            if let Some(head) = self.place.as_ref().map(|place| place.head.clone()) {
-                return self.commit(&head);
-            }
+        if code_commit::named().is_some()
+            && let Some(head) = self.place.as_ref().map(|place| place.head.clone())
+        {
+            return self.commit(&head);
         }
         let Some(place) = self.place.take() else {
             return self.computed_to_keep();
@@ -1010,8 +1010,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn every_state_answers_as_the_whole_computation() {
-        use std::os::unix::fs::{symlink, PermissionsExt as _};
         use Way::{Committed, Kept, Named, Whole};
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
 
         let (_dir, app) = repo();
         let top = app.parent().unwrap().to_path_buf();

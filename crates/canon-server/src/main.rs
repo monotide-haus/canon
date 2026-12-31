@@ -15,13 +15,13 @@ use canon_server::identity::{self, Identities};
 use canon_server::import::{self, OldHost};
 use canon_server::lake::{Lake, OldEvidence};
 use canon_server::moving::{self, Brought};
-use canon_server::run::{check_canon, Operations, Repository, Web, RUN_TIMEOUT};
+use canon_server::run::{Operations, RUN_TIMEOUT, Repository, Web, check_canon};
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
 use canon_server::web::Pages;
 use canon_server::webhook::Webhook;
-use canon_server::{archive, backup, migrate, works, VERSION};
-use serde_json::{json, Value};
+use canon_server::{VERSION, archive, backup, migrate, works};
+use serde_json::{Value, json};
 
 const USAGE: &str = "usage: canon-server <command> --config <file>, the command one of: serve [--listen <host:port>]; \
 import --repository <owner/name> [--commit <sha>] [--records <git url> [--records-username-file <file> \
@@ -86,7 +86,13 @@ impl Args {
     fn approval(&self) -> Result<Option<migrate::Approval<'_>>, String> {
         const OPTIONS: [&str; 4] = ["approver", "note", "relayed-via", "relay-ref"];
         let given = OPTIONS.map(|name| self.get(name).filter(|value| !value.trim().is_empty()));
-        if let [Some(approver), Some(note), Some(relayed_via), Some(relay_ref)] = given {
+        if let [
+            Some(approver),
+            Some(note),
+            Some(relayed_via),
+            Some(relay_ref),
+        ] = given
+        {
             return Ok(Some(migrate::Approval {
                 approver,
                 note,
@@ -354,7 +360,7 @@ fn command(args: &Args) -> Result<Value, String> {
                 _ => {
                     return Err(
                         "--records-username-file and --records-token-file go together".into(),
-                    )
+                    );
                 }
             };
             let request = import::Request {

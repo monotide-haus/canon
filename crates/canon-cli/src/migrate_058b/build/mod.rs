@@ -7,6 +7,8 @@ mod records;
 mod references;
 mod strategies;
 
+use canon_model::QuotedFrom;
+use canon_model::RoleId;
 use canon_model::envelope::Actor;
 use canon_model::envelope::Envelope;
 use canon_model::envelope::RecordKind;
@@ -16,8 +18,6 @@ use canon_model::records::PreservationEvent;
 use canon_model::records::PreservationEventType;
 use canon_model::records::PreservationObject;
 use canon_model::records::PreservationOutcome;
-use canon_model::QuotedFrom;
-use canon_model::RoleId;
 use canon_store::partition::resolve_name;
 use chrono::Utc;
 use serde_json::Value;
@@ -36,8 +36,8 @@ use self::records::upgrade_records;
 use self::references::close_references;
 use self::references::verify_references;
 use self::strategies::retire_strategy_files;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 use crate::migrate::RelayArgs;
 use crate::migrate_058b::digests::deterministic_ulid_from_seed;
 use crate::migrate_058b::digests::pretty_json_bytes;
@@ -225,7 +225,7 @@ pub fn build_plan(repo: &Path, relay_args: &RelayArgs) -> Result<Plan058b, CliEr
         hasher.update(r.body_sha256.as_bytes());
         hasher.update(b"\n");
     }
-    let plan_digest = format!("sha256:{:x}", hasher.finalize());
+    let plan_digest = format!("sha256:{}", canon_model::hex_lower(hasher.finalize()));
 
     // Emit the two `preservation_event` records (`fixity check` + `migration`) when migrating. Their `at` is the time of
     // this run (0.60.1 #316): a commit writes the events its own run built, and a resumed run writes the persisted bytes.

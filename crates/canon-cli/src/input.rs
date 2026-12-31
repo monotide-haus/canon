@@ -261,27 +261,25 @@ pub fn read(root: &Command, relaxed: &Command, first: &ArgMatches, program: OsSt
             {
                 error = crate::finding_settle::reason_required();
             }
-            if error.reason_name() == Some("UNKNOWN_ARGUMENT") {
-                if let Some(hint) = error
+            if error.reason_name() == Some("UNKNOWN_ARGUMENT")
+                && let Some(hint) = error
                     .field_pointer()
                     .and_then(|field| field.strip_prefix('/'))
                     .and_then(|key| crate::removed::renamed_key_hint(&leaf.words.join(" "), key))
-                {
-                    error = error.hint(atip::Hint::text(hint));
-                }
+            {
+                error = error.hint(atip::Hint::text(hint));
             }
             if operation == "directives.get"
                 && error.reason_name() == Some("INVALID_VALUE")
                 && error.field_pointer() == Some("/id")
+                && let Some(given) = leaf.matches.get_one::<String>("id")
             {
-                if let Some(given) = leaf.matches.get_one::<String>("id") {
-                    let hint = if crate::directives::id_of(given).is_some() {
-                        "an id holds no `/`: write it `~`, as in `canon directives get 41~2` for `41/2`"
-                    } else {
-                        "no id can hold this number: run `canon directives list <number>`, whose line then shows all that `get` shows"
-                    };
-                    error = error.hint(atip::Hint::text(hint));
-                }
+                let hint = if crate::directives::id_of(given).is_some() {
+                    "an id holds no `/`: write it `~`, as in `canon directives get 41~2` for `41/2`"
+                } else {
+                    "no id can hold this number: run `canon directives list <number>`, whose line then shows all that `get` shows"
+                };
+                error = error.hint(atip::Hint::text(hint));
             }
             fail(error, &label)
         }
@@ -720,7 +718,7 @@ fn run_batch(
                     format!("canon cannot find its own executable to run the batch: {e}"),
                 )
                 .hint(atip::Hint::text("run the elements one by one instead")),
-            )
+            );
         }
     };
     // `--fields` is read against the output the request selects, and the output of a batch declares none (ATIP-0030 1.1).
@@ -748,7 +746,7 @@ fn run_batch(
                 return refuse(at_item(
                     crate::run::entry::usage_parts(&error, root).1,
                     index,
-                ))
+                ));
             }
         };
         let mut matches = parsed.clone();

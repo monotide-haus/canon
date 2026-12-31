@@ -1,10 +1,10 @@
 //! The prose rules of one section: its blocks and sentences, the rules' scope, the length budgets and the language tally.
 
-use crate::brief_check::structure::{excerpt, Out, Section};
-use crate::brief_check::wording::{
-    asides, ja_ending, ja_style_findings, phrase_hits, sentence_hits, JaStyle,
-};
 use crate::brief_check::Hit;
+use crate::brief_check::structure::{Out, Section, excerpt};
+use crate::brief_check::wording::{
+    JaStyle, asides, ja_ending, ja_style_findings, phrase_hits, sentence_hits,
+};
 use crate::brief_template::Role;
 use crate::language::{Resolved, Shipped, Tally};
 
@@ -80,13 +80,12 @@ pub(crate) fn strip_list_marker(text: &str) -> &str {
         return rest;
     }
     let digits = t.chars().take_while(char::is_ascii_digit).count();
-    if digits > 0 {
-        if let Some(rest) = t[digits..]
+    if digits > 0
+        && let Some(rest) = t[digits..]
             .strip_prefix(". ")
             .or_else(|| t[digits..].strip_prefix(") "))
-        {
-            return rest;
-        }
+    {
+        return rest;
     }
     t
 }
@@ -373,10 +372,10 @@ pub(crate) fn prose(out: &mut Out, section: &Section, shipped: Shipped, scope: S
             for hit in sentence_hits(shipped, sentence, block.item, scope) {
                 out.push_hit(hit, key, line, excerpt(sentence));
             }
-            if shipped == Shipped::Ja {
-                if let Some((style, ending)) = ja_ending(sentence) {
-                    ja_styles.push((line, excerpt(sentence), style, ending));
-                }
+            if shipped == Shipped::Ja
+                && let Some((style, ending)) = ja_ending(sentence)
+            {
+                ja_styles.push((line, excerpt(sentence), style, ending));
             }
             if !scope.structure {
                 continue;

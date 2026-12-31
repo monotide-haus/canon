@@ -16,21 +16,21 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use atip::http::{self, Access, Deployment, Framed, Head, Refusal, Response, Target};
-use atip::outcome::{condition_status, BODY_TIMEOUT, FRAMING_REASONS};
+use atip::outcome::{BODY_TIMEOUT, FRAMING_REASONS, condition_status};
 use atip::{Catalog, Condition};
 use canon_model::server::{
     ACTOR_HEADER, FILE_HEADER, MIB, OUTPUT_HEADER, ROLE_HEADER, RUN_JSON, SESSION_HEADER,
     SESSION_ORIGIN_HEADER, SURFACE, SURFACE_HEADER, UPLOAD_LIMIT_HEADER, VERSION_HEADER,
 };
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
+use crate::VERSION;
 use crate::errors::error;
 use crate::run::{
-    is_about_works, Acting, Answer, Body, Caller, Hook, Identify, Invocation, Kind, Operations,
-    Output, Placed, Repository, Web, WebResponse,
+    Acting, Answer, Body, Caller, Hook, Identify, Invocation, Kind, Operations, Output, Placed,
+    Repository, Web, WebResponse, is_about_works,
 };
-use crate::uploads::{is_sha256, Taken, Uploads};
-use crate::VERSION;
+use crate::uploads::{Taken, Uploads, is_sha256};
 
 /// The most requests taken at once; one more is told to come again. Most of them wait, for the lock of their repository or for
 /// a place in the [`crate::line::Line`], which says by the processors and the memory how many runs of canon there are at a time.
@@ -761,9 +761,11 @@ pub fn listen(address: &str, uploads: &Uploads) -> Result<tiny_http::Server, Str
 pub fn serve(front: &Arc<Front>, server: &tiny_http::Server) -> ! {
     front.uploads.clear_taken();
     let sweeping = Arc::clone(front);
-    std::thread::spawn(move || loop {
-        sweeping.uploads.sweep(SystemTime::now());
-        std::thread::sleep(SWEEP_EVERY);
+    std::thread::spawn(move || {
+        loop {
+            sweeping.uploads.sweep(SystemTime::now());
+            std::thread::sleep(SWEEP_EVERY);
+        }
     });
     let in_flight = Arc::new(AtomicUsize::new(0));
     loop {

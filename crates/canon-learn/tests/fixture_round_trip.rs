@@ -13,11 +13,11 @@
 
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
-    rebuild_namespace, retrieve, store_trajectory, LearnConfig, LearnError, ParquetStrategyStore,
-    ParquetTrajectoryStore, RoleRegistry, StrategyLifecycle, StrategyStore, Trajectory,
-    TrajectoryId, TrajectoryStore,
+    LearnConfig, LearnError, ParquetStrategyStore, ParquetTrajectoryStore, RoleRegistry,
+    StrategyLifecycle, StrategyStore, Trajectory, TrajectoryId, TrajectoryStore, rebuild_namespace,
+    retrieve, store_trajectory,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::Utc;
 
 fn dev_regime_key() -> RegimeKey {
@@ -97,9 +97,11 @@ fn store_distill_rebuild_search_round_trip_over_a_fixture_corpus() {
 
     // Rebuild correctly quarantines newly distilled strategies; quarantine is
     // excluded from the public retrieval path until explicitly activated.
-    assert!(retrieve(&strategy_store, &dev_regime_key(), None)
-        .unwrap()
-        .is_empty());
+    assert!(
+        retrieve(&strategy_store, &dev_regime_key(), None)
+            .unwrap()
+            .is_empty()
+    );
     for item in &first_build {
         strategy_store
             .set_lifecycle(&item.id, StrategyLifecycle::Active)
@@ -151,9 +153,11 @@ fn store_distill_rebuild_search_round_trip_over_a_fixture_corpus() {
         preserved_titles, titles,
         "the second rebuild preserves the active strategy set from the first rebuild"
     );
-    assert!(retrieved_preserved
-        .iter()
-        .all(|item| item.lifecycle == Some(StrategyLifecycle::Active)));
+    assert!(
+        retrieved_preserved
+            .iter()
+            .all(|item| item.lifecycle == Some(StrategyLifecycle::Active))
+    );
     for item in &second_build {
         strategy_store
             .set_lifecycle(&item.id, StrategyLifecycle::Active)
@@ -166,8 +170,7 @@ fn store_distill_rebuild_search_round_trip_over_a_fixture_corpus() {
         .collect();
     titles_after_rebuild.sort_unstable();
     assert_eq!(
-        titles_after_rebuild,
-        titles,
+        titles_after_rebuild, titles,
         "the strategy set found by search after rebuild matches the set found before, for the same source trajectories"
     );
 
@@ -175,13 +178,17 @@ fn store_distill_rebuild_search_round_trip_over_a_fixture_corpus() {
     // or strategies (similarity-search-scoping requirement).
     let content_regime =
         RegimeKey::parse(regime_key("content", "repo", "auth-flow", "deadbeef")).unwrap();
-    assert!(trajectory_store
-        .query_by_regime_key(&content_regime)
-        .unwrap()
-        .is_empty());
-    assert!(retrieve(&strategy_store, &content_regime, None)
-        .unwrap()
-        .is_empty());
+    assert!(
+        trajectory_store
+            .query_by_regime_key(&content_regime)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        retrieve(&strategy_store, &content_regime, None)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

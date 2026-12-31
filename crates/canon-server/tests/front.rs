@@ -11,23 +11,23 @@ use std::net::{SocketAddr, TcpStream};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use canon_model::works_place::{CoveredRepository, WorksPlace, WORKS_ENV};
+use canon_model::works_place::{CoveredRepository, WORKS_ENV, WorksPlace};
 use canon_server::catalog::Served;
 use canon_server::code::{Code, Source, Sources};
 use canon_server::http::Front;
-use canon_server::import::{export, import, Request};
+use canon_server::import::{Request, export, import};
 use canon_server::line::Line;
 use canon_server::run::{
-    Caller, CiContext, Identify, Kind, Operations, Repositories, Repository, RECORDS_REF,
+    Caller, CiContext, Identify, Kind, Operations, RECORDS_REF, Repositories, Repository,
 };
 use canon_server::store::Store;
 use canon_server::uploads::Uploads;
-use fixture::{canon, canon_binary, files, git, junit, Fixture, CHANGE, FINDINGS, REPOSITORY};
-use serde_json::{json, Map, Value};
+use fixture::{CHANGE, FINDINGS, Fixture, REPOSITORY, canon, canon_binary, files, git, junit};
+use serde_json::{Map, Value, json};
 
 /// The change of this file's tests whose brief nobody approved yet.
 const SECOND: &str = "sign-out-page";
@@ -141,7 +141,7 @@ impl Identify for Tokens {
                     "AUTHENTICATION_REQUIRED",
                     "the request has no credential",
                 )
-                .reason("MISSING"))
+                .reason("MISSING"));
             }
         };
         Ok(Caller {
@@ -717,32 +717,29 @@ fn said(envelope: &Value) -> Value {
 /// the shared folder, not what was found, so that is left out.
 fn said_by(operation: &str, envelope: &Value) -> Value {
     let mut said = said(envelope);
-    if matches!(operation, "search" | "trace") {
-        if let Some(index) = said
+    if matches!(operation, "search" | "trace")
+        && let Some(index) = said
             .pointer_mut("/data/index")
             .and_then(Value::as_object_mut)
-        {
-            index.remove("rebuilt");
-        }
+    {
+        index.remove("rebuilt");
     }
-    if operation == "ci-runs.add" {
-        if let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut) {
-            if data.contains_key("location") {
-                data.insert("location".into(), Value::String("<made>".into()));
-            }
-        }
+    if operation == "ci-runs.add"
+        && let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut)
+        && data.contains_key("location")
+    {
+        data.insert("location".into(), Value::String("<made>".into()));
     }
-    if operation == "board" {
-        if let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut) {
-            if data.contains_key("repository") {
-                data.insert("repository".into(), Value::String("<repo>".into()));
-            }
-        }
+    if operation == "board"
+        && let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut)
+        && data.contains_key("repository")
+    {
+        data.insert("repository".into(), Value::String("<repo>".into()));
     }
-    if operation == "milestones.reschedule" {
-        if let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut) {
-            data.remove("roadmapUpdated");
-        }
+    if operation == "milestones.reschedule"
+        && let Some(data) = said.pointer_mut("/data").and_then(Value::as_object_mut)
+    {
+        data.remove("roadmapUpdated");
     }
     said
 }
@@ -2569,8 +2566,6 @@ fn server_front_16_a_killed_or_broken_canon_is_a_5xx_and_keeps_nothing() {
 #[test]
 fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_the_folder() {
     let moved = moved();
-    std::env::set_var("CANON_TOKEN_NAME", "from-the-server");
-    std::env::set_var("PI_SESSION_ID", "from-the-server");
     let seen = moved.fixture.scratch("seen").join("env");
     let body = format!(
         "env > {}\necho \"{{\\\"ok\\\":true,\\\"data\\\":{{\\\"at\\\":\\\"$PWD/a\\\",\\\"here\\\":\\\"$PWD\\\"}},\\\"meta\\\":{{}}}}\"\necho \"$PWD/b\" >&2",
@@ -2639,6 +2634,11 @@ fn server_front_17_canon_runs_with_an_emptied_environment_and_no_answer_names_th
         "CANON_TOKEN_NAME",
         "CANON_SERVED",
     ];
+    assert!(
+        std::env::vars().any(|(name, _)| !allowed.contains(&name.as_str())
+            && !matches!(name.as_str(), "PWD" | "SHLVL" | "_" | "OLDPWD")),
+        "the server process has environment variables outside the allow list"
+    );
     for name in named.keys() {
         assert!(allowed.contains(name), "{name} reached canon");
     }
@@ -3068,26 +3068,56 @@ const REFUSED_IN_THIS_STORY: &[(&str, &str)] = &[
         "workflows.retire",
         "a newer locked version of the workflow; .23 retires one",
     ),
-    ("items.defer", "the design section it is about; the tests of the works put one off"),
+    (
+        "items.defer",
+        "the design section it is about; the tests of the works put one off",
+    ),
     ("items.mark", "the design section it is about"),
     ("items.replace", "the design sections it is about"),
-    ("works.ask", "the work of its number; the tests of the works ask a person"),
+    (
+        "works.ask",
+        "the work of its number; the tests of the works ask a person",
+    ),
     ("works.block", "the work of its number"),
     ("works.check-dispatch", "the work of its number"),
-    ("works.claim", "the work of its number; the tests of the works claim one"),
-    ("works.close", "the work of its number; the tests of the works close one"),
+    (
+        "works.claim",
+        "the work of its number; the tests of the works claim one",
+    ),
+    (
+        "works.close",
+        "the work of its number; the tests of the works close one",
+    ),
     ("works.describe", "a work that came from another tool"),
-    ("works.get", "the work of its number; the tests of the works show one"),
-    ("works.hand", "the work of its number; the tests of the works hand one over"),
+    (
+        "works.get",
+        "the work of its number; the tests of the works show one",
+    ),
+    (
+        "works.hand",
+        "the work of its number; the tests of the works hand one over",
+    ),
     ("works.look", "the work of its number"),
     ("works.searched", "the work of its number"),
     ("works.align", "the work of its number"),
-    ("works.open", "the design section it is about; the tests of the works open one"),
-    ("works.release", "the work of its number; the tests of the works let one go"),
-    ("works.save", "the work of its number; the tests of the works save a draft"),
+    (
+        "works.open",
+        "the design section it is about; the tests of the works open one",
+    ),
+    (
+        "works.release",
+        "the work of its number; the tests of the works let one go",
+    ),
+    (
+        "works.save",
+        "the work of its number; the tests of the works save a draft",
+    ),
     ("works.settle", "the work of its number"),
     ("works.verify", "the closed work of its number"),
-    ("works.take-over", "the work of its number; the tests of the works take one over"),
+    (
+        "works.take-over",
+        "the work of its number; the tests of the works take one over",
+    ),
     ("works.wait", "the work of its number"),
     ("works.withdraw", "the work of its number"),
 ];
@@ -3647,12 +3677,12 @@ fn asks_for_a_folder(answer: &Value, stderr: &str) -> Vec<String> {
     }
 
     for step in steps {
-        if let Some(id) = step["operation"].as_str() {
-            if elsewhere.iter().any(|other| other == id) {
-                asked.push(format!(
-                    "proposes `{id}`, which is of no use without a folder: {step}"
-                ));
-            }
+        if let Some(id) = step["operation"].as_str()
+            && elsewhere.iter().any(|other| other == id)
+        {
+            asked.push(format!(
+                "proposes `{id}`, which is of no use without a folder: {step}"
+            ));
         }
     }
     for text in said {

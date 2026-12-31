@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use atip::doc::ValueType;
 use harness::{canon_in, fixture};
 use rule_support::view::doc_of;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn names(rule: &Value) -> Vec<&str> {
@@ -114,12 +114,16 @@ fn atip_constraints_01_clap_relations_are_constraints_of_the_document() {
     // The safety pair is a pair of `requires`, one each way.
     let purge = doc_of("purge");
     // `purge` remembers its plan (canon-0-63-remembered-plan): `--commit` asks for no digest
-    assert!(!rules(purge, "requires")
-        .iter()
-        .any(|rule| rule["if"]["name"] == "commit"));
-    assert!(rules(purge, "requires")
-        .iter()
-        .any(|rule| rule["if"]["name"] == "plan-digest" && rule["then"] == json!(["commit"])));
+    assert!(
+        !rules(purge, "requires")
+            .iter()
+            .any(|rule| rule["if"]["name"] == "commit")
+    );
+    assert!(
+        rules(purge, "requires")
+            .iter()
+            .any(|rule| rule["if"]["name"] == "plan-digest" && rule["then"] == json!(["commit"]))
+    );
     // The same relation is stated once per command (10.8.2), for every command of the spec.
     for doc in rule_support::docs() {
         let mut seen = BTreeSet::new();
@@ -241,9 +245,11 @@ fn atip_constraints_03_handler_relations_are_constraints_with_their_codes() {
                 add["validators"]
             )
         });
-    assert!(validator["arguments"]
-        .as_array()
-        .is_some_and(|arguments| arguments.contains(&json!("severity"))));
+    assert!(
+        validator["arguments"]
+            .as_array()
+            .is_some_and(|arguments| arguments.contains(&json!("severity")))
+    );
     let evidence = doc_of("evidence add");
     assert!(
         has_names(evidence, "atLeastOne", &["task", "scenario"]),
@@ -348,11 +354,13 @@ fn atip_constraints_06_every_domain_is_in_the_profile_and_holds_the_defaults() {
         "an unsafe integer"
     );
     // A pattern may use the white space property (Annex V2): it is no problem; `\s` is.
-    assert!(profile(
-        ValueType::String,
-        json!({ "pattern": "^\\p{White_Space}$" })
-    )
-    .is_empty());
+    assert!(
+        profile(
+            ValueType::String,
+            json!({ "pattern": "^\\p{White_Space}$" })
+        )
+        .is_empty()
+    );
     assert!(
         !profile(ValueType::String, json!({ "pattern": "^\\s+$" })).is_empty(),
         "`\\s` is a problem"
@@ -574,15 +582,15 @@ fn time_pattern_is_the_shape(
             }
         }
         // What the pattern admits and the parser refuses is a date or a time that does not exist, which the refusal says does not exist (a `Missing`, not a spelling).
-        if let (true, Err(error)) = (admitted, &parsed) {
-            if !matches!(
+        if let (true, Err(error)) = (admitted, &parsed)
+            && !matches!(
                 error,
                 canon_model::timestamp::TimestampError::Missing { .. }
-            ) {
-                problems.push(format!(
-                    "the pattern admits {candidate:?} and the parser refuses its spelling"
-                ));
-            }
+            )
+        {
+            problems.push(format!(
+                "the pattern admits {candidate:?} and the parser refuses its spelling"
+            ));
         }
     }
     assert!(
@@ -605,8 +613,8 @@ fn time_pattern_is_the_shape(
 /// atip.constraints.07: a date that is not on the calendar is refused by every option that reads a time, with `USAGE` and the option
 /// as `field`; the validator of each command that has one names its options and refuses a call that is otherwise complete.
 #[test]
-fn atip_constraints_07_every_time_option_declares_the_calendar_validator_and_refuses_an_impossible_date(
-) {
+fn atip_constraints_07_every_time_option_declares_the_calendar_validator_and_refuses_an_impossible_date()
+ {
     let mut options = 0;
     for doc in rule_support::docs() {
         let time: Vec<&str> = options_of(doc)
@@ -832,8 +840,8 @@ const INTEGER_OPTIONS: [(&[&str], &str); 5] = [
 
 /// atip.constraints.11: an integer option outside ±(2^53-1) is refused, never rounded.
 #[test]
-fn atip_constraints_11_a_sixty_four_bit_integer_outside_the_safe_range_is_refused_and_never_rounded(
-) {
+fn atip_constraints_11_a_sixty_four_bit_integer_outside_the_safe_range_is_refused_and_never_rounded()
+ {
     for (base, option) in INTEGER_OPTIONS {
         for value in [
             "9007199254740992",
@@ -889,11 +897,13 @@ fn atip_constraints_11_a_sixty_four_bit_integer_outside_the_safe_range_is_refuse
         );
     }
     // Failure path: a domain bound above the safe range is found by the profile check.
-    assert!(!atip::domain::profile_problems(
-        ValueType::Integer,
-        &json!({ "maximum": 9_007_199_254_740_992_i64 })
-    )
-    .is_empty());
+    assert!(
+        !atip::domain::profile_problems(
+            ValueType::Integer,
+            &json!({ "maximum": 9_007_199_254_740_992_i64 })
+        )
+        .is_empty()
+    );
 }
 
 /// The pointer an input document gives the option `--max-artifact-mib`: `/maxArtifactMib`.
@@ -925,9 +935,11 @@ fn options_of(doc: &Value) -> &Vec<Value> {
 fn atip_constraints_12_the_guides_and_the_spec_read_the_constraints_of_the_documents() {
     let retrieve = doc_of("retrieve");
     assert!(has_names(retrieve, "exactlyOne", &["regime", "domain"]));
-    assert!(rules(retrieve, "requires")
-        .iter()
-        .any(|rule| rule["if"]["name"] == "subject" && rule["then"] == json!(["domain"])));
+    assert!(
+        rules(retrieve, "requires")
+            .iter()
+            .any(|rule| rule["if"]["name"] == "subject" && rule["then"] == json!(["domain"]))
+    );
     let init = doc_of("init");
     assert!(has_names(init, "atMostOne", &["policy", "no-policy"]));
     // Every document member is one the contract names; nothing else of a rule is written.
@@ -979,8 +991,8 @@ fn validator_of<'a>(doc: &'a Value, arguments: &[&str]) -> Option<&'a Value> {
 /// atip.constraints.14: `--approver` and `--note` are no domain (the code depends on `--relayed-via`): a validator per code, and the
 /// environment's role and actor are validators over `--relayed-via` with `env` declared on `--as` and `--actor`.
 #[test]
-fn atip_constraints_14_a_relayed_approval_is_a_relation_with_its_validators_and_the_environment_is_declared(
-) {
+fn atip_constraints_14_a_relayed_approval_is_a_relation_with_its_validators_and_the_environment_is_declared()
+ {
     assert!(
         canon_cli::spec::env_var_names().any(|name| name == "CANON_ROLE"),
         "the spec declares CANON_ROLE"
@@ -1032,8 +1044,10 @@ fn atip_constraints_14_a_relayed_approval_is_a_relation_with_its_validators_and_
     // The name of the human has one domain, and the code of the human's own answer is its code on both paths (0.37: a blank name under `--relayed-via` was `USAGE`);
     // the words, `--note`, have no domain: the code depends on `--relayed-via`, so a validator holds each.
     let brief = doc_of("briefs approve");
-    assert!(validator_of(brief, &["note"])
-        .is_some_and(|validator| validator["code"] == "APPROVAL_INVALID"));
+    assert!(
+        validator_of(brief, &["note"])
+            .is_some_and(|validator| validator["code"] == "APPROVAL_INVALID")
+    );
     assert!(
         rule_support::view::option(brief, "note")
             .expect("--note")
@@ -1058,8 +1072,8 @@ fn atip_constraints_14_a_relayed_approval_is_a_relation_with_its_validators_and_
 /// atip.constraints.15: each of them refuses in an empty directory with no repository, with its code and the argument at fault;
 /// the environment fills the actor and the role; the human's blank answer is `APPROVAL_INVALID`.
 #[test]
-fn atip_constraints_15_a_relayed_approval_without_role_actor_or_answer_is_refused_before_any_state_is_read(
-) {
+fn atip_constraints_15_a_relayed_approval_without_role_actor_or_answer_is_refused_before_any_state_is_read()
+ {
     let digest = "--digest add-login=sha256:0123456789abcdef";
     let check = |line: &str, envs: &[(&str, &str)], code: &str, field: &str| {
         let outcome = rule_support::run_empty_with(&words(line), envs);
@@ -1094,8 +1108,22 @@ fn atip_constraints_15_a_relayed_approval_without_role_actor_or_answer_is_refuse
             "/relayedVia",
         );
         // A blank name is the domain of `--approver` (0.37), whichever path the call is on: the human's own code.
-        check(&format!("{command} --note ok --relayed-via ask --relay-ref issue:1 {extra} --as implementer --actor impl --approver \" \""), &[], "INPUT_INVALID", "/approver");
-        check(&format!("{command} --approver alice --relayed-via ask --relay-ref issue:1 {extra} --as implementer --actor impl --note \" \""), &[], "INPUT_INVALID", "/note");
+        check(
+            &format!(
+                "{command} --note ok --relayed-via ask --relay-ref issue:1 {extra} --as implementer --actor impl --approver \" \""
+            ),
+            &[],
+            "INPUT_INVALID",
+            "/approver",
+        );
+        check(
+            &format!(
+                "{command} --approver alice --relayed-via ask --relay-ref issue:1 {extra} --as implementer --actor impl --note \" \""
+            ),
+            &[],
+            "INPUT_INVALID",
+            "/note",
+        );
         // The environment is a stateless input: CANON_ACTOR and CANON_ROLE fill them, and the call goes on to the repository (`CONFIG_REQUIRED`).
         let outcome = rule_support::run_empty_with(
             &words(&base),
@@ -1125,8 +1153,18 @@ fn atip_constraints_15_a_relayed_approval_without_role_actor_or_answer_is_refuse
         "INPUT_INVALID",
         "/approver",
     );
-    check("canon migrate --commit --plan-digest abc --relayed-via ask --actor impl --approver alice --note ok", &[], "INPUT_INVALID", "/relayedVia");
-    check("canon divergences accept auth.login.01 --actor alice --reason why --tracking t --relayed-via ask --approver alice --note ok", &[], "INPUT_INVALID", "/relayedVia");
+    check(
+        "canon migrate --commit --plan-digest abc --relayed-via ask --actor impl --approver alice --note ok",
+        &[],
+        "INPUT_INVALID",
+        "/relayedVia",
+    );
+    check(
+        "canon divergences accept auth.login.01 --actor alice --reason why --tracking t --relayed-via ask --approver alice --note ok",
+        &[],
+        "INPUT_INVALID",
+        "/relayedVia",
+    );
 }
 
 /// atip.constraints.16: the shape of `--input` is the parser's, not a validator's (the ATIP author's ruling): an array on a command whose
@@ -1233,14 +1271,48 @@ fn atip_constraints_17_one_approval_code_has_a_reason_for_the_arguments_and_one_
     // The arguments alone, in an empty directory: each member of the four missing, and a blank approver.
     let add = "canon evidence add --scenario auth.login.01 --class test-run --ref \"npm test\" --role implementer";
     for (extra, code, reason, field) in [
-        ("--approver alice", "EVIDENCE_APPROVAL_REQUIRED", None, "/approvalRole"),
-        ("--approver alice --approval-role human", "EVIDENCE_APPROVAL_REQUIRED", None, "/signatureFile"),
-        ("--approver alice --approval-role human --signature-file nope.sig", "EVIDENCE_APPROVAL_REQUIRED", None, "/approvalAt"),
-        ("--approval-role human --signature-file nope.sig --approval-at 2030-01-01T00:00:00Z", "EVIDENCE_APPROVAL_REQUIRED", None, "/approver"),
-        ("--approver \" \" --approval-role human --signature-file nope.sig --approval-at 2030-01-01T00:00:00Z", "INPUT_INVALID", Some("INVALID_VALUE"), "/approver"),
+        (
+            "--approver alice",
+            "EVIDENCE_APPROVAL_REQUIRED",
+            None,
+            "/approvalRole",
+        ),
+        (
+            "--approver alice --approval-role human",
+            "EVIDENCE_APPROVAL_REQUIRED",
+            None,
+            "/signatureFile",
+        ),
+        (
+            "--approver alice --approval-role human --signature-file nope.sig",
+            "EVIDENCE_APPROVAL_REQUIRED",
+            None,
+            "/approvalAt",
+        ),
+        (
+            "--approval-role human --signature-file nope.sig --approval-at 2030-01-01T00:00:00Z",
+            "EVIDENCE_APPROVAL_REQUIRED",
+            None,
+            "/approver",
+        ),
+        (
+            "--approver \" \" --approval-role human --signature-file nope.sig --approval-at 2030-01-01T00:00:00Z",
+            "INPUT_INVALID",
+            Some("INVALID_VALUE"),
+            "/approver",
+        ),
     ] {
         let outcome = rule_support::run_empty(&words(&format!("{add} {extra}")), None);
-        assert_eq!((outcome.exit, outcome.code.as_deref(), outcome.reason.as_deref(), outcome.field.as_deref()), (2, Some(code), reason, Some(field)), "{extra}: {outcome:?}");
+        assert_eq!(
+            (
+                outcome.exit,
+                outcome.code.as_deref(),
+                outcome.reason.as_deref(),
+                outcome.field.as_deref()
+            ),
+            (2, Some(code), reason, Some(field)),
+            "{extra}: {outcome:?}"
+        );
         assert!(outcome.changed.is_empty());
     }
     // A well-formed set whose signature file is not there: the precondition, in the repository.
@@ -1286,19 +1358,51 @@ fn assert_refused(outcome: &rule_support::Outcome, code: &str, field: &str) {
 /// atip.constraints.18: the domains and the constraints a document declares answer before any state is read, in the contract's order
 /// (required, domains, constraints in the document's order, validators), the same in an empty directory as in a repository.
 #[test]
-fn atip_constraints_18_a_declared_domain_or_rule_answers_before_any_state_is_read_and_in_the_contracts_order(
-) {
+fn atip_constraints_18_a_declared_domain_or_rule_answers_before_any_state_is_read_and_in_the_contracts_order()
+ {
     // The examples of the review: each answered CONFIG_REQUIRED, the missing file or PLAN_SOURCES_REQUIRED.
     let implementer = Some("implementer");
     for (line, code, field) in [
-        ("canon findings close add-login_1_1 --disposition rejected --actor a", "FINDING_REASON_REQUIRED", "/reason"),
-        ("canon findings close add-login_0_1 --disposition fixed --actor a", "INPUT_INVALID", "/id"),
-        ("canon divergences add auth.login.01 --state deferred --actor a --reason r", "DIVERGENCE_ARGUMENT_INVALID", "/expiry"),
-        ("canon evidence add --scenario auth.login.01 --class test-run --ref r --command-result out.txt", "EVIDENCE_ARGUMENT_REQUIRED", "/summary"),
-        ("canon evidence audit auth.login.01 --ref r --evaluator e --evaluator-version 1 --evaluator-digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --audit-result confirmed --report-case x", "EVIDENCE_ARGUMENT_REQUIRED", "/report"),
-        ("canon evidence approval-payload --rev HEAD --approver alice --approval-at 2030-01-01T00:00:00Z", "EVIDENCE_REQUIRED", "/task"),
-        ("canon evidence add --task add-login#1 --class test-run --ref r --report-case x", "EVIDENCE_ARGUMENT_REQUIRED", "/report"),
-        ("canon evidence add --scenario auth.login.01 --class test-run --ref r --command-result out.txt --signature-file nosuch", "EVIDENCE_ARGUMENT_REQUIRED", "/summary"),
+        (
+            "canon findings close add-login_1_1 --disposition rejected --actor a",
+            "FINDING_REASON_REQUIRED",
+            "/reason",
+        ),
+        (
+            "canon findings close add-login_0_1 --disposition fixed --actor a",
+            "INPUT_INVALID",
+            "/id",
+        ),
+        (
+            "canon divergences add auth.login.01 --state deferred --actor a --reason r",
+            "DIVERGENCE_ARGUMENT_INVALID",
+            "/expiry",
+        ),
+        (
+            "canon evidence add --scenario auth.login.01 --class test-run --ref r --command-result out.txt",
+            "EVIDENCE_ARGUMENT_REQUIRED",
+            "/summary",
+        ),
+        (
+            "canon evidence audit auth.login.01 --ref r --evaluator e --evaluator-version 1 --evaluator-digest 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef --audit-result confirmed --report-case x",
+            "EVIDENCE_ARGUMENT_REQUIRED",
+            "/report",
+        ),
+        (
+            "canon evidence approval-payload --rev HEAD --approver alice --approval-at 2030-01-01T00:00:00Z",
+            "EVIDENCE_REQUIRED",
+            "/task",
+        ),
+        (
+            "canon evidence add --task add-login#1 --class test-run --ref r --report-case x",
+            "EVIDENCE_ARGUMENT_REQUIRED",
+            "/report",
+        ),
+        (
+            "canon evidence add --scenario auth.login.01 --class test-run --ref r --command-result out.txt --signature-file nosuch",
+            "EVIDENCE_ARGUMENT_REQUIRED",
+            "/summary",
+        ),
     ] {
         assert_refused(&empty(line, implementer), code, field);
     }
@@ -1327,11 +1431,39 @@ fn atip_constraints_18_a_declared_domain_or_rule_answers_before_any_state_is_rea
         "/id",
     );
     // The order: a domain before a constraint before a validator, whichever code each has.
-    assert_refused(&empty("canon findings create --change add-login --round 0 --seq 1 --severity note --actor a --summary s --introduced-rev r --introduced-unknown", implementer), "INPUT_INVALID", "/round");
-    assert_refused(&empty("canon findings create --change add-login --round 1 --seq 1 --severity blocker --actor a --summary s --introduced-rev r --introduced-unknown", implementer), "FINDING_ARGUMENT_INVALID", "/introducedUnknown");
-    assert_refused(&empty("canon evidence add --scenario auth.login.01 --report junit:r.xml --artifact auth.login.01=a.txt --class audit --ref r --summary s", implementer), "EVIDENCE_ARGUMENT_INVALID", "/class");
+    assert_refused(
+        &empty(
+            "canon findings create --change add-login --round 0 --seq 1 --severity note --actor a --summary s --introduced-rev r --introduced-unknown",
+            implementer,
+        ),
+        "INPUT_INVALID",
+        "/round",
+    );
+    assert_refused(
+        &empty(
+            "canon findings create --change add-login --round 1 --seq 1 --severity blocker --actor a --summary s --introduced-rev r --introduced-unknown",
+            implementer,
+        ),
+        "FINDING_ARGUMENT_INVALID",
+        "/introducedUnknown",
+    );
+    assert_refused(
+        &empty(
+            "canon evidence add --scenario auth.login.01 --report junit:r.xml --artifact auth.login.01=a.txt --class audit --ref r --summary s",
+            implementer,
+        ),
+        "EVIDENCE_ARGUMENT_INVALID",
+        "/class",
+    );
     // The field is the first argument of the rule in the rule's own order, not the order on the command line.
-    assert_refused(&empty("canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --introduced-unknown --introduced-rev r", implementer), "FINDING_ARGUMENT_INVALID", "/introducedUnknown");
+    assert_refused(
+        &empty(
+            "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --introduced-unknown --introduced-rev r",
+            implementer,
+        ),
+        "FINDING_ARGUMENT_INVALID",
+        "/introducedUnknown",
+    );
     assert_refused(
         &empty("canon init --policy light --no-policy", None),
         "INPUT_INVALID",
@@ -1375,12 +1507,27 @@ fn atip_constraints_20_a_requires_clap_skips_because_of_a_conflict_is_enforced()
 fn atip_constraints_21_a_negative_integer_names_its_option_and_minus_zero_is_zero() {
     for (line, field) in [
         ("canon query --kind change --limit=-1", "/limit"),
-        ("canon query --kind change --limit=-9007199254740992", "/limit"),
-        ("canon artifacts store --max-artifact-mib=-1", "/maxArtifactMib"),
-        ("canon artifacts store --max-artifact-mib=-9007199254740992", "/maxArtifactMib"),
+        (
+            "canon query --kind change --limit=-9007199254740992",
+            "/limit",
+        ),
+        (
+            "canon artifacts store --max-artifact-mib=-1",
+            "/maxArtifactMib",
+        ),
+        (
+            "canon artifacts store --max-artifact-mib=-9007199254740992",
+            "/maxArtifactMib",
+        ),
         ("canon ingest-records --interval-secs=-1", "/intervalSecs"),
-        ("canon retrieve --for-role reviewer --domain dev --top=-1", "/top"),
-        ("canon findings create --change add-login --round=-1 --seq 1 --severity note --actor a --summary s", "/round"),
+        (
+            "canon retrieve --for-role reviewer --domain dev --top=-1",
+            "/top",
+        ),
+        (
+            "canon findings create --change add-login --round=-1 --seq 1 --severity note --actor a --summary s",
+            "/round",
+        ),
     ] {
         assert_refused(&empty(line, Some("implementer")), "INPUT_INVALID", field);
     }
@@ -1547,9 +1694,23 @@ fn atip_constraints_23_a_stateless_fault_in_any_batch_element_refuses_the_batch_
 fn atip_constraints_24_the_semantic_checks_clap_ran_answer_after_the_domains_and_the_constraints() {
     let implementer = Some("implementer");
     // A broken constraint (the four approval options go together) and an impossible date: the constraint answers.
-    assert_refused(&empty("canon evidence add --scenario auth.login.01 --class test-run --ref r --approver alice --approval-at 2026-02-30T10:00:00Z", implementer), "EVIDENCE_APPROVAL_REQUIRED", "/approvalRole");
+    assert_refused(
+        &empty(
+            "canon evidence add --scenario auth.login.01 --class test-run --ref r --approver alice --approval-at 2026-02-30T10:00:00Z",
+            implementer,
+        ),
+        "EVIDENCE_APPROVAL_REQUIRED",
+        "/approvalRole",
+    );
     // A date alone is no date-time: the domain of `--approval-at` refuses it before the constraint (0.37).
-    assert_refused(&empty("canon evidence add --scenario auth.login.01 --class test-run --ref r --approver alice --approval-at 2026-02-01", implementer), "INPUT_INVALID", "/approvalAt");
+    assert_refused(
+        &empty(
+            "canon evidence add --scenario auth.login.01 --class test-run --ref r --approver alice --approval-at 2026-02-01",
+            implementer,
+        ),
+        "INPUT_INVALID",
+        "/approvalAt",
+    );
     // A broken domain (the shape of a time) before the calendar, a calendar when nothing else is broken.
     assert_refused(
         &empty("canon query --kind change --since tomorrow", None),
@@ -1579,7 +1740,14 @@ fn atip_constraints_24_the_semantic_checks_clap_ran_answer_after_the_domains_and
         "INPUT_INVALID",
         "/all",
     );
-    assert_refused(&empty("canon divergences add auth.login.01 --state deferred --reason why --expiry 2026-02-30 --actor a", implementer), "INPUT_INVALID", "/expiry");
+    assert_refused(
+        &empty(
+            "canon divergences add auth.login.01 --state deferred --reason why --expiry 2026-02-30 --actor a",
+            implementer,
+        ),
+        "INPUT_INVALID",
+        "/expiry",
+    );
     assert_refused(
         &empty("canon divergences list --as-of 2026-02-30", None),
         "INPUT_INVALID",
@@ -1591,10 +1759,31 @@ fn atip_constraints_24_the_semantic_checks_clap_ran_answer_after_the_domains_and
         "/asOf",
     );
     // The same for `--introduced-rev self` beside a broken exclusivity, and a lone `self`.
-    assert_refused(&empty("canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --introduced-rev self --introduced-unknown", implementer), "FINDING_ARGUMENT_INVALID", "/introducedUnknown");
-    assert_refused(&empty("canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --introduced-rev self", implementer), "INPUT_INVALID", "/introducedRev");
+    assert_refused(
+        &empty(
+            "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --introduced-rev self --introduced-unknown",
+            implementer,
+        ),
+        "FINDING_ARGUMENT_INVALID",
+        "/introducedUnknown",
+    );
+    assert_refused(
+        &empty(
+            "canon findings create --change add-login --round 1 --seq 1 --severity note --actor a --summary s --introduced-rev self",
+            implementer,
+        ),
+        "INPUT_INVALID",
+        "/introducedRev",
+    );
     // `--surface-ref` on `evidence add`: the form.
-    assert_refused(&empty("canon evidence add --scenario auth.login.01 --class test-run --ref r --surface-ref /etc/passwd", implementer), "INPUT_INVALID", "/surfaceRef");
+    assert_refused(
+        &empty(
+            "canon evidence add --scenario auth.login.01 --class test-run --ref r --surface-ref /etc/passwd",
+            implementer,
+        ),
+        "INPUT_INVALID",
+        "/surfaceRef",
+    );
     // A batch refuses them in preflight too.
     let (outcome, changed) = run_in_copy(&[
         "findings",
@@ -1615,16 +1804,25 @@ fn atip_constraints_25_an_integer_refusal_names_the_declared_bound() {
         Some("implementer"),
     );
     assert_refused(&id, "INPUT_INVALID", "/id");
-    let zero = empty("canon findings create --change add-login --round 0 --seq 1 --severity note --actor a --summary s", Some("implementer"));
+    let zero = empty(
+        "canon findings create --change add-login --round 0 --seq 1 --severity note --actor a --summary s",
+        Some("implementer"),
+    );
     assert_refused(&zero, "INPUT_INVALID", "/round");
     assert!(zero.message.unwrap_or_default().contains("\"minimum\":1"));
-    let negative = empty("canon findings create --change add-login --round=-1 --seq 1 --severity note --actor a --summary s", Some("implementer"));
+    let negative = empty(
+        "canon findings create --change add-login --round=-1 --seq 1 --severity note --actor a --summary s",
+        Some("implementer"),
+    );
     assert_refused(&negative, "INPUT_INVALID", "/round");
     let message = negative.message.unwrap_or_default();
     assert!(message.contains("4294967295"), "{message}");
     let limit = empty("canon query --kind change --limit 0", None);
     assert!(limit.message.unwrap_or_default().contains("\"minimum\":1"));
-    let seq = empty("canon findings create --change add-login --round 1 --seq 4294967296 --severity note --actor a --summary s", Some("implementer"));
+    let seq = empty(
+        "canon findings create --change add-login --round 1 --seq 4294967296 --severity note --actor a --summary s",
+        Some("implementer"),
+    );
     assert_refused(&seq, "INPUT_INVALID", "/seq");
     assert!(seq.message.unwrap_or_default().contains("4294967295"));
 }
@@ -1632,8 +1830,8 @@ fn atip_constraints_25_an_integer_refusal_names_the_declared_bound() {
 /// atip.constraints.26: in a directory with no repository a batch answers the first stateless fault of any element, in preflight; a
 /// batch with no such fault reaches the repository only when its first element runs, and answers its absence there (spec 11.11).
 #[test]
-fn atip_constraints_26_a_stateless_fault_in_a_later_element_beats_the_first_elements_missing_repository(
-) {
+fn atip_constraints_26_a_stateless_fault_in_a_later_element_beats_the_first_elements_missing_repository()
+ {
     for (command, items, code, field) in [
         (
             "export",

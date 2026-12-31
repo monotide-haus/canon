@@ -15,9 +15,9 @@
 
 use canon_model::RecordKind;
 use chrono::{DateTime, Duration, Utc};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::{bindings_for, compile, evaluate, Diagnostic, EvalBudget, PolicyValue, SchemaRegistry};
+use crate::{Diagnostic, EvalBudget, PolicyValue, SchemaRegistry, bindings_for, compile, evaluate};
 
 /// `Ok(n)` reports how many of this crate's independent CEL fixture
 /// flows passed (3 today: equivalence, rejection, determinism).
@@ -154,7 +154,9 @@ fn check_equivalence() -> Result<(), String> {
         from_static.sort_unstable();
 
         if from_cel != from_static {
-            return Err(format!("equivalence: status={status} age_days={age}: CEL required cells {from_cel:?} != static-map required cells {from_static:?}"));
+            return Err(format!(
+                "equivalence: status={status} age_days={age}: CEL required cells {from_cel:?} != static-map required cells {from_static:?}"
+            ));
         }
     }
     Ok(())
@@ -241,11 +243,14 @@ fn check_rejection() -> Result<(), String> {
                 return Err(format!(
                     "rejection: case `{}` (`{}`): expected rejection, but compile() accepted it",
                     case.name, case.cel
-                ))
+                ));
             }
             Err(diagnostics) => {
                 if !diagnostics.iter().any(case.check) {
-                    return Err(format!("rejection: case `{}` (`{}`): no diagnostic matched the expected shape; got {diagnostics:?}", case.name, case.cel));
+                    return Err(format!(
+                        "rejection: case `{}` (`{}`): no diagnostic matched the expected shape; got {diagnostics:?}",
+                        case.name, case.cel
+                    ));
                 }
             }
         }
@@ -293,9 +298,21 @@ fn check_determinism() -> Result<(), String> {
             match (&first, &second) {
                 (Ok(a), Ok(b)) if a == b => {}
                 (Err(a), Err(b)) if format!("{a}") == format!("{b}") => {}
-                (Ok(a), Ok(b)) => return Err(format!("determinism: expression `{expr}` against {record}: two evaluations diverged ({a:?} vs {b:?})")),
-                (Err(a), Err(b)) => return Err(format!("determinism: expression `{expr}` against {record}: two evaluation errors diverged ({a} vs {b})")),
-                _ => return Err(format!("determinism: expression `{expr}` against {record}: one evaluation succeeded and the other failed ({first:?} vs {second:?})")),
+                (Ok(a), Ok(b)) => {
+                    return Err(format!(
+                        "determinism: expression `{expr}` against {record}: two evaluations diverged ({a:?} vs {b:?})"
+                    ));
+                }
+                (Err(a), Err(b)) => {
+                    return Err(format!(
+                        "determinism: expression `{expr}` against {record}: two evaluation errors diverged ({a} vs {b})"
+                    ));
+                }
+                _ => {
+                    return Err(format!(
+                        "determinism: expression `{expr}` against {record}: one evaluation succeeded and the other failed ({first:?} vs {second:?})"
+                    ));
+                }
             }
         }
     }
@@ -315,7 +332,9 @@ fn check_determinism() -> Result<(), String> {
         let result = evaluate(&compiled, record, now, EvalBudget::default())
             .map_err(|e| format!("determinism: many-repeats evaluation #{i} failed: {e}"))?;
         if result != baseline {
-            return Err(format!("determinism: many-repeats evaluation #{i} diverged from the baseline ({result:?} vs {baseline:?})"));
+            return Err(format!(
+                "determinism: many-repeats evaluation #{i} diverged from the baseline ({result:?} vs {baseline:?})"
+            ));
         }
     }
 

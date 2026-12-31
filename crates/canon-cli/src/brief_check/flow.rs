@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use canon_gate::{GateContext, GateCtx};
-use canon_model::{paths, ChangeId};
+use canon_model::{ChangeId, paths};
 use serde::Serialize;
 
 use crate::brief_check::load::resolve_change;
-use crate::brief_check::structure::{flow_and_detail, sections, Out};
+use crate::brief_check::structure::{Out, flow_and_detail, sections};
 use crate::cli_error::CliError;
 
 // ───────────────────────────── flow coverage ─────────────────────────────
@@ -36,13 +36,18 @@ pub enum FlowError {
     #[error("{} — {}; name the change as the operand", .0.code(), .0.message())]
     ChangeUnresolved(#[source] CliError),
     /// The change has no `brief.md` to read flow steps from.
-    #[error("change `{change}` has no brief at {}/{change}/brief.md; write it with `canon changes create`", paths::CHANGES_DIR)]
+    #[error(
+        "change `{change}` has no brief at {}/{change}/brief.md; write it with `canon changes create`",
+        paths::CHANGES_DIR
+    )]
     NoBrief { change: String },
     /// The brief is in the old format: its flow steps are not read.
     #[error("{}", crate::old_briefs::message(&[(change.as_str(), what.as_str())]))]
     OldFormat { change: String, what: String },
     /// The brief defines no flow step at all.
-    #[error("the brief of change `{change}` defines no flow steps (`F1`, `F2`, …); write the flow first")]
+    #[error(
+        "the brief of change `{change}` defines no flow steps (`F1`, `F2`, …); write the flow first"
+    )]
     NoFlowSteps { change: String },
     /// The brief defines steps, but not the one asked for.
     #[error("the brief of change `{change}` defines no flow step `{flow}` (it has {known})")]
@@ -65,7 +70,9 @@ pub enum FlowError {
     #[error("no subject `{0}`")]
     NoSubject(String),
     /// The subject has adopted no change.
-    #[error("subject `{0}` has not adopted a change; run `canon changes create --id <slug> --subject {0}`")]
+    #[error(
+        "subject `{0}` has not adopted a change; run `canon changes create --id <slug> --subject {0}`"
+    )]
     NoAdoptedChange(String),
 }
 
@@ -206,7 +213,7 @@ pub(crate) fn flow_indexes_over(
                 return Err(FlowError::SpecRootDir {
                     root: root.id.as_str().to_string(),
                     source,
-                })
+                });
             }
         }
         for path in canon_fmt::util::feature_files(&root.root) {

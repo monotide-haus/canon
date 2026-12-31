@@ -6,9 +6,9 @@ use canon_model::server::Run;
 use canon_model::works_place::WorksPlace;
 use serde_json::{Map, Value};
 
-use super::refusal::invalid;
 #[cfg(doc)]
 use super::Operations;
+use super::refusal::invalid;
 use super::{Invocation, Output, Repository};
 
 pub(crate) fn given<'v>(input: &'v Map<String, Value>, name: &str) -> Option<&'v Value> {

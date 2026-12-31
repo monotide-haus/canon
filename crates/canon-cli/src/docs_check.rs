@@ -3,12 +3,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_gate::design_doc::{check_design_doc, DesignDocLevel, DesignDocOptions, DesignDocReport};
+use canon_gate::design_doc::{DesignDocLevel, DesignDocOptions, DesignDocReport, check_design_doc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::cli::docs::DocsCheckArgs;
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::reports::Report;
 
 /// Aggregate report emitted by `canon docs check`.

@@ -22,11 +22,11 @@ use std::path::{Path, PathBuf};
 use std::collections::BTreeMap;
 
 use atip::doc::{Constraint, Rule as RuleKind};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
 use super::harness::{self, canon_in, copy_dir, tree};
-use search::{argument, arguments, constraints, normal, parse_call, sample, Assignment, Parsed};
+use search::{Assignment, Parsed, argument, arguments, constraints, normal, parse_call, sample};
 
 pub mod calls;
 mod samples_authoring;
@@ -138,18 +138,18 @@ pub fn document_problems(doc: &Value, words: &[String]) -> Vec<String> {
                 }
             }
         }
-        if let Some(values) = parsed.given.get(name) {
-            if argument["valueType"] == "enum" {
-                let members: Vec<&str> = argument["possibleValues"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(Value::as_str)
-                    .collect();
-                for value in values {
-                    if !value.as_str().is_some_and(|text| members.contains(&text)) {
-                        problems.push(format!("{value} is not a possible value of `{name}`"));
-                    }
+        if let Some(values) = parsed.given.get(name)
+            && argument["valueType"] == "enum"
+        {
+            let members: Vec<&str> = argument["possibleValues"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            for value in values {
+                if !value.as_str().is_some_and(|text| members.contains(&text)) {
+                    problems.push(format!("{value} is not a possible value of `{name}`"));
                 }
             }
         }
@@ -414,35 +414,35 @@ pub fn repair(
             RuleKind::Forbids => {
                 let victims: Vec<String> =
                     then.iter().filter(|name| *name != keep).cloned().collect();
-                if victims.is_empty() {
-                    if let Some(when) = &rule.when {
-                        // The argument that triggers the rule, when the command cannot do without it (`query --kind`), takes a value the rule does not list.
-                        let trigger = argument(doc, &when.name);
-                        let listed: Vec<String> = when
-                            .values
-                            .iter()
-                            .map(|value| {
-                                value
-                                    .as_str()
-                                    .map_or_else(|| value.to_string(), str::to_string)
-                            })
-                            .collect();
-                        let outside = trigger
-                            .filter(|trigger| trigger["required"] == true)
-                            .and_then(|trigger| trigger["possibleValues"].as_array())
-                            .and_then(|members| {
-                                members
-                                    .iter()
-                                    .filter_map(Value::as_str)
-                                    .find(|member| !listed.iter().any(|value| value == member))
-                            });
-                        match outside {
-                            Some(member) => {
-                                assignment.insert(when.name.clone(), vec![member.to_string()]);
-                            }
-                            None => {
-                                assignment.remove(&when.name);
-                            }
+                if victims.is_empty()
+                    && let Some(when) = &rule.when
+                {
+                    // The argument that triggers the rule, when the command cannot do without it (`query --kind`), takes a value the rule does not list.
+                    let trigger = argument(doc, &when.name);
+                    let listed: Vec<String> = when
+                        .values
+                        .iter()
+                        .map(|value| {
+                            value
+                                .as_str()
+                                .map_or_else(|| value.to_string(), str::to_string)
+                        })
+                        .collect();
+                    let outside = trigger
+                        .filter(|trigger| trigger["required"] == true)
+                        .and_then(|trigger| trigger["possibleValues"].as_array())
+                        .and_then(|members| {
+                            members
+                                .iter()
+                                .filter_map(Value::as_str)
+                                .find(|member| !listed.iter().any(|value| value == member))
+                        });
+                    match outside {
+                        Some(member) => {
+                            assignment.insert(when.name.clone(), vec![member.to_string()]);
+                        }
+                        None => {
+                            assignment.remove(&when.name);
                         }
                     }
                 }

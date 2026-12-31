@@ -114,7 +114,7 @@ impl<'r> Files<'r> {
             (Some(commit), None) => {
                 return Err(crate::read_cause::repo_error(format!(
                     "git cannot list the files of the commit {commit}"
-                )))
+                )));
             }
         };
         Ok(Files {
@@ -145,7 +145,9 @@ impl<'r> Files<'r> {
                 if matches || self.leads_to_a_folder(file, &files) {
                     return Err(invalid(
                         place,
-                        format!("`{file}` is a symbolic link on the way of `{glob}`, and canon follows none: name the files it leads to by their own path"),
+                        format!(
+                            "`{file}` is a symbolic link on the way of `{glob}`, and canon follows none: name the files it leads to by their own path"
+                        ),
                     ));
                 }
             } else if matches {
@@ -203,7 +205,9 @@ impl<'r> Files<'r> {
         if !crate::texts::contained(self.repo, path) || self.through_a_link(path) {
             return Err(invalid(
                 place,
-                format!("`{path}` is not a plain path to a file of the repository: it leaves it, or a symbolic link is on the way"),
+                format!(
+                    "`{path}` is not a plain path to a file of the repository: it leaves it, or a symbolic link is on the way"
+                ),
             ));
         }
         self.text(path).map_err(|e| match e.kind() {

@@ -8,12 +8,12 @@ use schemars::schema_for;
 
 use crate::directive_event::DirectiveEvent;
 use crate::envelope::RecordKind;
+use crate::family::FamilyKind;
 use crate::family::divergence::DivergenceEvent;
 use crate::family::feature::FeatureProvenance;
 use crate::family::inventory::{InventoryFile, InventoryLock};
 use crate::family::ledger::{LedgerKind, LedgerReviewRecord, LedgerRunRecord};
 use crate::family::policy::PolicyFile;
-use crate::family::FamilyKind;
 use crate::item_event::ItemEvent;
 use crate::milestone_event::MilestoneEvent;
 use crate::records::{

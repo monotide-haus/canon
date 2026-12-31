@@ -28,14 +28,16 @@ impl EvidenceSchema {
             compiled: Err(why),
         };
         if !super::artifact::fits_path(path) {
-            return unreadable(format!("`{path}` is not a path inside the repository: give it relative to the repository root, without `..`"));
+            return unreadable(format!(
+                "`{path}` is not a path inside the repository: give it relative to the repository root, without `..`"
+            ));
         }
         let bytes = match super::artifact::read_confined_file(repo, path) {
             Ok(bytes) => bytes,
             Err(e) => {
                 return unreadable(format!(
                     "`{path}` names no readable file inside the repository: {e}"
-                ))
+                ));
             }
         };
         Self {

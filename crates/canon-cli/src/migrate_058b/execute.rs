@@ -1,7 +1,7 @@
 //! Executing a plan under the journal, and verifying the repository afterwards.
 
-use canon_model::paths;
 use canon_model::ChangeId;
+use canon_model::paths;
 use canon_store::atomic::sync_dir;
 use canon_store::atomic::write_atomic;
 use canon_store::sqlite_tier::SqliteTier;
@@ -12,6 +12,7 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use super::Migrate058bReport;
 use super::abort::rollback_journal;
 use super::approval_state::compute_post_migration_approval_state;
 use super::digests::fingerprint_sqlite_rows;
@@ -25,20 +26,19 @@ use super::git_state::git_canon_tree_sha;
 use super::git_state::git_head_sha;
 use super::git_state::git_tree_paths_under_canon;
 use super::git_state::in_git_work_tree;
-use super::journal::changed_under_canon;
-use super::journal::write_journal;
 use super::journal::FileIntentState;
 use super::journal::FileOpKind;
 use super::journal::JournalFileIntent;
 use super::journal::JournalState;
 use super::journal::MigrateJournal;
-use super::plan::save_persisted_plan;
+use super::journal::changed_under_canon;
+use super::journal::write_journal;
 use super::plan::Plan058b;
+use super::plan::save_persisted_plan;
 use super::restore_progress::ProgressRestoreManifest;
 use super::upgrade::parse_record_kind;
-use super::Migrate058bReport;
-use crate::cli_error::refused;
 use crate::cli_error::CliError;
+use crate::cli_error::refused;
 use crate::migrate_layout;
 use crate::safety;
 

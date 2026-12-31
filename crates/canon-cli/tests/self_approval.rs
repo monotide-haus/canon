@@ -389,8 +389,8 @@ fn gate_self_approval_03_an_unchanged_brief_gets_no_second_record_and_check_writ
 /// record named, and nothing is written; a distinct non-empty session under the same actor id (subagent cross-review)
 /// is independent and may approve once reviewed.
 #[test]
-fn gate_self_approval_04_the_authors_actor_is_refused_in_same_session_and_allowed_in_distinct_session(
-) {
+fn gate_self_approval_04_the_authors_actor_is_refused_in_same_session_and_allowed_in_distinct_session()
+ {
     let dir = repo();
     let r = dir.path();
     review(r, "a", "r3");

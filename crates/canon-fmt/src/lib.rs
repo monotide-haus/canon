@@ -24,7 +24,7 @@ pub mod steps;
 pub mod util;
 
 pub use check::check;
-pub use report::{FmtFailureClass, FmtReport, Violation, PROVENANCE_FIX};
+pub use report::{FmtFailureClass, FmtReport, PROVENANCE_FIX, Violation};
 
 /// canon-fmt's shared-contract selftest entry point (Wave-2 `canon
 /// selftest` aggregator, per-crate registration, S11 task 8.3): runs

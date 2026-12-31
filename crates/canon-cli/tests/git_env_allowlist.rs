@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 const SCENARIO: &str = "game.run.01";
@@ -248,7 +247,7 @@ fn state_digest_of_plain_git(repo: &Path) -> String {
         state.extend_from_slice(entry.as_bytes());
         state.push(0);
     }
-    format!("sha256:{:x}", Sha256::digest(&state))
+    canon_model::sha256_digest(&state)
 }
 
 /// The settings of the brief's matrix: each changes the shape of what git prints, or the files it lists.
@@ -371,7 +370,11 @@ fn gate_git_env_04_a_home_gitconfig_does_not_change_the_state_digest_of_a_dirty_
         let env = [("GIT_CONFIG_GLOBAL", file.display().to_string())];
         // `diff.relative` only acts from a subdirectory; canon runs git at the root, so the row is a guard, not a visible change.
         if key != "diff.relative" {
-            assert_ne!(plain_git_prints(repo, &file), plain_git_prints(repo, Path::new("/dev/null")), "{key}={value}: the precondition, plain git prints this tree differently under the setting");
+            assert_ne!(
+                plain_git_prints(repo, &file),
+                plain_git_prints(repo, Path::new("/dev/null")),
+                "{key}={value}: the precondition, plain git prints this tree differently under the setting"
+            );
         }
         assert_eq!(
             pack(repo, &env),

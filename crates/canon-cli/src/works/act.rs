@@ -6,13 +6,13 @@ use serde_json::Value;
 
 use super::find::Found;
 use super::hold::Caller;
-use super::place::{writer, Place};
+use super::place::{Place, writer};
 use super::record::{self, Ids, Recorder};
 use super::report::WorkEventReport;
 use super::{found, own};
 use crate::cli::works::KeyArgs;
 use crate::cli::{AuthorArgs, RepoArgs};
-use crate::cli_error::{failed, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, failed};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
 

@@ -460,9 +460,11 @@ fn finding_settle_03_a_commit_settles_the_references_and_leaves_the_findings() {
     for record in &recorded {
         assert_eq!(record["reason"], "the change was never merged");
         assert_eq!(record["approver"], "Ana");
-        assert!(record["finding_identity"]
-            .as_str()
-            .is_some_and(|d| d.starts_with("sha256:")));
+        assert!(
+            record["finding_identity"]
+                .as_str()
+                .is_some_and(|d| d.starts_with("sha256:"))
+        );
         assert_eq!(record["missing"].as_array().map(Vec::len), Some(1));
         assert!(record["at"].is_string());
     }
@@ -596,7 +598,10 @@ fn dangling_violations(r: &Path) -> usize {
 fn finding_settle_06_the_gate_no_longer_counts_settled_references() {
     let (dir, _) = lost();
     let r = dir.path();
-    policy::put(r, "lint:\n  rules:\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    reference-dangling: error\n");
+    policy::put(
+        r,
+        "lint:\n  rules:\n    evidence-steps: { level: error, options: { scope: [building, verifying] } }\n    reference-dangling: error\n",
+    );
     assert_eq!(dangling_violations(r), 2);
     settle(r);
     assert_eq!(dangling_violations(r), 0);
@@ -628,7 +633,10 @@ fn finding_settle_07_an_open_blocker_still_blocks_after_it_is_settled() {
     GitTier::new(r.join(".canon/ledger"))
         .write(&subject)
         .expect("write the subject");
-    policy::put(r, "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n");
+    policy::put(
+        r,
+        "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n",
+    );
     commit(r);
     let blockers = |r: &Path| {
         json(&run(r, &["gate", "check"]))["data"]["violations"]
@@ -746,9 +754,11 @@ fn finding_settle_09_a_delegated_role_settles_and_the_record_names_the_delegatio
         assert_eq!(record["delegation"]["approver"], "Ana");
         assert_eq!(record["delegation"]["role"], "orchestrator");
         assert_eq!(record["delegation"]["actor"], "orch-1");
-        assert!(record["delegation"]["policy_digest"]
-            .as_str()
-            .is_some_and(|d| d.starts_with("sha256:")));
+        assert!(
+            record["delegation"]["policy_digest"]
+                .as_str()
+                .is_some_and(|d| d.starts_with("sha256:"))
+        );
     }
 }
 

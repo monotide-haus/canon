@@ -110,11 +110,7 @@ pub(crate) fn filled_commit(rev: &str) -> bool {
 
 /// `local` in a folder, `remote` on a server.
 pub(crate) fn or<'a>(local: &'a str, remote: &'a str) -> &'a str {
-    if served() {
-        remote
-    } else {
-        local
-    }
+    if served() { remote } else { local }
 }
 
 /// Whether the caller can run `command` where they are: a server's caller is offered what the server serves and what the
@@ -182,7 +178,10 @@ const GATE_SAID: &[(&str, &str)] = &[
         "says its work tree differed from HEAD",
         "says its files differed from its commit",
     ),
-    ("from a clean checkout", "from a CI job with nothing uncommitted"),
+    (
+        "from a clean checkout",
+        "from a CI job with nothing uncommitted",
+    ),
     (
         "git gave no answer about commit",
         "the server could not read commit",
@@ -195,7 +194,10 @@ const GATE_SAID: &[(&str, &str)] = &[
         "remove the cyclic record in `.canon/ledger/kind=scenario_state/`",
         "whoever runs the server removes the cyclic record",
     ),
-    ("so fix or restore it", "so whoever runs the server restores it"),
+    (
+        "so fix or restore it",
+        "so whoever runs the server restores it",
+    ),
     (
         "fix or remove the record",
         "whoever runs the server repairs the record",
@@ -267,8 +269,12 @@ pub(crate) fn risk_detail(rule: &str, subject: &str, detail: String) -> String {
         return detail;
     }
     match rule {
-        APPROVAL_LINE_RULE => format!("approved change `{subject}` has no matching `Approved:` display line in its brief (`canon briefs get {subject} --body` reads it)"),
-        _ if detail.contains(OPS_WITNESS) => format!("operation `{subject}` has no promoted preservation_event; whoever runs the server repairs it"),
+        APPROVAL_LINE_RULE => format!(
+            "approved change `{subject}` has no matching `Approved:` display line in its brief (`canon briefs get {subject} --body` reads it)"
+        ),
+        _ if detail.contains(OPS_WITNESS) => format!(
+            "operation `{subject}` has no promoted preservation_event; whoever runs the server repairs it"
+        ),
         _ => detail,
     }
 }
@@ -360,7 +366,9 @@ fn how_to_edit(path: &str) -> String {
     }
     if let Some((change, name)) = beside {
         let id = crate::texts::id_of(name).unwrap_or_else(|_| "<name>".to_string());
-        return format!("the file `{name}` of change `{change}` (`canon files put {id} --parent {change} --file <your file>`)");
+        return format!(
+            "the file `{name}` of change `{change}` (`canon files put {id} --parent {change} --file <your file>`)"
+        );
     }
     let id = Path::new(path)
         .extension()

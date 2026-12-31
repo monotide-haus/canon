@@ -291,16 +291,15 @@ fn replace_rfc3339(text: &str) -> String {
     let mut copied = 0;
     while i < bytes.len() {
         let boundary = i == 0 || !is_word_byte(bytes[i - 1]);
-        if boundary {
-            if let Some(len) = rfc3339_len(bytes, i) {
-                if bytes.get(i + len).is_none_or(|&c| !is_word_byte(c)) {
-                    out.push_str(&text[copied..i]);
-                    out.push_str("<ts>");
-                    i += len;
-                    copied = i;
-                    continue;
-                }
-            }
+        if boundary
+            && let Some(len) = rfc3339_len(bytes, i)
+            && bytes.get(i + len).is_none_or(|&c| !is_word_byte(c))
+        {
+            out.push_str(&text[copied..i]);
+            out.push_str("<ts>");
+            i += len;
+            copied = i;
+            continue;
         }
         i += 1;
     }
@@ -674,7 +673,11 @@ fn run_case(case: &Case, bless: bool) -> Result<(), String> {
         // (0.52, #180): no answer, whatever it is, may reach one.
         for (stream, actual) in [("out", &stdout), ("err", &stderr)] {
             if actual.contains(canon_cli::spec::STUB_MARKER) {
-                let _ = writeln!(failures, "step {n} (`{invocation}`): std{stream} carries the structure stage's stand-in schema ({}):\n{actual}", canon_cli::spec::STUB_MARKER);
+                let _ = writeln!(
+                    failures,
+                    "step {n} (`{invocation}`): std{stream} carries the structure stage's stand-in schema ({}):\n{actual}",
+                    canon_cli::spec::STUB_MARKER
+                );
             }
         }
 
@@ -689,11 +692,18 @@ fn run_case(case: &Case, bless: bool) -> Result<(), String> {
                 Ok(expected) => {
                     let (expected, actual) = (prose::output(&expected), prose::output(actual));
                     if expected != actual {
-                        let _ = writeln!(failures, "step {n} (`{invocation}`): std{stream} differs from expected/{n}.{stream} (sentences left out)\n{}", unified_diff(&expected, &actual));
+                        let _ = writeln!(
+                            failures,
+                            "step {n} (`{invocation}`): std{stream} differs from expected/{n}.{stream} (sentences left out)\n{}",
+                            unified_diff(&expected, &actual)
+                        );
                     }
                 }
                 Err(e) => {
-                    let _ = writeln!(failures, "step {n} (`{invocation}`): cannot read expected/{n}.{stream}: {e}\nactual std{stream}:\n{actual}");
+                    let _ = writeln!(
+                        failures,
+                        "step {n} (`{invocation}`): cannot read expected/{n}.{stream}: {e}\nactual std{stream}:\n{actual}"
+                    );
                 }
             }
         }
@@ -857,9 +867,16 @@ fn mismatch_diff_is_unified_with_context() {
 #[test]
 fn the_inputs_digest_rule_rewrites_that_digest_and_no_other() {
     let digest = "0123456789abcdef".repeat(4);
-    let text = format!("{{\"inputs\":{{\"digest\":\"sha256:{digest}\",\"files\":[]}},\"planDigest\":\"sha256:{digest}\"}}");
+    let text = format!(
+        "{{\"inputs\":{{\"digest\":\"sha256:{digest}\",\"files\":[]}},\"planDigest\":\"sha256:{digest}\"}}"
+    );
     let got = normalize(&text, &[]);
-    assert_eq!(got, format!("{{\"inputs\":{{\"digest\":\"sha256:<inputs>\",\"files\":[]}},\"planDigest\":\"sha256:{digest}\"}}"));
+    assert_eq!(
+        got,
+        format!(
+            "{{\"inputs\":{{\"digest\":\"sha256:<inputs>\",\"files\":[]}},\"planDigest\":\"sha256:{digest}\"}}"
+        )
+    );
     let short = "{\"inputs\":{\"digest\":\"sha256:0123\"}}";
     assert_eq!(
         normalize(short, &[]),

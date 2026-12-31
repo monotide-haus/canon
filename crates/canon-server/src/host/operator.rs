@@ -1,6 +1,6 @@
 //! What a person does with the records of a hosted repository: publishing them, and confirming what was replaced.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::refs::{forget, host_tips, is_in, now, object, tag, tags};
 use super::tend::hosted;
@@ -12,7 +12,7 @@ use crate::lfs;
 use crate::run::{
     Acting, Caller, Invocation, Kind, Operations, Output, Repositories, Repository, StoreError,
 };
-use crate::store::{records_tip, refill, unavailable, Store};
+use crate::store::{Store, records_tip, refill, unavailable};
 
 /// `canon-server publish`: put the records on a host whose branch somebody emptied, and make the attached files whole on both
 /// sides: the host gets those it lost, the server those it does not have.
@@ -35,10 +35,10 @@ pub fn publish(store: &Store, repository: &Repository) -> Result<Value, StoreErr
             .map_err(unavailable)?;
         // writes nobody got an answer to go with the rest: a repeat of one finds its record
         let mut end = records_tip(&folder)?;
-        if let Some(aside) = object(&folder, ASIDE)? {
-            if is_in(&folder, &end, &aside)? {
-                end = aside;
-            }
+        if let Some(aside) = object(&folder, ASIDE)?
+            && is_in(&folder, &end, &aside)?
+        {
+            end = aside;
         }
         store
             .send_all(repository, &folder, &remote, &end)

@@ -10,11 +10,10 @@ mod records;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use canon_model::jcs::record_jcs_digest;
 use canon_model::RecordKind;
+use canon_model::jcs::record_jcs_digest;
 use canon_store::git_tier::GitTier;
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
@@ -132,7 +131,10 @@ fn seed_repo() -> TempDir {
         "canon.yaml",
         "storage:\n  attachments: git\nwrite:\n  promote: auto\n",
     );
-    policy::put(r, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        r,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     write_file(
         r,
         ".canon/specs/kind=feature/area=auth/login.feature",
@@ -236,7 +238,7 @@ fn format_envelope_01_digest_authority_activity_and_tamper_failure() {
     let r = dir.path();
 
     let policy_bytes = std::fs::read(r.join(".canon/policy.yaml")).unwrap();
-    let policy_sha = format!("sha256:{:x}", Sha256::digest(&policy_bytes));
+    let policy_sha = canon_model::sha256_digest(&policy_bytes);
 
     ok(
         r,
@@ -706,9 +708,10 @@ fn format_provenance_01_relayed_brief_format2_crash_recovery_and_failures() {
     let brief_text = std::fs::read_to_string(r.join(".canon/changes/add-mfa/brief.md")).unwrap();
     assert!(brief_text.contains("(approval)"), "{brief_text}");
     // 0.58b F4: relayed provenance lives directly on the `change_state` `approved` record, not `approval-relay.json`.
-    assert!(!r
-        .join(".canon/changes/add-mfa/approval-relay.json")
-        .exists());
+    assert!(
+        !r.join(".canon/changes/add-mfa/approval-relay.json")
+            .exists()
+    );
     let cs_records: Vec<Value> = ledger_files(r, "change_state")
         .iter()
         .map(|p| read_json(p))
@@ -1399,7 +1402,7 @@ fn format_registry_01_kinds_registry_lists_stable_and_withdrawn_kinds() {
     for entry in &stable {
         let schema_path = entry["schema"]["path"].as_str().expect("schema.path");
         let bytes = std::fs::read(root.join(schema_path)).unwrap();
-        let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
+        let actual = canon_model::sha256_digest(&bytes);
         assert_eq!(entry["schema_digest"].as_str(), Some(actual.as_str()));
         assert_eq!(
             entry["decision"].as_str(),

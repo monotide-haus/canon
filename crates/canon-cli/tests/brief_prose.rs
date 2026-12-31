@@ -201,8 +201,10 @@ fn authoring_brief_check_01_a_brief_is_judged_in_the_language_it_is_written_in()
         (Some("en"), Some("detected")),
         "{report}"
     );
-    assert!(stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
-        .contains("language: en (detected)"));
+    assert!(
+        stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
+            .contains("language: en (detected)")
+    );
 
     // The same Korean that the `en` rules would have waved through is judged by the `ko` rules.
     write_brief(dir.path(), &fixture("bad-ko-tidepool.md"));
@@ -268,7 +270,11 @@ fn authoring_brief_check_02_a_configured_language_overrides_and_a_disagreeing_te
     );
     let under_en = judged(Some("en"), &dated);
     let found = hits(&under_en, "prose.decision-history");
-    assert_eq!(found.len(), 1, "configured en: the date is one finding and the Korean phrase sentence draws none: {under_en}");
+    assert_eq!(
+        found.len(),
+        1,
+        "configured en: the date is one finding and the Korean phrase sentence draws none: {under_en}"
+    );
     assert_eq!(found[0]["matched"], "2026-09-14");
     assert_eq!(
         hits(&judged(None, &dated), "prose.decision-history").len(),
@@ -287,8 +293,10 @@ fn authoring_brief_check_02_a_configured_language_overrides_and_a_disagreeing_te
         report.get("languageNote").is_none() && report["languageSource"] == "configured",
         "{report}"
     );
-    assert!(stdout(&run(ko.path(), &["briefs", "check", "add-login"]))
-        .contains("language: ko (configured)"));
+    assert!(
+        stdout(&run(ko.path(), &["briefs", "check", "add-login"]))
+            .contains("language: ko (configured)")
+    );
 }
 
 /// authoring.brief-check.03: a section whose own script differs from the
@@ -408,7 +416,15 @@ fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules_but_
         "忙碌时段的绘制由 `src/calendar/blocks.ts:42` 负责（按组织者的时区，重叠时合并，不显示标题）。 ==**不绘制事件标题。**==",
         "- F1: 添加受邀者后绘制忙碌时段。 ==**不绘制标题。**==",
         "无。",
-        ["意图", "期望结果", "用户流程", "步骤详情", "验收条件", "问题与假设", "不在范围内"],
+        [
+            "意图",
+            "期望结果",
+            "用户流程",
+            "步骤详情",
+            "验收条件",
+            "问题与假设",
+            "不在范围内",
+        ],
     );
     let report = judged(None, &zh);
     assert_eq!(
@@ -438,8 +454,10 @@ fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules_but_
         rules(&report).contains(&"brief.section-missing".to_string()),
         "{report}"
     );
-    assert!(stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
-        .contains("language: zh (detected)"));
+    assert!(
+        stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
+            .contains("language: zh (detected)")
+    );
 }
 
 /// authoring.brief-check.05: Intent and Questions get the phrase rules
@@ -449,13 +467,26 @@ fn authoring_brief_check_04_chinese_script_is_named_and_gets_no_prose_rules_but_
 fn authoring_brief_check_05_intent_and_questions_are_judged_with_the_style_rules() {
     let en = fixture("good-en-cobalt.md");
     let long_sentence = "word ".repeat(40);
-    let text = swap(&en, "Team members pick meeting times without seeing who is busy.", &format!("Therefore it is important that members see who is busy, {long_sentence}see `PickerState` and src/picker/state.rs. We decided this on 2026-10-01."));
+    let text = swap(
+        &en,
+        "Team members pick meeting times without seeing who is busy.",
+        &format!(
+            "Therefore it is important that members see who is busy, {long_sentence}see `PickerState` and src/picker/state.rs. We decided this on 2026-10-01."
+        ),
+    );
     let text = swap(
         &text,
         "- Assumed: invitees outside the organization share no calendar by default.",
         "- Is this very hard to build, see `slot_picker` in docs/notes.md?",
     );
-    let text = swap(&text, "Recurring meetings.", &format!("Therefore it is important to skip recurring meetings, see `rrule_parser` and src/rrule.rs, decided on 2026-10-02. {}", "Recurring meetings are not part of this change. ".repeat(20)));
+    let text = swap(
+        &text,
+        "Recurring meetings.",
+        &format!(
+            "Therefore it is important to skip recurring meetings, see `rrule_parser` and src/rrule.rs, decided on 2026-10-02. {}",
+            "Recurring meetings are not part of this change. ".repeat(20)
+        ),
+    );
     let report = judged(None, &text);
     let intent = rules_in(&report, "intent");
     for rule in [
@@ -502,7 +533,11 @@ fn authoring_brief_check_05_intent_and_questions_are_judged_with_the_style_rules
 #[test]
 fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_one_source_line() {
     let en = fixture("good-en-cobalt.md");
-    let cited = swap(&en, "- Blocks are drawn in the organizer's time zone.", "- Blocks are drawn in the organizer's time zone (see src/calendar/blocks.ts:42 and `BlockLayout::draw()`).");
+    let cited = swap(
+        &en,
+        "- Blocks are drawn in the organizer's time zone.",
+        "- Blocks are drawn in the organizer's time zone (see src/calendar/blocks.ts:42 and `BlockLayout::draw()`).",
+    );
     let report = judged(None, &cited);
     let found = hits(&report, "prose.code-citation");
     assert_eq!(found.len(), 1, "{report}");
@@ -556,7 +591,11 @@ fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_on
         );
     }
     // A command, a slash between words and a name written with a capital are not citations.
-    let commands = swap(&en, "- The invitee row shows the label and no blocks.", "- Run `canon brief check`, read/write access, src/dst pairs and an `iPhone` user on GitHub show the label and no blocks.");
+    let commands = swap(
+        &en,
+        "- The invitee row shows the label and no blocks.",
+        "- Run `canon brief check`, read/write access, src/dst pairs and an `iPhone` user on GitHub show the label and no blocks.",
+    );
     assert!(hits(&judged(None, &commands), "prose.code-citation").is_empty());
     // A product written like a file reads as one.
     for product in ["App.js", "Next.js"] {
@@ -593,7 +632,11 @@ fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_on
 #[test]
 fn authoring_brief_check_07_asides_above_the_density_are_flagged() {
     let ko = fixture("good-ko-lantern.md");
-    let dense = swap(&ko, "- 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.", "- 반납함은 책 태그를 읽고 (근거리 무선) 대출 목록에서 (서버 기준) 해당 책을 지운다 (지연 없이).");
+    let dense = swap(
+        &ko,
+        "- 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.",
+        "- 반납함은 책 태그를 읽고 (근거리 무선) 대출 목록에서 (서버 기준) 해당 책을 지운다 (지연 없이).",
+    );
     let report = judged(None, &dense);
     let found = hits(&report, "prose.parenthetical");
     assert_eq!(found.len(), 1, "{report}");
@@ -601,9 +644,17 @@ fn authoring_brief_check_07_asides_above_the_density_are_flagged() {
     assert_eq!(found[0]["excerpt"], "(근거리 무선)");
 
     // Two asides, and labels such as (F1) or (30초), do not count.
-    let few = swap(&ko, "- 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.", "- 반납함은 책 태그를 읽고 (근거리 무선) 대출 목록에서 (서버 기준) 해당 책을 지운다 (F1) (30초) (ms).");
+    let few = swap(
+        &ko,
+        "- 반납함은 책 태그를 읽고 대출 목록에서 해당 책을 지운다.",
+        "- 반납함은 책 태그를 읽고 (근거리 무선) 대출 목록에서 (서버 기준) 해당 책을 지운다 (F1) (30초) (ms).",
+    );
     assert!(hits(&judged(None, &few), "prose.parenthetical").is_empty());
-    let en = swap(&fixture("good-en-cobalt.md"), "- Blocks are drawn in the organizer's time zone.", "- Blocks are drawn (in the organizer's time zone) for every invitee (as busy), merged (when they overlap).");
+    let en = swap(
+        &fixture("good-en-cobalt.md"),
+        "- Blocks are drawn in the organizer's time zone.",
+        "- Blocks are drawn (in the organizer's time zone) for every invitee (as busy), merged (when they overlap).",
+    );
     assert_eq!(hits(&judged(None, &en), "prose.parenthetical").len(), 1);
 }
 
@@ -620,7 +671,11 @@ fn authoring_brief_check_08_dates_and_decision_notes_are_history_not_behavior() 
         "무인 반납함은 책을 넣어도",
         "2026-09-14 회의에서 결정했으며 무인 반납함은 책을 넣어도",
     );
-    let text = swap(&text, "- 태그를 읽지 못하면 책을 되돌려 주고 대출 목록은 바꾸지 않는다.", "- 태그를 읽지 못하면 책을 되돌려 주고 대출 목록은 바꾸지 않는다. 이 동작은 10월 21일부터 적용한다.");
+    let text = swap(
+        &text,
+        "- 태그를 읽지 못하면 책을 되돌려 주고 대출 목록은 바꾸지 않는다.",
+        "- 태그를 읽지 못하면 책을 되돌려 주고 대출 목록은 바꾸지 않는다. 이 동작은 10월 21일부터 적용한다.",
+    );
     let text = swap(
         &text,
         "- 영수증 용지가 떨어지면 화면 영수증만 보여 주는 것으로 가정한다.",
@@ -741,7 +796,11 @@ fn authoring_brief_check_09_stock_ai_vocabulary_is_named_in_each_language() {
 #[test]
 fn authoring_brief_check_10_a_korean_sentence_not_ending_in_da_is_flagged() {
     let ko = fixture("good-ko-lantern.md");
-    let text = swap(&ko, "- 문자 수신에 동의한 이용자에게는 같은 내용을 문자로도 보낸다.", "- 문자 수신에 동의한 이용자에게는 같은 내용을 문자로도 보냅니다.\n- 영수증을 확인하세요.\n- 다음 화면으로 넘어갑시다.\n- 책을 다시 넣어라.\n- 영수증 화면.");
+    let text = swap(
+        &ko,
+        "- 문자 수신에 동의한 이용자에게는 같은 내용을 문자로도 보낸다.",
+        "- 문자 수신에 동의한 이용자에게는 같은 내용을 문자로도 보냅니다.\n- 영수증을 확인하세요.\n- 다음 화면으로 넘어갑시다.\n- 책을 다시 넣어라.\n- 영수증 화면.",
+    );
     let report = judged(None, &text);
     let endings: Vec<String> = hits(&report, "prose.ko-ending")
         .iter()
@@ -752,10 +811,12 @@ fn authoring_brief_check_10_a_korean_sentence_not_ending_in_da_is_flagged() {
     // The polite `~세요` is prose.colloquial's, not reported twice.
     let colloquial = hits(&report, "prose.colloquial");
     assert_eq!(colloquial.len(), 1, "{report}");
-    assert!(colloquial[0]["excerpt"]
-        .as_str()
-        .unwrap()
-        .contains("확인하세요"));
+    assert!(
+        colloquial[0]["excerpt"]
+            .as_str()
+            .unwrap()
+            .contains("확인하세요")
+    );
     // A flow step is exempt; English text never gets the rule.
     let flow = swap(&ko, "→ 영수증 화면이 열린다.", "→ 영수증 화면이 열립니다.");
     assert!(
@@ -920,7 +981,11 @@ fn authoring_brief_check_12_a_waiver_clears_each_new_advisory_rule_in_its_sectio
         "{report}"
     );
     // The matched value is its own field: a date past the 80-character excerpt is still matched.
-    let long = swap(&ko, "- 태그를 읽지 못하면 책을 되돌려 주고 대출 목록은 바꾸지 않는다.", "- 이용자가 반납함 앞에서 책을 넣고 화면에 뜨는 안내를 읽은 뒤 영수증을 받아 가는 동안 연체 요금은 계속 계산되며 대출 목록에서 책이 빠지기 전까지 하루 단위로 쌓이고 이 요금은 2026-12-01부터 붙는다.");
+    let long = swap(
+        &ko,
+        "- 태그를 읽지 못하면 책을 되돌려 주고 대출 목록은 바꾸지 않는다.",
+        "- 이용자가 반납함 앞에서 책을 넣고 화면에 뜨는 안내를 읽은 뒤 영수증을 받아 가는 동안 연체 요금은 계속 계산되며 대출 목록에서 책이 빠지기 전까지 하루 단위로 쌓이고 이 요금은 2026-12-01부터 붙는다.",
+    );
     let unwaived = judged(None, &long);
     let cut = hits(&unwaived, "prose.decision-history")[0]["excerpt"]
         .as_str()
@@ -1349,9 +1414,11 @@ fn authoring_brief_check_27_a_language_that_is_not_a_tag_is_refused() {
         "nothing is written on a refused tag"
     );
     ok(dir.path(), &["init", "--no-harness", "--language", "ja"]);
-    assert!(std::fs::read_to_string(dir.path().join("canon.yaml"))
-        .unwrap()
-        .contains("language: ja"));
+    assert!(
+        std::fs::read_to_string(dir.path().join("canon.yaml"))
+            .unwrap()
+            .contains("language: ja")
+    );
 }
 
 /// authoring.brief-check.28: weak and redundant phrases are
@@ -1543,8 +1610,10 @@ fn authoring_brief_check_32_a_brief_in_japanese_with_no_language_gets_the_japane
         "{report}"
     );
     assert_eq!(rules(&report), Vec::<String>::new(), "{report}");
-    assert!(stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
-        .contains("language: ja (detected)"));
+    assert!(
+        stdout(&run(dir.path(), &["briefs", "check", "add-login"]))
+            .contains("language: ja (detected)")
+    );
 
     // Every list answers here: wording, ending, and the shared ids.
     let text = swap(
@@ -1871,7 +1940,9 @@ fn brief_codecite_07_a_shipped_brief_skips_the_draft_blockers() {
 /// brief.codecite.08 (F5): canon's own file names, settings keys, error codes and option keys pass unlisted.
 #[test]
 fn brief_codecite_08_canon_names_pass_unlisted() {
-    let text = with_detail("- Run `canon briefs check` and read canon.yaml and .canon/changes/add-login/brief.md.\n- With briefs.require_refs on, a stale approval answers BRIEF_APPROVAL_STALE and takes `planDigest`.\n- The tide.require_refs switch stays off.");
+    let text = with_detail(
+        "- Run `canon briefs check` and read canon.yaml and .canon/changes/add-login/brief.md.\n- With briefs.require_refs on, a stale approval answers BRIEF_APPROVAL_STALE and takes `planDigest`.\n- The tide.require_refs switch stays off.",
+    );
     let (code, report) = checked(&text);
     assert_eq!(code, 1, "{report}");
     assert_eq!(
@@ -1884,7 +1955,9 @@ fn brief_codecite_08_canon_names_pass_unlisted() {
 /// brief.codecite.09 (F5): a plain camel-case word passes; with parentheses, or in code, it blocks.
 #[test]
 fn brief_codecite_09_plain_camel_case_passes_and_a_call_blocks() {
-    let text = with_detail("- The organizer connects GitHub to the picker.\n- The picker keeps holdTimer running.\n- The picker then calls holdTimer() once.\n- The `slotPicker` label stays.");
+    let text = with_detail(
+        "- The organizer connects GitHub to the picker.\n- The picker keeps holdTimer running.\n- The picker then calls holdTimer() once.\n- The `slotPicker` label stays.",
+    );
     let (code, report) = checked(&text);
     assert_eq!(code, 1, "{report}");
     assert_eq!(

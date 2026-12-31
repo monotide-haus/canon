@@ -488,7 +488,11 @@ fn every_read_leaf_leaves_the_repo_tree_unchanged_or_declares_its_write() {
     }
     for (leaf, detail) in &leaves {
         if detail["effectNote"].is_string() {
-            assert!(ALLOWED_WRITES.iter().any(|(l, _)| l == leaf) || INDEX_REFRESH_LEAVES.contains(&leaf.as_str()), "`{leaf}` declares a read-effect note the test does not know: add it to ALLOWED_WRITES");
+            assert!(
+                ALLOWED_WRITES.iter().any(|(l, _)| l == leaf)
+                    || INDEX_REFRESH_LEAVES.contains(&leaf.as_str()),
+                "`{leaf}` declares a read-effect note the test does not know: add it to ALLOWED_WRITES"
+            );
         }
     }
 
@@ -559,8 +563,8 @@ fn stdout_on_copy(base: &Path, home: &Path, sync_first: bool, args: &[&str]) -> 
 }
 
 #[test]
-fn stale_index_status_and_gate_check_grade_a_stale_index_as_a_sync_would_leave_it_without_writing_it(
-) {
+fn stale_index_status_and_gate_check_grade_a_stale_index_as_a_sync_would_leave_it_without_writing_it()
+ {
     let home = TempDir::new().unwrap();
     let base = fixture(home.path());
     for args in [

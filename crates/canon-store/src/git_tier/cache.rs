@@ -118,10 +118,10 @@ pub(crate) fn read_validated(
     candidate: &Candidate,
 ) -> Result<Result<RawRecord, EvidenceViolation>, StoreError> {
     let bytes = read_counted(&candidate.absolute)?;
-    if let Some(dir) = candidate.absolute.parent() {
-        if let Some(count) = READS.lock().expect("read count lock poisoned").get_mut(dir) {
-            count.bodies += 1;
-        }
+    if let Some(dir) = candidate.absolute.parent()
+        && let Some(count) = READS.lock().expect("read count lock poisoned").get_mut(dir)
+    {
+        count.bodies += 1;
     }
     Ok(validate_file(
         kind,

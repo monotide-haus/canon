@@ -18,7 +18,7 @@ use crate::brief_bind::Judge;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::review::{
-    ensure_review_dir, same_review_kind, stored_review_id, ReviewEntry, ReviewReport,
+    ReviewEntry, ReviewReport, ensure_review_dir, same_review_kind, stored_review_id,
 };
 
 /// `canon reviews brief`'s arguments: one library path, the leaf's flags.
@@ -184,7 +184,7 @@ pub fn run_brief(repo: &Path, args: &PlanArgs) -> u8 {
                 crate::read_cause::brief_code(&e),
                 format!("cannot read `{}`: {e}", checked.brief),
             ))
-            .emit(COMMAND, args.json)
+            .emit(COMMAND, args.json);
         }
     };
     let (now, read) = match crate::brief_bind::bind(&repo, &text) {

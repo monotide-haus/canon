@@ -19,13 +19,19 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::sync::LazyLock;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// The names of the options whose commands do not share a domain or a set of values, and why: each is a decision of another change.
 const ALLOWED: &[(&str, &str)] = &[
-    ("kind", "the set of values differs by command (the contract's L1.one-meaning-values asks for one meaning, as a SHOULD; a change of its own)"),
-    ("verdict", "`review brief --verdict` is the plan review's `approve|revise`, `evidence add --verdict` the evidence's (0.46: `canon-0-46-approval-delegation`)"),
+    (
+        "kind",
+        "the set of values differs by command (the contract's L1.one-meaning-values asks for one meaning, as a SHOULD; a change of its own)",
+    ),
+    (
+        "verdict",
+        "`review brief --verdict` is the plan review's `approve|revise`, `evidence add --verdict` the evidence's (0.46: `canon-0-46-approval-delegation`)",
+    ),
 ];
 
 // ---------------------------------------------------------------------------
@@ -240,13 +246,13 @@ fn sweep_problems(docs: &[&Value], allowed: &[&str]) -> Vec<String> {
         let members: Vec<BTreeSet<&str>> =
             sets.keys().map(|set| set.split(',').collect()).collect();
         let widest = members.iter().max_by_key(|set| set.len());
-        if let Some(widest) = widest {
-            if members.iter().any(|set| !set.is_subset(widest)) {
-                problems.push(format!(
-                    "`--{name}` has closed sets that are not nested: {:?}",
-                    sets.keys().collect::<Vec<_>>()
-                ));
-            }
+        if let Some(widest) = widest
+            && members.iter().any(|set| !set.is_subset(widest))
+        {
+            problems.push(format!(
+                "`--{name}` has closed sets that are not nested: {:?}",
+                sets.keys().collect::<Vec<_>>()
+            ));
         }
     }
     problems
@@ -279,12 +285,14 @@ fn atip_optionvalues_01_project_role_and_domain_take_a_kebab_slug_and_nothing_el
         "every command that has an id option was read"
     );
     // The reviewer-only refusal of `divergence accept --role` is a validator beside the domain, not a second domain.
-    assert!(doc_of("divergences accept")["validators"]
-        .as_array()
-        .expect("validators")
-        .iter()
-        .any(|validator| validator["code"] == "DIVERGENCE_DENIED"
-            && validator["arguments"] == json!(["role"])));
+    assert!(
+        doc_of("divergences accept")["validators"]
+            .as_array()
+            .expect("validators")
+            .iter()
+            .any(|validator| validator["code"] == "DIVERGENCE_DENIED"
+                && validator["arguments"] == json!(["role"]))
+    );
     // Values inside the grammar are taken where the call can run.
     assert_ok(&[
         "features",
@@ -320,8 +328,8 @@ fn atip_optionvalues_01_project_role_and_domain_take_a_kebab_slug_and_nothing_el
 }
 
 #[test]
-fn atip_optionvalues_02_a_value_that_is_no_kebab_slug_is_refused_with_exit_2_and_nothing_is_written(
-) {
+fn atip_optionvalues_02_a_value_that_is_no_kebab_slug_is_refused_with_exit_2_and_nothing_is_written()
+ {
     // `--project a-` and `--project a--b` were taken in 0.36.0.
     for value in ["a-", "a--b", "-a", "A", "a_b", "a b", ""] {
         let project = format!("--project={value}");
@@ -611,8 +619,8 @@ const REFUSED: &[&str] = &[
 ];
 
 #[test]
-fn atip_optionvalues_04_a_blank_name_or_one_with_a_control_character_or_a_line_break_inside_is_refused(
-) {
+fn atip_optionvalues_04_a_blank_name_or_one_with_a_control_character_or_a_line_break_inside_is_refused()
+ {
     let mut cells = 0;
     for doc in docs() {
         for name in TEXT_OPTIONS {
@@ -899,8 +907,7 @@ fn atip_optionvalues_05_the_tool_of_a_relayed_approval_is_one_word_the_same_on_t
         let doc = doc_of(command);
         assert_eq!(
             option_of(doc, "relayed-via").expect("--relayed-via")["domain"]["pattern"],
-            option_of(doc_of("briefs approve"), "relayed-via").expect("--relayed-via")["domain"]
-                ["pattern"],
+            option_of(doc_of("briefs approve"), "relayed-via").expect("--relayed-via")["domain"]["pattern"],
             "{command}"
         );
         let validator = doc["validators"]
@@ -1091,8 +1098,8 @@ fn atip_optionvalues_06_a_sentence_is_trimmed_and_the_trimmed_value_is_what_is_r
 }
 
 #[test]
-fn atip_optionvalues_07_a_blank_sentence_or_one_with_a_control_character_or_a_line_break_is_outside_its_domain(
-) {
+fn atip_optionvalues_07_a_blank_sentence_or_one_with_a_control_character_or_a_line_break_is_outside_its_domain()
+ {
     let cases: &[(&[&str], &str)] = &[
         (
             &[
@@ -1351,8 +1358,8 @@ fn atip_optionvalues_07_a_blank_reference_of_a_closing_leaf_is_outside_the_item_
 // atip.optionvalues.08 - 09 (F4): one key for `--regime`.
 
 #[test]
-fn atip_optionvalues_08_retrieve_and_dispatch_begin_declare_the_same_regime_key_and_take_the_same_keys(
-) {
+fn atip_optionvalues_08_retrieve_and_dispatch_begin_declare_the_same_regime_key_and_take_the_same_keys()
+ {
     let retrieve = option_of(doc_of("retrieve"), "regime").expect("retrieve --regime");
     let begin = option_of(doc_of("runs create"), "regime").expect("dispatch begin --regime");
     assert_eq!(
@@ -1398,8 +1405,8 @@ fn atip_optionvalues_08_retrieve_and_dispatch_begin_declare_the_same_regime_key_
 }
 
 #[test]
-fn atip_optionvalues_09_a_key_of_three_parts_or_with_a_space_is_refused_by_dispatch_begin_as_retrieve_refuses_it(
-) {
+fn atip_optionvalues_09_a_key_of_three_parts_or_with_a_space_is_refused_by_dispatch_begin_as_retrieve_refuses_it()
+ {
     for key in [
         "reviewer/canon/join-spine",
         "reviewer/can on/join-spine/9c93d024b1a2",
@@ -1456,8 +1463,8 @@ fn atip_optionvalues_09_a_key_of_three_parts_or_with_a_space_is_refused_by_dispa
 // atip.optionvalues.10 - 11 (F5): the bounds.
 
 #[test]
-fn atip_optionvalues_10_round_and_limit_start_at_1_and_a_finding_is_closed_by_fixed_rejected_or_deferred(
-) {
+fn atip_optionvalues_10_round_and_limit_start_at_1_and_a_finding_is_closed_by_fixed_rejected_or_deferred()
+ {
     for doc in docs() {
         for name in ["round", "limit"] {
             if let Some(option) = option_of(doc, name) {
@@ -1556,8 +1563,8 @@ fn atip_optionvalues_10_round_and_limit_start_at_1_and_a_finding_is_closed_by_fi
 }
 
 #[test]
-fn atip_optionvalues_11_round_0_limit_0_and_closing_a_finding_to_open_are_refused_with_exit_2_and_nothing_is_recorded(
-) {
+fn atip_optionvalues_11_round_0_limit_0_and_closing_a_finding_to_open_are_refused_with_exit_2_and_nothing_is_recorded()
+ {
     for command in ["add", "defer", "resolve"] {
         let mut argv = vec![
             "divergences",

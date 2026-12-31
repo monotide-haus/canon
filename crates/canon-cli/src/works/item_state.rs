@@ -28,7 +28,7 @@ use std::path::Path;
 
 use canon_model::envelope::RecordKind;
 use canon_model::work_event::NotCompared;
-use canon_model::{paths, ItemContent, ItemEvent};
+use canon_model::{ItemContent, ItemEvent, paths};
 use chrono::{DateTime, NaiveDate, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -37,8 +37,8 @@ use super::db::DbError;
 use super::items::{Items, LeftOut, SourceRow};
 use super::place::Place;
 use crate::cli_error::CliError;
-use crate::items::scenarios::{self, Gate, Scenarios};
 use crate::items::Lines;
+use crate::items::scenarios::{self, Gate, Scenarios};
 
 /// The state of an item, in the order in which one wins over another.
 #[derive(
@@ -566,10 +566,10 @@ impl States {
         works: &BTreeSet<&About>,
     ) -> (ItemState, Vec<Ground>) {
         let word = self.word(item);
-        if let Some(line) = word {
-            if matches!(line.content, ItemContent::Note { .. }) {
-                return (ItemState::Note, vec![Ground::of_line(line)]);
-            }
+        if let Some(line) = word
+            && matches!(line.content, ItemContent::Note { .. })
+        {
+            return (ItemState::Note, vec![Ground::of_line(line)]);
         }
         let became = self.lines.became(item);
         let before: Vec<&str> = became.iter().map(|(from, _)| *from).collect();
@@ -828,7 +828,7 @@ pub(crate) fn private_not_counted(place: &Place) -> Result<usize, DbError> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{json, Value};
+    use serde_json::{Value, json};
 
     use super::*;
 

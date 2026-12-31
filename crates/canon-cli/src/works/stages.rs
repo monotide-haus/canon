@@ -3,17 +3,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_model::WorkContent;
 use canon_model::files::canon_yaml::{WorkStageProfile, WorkStageRule};
 use canon_model::work_event::{WorkKind, WorkOpening, WorkReceipt, WorkStageAssignment};
-use canon_model::WorkContent;
-use sha2::{Digest, Sha256};
 
 use super::arguments::at;
 use super::find::Found;
 use super::place::Place;
 use super::report::{WorkCheckDispatchReport, WorkStagePlan, WorkStagePlanEntry};
 use crate::cli::works::WorkOpenArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 use crate::workflow::define::{Config, Definitions};
 
 /// Explicit surface value declaring that a work has no configured surface profile.
@@ -80,19 +79,19 @@ pub(crate) fn check_args(args: &WorkOpenArgs) -> Result<(), CliError> {
     let mut seen_stages: BTreeMap<&str, &str> = BTreeMap::new();
     for raw in &args.stage_owner {
         let (stage, actor) = parse_kv(raw, "--stage-owner", "/stageOwner")?;
-        if let Some(prev) = seen_stages.insert(stage, actor) {
-            if prev != actor {
-                return Err(at(
-                    refused(
-                        "INPUT_INVALID",
-                        format!("stage `{stage}` is assigned two actors: `{prev}` and `{actor}`"),
-                    ),
-                    "/stageOwner",
-                )
-                .hint(atip::Hint::text(
-                    "pass each `--stage-owner <stage>=<actor>` once with one owner",
-                )));
-            }
+        if let Some(prev) = seen_stages.insert(stage, actor)
+            && prev != actor
+        {
+            return Err(at(
+                refused(
+                    "INPUT_INVALID",
+                    format!("stage `{stage}` is assigned two actors: `{prev}` and `{actor}`"),
+                ),
+                "/stageOwner",
+            )
+            .hint(atip::Hint::text(
+                "pass each `--stage-owner <stage>=<actor>` once with one owner",
+            )));
         }
     }
     let mut seen_intake: BTreeMap<&str, &str> = BTreeMap::new();
@@ -100,19 +99,19 @@ pub(crate) fn check_args(args: &WorkOpenArgs) -> Result<(), CliError> {
         let (key, value) = parse_kv(raw, "--intake", "/intake")?;
         crate::scaffold::one_line("intake key", key)?;
         crate::scaffold::one_line("intake value", value)?;
-        if let Some(prev) = seen_intake.insert(key, value) {
-            if prev != value {
-                return Err(at(
-                    refused(
-                        "INPUT_INVALID",
-                        format!("intake key `{key}` is given two values: `{prev}` and `{value}`"),
-                    ),
-                    "/intake",
-                )
-                .hint(atip::Hint::text(
-                    "pass each `--intake <key>=<value>` once with one value",
-                )));
-            }
+        if let Some(prev) = seen_intake.insert(key, value)
+            && prev != value
+        {
+            return Err(at(
+                refused(
+                    "INPUT_INVALID",
+                    format!("intake key `{key}` is given two values: `{prev}` and `{value}`"),
+                ),
+                "/intake",
+            )
+            .hint(atip::Hint::text(
+                "pass each `--intake <key>=<value>` once with one value",
+            )));
         }
     }
     Ok(())
@@ -240,10 +239,10 @@ fn active_profiles<'a>(
     kind: WorkKind,
 ) -> Vec<(&'a str, &'a WorkStageProfile)> {
     let mut matched: BTreeMap<&'a str, &'a WorkStageProfile> = BTreeMap::new();
-    if let Some(surface) = surface.filter(|s| *s != SURFACE_NONE) {
-        if let Some((k, profile)) = wf_config.work_stages.get_key_value(surface) {
-            matched.insert(k.as_str(), profile);
-        }
+    if let Some(surface) = surface.filter(|s| *s != SURFACE_NONE)
+        && let Some((k, profile)) = wf_config.work_stages.get_key_value(surface)
+    {
+        matched.insert(k.as_str(), profile);
     }
     for (k, profile) in &wf_config.work_stages {
         if profile.work_kinds.contains(&kind) {
@@ -356,7 +355,7 @@ fn read_prior_art_receipt(repo: &Path, given: &Path) -> Result<WorkReceipt, CliE
             "generate a JSON object receipt and pass its path with `--prior-art-receipt`",
         )));
     }
-    let digest = format!("sha256:{:x}", Sha256::digest(&bytes));
+    let digest = canon_model::sha256_digest(&bytes);
     Ok(WorkReceipt {
         path: given.to_string_lossy().to_string(),
         sha256: digest,
@@ -399,28 +398,27 @@ pub(crate) fn validate_open(
             choices.join(", ")
         ))));
     }
-    if let Some(surface) = args.surface.as_deref() {
-        if surface != SURFACE_NONE
-            && (surface_required || !wf_config.work_stages.is_empty())
-            && !wf_config.work_stages.contains_key(surface)
-        {
-            let choices = surface_choices(wf_config);
-            return Err(at(
-                refused(
-                    "INPUT_INVALID",
-                    format!(
-                        "unknown `--surface {surface}`; expected one of: {}",
-                        choices.join(", ")
-                    ),
+    if let Some(surface) = args.surface.as_deref()
+        && surface != SURFACE_NONE
+        && (surface_required || !wf_config.work_stages.is_empty())
+        && !wf_config.work_stages.contains_key(surface)
+    {
+        let choices = surface_choices(wf_config);
+        return Err(at(
+            refused(
+                "INPUT_INVALID",
+                format!(
+                    "unknown `--surface {surface}`; expected one of: {}",
+                    choices.join(", ")
                 ),
-                "/surface",
-            )
-            .expected(choices.iter().map(String::as_str))
-            .hint(atip::Hint::text(format!(
-                "pass `--surface none` or a profile declared under `workflows.work_stages`: {}",
-                choices.join(", ")
-            ))));
-        }
+            ),
+            "/surface",
+        )
+        .expected(choices.iter().map(String::as_str))
+        .hint(atip::Hint::text(format!(
+            "pass `--surface none` or a profile declared under `workflows.work_stages`: {}",
+            choices.join(", ")
+        ))));
     }
 
     let mut stage_map: BTreeMap<String, String> = BTreeMap::new();
@@ -681,29 +679,28 @@ pub(crate) fn validate_open(
         .transpose()?;
 
     // 6. If the caller claims the work on open (no `--no-claim`), verify the caller is allowed to hold stage 0.
-    if claims_on_open {
-        if let Some((_, first_rule)) = ordered_rules.first() {
-            let wf_patterns = workflow_role_actor_patterns(
-                defs.as_ref(),
-                &first_rule.id,
-                first_rule.workflow.as_deref(),
-                first_rule.role.as_deref(),
-                !first_rule.allowed_actors.is_empty(),
-            )?;
-            let first_owner = stage_map.get(&first_rule.id).map_or_default(String::as_str);
-            let has_patterns = !first_rule.allowed_actors.is_empty() || !wf_patterns.is_empty();
-            let opener_ok = if has_patterns {
-                actor_fits_stage_rule(opener, first_rule, &wf_patterns)
-            } else {
-                opener == first_owner
-            };
-            if !opener_ok {
-                let allowed = effective_patterns(first_rule, &wf_patterns);
-                let role_desc = first_rule
-                    .role
-                    .as_deref()
-                    .map_or_default(|r| format!(" (role `{r}`)"));
-                return Err(at(
+    if claims_on_open && let Some((_, first_rule)) = ordered_rules.first() {
+        let wf_patterns = workflow_role_actor_patterns(
+            defs.as_ref(),
+            &first_rule.id,
+            first_rule.workflow.as_deref(),
+            first_rule.role.as_deref(),
+            !first_rule.allowed_actors.is_empty(),
+        )?;
+        let first_owner = stage_map.get(&first_rule.id).map_or_default(String::as_str);
+        let has_patterns = !first_rule.allowed_actors.is_empty() || !wf_patterns.is_empty();
+        let opener_ok = if has_patterns {
+            actor_fits_stage_rule(opener, first_rule, &wf_patterns)
+        } else {
+            opener == first_owner
+        };
+        if !opener_ok {
+            let allowed = effective_patterns(first_rule, &wf_patterns);
+            let role_desc = first_rule
+                .role
+                .as_deref()
+                .map_or_default(|r| format!(" (role `{r}`)"));
+            return Err(at(
                     refused(
                         "WORK_STAGE_ROLE_DENIED",
                         format!(
@@ -723,7 +720,6 @@ pub(crate) fn validate_open(
                     "pass `--no-claim` so `{first_owner}` can claim stage `{}`, or have `{first_owner}` open it",
                     first_rule.id
                 ))));
-            }
         }
     }
 
@@ -741,12 +737,11 @@ pub(crate) fn active_stage_id<'a>(found: &'a Found, opening: &'a WorkOpening) ->
         return None;
     }
     for event in found.work.events.iter().rev() {
-        if let WorkContent::HandOver(hand) = &event.content {
-            if let Some(stage) = hand.stage.as_deref() {
-                if opening.stages.iter().any(|s| s.stage == stage) {
-                    return Some(stage);
-                }
-            }
+        if let WorkContent::HandOver(hand) = &event.content
+            && let Some(stage) = hand.stage.as_deref()
+            && opening.stages.iter().any(|s| s.stage == stage)
+        {
+            return Some(stage);
         }
     }
     opening.stages.first().map(|s| s.stage.as_str())

@@ -15,7 +15,6 @@ use canon_store::code_commit;
 use canon_store::git::GitCall;
 use rusqlite::params;
 use serde::Serialize;
-use sha2::{Digest as _, Sha256};
 
 use super::db::DbError;
 use super::find::Found;
@@ -67,7 +66,7 @@ pub(crate) struct Versions<'p> {
 }
 
 fn digest(bytes: &[u8]) -> String {
-    let mut value = format!("{:x}", Sha256::digest(bytes));
+    let mut value = canon_model::sha256_hex(bytes);
     value.truncate(DIGITS);
     value
 }

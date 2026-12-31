@@ -232,11 +232,13 @@ fn init_installs_the_stub_without_a_skills_tree() {
         &std::fs::read(repo.path().join(".canon/skills/.install-lock.json")).unwrap(),
     )
     .unwrap();
-    assert!(!lock["files"]
-        .as_object()
-        .unwrap()
-        .keys()
-        .any(|key| key.contains("/reference/")));
+    assert!(
+        !lock["files"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .any(|key| key.contains("/reference/"))
+    );
     let agents = std::fs::read_to_string(repo.path().join("AGENTS.md")).unwrap();
     assert!(
         agents.contains("canon skills get canon"),

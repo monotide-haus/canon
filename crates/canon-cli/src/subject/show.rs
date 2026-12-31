@@ -34,7 +34,7 @@ pub fn run_show(repo: &Path, subject_id: &SubjectId, json: bool) -> u8 {
     let ctx = match GateContext::load(GateCtx::from_repo(&repo), &schemas, Utc::now()) {
         Ok(ctx) => ctx,
         Err(e) => {
-            return crate::read_cause::repo_error(e.to_string()).emit("canon subjects get", json)
+            return crate::read_cause::repo_error(e.to_string()).emit("canon subjects get", json);
         }
     };
     let live_proof_waiting = canon_gate::proof::live_waiting(&ctx, &subject.subject_id).len();
@@ -127,7 +127,11 @@ pub(crate) fn report_review_guard(
     changes: usize,
 ) {
     if !policy.lint.problems().is_empty() {
-        crate::warn_err!("POLICY_SPEC_COVERAGE_INVALID", "canon subjects move: review guard skipped — what the policy{} asks of the lint rules cannot be told; `canon gate check` reports why", crate::served::within(canon_model::paths::POLICY_FILE));
+        crate::warn_err!(
+            "POLICY_SPEC_COVERAGE_INVALID",
+            "canon subjects move: review guard skipped — what the policy{} asks of the lint rules cannot be told; `canon gate check` reports why",
+            crate::served::within(canon_model::paths::POLICY_FILE)
+        );
         return;
     }
     let now = policy.lint.settings_at(At::Now);
@@ -140,8 +144,12 @@ pub(crate) fn report_review_guard(
             status_str(from),
             status_str(to)
         );
-        crate::human_err!("canon subjects move:   ran surface-review — adopting requires a current passing surface review (`verdict: pass`, `fidelity: shown`)");
-        crate::human_err!("canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings");
+        crate::human_err!(
+            "canon subjects move:   ran surface-review — adopting requires a current passing surface review (`verdict: pass`, `fidelity: shown`)"
+        );
+        crate::human_err!(
+            "canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings"
+        );
         return;
     }
     if !is_on(review) && !blockers.into_iter().any(is_on) {
@@ -153,8 +161,12 @@ pub(crate) fn report_review_guard(
         status_str(to)
     );
     if from == SubjectStatus::Shipped && to == SubjectStatus::Verifying {
-        crate::human_err!("canon subjects move:   skipped unreviewed-promotion — a reopen moves the subject back to fix its gaps; shipping again runs it");
-        crate::human_err!("canon subjects move:   skipped open-blocker — a reopen moves the subject back to fix its gaps; shipping again runs it");
+        crate::human_err!(
+            "canon subjects move:   skipped unreviewed-promotion — a reopen moves the subject back to fix its gaps; shipping again runs it"
+        );
+        crate::human_err!(
+            "canon subjects move:   skipped open-blocker — a reopen moves the subject back to fix its gaps; shipping again runs it"
+        );
         return;
     }
     // Why a check does not run: every rule of it is off, or none has the status in its scope.
@@ -190,7 +202,9 @@ pub(crate) fn report_review_guard(
     if let Some(why) = skipped(&blockers) {
         crate::human_err!("canon subjects move:   skipped open-blocker — {why}");
     } else {
-        crate::human_err!("canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings");
+        crate::human_err!(
+            "canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings"
+        );
     }
 }
 
@@ -267,7 +281,7 @@ pub(crate) fn project_steps(subject: &Subject) -> Vec<SubjectStepStatus> {
                     SubjectStatus::Verifying => 3,
                     SubjectStatus::Shipped => 4,
                     SubjectStatus::Adopted | SubjectStatus::Hotfixed | SubjectStatus::Retired => {
-                        return StepState::Skipped
+                        return StepState::Skipped;
                     }
                 };
                 if rank <= prior_rank {

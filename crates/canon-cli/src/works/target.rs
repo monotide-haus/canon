@@ -13,10 +13,10 @@
 
 use canon_model::work_event::WorkRow;
 
-use super::compare::{target, ItemRef, Target};
+use super::compare::{ItemRef, Target, target};
 use super::db::DbError;
 use super::place::Place;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// What `--for-repository` calls a work of no repository.
 pub(crate) const NONE: &str = "none";
@@ -156,7 +156,9 @@ pub(crate) fn targets(
         }
         if is_item && !item.is_item() {
             return Err(malformed(
-                format!("the work is for several repositories, and `{given}` does not say of which it is"),
+                format!(
+                    "the work is for several repositories, and `{given}` does not say of which it is"
+                ),
                 "write it as `<owner/name>:<source>#<item>`",
             ));
         }

@@ -11,7 +11,7 @@ use base64::Engine as _;
 use canon_model::server::is_private_address;
 use serde_json::Value;
 
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// The variable that names the file of the machine's identity token.
 pub const TOKEN_FILE_ENV: &str = "CANON_TOKEN_FILE";

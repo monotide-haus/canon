@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use canon_gate::lint::{Level, RuleId};
 use canon_gate::staleness::Unresolvable;
 use canon_gate::{FailureClass, GateContext, GateReport, Violation};
-use canon_model::{paths, ChangeId, EvidenceRecord, MilestoneContent, MilestoneEvent, RecordKind};
+use canon_model::{ChangeId, EvidenceRecord, MilestoneContent, MilestoneEvent, RecordKind, paths};
 use canon_policy::SchemaRegistry;
 use canon_store::code_commit;
 use canon_store::git_tier::GitTier;
@@ -26,9 +26,10 @@ use crate::gate::text::{
     warned_gaps,
 };
 use crate::gate::{
-    checked_ctx, collect_violations, Asked, GateAddedAssumption, GateAdvisory, GateAdvisoryMode,
-    GateAlcoaComplete, GateAlcoaOriginal, GateAlcoaSummary, GateAsked, GateCheckReport,
-    GatePassedOver, GateRemovedProperty, GateTriggerClaim, GateViolation, GateWaivedRequirement,
+    Asked, GateAddedAssumption, GateAdvisory, GateAdvisoryMode, GateAlcoaComplete,
+    GateAlcoaOriginal, GateAlcoaSummary, GateAsked, GateCheckReport, GatePassedOver,
+    GateRemovedProperty, GateTriggerClaim, GateViolation, GateWaivedRequirement, checked_ctx,
+    collect_violations,
 };
 use crate::pull_request::{PullRequest, Scope, Verdict};
 use crate::record_scope::Judged;
@@ -397,7 +398,10 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         && change.is_none()
         && asked_for.is_none();
     if unverifiable {
-        crate::say_raw!(json, "canon gate check: unverifiable — nothing to examine (0 scenarios, 0 subjects, 0 changes, 0 evidence records)\n");
+        crate::say_raw!(
+            json,
+            "canon gate check: unverifiable — nothing to examine (0 scenarios, 0 subjects, 0 changes, 0 evidence records)\n"
+        );
     } else {
         crate::say_raw!(json, "{}", format_gate_report(&report));
     }
@@ -601,7 +605,9 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             .collect();
         let by = format!("{}: warn", RuleId::EVIDENCE_STALE);
         let message = if total > LISTED {
-            format!("{total} cell(s) are stale by commits ({by}), the first {LISTED} are listed — not failing the gate")
+            format!(
+                "{total} cell(s) are stale by commits ({by}), the first {LISTED} are listed — not failing the gate"
+            )
         } else {
             format!("{total} cell(s) are stale by commits ({by}) — not failing the gate")
         };
@@ -627,7 +633,9 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
             .collect();
         let by = format!("{}: warn", RuleId::CI_RUN_STALE);
         let message = if total > LISTED {
-            format!("{total} ci-run staleness finding(s) ({by}), the first {LISTED} are listed — not failing the gate")
+            format!(
+                "{total} ci-run staleness finding(s) ({by}), the first {LISTED} are listed — not failing the gate"
+            )
         } else {
             format!("{total} ci-run staleness finding(s) ({by}) — not failing the gate")
         };
@@ -770,7 +778,11 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
                 "{} change(s) with unsettled workflow steps were not judged ({}{}); `canon gate check --change <id>` judges one",
                 unjudged.len(),
                 named.join(", "),
-                if unjudged.len() > named.len() { ", …" } else { "" }
+                if unjudged.len() > named.len() {
+                    ", …"
+                } else {
+                    ""
+                }
             );
             crate::say_raw!(json, "\nadvisory: {}\n", message);
             advisories.push(advisory("unjudged_workflows", message, named));
@@ -958,7 +970,11 @@ pub fn check(repo: &Path, asked: &CheckAsked<'_>, reads: Reads, json: bool) -> A
         }
         data.clean = false;
         data.unverifiable = Some(true);
-        Some(crate::coverage::unverifiable_error("canon gate check", "no scenario, subject, change or evidence record", "run `canon inventory sync` after authoring specs, or `canon context` to see what can be authored, then run `canon gate check` again"))
+        Some(crate::coverage::unverifiable_error(
+            "canon gate check",
+            "no scenario, subject, change or evidence record",
+            "run `canon inventory sync` after authoring specs, or `canon context` to see what can be authored, then run `canon gate check` again",
+        ))
     } else if clean {
         None
     } else {

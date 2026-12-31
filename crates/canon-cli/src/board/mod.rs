@@ -7,7 +7,7 @@ mod types;
 
 pub(crate) use delta::parse_since;
 pub use delta::{parse_since_arg, parse_since_shape_only};
-pub(crate) use portfolio::{print_portfolio_human, PortfolioBuilder};
+pub(crate) use portfolio::{PortfolioBuilder, print_portfolio_human};
 pub use types::*;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -20,24 +20,24 @@ use canon_policy::SchemaRegistry;
 use chrono::{DateTime, NaiveDate, Utc};
 
 use self::helpers::{
-    build_subjects, collect_live_changes, has_unverified_target, held_closed, is_work_held_up,
-    push_unread, quiet_bucket, read_git_tags, read_milestone_events, read_raw_roadmap_extras,
-    resolve_roadmap_path, standing_block_targets, BoardWorkLookup, ChangeMeta,
+    BoardWorkLookup, ChangeMeta, build_subjects, collect_live_changes, has_unverified_target,
+    held_closed, is_work_held_up, push_unread, quiet_bucket, read_git_tags, read_milestone_events,
+    read_raw_roadmap_extras, resolve_roadmap_path, standing_block_targets,
 };
 use crate::cli::top::BoardArgs;
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
 use crate::directives::DirectiveState;
 use crate::items::{Lines, States};
 use crate::roadmap::count::{
-    counted_items, judge, ChangeSeen, Judgement, Known, MilestoneState, Tree, Unread,
+    ChangeSeen, Judgement, Known, MilestoneState, Tree, Unread, counted_items, judge,
 };
 use crate::roadmap::cpm::{self, CpmMilestoneInput};
 use crate::roadmap::status_check::read_status_extras;
-use crate::roadmap::{load_roadmap_section, milestones, RoadmapHealth, StatusHealth};
+use crate::roadmap::{RoadmapHealth, StatusHealth, load_roadmap_section, milestones};
 use crate::works::compare::ItemRef;
 use crate::works::items::Items;
-use crate::works::list::{all_for_board, overdue, BoardWorkRow};
+use crate::works::list::{BoardWorkRow, all_for_board, overdue};
 use crate::works::place::{self, Place};
 use crate::works::{notices, view};
 
@@ -412,20 +412,20 @@ pub(crate) fn build_for_repo(
                 actor: Some(end.event.envelope.actor.agent_id.clone()),
                 summary: format!("{}: {label}", end.state.as_str()),
             });
-        } else if let Some(at) = &moved_at {
-            if opened_at.as_deref() != Some(at.as_str()) {
-                timeline.push(BoardTimelineEvent {
-                    at: at.clone(),
-                    kind: "work_moved".to_string(),
-                    work_id: found.id.clone(),
-                    actor: found
-                        .work
-                        .events
-                        .last()
-                        .map(|e| e.envelope.actor.agent_id.clone()),
-                    summary: format!("updated: {label}"),
-                });
-            }
+        } else if let Some(at) = &moved_at
+            && opened_at.as_deref() != Some(at.as_str())
+        {
+            timeline.push(BoardTimelineEvent {
+                at: at.clone(),
+                kind: "work_moved".to_string(),
+                work_id: found.id.clone(),
+                actor: found
+                    .work
+                    .events
+                    .last()
+                    .map(|e| e.envelope.actor.agent_id.clone()),
+                summary: format!("updated: {label}"),
+            });
         }
 
         let off_roadmap = found
@@ -561,12 +561,11 @@ pub(crate) fn build_for_repo(
             if approved_at.is_none() {
                 for subj in &status_report.subjects {
                     for brief in &subj.briefs {
-                        if brief.change.as_deref() == Some(cid.as_str()) {
-                            if let Some(approval) = &brief.approval {
-                                if let Some(tok) = crate::brief::approved_at_token(approval) {
-                                    approved_at = Some(tok.to_string());
-                                }
-                            }
+                        if brief.change.as_deref() == Some(cid.as_str())
+                            && let Some(approval) = &brief.approval
+                            && let Some(tok) = crate::brief::approved_at_token(approval)
+                        {
+                            approved_at = Some(tok.to_string());
                         }
                     }
                 }
@@ -900,10 +899,10 @@ pub(crate) fn build_for_repo(
                     }
                 }
                 for ch_ref in &milestone.links.changes {
-                    if let Some(subj) = change_meta.get(ch_ref).and_then(|m| m.subject.as_deref()) {
-                        if let Some(&dt) = subject_shipped_at.get(subj) {
-                            consider(dt);
-                        }
+                    if let Some(subj) = change_meta.get(ch_ref).and_then(|m| m.subject.as_deref())
+                        && let Some(&dt) = subject_shipped_at.get(subj)
+                    {
+                        consider(dt);
                     }
                 }
                 if let Some(rel) = &milestone.links.release {
@@ -1217,10 +1216,8 @@ pub(crate) fn build_for_repo(
                 chrono::DateTime::parse_from_rfc3339(opened)
                     .map_or(true, |dt| dt.with_timezone(&chrono::Utc) >= since)
             });
-            if in_window {
-                if let Some(day) = opened.get(..10) {
-                    daily_map.entry(day.to_string()).or_default().0 += 1;
-                }
+            if in_window && let Some(day) = opened.get(..10) {
+                daily_map.entry(day.to_string()).or_default().0 += 1;
             }
         }
         if let Some(closed) = w.closed_at.as_deref() {
@@ -1228,10 +1225,8 @@ pub(crate) fn build_for_repo(
                 chrono::DateTime::parse_from_rfc3339(closed)
                     .map_or(true, |dt| dt.with_timezone(&chrono::Utc) >= since)
             });
-            if in_window {
-                if let Some(day) = closed.get(..10) {
-                    daily_map.entry(day.to_string()).or_default().1 += 1;
-                }
+            if in_window && let Some(day) = closed.get(..10) {
+                daily_map.entry(day.to_string()).or_default().1 += 1;
             }
         }
     }

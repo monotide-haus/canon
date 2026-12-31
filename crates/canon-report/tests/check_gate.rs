@@ -4,7 +4,7 @@
 mod support;
 
 use canon_report::digest::DigestHeader;
-use canon_report::{check_report, write_report, CheckOutcome, ReportInputs};
+use canon_report::{CheckOutcome, ReportInputs, check_report, write_report};
 
 fn inputs(dir: &std::path::Path) -> ReportInputs {
     let roots = support::corpus::build(dir);

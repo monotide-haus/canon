@@ -13,26 +13,26 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, mpsc};
 use std::time::Duration;
 
 use base64::Engine as _;
 use canon_server::backup;
 use canon_server::code::{
-    sources as sources_of, Code, Credential, CredentialFiles, Credentials, Source, Sources,
+    Code, Credential, CredentialFiles, Credentials, Source, Sources, sources as sources_of,
 };
 use canon_server::config::Config;
-use canon_server::import::{export, import, OldHost, Request};
-use canon_server::migrate::{migrate, Approval};
+use canon_server::import::{OldHost, Request, export, import};
+use canon_server::migrate::{Approval, migrate};
 use canon_server::run::{
-    Code as _, Folder, Found, Placed, Records as _, Repository, StoreError, Writer, RECORDS_REF,
+    Code as _, Folder, Found, Placed, RECORDS_REF, Records as _, Repository, StoreError, Writer,
 };
-use canon_server::store::{is_left_out, Store};
+use canon_server::store::{Store, is_left_out};
 use fixture::{
-    canon, canon_binary, canon_command, files, finding, git, Fixture, CHANGE, REPOSITORY,
+    CHANGE, Fixture, REPOSITORY, canon, canon_binary, canon_command, files, finding, git,
 };
 use git_host::Host;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const WRITER: Writer<'static> = Writer {
     token: "host-a",
@@ -180,8 +180,8 @@ fn half_a_write(folder: &Path) {
 }
 
 #[test]
-fn server_store_02_a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_before(
-) {
+fn server_store_02_a_failed_write_and_a_half_written_one_leave_nothing_and_the_next_gate_is_as_before()
+ {
     let moved = moved();
     let (before, gate) = (moved.records(), moved.gate());
     let upload = moved.fixture.scratch("uploads").join("report");
@@ -944,10 +944,12 @@ fn server_store_19_a_credential_goes_to_the_host_of_the_settings_and_not_where_i
     for server in [host, elsewhere] {
         server.unblock();
     }
-    assert!(signed
-        .lock()
-        .unwrap()
-        .contains(&format!("Basic {}", basic())));
+    assert!(
+        signed
+            .lock()
+            .unwrap()
+            .contains(&format!("Basic {}", basic()))
+    );
     let asked = asked.lock().unwrap();
     assert!(!asked.is_empty(), "the redirect was followed");
     assert!(
@@ -2146,9 +2148,11 @@ fn server_store_32_a_vocabulary_folder_outside_canon_is_taken_and_a_plan_folder_
         moved.report["leftInProduct"],
         json!([{"setting": "plans.sources[].root", "path": "docs", "files": 1}])
     );
-    assert!(moved
-        .records()
-        .contains_key("docs/vocab/acme.vocab/enums.yaml"));
+    assert!(
+        moved
+            .records()
+            .contains_key("docs/vocab/acme.vocab/enums.yaml")
+    );
     assert!(!moved.records().contains_key("docs/plans/first.md"));
     let fixture = &moved.fixture;
     let out = fixture.scratch("out");
@@ -2285,8 +2289,8 @@ fn server_store_35_a_profile_that_does_not_pass_the_check_is_refused_and_taken_b
 }
 
 #[test]
-fn server_store_36_an_import_keeps_a_doubled_record_under_another_name_once_and_names_one_that_differs(
-) {
+fn server_store_36_an_import_keeps_a_doubled_record_under_another_name_once_and_names_one_that_differs()
+ {
     let mut names = Vec::new();
     let fixture = Fixture::with(|work, reviewed| {
         fixture::records(work, reviewed);

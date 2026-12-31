@@ -36,7 +36,7 @@ use canon_model::envelope::{Actor, Envelope, RecordKind};
 use canon_model::ids::{ChangeId, RoleId};
 use canon_model::records::{Finding, FindingSeverity};
 use canon_report::roots::Roots;
-use canon_report::{marts, query, ReportInputs};
+use canon_report::{ReportInputs, marts, query};
 use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::{TimeZone, Utc};

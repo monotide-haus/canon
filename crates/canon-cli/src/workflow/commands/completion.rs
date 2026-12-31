@@ -234,10 +234,12 @@ pub(crate) fn change_completion_violations(
             }
         };
         for step in progress.steps {
-            if forced && step.status == StepStatus::Skipped {
-                if let Some(def_step) = effective.step(&step.step) {
-                    if !def_step.skippable {
-                        out.push(
+            if forced
+                && step.status == StepStatus::Skipped
+                && let Some(def_step) = effective.step(&step.step)
+                && !def_step.skippable
+            {
+                out.push(
                             canon_gate::Violation::new(
                                 canon_gate::FailureClass::MalformedEvidence,
                                 format!("workflow {}:{workflow}:{}", change.as_str(), step.step),
@@ -249,9 +251,7 @@ pub(crate) fn change_completion_violations(
                             )
                             .lint(rule_of(&step.step), Level::Error),
                         );
-                        continue;
-                    }
-                }
+                continue;
             }
             if step.status.satisfies() {
                 continue;
@@ -380,7 +380,7 @@ pub fn ship_violations(
                     "{prefix}the workflow configuration cannot be read: {}",
                     error.message()
                 ),
-            )]
+            )];
         }
     };
     if config.root.is_none() {
@@ -396,7 +396,7 @@ pub fn ship_violations(
                     "{prefix}the workflow definitions or events cannot be read: {}",
                     error.message()
                 ),
-            )]
+            )];
         }
     };
     let mut out =
@@ -539,17 +539,17 @@ pub fn adopted_workflow_violations(
         let level = wf_ctx.level(change).ok().flatten();
         let waived = valid_waived_triggers(&wf_ctx.defs, &events);
         let mut forced_all: BTreeSet<String> = BTreeSet::new();
-        if !wf_ctx.defs.config.triggers.is_empty() {
-            if let Ok((touched, _)) = brief_touched_paths(repo, wf_ctx, change) {
-                for (trigger, _) in
-                    super::define::matching_triggers(&wf_ctx.defs.config.triggers, &touched)
-                {
-                    if waived.contains(&trigger.id) {
-                        continue;
-                    }
-                    for wf in &trigger.require_workflows {
-                        forced_all.insert(wf.0.clone());
-                    }
+        if !wf_ctx.defs.config.triggers.is_empty()
+            && let Ok((touched, _)) = brief_touched_paths(repo, wf_ctx, change)
+        {
+            for (trigger, _) in
+                super::define::matching_triggers(&wf_ctx.defs.config.triggers, &touched)
+            {
+                if waived.contains(&trigger.id) {
+                    continue;
+                }
+                for wf in &trigger.require_workflows {
+                    forced_all.insert(wf.0.clone());
                 }
             }
         }

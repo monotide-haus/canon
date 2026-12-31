@@ -8,7 +8,7 @@ use super::arguments::at;
 use super::event::{Stop, Work};
 use super::report::WorkEventReport;
 use crate::cli::works::WorkSettleArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 
 /// The questions, waits and blocks that nothing ended.
 fn standing(work: &Work) -> Vec<Stop<'_>> {

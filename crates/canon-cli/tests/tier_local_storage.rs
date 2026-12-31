@@ -160,7 +160,10 @@ fn warnings_naming(doc: &Value, name: &str) -> usize {
 }
 
 const OLD_BLOCKS: [(&str, &str); 4] = [
-    ("tiers", "tiers:\n  local: { backend: git, root: .canon/ledger }\n  hot: { backend: sqlite, path: .canon/hot.db }\n"),
+    (
+        "tiers",
+        "tiers:\n  local: { backend: git, root: .canon/ledger }\n  hot: { backend: sqlite, path: .canon/hot.db }\n",
+    ),
     ("routing", "routing:\n  change: local\n  task: hot\n"),
     ("aging", "aging: {}\n"),
     ("artifact_store", "artifact_store:\n  backend: local\n"),
@@ -566,11 +569,32 @@ fn tier_local_04_a_setting_that_would_strand_records_is_refused_with_the_entry_a
         let repo = dir.path();
         write(repo, "canon.yaml", &format!("{init_yaml}{block}"));
         let before = tree(repo);
-        for args in [&["migrate"][..], &["migrate", "--commit", "--plan-digest=sha256:0000000000000000000000000000000000000000000000000000000000000000"]] {
+        for args in [
+            &["migrate"][..],
+            &[
+                "migrate",
+                "--commit",
+                "--plan-digest=sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            ],
+        ] {
             let (out, doc) = canon(repo, args);
-            assert_eq!(out.status.code(), Some(2), "{field} {args:?}: {}", text(&out));
-            assert_eq!(error_of(&doc), (Some("CONFIG_INVALID"), Some("STORAGE"), None), "{args:?}: {doc}");
-            assert!(doc["error"]["message"].as_str().is_some_and(|m| m.contains(field)), "{args:?}: the message names the entry: {doc}");
+            assert_eq!(
+                out.status.code(),
+                Some(2),
+                "{field} {args:?}: {}",
+                text(&out)
+            );
+            assert_eq!(
+                error_of(&doc),
+                (Some("CONFIG_INVALID"), Some("STORAGE"), None),
+                "{args:?}: {doc}"
+            );
+            assert!(
+                doc["error"]["message"]
+                    .as_str()
+                    .is_some_and(|m| m.contains(field)),
+                "{args:?}: the message names the entry: {doc}"
+            );
             assert_eq!(tree(repo), before, "{field}: canon.yaml and the rest stay");
         }
     }
@@ -783,8 +807,10 @@ fn tier_local_06_an_unusable_storage_setting_or_progress_store_is_refused() {
     let (_, plan) = preview(repo);
     let (out, _) = commit(repo, &digest_of(&plan));
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
-    assert!(read(repo, ".canon/artifacts/.gitattributes")
-        .contains("sha256/* filter=lfs diff=lfs merge=lfs -text"));
+    assert!(
+        read(repo, ".canon/artifacts/.gitattributes")
+            .contains("sha256/* filter=lfs diff=lfs merge=lfs -text")
+    );
     let (out, _) = canon(repo, &["init-check"]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out));
 }

@@ -56,11 +56,13 @@ fn divergence_stage_then_promote_assigns_a_monotonic_run_seq() {
         .collect();
     seqs.sort_unstable();
     assert_eq!(seqs, vec![Some(1), Some(2)]);
-    assert!(staging
-        .read(&TierQuery::kind(RecordKind::Divergence))
-        .unwrap()
-        .records
-        .is_empty());
+    assert!(
+        staging
+            .read(&TierQuery::kind(RecordKind::Divergence))
+            .unwrap()
+            .records
+            .is_empty()
+    );
     assert_eq!(
         committed
             .read(&TierQuery::kind(RecordKind::Divergence))
@@ -107,11 +109,13 @@ fn divergence_promote_refuses_a_candidate_with_no_derivable_partition_key() {
         report.refused[0].violation.class,
         FailureClass::MalformedEvidence
     );
-    assert!(committed
-        .read(&TierQuery::kind(RecordKind::Divergence))
-        .unwrap()
-        .records
-        .is_empty());
+    assert!(
+        committed
+            .read(&TierQuery::kind(RecordKind::Divergence))
+            .unwrap()
+            .records
+            .is_empty()
+    );
 }
 
 #[test]

@@ -197,7 +197,9 @@ pub fn begin(command_tree: &clap::Command, parsed: &clap::ArgMatches) -> Outcome
                     fingerprint,
                 });
             }
-            println!("{label}: unchanged (this request was already answered under its `--idempotency-key`)");
+            println!(
+                "{label}: unchanged (this request was already answered under its `--idempotency-key`)"
+            );
             Outcome::Replay(ExitCode::SUCCESS)
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Outcome::Proceed(Pending {

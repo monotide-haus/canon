@@ -2,9 +2,9 @@
 
 use canon_model::ItemContent;
 
-use super::say::{conflict, not_found, say, Call, ItemLineReport};
+use super::say::{Call, ItemLineReport, conflict, not_found, say};
 use crate::cli::items::ItemReplaceArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 use crate::works::act;
 use crate::works::items::Items;
 
@@ -37,7 +37,10 @@ fn went(call: &Call<'_>, args: &ItemReplaceArgs, item: &str) -> Result<ItemConte
             call.require_read("/item", item)?;
             return Err(not_found(
                 "/item",
-                format!("there is no item `{item}`, there was none {}, and no line speaks of one", call.before_is()),
+                format!(
+                    "there is no item `{item}`, there was none {}, and no line speaks of one",
+                    call.before_is()
+                ),
                 "`canon items list` shows the items there are; for one that left in a commit the default branch has already, give the range it left in, `--diff <base>..<head>`, and the old id as it was at its base",
             ));
         }
@@ -58,14 +61,20 @@ fn went(call: &Call<'_>, args: &ItemReplaceArgs, item: &str) -> Result<ItemConte
             return Err(conflict(
                 field,
                 format!("`{item}` cannot take its own place"),
-                &format!("when it kept its id and means something else, use `canon items mark {item} changed --decision <decision>`"),
+                &format!(
+                    "when it kept its id and means something else, use `canon items mark {item} changed --decision <decision>`"
+                ),
             ));
         }
         if call.lines.leads(to, item) {
             return Err(conflict(
                 field,
-                format!("the lines lead from `{to}` back to `{item}`, so nobody could follow them to an end"),
-                &format!("when `{to}` is there again under its old id, say that first: `canon items replace {to} --same {to}`"),
+                format!(
+                    "the lines lead from `{to}` back to `{item}`, so nobody could follow them to an end"
+                ),
+                &format!(
+                    "when `{to}` is there again under its old id, say that first: `canon items replace {to} --same {to}`"
+                ),
             ));
         }
     }
@@ -123,7 +132,10 @@ fn source_went(
     if !is_known {
         return Err(not_found(
             "/source",
-            format!("there is no source `{source}`, and there was none {}", call.before_is()),
+            format!(
+                "there is no source `{source}`, and there was none {}",
+                call.before_is()
+            ),
             "`canon items list` shows the sources there are; for one that left in a commit the default branch has already, give the range it left in, `--diff <base>..<head>`",
         ));
     }

@@ -136,10 +136,9 @@ fn create_owner_only(path: &Path) -> std::io::Result<()> {
             .create_new(true)
             .mode(0o600)
             .open(path)
+            && e.kind() != std::io::ErrorKind::AlreadyExists
         {
-            if e.kind() != std::io::ErrorKind::AlreadyExists {
-                return Err(e);
-            }
+            return Err(e);
         }
     }
     #[cfg(not(unix))]
@@ -216,7 +215,7 @@ pub fn take_for_move(path: &Path) -> Result<(), TakeError> {
             return Err(TakeError::NotDatabase(format!(
                 "{} is not a SQLite database file",
                 path.display()
-            )))
+            )));
         }
         Err(e) => return Err(TakeError::Failed(format!("{}: {e}", path.display()))),
     }
@@ -277,7 +276,7 @@ pub fn take_for_move(path: &Path) -> Result<(), TakeError> {
                 return Err(TakeError::Failed(format!(
                     "{}{suffix}: {e}",
                     path.display()
-                )))
+                )));
             }
         }
     }
@@ -374,10 +373,10 @@ impl SqliteTier {
         };
         let pool = rt.block_on(async {
             let opts = if on_disk {
-                if let Some(parent) = path.parent() {
-                    if !parent.as_os_str().is_empty() {
-                        std::fs::create_dir_all(parent).map_err(|e| unavailable(e.to_string()))?;
-                    }
+                if let Some(parent) = path.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent).map_err(|e| unavailable(e.to_string()))?;
                 }
                 create_owner_only(path).map_err(|e| unavailable(e.to_string()))?;
                 sqlx::sqlite::SqliteConnectOptions::new()
@@ -703,7 +702,10 @@ impl SqliteTier {
             hasher.update(serde_json::to_vec(&line)?);
             hasher.update(b"\n");
         }
-        Ok(format!("sha256:{:x}", hasher.finalize()))
+        Ok(format!(
+            "sha256:{}",
+            canon_model::hex_lower(hasher.finalize())
+        ))
     }
 
     fn read_rows(
@@ -893,7 +895,10 @@ mod tests {
             sql.contains("VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)"),
             "each row is its own 5-placeholder tuple: {sql}"
         );
-        assert!(sql.contains("RETURNING kind, id, digest"), "the caller reconstructs each row's own receipt by full identity, not by return-row ordinal");
+        assert!(
+            sql.contains("RETURNING kind, id, digest"),
+            "the caller reconstructs each row's own receipt by full identity, not by return-row ordinal"
+        );
         assert!(sql.contains("INSERT INTO records_history"));
     }
 
@@ -1061,8 +1066,8 @@ mod tests {
     ///
     /// tier.durability.11 (F6).
     #[test]
-    fn tier_durability_11_rekey_takes_the_write_lock_first_so_a_writer_in_the_gap_cannot_make_it_fail(
-    ) {
+    fn tier_durability_11_rekey_takes_the_write_lock_first_so_a_writer_in_the_gap_cannot_make_it_fail()
+     {
         let RekeyFixture {
             _dir,
             path,
@@ -1114,8 +1119,8 @@ mod tests {
     /// tier.durability.12 (F6 failure path): a plain `BEGIN` that reads first (what `rekey` used to do) loses: the other write commits in the gap, then
     /// the upgrade fails with `database is locked` at once, busy timeout or not. This shows the gap is real, so the test above proves something.
     #[test]
-    fn tier_durability_12_a_plain_begin_that_reads_first_fails_with_database_is_locked_when_a_writer_gets_in(
-    ) {
+    fn tier_durability_12_a_plain_begin_that_reads_first_fails_with_database_is_locked_when_a_writer_gets_in()
+     {
         let RekeyFixture {
             _dir,
             path,
@@ -1145,7 +1150,11 @@ mod tests {
             .await;
             (other, update.map(drop).map_err(|e| e.to_string()))
         });
-        assert_eq!(plain.0, Ok(()), "with a plain BEGIN nothing holds the write lock, so the other writer commits in the gap");
+        assert_eq!(
+            plain.0,
+            Ok(()),
+            "with a plain BEGIN nothing holds the write lock, so the other writer commits in the gap"
+        );
         assert!(
             plain
                 .1
@@ -1361,12 +1370,14 @@ mod tests {
             before,
             "the db file is byte-identical"
         );
-        assert!(SqliteTier::connect_read_only(&dir.path().join("absent.db"))
-            .unwrap()
-            .read(&TierQuery::kind(RecordKind::Change))
-            .unwrap()
-            .records
-            .is_empty());
+        assert!(
+            SqliteTier::connect_read_only(&dir.path().join("absent.db"))
+                .unwrap()
+                .read(&TierQuery::kind(RecordKind::Change))
+                .unwrap()
+                .records
+                .is_empty()
+        );
         assert!(!dir.path().join("absent.db").exists());
     }
 
@@ -1398,7 +1409,11 @@ mod tests {
         }
 
         let after = tier.read(&TierQuery::kind(RecordKind::Trajectory)).unwrap();
-        assert_eq!(after.records.len(), 12, "both corpora (6 looped + 6 batched) must be fully persisted, none dropped or duplicated");
+        assert_eq!(
+            after.records.len(),
+            12,
+            "both corpora (6 looped + 6 batched) must be fully persisted, none dropped or duplicated"
+        );
 
         // Resubmitting the batched corpus as a SECOND write_batch call
         // must be a no-op for every row — batch dedup mirrors

@@ -215,7 +215,9 @@ fn enforces_permissions() -> bool {
     let _guard = ReadOnly::new(dir.path());
     let enforced = fs::write(dir.path().join("probe"), b"").is_err();
     if !enforced {
-        eprintln!("skipped: this process can write into a directory made read-only (running as root?), so the refusal cannot be shown");
+        eprintln!(
+            "skipped: this process can write into a directory made read-only (running as root?), so the refusal cannot be shown"
+        );
     }
     enforced
 }
@@ -499,9 +501,17 @@ fn atip_l0_24_plugin_sync_into_a_read_only_ledger_is_refused() {
         "canon.yaml",
         "storage:\n  mode: local\n  attachments: git\n",
     );
-    write(".canon/plugins/porting/plugin.yaml", "id: porting\nnamespace: porting\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n      join_key: [project_id, scenario_id]\n    fields:\n      - name: covered\n        type: bool\n      - name: surface_ref\n        type: { list: string }\n");
+    write(
+        ".canon/plugins/porting/plugin.yaml",
+        "id: porting\nnamespace: porting\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n      join_key: [project_id, scenario_id]\n    fields:\n      - name: covered\n        type: bool\n      - name: surface_ref\n        type: { list: string }\n",
+    );
     let provenance = "  # canon: {\"schema\":1,\"at\":\"2026-07-10T00:00:00Z\",\"actor\":{\"agent_id\":\"canon-fmt\"}}";
-    write(".canon/specs/kind=feature/area=idolive/hub.feature", &format!("Feature: idolive hub\n{provenance}\n\n  @idolive.hub.01\n  Scenario: Opening the hub\n{provenance}\n    Given a step\n"));
+    write(
+        ".canon/specs/kind=feature/area=idolive/hub.feature",
+        &format!(
+            "Feature: idolive hub\n{provenance}\n\n  @idolive.hub.01\n  Scenario: Opening the hub\n{provenance}\n    Given a step\n"
+        ),
+    );
     write(
         ".canon/specs/inventory/kind=inventory/area=idolive/surface=hub/hub.yaml",
         "schema: 1\nkind: inventory\nat: \"2026-07-10T00:00:00Z\"\nactor:\n  agent_id: test\nidolive.hub.hub-header:\n  upstream:\n    pin: a\n    file: f.tsx\n    symbol: S\n    lines: \"1-2\"\n  covered_by: [idolive.hub.01]\n",
@@ -835,7 +845,7 @@ mod strategy {
         StrategyStore, Trajectory, TrajectoryId, TrajectoryStore, TrajectoryVerdict,
         VerdictOutcome,
     };
-    use canon_model::ids::{regime_key, RegimeKey, RoleId};
+    use canon_model::ids::{RegimeKey, RoleId, regime_key};
     use chrono::{Duration, Utc};
 
     fn regime() -> RegimeKey {

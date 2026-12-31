@@ -6,8 +6,8 @@ mod hermetic;
 use std::collections::BTreeSet;
 use std::process::Output;
 
-use canon_model::family::FamilyKind;
 use canon_model::RecordKind;
+use canon_model::family::FamilyKind;
 use serde_json::Value;
 
 fn context(args: &[&str], envs: &[(&str, &str)]) -> Output {
@@ -199,10 +199,12 @@ fn a_bad_canon_role_is_a_warning_and_never_filters_or_fails_context() {
         String::from_utf8_lossy(&out.stderr)
     );
     let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert!(!doc["meta"]["warnings"]
-        .as_array()
-        .expect("warnings")
-        .is_empty());
+    assert!(
+        !doc["meta"]["warnings"]
+            .as_array()
+            .expect("warnings")
+            .is_empty()
+    );
     let plain = data(&context(&[], &[]));
     assert_eq!(doc["data"]["commands"], plain["commands"]);
 

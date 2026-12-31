@@ -3,11 +3,10 @@
 use super::report_formats::{parse_cucumber, parse_junit, parse_swift_testing, without_hostname};
 use super::test_files::{extract_verified_test_symbol, resolve_candidate_test_file};
 use super::{
-    add_unique_file, format_name, outcome_name, push_unique, BindError, BindKind, BoundFile,
-    CaseFile, ReportCase,
+    BindError, BindKind, BoundFile, CaseFile, ReportCase, add_unique_file, format_name,
+    outcome_name, push_unique,
 };
 use canon_model::{CiReport, EvidenceAttachment, ReportFormat, ReportOutcome};
-use sha2::{Digest, Sha256};
 use std::borrow::Cow;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -155,9 +154,15 @@ impl ParsedReport {
                         mime_extension(mime)
                     );
                     if bytes.len() as u64 > max_bytes {
-                        return Err(refusal(&name, format!("it is {} bytes, over the artifact store's limit of {max_bytes} bytes", bytes.len())));
+                        return Err(refusal(
+                            &name,
+                            format!(
+                                "it is {} bytes, over the artifact store's limit of {max_bytes} bytes",
+                                bytes.len()
+                            ),
+                        ));
                     }
-                    let sha256 = format!("{:x}", Sha256::digest(bytes));
+                    let sha256 = canon_model::sha256_hex(bytes);
                     (
                         name.clone(),
                         BoundFile {
@@ -315,7 +320,7 @@ fn read_report_file(
         ReportFormat::Junit => without_hostname(text),
         ReportFormat::Cucumber | ReportFormat::SwiftTesting => Cow::Borrowed(text),
     };
-    let sha256 = format!("{:x}", Sha256::digest(stored.as_bytes()));
+    let sha256 = canon_model::sha256_hex(stored.as_bytes());
     Ok(ParsedReport {
         format,
         given: path.to_path_buf(),
@@ -369,7 +374,10 @@ pub(crate) fn say_named_copy<'f>(
     if report.strips_hostname && artifacts.any(|file| file.resolved == report.resolved) {
         crate::json_out::warn(
             "REPORT_COPY_NAMES_MACHINE",
-            format!("warning: `{}` is bound with --artifact too, and that copy is stored as it is, with the name of the machine in it; leave out the --artifact to keep the name out", report.relative),
+            format!(
+                "warning: `{}` is bound with --artifact too, and that copy is stored as it is, with the name of the machine in it; leave out the --artifact to keep the name out",
+                report.relative
+            ),
         );
     }
 }
@@ -513,7 +521,10 @@ pub(crate) fn open_in_repo(
                 path.display(),
                 canon_gate::MAX_ARTIFACT_FLAG
             ),
-            format!("raise the limit with {} <MiB>, or bind a smaller file (trim or compress it)", canon_gate::MAX_ARTIFACT_FLAG),
+            format!(
+                "raise the limit with {} <MiB>, or bind a smaller file (trim or compress it)",
+                canon_gate::MAX_ARTIFACT_FLAG
+            ),
         ));
     }
     Ok((relative, resolved, file))

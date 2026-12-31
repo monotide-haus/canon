@@ -4,21 +4,21 @@ use canon_model::QuotedFrom;
 use canon_store::git::GitCall;
 use std::path::Path;
 
+use super::Migrate058bReport;
 use super::build::build_plan;
 use super::execute::execute_plan;
 use super::files::collect_all_files;
 use super::files::rel_slash;
 use super::git_state::in_git_work_tree;
+use super::journal::MigrateJournal;
 use super::journal::is_excluded_control_path;
 use super::journal::reconcile_three_sets;
 use super::journal::remove_unfinished_writes;
-use super::journal::MigrateJournal;
-use super::plan::load_persisted_plan;
 use super::plan::Plan058b;
-use super::Migrate058bReport;
-use crate::cli_error::refused;
+use super::plan::load_persisted_plan;
 use crate::cli_error::CliError;
 use crate::cli_error::CliErrorExt as _;
+use crate::cli_error::refused;
 use crate::migrate::RelayArgs;
 use crate::migrate_layout;
 use crate::safety;
@@ -305,21 +305,22 @@ fn commit_prechecks(repo: &Path, resuming: bool, layout: bool) -> Result<(), Cli
     }
 
     // 2. Clean git status under `.canon/` (excluding `.canon/migrate/` when resuming)
-    if !resuming && in_git_work_tree(repo) {
-        if let Ok(out) = GitCall::new(repo)
+    if !resuming
+        && in_git_work_tree(repo)
+        && let Ok(out) = GitCall::new(repo)
             .args(["status", "--porcelain=v1", "-uall", "--", ".canon"])
             .run()
-        {
-            let stdout = String::from_utf8_lossy(&out.stdout);
-            let dirty: Vec<&str> = stdout
-                .lines()
-                .filter(|line| {
-                    let path = line.get(3..).unwrap_or("").trim().trim_matches('"');
-                    !is_excluded_control_path(path)
-                })
-                .collect();
-            if !dirty.is_empty() {
-                return Err(refused(
+    {
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let dirty: Vec<&str> = stdout
+            .lines()
+            .filter(|line| {
+                let path = line.get(3..).unwrap_or("").trim().trim_matches('"');
+                !is_excluded_control_path(path)
+            })
+            .collect();
+        if !dirty.is_empty() {
+            return Err(refused(
                     "MIGRATION_CONFLICT",
                     format!(
                         "uncommitted or untracked files exist under `.canon/`; commit or stash them before running `canon migrate --commit`:\n{}",
@@ -329,7 +330,6 @@ fn commit_prechecks(repo: &Path, resuming: bool, layout: bool) -> Result<(), Cli
                 .hint(atip::Hint::text(
                     "commit or stash changes under `.canon/`, then run `canon migrate` again",
                 )));
-            }
         }
     }
 

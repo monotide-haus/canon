@@ -13,7 +13,7 @@ use std::process::{Command, Output, Stdio};
 use canon_learn::{
     ParquetStrategyStore, StrategyId, StrategyItem, StrategyItemFields, StrategyStore, TrajectoryId,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::Utc;
 use serde_json::Value;
 

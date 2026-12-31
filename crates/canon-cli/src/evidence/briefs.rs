@@ -171,7 +171,10 @@ pub(crate) fn say_override(args: &EvidenceArgs, refusals: &[BriefRefusal]) {
         return;
     };
     if refusals.is_empty() {
-        crate::warn_err!("OVERRIDE_REASON_UNUSED", "canon evidence add: --override-reason not recorded — no unapproved brief refused this attestation");
+        crate::warn_err!(
+            "OVERRIDE_REASON_UNUSED",
+            "canon evidence add: --override-reason not recorded — no unapproved brief refused this attestation"
+        );
         return;
     }
     for refusal in refusals {

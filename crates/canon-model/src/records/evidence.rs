@@ -1,8 +1,8 @@
 //! The evidence record: verdict, approval, attachments, CI run, audit and proof level.
 
-use super::{deserialize_sha256_hex, is_false, present_value, WaivedViolation};
 #[cfg(doc)]
 use super::{Run, Scenario, StatusOverride};
+use super::{WaivedViolation, deserialize_sha256_hex, is_false, present_value};
 use crate::approval::{DsseEnvelope, RetiredApproval};
 use crate::envelope::{Actor, CanonRecord, Envelope, PassedRefusal, RecordActivity, RecordKind};
 use crate::ids::{ProjectId, RoleId, RunId, ScenarioId, Sha, SpecDigest, TaskId, TotalOrder};
@@ -878,10 +878,12 @@ mod tests {
             None,
             EvidenceVerdict::Faithful,
         );
-        assert!(serde_json::to_value(&unbound)
-            .unwrap()
-            .get("attachments")
-            .is_none());
+        assert!(
+            serde_json::to_value(&unbound)
+                .unwrap()
+                .get("attachments")
+                .is_none()
+        );
 
         let bound = unbound.with_attachments(vec![EvidenceAttachment {
             path: "reports/junit.xml".into(),
@@ -927,10 +929,12 @@ mod tests {
         );
         let legacy = serde_json::to_value(&record).unwrap();
         assert!(legacy.get("approval").is_none());
-        assert!(serde_json::from_value::<EvidenceRecord>(legacy.clone())
-            .unwrap()
-            .approval
-            .is_none());
+        assert!(
+            serde_json::from_value::<EvidenceRecord>(legacy.clone())
+                .unwrap()
+                .approval
+                .is_none()
+        );
         let approval = EvidenceApproval {
             approver: "alice".to_string(),
             role: RoleId::parse("human").unwrap(),

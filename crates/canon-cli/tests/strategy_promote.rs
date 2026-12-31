@@ -23,8 +23,8 @@
 mod hermetic;
 use std::path::Path;
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
     ParquetStrategyStore, ParquetTrajectoryStore, PromotionApproval, PromotionEvaluation,
@@ -32,10 +32,10 @@ use canon_learn::{
     StrategyStore, Trajectory, TrajectoryId, TrajectoryStore, TrajectoryVerdict, VerdictOutcome,
 };
 use canon_model::approval::{
-    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, StrategyPromotionStatement,
-    ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE,
+    ApprovalKey, ED25519_ALGORITHM, STRATEGY_PROMOTION_PAYLOAD_TYPE, StrategyPromotionStatement,
+    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::{Duration, Utc};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
@@ -760,8 +760,8 @@ fn approval_payload_is_deterministic_and_enveloped_with_json() {
 /// leads with the read of what was done (a preview of the same strategy, never the repeat of the promotion). The same block with nothing demoted
 /// is the refusal `STRATEGY_PROMOTION_INVALID` (exit 2), and the strategy is as it was.
 #[test]
-fn atip_incomplete_02_a_blocked_promotion_after_the_demotion_is_strategy_incomplete_and_one_with_no_demotion_is_a_refusal(
-) {
+fn atip_incomplete_02_a_blocked_promotion_after_the_demotion_is_strategy_incomplete_and_one_with_no_demotion_is_a_refusal()
+ {
     let dir = tempfile::tempdir().unwrap();
     let learn = dir.path().join(".canon").join("learn");
     let store = ParquetStrategyStore::open(learn.join("strategies"));
@@ -785,9 +785,11 @@ fn atip_incomplete_02_a_blocked_promotion_after_the_demotion_is_strategy_incompl
     canon_learn::promote_strategy(&store, &id, &dir.path().join(".canon").join("strategies"))
         .expect("the active strategy's file");
     let file = git_tier_file(dir.path(), &id);
-    assert!(std::fs::read_to_string(&file)
-        .unwrap()
-        .contains("status: active"));
+    assert!(
+        std::fs::read_to_string(&file)
+            .unwrap()
+            .contains("status: active")
+    );
 
     let output = run_promote(dir.path(), &id, &["--json"]);
     assert_eq!(

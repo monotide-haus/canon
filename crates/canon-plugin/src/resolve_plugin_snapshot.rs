@@ -93,8 +93,16 @@ mod tests {
     #[test]
     fn duplicate_plugin_ids_drop_the_later_package_with_a_diagnostic() {
         let tmp = tempfile::TempDir::new().unwrap();
-        write(tmp.path(), ".canon/plugins/pkg-a/plugin.yaml", "id: porting\nnamespace: porting-a\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n      join_key: [project_id, scenario_id]\n");
-        write(tmp.path(), ".canon/plugins/pkg-b/plugin.yaml", "id: porting\nnamespace: porting-b\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n      join_key: [project_id, scenario_id]\n");
+        write(
+            tmp.path(),
+            ".canon/plugins/pkg-a/plugin.yaml",
+            "id: porting\nnamespace: porting-a\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n      join_key: [project_id, scenario_id]\n",
+        );
+        write(
+            tmp.path(),
+            ".canon/plugins/pkg-b/plugin.yaml",
+            "id: porting\nnamespace: porting-b\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n      join_key: [project_id, scenario_id]\n",
+        );
         let (snap, diags) = resolve_plugin_snapshot(tmp.path());
         assert!(snap.plugins.contains_key("porting"));
         assert_eq!(snap.plugins["porting"].namespace, "porting-a");

@@ -16,18 +16,18 @@ use rusqlite::params;
 
 use super::arguments::at;
 use super::compare::{
-    compare, forget_opening, note_opening, works_with, Asked, Comparison, ItemRef, Overlap,
+    Asked, Comparison, ItemRef, Overlap, compare, forget_opening, note_opening, works_with,
 };
 use super::db::one_moment;
 use super::event::without_search;
 use super::find::{self, Found};
-use super::place::{db_error, writer, Place};
+use super::place::{Place, db_error, writer};
 use super::record::{self, Ids, Recorder};
-use super::report::{rows_of, RowsLeft, SameWords, WorkOpenReport};
+use super::report::{RowsLeft, SameWords, WorkOpenReport, rows_of};
 use super::target::{self, Named};
 use super::{describe, found, hold, lines, view};
 use crate::cli::works::{KindArg, WorkOpenArgs};
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 use crate::context::resolve_repo_root;
 use crate::roadmap::membership::{Membership, Roadmaps};
 
@@ -375,14 +375,14 @@ struct Answer<'a> {
 fn answers<'a>(place: &Place, args: &'a WorkOpenArgs) -> Result<Vec<Answer<'a>>, CliError> {
     let mut answers = Vec::new();
     for given in &args.answer {
-        if let Some((kind, work)) = given.split_once(':') {
-            if let Some(kind) = answer_kind(kind) {
-                answers.push(Answer {
-                    kind,
-                    given: work,
-                    work: find::anywhere(place, work)?,
-                });
-            }
+        if let Some((kind, work)) = given.split_once(':')
+            && let Some(kind) = answer_kind(kind)
+        {
+            answers.push(Answer {
+                kind,
+                given: work,
+                work: find::anywhere(place, work)?,
+            });
         }
     }
     Ok(answers)
@@ -601,7 +601,7 @@ fn check_answers(
                         work.id
                     ),
                     "leave out `--because`".to_string(),
-                ))
+                ));
             }
             Some(_) => return Ok(()),
         };
@@ -978,17 +978,16 @@ pub(crate) fn open(
                 .opening()
                 .and_then(|(_, opening)| opening.estimate_raw_min),
             args.estimate_raw_min,
-        ) {
-            if existing != given {
-                return Err(invalid(
-                    "/estimateRawMin",
-                    format!(
-                        "raw estimate of work {} is immutable once recorded ({existing} min)",
-                        there.id
-                    ),
-                    "omit `--estimate-raw-min` or pass the existing estimate".to_string(),
-                ));
-            }
+        ) && existing != given
+        {
+            return Err(invalid(
+                "/estimateRawMin",
+                format!(
+                    "raw estimate of work {} is immutable once recorded ({existing} min)",
+                    there.id
+                ),
+                "omit `--estimate-raw-min` or pass the existing estimate".to_string(),
+            ));
         }
     }
     let import = there.as_ref().and_then(|there| there.work.import());
@@ -1373,7 +1372,9 @@ pub(crate) fn say(report: &WorkOpenReport, done: &str) {
             rows.changed,
             match rows.cannot_be_told {
                 0 => String::new(),
-                rows => format!("; {rows} finished ones have no version, so canon cannot tell whether they changed and left them out"),
+                rows => format!(
+                    "; {rows} finished ones have no version, so canon cannot tell whether they changed and left them out"
+                ),
             }
         );
     }

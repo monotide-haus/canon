@@ -34,7 +34,9 @@ pub enum FmtResolveError {
     MalformedEntryKey { key: String },
     #[error("file has no entries to derive area/surface from")]
     NoEntries,
-    #[error("entries disagree on area/surface prefix (not all `{area}.{surface}.*`) — ambiguous-partition")]
+    #[error(
+        "entries disagree on area/surface prefix (not all `{area}.{surface}.*`) — ambiguous-partition"
+    )]
     EntriesDisagree { area: String, surface: String },
 }
 

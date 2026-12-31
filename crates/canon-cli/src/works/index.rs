@@ -23,11 +23,11 @@ use canon_model::paths;
 use canon_model::work_event::{RowState, WorkState};
 use canon_model::{WorkContent, WorkEvent};
 use canon_store::git_tier::{FileStamp, GitTier};
-use rusqlite::{params, OptionalExtension as _, Transaction};
+use rusqlite::{OptionalExtension as _, Transaction, params};
 
-use super::compare::{ItemRef, DIRECTIVE};
+use super::compare::{DIRECTIVE, ItemRef};
 use super::db::{Db, DbError};
-use super::event::{works, Work};
+use super::event::{Work, works};
 use super::items::{Items, LeftOut};
 use crate::brief_approve::sha256_hex;
 use crate::cli_error::CliError;

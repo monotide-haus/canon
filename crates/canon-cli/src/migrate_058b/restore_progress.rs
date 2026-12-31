@@ -9,11 +9,11 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use super::Migrate058bReport;
 use super::digests::sha256_value;
 use super::journal::SqliteRowFingerprint;
-use super::Migrate058bReport;
-use crate::cli_error::refused;
 use crate::cli_error::CliErrorExt as _;
+use crate::cli_error::refused;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct ProgressRestoreManifest {

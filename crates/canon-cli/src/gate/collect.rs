@@ -5,8 +5,8 @@ use std::path::Path;
 
 use std::collections::BTreeMap;
 
-use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::GateContext;
+use canon_gate::lint::{At, Level, RuleId};
 use canon_model::{ChangeId, Envelope, RecordKind};
 use serde::Serialize;
 

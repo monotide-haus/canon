@@ -3,10 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use canon_model::FailureClass;
 use canon_model::envelope::RecordKind;
 use canon_model::evidence::{EvidenceViolation, RawRecord};
 use canon_model::evidence_file::is_summary;
-use canon_model::FailureClass;
 
 use super::cache::{load_each, read_counted};
 use super::names::{Candidate, Listed};

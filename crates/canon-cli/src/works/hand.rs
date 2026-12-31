@@ -2,15 +2,15 @@
 
 use std::path::Path;
 
-use canon_model::work_event::{HandOver, WorkHandOver};
 use canon_model::WorkContent;
+use canon_model::work_event::{HandOver, WorkHandOver};
 
 use super::act::{self, Call};
 use super::arguments::at;
 use super::report::WorkEventReport;
 use super::{described, lines, open_state, own, view};
 use crate::cli::works::WorkHandArgs;
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 use crate::context::resolve_repo_root;
 
 fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {

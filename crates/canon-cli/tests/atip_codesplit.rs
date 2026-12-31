@@ -156,7 +156,10 @@ impl Mode {
             return Some(held);
         }
         let _ = std::fs::remove_file(path.join(".mode-probe"));
-        eprintln!("skipped: this process can still use `{}` at mode {mode:o} (running as root?), so a refusal cannot be shown", path.display());
+        eprintln!(
+            "skipped: this process can still use `{}` at mode {mode:o} (running as root?), so a refusal cannot be shown",
+            path.display()
+        );
         None
     }
 }
@@ -170,8 +173,8 @@ impl Drop for Mode {
 /// atip.codesplit.01: no task or scenario is `EVIDENCE_REQUIRED`, an argument that forbids another is `EVIDENCE_ARGUMENT_CONFLICT`, an empty
 /// value is `EVIDENCE_ARGUMENT_INVALID`; each exits 2 with no data and writes nothing.
 #[test]
-fn atip_codesplit_01_a_missing_subject_a_contradiction_and_an_empty_value_answer_with_their_own_condition(
-) {
+fn atip_codesplit_01_a_missing_subject_a_contradiction_and_an_empty_value_answer_with_their_own_condition()
+ {
     let dir = TempDir::new().unwrap();
     let d = dir.path();
     let before = tree(d);
@@ -255,8 +258,8 @@ fn atip_codesplit_01_a_missing_subject_a_contradiction_and_an_empty_value_answer
 /// any state is read; a `--surface-ref` that gets past it is `EVIDENCE_ARGUMENT_INVALID` with the field `--surface-ref` (the unit test of
 /// `evidence/mod.rs`, `atip_codesplit_01_a_surface_ref_that_gets_past_the_validator_is_an_invalid_argument`).
 #[test]
-fn atip_codesplit_01_a_task_that_names_no_task_is_task_not_found_for_the_payload_and_the_attestation_alike(
-) {
+fn atip_codesplit_01_a_task_that_names_no_task_is_task_not_found_for_the_payload_and_the_attestation_alike()
+ {
     let dir = repo();
     let d = dir.path();
     let planner = |args: &[&str]| {
@@ -580,8 +583,8 @@ fn atip_codesplit_04_a_broken_section_and_a_bad_provider_answer_with_their_condi
 /// atip.codesplit.05: no live change with a brief is `BRIEF_REQUIRED`, a named change without one `BRIEF_NOT_FOUND`; after `canon change new`
 /// the same call answers.
 #[test]
-fn atip_codesplit_05_no_brief_and_a_named_change_without_one_answer_with_their_own_code_and_the_fix_lets_the_call_through(
-) {
+fn atip_codesplit_05_no_brief_and_a_named_change_without_one_answer_with_their_own_code_and_the_fix_lets_the_call_through()
+ {
     let dir = repo();
     let d = dir.path();
     // `briefs get` needs its change; the approval reads the repo's only live change when it is given none.
@@ -927,8 +930,8 @@ fn briefs(dir: &Path, changes: &[&str]) -> Vec<Vec<u8>> {
 /// atip.codesplit.08: an approval of several ids with some refused answers with the first refused id's own code and reason, one `details` entry for each
 /// refused id, no `data` (no `data.refused`) and exit 2, and writes nothing.
 #[test]
-fn atip_codesplit_08_a_batch_approval_with_refused_ids_answers_with_the_first_refused_ids_code_and_details(
-) {
+fn atip_codesplit_08_a_batch_approval_with_refused_ids_answers_with_the_first_refused_ids_code_and_details()
+ {
     let dir = approval_repo();
     let d = dir.path();
     let before = briefs(d, &["a", "c", "d"]);

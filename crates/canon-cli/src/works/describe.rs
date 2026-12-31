@@ -9,7 +9,7 @@ use super::open::{open, say};
 use super::open_state;
 use super::place::Place;
 use crate::cli::works::WorkOpenArgs;
-use crate::cli_error::{refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, refused};
 
 /// Refuses to describe a work that is over or has a description, or that somebody else is at.
 pub(crate) fn require_describable(

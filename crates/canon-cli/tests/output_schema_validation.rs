@@ -13,7 +13,7 @@ mod harness;
 mod hermetic;
 
 use harness::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// Leaves whose example is not run, and why.

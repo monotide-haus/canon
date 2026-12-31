@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::envelope::RecordKind;
 use crate::schema_export::pretty_schemas;
@@ -132,7 +131,7 @@ pub fn build_registry() -> KindRegistry {
             let schema_text = schemas
                 .get(&filename)
                 .expect("every RecordKind produces a schema");
-            let digest = format!("sha256:{:x}", Sha256::digest(schema_text.as_bytes()));
+            let digest = crate::sha256_digest(schema_text.as_bytes());
             KindRegistryEntry {
                 id,
                 name: display_name(kind).to_string(),

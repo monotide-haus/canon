@@ -17,13 +17,14 @@ use canon_store::git::{GitCall, GitError};
 use canon_store::partition::content_digest;
 
 use crate::approval::{
-    load_allowed_signers, verify_risk_approval_envelope, verify_strategy_promotion_envelope,
-    verify_strategy_rollback_envelope, AllowedSigner, ApprovalError, RiskApprovalBinding,
+    AllowedSigner, ApprovalError, RiskApprovalBinding, load_allowed_signers,
+    verify_risk_approval_envelope, verify_strategy_promotion_envelope,
+    verify_strategy_rollback_envelope,
 };
 use crate::context::{GateCheck, GateContext};
 use crate::coverage::CellSubject;
 use crate::failure_class::{FailureClass, Violation};
-use crate::policy::{allowed_signers_path, PolicyDiagnostic, RiskTierRule};
+use crate::policy::{PolicyDiagnostic, RiskTierRule, allowed_signers_path};
 
 /// Verifies minimum distinct human approvals for the highest matching risk
 /// tier in each existing evidence subject group.
@@ -460,49 +461,49 @@ impl GateCheck for DsseEnvelopeCheck {
                 .strategy_id
                 .as_deref()
                 .unwrap_or_else(|| item.regime_key.as_str());
-            if let Some(promo) = item.promotion_approval.as_ref() {
-                if let Some(envelope) = promo.envelope.as_ref() {
-                    let signers = match get_signers() {
-                        Ok(s) => s,
-                        Err(msg) => {
-                            violations.push(Violation::new(
-                                FailureClass::ApprovalSignatureInvalid,
-                                sid,
-                                msg,
-                            ));
-                            continue;
-                        }
-                    };
-                    let eval_digest = promo.evaluation_digest.as_deref().unwrap_or_default();
-                    if let Err(err) = verify_strategy_promotion_envelope(
-                        envelope,
-                        signers,
-                        sid,
-                        eval_digest,
-                        &promo.approver,
-                    ) {
-                        violations.push(map_dsse_error(sid, err));
+            if let Some(promo) = item.promotion_approval.as_ref()
+                && let Some(envelope) = promo.envelope.as_ref()
+            {
+                let signers = match get_signers() {
+                    Ok(s) => s,
+                    Err(msg) => {
+                        violations.push(Violation::new(
+                            FailureClass::ApprovalSignatureInvalid,
+                            sid,
+                            msg,
+                        ));
+                        continue;
                     }
+                };
+                let eval_digest = promo.evaluation_digest.as_deref().unwrap_or_default();
+                if let Err(err) = verify_strategy_promotion_envelope(
+                    envelope,
+                    signers,
+                    sid,
+                    eval_digest,
+                    &promo.approver,
+                ) {
+                    violations.push(map_dsse_error(sid, err));
                 }
             }
-            if let Some(rb) = item.rollback.as_ref() {
-                if let Some(envelope) = rb.envelope.as_ref() {
-                    let signers = match get_signers() {
-                        Ok(s) => s,
-                        Err(msg) => {
-                            violations.push(Violation::new(
-                                FailureClass::ApprovalSignatureInvalid,
-                                sid,
-                                msg,
-                            ));
-                            continue;
-                        }
-                    };
-                    if let Err(err) = verify_strategy_rollback_envelope(
-                        envelope, signers, sid, &rb.reason, &rb.actor,
-                    ) {
-                        violations.push(map_dsse_error(sid, err));
+            if let Some(rb) = item.rollback.as_ref()
+                && let Some(envelope) = rb.envelope.as_ref()
+            {
+                let signers = match get_signers() {
+                    Ok(s) => s,
+                    Err(msg) => {
+                        violations.push(Violation::new(
+                            FailureClass::ApprovalSignatureInvalid,
+                            sid,
+                            msg,
+                        ));
+                        continue;
                     }
+                };
+                if let Err(err) =
+                    verify_strategy_rollback_envelope(envelope, signers, sid, &rb.reason, &rb.actor)
+                {
+                    violations.push(map_dsse_error(sid, err));
                 }
             }
         }
@@ -555,16 +556,16 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                 detail: "retired pre-0.58b SSH risk approval counts zero credit; re-sign with Ed25519 DSSE".to_string(),
             });
         }
-        if let Some(op_id) = approval.operation_id.as_deref() {
-            if !promoted_ops.contains(op_id) {
-                out.push(GateAdvisory {
-                    rule: "preservation-event-missing",
-                    subject: subj.to_string(),
-                    detail: format!(
-                        "risk approval operation `{op_id}` has no promoted preservation_event"
-                    ),
-                });
-            }
+        if let Some(op_id) = approval.operation_id.as_deref()
+            && !promoted_ops.contains(op_id)
+        {
+            out.push(GateAdvisory {
+                rule: "preservation-event-missing",
+                subject: subj.to_string(),
+                detail: format!(
+                    "risk approval operation `{op_id}` has no promoted preservation_event"
+                ),
+            });
         }
     }
     for item in &ctx.strategy_items {
@@ -581,14 +582,16 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                         .to_string(),
                 });
             }
-            if let Some(op_id) = promo.operation_id.as_deref() {
-                if !promoted_ops.contains(op_id) {
-                    out.push(GateAdvisory {
-                        rule: "preservation-event-missing",
-                        subject: sid.to_string(),
-                        detail: format!("strategy promotion operation `{op_id}` has no promoted preservation_event"),
-                    });
-                }
+            if let Some(op_id) = promo.operation_id.as_deref()
+                && !promoted_ops.contains(op_id)
+            {
+                out.push(GateAdvisory {
+                    rule: "preservation-event-missing",
+                    subject: sid.to_string(),
+                    detail: format!(
+                        "strategy promotion operation `{op_id}` has no promoted preservation_event"
+                    ),
+                });
             }
         }
         if let Some(rb) = item.rollback.as_ref() {
@@ -600,28 +603,30 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                         .to_string(),
                 });
             }
-            if let Some(op_id) = rb.operation_id.as_deref() {
-                if !promoted_ops.contains(op_id) {
-                    out.push(GateAdvisory {
-                        rule: "preservation-event-missing",
-                        subject: sid.to_string(),
-                        detail: format!("strategy rollback operation `{op_id}` has no promoted preservation_event"),
-                    });
-                }
+            if let Some(op_id) = rb.operation_id.as_deref()
+                && !promoted_ops.contains(op_id)
+            {
+                out.push(GateAdvisory {
+                    rule: "preservation-event-missing",
+                    subject: sid.to_string(),
+                    detail: format!(
+                        "strategy rollback operation `{op_id}` has no promoted preservation_event"
+                    ),
+                });
             }
         }
     }
     for cs in &ctx.change_states {
-        if let Some(op_id) = cs.operation_id.as_deref() {
-            if !promoted_ops.contains(op_id) {
-                out.push(GateAdvisory {
-                    rule: "preservation-event-missing",
-                    subject: cs.change_id.as_str().to_string(),
-                    detail: format!(
-                        "change_state operation `{op_id}` has no promoted preservation_event"
-                    ),
-                });
-            }
+        if let Some(op_id) = cs.operation_id.as_deref()
+            && !promoted_ops.contains(op_id)
+        {
+            out.push(GateAdvisory {
+                rule: "preservation-event-missing",
+                subject: cs.change_id.as_str().to_string(),
+                detail: format!(
+                    "change_state operation `{op_id}` has no promoted preservation_event"
+                ),
+            });
         }
     }
     // F4: report advisory `approval-line-missing` when an approved change_state head has no
@@ -632,27 +637,28 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
         by_change.entry(&cs.change_id).or_default().push(cs);
     }
     for (change_id, group) in by_change {
-        if let Ok(Some(head)) = crate::set_aside::resolve_chain_head(change_id, &group) {
-            if head.state == canon_model::ChangeDecision::Approved {
-                let brief_path = ctx
-                    .ctx
-                    .repo
-                    .join(canon_model::paths::CHANGES_DIR)
-                    .join(change_id.as_str())
-                    .join("brief.md");
-                if let Ok(text) = std::fs::read_to_string(&brief_path) {
-                    let has_matching_line = text.lines().any(|line| {
-                        let trimmed = line.trim_start();
-                        let Some(rest) = trimmed.strip_prefix("Approved:") else {
-                            return false;
-                        };
-                        match head.brief_digest.as_deref() {
-                            Some(dig) => rest.contains(dig),
-                            None => !rest.trim().is_empty(),
-                        }
-                    });
-                    if !has_matching_line {
-                        out.push(GateAdvisory {
+        if let Ok(Some(head)) = crate::set_aside::resolve_chain_head(change_id, &group)
+            && head.state == canon_model::ChangeDecision::Approved
+        {
+            let brief_path = ctx
+                .ctx
+                .repo
+                .join(canon_model::paths::CHANGES_DIR)
+                .join(change_id.as_str())
+                .join("brief.md");
+            if let Ok(text) = std::fs::read_to_string(&brief_path) {
+                let has_matching_line = text.lines().any(|line| {
+                    let trimmed = line.trim_start();
+                    let Some(rest) = trimmed.strip_prefix("Approved:") else {
+                        return false;
+                    };
+                    match head.brief_digest.as_deref() {
+                        Some(dig) => rest.contains(dig),
+                        None => !rest.trim().is_empty(),
+                    }
+                });
+                if !has_matching_line {
+                    out.push(GateAdvisory {
                             rule: "approval-line-missing",
                             subject: change_id.as_str().to_string(),
                             detail: format!(
@@ -661,44 +667,39 @@ pub fn collect_advisories(ctx: &GateContext) -> Vec<GateAdvisory> {
                                 change_id.as_str()
                             ),
                         });
-                    }
                 }
             }
         }
     }
     // F6: check `.canon/policy.approval.json` operation_id against promoted preservation_event records.
     let policy_approval_path = ctx.ctx.repo.join(canon_model::paths::POLICY_APPROVAL_FILE);
-    if let Ok(bytes) = std::fs::read(&policy_approval_path) {
-        if let Ok(approval) =
+    if let Ok(bytes) = std::fs::read(&policy_approval_path)
+        && let Ok(approval) =
             serde_json::from_slice::<canon_model::files::approval::PolicyApproval>(&bytes)
-        {
-            if let Some(op_id) = approval.operation_id.as_deref() {
-                if !promoted_ops.contains(op_id) {
-                    out.push(GateAdvisory {
-                        rule: "preservation-event-missing",
-                        subject: canon_model::paths::POLICY_FILE.to_string(),
-                        detail: format!(
-                            "policy approval operation `{op_id}` has no promoted preservation_event"
-                        ),
-                    });
-                }
-            }
-        }
+        && let Some(op_id) = approval.operation_id.as_deref()
+        && !promoted_ops.contains(op_id)
+    {
+        out.push(GateAdvisory {
+            rule: "preservation-event-missing",
+            subject: canon_model::paths::POLICY_FILE.to_string(),
+            detail: format!(
+                "policy approval operation `{op_id}` has no promoted preservation_event"
+            ),
+        });
     }
     let ops_dir = ctx.ctx.repo.join(".canon/migrate/ops");
     if let Ok(entries) = std::fs::read_dir(&ops_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("json") {
-                if let Some(op_id) = path.file_stem().and_then(|s| s.to_str()) {
-                    if !promoted_ops.contains(op_id) {
-                        out.push(GateAdvisory {
+            if path.extension().and_then(|e| e.to_str()) == Some("json")
+                && let Some(op_id) = path.file_stem().and_then(|s| s.to_str())
+                && !promoted_ops.contains(op_id)
+            {
+                out.push(GateAdvisory {
                             rule: "preservation-event-missing",
                             subject: op_id.to_string(),
                             detail: format!("unfinished op-journal witness `.canon/migrate/ops/{op_id}.json` has no promoted preservation_event"),
                         });
-                    }
-                }
             }
         }
     }

@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::Command;
 
 use canon_cli::works::items::Items;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const DESIGN: &str = "# Shop {#shop}\n\n## Login {#login}\n\n### Errors\n\n#### Lockout {#lockout}\n\n## Payment\n\n```md\n## Not a heading {#fenced}\n```\n";
@@ -398,20 +398,24 @@ fn on_a_server_the_items_are_those_of_the_commit() {
     assert_eq!(ids(&data["data"]).len(), 18, "{data}");
     let refusal = at(&linked);
     assert_eq!(refusal["error"]["code"], "ITEM_SOURCE_INVALID", "{refusal}");
-    assert!(refusal["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("docs/link.md"));
+    assert!(
+        refusal["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("docs/link.md")
+    );
     write(
         repo,
         "canon.yaml",
         "items: {sources: [{id: s, json: docs/link.json, list: /screens}]}\n",
     );
     let refusal = at(&linked);
-    assert!(refusal["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("docs/link.json"));
+    assert!(
+        refusal["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("docs/link.json")
+    );
 }
 
 #[test]
@@ -425,13 +429,17 @@ fn the_handoff_templates_are_refused_until_canon_migrate_removes_them() {
     git(repo, &["commit", "-qm", "start"]);
     let answer = answer(command(repo, &[]));
     assert_eq!(answer["error"]["code"], "CONFIG_INVALID", "{answer}");
-    assert!(answer["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("`handoff_templates`"));
-    assert!(answer["error"]["hint"]
-        .to_string()
-        .contains("canon migrate"));
+    assert!(
+        answer["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("`handoff_templates`")
+    );
+    assert!(
+        answer["error"]["hint"]
+            .to_string()
+            .contains("canon migrate")
+    );
     let migrate = |args: &[&str]| {
         let out = hermetic::canon()
             .args(["migrate", "--json"])
@@ -750,7 +758,9 @@ fn milestones_sources_07_the_items_of_a_commit_are_read_with_its_own_settings() 
     write(
         repo,
         "canon.yaml",
-        &format!("{PER_FILE}    - {{id: states, json: docs/screens.json, list: /screens/*/states, retired: old}}\n"),
+        &format!(
+            "{PER_FILE}    - {{id: states, json: docs/screens.json, list: /screens/*/states, retired: old}}\n"
+        ),
     );
     write(
         repo,

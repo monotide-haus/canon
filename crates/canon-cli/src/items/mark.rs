@@ -4,9 +4,9 @@ use canon_model::{ItemContent, WorkId};
 use chrono::Utc;
 use rusqlite::params;
 
-use super::say::{say, Call, ItemLineReport};
+use super::say::{Call, ItemLineReport, say};
 use crate::cli::items::{ItemMarkArgs, MarkArg};
-use crate::cli_error::{failed, refused, CliError};
+use crate::cli_error::{CliError, failed, refused};
 use crate::works::{act, found, hold};
 
 /// The work `given` as whoever looked at `item` for it names it.

@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use canon_model::{layout, RecordKind};
+use canon_model::{RecordKind, layout};
 use serde_json::Value;
 
 const MOVED: [RecordKind; 3] = [

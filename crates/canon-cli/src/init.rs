@@ -53,11 +53,11 @@ use std::path::Path;
 use canon_model::envelope::RecordKind;
 use canon_model::paths;
 use canon_store::sqlite_tier::SqliteTier;
-use canon_store::storage::{Attachments, StorageConfig, StorageError, PROGRESS_DB};
+use canon_store::storage::{Attachments, PROGRESS_DB, StorageConfig, StorageError};
 use canon_store::tier::{Tier, TierQuery};
 
 use crate::cli_error::{CliError, CliErrorExt as _};
-use crate::policy_level::{starter_policy, PolicyLevel};
+use crate::policy_level::{PolicyLevel, starter_policy};
 use crate::skills::{self, Provider};
 
 /// The lines [`scaffold_gitignore`] ensures are present in
@@ -78,19 +78,58 @@ use crate::skills::{self, Provider};
 /// first run (#105, #107); and the archive of superseded scenario index
 /// versions, which every rewrite of the derived index fills.
 const GITIGNORE_LINES: [(&str, &str); 13] = [
-    ("# canon's sqlite file for task/run -- db file + WAL/SHM sidecars.", paths::PROGRESS_DB_GITIGNORE),
-    ("# canon's read-access audit log (canon query/export/purge) -- local, never committed.", paths::AUDIT_GITIGNORE),
-    ("# canon's scenario index -- derived from the .feature files, rebuilt by every reader.", paths::SCENARIO_INDEX_GITIGNORE),
-    ("# the archive of superseded scenario index versions -- derived like the index, never committed.", paths::SCENARIO_ARCHIVE_GITIGNORE),
-    ("# the lock that serializes scenario index rebuilds -- local process state.", paths::SCENARIO_INDEX_LOCK_FILE),
-    ("# the lock that serializes artifact store writes -- local process state.", paths::ARTIFACT_STORE_LOCK_FILE),
-    ("# the lock a committed destructive command and every writer of what its plan reads hold -- local process state.", paths::REPO_WRITE_LOCK_FILE),
-    ("# the snapshot `canon dashboard` and `canon report snapshot` regenerate -- derived, never committed.", paths::DASHBOARD_SNAPSHOT_GITIGNORE),
-    ("# canon's learn scratch area -- rebuildable, never committed.", paths::LEARN_GITIGNORE),
-    ("# the copies `canon migrate` keeps so `--revert` can restore them -- local, never committed.", paths::MIGRATE_BACKUP_GITIGNORE),
-    ("# canon's crash-safe migration journal and pre-migration backups -- local, never committed.", paths::MIGRATE_GITIGNORE),
-    ("# the index `canon search` and `canon trace` build from the records -- derived, rebuilt when stale, never committed.", paths::INDEX_GITIGNORE),
-    ("# the database of the works: who holds one and the drafts -- local, never committed.", paths::WORKS_DB_GITIGNORE),
+    (
+        "# canon's sqlite file for task/run -- db file + WAL/SHM sidecars.",
+        paths::PROGRESS_DB_GITIGNORE,
+    ),
+    (
+        "# canon's read-access audit log (canon query/export/purge) -- local, never committed.",
+        paths::AUDIT_GITIGNORE,
+    ),
+    (
+        "# canon's scenario index -- derived from the .feature files, rebuilt by every reader.",
+        paths::SCENARIO_INDEX_GITIGNORE,
+    ),
+    (
+        "# the archive of superseded scenario index versions -- derived like the index, never committed.",
+        paths::SCENARIO_ARCHIVE_GITIGNORE,
+    ),
+    (
+        "# the lock that serializes scenario index rebuilds -- local process state.",
+        paths::SCENARIO_INDEX_LOCK_FILE,
+    ),
+    (
+        "# the lock that serializes artifact store writes -- local process state.",
+        paths::ARTIFACT_STORE_LOCK_FILE,
+    ),
+    (
+        "# the lock a committed destructive command and every writer of what its plan reads hold -- local process state.",
+        paths::REPO_WRITE_LOCK_FILE,
+    ),
+    (
+        "# the snapshot `canon dashboard` and `canon report snapshot` regenerate -- derived, never committed.",
+        paths::DASHBOARD_SNAPSHOT_GITIGNORE,
+    ),
+    (
+        "# canon's learn scratch area -- rebuildable, never committed.",
+        paths::LEARN_GITIGNORE,
+    ),
+    (
+        "# the copies `canon migrate` keeps so `--revert` can restore them -- local, never committed.",
+        paths::MIGRATE_BACKUP_GITIGNORE,
+    ),
+    (
+        "# canon's crash-safe migration journal and pre-migration backups -- local, never committed.",
+        paths::MIGRATE_GITIGNORE,
+    ),
+    (
+        "# the index `canon search` and `canon trace` build from the records -- derived, rebuilt when stale, never committed.",
+        paths::INDEX_GITIGNORE,
+    ),
+    (
+        "# the database of the works: who holds one and the drafts -- local, never committed.",
+        paths::WORKS_DB_GITIGNORE,
+    ),
 ];
 
 /// The `storage:` block `canon init` writes and `canon migrate` writes where the removed placement keys were: the one setting of where
@@ -444,9 +483,9 @@ pub(crate) fn merge_agents_md(existing: Option<&str>, block: &str) -> Result<Str
             out.push('\n');
             Ok(out)
         }
-        (begins, ends) if begins.len() == 1 && ends.len() == 1 && begins[0].1 <= ends[0].0 => {
-            Ok(format!("{}{block}{}", &text[..begins[0].0], &text[ends[0].1..]))
-        }
+        (begins, ends) if begins.len() == 1 && ends.len() == 1 && begins[0].1 <= ends[0].0 => Ok(
+            format!("{}{block}{}", &text[..begins[0].0], &text[ends[0].1..]),
+        ),
         (begins, ends) => Err(format!(
             "AGENTS.md must hold exactly one `{AGENTS_BEGIN}` line followed by one `{AGENTS_END}` line outside code fences (found {} begin, {} end); fix the markers by hand and rerun",
             begins.len(),
@@ -638,7 +677,9 @@ fn skills_section(skills: Option<&InitSkills>) -> String {
 /// The `language:` line appended to the skeleton (0.19 D6): the recorded
 /// tag, or a commented example when none is given.
 fn language_section(language: Option<&crate::language::Language>) -> String {
-    let mut out = String::from("# The language briefs are written in: templates and prose rules ship for\n# `en` and `ko`; any other tag gets `en` headings and the structure rules.\n");
+    let mut out = String::from(
+        "# The language briefs are written in: templates and prose rules ship for\n# `en` and `ko`; any other tag gets `en` headings and the structure rules.\n",
+    );
     match language {
         Some(language) => out.push_str(&format!("language: {}\n", language.tag)),
         None => out.push_str("# language: en\n"),
@@ -733,7 +774,10 @@ fn skill_install_error(
 ) -> CliError {
     let said = crate::run::skills::skills_error(error);
     if dry_run {
-        let hint = format!("fix what the message names (the override {} must name a directory with a SKILL.src.md, or be unset), then run the command again", skills::CANONICAL_SOURCE_ENV);
+        let hint = format!(
+            "fix what the message names (the override {} must name a directory with a SKILL.src.md, or be unset), then run the command again",
+            skills::CANONICAL_SOURCE_ENV
+        );
         return match said.code() {
             "CONFIG_INVALID" => crate::cli_error::refused("CONFIG_INVALID", error.to_string())
                 .reason("SKILLS")
@@ -747,10 +791,14 @@ fn skill_install_error(
         };
     }
     let said = said.code();
-    let message =
-        format!(
+    let message = format!(
         "wrote `skills: {{ providers: [{}] }}` to {} but did not install the canon skill: {error}",
-        chosen.providers.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(", "),
+        chosen
+            .providers
+            .iter()
+            .map(|p| p.as_str())
+            .collect::<Vec<_>>()
+            .join(", "),
         canon_yaml_path.display()
     );
     crate::json_out::prepend_next(crate::status::NextStep {
@@ -765,7 +813,10 @@ fn skill_install_error(
         actor: crate::status::StepActor::Agent,
         role: Some(crate::role::Role::Orchestrator),
     });
-    let hint = format!("read what init wrote with `canon status`, fix what the message names (the override {} must name a directory with a SKILL.src.md, or be unset; the skill directories must be writable), then run `canon skills-install`; it follows skills.providers", skills::CANONICAL_SOURCE_ENV);
+    let hint = format!(
+        "read what init wrote with `canon status`, fix what the message names (the override {} must name a directory with a SKILL.src.md, or be unset; the skill directories must be writable), then run `canon skills-install`; it follows skills.providers",
+        skills::CANONICAL_SOURCE_ENV
+    );
     match said {
         "CONFIG_INVALID" | "SKILLS_SOURCE_NOT_FOUND" | "SKILLS_TARGET_INVALID" => {
             crate::cli_error::failed("INIT_INCOMPLETE", message)
@@ -970,7 +1021,7 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
                 "cannot read `{}`: {e}",
                 attributes_path.display()
             ))
-            .emit(log.command(), json)
+            .emit(log.command(), json);
         }
     };
     if lacks_attributes {
@@ -1109,16 +1160,16 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
                 Ok(false) => {}
                 Err(e) => return crate::cli_error::refused("WRITE_FAILED", format!("failed to update `{}`: {e}", paths::RECORD_ATTRIBUTES_FILE)).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit(log.command(), json),
             }
-            if let Some((existing, merged)) = agents {
-                if let Err(e) = write_agents_md(
+            if let Some((existing, merged)) = agents
+                && let Err(e) = write_agents_md(
                     &agents_path,
                     existing.as_deref(),
                     &merged,
                     dry_run,
                     &mut log,
-                ) {
-                    return crate::cli_error::refused("WRITE_FAILED", format!("failed to write `{}`: {e}", agents_path.display())).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit(log.command(), json);
-                }
+                )
+            {
+                return crate::cli_error::refused("WRITE_FAILED", format!("failed to write `{}`: {e}", agents_path.display())).hint(atip::Hint::text("check that the path is writable and the disk has room, then run the command again")).emit(log.command(), json);
             }
             return log.finish(repo);
         }
@@ -1147,10 +1198,8 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
         ))
         .emit(log.command(), json);
     }
-    if !dry_run {
-        if let Err(e) = crate::migrate_058b::write_format_marker(repo) {
-            return e.emit(log.command(), json);
-        }
+    if !dry_run && let Err(e) = crate::migrate_058b::write_format_marker(repo) {
+        return e.emit(log.command(), json);
     }
     log.step(
         "format",
@@ -1161,44 +1210,43 @@ pub(crate) fn run_init_in(repo: &Path, options: InitOptions, json: bool, emit_da
             repo.join(paths::FORMAT_FILE).display()
         ),
     );
-    if let Some(level) = options.policy {
-        if let Err(e) = scaffold_policy(repo, level, dry_run, &mut log) {
-            return crate::cli_error::refused(
-                "WRITE_FAILED",
-                format!(
-                    "failed to write `{}`: {e}",
-                    repo.join(paths::POLICY_FILE).display()
-                ),
-            )
-            .hint(atip::Hint::text(
-                "check that the path is writable and the disk has room, then run the command again",
-            ))
-            .emit(log.command(), json);
-        }
+    if let Some(level) = options.policy
+        && let Err(e) = scaffold_policy(repo, level, dry_run, &mut log)
+    {
+        return crate::cli_error::refused(
+            "WRITE_FAILED",
+            format!(
+                "failed to write `{}`: {e}",
+                repo.join(paths::POLICY_FILE).display()
+            ),
+        )
+        .hint(atip::Hint::text(
+            "check that the path is writable and the disk has room, then run the command again",
+        ))
+        .emit(log.command(), json);
     }
-    if let Some((existing, merged)) = agents {
-        if let Err(e) = write_agents_md(
+    if let Some((existing, merged)) = agents
+        && let Err(e) = write_agents_md(
             &agents_path,
             existing.as_deref(),
             &merged,
             dry_run,
             &mut log,
-        ) {
-            return crate::cli_error::refused(
-                "WRITE_FAILED",
-                format!("failed to write `{}`: {e}", agents_path.display()),
-            )
-            .hint(atip::Hint::text(
-                "check that the path is writable and the disk has room, then run the command again",
-            ))
-            .emit(log.command(), json);
-        }
+        )
+    {
+        return crate::cli_error::refused(
+            "WRITE_FAILED",
+            format!("failed to write `{}`: {e}", agents_path.display()),
+        )
+        .hint(atip::Hint::text(
+            "check that the path is writable and the disk has room, then run the command again",
+        ))
+        .emit(log.command(), json);
     }
-    if let Some(chosen) = &skills {
-        if let Err(code) = install_chosen_skills(repo, &canon_yaml_path, chosen, dry_run, &mut log)
-        {
-            return code;
-        }
+    if let Some(chosen) = &skills
+        && let Err(code) = install_chosen_skills(repo, &canon_yaml_path, chosen, dry_run, &mut log)
+    {
+        return code;
     }
     log.finish(repo)
 }
@@ -1457,7 +1505,11 @@ mod tests {
         std::fs::write(&canon_yaml_path, skeleton_yaml()).unwrap();
         let text = std::fs::read_to_string(&canon_yaml_path).unwrap();
 
-        assert_eq!(StorageConfig::from_yaml(&text).unwrap().attachments, Attachments::Git, "a new repo is in local mode with git attachments, and carries none of the removed placement keys");
+        assert_eq!(
+            StorageConfig::from_yaml(&text).unwrap().attachments,
+            Attachments::Git,
+            "a new repo is in local mode with git attachments, and carries none of the removed placement keys"
+        );
         crate::inventory::load_spec_roots(&canon_yaml_path).unwrap();
         crate::plans::load_plan_sources_from_config(&canon_yaml_path, dir.path()).unwrap();
         assert_eq!(
@@ -1593,7 +1645,9 @@ mod tests {
 
     #[test]
     fn merge_agents_md_ignores_markers_inside_code_fences() {
-        let existing = format!("# Docs\n\n```md\n{AGENTS_BEGIN}\nquoted\n{AGENTS_END}\n```\n\n~~~~\n{AGENTS_BEGIN}\n~~~\nstill fenced\n~~~~\n");
+        let existing = format!(
+            "# Docs\n\n```md\n{AGENTS_BEGIN}\nquoted\n{AGENTS_END}\n```\n\n~~~~\n{AGENTS_BEGIN}\n~~~\nstill fenced\n~~~~\n"
+        );
         let merged = merge_agents_md(Some(&existing), AGENTS_BLOCK).unwrap();
         assert_eq!(
             merged,

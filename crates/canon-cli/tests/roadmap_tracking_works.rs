@@ -7,8 +7,8 @@ mod hermetic;
 mod works_shop;
 
 use canon_model::paths;
-use serde_json::{json, Value};
-use works_shop::{git, said, shop, write, Server, Shop, SETTINGS};
+use serde_json::{Value, json};
+use works_shop::{SETTINGS, Server, Shop, git, said, shop, write};
 
 const ROADMAP: &str = "spec/roadmap.json";
 

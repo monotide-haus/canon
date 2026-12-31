@@ -9,9 +9,8 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::Path;
 
-use canon_model::short::{telling, LEN};
+use canon_model::short::{LEN, telling};
 use serde_json::Value;
-use sha2::{Digest as _, Sha256};
 
 use crate::cli_error::CliError;
 
@@ -41,7 +40,7 @@ const ID_ARGUMENTS: &[(&str, &[&str])] = &[
 /// The short form of the id `id`, all of it: a text shows its first eight digits.
 #[must_use]
 pub fn of_id(id: &str) -> String {
-    format!("{:x}", Sha256::digest(id.to_ascii_uppercase()))
+    canon_model::sha256_hex(id.to_ascii_uppercase())
 }
 
 /// The first eight hex digits of the hash `long` (`sha256:<hex>` or bare hex).
@@ -280,7 +279,7 @@ fn expand_one(repo: &Path, operation: &str, name: &str, value: &mut Value) -> Re
             return Err(refuse(
                 name,
                 format!("no record of this repository has the short number `{given}`"),
-            ))
+            ));
         }
         several => {
             let candidates: Vec<&str> = several

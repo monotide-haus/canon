@@ -15,16 +15,16 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{scenarios, Fate, Lines};
+use super::{Fate, Lines, scenarios};
 use crate::cli::works::KeyArgs;
 use crate::cli::{AuthorArgs, RepoArgs};
-use crate::cli_error::{failed, refused, CliError};
+use crate::cli_error::{CliError, failed, refused};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
 use crate::works::db::one_moment;
 use crate::works::hold::Caller;
 use crate::works::items::{Items, LeftOut, SCENARIOS};
-use crate::works::place::{writer, Place};
+use crate::works::place::{Place, writer};
 use crate::works::record::{self, Ids, Recorder};
 use crate::works::report::WorkLine;
 use crate::works::{find, view};
@@ -318,29 +318,32 @@ impl<'a> Call<'a> {
         let (why, instead) = match self.lines.fate(id) {
             Fate::Here => return self.require_known(field, id),
             Fate::Split(parts) if parts.iter().any(|part| part == id) => return Ok(()),
-            Fate::Same(to) | Fate::Became(to) => {
-                (format!("`{id}` is `{to}` now"), format!("say it of `{to}`; "))
-            }
+            Fate::Same(to) | Fate::Became(to) => (
+                format!("`{id}` is `{to}` now"),
+                format!("say it of `{to}`; "),
+            ),
             Fate::Split(parts) => (
                 format!("`{id}` is split into {}", listed(&parts)),
                 "say it of the part it is about; ".to_string(),
             ),
-            Fate::Dropped { by } if by.is_empty() => {
-                (format!("`{id}` is dropped"), String::new())
-            }
+            Fate::Dropped { by } if by.is_empty() => (format!("`{id}` is dropped"), String::new()),
             Fate::Dropped { by } => (
                 format!("`{id}` is dropped for {}", listed(&by)),
                 "say it of what takes its place; ".to_string(),
             ),
             Fate::Unknown => (
-                format!("the lines about `{id}` lead back to where they began, so nobody can say which item it is now"),
+                format!(
+                    "the lines about `{id}` lead back to where they began, so nobody can say which item it is now"
+                ),
                 String::new(),
             ),
         };
         Err(conflict(
             field,
             format!("{why}, so this would change nothing"),
-            &format!("{instead}when `{id}` itself is there again, say that first: `canon items replace {id} --same {id}`"),
+            &format!(
+                "{instead}when `{id}` itself is there again, say that first: `canon items replace {id} --same {id}`"
+            ),
         ))
     }
 

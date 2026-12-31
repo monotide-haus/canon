@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use canon_model::work_event::WorkState;
 use rusqlite::params;
 
-use super::db::{one_moment, DbError};
-use super::event::{works, Work};
+use super::db::{DbError, one_moment};
+use super::event::{Work, works};
 use super::place::Place;
 
 /// A work as the database holds it.
@@ -143,12 +143,12 @@ impl Names {
         first: &str,
         given: &str,
     ) -> Result<Option<i64>, DbError> {
-        if let Some((repo, id)) = given.split_once(':') {
-            if repo == first || others(place, first).contains(&repo) {
-                let found = self.among(place, &[repo], id)?;
-                if let [key] = found[..] {
-                    return Ok(Some(key));
-                }
+        if let Some((repo, id)) = given.split_once(':')
+            && (repo == first || others(place, first).contains(&repo))
+        {
+            let found = self.among(place, &[repo], id)?;
+            if let [key] = found[..] {
+                return Ok(Some(key));
             }
         }
         let mut found = self.among(place, &[first], given)?;
@@ -231,12 +231,12 @@ pub(crate) fn known_as(place: &Place, id: &str) -> Result<Vec<Found>, DbError> {
 /// The one work `given` names in a repository the caller may read, this one first.
 pub(crate) fn anywhere(place: &Place, given: &str) -> Result<Option<Found>, DbError> {
     let _moment = one_moment(place.db.conn())?;
-    if let Some((repo, id)) = given.split_once(':') {
-        if repo == place.here || others(place, &place.here).contains(&repo) {
-            let found = ids(place, &[repo], id)?;
-            if let [(key, _, _)] = found.as_slice() {
-                return load(place, *key).map(Some);
-            }
+    if let Some((repo, id)) = given.split_once(':')
+        && (repo == place.here || others(place, &place.here).contains(&repo))
+    {
+        let found = ids(place, &[repo], id)?;
+        if let [(key, _, _)] = found.as_slice() {
+            return load(place, *key).map(Some);
         }
     }
     let mut found = ids(place, &[&place.here], given)?;

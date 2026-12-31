@@ -1,8 +1,8 @@
 //! The closed phrase lists and the sentence-level detectors: phrases, asides, dates, decision history and sentence endings.
 
-use crate::brief_check::prose::{plain, words, Scope, PAREN_LABEL_CHARS};
+use crate::brief_check::prose::{PAREN_LABEL_CHARS, Scope, plain, words};
 use crate::brief_check::structure::Out;
-use crate::brief_check::{is_none_answer, Hit};
+use crate::brief_check::{Hit, is_none_answer};
 use crate::language::Shipped;
 
 // ───────────────────────────── prose rules ─────────────────────────────
@@ -252,10 +252,10 @@ pub(crate) fn phrase_hits(shipped: Shipped, sentence: &str) -> Vec<(&'static str
             }) {
                 hits.push(("prose.connective", (*word).to_string()));
             }
-            if let Some(at) = s.find("아니라") {
-                if s[..at].trim_end().ends_with(['이', '가', '은', '는']) {
-                    hits.push(("prose.contrast", "A가 아니라 B".to_string()));
-                }
+            if let Some(at) = s.find("아니라")
+                && s[..at].trim_end().ends_with(['이', '가', '은', '는'])
+            {
+                hits.push(("prose.contrast", "A가 아니라 B".to_string()));
             }
             let end = s.trim_end_matches(['.', '!', '?', '~', '…', ')', '"', '\'', '”']);
             if let Some(ending) = KO_COLLOQUIAL.iter().find(|e| end.ends_with(**e)) {
@@ -587,14 +587,14 @@ fn ko_ending(sentence: &str, item: bool) -> Option<String> {
     // corpus; the remedy is a waiver with `match=`. A plain hortative ~자 is
     // not detected in list items, where it is the noun suffix of 참가자, 후보자,
     // 하자, 주자; outside list items the generic rule below reports it.
-    if terminated && !end.contains(':') && end.ends_with('라') {
-        if let Some(before) = end.chars().rev().nth(1) {
-            if ('\u{AC00}'..='\u{D7A3}').contains(&before)
-                && (before as u32 - 0xAC00).is_multiple_of(28)
-            {
-                return tilde("라");
-            }
-        }
+    if terminated
+        && !end.contains(':')
+        && end.ends_with('라')
+        && let Some(before) = end.chars().rev().nth(1)
+        && ('\u{AC00}'..='\u{D7A3}').contains(&before)
+        && (before as u32 - 0xAC00).is_multiple_of(28)
+    {
+        return tilde("라");
     }
     if end.ends_with('다') || item || !terminated {
         return None;
@@ -744,19 +744,19 @@ pub(crate) fn sentence_hits(
     scope: Scope,
 ) -> Vec<Hit> {
     let mut hits = Vec::new();
-    if scope.history {
-        if let Some(note) = decision_history(shipped, sentence) {
-            hits.push(Hit { rule: "prose.decision-history", hint: format!("matched `{note}`; a brief states behavior, not when it was decided; if the date is part of the behavior (an effective date), keep it and waive it with `match=\"{note}\"` and a reason"), matched: note });
-        }
+    if scope.history
+        && let Some(note) = decision_history(shipped, sentence)
+    {
+        hits.push(Hit { rule: "prose.decision-history", hint: format!("matched `{note}`; a brief states behavior, not when it was decided; if the date is part of the behavior (an effective date), keep it and waive it with `match=\"{note}\"` and a reason"), matched: note });
     }
-    if shipped == Shipped::Ko {
-        if let Some(ending) = ko_ending(sentence, item) {
-            hits.push(Hit {
-                rule: "prose.ko-ending",
-                hint: format!("ends in `{ending}`; write the plain declarative ending ~다"),
-                matched: ending,
-            });
-        }
+    if shipped == Shipped::Ko
+        && let Some(ending) = ko_ending(sentence, item)
+    {
+        hits.push(Hit {
+            rule: "prose.ko-ending",
+            hint: format!("ends in `{ending}`; write the plain declarative ending ~다"),
+            matched: ending,
+        });
     }
     hits
 }
@@ -853,12 +853,16 @@ mod tests {
         ] {
             assert!(en_ai_vocabulary(miss).is_none(), "{miss}");
         }
-        assert!(phrase_hits(Shipped::Ko, "원활한 경험이다.")
-            .iter()
-            .any(|(rule, _)| *rule == "prose.ai-vocabulary"));
-        assert!(!phrase_hits(Shipped::Ko, "서버가 응답한다.")
-            .iter()
-            .any(|(rule, _)| *rule == "prose.ai-vocabulary"));
+        assert!(
+            phrase_hits(Shipped::Ko, "원활한 경험이다.")
+                .iter()
+                .any(|(rule, _)| *rule == "prose.ai-vocabulary")
+        );
+        assert!(
+            !phrase_hits(Shipped::Ko, "서버가 응답한다.")
+                .iter()
+                .any(|(rule, _)| *rule == "prose.ai-vocabulary")
+        );
     }
 
     #[test]

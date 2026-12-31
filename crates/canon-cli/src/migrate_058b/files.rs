@@ -155,9 +155,9 @@ pub(crate) fn flush_staged_data(staged: &[(PathBuf, PathBuf)]) -> std::io::Resul
 }
 
 pub(crate) fn sync_parent_dir(path: &Path) {
-    if let Some(parent) = path.parent() {
-        if let Ok(dir) = fs::File::open(parent) {
-            let _ = dir.sync_all();
-        }
+    if let Some(parent) = path.parent()
+        && let Ok(dir) = fs::File::open(parent)
+    {
+        let _ = dir.sync_all();
     }
 }

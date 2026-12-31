@@ -32,17 +32,17 @@ pub mod promote;
 pub mod rollback;
 
 pub use crn::CrnPromotionGate;
-pub use demote::{demote_strategy, DemotionPolicy};
+pub use demote::{DemotionPolicy, demote_strategy};
 pub use evaluation::{
-    strategy_digest, PromotionApproval, PromotionEvaluation, PromotionEvaluationFields,
+    PromotionApproval, PromotionEvaluation, PromotionEvaluationFields, strategy_digest,
 };
 pub use occurrence::OccurrencePromotionGate;
 pub use promote::{
-    plan_promotion, plan_promotion_approved, promote_strategy, promote_strategy_approved, Promotion,
+    Promotion, plan_promotion, plan_promotion_approved, promote_strategy, promote_strategy_approved,
 };
 pub use rollback::{
-    plan_rollback_authenticated, rollback_strategy, rollback_strategy_authenticated,
-    AuthenticatedRollback, PlannedRollback, RollbackRecord,
+    AuthenticatedRollback, PlannedRollback, RollbackRecord, plan_rollback_authenticated,
+    rollback_strategy, rollback_strategy_authenticated,
 };
 /// The git-tier file path for a promoted/demoted strategy:
 /// `<git_tier_root>/<role>/<strategy_id>.md` (S6 design decision 4).
@@ -162,7 +162,7 @@ pub struct DemotionRecord {
 #[cfg(test)]
 mod tests {
     use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
-    use canon_model::ids::{regime_key, RoleId};
+    use canon_model::ids::{RoleId, regime_key};
     use chrono::Duration;
 
     use super::*;

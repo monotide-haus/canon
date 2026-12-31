@@ -11,7 +11,7 @@ use canon_model::{Change, ChangeId, Scenario, Subject, SubjectId, SubjectStatus}
 use chrono::{DateTime, Utc};
 
 use crate::context::GateContext;
-use crate::lint::{At, Level, RuleId, Scope, Settings, RULES};
+use crate::lint::{At, Level, RULES, RuleId, Scope, Settings};
 use crate::spec_coverage::{latest_changes, latest_subjects};
 
 /// The status of every subject, by its id.

@@ -18,10 +18,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use canon_model::{paths, RawRecord, RecordKind};
+use canon_model::{RawRecord, RecordKind, paths};
 use canon_store::git_tier::GitTier;
 use canon_store::sqlite_tier::SqliteTier;
-use canon_store::storage::{placement, Placement, LEDGER_ROOT, PROGRESS_DB};
+use canon_store::storage::{LEDGER_ROOT, PROGRESS_DB, Placement, placement};
 use canon_store::tier::{Tier, TierQuery};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -301,22 +301,22 @@ fn read_records(repo: &Path) -> Result<Vec<Version>, InputError> {
                         })?
                         .records,
                 );
-                if TRACED_KINDS.contains(&kind) {
-                    if let Some(archive) = ledger.archive_tier() {
-                        // One version at a time: an archived body is not kept past its own fields.
-                        archive
-                            .visit(&query, |raw| archived.extend(archived_version(kind, &raw)))
-                            .map_err(|e| {
-                                unreadable(
-                                    &format!(
-                                        "the `{}` records of the archive at `{}`",
-                                        kind.as_str(),
-                                        archive.root().display()
-                                    ),
-                                    e,
-                                )
-                            })?;
-                    }
+                if TRACED_KINDS.contains(&kind)
+                    && let Some(archive) = ledger.archive_tier()
+                {
+                    // One version at a time: an archived body is not kept past its own fields.
+                    archive
+                        .visit(&query, |raw| archived.extend(archived_version(kind, &raw)))
+                        .map_err(|e| {
+                            unreadable(
+                                &format!(
+                                    "the `{}` records of the archive at `{}`",
+                                    kind.as_str(),
+                                    archive.root().display()
+                                ),
+                                e,
+                            )
+                        })?;
                 }
             }
             Placement::Progress => {
@@ -395,7 +395,7 @@ fn read_briefs(repo: &Path) -> Result<(Vec<BriefNode>, Hashed), InputError> {
             return Err(unreadable(
                 &format!("the changes directory `{}`", dir.display()),
                 e,
-            ))
+            ));
         }
     };
     changes.sort();

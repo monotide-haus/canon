@@ -2,8 +2,8 @@
 
 use super::report::LookSkipped;
 use crate::cli_error::CliError;
-use canon_gate::review_gate::looks_by;
 use canon_gate::GateContext;
+use canon_gate::review_gate::looks_by;
 use canon_model::{Actor, ProjectId, ScenarioId};
 
 /// The blockers whose fix `recorder` looked at and that wait for this evidence of `scenario` (0.68), as `<change>#<round>.<seq>`.

@@ -22,8 +22,8 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 use canon_model::{
-    validate_evidence_batch, Change, Divergence, EvidenceRecord, EvidenceViolation, Finding,
-    ProjectId, RecordKind, Review, Scenario, ScenarioId, Subject,
+    Change, Divergence, EvidenceRecord, EvidenceViolation, Finding, ProjectId, RecordKind, Review,
+    Scenario, ScenarioId, Subject, validate_evidence_batch,
 };
 use canon_policy::SchemaRegistry;
 use canon_store::snapshot::Snapshot;
@@ -31,11 +31,11 @@ use canon_store::storage::LEDGER_ROOT;
 use canon_store::tier::StoreError;
 use chrono::{DateTime, Utc};
 
+use crate::Violation;
 use crate::derived::Derived;
 use crate::lint::{At, Level, Outcome, RuleId, Settings};
 use crate::policy::PolicyResolution;
 use crate::review_gate::JudgeBriefReview;
-use crate::Violation;
 
 /// Rebindable roots every S5 wave-2 check reads through — the direct
 /// Rust port of `tools/parity.py`'s `GateCtx` (module doc). Two

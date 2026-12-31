@@ -23,22 +23,21 @@ pub mod rules;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-pub use canon_model::files::lint::{Level, LintSection};
 use canon_model::RecordKind;
+pub use canon_model::files::lint::{Level, LintSection};
 use chrono::{DateTime, Utc};
 use serde_yaml::Value;
-use sha2::{Digest as _, Sha256};
 
 use history::Approval;
-pub use history::{check_history, next_history, Before, History, NextHistory, Since};
-pub use old_keys::{moved, Moved, OldKeyProblem, OLD_KEYS};
+pub use history::{Before, History, NextHistory, Since, check_history, next_history};
+pub use old_keys::{Moved, OLD_KEYS, OldKeyProblem, moved};
 pub use options::{Options, Scope};
 pub use resolve::{LintProblem, Setting, Settings};
-pub use rules::{RuleId, RuleSpec, FIXED_BRIEF_RULES, RULES};
+pub use rules::{FIXED_BRIEF_RULES, RULES, RuleId, RuleSpec};
 
 use crate::policy::PolicyField;
 use options::Predicates;
-use resolve::{stated, Document};
+use resolve::{Document, stated};
 
 /// When what a rule judges was written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -262,7 +261,7 @@ impl LintPolicy {
 
 /// `sha256:<hex>` over the bytes of a policy, as its approval records it.
 pub fn policy_digest(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
+    canon_model::sha256_digest(bytes)
 }
 
 /// What is wrong with the lint rules of the policy `text`: an entry of `lint`, or an old key that is left. Empty for a text

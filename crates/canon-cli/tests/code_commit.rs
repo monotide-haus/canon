@@ -25,8 +25,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 const RECORDS_REF: &str = "refs/canon/records";
-const POLICY: &str =
-    "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n";
+const POLICY: &str = "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    evidence-stale: { level: error, options: { max_commits_behind: 1 } }\n";
 const REPORT: &str =
     r#"<testsuite><testcase classname="core" name="core.engine.01 runs"/></testsuite>"#;
 const PULL_57: &str = "https://github.com/acme/app/pull/57";
@@ -188,7 +187,9 @@ fn world() -> World {
         write(
             &local,
             &format!(".canon/specs/kind=feature/area={area}/{surface}.feature"),
-            &format!("Feature: {surface}\n  {stamp}\n\n  {stamp}\n  @subject:{subject}\n  @{id}\n  Scenario: Behavior of {id}\n    When the user acts\n    Then it works\n"),
+            &format!(
+                "Feature: {surface}\n  {stamp}\n\n  {stamp}\n  @subject:{subject}\n  @{id}\n  Scenario: Behavior of {id}\n    When the user acts\n    Then it works\n"
+            ),
         );
     }
     let ledger = GitTier::new(local.join(".canon/ledger"));
@@ -552,8 +553,8 @@ fn server_code_04_evidence_on_a_commit_the_server_does_not_have_is_warned_about_
 /// The settings a server keeps in the folder are no code: saving them makes no evidence stale, and a record made there
 /// carries the commit and the code tree a clone at that commit records.
 #[test]
-fn server_code_05_an_edited_canon_yaml_leaves_the_code_clean_and_the_tree_id_is_the_one_of_local_mode(
-) {
+fn server_code_05_an_edited_canon_yaml_leaves_the_code_clean_and_the_tree_id_is_the_one_of_local_mode()
+ {
     let world = world();
     link(&world, "link", "add-engine", PULL_57);
     let config = std::fs::read_to_string(world.server.join("canon.yaml")).unwrap();

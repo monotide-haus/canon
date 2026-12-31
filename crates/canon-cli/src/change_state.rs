@@ -272,9 +272,13 @@ pub(crate) fn closed_refusal(states: &[ChangeState], change: &ChangeId) -> Optio
     let state = current_state(states, change).filter(|state| state.state.is_closed())?;
     let id = change.as_str();
     let hint = if state.state == ChangeDecision::Deferred {
-        format!("a closed change takes no approval and no new flow-tagged scenario: a human brings a deferred change back with `canon changes reopen {id} --reason <their words> --approver <their name>`, then approves its brief again")
+        format!(
+            "a closed change takes no approval and no new flow-tagged scenario: a human brings a deferred change back with `canon changes reopen {id} --reason <their words> --approver <their name>`, then approves its brief again"
+        )
     } else {
-        format!("a dropped change is final: write a new change (`canon changes create --id <slug> --subject <id> --title <title>`) and name `{id}` in its `Source:` line")
+        format!(
+            "a dropped change is final: write a new change (`canon changes create --id <slug> --subject <id> --title <title>`) and name `{id}` in its `Source:` line"
+        )
     };
     Some(
         crate::cli_error::refused(
@@ -485,10 +489,15 @@ pub fn shipped(
             FirstApproval::At(approved) if *approved <= at => return Shipped::Yes { subject, at },
             FirstApproval::At(_) => {}
             FirstApproval::AtMost(approved) if *approved <= at => {
-                return Shipped::Yes { subject, at }
+                return Shipped::Yes { subject, at };
             }
             FirstApproval::AtMost(approved) => {
-                unknown = Some(format!("the history that would say whether the brief was approved before subject `{}` shipped (at {}) is not here: the oldest approval it holds is at {}", subject.as_str(), at.to_rfc3339_opts(SecondsFormat::Secs, true), approved.to_rfc3339_opts(SecondsFormat::Secs, true)));
+                unknown = Some(format!(
+                    "the history that would say whether the brief was approved before subject `{}` shipped (at {}) is not here: the oldest approval it holds is at {}",
+                    subject.as_str(),
+                    at.to_rfc3339_opts(SecondsFormat::Secs, true),
+                    approved.to_rfc3339_opts(SecondsFormat::Secs, true)
+                ));
             }
             FirstApproval::Unknown(why) => unknown = Some(why.clone()),
         }
@@ -510,12 +519,12 @@ fn committed_first_approval(repo: &Path, path: &str) -> Result<Option<DateTime<U
         Err(error)
             if error.is_exit() && error.stderr_text().contains("does not have any commits") =>
         {
-            return Ok(None)
+            return Ok(None);
         }
         Err(error) => {
             return Err(format!(
                 "the git history of `{path}` cannot be read: {error}"
-            ))
+            ));
         }
     };
     let listed = out.stdout_trimmed();
@@ -574,12 +583,12 @@ fn first_approval(repo: &Path, states: &[ChangeState], change: &ChangeId) -> Fir
     {
         Ok(out) => out.stdout_trimmed() == "true",
         Err(error) if error.is_exit() && error.stderr_text().contains("not a git repository") => {
-            return FirstApproval::Unknown("the repository has no git history to read".to_string())
+            return FirstApproval::Unknown("the repository has no git history to read".to_string());
         }
         Err(error) => {
             return FirstApproval::Unknown(format!(
                 "git cannot say whether the history is complete: {error}"
-            ))
+            ));
         }
     };
     let working = crate::brief::canon_brief(repo, change)
@@ -848,7 +857,14 @@ fn check_call(leaf: Leaf, call: &Call<'_>) -> Result<(), CliError> {
         return Err(crate::cli_error::refused("CHANGE_ARGUMENT_INVALID", format!("`{command}` needs at least one --ref: what a reader can open to see why")).field("/ref").hint(atip::Hint::text("give a link, a commit, a file or the date of a conversation with --ref, once per reference")));
     }
     if call.refs.iter().any(|reference| !one_line(reference)) {
-        return Err(crate::cli_error::refused("CHANGE_ARGUMENT_INVALID", "--ref must be one non-empty line").field("/ref").hint(atip::Hint::text(format!("give a link, a commit, a file or the date of a conversation, and run `{command}` again"))));
+        return Err(crate::cli_error::refused(
+            "CHANGE_ARGUMENT_INVALID",
+            "--ref must be one non-empty line",
+        )
+        .field("/ref")
+        .hint(atip::Hint::text(format!(
+            "give a link, a commit, a file or the date of a conversation, and run `{command}` again"
+        ))));
     }
     Ok(())
 }
@@ -992,7 +1008,7 @@ fn execute(
         }) => {
             return Err(crate::cli_error::refused("CHANGE_CONFLICT", message)
                 .reason(reason)
-                .hint(atip::Hint::text(hint)))
+                .hint(atip::Hint::text(hint)));
         }
         Verdict::Proceed | Verdict::Unchanged => {}
     }
@@ -1154,7 +1170,11 @@ fn execute(
         }
         crate::json_out::warn(
             "CHANGE_RECORDS_KEPT",
-            format!("change `{id}` and the {} scenario(s) only it made have {} record(s); none was removed and `canon query` still lists them", report.set_aside_scenarios.len(), parts.join(", ")),
+            format!(
+                "change `{id}` and the {} scenario(s) only it made have {} record(s); none was removed and `canon query` still lists them",
+                report.set_aside_scenarios.len(),
+                parts.join(", ")
+            ),
         );
     }
     say(leaf, call, &report, unchanged);
@@ -1217,7 +1237,13 @@ fn say(leaf: Leaf, call: &Call<'_>, report: &ChangeStateReport, unchanged: bool)
             report.state
         );
     } else if call.dry_run {
-        crate::say!(json, "{command}: would record change `{id}` as {} (decided by {}: {}) — dry run, nothing written", report.state, report.approver, report.reason);
+        crate::say!(
+            json,
+            "{command}: would record change `{id}` as {} (decided by {}: {}) — dry run, nothing written",
+            report.state,
+            report.approver,
+            report.reason
+        );
     } else {
         crate::say!(
             json,
@@ -1271,10 +1297,16 @@ fn say(leaf: Leaf, call: &Call<'_>, report: &ChangeStateReport, unchanged: bool)
         );
     }
     if leaf == Leaf::Reopen && !call.dry_run {
-        crate::say!(json, "  the old approval no longer counts: have the human approve the brief again (`canon briefs approve {id} ...`)");
+        crate::say!(
+            json,
+            "  the old approval no longer counts: have the human approve the brief again (`canon briefs approve {id} ...`)"
+        );
     }
     if leaf == Leaf::Drop {
-        crate::say!(json, "  a dropped change is not brought back, only a new change is: write one with `canon changes create --id <slug> --subject <id> --title <title>` and name `{id}` in its `Source:` line");
+        crate::say!(
+            json,
+            "  a dropped change is not brought back, only a new change is: write one with `canon changes create --id <slug> --subject <id> --title <title>` and name `{id}` in its `Source:` line"
+        );
     }
 }
 

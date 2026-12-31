@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::Path;
 
+use super::CANON_VERSION;
 use super::bundle::canonical_bundle;
 use super::error::SkillsError;
 use super::formatter::formatter_rewrote;
@@ -15,14 +16,13 @@ use super::manifest::manifest_path;
 use super::manifest::project_path;
 use super::orphans::find_orphans;
 use super::orphans::invalid_projection_keys;
+use super::outcome::FORMATTER_REWRITTEN;
 use super::outcome::OutdatedLock;
 use super::outcome::SkillStatus;
 use super::outcome::SkillsCheckOutcome;
-use super::outcome::FORMATTER_REWRITTEN;
-use super::provider::Provider;
 use super::provider::ALL_PROVIDERS;
+use super::provider::Provider;
 use super::selection::select_providers;
-use super::CANON_VERSION;
 
 /// The `(major, minor)` of a `X.Y.Z` canon version; `None` when it does not parse.
 fn major_minor(version: &str) -> Option<(u64, u64)> {

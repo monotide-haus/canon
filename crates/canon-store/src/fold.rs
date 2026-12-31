@@ -262,8 +262,8 @@ mod tests {
     }
 
     #[test]
-    fn an_equal_at_tie_goes_to_the_greater_schema_even_when_the_lower_schema_has_the_greater_digest(
-    ) {
+    fn an_equal_at_tie_goes_to_the_greater_schema_even_when_the_lower_schema_has_the_greater_digest()
+     {
         // The `s38-evidence-bearing-memory` defect in miniature: two
         // generations of ONE natural key sharing a byte-stable `at`
         // (s20 D7's `file_modified_at`, unmoved by a canon code
@@ -289,7 +289,11 @@ mod tests {
             },
         ];
         let folded = fold_latest_by_key(items, |i| i.key, |i| i.at, |i| i.schema, |i| i.digest);
-        assert_eq!(folded.get("a").unwrap().tag, "fresh-generation", "an equal-`at` tie must go to the greater `Envelope.schema`, never to the greater digest of an older format generation");
+        assert_eq!(
+            folded.get("a").unwrap().tag,
+            "fresh-generation",
+            "an equal-`at` tie must go to the greater `Envelope.schema`, never to the greater digest of an older format generation"
+        );
     }
 
     #[test]
@@ -359,7 +363,11 @@ mod tests {
             },
         ];
         let folded = fold_latest_by_key(items, |i| i.key, |i| i.at, |i| i.schema, |i| i.digest);
-        assert_eq!(folded.get("a").unwrap().tag, "greater-digest-first", "an equal-`at` tie must go to the item with the greater digest, not the later-iterated one");
+        assert_eq!(
+            folded.get("a").unwrap().tag,
+            "greater-digest-first",
+            "an equal-`at` tie must go to the item with the greater digest, not the later-iterated one"
+        );
     }
 
     #[test]

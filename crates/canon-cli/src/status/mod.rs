@@ -122,10 +122,9 @@ use crate::role::Role;
 
 #[cfg(doc)]
 use canon_gate::{
-    latest_verdicts,
+    GateContext, latest_verdicts,
     review_gate::{open_blockers, review_gap},
     spec_coverage::{case_gaps, subject_change_ids, subject_scenarios},
-    GateContext,
 };
 
 mod assemble;
@@ -207,7 +206,7 @@ fn policy_diagnosis(policy: &PolicyResolution) -> Option<Warning> {
                         "no policy: {} not found, so {NOTHING}",
                         crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
                     ),
-                ))
+                ));
             }
             PolicyDiagnostic::Malformed { detail, .. } => {
                 return Some(Warning::new(
@@ -216,7 +215,7 @@ fn policy_diagnosis(policy: &PolicyResolution) -> Option<Warning> {
                         "policy unreadable: {} ({detail}) falls back to defaults, so {NOTHING}",
                         crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
                     ),
-                ))
+                ));
             }
             _ => {}
         }
@@ -224,7 +223,12 @@ fn policy_diagnosis(policy: &PolicyResolution) -> Option<Warning> {
     let lint = &policy.lint;
     if !lint.problems().is_empty() {
         let detail = crate::policy_approval::problems_text(lint.problems());
-        return Some(Warning::new("POLICY_SPEC_COVERAGE_INVALID", format!("what the policy asks of the lint rules cannot be told ({detail}); `canon gate check` refuses until it can")));
+        return Some(Warning::new(
+            "POLICY_SPEC_COVERAGE_INVALID",
+            format!(
+                "what the policy asks of the lint rules cannot be told ({detail}); `canon gate check` refuses until it can"
+            ),
+        ));
     }
     // A `lint` section says what the gate asks, whether or not it asks about scenarios.
     (!lint.is_section()).then(|| {
@@ -241,7 +245,10 @@ fn policy_step(policy: &PolicyResolution) -> NextStep {
     let detail = crate::policy_approval::problems_text(problems);
     if problems.iter().any(LintProblem::is_old_key) {
         // The move is approved by a person wherever it runs; on a server whoever runs it commits their answer.
-        let command = crate::served::or("canon migrate", "canon-server migrate --repository <owner/name> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>");
+        let command = crate::served::or(
+            "canon migrate",
+            "canon-server migrate --repository <owner/name> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>",
+        );
         return NextStep {
             actor: StepActor::Human,
             role: None,
@@ -255,7 +262,10 @@ fn policy_step(policy: &PolicyResolution) -> NextStep {
         actor: StepActor::Agent,
         role: Some(Role::Orchestrator),
         command: "canon gate check".into(),
-        why: format!("fix `lint` in {} ({detail}); the gate refuses until it reads, so no subject is suggested to move on", crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)),
+        why: format!(
+            "fix `lint` in {} ({detail}); the gate refuses until it reads, so no subject is suggested to move on",
+            crate::served::place(".canon/policy.yaml", canon_model::paths::POLICY_FILE)
+        ),
     }
 }
 
@@ -269,11 +279,9 @@ pub fn run(repo: &Path, json: bool, fields: Option<&str>) -> u8 {
     // Only a `canon.yaml` key the store refuses stops the report; a file that does not parse is reported as unverifiable below.
     if let Err(error @ crate::stores::StoreCliError::Storage { .. }) =
         crate::stores::read_storage(&repo.join("canon.yaml"))
+        && matches!(&error, crate::stores::StoreCliError::Storage { source, .. } if source.field().is_some())
     {
-        if matches!(&error, crate::stores::StoreCliError::Storage { source, .. } if source.field().is_some())
-        {
-            return crate::read_cause::store_cli_error(&error).emit("canon status", json);
-        }
+        return crate::read_cause::store_cli_error(&error).emit("canon status", json);
     }
     canon_store::eio::tap::start();
     let mut report = resolve_for_status(&repo);
@@ -307,7 +315,7 @@ pub fn run(repo: &Path, json: bool, fields: Option<&str>) -> u8 {
         meta["coverage"] = coverage.meta()["coverage"].clone();
         match &error {
             Some(error) => {
-                return error.emit_with_data_and_meta("canon status", true, &report, meta)
+                return error.emit_with_data_and_meta("canon status", true, &report, meta);
             }
             None => crate::json_out::data_with_next_and_meta("status", &report, &after, meta),
         }

@@ -12,7 +12,7 @@ use crate::json_out::{Report, Warning};
 use crate::role::Role;
 use crate::stale_list::StaleEvidence;
 #[cfg(doc)]
-use crate::status::{subjects::Joins, NEXT_LIMIT};
+use crate::status::{NEXT_LIMIT, subjects::Joins};
 
 /// The whole report, in the order it prints.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
@@ -379,9 +379,9 @@ impl StatusInputs {
             .iter()
             .map(|(path, sha)| format!("{path} {sha}\n"))
             .collect();
-        use sha2::Digest as _;
+
         Self {
-            digest: format!("sha256:{:x}", sha2::Sha256::digest(text.as_bytes())),
+            digest: canon_model::sha256_digest(text.as_bytes()),
             files: lines.into_iter().map(|(path, _)| path).collect(),
         }
     }

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::LazyLock;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// The three options whose value name was `ID`, with the command and the value name of 0.38.
@@ -438,8 +438,8 @@ fn atip_schemashape_05_the_three_options_that_took_a_bare_id_name_what_they_take
 }
 
 #[test]
-fn atip_schemashape_06_a_value_the_three_options_refuse_is_refused_with_the_code_and_the_domain_of_0_37(
-) {
+fn atip_schemashape_06_a_value_the_three_options_refuse_is_refused_with_the_code_and_the_domain_of_0_37()
+ {
     let dir = repo();
     let before = files(dir.path());
     let digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -618,8 +618,8 @@ fn roles_problems(commands: &[Value], human_only: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn atip_schemashape_07_a_command_all_four_roles_use_says_all_and_every_other_command_keeps_the_array(
-) {
+fn atip_schemashape_07_a_command_all_four_roles_use_says_all_and_every_other_command_keeps_the_array()
+ {
     let commands = entries();
     let problems = roles_problems(&commands, &HUMAN_ONLY);
     assert!(problems.is_empty(), "{problems:#?}");
@@ -785,8 +785,8 @@ fn atip_schemashape_08_the_listings_of_a_role_are_the_commands_it_had_and_the_gu
 }
 
 #[test]
-fn atip_schemashape_09_a_roles_value_that_is_not_all_or_an_array_of_role_names_or_a_missing_member_fails_the_check(
-) {
+fn atip_schemashape_09_a_roles_value_that_is_not_all_or_an_array_of_role_names_or_a_missing_member_fails_the_check()
+ {
     let commands = entries();
     assert!(roles_problems(&commands, &HUMAN_ONLY).is_empty());
     let mutate = |command: &str, roles: Option<Value>| -> Vec<String> {

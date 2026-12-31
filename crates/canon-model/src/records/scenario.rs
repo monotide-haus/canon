@@ -1,10 +1,10 @@
 //! The scenario record: one behaviour read from a spec, with its steps and lane.
 
-use super::{is_false, ProofLevel};
 #[cfg(doc)]
 use super::{EvidenceRecord, Subject};
+use super::{ProofLevel, is_false};
 use crate::envelope::{CanonRecord, Envelope, RecordKind};
-use crate::ids::{is_kebab_slug, ProjectId, ScenarioId, SpecDigest, SubjectId};
+use crate::ids::{ProjectId, ScenarioId, SpecDigest, SubjectId, is_kebab_slug};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 

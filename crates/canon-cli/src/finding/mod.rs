@@ -307,16 +307,16 @@ mod close;
 mod list;
 
 pub(crate) use add::check_add;
-pub use add::{run_add, FindingAddReport, FindingArgs};
+pub use add::{FindingAddReport, FindingArgs, run_add};
 pub use arguments::{
+    CLOSE_DISPOSITION_VALUES, DISPOSITION_VALUES, FindingArgError, FindingKey, SEVERITY_VALUES,
     accept_introduced_rev, close_disposition_parser, disposition_parser, parse_change_id,
     parse_disposition, parse_finding_key, parse_introduced_rev, parse_review_id, parse_severity,
-    severity_parser, FindingArgError, FindingKey, CLOSE_DISPOSITION_VALUES, DISPOSITION_VALUES,
-    SEVERITY_VALUES,
+    severity_parser,
 };
 pub use citations::ResolvedRecordPointer;
-pub use close::{run_close, FindingCloseArgs, FindingCloseReport};
-pub use list::{run_list, FindingListArgs, FindingListReport, FindingRow};
+pub use close::{FindingCloseArgs, FindingCloseReport, run_close};
+pub use list::{FindingListArgs, FindingListReport, FindingRow, run_list};
 
 /// The envelope actor of a close: the role when one is declared, none otherwise.
 fn closing_actor(actor_id: &str, role: Option<&RoleId>, session_id: Option<&SessionId>) -> Actor {

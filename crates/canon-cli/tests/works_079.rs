@@ -21,7 +21,7 @@ use std::path::Path;
 use std::thread;
 
 use canon_model::paths;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use works_shop::*;
 
 fn commit_all(repo: &Path, message: &str) -> String {
@@ -314,11 +314,13 @@ fn outcome_fallback_distinguished_from_explicit_what_changed_and_daily_counts_re
     );
     let fallback_item = find_report_item(&report, &w_fallback);
     assert_eq!(fallback_item["fromOutcome"], json!(true));
-    assert!(fallback_item["flags"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|f| f == "outcome_fallback"));
+    assert!(
+        fallback_item["flags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f == "outcome_fallback")
+    );
 
     let explicit_item = find_report_item(&report, &w_explicit);
     assert!(!explicit_item["fromOutcome"].as_bool().unwrap_or(false));

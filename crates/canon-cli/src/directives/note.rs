@@ -10,17 +10,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use canon_model::work_event::WorkState;
 use canon_model::DirectiveContent;
+use canon_model::work_event::WorkState;
 use chrono::{DateTime, NaiveDate, Utc};
-use rusqlite::{params, OptionalExtension as _, Row};
+use rusqlite::{OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::read::{work, work_columns};
 use super::rule::{Counted, Settled, Work};
-use crate::cli_error::{failed, CliError};
+use crate::cli_error::{CliError, failed};
 use crate::items::{Fate, Ground, ItemState, Lines, States};
-use crate::roadmap::count::{count, Tree, Unread};
+use crate::roadmap::count::{Tree, Unread, count};
 use crate::works::db::DbError;
 use crate::works::items::{Items, LeftOut};
 use crate::works::place::Place;

@@ -14,11 +14,11 @@ mod policy;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_model::approval::{
-    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, ApprovalKey, DsseEnvelope, DsseSignature,
-    RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+    ApprovalKey, DsseEnvelope, DsseSignature, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+    RiskApprovalStatement, dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint,
 };
 use canon_model::{
     Actor, Envelope, EvidenceApproval, EvidenceRecord, EvidenceVerdict, ProjectId, RawRecord,
@@ -331,7 +331,9 @@ fn gate_check_release_flag_engages_release_trust_check_but_ordinary_run_stays_si
         "TrustLadderCheck must still be present under --release:\n{release_text}"
     );
     assert!(
-        release_text.lines().any(|line| line.trim_start().starts_with("trust-below-required seed-change#1")),
+        release_text.lines().any(|line| line
+            .trim_start()
+            .starts_with("trust-below-required seed-change#1")),
         "the release run must report trust-below-required for the seeded p1 record:\n{release_text}"
     );
 }
@@ -1519,7 +1521,9 @@ fn write_typed_evidence_with_note(
 }
 
 fn task_atom_yaml(id: &str, kind: &str, evidence_ref: &str) -> String {
-    format!("- id: {id}\n  tag: task\n  attrs:\n    desc: \"typed pilot task\"\n    status: open\n    evidence:\n      kind: {kind}\n      ref: \"{evidence_ref}\"\n")
+    format!(
+        "- id: {id}\n  tag: task\n  attrs:\n    desc: \"typed pilot task\"\n    status: open\n    evidence:\n      kind: {kind}\n      ref: \"{evidence_ref}\"\n"
+    )
 }
 
 #[test]
@@ -1565,9 +1569,11 @@ fn gate_task_typed_path_passes_with_a_matching_typed_evidence_record() {
         "a matching typed evidence.kind/ref must flip the row; stderr: {}",
         stderr(&output)
     );
-    assert!(std::fs::read_to_string(&tasks_path)
-        .unwrap()
-        .starts_with("- [x] 1 Do the typed thing"));
+    assert!(
+        std::fs::read_to_string(&tasks_path)
+            .unwrap()
+            .starts_with("- [x] 1 Do the typed thing")
+    );
 }
 
 /// Proves the typed path genuinely NARROWS by kind — not merely "some
@@ -1828,9 +1834,11 @@ fn gate_task_falls_back_to_the_free_path_with_no_typed_atom_for_this_task_id() {
         "an untyped task_id must still flip via the free path; stderr: {}",
         stderr(&output)
     );
-    assert!(std::fs::read_to_string(&tasks_path)
-        .unwrap()
-        .starts_with("- [x] 1 Do the untyped thing"));
+    assert!(
+        std::fs::read_to_string(&tasks_path)
+            .unwrap()
+            .starts_with("- [x] 1 Do the untyped thing")
+    );
 }
 
 // ── canon gate promote ──
@@ -1916,7 +1924,11 @@ fn gate_install_hooks_is_idempotent_and_seeds_a_pre_commit_script_for_a_fresh_re
         &std::fs::read_to_string(dir.path().join(".claude/settings.json")).unwrap(),
     )
     .unwrap();
-    assert_eq!(settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"], serde_json::json!("canon tasks done"), "the default install-hooks command must be the evidence-gated task-flip entry point, not the read-only check");
+    assert_eq!(
+        settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
+        serde_json::json!("canon tasks done"),
+        "the default install-hooks command must be the evidence-gated task-flip entry point, not the read-only check"
+    );
     let script_path = dir.path().join(".canon/scripts/canon-gate-pre-commit.sh");
     assert!(
         script_path.is_file(),
@@ -2065,7 +2077,10 @@ fn gate_check_output_is_byte_identical_without_a_lint_section() {
         stdout(&before)
     );
 
-    put_policy(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    put_policy(
+        dir.path(),
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     let enabled = run_canon(&["gate", "check", "--repo", "."], dir.path());
     assert!(
         !enabled.status.success(),
@@ -2089,7 +2104,10 @@ fn gate_check_output_is_byte_identical_without_a_lint_section() {
 #[test]
 fn the_gate_reports_every_unevidenced_scenario_in_the_corpus() {
     let dir = repo_with_spec_corpus();
-    put_policy(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    put_policy(
+        dir.path(),
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
 
     let out = run_canon(&["gate", "check", "--repo", "."], dir.path());
     assert_eq!(
@@ -2154,7 +2172,10 @@ fn gate_check_is_silent_about_coverage_with_the_section_or_without_scenarios() {
 #[test]
 fn a_scenario_keyed_attestation_clears_exactly_that_scenario() {
     let dir = repo_with_spec_corpus();
-    put_policy(dir.path(), "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    put_policy(
+        dir.path(),
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
 
     let add = run_canon(
         &[
@@ -2275,8 +2296,7 @@ fn evidence_files(ledger_root: &Path) -> Vec<PathBuf> {
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    format!("{:x}", Sha256::digest(bytes))
+    canon_model::sha256_hex(bytes)
 }
 
 fn scenario_add_args<'a>(extra: &[&'a str]) -> Vec<&'a str> {
@@ -2593,8 +2613,8 @@ fn risk_gate_after_a_commit_changed_the_approved_paths(level: &str) -> String {
 /// gate.staleness-off.05 (F1, failure path): with `risk_tiers` declared and `evidence-stale: off`, an approval made before a commit that changed its paths does not count: the
 /// gate fails through the risk check, and the staleness check reports nothing.
 #[test]
-fn gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_off(
-) {
+fn gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_off()
+ {
     let out = risk_gate_after_a_commit_changed_the_approved_paths("off");
     assert!(
         out.contains("uncovered-cell") && out.contains("risk tier `high` requires at least 2"),
@@ -2605,8 +2625,8 @@ fn gate_staleness_off_05_an_approval_older_than_a_commit_that_changed_its_paths_
 
 /// gate.staleness-off.06 (F2, failure path): the same repository with `evidence-stale: warn` fails the gate through the risk check, as at `error`.
 #[test]
-fn gate_staleness_off_06_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_warn(
-) {
+fn gate_staleness_off_06_an_approval_older_than_a_commit_that_changed_its_paths_does_not_count_under_warn()
+ {
     let out = risk_gate_after_a_commit_changed_the_approved_paths("warn");
     assert!(
         out.contains("uncovered-cell") && out.contains("risk tier `high` requires at least 2"),

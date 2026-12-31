@@ -12,7 +12,7 @@
 //! must fail HERE, not silently diverge.
 mod support;
 
-use canon_report::{snapshot, ReportInputs};
+use canon_report::{ReportInputs, snapshot};
 use parquet::file::reader::{FileReader, SerializedFileReader};
 use parquet::record::Field;
 
@@ -285,14 +285,13 @@ fn report_generation_22_the_snapshot_keeps_its_digest_and_its_commits_as_long_as
         .unwrap()
         .filter_map(|row| {
             let row = row.unwrap();
-            let commit = row
-                .get_column_iter()
+
+            row.get_column_iter()
                 .find(|(name, _)| *name == "reviewed_sha")
                 .and_then(|(_, value)| match value {
                     Field::Str(commit) => Some(commit.clone()),
                     _ => None,
-                });
-            commit
+                })
         })
         .collect();
     assert_eq!(

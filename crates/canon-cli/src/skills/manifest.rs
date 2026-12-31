@@ -7,16 +7,16 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::path::PathBuf;
 
-use super::bundle::bundle_hash;
+use super::CANON_VERSION;
 use super::bundle::BundleFile;
+use super::bundle::bundle_hash;
 use super::disk::content_hash;
 use super::disk::read_to_string;
 use super::error::SkillsError;
-use super::layout::provider_bundle_root;
 use super::layout::Layout;
 use super::layout::SkillsLink;
+use super::layout::provider_bundle_root;
 use super::provider::Provider;
-use super::CANON_VERSION;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub(crate) struct CanonicalManifest {

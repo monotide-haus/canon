@@ -6,7 +6,7 @@ use canon_model::envelope::RecordKind;
 use canon_model::envelope_check::validate_kind_matches_content;
 use canon_model::evidence::RawRecord;
 
-use super::{same_record, GitTier, PlannedWrite};
+use super::{GitTier, PlannedWrite, same_record};
 use crate::evidence_files;
 use crate::partition::content_digest;
 #[cfg(doc)]

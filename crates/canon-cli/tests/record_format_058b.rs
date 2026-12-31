@@ -9,24 +9,23 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_model::approval::{
-    dsse_pae, ed25519_spki_der, ed25519_spki_fingerprint, sha256_digest, ApprovalKey, DsseEnvelope,
-    DsseSignature, RiskApprovalStatement, StrategyPromotionStatement, StrategyRollbackStatement,
-    ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE, STRATEGY_PROMOTION_PAYLOAD_TYPE,
-    STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    ApprovalKey, DsseEnvelope, DsseSignature, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+    RiskApprovalStatement, STRATEGY_PROMOTION_PAYLOAD_TYPE, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    StrategyPromotionStatement, StrategyRollbackStatement, dsse_pae, ed25519_spki_der,
+    ed25519_spki_fingerprint, sha256_digest,
 };
 use canon_model::jcs::record_jcs_digest;
-use canon_model::kind_registry::{build_registry, check_schema_compatibility, KindStabilityState};
+use canon_model::kind_registry::{KindStabilityState, build_registry, check_schema_compatibility};
 use canon_model::{RawRecord, RecordKind};
 use canon_store::sqlite_tier::SqliteTier;
 use canon_store::tier::{RawWrite, RowRekey, StoredRow, Tier as _};
 use chrono::{SecondsFormat, Utc};
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair as _};
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn canon(repo: &Path, args: &[&str]) -> Output {
@@ -108,7 +107,7 @@ fn write_file(repo: &Path, rel: &str, content: &str) {
 /// The digest canon 0.61 and earlier wrote on an `Approved:` line: of the whole file without it.
 fn whole_file_digest(text: &str) -> String {
     let body = canon_ingest::markdown::without_field(text, "Approved:");
-    format!("sha256:{:x}", Sha256::digest(body.as_bytes()))
+    canon_model::sha256_digest(body.as_bytes())
 }
 
 fn complete_brief() -> &'static str {
@@ -212,7 +211,10 @@ fn seed_legacy_057_repo() -> TempDir {
         "storage:\n  attachments: git\nwrite:\n  promote: auto\n",
     );
     write_file(r, ".gitignore", ".canon/migrate/\n.canon/progress.db\n");
-    policy::put(r, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        r,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     write_file(
         r,
         ".canon/specs/kind=feature/area=auth/login.feature",
@@ -321,7 +323,7 @@ fn seed_legacy_057_repo() -> TempDir {
         "summary": "check evidence verdict",
         "pointer": {
             "path": ev_rel,
-            "digest": format!("sha256:{:x}", Sha256::digest(serde_json::to_string_pretty(&ev_body).unwrap().as_bytes())),
+            "digest": canon_model::sha256_digest(serde_json::to_string_pretty(&ev_body).unwrap().as_bytes()),
             "pointer": "/verdict"
         }
     });
@@ -541,9 +543,10 @@ fn format_migrate_01_preview_and_commit_upgrade_records_refs_approvals_ssh_and_p
     );
 
     // approval-relay.json retired, change_state approved record synthesized with legacy_relay_ref
-    assert!(!r
-        .join(".canon/changes/add-login/approval-relay.json")
-        .exists());
+    assert!(
+        !r.join(".canon/changes/add-login/approval-relay.json")
+            .exists()
+    );
     let cs_files = ledger_files(r, "change_state");
     assert_eq!(cs_files.len(), 1, "one folded change_state approved record");
     let cs = read_json(&cs_files[0]);
@@ -822,9 +825,10 @@ fn format_journal_01_injected_stops_resume_byte_identically_and_abort_or_restore
     assert_eq!(json_of(&aborted)["data"]["aborted"], true);
     assert!(!r.join(".canon/migrate/journal.json").exists());
     assert!(!r.join(".canon/format").exists());
-    assert!(r
-        .join(".canon/changes/add-login/approval-relay.json")
-        .is_file());
+    assert!(
+        r.join(".canon/changes/add-login/approval-relay.json")
+            .is_file()
+    );
     assert_eq!(
         std::fs::read_to_string(r.join("notes.txt")).unwrap(),
         "keep me\n"
@@ -1021,8 +1025,8 @@ fn format_journal_02_external_mutation_and_invalid_recovery_refuse_with_journal_
 // ============================================================================
 
 #[test]
-fn format_approvals_01_brief_approve_writes_supersedes_chain_coapproves_policy_and_reconciles_crash(
-) {
+fn format_approvals_01_brief_approve_writes_supersedes_chain_coapproves_policy_and_reconciles_crash()
+ {
     let dir = init_clean_repo();
     let r = dir.path();
     ok(
@@ -1063,9 +1067,10 @@ fn format_approvals_01_brief_approve_writes_supersedes_chain_coapproves_policy_a
     );
     let doc = json_of(&approved);
     assert_eq!(doc["data"]["policyApproved"], true, "{doc}");
-    assert!(!r
-        .join(".canon/changes/add-login/approval-relay.json")
-        .exists());
+    assert!(
+        !r.join(".canon/changes/add-login/approval-relay.json")
+            .exists()
+    );
 
     let cs_files = ledger_files(r, "change_state");
     assert_eq!(cs_files.len(), 1);
@@ -1190,7 +1195,7 @@ fn format_approvals_02_hand_added_approved_line_forked_chain_and_missing_quote_f
     );
     // 1. Hand-added `Approved:` line with no `change_state` record counts as unapproved!
     let base = complete_brief();
-    let dig = format!("sha256:{:x}", Sha256::digest(base.as_bytes()));
+    let dig = canon_model::sha256_digest(base.as_bytes());
     write_file(
         r,
         ".canon/changes/hand-edit/brief.md",
@@ -3349,7 +3354,13 @@ fn format_skillscomment_01_each_released_two_line_comment_becomes_the_current_tw
         let preview = json_of(&ok(r, &["migrate", "--json"]));
         ok(
             r,
-            &["migrate", "--commit", "--plan-digest", &digest_of(&preview), "--json"],
+            &[
+                "migrate",
+                "--commit",
+                "--plan-digest",
+                &digest_of(&preview),
+                "--json",
+            ],
         );
         let after = std::fs::read_to_string(r.join("canon.yaml")).unwrap();
         assert_eq!(
@@ -3371,7 +3382,10 @@ fn format_skillscomment_02_a_hand_edited_skills_comment_is_left_byte_identical()
             "# (`[]` for none). `canon skills-install`, `skills-check` and `skills-doctor` follow this list;",
             SKILLS_0_49[1],
         ],
-        [SKILLS_0_49[0], "# `canon skills-install --harness <name>` rewrites it (edited by hand)."],
+        [
+            SKILLS_0_49[0],
+            "# `canon skills-install --harness <name>` rewrites it (edited by hand).",
+        ],
     ] {
         let dir = repo_with_skills_comment(edited);
         let r = dir.path();
@@ -3386,7 +3400,10 @@ fn format_skillscomment_02_a_hand_edited_skills_comment_is_left_byte_identical()
             "{preview}"
         );
         if let Some(digest) = preview["data"]["planDigest"].as_str() {
-            ok(r, &["migrate", "--commit", "--plan-digest", digest, "--json"]);
+            ok(
+                r,
+                &["migrate", "--commit", "--plan-digest", digest, "--json"],
+            );
         }
         assert_eq!(
             std::fs::read(r.join("canon.yaml")).unwrap(),

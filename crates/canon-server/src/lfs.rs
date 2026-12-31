@@ -18,10 +18,10 @@ use std::time::Duration;
 use canon_model::paths;
 use ring::digest::{Context, SHA256};
 
-use crate::code::{signed, Failed, Remote};
+use crate::code::{Failed, Remote, signed};
 use crate::git::Git;
 use crate::run::StoreError;
-use crate::store::{at, entries, unavailable, Entry};
+use crate::store::{Entry, at, entries, unavailable};
 
 /// What `git-lfs` says in one line with the name of a file that its host does not have: the host's answer for that file when
 /// asked for all of them, or when asked for the file; or its own for a host that is a folder.

@@ -532,7 +532,11 @@ fn a_second_ingest_over_an_unchanged_corpus_persists_zero_new_trajectories() {
     let after_second = trajectory_store
         .query_by_regime_key(&regime_key)
         .expect("query_by_regime_key must not error");
-    assert_eq!(after_second.len(), 1, "the store must still hold exactly ONE trajectory row for this regime after the second pass");
+    assert_eq!(
+        after_second.len(),
+        1,
+        "the store must still hold exactly ONE trajectory row for this regime after the second pass"
+    );
     assert_eq!(
         after_second[0].id, first_id,
         "the SAME trajectory row must be found, never a fresh duplicate with a new id"
@@ -625,7 +629,10 @@ fn native_flywheel_review_and_divergence_resolved_in_same_run_both_produce_traje
         .find(|a| a["adapterId"] == "review")
         .unwrap_or_else(|| panic!("no `review` adapter entry: {payload}"));
     assert_eq!(review_summary["sourceKind"], "records");
-    assert_eq!(review_summary["status"], "read", "native_records:true must actually DRIVE `review`, never `disabled`/`unavailable`: {payload}");
+    assert_eq!(
+        review_summary["status"], "read",
+        "native_records:true must actually DRIVE `review`, never `disabled`/`unavailable`: {payload}"
+    );
     assert_eq!(review_summary["eventsParsed"], 1, "{payload}");
 
     let divergence_summary = adapters
@@ -768,8 +775,8 @@ fn the_native_records_switch_turns_the_native_adapters_on() {
 /// reason; the divergences are still read and the command does not abort.
 #[cfg(unix)]
 #[test]
-fn ingest_artifacts_09_a_source_that_cannot_be_read_degrades_to_unavailable_and_the_pass_still_runs(
-) {
+fn ingest_artifacts_09_a_source_that_cannot_be_read_degrades_to_unavailable_and_the_pass_still_runs()
+ {
     use std::os::unix::fs::PermissionsExt;
     let tmp = tempfile::tempdir().unwrap();
     let repo = build_native_flywheel_repo(tmp.path());

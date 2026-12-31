@@ -10,8 +10,8 @@ use canon_store::tier::{RawWrite, StoreError, Tier};
 #[cfg(doc)]
 use super::run_seq::promote_with_run_seq;
 use super::{
-    committed_body, refuse, staged_in_scope, staging_candidate_id, PromoteReport, Promoted,
-    RecoveredCommit, RunSeqAssignment, Scope, STAGING_ID_KEY,
+    PromoteReport, Promoted, RecoveredCommit, RunSeqAssignment, STAGING_ID_KEY, Scope,
+    committed_body, refuse, staged_in_scope, staging_candidate_id,
 };
 
 /// This divergence's `(project_id, role, surface)` run_seq-partition key
@@ -87,7 +87,12 @@ pub(crate) fn promote_divergences(
     for raw in staged {
         match serde_json::from_value::<Divergence>(raw.0.clone()) {
             Ok(record) => candidates.push((record, raw)),
-            Err(e) => report.refused.push(refuse("<staging>", format!("candidate re-parse failed after passing the staging read's own validation: {e}"))),
+            Err(e) => report.refused.push(refuse(
+                "<staging>",
+                format!(
+                    "candidate re-parse failed after passing the staging read's own validation: {e}"
+                ),
+            )),
         }
     }
     candidates.sort_by_cached_key(|(record, raw)| {

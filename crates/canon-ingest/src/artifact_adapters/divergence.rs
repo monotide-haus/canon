@@ -59,8 +59,8 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 
 use crate::artifact_adapter::{
-    resolve_path_source, ArtifactAdapter, ArtifactEvent, ArtifactEventKind, ArtifactJoinKey,
-    ArtifactParseOutcome, ArtifactSourceHandle,
+    ArtifactAdapter, ArtifactEvent, ArtifactEventKind, ArtifactJoinKey, ArtifactParseOutcome,
+    ArtifactSourceHandle, resolve_path_source,
 };
 use crate::scanner;
 use canon_model::files::canon_yaml::ArtifactSourceConfig;
@@ -269,7 +269,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::verdict::{attach_regime_key, derive_verdict, Becomes, Polarity};
+    use crate::verdict::{Becomes, Polarity, attach_regime_key, derive_verdict};
 
     fn fixture_root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/divergences")
@@ -295,9 +295,11 @@ mod tests {
     #[test]
     fn resolve_source_is_none_when_unconfigured() {
         let adapter = DivergenceAdapter;
-        assert!(adapter
-            .resolve_source(&ArtifactSourceConfig::default())
-            .is_none());
+        assert!(
+            adapter
+                .resolve_source(&ArtifactSourceConfig::default())
+                .is_none()
+        );
     }
 
     #[test]
@@ -470,9 +472,11 @@ mod tests {
         // adapter has no compiled-in donor-repo fallback to prove
         // absent by omission.
         let adapter = DivergenceAdapter;
-        assert!(adapter
-            .resolve_source(&ArtifactSourceConfig::default())
-            .is_none());
+        assert!(
+            adapter
+                .resolve_source(&ArtifactSourceConfig::default())
+                .is_none()
+        );
     }
 
     #[test]

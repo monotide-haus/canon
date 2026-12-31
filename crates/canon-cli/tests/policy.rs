@@ -7,8 +7,6 @@ mod hermetic;
 use std::path::Path;
 use std::process::{Command, Output};
 
-use sha2::{Digest, Sha256};
-
 fn run_canon(args: &[&str], cwd: &Path) -> Output {
     hermetic::canon()
         .args(args)
@@ -87,7 +85,7 @@ fn approve_records_the_policy_digest_the_approver_the_time_and_the_note() {
     let recorded = approval(repo);
     assert_eq!(
         recorded["policy_digest"],
-        format!("sha256:{:x}", Sha256::digest(&policy)),
+        canon_model::sha256_digest(&policy),
         "{recorded}"
     );
     assert_eq!(recorded["approved_by"], "alice");
@@ -249,15 +247,12 @@ fn gate_check_and_status_advise_until_the_current_policy_is_approved() {
     check(None, 0);
 
     let policy_path = repo.join(".canon/policy.yaml");
-    let approved_digest = format!(
-        "sha256:{:x}",
-        Sha256::digest(std::fs::read(&policy_path).unwrap())
-    );
+    let approved_digest = canon_model::sha256_digest(std::fs::read(&policy_path).unwrap());
     assert_eq!(approval(repo)["policy_digest"], approved_digest.as_str());
     let mut policy = std::fs::read_to_string(&policy_path).unwrap();
     policy.push_str("# loosened later\n");
     std::fs::write(&policy_path, &policy).unwrap();
-    let current_digest = format!("sha256:{:x}", Sha256::digest(policy.as_bytes()));
+    let current_digest = canon_model::sha256_digest(policy.as_bytes());
     check(Some("POLICY_CHANGED_SINCE_APPROVAL"), 1);
     let gate = stdout(&run_canon(&["gate", "check"], repo));
     let changed = gate

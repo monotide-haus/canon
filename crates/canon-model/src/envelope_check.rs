@@ -5,7 +5,7 @@
 use crate::envelope::{RecordActivity, RecordKind};
 use crate::evidence::{EvidenceViolation, FailureClass, RawRecord};
 use crate::jcs::{is_valid_jcs_digest, record_jcs_digest};
-use crate::provenance::{is_valid_authority, QuotedFrom};
+use crate::provenance::{QuotedFrom, is_valid_authority};
 use serde_json::Value;
 
 const NEW_TOP_LEVEL_FIELDS: [&str; 9] = [
@@ -150,7 +150,7 @@ pub fn line_digest(line: &[u8], found: &str) -> Option<String> {
     let mut hash = Sha256::new();
     hash.update(&line[..at]);
     hash.update(&line[at + member.len()..]);
-    Some(format!("sha256:{:x}", hash.finalize()))
+    Some(format!("sha256:{}", crate::hex_lower(hash.finalize())))
 }
 
 fn digest_of(json: &Value) -> Result<String, EvidenceViolation> {
@@ -246,24 +246,23 @@ fn validate_legacy_generation(
             ));
         }
     }
-    if kind == RecordKind::Divergence {
-        if let Some(accepted) = obj
+    if kind == RecordKind::Divergence
+        && let Some(accepted) = obj
             .get("status")
             .and_then(|s| s.get("accepted"))
             .and_then(Value::as_object)
-        {
-            for field in ["on_behalf_of", "quoted_from", "role", "judgment_kind"] {
-                if accepted.contains_key(field) {
-                    return Err(record_malformed(
-                        field,
-                        format!(
-                            "HYBRID_FIELDS: generation-{schema} divergence acceptance must not carry 0.58a field `{field}`"
-                        ),
-                    ));
-                }
+    {
+        for field in ["on_behalf_of", "quoted_from", "role", "judgment_kind"] {
+            if accepted.contains_key(field) {
+                return Err(record_malformed(
+                    field,
+                    format!(
+                        "HYBRID_FIELDS: generation-{schema} divergence acceptance must not carry 0.58a field `{field}`"
+                    ),
+                ));
             }
-            check_legacy_pins(accepted.get("checks"), schema)?;
         }
+        check_legacy_pins(accepted.get("checks"), schema)?;
     }
     if kind == RecordKind::Review {
         check_legacy_pins(obj.get("pins").and_then(|p| p.get("checks")), schema)?;
@@ -460,16 +459,16 @@ fn validate_newest_generation(
                     "approved" => Some(RecordActivity::Approval),
                     _ => None,
                 };
-                if let Some(exp) = expected {
-                    if activity != Some(exp) {
-                        return Err(record_malformed(
-                            "activity",
-                            format!(
-                                "`change_state` with state `{state}` requires activity `{}`",
-                                exp.as_str()
-                            ),
-                        ));
-                    }
+                if let Some(exp) = expected
+                    && activity != Some(exp)
+                {
+                    return Err(record_malformed(
+                        "activity",
+                        format!(
+                            "`change_state` with state `{state}` requires activity `{}`",
+                            exp.as_str()
+                        ),
+                    ));
                 }
             }
         }

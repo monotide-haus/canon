@@ -73,7 +73,9 @@ impl BindingGap {
         // never satisfies `report`, so suggesting `--artifact` there
         // would send the author round a second failing gate run.
         let hint = match self.required {
-            BindingStrength::Report => "bind a passing report with `canon evidence add --report <junit|cucumber>:<path>`",
+            BindingStrength::Report => {
+                "bind a passing report with `canon evidence add --report <junit|cucumber>:<path>`"
+            }
             BindingStrength::Artifact | BindingStrength::Attested => {
                 "bind it with `canon evidence add --artifact <path>` or `--report <junit|cucumber>:<path>`"
             }
@@ -235,7 +237,7 @@ mod tests {
     use super::*;
     use crate::lint::LintPolicy;
     use crate::policy::PolicyResolution;
-    use crate::{set_aside::SetAside, Derived};
+    use crate::{Derived, set_aside::SetAside};
     use canon_model::{
         Actor, Envelope, EvidenceAttachment, EvidenceVerdict, RecordKind, ReportFormat, RoleId,
         SpecDigest, Subject, SubjectId,

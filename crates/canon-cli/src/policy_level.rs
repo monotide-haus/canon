@@ -18,7 +18,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_gate::lint::{At, Level, LintPolicy, RuleId, Setting, RULES};
+use canon_gate::lint::{At, Level, LintPolicy, RULES, RuleId, Setting};
 use canon_gate::{PolicyDiagnostic, PolicyResolution};
 use canon_model::paths;
 
@@ -287,14 +287,20 @@ mod tests {
         let every = "evidence-missing: { level: error, options: { scope: all } }, evidence-divergent: { level: error, options: { scope: all } }";
         for rules in [
             "evidence-missing: { level: error, options: { scope: [building] } }, evidence-divergent: { level: error, options: { scope: [building] } }",
-            &format!("{every}, case-missing: {{ level: error, options: {{ cases: [failure] }} }}, open-blocker: error, blocker-unverified: error, review-missing: {{ level: error, options: {{ distinct_actor: false }} }}"),
+            &format!(
+                "{every}, case-missing: {{ level: error, options: {{ cases: [failure] }} }}, open-blocker: error, blocker-unverified: error, review-missing: {{ level: error, options: {{ distinct_actor: false }} }}"
+            ),
             &format!("{every}, audit-missing: {{ level: error, options: {{ rate: 0.5 }} }}"),
             &format!("{every}, ci-run: error"),
             &format!("{every}, case-missing: {{ level: warn, options: {{ cases: [failure] }} }}"),
             "evidence-stale: { level: error, options: { max_commits_behind: 3 } }",
         ] {
             let (dir, policy) = resolve(&format!("lint: {{ rules: {{ {rules} }} }}\n"));
-            assert!(policy.diagnostics.is_empty(), "{rules}: {:?}", policy.diagnostics);
+            assert!(
+                policy.diagnostics.is_empty(),
+                "{rules}: {:?}",
+                policy.diagnostics
+            );
             assert_eq!(detect(dir.path(), &policy), Some("custom"), "{rules}");
         }
         let dir = tempfile::tempdir().unwrap();

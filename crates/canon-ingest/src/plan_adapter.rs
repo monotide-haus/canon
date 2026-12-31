@@ -355,9 +355,11 @@ mod tests {
     fn a_plan_adapter_implementation_resolves_and_parses_through_the_trait_object() {
         let adapter: &dyn PlanAdapter = &StubAdapter;
         assert_eq!(adapter.dialect_id(), "stub");
-        assert!(adapter
-            .resolve_source(&PlanSourceConfig::default())
-            .is_none());
+        assert!(
+            adapter
+                .resolve_source(&PlanSourceConfig::default())
+                .is_none()
+        );
         let config = PlanSourceConfig {
             root: Some(PathBuf::from("/tmp/x")),
         };

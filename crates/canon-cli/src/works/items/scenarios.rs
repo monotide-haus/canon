@@ -4,12 +4,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use canon_model::files::canon_yaml::ItemSource;
-use canon_model::{paths, ProjectId, RecordKind, ScenarioId, ScenarioState};
+use canon_model::{ProjectId, RecordKind, ScenarioId, ScenarioState, paths};
 use canon_store::snapshot::Snapshot;
 use serde::Deserialize as _;
 
 use super::reading::Reading;
-use super::{invalid, Item, Source, SourceKind, SCENARIOS};
+use super::{Item, SCENARIOS, Source, SourceKind, invalid};
 use crate::cli_error::CliError;
 
 /// The scenarios a person retired or superseded, by the id of the item, each with what replaced it.
@@ -78,10 +78,10 @@ impl Reading<'_> {
                     let id = format!("{SCENARIOS}#{}/{}", root.id, scenario.scenario_id);
                     let mut changes: Vec<String> = Vec::new();
                     for flow in &scenario.flow_tags {
-                        if let Some((change, _)) = flow.split_once('.') {
-                            if !changes.iter().any(|held| held == change) {
-                                changes.push(change.to_string());
-                            }
+                        if let Some((change, _)) = flow.split_once('.')
+                            && !changes.iter().any(|held| held == change)
+                        {
+                            changes.push(change.to_string());
                         }
                     }
                     self.found.changes.insert(id.clone(), changes);

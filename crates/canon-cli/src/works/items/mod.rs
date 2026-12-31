@@ -33,7 +33,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use super::item_state::{Ground, Judged, Ref, RowEvidence};
-use crate::cli_error::{refused, CliError};
+use crate::cli_error::{CliError, refused};
 use crate::json_out::Report;
 
 pub(crate) use list::{run_list, unlisted_scenarios};

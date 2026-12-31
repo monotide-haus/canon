@@ -13,10 +13,10 @@ use canon_model::paths::POLICY_APPROVAL_FILE;
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use serde_yaml::Value;
 
-use super::options::{field, slugs, Predicates, ROUTED};
+use super::options::{Predicates, ROUTED, field, slugs};
 use super::problems_in;
-use super::resolve::{rules, Document, Kind, LintProblem, Setting, Settings, Stated};
-use super::rules::{RuleId, RULES};
+use super::resolve::{Document, Kind, LintProblem, Setting, Settings, Stated, rules};
+use super::rules::{RULES, RuleId};
 
 /// What `.canon/policy.approval.json` under a repository says.
 pub(crate) enum Approval {

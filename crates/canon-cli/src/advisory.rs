@@ -32,16 +32,16 @@
 use std::cell::OnceCell;
 use std::path::Path;
 
-use canon_gate::lint::{At, Level, LintPolicy, LintProblem, Outcome, RuleId, OLD_KEYS};
+use canon_gate::lint::{At, Level, LintPolicy, LintProblem, OLD_KEYS, Outcome, RuleId};
 use canon_gate::{Advisory, PolicyDiagnostic, PolicyResolution};
-use canon_model::{paths, AdvisoryMark, PassedRefusal};
+use canon_model::{AdvisoryMark, PassedRefusal, paths};
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::cli_error::CliError;
 use crate::policy_approval::{
-    approval_state, policy_digest, problems_text, unreadable_refusal, ApprovalState,
+    ApprovalState, approval_state, policy_digest, problems_text, unreadable_refusal,
 };
 
 /// The policy's key.
@@ -169,10 +169,10 @@ pub fn mode(repo: &Path, now: DateTime<Utc>) -> Mode {
         ApprovalState::NoPolicy => return Mode::Absent,
         ApprovalState::Unapproved => return off("the policy is not approved".to_string()),
         ApprovalState::Changed { .. } => {
-            return off("the policy changed since its approval".to_string())
+            return off("the policy changed since its approval".to_string());
         }
         ApprovalState::Unreadable { .. } => {
-            return off("the approval of the policy cannot be read".to_string())
+            return off("the approval of the policy cannot be read".to_string());
         }
         ApprovalState::Approved(approval) => approval,
     };

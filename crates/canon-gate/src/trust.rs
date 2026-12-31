@@ -291,7 +291,9 @@ pub fn is_human_actor(actor: &Actor) -> bool {
 /// human-attributed (spec.md "agent-originated clear-record is
 /// rejected"). The overlay this attempt targeted remains flagged.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("flag-clear rejected: actor `{actor_agent_id}` is not human-attributed (role = {actor_role:?}) — the flagged overlay remains set")]
+#[error(
+    "flag-clear rejected: actor `{actor_agent_id}` is not human-attributed (role = {actor_role:?}) — the flagged overlay remains set"
+)]
 pub struct FlagClearRejected {
     pub actor_agent_id: String,
     pub actor_role: Option<String>,

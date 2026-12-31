@@ -245,7 +245,7 @@ mod tests {
     use super::*;
     use crate::manifest::schema::FieldDecl;
     use crate::manifest::types::Type;
-    use crate::overlay::{compose_overlay_body, OverlayEnvelope};
+    use crate::overlay::{OverlayEnvelope, compose_overlay_body};
 
     fn actor() -> Actor {
         Actor::new("test-agent", RoleId::parse("implementer").unwrap())

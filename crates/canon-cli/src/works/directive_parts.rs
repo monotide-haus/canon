@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::cli_error::{refused, CliError};
-use crate::works::place::{db_error, Place};
+use crate::cli_error::{CliError, refused};
+use crate::works::place::{Place, db_error};
 
 /// Known parts of `directive` visible to the caller in `place.db` (from `directive` works and `directive_line` events).
 pub(crate) fn known_directive_parts(

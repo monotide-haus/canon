@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 use canon_ingest::brief::{self as reader, Brief};
 use canon_ingest::contract::{self, Standing};
 use canon_model::files::brief::{Kind, Role};
-use canon_model::{paths, ChangeId, PinnedSpec, RecordKind, Review, SpecDigest};
+use canon_model::{ChangeId, PinnedSpec, RecordKind, Review, SpecDigest, paths};
 use canon_store::snapshot::Snapshot;
 use canon_store::tier::{StoredRecord, Tier, TierQuery};
 use serde::{Deserialize, Serialize};
@@ -253,7 +253,11 @@ fn equivalent(old: &Brief, new: &Brief) -> Result<(), String> {
             .map(|(key, _, _)| key.as_str())
             .collect();
         return Err(if unknown.is_empty() {
-            format!("its sections ({}) would read as ({}) by heading: a marker and its heading name different sections, or a heading is not the shipped one", describe(&before), describe(&after))
+            format!(
+                "its sections ({}) would read as ({}) by heading: a marker and its heading name different sections, or a heading is not the shipped one",
+                describe(&before),
+                describe(&after)
+            )
         } else {
             format!(
                 "it has a marker of a key canon does not know ({})",
@@ -264,7 +268,11 @@ fn equivalent(old: &Brief, new: &Brief) -> Result<(), String> {
     for ((key, role_before, body_before), (_, role_after, body_after)) in before.iter().zip(&after)
     {
         if role_before != role_after {
-            return Err(format!("the marker of `{key}` says role={} and the table says {}, so the judgement would change", role_before.as_str(), role_after.as_str()));
+            return Err(format!(
+                "the marker of `{key}` says role={} and the table says {}, so the judgement would change",
+                role_before.as_str(),
+                role_after.as_str()
+            ));
         }
         if body_before != body_after {
             return Err(format!("the body of `{key}` would read differently"));
@@ -692,20 +700,18 @@ pub fn plan(repo: &Path, ledger_root: &Path, ledger_prefix: &Path) -> Result<Pla
             _ => {}
         }
         let mut text_out = rewritten.text.clone();
-        if rebind_approval {
-            if let Some(index) = contract::approval_line(&text_out) {
-                text_out = text_out
-                    .split_inclusive('\n')
-                    .enumerate()
-                    .map(|(i, l)| {
-                        if i == index {
-                            l.replacen(old_digest.as_str(), new_digest.as_str(), 1)
-                        } else {
-                            l.to_string()
-                        }
-                    })
-                    .collect();
-            }
+        if rebind_approval && let Some(index) = contract::approval_line(&text_out) {
+            text_out = text_out
+                .split_inclusive('\n')
+                .enumerate()
+                .map(|(i, l)| {
+                    if i == index {
+                        l.replacen(old_digest.as_str(), new_digest.as_str(), 1)
+                    } else {
+                        l.to_string()
+                    }
+                })
+                .collect();
         }
         // The chore reviews that pin the old brief digest.
         if brief.kind == Kind::Chore {
@@ -968,32 +974,31 @@ pub fn apply(
     }
     for brief in &plan.briefs {
         let brief_path = repo.join(&brief.path);
-        if brief.rebind_approval {
-            if let (Some(relay), Some(quoted)) = (relay, quoted_from) {
-                let on_behalf_of = relay.approver.as_deref().unwrap_or(&relay.actor);
-                let approved_at = crate::brief::approval_value(&brief.new_text)
-                    .and_then(crate::brief::approved_at_token)
-                    .map_or_else(
-                        || chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-                        str::to_string,
-                    );
-                let entries =
-                    crate::approval_relay::read(&brief_path).map_err(|e| e.to_string())?;
-                let updated = crate::approval_relay::appended_v2(
-                    entries,
-                    &brief.new_digest,
-                    &approved_at,
-                    on_behalf_of,
-                    quoted.clone(),
+        if brief.rebind_approval
+            && let (Some(relay), Some(quoted)) = (relay, quoted_from)
+        {
+            let on_behalf_of = relay.approver.as_deref().unwrap_or(&relay.actor);
+            let approved_at = crate::brief::approval_value(&brief.new_text)
+                .and_then(crate::brief::approved_at_token)
+                .map_or_else(
+                    || chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+                    str::to_string,
                 );
-                let (temp, target) = (
-                    crate::approval_relay::temp_path(&brief_path),
-                    crate::approval_relay::path(&brief_path),
-                );
-                write_file(&temp, crate::approval_relay::render(&updated).as_bytes())?;
-                std::fs::rename(&temp, &target)
-                    .map_err(|e| format!("cannot write `{}`: {e}", target.display()))?;
-            }
+            let entries = crate::approval_relay::read(&brief_path).map_err(|e| e.to_string())?;
+            let updated = crate::approval_relay::appended_v2(
+                entries,
+                &brief.new_digest,
+                &approved_at,
+                on_behalf_of,
+                quoted.clone(),
+            );
+            let (temp, target) = (
+                crate::approval_relay::temp_path(&brief_path),
+                crate::approval_relay::path(&brief_path),
+            );
+            write_file(&temp, crate::approval_relay::render(&updated).as_bytes())?;
+            std::fs::rename(&temp, &target)
+                .map_err(|e| format!("cannot write `{}`: {e}", target.display()))?;
         }
         write_file(&brief_path, brief.new_text.as_bytes())?;
     }
@@ -1056,7 +1061,11 @@ pub fn check_revert(repo: &Path, backup: &Path, reverted: bool) -> Result<Revert
     } else {
         Err(format!(
             "{} changed since `canon migrate` rewrote {}, and a revert would discard that change: {}; nothing was written",
-            if changed.len() == 1 { "a file" } else { "files" },
+            if changed.len() == 1 {
+                "a file"
+            } else {
+                "files"
+            },
             if changed.len() == 1 { "it" } else { "them" },
             changed.join(", ")
         ))

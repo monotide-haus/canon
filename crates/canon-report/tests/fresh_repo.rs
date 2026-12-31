@@ -13,7 +13,7 @@
 
 mod support;
 
-use canon_report::{report, ReportInputs, Roots};
+use canon_report::{ReportInputs, Roots, report};
 
 #[test]
 fn report_generation_on_a_completely_fresh_repo_succeeds_with_empty_panels() {

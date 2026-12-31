@@ -26,7 +26,7 @@ use crate::context::resolve_repo_root;
 use crate::json_out::Report;
 use crate::shell::quote;
 use crate::works::act;
-use crate::works::items::{Item, Items, LeftOut, SourceKind, SCENARIOS};
+use crate::works::items::{Item, Items, LeftOut, SCENARIOS, SourceKind};
 
 /// An item of the base that no id of the head is, and of which nothing tells where it went.
 pub(crate) struct Unsaid<'a> {

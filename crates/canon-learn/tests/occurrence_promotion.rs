@@ -18,11 +18,12 @@ use std::fs;
 
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
-    demote_strategy, DemotionPolicy, LearnConfig, OccurrencePromotionGate, ParquetStrategyStore,
+    DemotionPolicy, LearnConfig, OccurrencePromotionGate, ParquetStrategyStore,
     ParquetTrajectoryStore, PromotionGate, StrategyId, StrategyItem, StrategyItemFields,
     StrategyStore, Trajectory, TrajectoryId, TrajectoryStore, TrajectoryVerdict, VerdictOutcome,
+    demote_strategy,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::{DateTime, Duration, Utc};
 
 fn dev_regime() -> RegimeKey {
@@ -141,8 +142,8 @@ fn a_stream_with_a_contradicting_failure_inside_the_window_rejects() {
 ///   soft-flagged (`status: demoted` front-matter + reason), its OTHER
 ///   front matter and body left byte-unchanged (append-only, §7).
 #[test]
-fn a_contradicting_trajectory_after_promotion_demotes_the_strategy_and_soft_flags_its_git_tier_file(
-) {
+fn a_contradicting_trajectory_after_promotion_demotes_the_strategy_and_soft_flags_its_git_tier_file()
+ {
     let repo_root = tempfile::tempdir().unwrap();
     let strategy_store =
         ParquetStrategyStore::open(repo_root.path().join(".canon/learn/strategies"));

@@ -19,22 +19,22 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead as _, BufReader, BufWriter, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use canon_model::evidence_file::{self, is_summary};
 use chrono::{DateTime, Utc};
-use ring::digest::{digest, SHA256};
+use ring::digest::{SHA256, digest};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::code;
 use crate::git::Git;
 use crate::http::Place;
 use crate::lake::{LakeError, OldEvidence};
-use crate::run::{Records as _, Repository, StoreError, Writer, RECORDS_REF};
-use crate::store::{at, entries, unavailable, Entry, Store};
+use crate::run::{RECORDS_REF, Records as _, Repository, StoreError, Writer};
+use crate::store::{Entry, Store, at, entries, unavailable};
 
 /// The evidence canon moved out of the ledger.
 const EVIDENCE: &str = ".canon/archive/kind=evidence";
@@ -439,7 +439,9 @@ pub fn refill(
         if is_summary(Path::new(&path)) {
             let text = blob(&folder, &name)?;
             let broken = || {
-                unavailable(format!("{path} is not the summary canon wrote; `canon gate check` says more, and what it stands for cannot be told"))
+                unavailable(format!(
+                    "{path} is not the summary canon wrote; `canon gate check` says more, and what it stands for cannot be told"
+                ))
             };
             if !evidence_file::is_as_named(Path::new(&path), &text) {
                 return Err(broken());

@@ -8,7 +8,6 @@ use std::path::Path;
 
 use canon_model::WorkflowEvent;
 use serde_json::Value;
-use sha2::{Digest as _, Sha256};
 
 use crate::cli_error::CliError;
 
@@ -110,7 +109,7 @@ pub fn verify_at_write(
             wanted.join(" and ")
         )))
     })?;
-    let digest = format!("sha256:{:x}", Sha256::digest(&bytes));
+    let digest = canon_model::sha256_digest(&bytes);
     Ok(VerifiedArtifact { digest })
 }
 
@@ -147,7 +146,7 @@ pub fn verify_at_gate(
             "artifact `{path}` is missing or escapes the repository: {msg}"
         ))
     })?;
-    let actual = format!("sha256:{:x}", Sha256::digest(&bytes));
+    let actual = canon_model::sha256_digest(&bytes);
     // A mismatch is malformed evidence whether or not the bytes changed; a changed file that still matches is stale.
     if let Err(msg) = check_content(path, &bytes, required_keys, schema) {
         let check = if schema.is_some() {
@@ -175,7 +174,7 @@ pub fn holds(repo: &Path, event: &WorkflowEvent, key: &str, equals: &str) -> boo
     let Ok(bytes) = read_confined_file(repo, path) else {
         return false;
     };
-    if format!("sha256:{:x}", Sha256::digest(&bytes)) != *digest {
+    if canon_model::sha256_digest(&bytes) != *digest {
         return false;
     }
     let Ok(doc) = parse_structured(path, &bytes) else {
@@ -239,10 +238,10 @@ fn check_content(
     }
     let doc = parse_structured(path, bytes)?;
     check_required_keys(&doc, required_keys)?;
-    if let Some((name, validator)) = schema {
-        if let Some(found) = super::evidence_schema::mismatch(validator, &doc) {
-            return Err(format!("it does not match the schema `{name}`: {found}"));
-        }
+    if let Some((name, validator)) = schema
+        && let Some(found) = super::evidence_schema::mismatch(validator, &doc)
+    {
+        return Err(format!("it does not match the schema `{name}`: {found}"));
     }
     Ok(())
 }

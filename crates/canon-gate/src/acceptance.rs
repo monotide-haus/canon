@@ -162,34 +162,34 @@ pub fn held(ctx: &GateContext, scenario: &Scenario) -> Option<Held> {
     }
     let verdicts = latest_verdicts(ctx);
     for ((_, role), entry) in verdicts_of(verdicts, scenario.scenario_id.as_str()) {
-        if entry.verdict == EvidenceVerdict::Divergent {
-            if let Some(h) = held_for(
+        if entry.verdict == EvidenceVerdict::Divergent
+            && let Some(h) = held_for(
                 ctx,
                 scenario,
                 role.as_deref(),
                 EvidenceJudgmentKind::Verification,
-            ) {
-                if matches!(h, Held::Holds(_)) {
-                    return Some(h);
-                }
-                fallback.get_or_insert(h);
+            )
+        {
+            if matches!(h, Held::Holds(_)) {
+                return Some(h);
             }
+            fallback.get_or_insert(h);
         }
     }
     let validations = latest_validations(ctx);
     for ((_, role), entry) in validations_of(validations, scenario.scenario_id.as_str()) {
-        if entry.verdict == EvidenceVerdict::Divergent {
-            if let Some(h) = held_for(
+        if entry.verdict == EvidenceVerdict::Divergent
+            && let Some(h) = held_for(
                 ctx,
                 scenario,
                 role.as_deref(),
                 EvidenceJudgmentKind::Validation,
-            ) {
-                if matches!(h, Held::Holds(_)) {
-                    return Some(h);
-                }
-                fallback.get_or_insert(h);
+            )
+        {
+            if matches!(h, Held::Holds(_)) {
+                return Some(h);
             }
+            fallback.get_or_insert(h);
         }
     }
     fallback
@@ -298,8 +298,17 @@ pub fn is_validated(ctx: &GateContext, scenario: &Scenario) -> bool {
 pub fn divergent_detail(ctx: &GateContext, scenario: &Scenario, by: &str) -> String {
     let base = format!("{DIVERGENT_DETAIL} (by {by})");
     match held(ctx, scenario) {
-        Some(Held::Stale(a)) => format!("{base}; the acceptance by {} (tracking {}) is stale — the latest evidence says a different verdict or names different checks than it did", a.reviewer, a.tracking),
-        Some(Held::Expired(a)) => format!("{base}; the acceptance by {} (tracking {}) expired {}", a.reviewer, a.tracking, a.expiry.map_or_else(String::new, |e| e.format("%Y-%m-%d").to_string())),
+        Some(Held::Stale(a)) => format!(
+            "{base}; the acceptance by {} (tracking {}) is stale — the latest evidence says a different verdict or names different checks than it did",
+            a.reviewer, a.tracking
+        ),
+        Some(Held::Expired(a)) => format!(
+            "{base}; the acceptance by {} (tracking {}) expired {}",
+            a.reviewer,
+            a.tracking,
+            a.expiry
+                .map_or_else(String::new, |e| e.format("%Y-%m-%d").to_string())
+        ),
         Some(Held::Holds(_)) | None => base,
     }
 }
@@ -426,7 +435,10 @@ pub fn refusal(
         match (e.envelope.actor.session_id.as_ref(), session) {
             (Some(ev_sess), Some(acc_sess)) => {
                 if ev_sess == acc_sess {
-                    return Some(Refusal::self_attested(format!("session `{}` attested {id}'s evidence; acceptance is an independent reviewer's step, from a session other than the evidence's", acc_sess.as_str())));
+                    return Some(Refusal::self_attested(format!(
+                        "session `{}` attested {id}'s evidence; acceptance is an independent reviewer's step, from a session other than the evidence's",
+                        acc_sess.as_str()
+                    )));
                 }
             }
             _ => {
@@ -434,7 +446,9 @@ pub fn refusal(
                     .into_iter()
                     .find(|who| *who == e.envelope.actor.agent_id)
                 {
-                    return Some(Refusal::self_attested(format!("`{same}` attested {id}'s evidence; acceptance is an independent reviewer's step, from a distinct session or by an actor other than the evidence's")));
+                    return Some(Refusal::self_attested(format!(
+                        "`{same}` attested {id}'s evidence; acceptance is an independent reviewer's step, from a distinct session or by an actor other than the evidence's"
+                    )));
                 }
             }
         }

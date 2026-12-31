@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 
 #[cfg(doc)]
 use super::Finding;
-use super::{deserialize_sha256_hex, is_false, EvidenceVerdict};
+use super::{EvidenceVerdict, deserialize_sha256_hex, is_false};
 use crate::envelope::{Actor, CanonRecord, Envelope, RecordKind};
 use crate::files::brief::BriefRead;
 use crate::ids::{ChangeId, ProjectId, ReviewId, ScenarioId, SpecDigest, SubjectId};
-use crate::provenance::{is_ticket_reference, EvidenceJudgmentKind};
+use crate::provenance::{EvidenceJudgmentKind, is_ticket_reference};
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

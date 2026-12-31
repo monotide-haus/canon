@@ -29,7 +29,7 @@ use serde::Serialize;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
 use crate::json_out::Report;
-use crate::safety::{path_digest, Effect, Mode, Plan, Preview, Reads};
+use crate::safety::{Effect, Mode, Plan, Preview, Reads, path_digest};
 
 /// One compaction pass over `repo`'s ledger: every archived kind's
 /// outcome, in kind order. `Err` is the refusal or failure to report.
@@ -54,7 +54,7 @@ fn compact_ctx(ctx: canon_gate::GateCtx, dry_run: bool) -> Result<Vec<KindCompac
                 return Err(compact_stop(
                     crate::read_cause::repo_error(e.to_string()),
                     moved,
-                ))
+                ));
             }
         };
         if dry_run {
@@ -315,7 +315,9 @@ pub fn run_compact(repo: &crate::cli::RepoArgs, mode: &Mode, json: bool) -> u8 {
         Ok(kinds) => kinds,
         Err(e) => {
             if e.code() == "LEDGER_COMPACT_INCOMPLETE" {
-                crate::incomplete::read_status("read what the compaction moved before it stopped: versions already moved stay in the archive, the rest are still in the ledger");
+                crate::incomplete::read_status(
+                    "read what the compaction moved before it stopped: versions already moved stay in the archive, the rest are still in the ledger",
+                );
             }
             return e.emit(CMD, json);
         }
@@ -355,6 +357,14 @@ pub fn migrate_lines(repo: &Path, dry_run: bool) -> Result<Vec<String>, CliError
 /// append; it never turns the writer's own error into a different one.
 pub(crate) fn restore_after_rollback(ledger_root: &Path, kind: canon_model::RecordKind) {
     if let Err(e) = GitTier::new(ledger_root).restore_unsuperseded(kind) {
-        crate::warn_err!("LEDGER_ROLLBACK_NOT_RESTORED", "canon: rolled back, but could not restore the archived {} version(s) the rolled-back records had replaced ({e}); {}", kind.as_str(), crate::served::or("copy them back from the archive beside the ledger", "whoever runs the server restores them"));
+        crate::warn_err!(
+            "LEDGER_ROLLBACK_NOT_RESTORED",
+            "canon: rolled back, but could not restore the archived {} version(s) the rolled-back records had replaced ({e}); {}",
+            kind.as_str(),
+            crate::served::or(
+                "copy them back from the archive beside the ledger",
+                "whoever runs the server restores them"
+            )
+        );
     }
 }

@@ -10,7 +10,7 @@ mod hermetic;
 
 use std::path::Path;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 /// A `workflows done` call that lacks nothing the parser reads before the words a test appends.

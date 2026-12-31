@@ -17,14 +17,13 @@ use canon_store::write_atomic;
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
 use super::error::DispatchError;
-use super::{open_run_store, persist_run, DISPATCH_DIR};
+use super::{DISPATCH_DIR, open_run_store, persist_run};
 use crate::cli_error::CliErrorExt as _;
-use crate::context::{render_json, resolve_repo_root, resolve_surface, ContextOptions};
+use crate::context::{ContextOptions, render_json, resolve_repo_root, resolve_surface};
 use crate::context_pack::{
-    create_dispatch_pack, load_manifest_spec, ContextPackSpec, PromptBundleSelection,
+    ContextPackSpec, PromptBundleSelection, create_dispatch_pack, load_manifest_spec,
 };
 
 /// What [`begin`] produced: the minted run id, the side-channel path the
@@ -176,7 +175,7 @@ fn capture_lineage(
 }
 
 fn sha256_digest(bytes: &[u8]) -> String {
-    format!("sha256:{:x}", Sha256::digest(bytes))
+    canon_model::sha256_digest(bytes)
 }
 
 /// Resolve `task_id` against the repo's configured plan corpus (s40
@@ -685,17 +684,17 @@ pub(crate) mod begin_tests {
         .with_lineage(lineage);
         let expected =
             serde_json::to_string_pretty(&unbound).expect("a Run is always serializable");
-        assert_eq!(manifest, expected, "an unbound dispatch must write the run serialized without binding fields, byte for byte");
+        assert_eq!(
+            manifest, expected,
+            "an unbound dispatch must write the run serialized without binding fields, byte for byte"
+        );
     }
 
     #[test]
     fn an_unbound_dispatch_omits_binding_keys_but_records_deterministic_lineage() {
         let tmp = repo_without_plan_sources();
         let surface = resolve_surface(tmp.path(), ContextOptions::default());
-        let expected_context_digest = format!(
-            "sha256:{:x}",
-            Sha256::digest(render_json(&surface).as_bytes())
-        );
+        let expected_context_digest = canon_model::sha256_digest(render_json(&surface).as_bytes());
         let first = begin(
             tmp.path(),
             &role(),

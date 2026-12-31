@@ -23,7 +23,7 @@
 //! that grep them"), independent of the donor's own codes evolving later.
 
 use crate::manifest::snapshot::CapabilitySnapshot;
-use crate::manifest::types::{type_accepts, Literal, Type};
+use crate::manifest::types::{Literal, Type, type_accepts};
 use crate::span::Severity;
 
 pub const E_UNKNOWN_DIRECTIVE: &str = "E-UNKNOWN-DIRECTIVE";
@@ -384,8 +384,8 @@ mod tests {
 
     /// vocab.typed.05: a status outside its declared enum raises one bad-enum diagnostic whose message names the offending value, the attribute and the directive and lists every accepted member in the enum's order, so the refusal alone teaches the whole domain; each declared member raises none.
     #[test]
-    fn vocab_typed_05_an_enum_value_outside_its_members_is_refused_naming_the_value_the_attribute_the_directive_and_every_member(
-    ) {
+    fn vocab_typed_05_an_enum_value_outside_its_members_is_refused_naming_the_value_the_attribute_the_directive_and_every_member()
+     {
         let snap = snapshot_with_task_directive();
         let members = snap.enums["task-status"].clone();
         let evidence = serde_yaml::to_value(std::collections::BTreeMap::from([

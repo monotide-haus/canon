@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use canon_gate::lint::{At, Options, RuleId, Scope, RULES};
+use canon_gate::lint::{At, Options, RULES, RuleId, Scope};
 use canon_gate::{PolicyField, PolicyResolution, RiskTierRule};
 use canon_model::SubjectStatus;
 use canon_policy::SchemaRegistry;
@@ -16,7 +16,7 @@ use crate::context::surface::{
     PartitionLayout, PolicyFieldSurface, PolicySurface, ReviewRequirementSurface, ReviewSurface,
     RiskTierSurface, VocabularySurface,
 };
-use crate::context::{ContextOptions, CURRENT_CAPABILITY_VERSION};
+use crate::context::{CURRENT_CAPABILITY_VERSION, ContextOptions};
 
 /// Phase 1 (design D1): resolve the project's schema registry + policy
 /// exactly as `canon format`/`canon gate` do — [`SchemaRegistry::load`] +
@@ -416,10 +416,15 @@ mod tests {
     /// produce byte-identical `render_json` output.
     #[test]
     fn render_json_is_byte_stable_across_repeated_resolution() {
-        let dir = fixture_repo(Some("trust_required:\n  p1: human\n  p2: agent\nrisk_routing:\n  needs-design-review:\n    cel: \"record.verdict == 'divergent'\"\n"));
+        let dir = fixture_repo(Some(
+            "trust_required:\n  p1: human\n  p2: agent\nrisk_routing:\n  needs-design-review:\n    cel: \"record.verdict == 'divergent'\"\n",
+        ));
         let first = render_json(&resolve_surface(dir.path(), ContextOptions::default()));
         let second = render_json(&resolve_surface(dir.path(), ContextOptions::default()));
-        assert_eq!(first, second, "canon context --json must be byte-identical across repeated runs over an unchanged repo");
+        assert_eq!(
+            first, second,
+            "canon context --json must be byte-identical across repeated runs over an unchanged repo"
+        );
     }
 
     /// Invariant 1: `resolve_surface` never touches a corpus at all — a

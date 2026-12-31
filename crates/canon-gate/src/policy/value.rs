@@ -3,7 +3,7 @@
 #[cfg(doc)]
 use super::POLICY_BINDING_KIND;
 use canon_model::files::policy_yaml::TrustLevel;
-use canon_policy::{evaluate, CompiledPolicy, EvalBudget, PolicyValue};
+use canon_policy::{CompiledPolicy, EvalBudget, PolicyValue, evaluate};
 use chrono::{DateTime, Utc};
 
 /// Converts a scalar [`PolicyValue`] (what evaluating a compiled CEL
@@ -115,11 +115,15 @@ impl<T: FromPolicyValue + Clone> PolicyField<T> {
 pub enum PolicyResolveError {
     #[error("policy CEL evaluation failed: {0}")]
     Eval(#[from] canon_policy::PolicyError),
-    #[error("policy predicate resolved to a value not matching the field's expected type `{expected}` (got {got})")]
+    #[error(
+        "policy predicate resolved to a value not matching the field's expected type `{expected}` (got {got})"
+    )]
     TypeMismatch { expected: &'static str, got: String },
     /// A number of the right kind that does not fit `expected`; same message as
     /// [`PolicyResolveError::TypeMismatch`], with the conversion failure as its cause.
-    #[error("policy predicate resolved to a value not matching the field's expected type `{expected}` (got {got})")]
+    #[error(
+        "policy predicate resolved to a value not matching the field's expected type `{expected}` (got {got})"
+    )]
     OutOfRange {
         expected: &'static str,
         got: String,

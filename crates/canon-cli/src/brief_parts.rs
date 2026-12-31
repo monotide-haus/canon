@@ -5,7 +5,7 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use canon_ingest::brief::{body_lines, parse, Line};
+use canon_ingest::brief::{Line, body_lines, parse};
 use regex::Regex;
 
 use crate::language::{Language, Shipped};

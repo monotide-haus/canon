@@ -6,7 +6,7 @@ use std::time::Duration;
 use rusqlite::{Connection, OpenFlags};
 
 use super::db::DbError;
-use super::place::{database, db_error, Place};
+use super::place::{Place, database, db_error};
 use super::report::{WorksBackupReport, WorksIndexReport};
 use crate::cli::works::{WorksBackupArgs, WorksIndexArgs};
 use crate::cli_error::{CliError, CliErrorExt as _};

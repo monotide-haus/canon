@@ -2,12 +2,11 @@ use std::fs;
 use std::path::Path;
 
 use canon_model::approval::{
-    decode_ed25519_signature, sha256_digest, ApprovalKey, DsseEnvelope, SignatureDecodeError,
-    StrategyRollbackStatement, ED25519_ALGORITHM, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    ApprovalKey, DsseEnvelope, ED25519_ALGORITHM, STRATEGY_ROLLBACK_PAYLOAD_TYPE,
+    SignatureDecodeError, StrategyRollbackStatement, decode_ed25519_signature, sha256_digest,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::error::{LearnError, PromotionEvidenceError};
 use crate::ids::{StrategyId, TrajectoryId};
@@ -197,7 +196,7 @@ pub fn plan_rollback_authenticated(
     }
     let now = Utc::now();
     let envelope_json = serde_json::to_vec(&envelope).unwrap_or_default();
-    let approval_digest = Some(format!("{:x}", Sha256::digest(&envelope_json)));
+    let approval_digest = Some(canon_model::sha256_hex(&envelope_json));
     let record = RollbackRecord {
         strategy_id,
         actor: actor.to_string(),
@@ -207,7 +206,10 @@ pub fn plan_rollback_authenticated(
         approval_digest,
         envelope: Some(envelope),
         contradicting_trajectory_id,
-        outcome_provenance: format!("authenticated rollback actor {actor} approved at {approved_at} and applied at {now} for regime {}", item.regime_key.as_str()),
+        outcome_provenance: format!(
+            "authenticated rollback actor {actor} approved at {approved_at} and applied at {now} for regime {}",
+            item.regime_key.as_str()
+        ),
     };
     let demotion_evidence = contradicting_trajectory_id.map(|tid| DemotionEvidence {
         envelope: canon_model::envelope::Envelope::new(

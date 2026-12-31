@@ -15,11 +15,11 @@ use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
+use atip::Hint;
 use atip::doc::{Argument, ValueType};
 use atip::input::{Host, Received, Spec};
-use atip::Hint;
 use canon_model::server::{self, Run};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::address::{self, Address};
 use super::http::{self, NoAnswer, Request, Server};
@@ -27,7 +27,7 @@ use super::kept::{Shelf, Who};
 use super::patience;
 use super::pending::Key;
 use crate::authors::SESSION_ENV;
-use crate::cli_error::{failed, refused, CliError, CliErrorExt as _};
+use crate::cli_error::{CliError, CliErrorExt as _, failed, refused};
 use crate::relay::ACTOR_ENV;
 
 /// The operations that work on this machine and never ask a server.
@@ -517,10 +517,10 @@ fn ask(address: &Address, root: &Path, call: &crate::call::Call) -> Result<ExitC
         is_hasty,
         wait: http::wait(),
     };
-    if call.operation.starts_with("works.") {
-        if let Some(shelf) = Shelf::of(address) {
-            return super::away::ask(&shelf, sending);
-        }
+    if call.operation.starts_with("works.")
+        && let Some(shelf) = Shelf::of(address)
+    {
+        return super::away::ask(&shelf, sending);
     }
     print(&once(&sending, key_of(&sending).as_ref()).map_err(NoAnswer::into_error)?)
 }
@@ -571,6 +571,12 @@ pub(crate) fn post(call: &Sending<'_>, key: Option<&Key>) -> Result<Run, NoAnswe
             atip::step::RenderError::PathArgument(name) => refused(
                 "INPUT_INVALID",
                 format!("the value of `{name}` names no item: it is a word of letters, digits and `.`, `_`, `~`, `:`, `@`, `-`"),
+            )
+            .reason("INVALID_VALUE")
+            .field(format!("/{name}")),
+            atip::step::RenderError::BodyArgument(name) => refused(
+                "INPUT_INVALID",
+                format!("`{name}` cannot be sent on a DELETE request, which has no body"),
             )
             .reason("INVALID_VALUE")
             .field(format!("/{name}")),
@@ -729,10 +735,10 @@ pub(crate) fn fingerprint(call: &Sending<'_>) -> String {
     let mut document = call.document.clone();
     let mut unnamed = Vec::new();
     for argument in server::BYTES_ALONE {
-        if let Some(Value::String(name)) = document.get_mut(argument) {
-            if let Some(file) = files.get(name) {
-                unnamed.push(std::mem::replace(name, file.sha256.clone()));
-            }
+        if let Some(Value::String(name)) = document.get_mut(argument)
+            && let Some(file) = files.get(name)
+        {
+            unnamed.push(std::mem::replace(name, file.sha256.clone()));
         }
     }
     let files: Vec<[&str; 2]> = files

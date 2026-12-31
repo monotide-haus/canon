@@ -16,7 +16,7 @@ use std::path::Path;
 use std::process::{Command, Output};
 
 use atip::fields::FieldPath;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 fn canon(dir: &Path, args: &[&str]) -> Output {
@@ -149,12 +149,14 @@ fn repo() -> TempDir {
             "fixture",
         ],
     ] {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(repo)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .args(args)
+                .current_dir(repo)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
     for n in 1..=3 {
         ok(
@@ -523,8 +525,8 @@ fn atip_paging_03_a_cursor_given_other_arguments_is_refused_arguments_changed() 
 }
 
 #[test]
-fn atip_paging_04_a_cursor_of_another_command_or_no_cursor_is_foreign_a_gone_record_is_expired_and_the_reasons_are_registered(
-) {
+fn atip_paging_04_a_cursor_of_another_command_or_no_cursor_is_foreign_a_gone_record_is_expired_and_the_reasons_are_registered()
+ {
     let repo = repo();
     let (_, finding_cursor) = first_page(
         repo.path(),
@@ -753,8 +755,8 @@ fn atip_paging_05_a_changed_page_size_or_field_selection_continues_at_the_same_p
 }
 
 #[test]
-fn atip_paging_06_every_projected_output_declares_its_fields_and_the_declaration_keeps_the_contract(
-) {
+fn atip_paging_06_every_projected_output_declares_its_fields_and_the_declaration_keeps_the_contract()
+ {
     let repo = repo();
     let cases: Vec<(&str, Value)> = SIX
         .iter()
@@ -839,11 +841,13 @@ fn atip_paging_06_every_projected_output_declares_its_fields_and_the_declaration
     );
     // `query`'s members are the snake_case keys of the records; a report's own members are camelCase.
     let query = fields_output(&command_doc(repo.path(), "query"));
-    assert!(query["fields"]["paths"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|path| path == "subject_id"));
+    assert!(
+        query["fields"]["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|path| path == "subject_id")
+    );
     let status = fields_output(&command_doc(repo.path(), "status"));
     assert!(
         status["fields"]["paths"]
@@ -1306,8 +1310,8 @@ fn atip_paging_10_bracketed_paths_and_array_paths_project_as_the_contract_shows(
 }
 
 #[test]
-fn atip_paging_11_a_schema_that_cannot_hold_a_projection_and_a_meta_member_outside_the_contract_are_found(
-) {
+fn atip_paging_11_a_schema_that_cannot_hold_a_projection_and_a_meta_member_outside_the_contract_are_found()
+ {
     // A record schema that carries an `enum` cannot hold a projection of a valid value: a declaration over it is not projectable.
     let problems = seeded_problems(|catalog| {
         catalog
@@ -1335,19 +1339,15 @@ fn atip_paging_11_a_schema_that_cannot_hold_a_projection_and_a_meta_member_outsi
             "--json",
         ],
     ));
-    assert!(atip::check::envelope_problems(
-        &canon_cli::spec::projection().catalog,
-        &document,
-        None
-    )
-    .is_empty());
+    assert!(
+        atip::check::envelope_problems(&canon_cli::spec::projection().catalog, &document, None)
+            .is_empty()
+    );
     document["meta"]["hasMore"] = json!(true);
-    assert!(!atip::check::envelope_problems(
-        &canon_cli::spec::projection().catalog,
-        &document,
-        None
-    )
-    .is_empty());
+    assert!(
+        !atip::check::envelope_problems(&canon_cli::spec::projection().catalog, &document, None)
+            .is_empty()
+    );
     let mut other = json(&canon(
         repo.path(),
         &[
@@ -1685,11 +1685,13 @@ fn atip_paging_13_export_is_three_outputs_and_fields_cuts_the_manifest_and_the_f
         fields.len() == 2 && fields.contains(&json!("id")) && fields.contains(&json!("digest")),
         "{projected}"
     );
-    assert!(projected["data"]["records"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|record| record.as_object().unwrap().len() == 2));
+    assert!(
+        projected["data"]["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|record| record.as_object().unwrap().len() == 2)
+    );
     assert_eq!(
         projected["data"]["contentDigests"]
             .as_array()
@@ -1701,8 +1703,8 @@ fn atip_paging_13_export_is_three_outputs_and_fields_cuts_the_manifest_and_the_f
 }
 
 #[test]
-fn atip_paging_14_a_paged_or_projected_answer_carries_only_the_contracts_meta_members_and_no_paging_of_its_own(
-) {
+fn atip_paging_14_a_paged_or_projected_answer_carries_only_the_contracts_meta_members_and_no_paging_of_its_own()
+ {
     let repo = repo();
     const META: &[&str] = &[
         "schemaVersion",
@@ -1778,8 +1780,8 @@ fn atip_paging_14_a_paged_or_projected_answer_carries_only_the_contracts_meta_me
 }
 
 #[test]
-fn atip_paging_15_the_camel_case_alias_of_a_snake_case_key_and_the_snake_case_alias_of_a_report_member_are_gone(
-) {
+fn atip_paging_15_the_camel_case_alias_of_a_snake_case_key_and_the_snake_case_alias_of_a_report_member_are_gone()
+ {
     let repo = repo();
     // A record keeps its own key: `change_ids` selects, `changeIds` is refused; a report's member is camelCase and has no alias.
     let ok_call = canon(
@@ -1968,8 +1970,8 @@ fn text_cursor(output: &Output) -> String {
 }
 
 #[test]
-fn atip_paging_17_the_output_mode_does_not_bind_a_cursor_an_explicit_default_does_and_text_mode_checks_fields(
-) {
+fn atip_paging_17_the_output_mode_does_not_bind_a_cursor_an_explicit_default_does_and_text_mode_checks_fields()
+ {
     let repo = repo();
     // Issued in text mode, used with --json; issued with --json, used in text mode.
     let text = canon(repo.path(), &["query", "--kind", "subject", "--limit", "1"]);
@@ -2044,23 +2046,27 @@ fn atip_paging_17_the_output_mode_does_not_bind_a_cursor_an_explicit_default_doe
         );
     }
     assert_eq!(snapshot(repo.path()), before);
-    assert!(canon(
-        repo.path(),
-        &["query", "--kind", "subject", "--fields", "subject_id"]
-    )
-    .status
-    .success());
-    assert!(canon(
-        repo.path(),
-        &[
-            "findings",
-            "list",
-            "--change",
-            "add-login",
-            "--fields",
-            "summary"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        canon(
+            repo.path(),
+            &["query", "--kind", "subject", "--fields", "subject_id"]
+        )
+        .status
+        .success()
+    );
+    assert!(
+        canon(
+            repo.path(),
+            &[
+                "findings",
+                "list",
+                "--change",
+                "add-login",
+                "--fields",
+                "summary"
+            ]
+        )
+        .status
+        .success()
+    );
 }

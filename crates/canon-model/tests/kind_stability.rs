@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::Command;
 
 use canon_model::kind_registry::{
-    build_registry, check_schema_compatibility, KindRegistry, KindStabilityState,
+    KindRegistry, KindStabilityState, build_registry, check_schema_compatibility,
 };
 use canon_model::schema_export::pretty_schemas;
 use serde_json::Value;
@@ -89,12 +89,11 @@ fn load_release(repo: &Path, tag: &str) -> Option<ReleaseSnapshot> {
             if let Some(d) = entry.decision {
                 decisions.insert(entry.id.clone(), d);
             }
-            if let Some(schema_ref) = entry.schema {
-                if let Some(raw) = git(repo, &["show", &format!("{tag}:{}", schema_ref.path)]) {
-                    if let Ok(val) = serde_json::from_str::<Value>(&raw) {
-                        schemas.insert(entry.id, val);
-                    }
-                }
+            if let Some(schema_ref) = entry.schema
+                && let Some(raw) = git(repo, &["show", &format!("{tag}:{}", schema_ref.path)])
+                && let Ok(val) = serde_json::from_str::<Value>(&raw)
+            {
+                schemas.insert(entry.id, val);
             }
         }
         return Some(ReleaseSnapshot {
@@ -136,11 +135,11 @@ fn load_release(repo: &Path, tag: &str) -> Option<ReleaseSnapshot> {
             continue;
         }
         let id = fname.trim_end_matches(".schema.json").to_string();
-        if let Some(raw) = git(repo, &["show", &format!("{tag}:{path}")]) {
-            if let Ok(val) = serde_json::from_str::<Value>(&raw) {
-                stable_kinds.insert(id.clone());
-                schemas.insert(id, val);
-            }
+        if let Some(raw) = git(repo, &["show", &format!("{tag}:{path}")])
+            && let Ok(val) = serde_json::from_str::<Value>(&raw)
+        {
+            stable_kinds.insert(id.clone());
+            schemas.insert(id, val);
         }
     }
     if schemas.is_empty() {

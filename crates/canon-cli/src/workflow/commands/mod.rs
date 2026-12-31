@@ -21,15 +21,15 @@ mod violations;
 
 use super::{artifact, concurrent, define, progress, record, roles, waivers};
 
-pub use check::{check_report, run_check, version_states, VersionState, WorkflowCheckReport};
-pub use completion::{adopted_workflow_violations, ship_violations, WaivedRequirement};
+pub use check::{VersionState, WorkflowCheckReport, check_report, run_check, version_states};
+pub use completion::{WaivedRequirement, adopted_workflow_violations, ship_violations};
 pub(crate) use demands::{changes_of_diff, unlinked_violations};
 pub use gate::{concurrent_notes, gate_violations, released_of, unjudged_unsettled};
 pub(crate) use gate::{gate_violations_with_scope, names_undefined};
-pub use get::{run_get, WorkflowShowReport};
+pub use get::{WorkflowShowReport, run_get};
 pub use status::{
-    run_status, status_of, summary, JudgementView, RetirementView, TagView, WorkflowStatusReport,
-    WorkflowSummary,
+    JudgementView, RetirementView, TagView, WorkflowStatusReport, WorkflowSummary, run_status,
+    status_of, summary,
 };
 pub(crate) use tags::{approved_workflow_tag, check_tag_over, handover_workflows};
 pub use tags::{brief_touched_paths, brief_workflow_tag, check_brief_tag, check_tag};

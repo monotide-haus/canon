@@ -1,15 +1,15 @@
 //! `canon evidence approval-payload`: the bytes a risk approval signs.
 
-use super::args::{normalized_strings, parse_surface_ref, ArgRefusal};
+use super::args::{ArgRefusal, normalized_strings, parse_surface_ref};
 use super::load_gate_context;
 use crate::cli_error::{CliError, CliErrorExt as _};
 use crate::context::resolve_repo_root;
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
 use canon_gate::{find_signer_by_principal, load_allowed_signers};
 use canon_ingest::task_rows::first_row_line_break;
 use canon_model::approval::{
-    dsse_pae, ApprovalKey, RiskApprovalStatement, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE,
+    ApprovalKey, ED25519_ALGORITHM, RISK_APPROVAL_PAYLOAD_TYPE, RiskApprovalStatement, dsse_pae,
 };
 use canon_model::{ProjectId, RunId, ScenarioId, Sha, TaskId};
 use schemars::JsonSchema;
@@ -166,10 +166,10 @@ impl crate::reports::Report for EvidenceApprovalPayloadReport {}
 pub fn run_approval_payload(repo: &Path, args: &ApprovalPayloadArgs) -> u8 {
     use std::io::Write;
     let repo = resolve_repo_root(repo);
-    if let Some(project_id) = &args.project_id {
-        if let Err(error) = crate::inventory::require_spec_root(&repo, project_id) {
-            return error.emit("canon evidence approval-payload", args.json);
-        }
+    if let Some(project_id) = &args.project_id
+        && let Err(error) = crate::inventory::require_spec_root(&repo, project_id)
+    {
+        return error.emit("canon evidence approval-payload", args.json);
     }
     let bound = approval_binding(&repo, args).and_then(|bound| {
         ensure_scenario_indexed(&repo, args)?;

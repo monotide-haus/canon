@@ -374,9 +374,11 @@ fn a_fixed_and_sourced_finding_round_trips_every_optional_through_promotion() {
     );
     let staged = body_at(&staged_findings(repo)[0]);
 
-    assert!(run_canon(&["gate", "promote", "--repo", "."], repo)
-        .status
-        .success());
+    assert!(
+        run_canon(&["gate", "promote", "--repo", "."], repo)
+            .status
+            .success()
+    );
     let committed = body_at(&committed_findings(repo)[0]);
 
     assert_eq!(
@@ -717,21 +719,23 @@ fn finding_add_refuses_a_second_record_at_an_occupied_seq() {
     let dir = repo();
     let repo = dir.path();
 
-    assert!(add(
-        repo,
-        &[
-            "--round",
-            "2",
-            "--seq",
-            "1",
-            "--actor",
-            "r",
-            "--summary",
-            "the first finding"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        add(
+            repo,
+            &[
+                "--round",
+                "2",
+                "--seq",
+                "1",
+                "--actor",
+                "r",
+                "--summary",
+                "the first finding"
+            ]
+        )
+        .status
+        .success()
+    );
 
     let staged_clash = add(
         repo,
@@ -765,9 +769,11 @@ fn finding_add_refuses_a_second_record_at_an_occupied_seq() {
 
     // And after promotion, when the occupant is COMMITTED rather than
     // staged — the tier the check would be easiest to forget.
-    assert!(run_canon(&["gate", "promote", "--repo", "."], repo)
-        .status
-        .success());
+    assert!(
+        run_canon(&["gate", "promote", "--repo", "."], repo)
+            .status
+            .success()
+    );
     let committed_clash = add(
         repo,
         &[
@@ -867,9 +873,11 @@ fn an_identical_finding_add_is_unchanged_and_writes_nothing() {
         "a repeat of a staged finding writes nothing"
     );
 
-    assert!(run_canon(&["gate", "promote", "--repo", "."], repo)
-        .status
-        .success());
+    assert!(
+        run_canon(&["gate", "promote", "--repo", "."], repo)
+            .status
+            .success()
+    );
     let before = tree(repo);
     let committed_repeat = add(repo, &args);
     assert_eq!(
@@ -911,24 +919,28 @@ fn closing_a_finding_to_its_current_disposition_is_unchanged() {
         ("5", "rejected", Some("works as designed")),
         ("6", "fixed", None),
     ] {
-        assert!(add(
-            repo,
-            &[
-                "--round",
-                round,
-                "--seq",
-                "1",
-                "--actor",
-                "r",
-                "--summary",
-                "to close"
-            ]
-        )
-        .status
-        .success());
-        assert!(run_canon(&["gate", "promote", "--repo", "."], repo)
+        assert!(
+            add(
+                repo,
+                &[
+                    "--round",
+                    round,
+                    "--seq",
+                    "1",
+                    "--actor",
+                    "r",
+                    "--summary",
+                    "to close"
+                ]
+            )
             .status
-            .success());
+            .success()
+        );
+        assert!(
+            run_canon(&["gate", "promote", "--repo", "."], repo)
+                .status
+                .success()
+        );
         let id = format!("s43-findings-are-records_{round}_1");
         let mut close = vec![
             "findings",
@@ -950,9 +962,11 @@ fn closing_a_finding_to_its_current_disposition_is_unchanged() {
             json_of(&first)["data"].get("unchanged").is_none(),
             "{disposition}: the first close writes"
         );
-        assert!(run_canon(&["gate", "promote", "--repo", "."], repo)
-            .status
-            .success());
+        assert!(
+            run_canon(&["gate", "promote", "--repo", "."], repo)
+                .status
+                .success()
+        );
 
         let before = tree(repo);
         let again = run_canon(&close, repo);
@@ -978,36 +992,40 @@ fn finding_add_accepts_the_next_seq_in_the_same_round() {
     let dir = repo();
     let repo = dir.path();
 
-    assert!(add(
-        repo,
-        &[
-            "--round",
-            "3",
-            "--seq",
-            "1",
-            "--actor",
-            "r",
-            "--summary",
-            "first"
-        ]
-    )
-    .status
-    .success());
-    assert!(add(
-        repo,
-        &[
-            "--round",
-            "3",
-            "--seq",
-            "2",
-            "--actor",
-            "r",
-            "--summary",
-            "second"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        add(
+            repo,
+            &[
+                "--round",
+                "3",
+                "--seq",
+                "1",
+                "--actor",
+                "r",
+                "--summary",
+                "first"
+            ]
+        )
+        .status
+        .success()
+    );
+    assert!(
+        add(
+            repo,
+            &[
+                "--round",
+                "3",
+                "--seq",
+                "2",
+                "--actor",
+                "r",
+                "--summary",
+                "second"
+            ]
+        )
+        .status
+        .success()
+    );
     assert_eq!(staged_findings(repo).len(), 2);
 }
 
@@ -1034,36 +1052,40 @@ fn gate_promote_tallies_per_kind_and_names_an_empty_staging_area() {
     );
     assert!(empty_out.contains("evidence"), "{empty_out}");
 
-    assert!(add(
-        repo,
-        &[
-            "--round",
-            "4",
-            "--seq",
-            "1",
-            "--actor",
-            "r",
-            "--summary",
-            "first"
-        ]
-    )
-    .status
-    .success());
-    assert!(add(
-        repo,
-        &[
-            "--round",
-            "4",
-            "--seq",
-            "2",
-            "--actor",
-            "r",
-            "--summary",
-            "second"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        add(
+            repo,
+            &[
+                "--round",
+                "4",
+                "--seq",
+                "1",
+                "--actor",
+                "r",
+                "--summary",
+                "first"
+            ]
+        )
+        .status
+        .success()
+    );
+    assert!(
+        add(
+            repo,
+            &[
+                "--round",
+                "4",
+                "--seq",
+                "2",
+                "--actor",
+                "r",
+                "--summary",
+                "second"
+            ]
+        )
+        .status
+        .success()
+    );
 
     let promoted = run_canon(&["gate", "promote", "--repo", "."], repo);
     assert!(promoted.status.success(), "stderr: {}", stderr(&promoted));
@@ -1090,21 +1112,23 @@ fn context_capability_23_gate_promote_tallies_the_staged_kinds_by_the_names_kind
     assert!(empty.contains("(evidence, finding"), "{empty}");
     assert!(!empty.contains("evidence_record"), "{empty}");
 
-    assert!(add(
-        repo,
-        &[
-            "--round",
-            "5",
-            "--seq",
-            "1",
-            "--actor",
-            "r",
-            "--summary",
-            "first"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        add(
+            repo,
+            &[
+                "--round",
+                "5",
+                "--seq",
+                "1",
+                "--actor",
+                "r",
+                "--summary",
+                "first"
+            ]
+        )
+        .status
+        .success()
+    );
     let promoted = stdout(&run_canon(&["gate", "promote", "--repo", "."], repo));
     assert!(promoted.contains("evidence=0, finding=1"), "{promoted}");
     assert!(!promoted.contains("evidence_record"), "{promoted}");
@@ -1130,21 +1154,23 @@ fn context_capability_23_gate_promote_tallies_the_staged_kinds_by_the_names_kind
         repo,
     );
     assert!(evidence.status.success(), "stderr: {}", stderr(&evidence));
-    assert!(add(
-        repo,
-        &[
-            "--round",
-            "5",
-            "--seq",
-            "2",
-            "--actor",
-            "r",
-            "--summary",
-            "second"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        add(
+            repo,
+            &[
+                "--round",
+                "5",
+                "--seq",
+                "2",
+                "--actor",
+                "r",
+                "--summary",
+                "second"
+            ]
+        )
+        .status
+        .success()
+    );
     let tally = stdout(&run_canon(&["gate", "promote", "--repo", "."], repo));
     let tally_line = tally
         .lines()
@@ -1242,21 +1268,23 @@ fn listed_repo() -> tempfile::TempDir {
     );
     assert!(closed.status.success(), "{}", stderr(&closed));
     assert!(run_canon(&["gate", "promote"], repo).status.success());
-    assert!(add(
-        repo,
-        &[
-            "--round",
-            "2",
-            "--seq",
-            "1",
-            "--actor",
-            "rev-a",
-            "--summary",
-            "still staged"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        add(
+            repo,
+            &[
+                "--round",
+                "2",
+                "--seq",
+                "1",
+                "--actor",
+                "rev-a",
+                "--summary",
+                "still staged"
+            ]
+        )
+        .status
+        .success()
+    );
     dir
 }
 
@@ -1547,36 +1575,40 @@ fn finding_list_05_shows_the_reason_in_the_table_and_in_json() {
     let (dir, head) = git_repo();
     let repo = dir.path();
     for seq in ["1", "2"] {
-        assert!(add(
+        assert!(
+            add(
+                repo,
+                &[
+                    "--round",
+                    "1",
+                    "--seq",
+                    seq,
+                    "--actor",
+                    "r",
+                    "--summary",
+                    &format!("finding {seq}")
+                ]
+            )
+            .status
+            .success()
+        );
+    }
+    assert!(run_canon(&["gate", "promote"], repo).status.success());
+    assert!(
+        close(
             repo,
             &[
-                "--round",
-                "1",
-                "--seq",
-                seq,
-                "--actor",
-                "r",
-                "--summary",
-                &format!("finding {seq}")
+                "--disposition",
+                "rejected",
+                "--as",
+                "reviewer",
+                "--reason",
+                "works as designed"
             ]
         )
         .status
-        .success());
-    }
-    assert!(run_canon(&["gate", "promote"], repo).status.success());
-    assert!(close(
-        repo,
-        &[
-            "--disposition",
-            "rejected",
-            "--as",
-            "reviewer",
-            "--reason",
-            "works as designed"
-        ]
-    )
-    .status
-    .success());
+        .success()
+    );
     let fixed = run_canon(
         &[
             "findings",
@@ -1612,21 +1644,23 @@ fn finding_close_84_fixed_takes_a_reason_but_does_not_need_one() {
     let (dir, head) = git_repo();
     let repo = dir.path();
     for seq in ["1", "2"] {
-        assert!(add(
-            repo,
-            &[
-                "--round",
-                "1",
-                "--seq",
-                seq,
-                "--actor",
-                "r",
-                "--summary",
-                "s"
-            ]
-        )
-        .status
-        .success());
+        assert!(
+            add(
+                repo,
+                &[
+                    "--round",
+                    "1",
+                    "--seq",
+                    seq,
+                    "--actor",
+                    "r",
+                    "--summary",
+                    "s"
+                ]
+            )
+            .status
+            .success()
+        );
     }
     assert!(run_canon(&["gate", "promote"], repo).status.success());
     let bare = close(repo, &["--disposition", "fixed", "--resolution-rev", &head]);

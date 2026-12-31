@@ -18,7 +18,6 @@ use canon_store::git_tier::GitTier;
 use canon_store::tier::Tier;
 use chrono::Utc;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 type Files = Vec<(String, Vec<u8>)>;
@@ -380,7 +379,12 @@ fn f1_a_valid_entry_under_an_approved_policy_reaches_the_conditions_and_an_edit_
     refused_with(r, &["a"], "orchestrator", "orch-1", "NO_REVIEW");
     // An edit to the policy after its approval: no authority, and the approval file is untouched.
     let approval = std::fs::read(r.join(".canon/policy.approval.json")).unwrap();
-    write_policy(r, &format!("{ENTRY}# edited\n  - approver: Bo\n    to: planner\n    acts: [brief-approve]\n    requires: clean-plan-review\n"));
+    write_policy(
+        r,
+        &format!(
+            "{ENTRY}# edited\n  - approver: Bo\n    to: planner\n    acts: [brief-approve]\n    requires: clean-plan-review\n"
+        ),
+    );
     refused_with(r, &["a"], "orchestrator", "orch-1", "POLICY_UNAPPROVED");
     assert_eq!(
         std::fs::read(r.join(".canon/policy.approval.json")).unwrap(),
@@ -625,15 +629,17 @@ fn review_add_105_a_stale_or_ill_formed_digest_and_a_missing_or_closed_change_ar
 }
 
 #[test]
-fn f3_only_the_review_of_the_current_digest_counts_and_a_fixed_round_one_finding_does_not_block_round_two(
-) {
+fn f3_only_the_review_of_the_current_digest_counts_and_a_fixed_round_one_finding_does_not_block_round_two()
+ {
     let dir = repo_with(Some(ENTRY));
     let r = dir.path();
     let first = review_id(&plan_review(r, "a", "rev-1", "1", "revise"));
     refused_with(r, &["a"], "orchestrator", "orch-1", "REVIEW_REVISE");
-    assert!(finding(r, "a", &first, "1", "1", "blocker")
-        .status
-        .success());
+    assert!(
+        finding(r, "a", &first, "1", "1", "blocker")
+            .status
+            .success()
+    );
     // The planner fixes the brief: round 1 no longer reads.
     std::fs::write(
         brief_path(r, "a"),
@@ -1048,8 +1054,8 @@ fn denied_as_orchestrator(r: &Path, changes: &[&str]) -> Output {
 /// reads the scope): one brief outside it, among others, leaves the hint as it was. A brief or a ledger the scope cannot read is the refusal
 /// of the call with its own code, never the old hint.
 #[test]
-fn f6_the_denied_hint_names_the_delegated_call_only_for_briefs_inside_the_scope_and_an_unreadable_brief_refuses(
-) {
+fn f6_the_denied_hint_names_the_delegated_call_only_for_briefs_inside_the_scope_and_an_unreadable_brief_refuses()
+ {
     let dir = repo_with(Some(&scoped("    kinds: [chore]\n")));
     let r = dir.path();
     put(r, "b", &chore(None));
@@ -1150,9 +1156,11 @@ fn f7_a_delegated_approval_shows_as_delegation_and_withdrawing_the_entry_refuses
     let dir = repo_with(Some(ENTRY));
     let r = dir.path();
     review_id(&plan_review(r, "a", "rev-1", "1", "approve"));
-    assert!(approve_delegated(r, &["a"], "orchestrator", "orch-1")
-        .status
-        .success());
+    assert!(
+        approve_delegated(r, &["a"], "orchestrator", "orch-1")
+            .status
+            .success()
+    );
     let line = approved_line(r, "a");
 
     let show = json(&ok(r, &["briefs", "get", "a", "--json"]));
@@ -1304,8 +1312,8 @@ fn review_release053_01_kinds_takes_a_chore_brief_and_refuses_a_feature_one() {
 /// review.release053.02 (F2): under `untouched` a brief that declares `touches: []` is approved; no key is `SCOPE_UNDECLARED`; a value of the
 /// entry is `SCOPE_UNTOUCHED` whether it comes alone or after another. None of them needs a plan review, the scope is read first.
 #[test]
-fn review_release053_02_untouched_takes_an_empty_declaration_and_refuses_an_absent_or_a_matching_one(
-) {
+fn review_release053_02_untouched_takes_an_empty_declaration_and_refuses_an_absent_or_a_matching_one()
+ {
     let dir = repo_with(Some(&scoped(UNTOUCHED_ALL)));
     let r = dir.path();
     put(r, "a", &declaring("touches: []"));
@@ -1344,8 +1352,8 @@ fn review_release053_02_untouched_takes_an_empty_declaration_and_refuses_an_abse
 /// review.release053.03 (F2): `when` over the subject of the change: a brief of a change adopted by subject `s` is approved; another subject,
 /// a brief with no `Change` record, an expression that is not a bool and one that errors are `SCOPE_WHEN`.
 #[test]
-fn review_release053_03_when_reads_the_change_record_and_a_record_that_is_missing_or_a_value_that_is_no_bool_refuses(
-) {
+fn review_release053_03_when_reads_the_change_record_and_a_record_that_is_missing_or_a_value_that_is_no_bool_refuses()
+ {
     let when = |cel: &str| scoped(&format!("    when: {{cel: '{cel}'}}\n"));
     let dir = repo_with(Some(&when("\"s\" in record.subject_ids")));
     let r = dir.path();
@@ -1370,8 +1378,8 @@ fn review_release053_03_when_reads_the_change_record_and_a_record_that_is_missin
 /// review.release053.04 (F2): an entry with no scope key is 0.52.1's: a chore, a feature and one that declares `touches: [money]` are approved
 /// with the same line; when several keys fail only the first in the order `kinds`, `untouched`, `when` is the reason.
 #[test]
-fn review_release053_04_an_unscoped_entry_takes_every_brief_and_the_first_failing_key_is_the_reason(
-) {
+fn review_release053_04_an_unscoped_entry_takes_every_brief_and_the_first_failing_key_is_the_reason()
+ {
     let dir = repo_with(Some(ENTRY));
     let r = dir.path();
     put(r, "b", &chore(None));
@@ -1406,7 +1414,9 @@ fn review_release053_04_an_unscoped_entry_takes_every_brief_and_the_first_failin
 /// entry for features, a feature brief is ready for the planner only; a brief outside every entry gives no delegated step.
 #[test]
 fn review_release053_05_briefs_get_and_status_judge_each_entry_on_its_own_scope() {
-    let two = format!("{ENTRY}    kinds: [chore]\n  - approver: Ana\n    to: planner\n    acts: [brief-approve]\n    requires: clean-plan-review\n    kinds: [feature]\n");
+    let two = format!(
+        "{ENTRY}    kinds: [chore]\n  - approver: Ana\n    to: planner\n    acts: [brief-approve]\n    requires: clean-plan-review\n    kinds: [feature]\n"
+    );
     let dir = repo_with(Some(&two));
     let r = dir.path();
     put(r, "b", &chore(None));
@@ -1518,7 +1528,9 @@ fn named(steps: &[Value], role: &str, operation: &str) -> Vec<String> {
 /// brief outside every entry gives no delegated step, no `briefs check` for the planner either.
 #[test]
 fn review_release053_05_status_names_each_role_for_the_briefs_of_its_own_entry_only() {
-    let two = format!("{ENTRY}    kinds: [chore]\n  - approver: Ana\n    to: planner\n    acts: [brief-approve]\n    requires: clean-plan-review\n    kinds: [feature]\n");
+    let two = format!(
+        "{ENTRY}    kinds: [chore]\n  - approver: Ana\n    to: planner\n    acts: [brief-approve]\n    requires: clean-plan-review\n    kinds: [feature]\n"
+    );
     let dir = repo_with(Some(&two));
     let r = dir.path();
     put(r, "b", &chore(None));
@@ -1602,7 +1614,9 @@ fn review_release053_06_a_changed_scope_needs_the_policy_approved_again() {
 /// position and gives no grant.
 #[test]
 fn review_release053_07_a_wrong_scope_key_makes_the_entry_invalid_and_a_right_one_does_not() {
-    let valid = scoped(&format!("    kinds: [feature, chore]\n{UNTOUCHED_ALL}    when: {{cel: '\"s\" in record.subject_ids'}}\n"));
+    let valid = scoped(&format!(
+        "    kinds: [feature, chore]\n{UNTOUCHED_ALL}    when: {{cel: '\"s\" in record.subject_ids'}}\n"
+    ));
     let dir = repo_with(Some(&valid));
     assert_eq!(
         invalid_positions(&json(&ok(dir.path(), &["status", "--json"]))),
@@ -1910,10 +1924,7 @@ fn seed_0_61_review(r: &Path, change: &str, read: &str) {
 
 /// [`seed_0_61_review`] with the session the record names, none as canon before 0.57 could leave it.
 fn seed_review(r: &Path, change: &str, read: &str, session: Option<&str>) {
-    let digest = format!(
-        "sha256:{:x}",
-        Sha256::digest(format!("{}\n\n", read.trim_end()))
-    );
+    let digest = canon_model::sha256_digest(format!("{}\n\n", read.trim_end()));
     let mut actor = Actor::new("rev-1", RoleId::parse("reviewer").unwrap());
     if let Some(session) = session {
         actor = actor.with_session(SessionId::parse(session).unwrap());
@@ -2052,13 +2063,17 @@ fn brief_contract_36_an_outdated_digest_is_refused_naming_no_section_and_writing
 fn brief_contract_39_a_revise_over_a_waive_is_followed_by_an_approving_round_on_the_same_digest() {
     let dir = repo_with(Some(ENTRY));
     let r = dir.path();
-    let waived = declaring("waive:\n  - rule: prose.code-citation\n    section: intent\n    reason: quoted from the ticket");
+    let waived = declaring(
+        "waive:\n  - rule: prose.code-citation\n    section: intent\n    reason: quoted from the ticket",
+    );
     put(r, "a", &waived);
     let digest = shown_digest(r, "a");
     let first = review_id(&plan_review(r, "a", "rev-1", "1", "revise"));
-    assert!(finding(r, "a", &first, "1", "1", "blocker")
-        .status
-        .success());
+    assert!(
+        finding(r, "a", &first, "1", "1", "blocker")
+            .status
+            .success()
+    );
     std::fs::write(brief_path(r, "a"), brief()).unwrap();
     assert_eq!(shown_digest(r, "a"), digest);
     refused_with(r, &["a"], "orchestrator", "orch-1", "REVIEW_REVISE");
@@ -2626,7 +2641,10 @@ fn citing() -> String {
 
 /// [`citing`] with the waiver canon 0.61 took for it.
 fn waived_citing() -> String {
-    format!("---\nwaive:\n  - rule: prose.code-citation\n    section: detail\n    reason: a setting the user types\n---\n\n{}", citing())
+    format!(
+        "---\nwaive:\n  - rule: prose.code-citation\n    section: detail\n    reason: a setting the user types\n---\n\n{}",
+        citing()
+    )
 }
 
 /// A person approves `change`.
@@ -2685,7 +2703,9 @@ fn brief_contract_58_no_approving_review_is_recorded_over_a_code_name() {
     put(
         r,
         "b",
-        &declaring("waive:\n  - rule: prose.code-citation\n    section: intent\n    reason: quoted from the ticket"),
+        &declaring(
+            "waive:\n  - rule: prose.code-citation\n    section: intent\n    reason: quoted from the ticket",
+        ),
     );
     for change in ["a", "b"] {
         let before = state(r);
@@ -3082,9 +3102,11 @@ fn left_open(entry: &str, seqs: &[&str]) -> TempDir {
     let r = dir.path();
     let first = review_id(&plan_review(r, "a", "rev-1", "1", "revise"));
     for seq in seqs {
-        assert!(finding(r, "a", &first, "1", seq, "blocker")
-            .status
-            .success());
+        assert!(
+            finding(r, "a", &first, "1", seq, "blocker")
+                .status
+                .success()
+        );
     }
     put(
         r,

@@ -19,11 +19,11 @@
 
 use std::path::Path;
 
+use crate::ReportInputs;
 use crate::digest::DigestHeader;
 use crate::error::ReportError;
-use crate::manifest::{git_head_sha, Manifest, ManifestTable};
+use crate::manifest::{Manifest, ManifestTable, git_head_sha};
 use crate::query;
-use crate::ReportInputs;
 
 /// The nine S9/S24/S36/s43-owned marts, in the order the report declares
 /// them — [`crate::marts::REPORT_MARTS`]'s own order, duplicated here

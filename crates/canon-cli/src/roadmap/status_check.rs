@@ -3,21 +3,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use canon_gate::GateContext;
 use canon_gate::asked::is_excluded;
 use canon_gate::lint::{At, Level, RuleId};
 use canon_gate::review_gate::{open_blockers, review_gap, wants_distinct_actor};
 use canon_gate::spec_coverage::{latest_scenarios, latest_subjects, subject_change_ids};
-use canon_gate::GateContext;
-use canon_model::files::canon_yaml::RoadmapSection;
 use canon_model::SubjectStatus;
+use canon_model::files::canon_yaml::RoadmapSection;
 use canon_store::code_commit;
 use canon_store::git::GitCall;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
 
 use crate::roadmap::{
-    contained_text, normalize_rel_str, schema_violation, RoadmapViolation, StatusHealth,
-    ViolationKind,
+    RoadmapViolation, StatusHealth, ViolationKind, contained_text, normalize_rel_str,
+    schema_violation,
 };
 
 const FUTURE_SKEW_MINUTES: i64 = 5;
@@ -264,8 +264,7 @@ fn parse_status_v3(
                 }
                 if let (Some(sc), Some(ev), Some(rv), Some(dv), Some(ob)) =
                     (scenarios, evidenced, reviewed, divergent, open_blockers)
-                {
-                    if subjects
+                    && subjects
                         .insert(
                             id.clone(),
                             LiveSubjectCounts {
@@ -278,13 +277,12 @@ fn parse_status_v3(
                             },
                         )
                         .is_some()
-                    {
-                        violations.push(schema_violation(
-                            "ROADMAP_STATUS_INVALID",
-                            format!("{ptr}/id"),
-                            format!("duplicate subject id `{id}` in status snapshot"),
-                        ));
-                    }
+                {
+                    violations.push(schema_violation(
+                        "ROADMAP_STATUS_INVALID",
+                        format!("{ptr}/id"),
+                        format!("duplicate subject id `{id}` in status snapshot"),
+                    ));
                 }
             }
         }
@@ -434,13 +432,12 @@ fn check_freshness(
     // Condition 3 (Option A squash-merge / merge commit freshness):
     // HEAD itself added or modified `status_path` AND generatedAt lies within
     // `[headCommittedAt - max_status_age_hours, headCommittedAt + 5m]`.
-    if let Some(head_committed_at) = git_head_committed_at(repo) {
-        if head_touched_status_file(repo, status_rel)
-            && generated_at <= head_committed_at + future_skew
-            && head_committed_at - generated_at <= max_age
-        {
-            return true;
-        }
+    if let Some(head_committed_at) = git_head_committed_at(repo)
+        && head_touched_status_file(repo, status_rel)
+        && generated_at <= head_committed_at + future_skew
+        && head_committed_at - generated_at <= max_age
+    {
+        return true;
     }
 
     violations.push(RoadmapViolation {

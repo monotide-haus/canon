@@ -4,11 +4,11 @@ use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
+use canon_model::FailureClass;
 use canon_model::envelope::RecordKind;
 use canon_model::evidence::{EvidenceViolation, RawRecord};
-use canon_model::FailureClass;
 
-use super::{at_file, GitTier, ScanResult};
+use super::{GitTier, ScanResult, at_file};
 use crate::partition::content_digest;
 use crate::tier::StoreError;
 #[cfg(doc)]
@@ -177,7 +177,7 @@ impl GitTier {
                         Entry::Occupied(_) => {
                             return Err(StoreError::KeyConflict {
                                 location: receipt.location,
-                            })
+                            });
                         }
                     }
                 }
@@ -428,7 +428,7 @@ impl GitTier {
                 return Err(StoreError::Scan {
                     path: self.root.clone(),
                     source,
-                })
+                });
             }
         };
         for entry in entries.flatten() {

@@ -38,7 +38,9 @@ pub fn status_parser() -> impl clap::builder::TypedValueParser<Value = SubjectSt
 /// `<state>` named no subject status.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SubjectMoveError {
-    #[error("unknown subjects move `{0}` (expected one of: proposed, specced, building, verifying, shipped, adopted, hotfixed, retired)")]
+    #[error(
+        "unknown subjects move `{0}` (expected one of: proposed, specced, building, verifying, shipped, adopted, hotfixed, retired)"
+    )]
     Unknown(String),
 }
 

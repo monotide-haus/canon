@@ -18,14 +18,14 @@ exclude = ["vendor/tiny_http"]
 
 [workspace.package]
 version = "0.81.0"
-edition = "2021"
+edition = "2024"
 rust-version = "1.101.0"
 license = "MIT"
 publish = false
 
 [workspace.dependencies]
 # The atip/2 contract crate from crates.io. The checker is its pre-built npm package, pinned in `tools/atip-check/`.
-atip = "0.13.0"
+atip = "0.20.1"
 
 # Internal crates
 canon-model = { path = "crates/canon-model" }
@@ -40,42 +40,43 @@ canon-vocab = { path = "crates/canon-vocab" }
 canon-plugin = { path = "crates/canon-plugin" }
 
 # HTTP client: the CLI calls the canon server and GitHub, the server calls GitHub and the issuers of identity tokens.
-ureq = { version = "3", features = ["json"] }
+ureq = { version = "3.6.1", features = ["json"] }
 
 # CLI
-clap = { version = "4.5", features = ["derive", "env"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
 
 # Content hashing (skill materialization lock, D4)
-sha2 = "0.10"
+sha2 = "0.11.3"
 
 # Gzip: the embedded dashboard app (canon-cli build.rs + dashboard.rs)
 flate2 = "1.1"
 
 # Serialization
-serde = { version = "1.0", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 # 1.0.157 at least: RUSTSEC-2026-0649 covers 1.0.131–1.0.156
-serde_json = "1.0.157"
+serde_json = "1.0.158"
 serde_json_canonicalizer = "0.4.1"
 
 # Error handling
-thiserror = "2"
+thiserror = "2.0.28"
 
 # Shared workspace dependencies (STD-DEP-2)
 arrow = "59.1.0"
 base64 = "0.23.1"
 chrono = "0.4.45"
-jsonschema = { version = "0.67.0", default-features = false }
+jsonschema = { version = "0.68.0", default-features = false }
 parking_lot = "0.12"
 parquet = "59.1.0"
 # JUnit XML test reports: read by `canon evidence add` and by the gate. A pure-Rust pull parser.
 quick-xml = "0.42"
-regex = "1.13"
+regex = "1.13.2"
 ring = "0.17"
-schemars = "1.2.1"
+schemars = "1.2.3"
 semver = "1.0.28"
 serde_yaml = "0.9"
-tempfile = "3"
+tempfile = "3.27.0"
 tiny_http = "0.12"
+tokio = "1.55.1"
 ulid = { version = "1.2.1", features = ["serde"] }
 walkdir = "2"
 

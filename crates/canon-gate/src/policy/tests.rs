@@ -291,17 +291,19 @@ risk_routing:
 #[test]
 fn risk_tiers_resolve_rank_paths_effects_and_minimum() {
     let (resolution, _dir) = resolve_with(
-            "risk_tiers:\n  high:\n    rank: 3\n    paths: [\"src/auth/**\"]\n    effects: [secret-access]\n    min_human_approvals: 1\n",
-        );
+        "risk_tiers:\n  high:\n    rank: 3\n    paths: [\"src/auth/**\"]\n    effects: [secret-access]\n    min_human_approvals: 1\n",
+    );
     assert!(
         resolution.is_clean(),
         "declarative risk tiers must not compile as CEL: {:?}",
         resolution.diagnostics
     );
-    assert!(!resolution
-        .diagnostics
-        .iter()
-        .any(|diagnostic| matches!(diagnostic, PolicyDiagnostic::InvalidPredicate { .. })));
+    assert!(
+        !resolution
+            .diagnostics
+            .iter()
+            .any(|diagnostic| matches!(diagnostic, PolicyDiagnostic::InvalidPredicate { .. }))
+    );
     assert_eq!(
         resolution.risk_tiers.get("high"),
         Some(&RiskTierRule {
@@ -316,8 +318,8 @@ fn risk_tiers_resolve_rank_paths_effects_and_minimum() {
 #[test]
 fn malformed_risk_tier_is_diagnosed_and_not_enabled() {
     let (resolution, _dir) = resolve_with(
-            "risk_tiers:\n  broken:\n    rank: 0\n    paths: []\n    effects: []\n    min_human_approvals: 1\n",
-        );
+        "risk_tiers:\n  broken:\n    rank: 0\n    paths: []\n    effects: []\n    min_human_approvals: 1\n",
+    );
     assert!(resolution.risk_tiers.is_empty());
     assert!(resolution.diagnostics.iter().any(|diagnostic| matches!(
             diagnostic,
@@ -415,10 +417,10 @@ fn an_unknown_top_level_key_is_diagnosed_and_known_keys_still_resolve() {
         .unwrap()
         .to_string();
     assert_eq!(
-            rendered,
-            "risk_tier: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, hotfix, lint, query, risk_approvals, \
+        rendered,
+        "risk_tier: unknown top-level key (known keys: adapter_capabilities, advisory, allowed_signers, approval, briefs, code_scopes, delegation, hotfix, lint, query, risk_approvals, \
              risk_routing, risk_tiers, schema, trust_required, trust_sample) — the gate refuses rather than ignoring it"
-        );
+    );
 }
 
 #[test]

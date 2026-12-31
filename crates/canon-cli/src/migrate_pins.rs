@@ -57,7 +57,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::migrate_legacy_pins::{self, HistoryError, Lack, LegacyPins, PinnedScenario};
-use crate::migrate_names::{v029, OldWorld};
+use crate::migrate_names::{OldWorld, v029};
 
 /// How one old review stands under the rule it was written under.
 enum Judgement {
@@ -684,12 +684,10 @@ fn rewrite<T: canon_model::CanonRecord + PartialEq + serde::Serialize>(
         .get("schema")
         .and_then(serde_json::Value::as_u64)
         .is_some_and(|s| s >= u64::from(kind.schema_version()))
+        && let Ok(digest) = canon_model::jcs::record_jcs_digest(&body)
+        && let Some(obj) = body.as_object_mut()
     {
-        if let Ok(digest) = canon_model::jcs::record_jcs_digest(&body) {
-            if let Some(obj) = body.as_object_mut() {
-                obj.insert("digest".to_string(), serde_json::Value::String(digest));
-            }
-        }
+        obj.insert("digest".to_string(), serde_json::Value::String(digest));
     }
     let to = tier
         .path_of(kind, &body)

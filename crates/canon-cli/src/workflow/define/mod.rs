@@ -42,10 +42,10 @@ use crate::cli_error::CliError;
 
 pub(crate) use config::restore;
 pub use config::{
-    config, matching_triggers, trigger_matches_path, validate_glob_pattern, validate_min_versions,
-    validate_triggers, validate_work_stages, Config,
+    Config, config, matching_triggers, trigger_matches_path, validate_glob_pattern,
+    validate_min_versions, validate_triggers, validate_work_stages,
 };
-pub use lock::{digest, Lock, LockState, Standing};
+pub use lock::{Lock, LockState, Standing, digest};
 
 /// The lock file, relative to the repository.
 pub const LOCK_FILE: &str = ".canon/workflows.lock";
@@ -172,10 +172,10 @@ impl Effective {
             .step(from)
             .map_or_default(|step| step.next.iter().map(String::as_str).collect());
         while let Some(id) = todo.pop() {
-            if seen.insert(id.to_string()) {
-                if let Some(step) = self.step(id) {
-                    todo.extend(step.next.iter().map(String::as_str));
-                }
+            if seen.insert(id.to_string())
+                && let Some(step) = self.step(id)
+            {
+                todo.extend(step.next.iter().map(String::as_str));
             }
         }
         seen

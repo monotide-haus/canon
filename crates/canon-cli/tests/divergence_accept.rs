@@ -372,7 +372,10 @@ fn an_accepted_divergence_ships_and_stays_listed_in_status_and_gate_check() {
     let dir = repo();
     let repo = dir.path();
     std::fs::create_dir_all(repo.join(".canon")).unwrap();
-    policy::put(repo, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        repo,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
 
     let before = canon(repo, &["gate", "check"]);
     assert_eq!(before.status.code(), Some(1), "{}", out(&before));
@@ -586,9 +589,11 @@ fn refusals_name_the_missing_condition_and_a_batch_writes_nothing() {
 #[test]
 fn divergence_status_counts_the_acceptance() {
     let dir = repo();
-    assert!(accept(dir.path(), &[("--expiry", "2999-01-01")])
-        .status
-        .success());
+    assert!(
+        accept(dir.path(), &[("--expiry", "2999-01-01")])
+            .status
+            .success()
+    );
     let status = canon(dir.path(), &["divergences", "list", "--json"]);
     let body: Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(body["data"]["summary"]["accepted"], 1, "{body}");
@@ -742,8 +747,8 @@ fn divergence_lifecycle_14_a_relayed_acceptance_records_the_relay_the_approver_a
 /// answer, is refused with relay denied, and an agent role without the option
 /// is `ACTOR_DENIED`; nothing is written by any of them.
 #[test]
-fn divergence_lifecycle_15_a_relayed_acceptance_without_name_or_answer_or_with_relay_denied_writes_nothing(
-) {
+fn divergence_lifecycle_15_a_relayed_acceptance_without_name_or_answer_or_with_relay_denied_writes_nothing()
+ {
     let dir = repo();
     let r = dir.path();
     let refused = |out: &Output, code: &str| {
@@ -880,7 +885,10 @@ fn two_records(older_sorts_first: bool) -> (TempDir, String, String) {
     let dir = repo();
     let root = dir.path();
     attest(root, EvidenceVerdict::Faithful);
-    policy::put(root, "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n");
+    policy::put(
+        root,
+        "lint:\n  rules:\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n",
+    );
     let older = stored(&divergence(DivergenceStatus::Open, 0));
     let newer = (1..200)
         .map(|minutes| {

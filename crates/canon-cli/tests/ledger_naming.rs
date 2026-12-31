@@ -17,7 +17,7 @@ use std::process::{Command, Output};
 use canon_model::{RawRecord, RecordKind};
 use canon_store::git_tier::GitTier;
 use canon_store::tier::{RawWrite, StoreError, Tier, TierQuery};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 mod support;
@@ -37,7 +37,7 @@ fn well_formed(kind: &str) -> Value {
 /// First 8 hex digits of SHA-256 over the canonical JSON (sorted keys, compact).
 /// The name of the evidence file `body` alone makes: the time of the record and the digest of the file.
 fn evidence_stem(body: &Value) -> String {
-    let digest = format!("{:x}", Sha256::digest(format!("{}\n", sealed(body))));
+    let digest = canon_model::sha256_hex(format!("{}\n", sealed(body)));
     format!("20260710t120000000z_{}", &digest[..8])
 }
 
@@ -1090,7 +1090,7 @@ fn ledger_naming_12_the_write_result_line_names_the_file_under_the_new_rule() {
     assert_eq!(body["scenario_id"], "auth.login.01");
     assert_eq!(
         digest,
-        &format!("{:x}", Sha256::digest(&bytes))[..8],
+        &canon_model::sha256_hex(&bytes)[..8],
         "the digest in the name is the file's"
     );
 }
@@ -1461,19 +1461,21 @@ fn ledger_naming_20_overlay_files_that_do_not_match_are_reported_and_skipped() {
 fn ledger_naming_16_the_kind_is_called_evidence_in_every_place() {
     let dir = repo30(1);
     let repo = dir.path();
-    assert!(evidence_add(
-        repo,
-        &[
-            "--project",
-            "root",
-            "--scenario",
-            "auth.login.01",
-            "--summary",
-            "s"
-        ]
-    )
-    .status
-    .success());
+    assert!(
+        evidence_add(
+            repo,
+            &[
+                "--project",
+                "root",
+                "--scenario",
+                "auth.login.01",
+                "--summary",
+                "s"
+            ]
+        )
+        .status
+        .success()
+    );
 
     // The ledger directory and the record's kind field.
     assert!(repo.join(".canon/ledger/kind=evidence").is_dir());
@@ -1782,7 +1784,10 @@ fn ledger_naming_19_a_029_cursor_is_refused_with_a_way_to_start_over() {
     assert_eq!(out.status.code(), Some(2), "{}", text(&out));
     let doc = json_of(&out);
     assert_eq!(doc["error"]["code"], "CURSOR_INVALID", "{doc}");
-    assert_eq!(doc["error"]["reason"], "FOREIGN", "a cursor of an older release carries no binding to the arguments, so it is not one this canon issued: {doc}");
+    assert_eq!(
+        doc["error"]["reason"], "FOREIGN",
+        "a cursor of an older release carries no binding to the arguments, so it is not one this canon issued: {doc}"
+    );
     let hint = doc["error"]["hint"]["text"].as_str().unwrap();
     assert!(hint.contains("without a cursor"), "{hint}");
     // Starting over works, and the cursor 0.30 issues is accepted.
@@ -1919,9 +1924,11 @@ fn ledger_naming_21_promotion_breaks_ties_by_components_then_digest() {
         evidence.iter().map(|d| d.1.clone()).collect::<Vec<_>>(),
         "evidence commits in the same order"
     );
-    assert!(committed_ev
-        .iter()
-        .all(|(seq, _, name)| name.ends_with(".jsonl") && *seq >= 1));
+    assert!(
+        committed_ev
+            .iter()
+            .all(|(seq, _, name)| name.ends_with(".jsonl") && *seq >= 1)
+    );
 }
 
 // ── ledger.naming.23 ─────────────────────────────────────────────────────

@@ -11,8 +11,8 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::family::refs::Ref;
 use crate::family::FamilyEnvelope;
+use crate::family::refs::Ref;
 use crate::ids::{ChangeId, ScenarioId, TaskId};
 
 /// The ledger's six on-disk `kind` values (S11 task 1.1). `run`/`drill`

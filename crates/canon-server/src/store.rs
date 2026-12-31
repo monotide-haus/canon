@@ -27,16 +27,16 @@ use std::time::{Duration, Instant};
 use canon_model::paths;
 use canon_model::project::named_vocab_dir;
 use parking_lot::{FairMutex, RwLock};
-use ring::digest::{digest, SHA256};
+use ring::digest::{SHA256, digest};
 use serde_json::json;
 
 use crate::git::{Git, GitError, LOCAL};
-use crate::host::{Hosting, Job, ASIDE};
+use crate::host::{ASIDE, Hosting, Job};
 use crate::lfs;
 use crate::ours::Ours;
 use crate::run::{
-    log_problem, Differs, Ends, Folder, Placed, Records, Repository, StoreError, Writer,
-    ARCHIVE_DIR, RECORDS_REF,
+    ARCHIVE_DIR, Differs, Ends, Folder, Placed, RECORDS_REF, Records, Repository, StoreError,
+    Writer, log_problem,
 };
 
 /// What of a folder is not in the history: local process state and databases canon derives or keeps by itself. A rollback
@@ -833,7 +833,7 @@ fn place(folder: &Path, files: &[Placed]) -> Result<Placement, StoreError> {
                 Ok(()) => placement.folders.push(dir.clone()),
                 Err(_) if dir.is_dir() => {}
                 Err(_) if dir.exists() => {
-                    return Err(invalid("lies below another file of the request"))
+                    return Err(invalid("lies below another file of the request"));
                 }
                 Err(cause) => return at("make", &dir, Err(cause)),
             }
@@ -1196,7 +1196,7 @@ fn outlive_orphans(folder: &Path) -> Result<(), StoreError> {
             Err(fs::TryLockError::WouldBlock) => {
                 return Err(unavailable(
                     "a canon process of an earlier write still runs in the repository's folder",
-                ))
+                ));
             }
         }
     }

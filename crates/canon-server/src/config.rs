@@ -53,7 +53,7 @@
 
 use std::path::{Path, PathBuf};
 
-use canon_model::server::{is_private_address, UPLOAD_MAX_MIB};
+use canon_model::server::{UPLOAD_MAX_MIB, is_private_address};
 use serde::Deserialize;
 
 use crate::identity;
@@ -784,13 +784,13 @@ impl Config {
         let mut github_app = file.github_app;
         check_github(github_app.as_mut(), &mut actions_issuer)
             .map_err(|(field, problem)| invalid(field, problem))?;
-        if let Some(mirror) = &file.mirror {
-            if !is_http_url(&mirror.url) {
-                return Err(invalid(
-                    "mirror.url",
-                    "is not an http(s) URL without user information",
-                ));
-            }
+        if let Some(mirror) = &file.mirror
+            && !is_http_url(&mirror.url)
+        {
+            return Err(invalid(
+                "mirror.url",
+                "is not an http(s) URL without user information",
+            ));
         }
         let records = file
             .records

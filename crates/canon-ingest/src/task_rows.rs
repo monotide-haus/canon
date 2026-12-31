@@ -222,16 +222,16 @@ fn parse_annotation(rest: &str) -> (Option<Annotation>, &str) {
             after.strip_prefix(' ').unwrap_or(after),
         );
     }
-    if let Some(after_prefix) = rest.strip_prefix(DEFERRED_PREFIX) {
-        if let Some(close_idx) = after_prefix.find(DEFERRED_SUFFIX) {
-            let to = &after_prefix[..close_idx];
-            let after = &after_prefix[close_idx + DEFERRED_SUFFIX.len()..];
-            if !to.is_empty() {
-                return (
-                    Some(Annotation::Deferred { to: to.to_string() }),
-                    after.strip_prefix(' ').unwrap_or(after),
-                );
-            }
+    if let Some(after_prefix) = rest.strip_prefix(DEFERRED_PREFIX)
+        && let Some(close_idx) = after_prefix.find(DEFERRED_SUFFIX)
+    {
+        let to = &after_prefix[..close_idx];
+        let after = &after_prefix[close_idx + DEFERRED_SUFFIX.len()..];
+        if !to.is_empty() {
+            return (
+                Some(Annotation::Deferred { to: to.to_string() }),
+                after.strip_prefix(' ').unwrap_or(after),
+            );
         }
     }
     (None, rest)
@@ -858,8 +858,8 @@ mod tests {
     }
 
     #[test]
-    fn format_line_never_drops_a_malformed_covers_token_even_when_only_malformed_tokens_are_present(
-    ) {
+    fn format_line_never_drops_a_malformed_covers_token_even_when_only_malformed_tokens_are_present()
+     {
         let line = "- [ ] 5.4 Cover nothing real [covers: not-a-scenario-id, also-not-one]";
         let row =
             parse_line(line).expect("recognized covers row despite every token being malformed");
@@ -993,7 +993,11 @@ mod tests {
             vec!["add-widget#1.2"],
             "the well-formed sibling still resolves"
         );
-        assert_eq!(unresolvable, vec!["9.9".to_string()], "the unresolvable token is handed back for a named diagnostic, never silently swallowed");
+        assert_eq!(
+            unresolvable,
+            vec!["9.9".to_string()],
+            "the unresolvable token is handed back for a named diagnostic, never silently swallowed"
+        );
     }
 
     #[test]

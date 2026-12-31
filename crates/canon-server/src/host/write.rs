@@ -5,15 +5,15 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use super::refs::{forget, not_known, object, push, refusal, Move, Pins, Pushed};
+use super::refs::{Move, Pins, Pushed, forget, not_known, object, push, refusal};
 use super::trouble::Trouble;
 use super::turn::{End, Turn};
-use super::{log, Host, ASIDE, ASK, CALL, FILES, OPERATION, PUSH};
+use super::{ASIDE, ASK, CALL, FILES, Host, OPERATION, PUSH, log};
 use crate::code::Remote;
 use crate::git::Git;
 use crate::lfs;
-use crate::run::{receipt, Folder, Placed, Repository, StoreError, Writer, RECORDS_REF};
-use crate::store::{history, put_on, records_tip, revision, set_aside, unavailable, Note, Store};
+use crate::run::{Folder, Placed, RECORDS_REF, Repository, StoreError, Writer, receipt};
+use crate::store::{Note, Store, history, put_on, records_tip, revision, set_aside, unavailable};
 
 // ── a store whose records live on a host ──
 
@@ -88,11 +88,11 @@ impl Store {
             let refused = refusal(&folder, job.writer.call, kept_out.to_string());
             return repeated()?.ok_or(refused);
         }
-        if turn.is_first() {
-            if let Err(refused) = self.ready(host, repository, asked, job.writer.call) {
-                // it may have been settled while this one waited
-                return repeated()?.ok_or(refused);
-            }
+        if turn.is_first()
+            && let Err(refused) = self.ready(host, repository, asked, job.writer.call)
+        {
+            // it may have been settled while this one waited
+            return repeated()?.ok_or(refused);
         }
         let call = [
             (OPERATION, job.operation),

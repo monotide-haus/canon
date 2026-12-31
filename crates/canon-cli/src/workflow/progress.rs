@@ -883,10 +883,10 @@ fn reopen_after(
         if id == from {
             continue;
         }
-        if let Some(track) = tracks.get_mut(id.as_str()) {
-            if let Some(event) = track.settled.filter(|event| event.seq > after) {
-                track.unsettle(Some(event));
-            }
+        if let Some(track) = tracks.get_mut(id.as_str())
+            && let Some(event) = track.settled.filter(|event| event.seq > after)
+        {
+            track.unsettle(Some(event));
         }
     }
 }

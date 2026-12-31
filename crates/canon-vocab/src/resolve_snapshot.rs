@@ -21,7 +21,7 @@ use std::path::Path;
 use crate::checker::Diagnostic;
 use crate::manifest::loader::load_plugins_dir;
 use crate::manifest::project::load_project;
-use crate::manifest::resolve::{resolve_activation, ProfileGraph};
+use crate::manifest::resolve::{ProfileGraph, resolve_activation};
 use crate::manifest::snapshot::CapabilitySnapshot;
 use crate::span::Severity;
 

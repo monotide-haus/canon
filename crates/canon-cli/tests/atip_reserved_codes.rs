@@ -24,8 +24,8 @@ fn canon(dir: &Path, args: &[&str]) -> Value {
 /// atip.crate12.14: the core codes canon registers, as `canon schema --errors` prints them, have the refused and retryable of the crate's core
 /// table (ATIP-0002 4.1), every universal code is registered, and the one core code canon leaves out is the idempotency conflict.
 #[test]
-fn atip_crate12_14_the_core_codes_canon_registers_have_the_refused_and_retryable_of_the_crates_table(
-) {
+fn atip_crate12_14_the_core_codes_canon_registers_have_the_refused_and_retryable_of_the_crates_table()
+ {
     let dir = tempfile::tempdir().expect("a temp dir");
     let registry = canon(dir.path(), &["schema", "--errors", "--json"]);
     let rows: std::collections::BTreeMap<&str, (bool, bool)> = registry["data"]["errors"]

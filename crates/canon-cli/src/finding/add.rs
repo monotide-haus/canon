@@ -202,12 +202,12 @@ pub(crate) fn check_add(args: &crate::cli::finding::FindingAddArgs) -> Result<()
         return Err(crate::cli_error::refused("FINDING_ARGUMENT_INVALID", format!("{flag} carries the line separator {separator:?} at byte offset {offset}; a finding is rendered as ONE row, so a separator there appends a second row that no finding record backs")).hint(atip::Hint::text("`canon schema findings.create` lists the accepted arguments and their forms")).field(ptr));
     }
     // The coherence pair: `fixed` takes `--resolution-rev` or its default `HEAD`, so only the other direction can be wrong.
-    if let (disposition, Some(rev)) = (args.disposition, &args.resolution_rev) {
-        if disposition != FindingDisposition::Fixed {
-            return Err(crate::cli_error::refused("FINDING_RESOLUTION_REV_CONFLICT", format!("--resolution-rev {rev} was given with --disposition {}; only a `fixed` finding was closed by a commit, so drop the revision or set --disposition fixed",
+    if let (disposition, Some(rev)) = (args.disposition, &args.resolution_rev)
+        && disposition != FindingDisposition::Fixed
+    {
+        return Err(crate::cli_error::refused("FINDING_RESOLUTION_REV_CONFLICT", format!("--resolution-rev {rev} was given with --disposition {}; only a `fixed` finding was closed by a commit, so drop the revision or set --disposition fixed",
                 disposition.as_str()
             )).hint(atip::Hint::text("drop --resolution-rev, or set --disposition fixed")).field("/resolutionRev"));
-        }
     }
     // The 0.30 rule: a commit or an explicit "not known", never both, and a defect finding owes one of them.
     if args.introduced_rev.is_some() && args.introduced_unknown {
@@ -484,7 +484,14 @@ pub fn run_add(repo: &Path, args: &FindingArgs) -> u8 {
         ),
     };
     if let Some(existing) = repeat {
-        crate::say!(args.json, "canon findings create: unchanged — an identical finding (`{}`, round {}, seq {}) is already {}; nothing written", args.change_id, args.round, args.seq, existing.describe());
+        crate::say!(
+            args.json,
+            "canon findings create: unchanged — an identical finding (`{}`, round {}, seq {}) is already {}; nothing written",
+            args.change_id,
+            args.round,
+            args.seq,
+            existing.describe()
+        );
         crate::json_out::mark_unchanged();
         let record = FindingAddReport {
             id: finding_id(args.change_id.as_str(), args.round, args.seq),
@@ -712,7 +719,7 @@ fn review_is_plan(
             Err(e) => {
                 return Err(crate::round_cap::record_corrupt(&format!(
                     "the review carrying review id `{review_id}` does not read as a review ({e}); whether the finding belongs to the plan stage cannot be told, so nothing was written"
-                )))
+                )));
             }
         }
     }

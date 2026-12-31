@@ -24,10 +24,10 @@ use canon_model::records::TaskStatus;
 use canon_plugin::manifest::schema::FieldDecl;
 use canon_plugin::manifest::snapshot::OverlayDecl;
 use canon_plugin::manifest::types::Type;
-use canon_plugin::overlay::{compose_overlay_body, write_overlay, OverlayEnvelope};
+use canon_plugin::overlay::{OverlayEnvelope, compose_overlay_body, write_overlay};
 use canon_store::git_tier::GitTier;
 use chrono::Utc;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const PORTING_YAML: &str = "id: porting\nnamespace: porting\noverlays:\n  - kind: coverage\n    attaches_to:\n      core_kind: scenario\n      join_key: [project_id, scenario_id]\n    fields:\n      - name: covered\n        type: bool\n      - name: surface_ref\n        type: { list: string }\n";
 
@@ -317,7 +317,10 @@ fn no_plugin_flag_is_byte_identical_to_the_pre_s16_output_even_with_overlay_data
     assert!(payload.get("plugin").is_none());
     assert!(payload.get("overlays").is_none());
     let record = scenario_record(payload["records"].as_array().unwrap(), "world.hotdeal.06");
-    assert!(record.get("overlay").is_none(), "no `--plugin` flag -- no `overlay` key, even though a matching overlay record exists on disk: {record}");
+    assert!(
+        record.get("overlay").is_none(),
+        "no `--plugin` flag -- no `overlay` key, even though a matching overlay record exists on disk: {record}"
+    );
 }
 
 #[test]

@@ -35,7 +35,7 @@
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// The generic pre-commit script (module doc) — embedded verbatim from
 /// `scripts/canon-gate-pre-commit.sh` so the shipped file and this

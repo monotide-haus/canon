@@ -20,67 +20,61 @@ pub(crate) fn rewrite_references_in_value(
         .get("supersedes")
         .and_then(Value::as_str)
         .map(str::to_string)
+        && let Some(new_sup) = digest_map.get(&old_sup)
+        && *new_sup != old_sup
+        && let Some(obj) = val.as_object_mut()
     {
-        if let Some(new_sup) = digest_map.get(&old_sup) {
-            if *new_sup != old_sup {
-                if let Some(obj) = val.as_object_mut() {
-                    obj.insert("supersedes".to_string(), Value::String(new_sup.clone()));
-                    changed = true;
-                }
-            }
-        }
+        obj.insert("supersedes".to_string(), Value::String(new_sup.clone()));
+        changed = true;
     }
 
     // 1. Finding `pointer` object (`path`, `digest`, `pointer` JSON pointer)
     if let Some(ptr) = val.get_mut("pointer").and_then(Value::as_object_mut) {
-        if let Some(old_path) = ptr.get("path").and_then(Value::as_str).map(str::to_string) {
-            if let Some((new_path, new_dig)) = path_map.get(&old_path) {
-                if *new_path != old_path {
-                    ptr.insert("path".to_string(), Value::String(new_path.clone()));
-                    changed = true;
-                }
-                if ptr.get("digest").and_then(Value::as_str) != Some(new_dig.as_str()) {
-                    ptr.insert("digest".to_string(), Value::String(new_dig.clone()));
-                    changed = true;
-                }
+        if let Some(old_path) = ptr.get("path").and_then(Value::as_str).map(str::to_string)
+            && let Some((new_path, new_dig)) = path_map.get(&old_path)
+        {
+            if *new_path != old_path {
+                ptr.insert("path".to_string(), Value::String(new_path.clone()));
+                changed = true;
+            }
+            if ptr.get("digest").and_then(Value::as_str) != Some(new_dig.as_str()) {
+                ptr.insert("digest".to_string(), Value::String(new_dig.clone()));
+                changed = true;
             }
         }
         if let Some(old_dig) = ptr
             .get("digest")
             .and_then(Value::as_str)
             .map(str::to_string)
+            && let Some(new_dig) = digest_map.get(&old_dig)
+            && *new_dig != old_dig
         {
-            if let Some(new_dig) = digest_map.get(&old_dig) {
-                if *new_dig != old_dig {
-                    ptr.insert("digest".to_string(), Value::String(new_dig.clone()));
-                    changed = true;
-                }
-            }
+            ptr.insert("digest".to_string(), Value::String(new_dig.clone()));
+            changed = true;
         }
         if let Some(jp) = ptr
             .get("pointer")
             .and_then(Value::as_str)
             .map(str::to_string)
+            && (jp == "/verdict" || jp.starts_with("/verdict/"))
         {
-            if jp == "/verdict" || jp.starts_with("/verdict/") {
-                let updated = jp.replacen("/verdict", "/verification", 1);
-                ptr.insert("pointer".to_string(), Value::String(updated));
-                changed = true;
-            }
+            let updated = jp.replacen("/verdict", "/verification", 1);
+            ptr.insert("pointer".to_string(), Value::String(updated));
+            changed = true;
         }
     }
 
     // 2. Top-level `checks`, `pins.checks`, `status.accepted.checks`, and legacy `pins.evidence` (`EvidencePin`)
-    if let Some(checks) = val.get_mut("checks").and_then(Value::as_array_mut) {
-        if rewrite_checks_array(checks, path_map, digest_map) {
-            changed = true;
-        }
+    if let Some(checks) = val.get_mut("checks").and_then(Value::as_array_mut)
+        && rewrite_checks_array(checks, path_map, digest_map)
+    {
+        changed = true;
     }
     if let Some(pins) = val.get_mut("pins").and_then(Value::as_object_mut) {
-        if let Some(checks) = pins.get_mut("checks").and_then(Value::as_array_mut) {
-            if rewrite_checks_array(checks, path_map, digest_map) {
-                changed = true;
-            }
+        if let Some(checks) = pins.get_mut("checks").and_then(Value::as_array_mut)
+            && rewrite_checks_array(checks, path_map, digest_map)
+        {
+            changed = true;
         }
         if let Some(ev_pins) = pins.get_mut("evidence").and_then(Value::as_array_mut) {
             for item in ev_pins {
@@ -122,13 +116,11 @@ pub(crate) fn rewrite_references_in_value(
                         .get("digest")
                         .and_then(Value::as_str)
                         .map(str::to_string)
+                        && let Some(new_dig) = digest_map.get(&old_dig)
+                        && *new_dig != old_dig
                     {
-                        if let Some(new_dig) = digest_map.get(&old_dig) {
-                            if *new_dig != old_dig {
-                                eobj.insert("digest".to_string(), Value::String(new_dig.clone()));
-                                changed = true;
-                            }
-                        }
+                        eobj.insert("digest".to_string(), Value::String(new_dig.clone()));
+                        changed = true;
                     }
                 }
             }
@@ -139,12 +131,10 @@ pub(crate) fn rewrite_references_in_value(
         .and_then(Value::as_object_mut)
         .and_then(|s| s.get_mut("accepted"))
         .and_then(Value::as_object_mut)
+        && let Some(checks) = accepted.get_mut("checks").and_then(Value::as_array_mut)
+        && rewrite_checks_array(checks, path_map, digest_map)
     {
-        if let Some(checks) = accepted.get_mut("checks").and_then(Value::as_array_mut) {
-            if rewrite_checks_array(checks, path_map, digest_map) {
-                changed = true;
-            }
-        }
+        changed = true;
     }
 
     changed
@@ -162,29 +152,27 @@ fn rewrite_checks_array(
                 cobj.entry("verification".to_string()).or_insert(v);
                 changed = true;
             }
-            if let Some(old_path) = cobj.get("path").and_then(Value::as_str).map(str::to_string) {
-                if let Some((new_path, new_dig)) = path_map.get(&old_path) {
-                    if *new_path != old_path {
-                        cobj.insert("path".to_string(), Value::String(new_path.clone()));
-                        changed = true;
-                    }
-                    if cobj.get("digest").and_then(Value::as_str) != Some(new_dig.as_str()) {
-                        cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
-                        changed = true;
-                    }
+            if let Some(old_path) = cobj.get("path").and_then(Value::as_str).map(str::to_string)
+                && let Some((new_path, new_dig)) = path_map.get(&old_path)
+            {
+                if *new_path != old_path {
+                    cobj.insert("path".to_string(), Value::String(new_path.clone()));
+                    changed = true;
+                }
+                if cobj.get("digest").and_then(Value::as_str) != Some(new_dig.as_str()) {
+                    cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
+                    changed = true;
                 }
             }
             if let Some(old_dig) = cobj
                 .get("digest")
                 .and_then(Value::as_str)
                 .map(str::to_string)
+                && let Some(new_dig) = digest_map.get(&old_dig)
+                && *new_dig != old_dig
             {
-                if let Some(new_dig) = digest_map.get(&old_dig) {
-                    if *new_dig != old_dig {
-                        cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
-                        changed = true;
-                    }
-                }
+                cobj.insert("digest".to_string(), Value::String(new_dig.clone()));
+                changed = true;
             }
         }
     }

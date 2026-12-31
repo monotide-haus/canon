@@ -22,15 +22,14 @@ use canon_model::{
 use canon_store::git_tier::GitTier;
 use canon_store::tier::{StoredRecord, Tier};
 use chrono::{DateTime, TimeZone, Utc};
-use serde_json::{json, Value};
-use sha2::{Digest as _, Sha256};
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const EVIDENCE: &str = ".canon/ledger/kind=evidence";
 const FEATURE: &str = ".canon/specs/kind=feature/area=shop/cart.feature";
 
 fn digest8(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))[..8].to_string()
+    canon_model::sha256_hex(bytes)[..8].to_string()
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -105,7 +104,9 @@ fn shop(count: usize) -> TempDir {
         repo,
         &["init", "--repo", ".", "--no-policy", "--no-harness"],
     );
-    let mut feature = String::from("Feature: shop cart\n  # canon: {\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n");
+    let mut feature = String::from(
+        "Feature: shop cart\n  # canon: {\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{\"agent_id\":\"canon\"}}\n",
+    );
     for n in 1..=count {
         feature.push_str(&format!(
             "\n  # canon: {{\"schema\":1,\"at\":\"2026-10-12T00:00:00Z\",\"actor\":{{\"agent_id\":\"canon\"}}}}\n  @shop.cart.{n:04}\n  Scenario: Cart behavior number {n}\n    When the shopper does thing {n}\n    Then the cart shows result {n}\n"
@@ -1169,10 +1170,11 @@ fn evidence_storage_21_the_gate_answers_from_summaries_as_it_did_from_the_origin
     assert_eq!(flips(&gate), flips(&before.0));
     assert_eq!((answers(repo).1, prune()), (before.1, before.2));
     let held = files_below(&repo.join(".canon/archive/kind=evidence"));
-    assert!(held
-        .iter()
-        .flat_map(|file| records_in(file))
-        .any(|record| record == task));
+    assert!(
+        held.iter()
+            .flat_map(|file| records_in(file))
+            .any(|record| record == task)
+    );
 }
 
 #[test]

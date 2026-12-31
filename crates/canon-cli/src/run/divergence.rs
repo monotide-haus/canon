@@ -139,8 +139,14 @@ pub fn run(cmd: DivergenceCliCommand) -> ExitCode {
             ..
         }) => {
             let ids: Vec<String> = scenario_ids.iter().map(ToString::to_string).collect();
-            let call = format!("canon divergences accept {} --actor <their name> --session <their session> --reason \"<why>\" --tracking <ISSUE_URL>", ids.join(" "));
-            let relay_call = format!("canon divergences accept {} --actor <your actor id> --session <your session> --reason \"<why>\" --tracking <ISSUE_URL> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>", ids.join(" "));
+            let call = format!(
+                "canon divergences accept {} --actor <their name> --session <their session> --reason \"<why>\" --tracking <ISSUE_URL>",
+                ids.join(" ")
+            );
+            let relay_call = format!(
+                "canon divergences accept {} --actor <your actor id> --session <your session> --reason \"<why>\" --tracking <ISSUE_URL> --approver <their name> --note \"<their own words>\" --relayed-via <the question tool> --relay-ref <source>",
+                ids.join(" ")
+            );
             let root = crate::context::resolve_repo_root(&repo);
             let relay_call_args = crate::relay::Call {
                 via: relayed_via.as_deref(),

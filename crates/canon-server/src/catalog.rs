@@ -10,8 +10,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use atip::{Binding, Catalog};
-use canon_model::server::{serves, SURFACE};
-use serde_json::{json, Value};
+use canon_model::server::{SURFACE, serves};
+use serde_json::{Value, json};
 
 use crate::run::FILE_LIMIT;
 
@@ -133,12 +133,9 @@ fn adapt_operation(document: &mut Value, shared_paths: &BTreeSet<String>) -> Ope
     let remembers = document
         .as_object_mut()
         .is_some_and(|object| object.remove("planMemory").is_some());
-    if remembers {
-        if let Some(constraints) = document["constraints"].as_array_mut() {
-            constraints.push(
-                json!({"rule": "requires", "if": {"name": "commit"}, "require": ["planDigest"]}),
-            );
-        }
+    if remembers && let Some(constraints) = document["constraints"].as_array_mut() {
+        constraints
+            .push(json!({"rule": "requires", "if": {"name": "commit"}, "require": ["planDigest"]}));
     }
     let mut errors: BTreeSet<String> = document["errors"]
         .as_array()

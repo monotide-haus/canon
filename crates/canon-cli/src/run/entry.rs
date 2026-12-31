@@ -132,13 +132,13 @@ pub fn usage_error(error: &clap::Error) -> ExitCode {
     }
     let (path, mut usage) = usage_parts(error, &root);
     // A group that once ran bare (`canon brief`): still the contract's OPERATION_REQUIRED, and the hint names what replaced it.
-    if let Some(removed) = removed {
-        if usage.code() == "OPERATION_REQUIRED" {
-            usage = usage.hint(
-                crate::removed::step_hint(&root, &removed, &args)
-                    .unwrap_or_else(|| atip::Hint::text(removed.hint())),
-            );
-        }
+    if let Some(removed) = removed
+        && usage.code() == "OPERATION_REQUIRED"
+    {
+        usage = usage.hint(
+            crate::removed::step_hint(&root, &removed, &args)
+                .unwrap_or_else(|| atip::Hint::text(removed.hint())),
+        );
     }
     // An unknown command word resolved no operation: the answer names none (ATIP-0001 1.5).
     let label = if usage.code() == "OPERATION_NOT_FOUND" {
@@ -302,7 +302,7 @@ pub(crate) fn help_json_refusal(
             path
         }
         Err(unresolved) if unresolved.kind() == ErrorKind::InvalidSubcommand => {
-            return Some(usage_error(&unresolved))
+            return Some(usage_error(&unresolved));
         }
         Err(other) => command_path(&other, root),
     };
@@ -310,7 +310,10 @@ pub(crate) fn help_json_refusal(
     let id = path.join(".");
     let at = format!("canon {joined}").trim().to_string();
     let message = if field == "--help" {
-        format!("`--help` prints text for people and is refused with `--json`; `{}` describes `{at}` for a program", hint_of(&id))
+        format!(
+            "`--help` prints text for people and is refused with `--json`; `{}` describes `{at}` for a program",
+            hint_of(&id)
+        )
     } else {
         "`--version` prints text for people and is refused with `--json`; the version is `meta.toolVersion` of every answer".to_string()
     };

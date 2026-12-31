@@ -8,10 +8,10 @@
 
 use canon_ingest::verdict::{Becomes, Polarity, VerdictRow};
 use canon_learn::{
-    mark_trajectory_verdict, ParquetTrajectoryStore, RewardRegistry, Trajectory, TrajectoryId,
-    TrajectoryStore, TrajectoryVerdict, VerdictOutcome,
+    ParquetTrajectoryStore, RewardRegistry, Trajectory, TrajectoryId, TrajectoryStore,
+    TrajectoryVerdict, VerdictOutcome, mark_trajectory_verdict,
 };
-use canon_model::ids::{regime_key, RegimeKey, RoleId};
+use canon_model::ids::{RegimeKey, RoleId, regime_key};
 use chrono::Utc;
 
 fn dev_regime() -> RegimeKey {

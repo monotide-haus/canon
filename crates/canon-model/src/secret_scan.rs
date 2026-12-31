@@ -508,8 +508,8 @@ mod tests {
 
     /// dispatch.secret-scan.06 (F2).
     #[test]
-    fn dispatch_secret_scan_06_github_fine_grained_token_takes_underscores_from_twenty_two_characters(
-    ) {
+    fn dispatch_secret_scan_06_github_fine_grained_token_takes_underscores_from_twenty_two_characters()
+     {
         let token = |len: usize| {
             format!(
                 "github_pat_{}",
@@ -702,8 +702,8 @@ mod tests {
 
     /// dispatch.secret-scan.19 (F4).
     #[test]
-    fn dispatch_secret_scan_19_overlapping_spans_merge_into_the_earlier_kind_and_touching_spans_stay_apart(
-    ) {
+    fn dispatch_secret_scan_19_overlapping_spans_merge_into_the_earlier_kind_and_touching_spans_stay_apart()
+     {
         let key = format!("sk-{}", "ab1".repeat(10));
         // `api_key="sk-…"`: the key's value and the `sk-` run are the same bytes; the rule that comes first in the table names them.
         let text = format!("api_key=\"{key}\"");

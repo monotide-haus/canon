@@ -261,7 +261,9 @@ fn base() -> TempDir {
     write(
         repo,
         ".canon/specs/kind=feature/area=shop/cart.feature",
-        &format!("Feature: Cart\n{BY}\n{BY}  @subject:s @flow:a.F1 @case:happy\n  @shop.cart.01\n  Scenario: Kept\n    Given a cart\n\n{BY}  @subject:s @flow:a.F1 @case:failure\n  @shop.cart.02\n  Scenario: Lost\n    Given a cart\n"),
+        &format!(
+            "Feature: Cart\n{BY}\n{BY}  @subject:s @flow:a.F1 @case:happy\n  @shop.cart.01\n  Scenario: Kept\n    Given a cart\n\n{BY}  @subject:s @flow:a.F1 @case:failure\n  @shop.cart.02\n  Scenario: Lost\n    Given a cart\n"
+        ),
     );
     ok(repo, &["inventory", "sync"]);
     write(
@@ -1097,8 +1099,8 @@ fn gate_lint_09_a_lowered_rule_lowers_no_condition_of_a_delegation() {
         assert!(before == store(repo), "nothing is written");
         answers.push((unreviewed, blocked));
     }
-    assert_eq!(answers[0].0 .2, "NO_REVIEW", "{answers:?}");
-    assert_eq!(answers[0].1 .2, "OPEN_BLOCKER", "{answers:?}");
+    assert_eq!(answers[0].0.2, "NO_REVIEW", "{answers:?}");
+    assert_eq!(answers[0].1.2, "OPEN_BLOCKER", "{answers:?}");
     assert_eq!(answers[0], answers[1]);
 }
 

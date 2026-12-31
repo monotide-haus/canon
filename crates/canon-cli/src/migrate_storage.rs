@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 
 use canon_model::envelope::RecordKind;
-use canon_store::storage::{placement, Placement, StorageConfig, StorageError, OLD_KEYS};
+use canon_store::storage::{OLD_KEYS, Placement, StorageConfig, StorageError, placement};
 use canon_store::tier::UNREAD_KIND;
 use serde_yaml::Value;
 
@@ -203,7 +203,9 @@ fn read_entries(doc: &Value) -> Result<Vec<NotCarried>, Refusal> {
                 if let Some(root) =
                     text_of(config, "root").filter(|root| normalized(root) != FIXED_LEDGER)
                 {
-                    return Err(refuse(format!("canon.yaml `tiers.{rung}.root` is `{root}`: canon keeps the ledger at `{FIXED_LEDGER}`; move the directory there, delete the key, then run `canon migrate` again")));
+                    return Err(refuse(format!(
+                        "canon.yaml `tiers.{rung}.root` is `{root}`: canon keeps the ledger at `{FIXED_LEDGER}`; move the directory there, delete the key, then run `canon migrate` again"
+                    )));
                 }
                 Backend::Git
             }
@@ -211,20 +213,33 @@ fn read_entries(doc: &Value) -> Result<Vec<NotCarried>, Refusal> {
                 if let Some(path) =
                     text_of(config, "path").filter(|path| normalized(path) != FIXED_HOT)
                 {
-                    return Err(refuse(format!("canon.yaml `tiers.{rung}.path` is `{path}`: canon keeps the sqlite file at `{FIXED_HOT}`; move it there, delete the key, then run `canon migrate` again")));
+                    return Err(refuse(format!(
+                        "canon.yaml `tiers.{rung}.path` is `{path}`: canon keeps the sqlite file at `{FIXED_HOT}`; move it there, delete the key, then run `canon migrate` again"
+                    )));
                 }
                 Backend::Sqlite
             }
             Some("postgres") => {
                 let schema = text_of(config, "schema").unwrap_or(rung);
-                warn(schema.to_string(), format!("`tiers.{rung}` is the Postgres schema `{schema}`: canon no longer reads it, its rows are not copied, and `{}` starts empty", canon_model::paths::PROGRESS_DB_FILE));
+                warn(
+                    schema.to_string(),
+                    format!(
+                        "`tiers.{rung}` is the Postgres schema `{schema}`: canon no longer reads it, its rows are not copied, and `{}` starts empty",
+                        canon_model::paths::PROGRESS_DB_FILE
+                    ),
+                );
                 Backend::Remote
             }
             Some("s3") => {
                 let bucket = text_of(config, "bucket")
                     .or_else(|| text_of(config, "bucket_env"))
                     .unwrap_or(rung);
-                warn(bucket.to_string(), format!("`tiers.{rung}` is the S3 bucket `{bucket}`: canon no longer reads it, its objects are not copied"));
+                warn(
+                    bucket.to_string(),
+                    format!(
+                        "`tiers.{rung}` is the S3 bucket `{bucket}`: canon no longer reads it, its objects are not copied"
+                    ),
+                );
                 Backend::Remote
             }
             _ => Backend::Other,
@@ -263,12 +278,24 @@ fn read_entries(doc: &Value) -> Result<Vec<NotCarried>, Refusal> {
             let Some(rung) = rung else { continue };
             let field = format!("{section}.{name}");
             match backends.get(rung) {
-                Some(Backend::Remote) => warn(field.clone(), format!("`{field}` sends `{kind_name}` records to `{rung}`, which canon no longer reads: the records stored there are not copied")),
+                Some(Backend::Remote) => warn(
+                    field.clone(),
+                    format!(
+                        "`{field}` sends `{kind_name}` records to `{rung}`, which canon no longer reads: the records stored there are not copied"
+                    ),
+                ),
                 Some(Backend::Git) if placed.is_some_and(|place| place != Placement::Ledger) => {
-                    return Err(refuse(format!("canon.yaml `{field}` sends `{kind_name}` records to a git ledger, but canon keeps them in `{}`; move the records there, delete the entry, then run `canon migrate` again", canon_model::paths::PROGRESS_DB_FILE)));
+                    return Err(refuse(format!(
+                        "canon.yaml `{field}` sends `{kind_name}` records to a git ledger, but canon keeps them in `{}`; move the records there, delete the entry, then run `canon migrate` again",
+                        canon_model::paths::PROGRESS_DB_FILE
+                    )));
                 }
-                Some(Backend::Sqlite) if placed.is_some_and(|place| place != Placement::Progress) => {
-                    return Err(refuse(format!("canon.yaml `{field}` sends `{kind_name}` records to a sqlite file, but canon keeps them in `{FIXED_LEDGER}`; move the records there, delete the entry, then run `canon migrate` again")));
+                Some(Backend::Sqlite)
+                    if placed.is_some_and(|place| place != Placement::Progress) =>
+                {
+                    return Err(refuse(format!(
+                        "canon.yaml `{field}` sends `{kind_name}` records to a sqlite file, but canon keeps them in `{FIXED_LEDGER}`; move the records there, delete the entry, then run `canon migrate` again"
+                    )));
                 }
                 _ => {}
             }
@@ -279,7 +306,9 @@ fn read_entries(doc: &Value) -> Result<Vec<NotCarried>, Refusal> {
         .and_then(|store| text_of(store, "backend"))
         .filter(|backend| *backend != "local")
     {
-        return Err(refuse(format!("canon.yaml `artifact_store.backend` is `{backend}`: the bytes the gate reads would not be in `.canon/artifacts`; download them there, delete the key, then run `canon migrate` again")));
+        return Err(refuse(format!(
+            "canon.yaml `artifact_store.backend` is `{backend}`: the bytes the gate reads would not be in `.canon/artifacts`; download them there, delete the key, then run `canon migrate` again"
+        )));
     }
     Ok(warnings)
 }
@@ -366,7 +395,9 @@ fn edit(text: &str, doc: &Value, writes_storage: bool) -> Result<(String, Vec<Re
         } else {
             ""
         };
-        Refusal::Edit(format!("canon cannot delete the removed keys from canon.yaml line by line (a flow mapping across lines, an anchor or alias used elsewhere, or a key written another way); delete {keys} by hand{add}, then run `canon migrate` again"))
+        Refusal::Edit(format!(
+            "canon cannot delete the removed keys from canon.yaml line by line (a flow mapping across lines, an anchor or alias used elsewhere, or a key written another way); delete {keys} by hand{add}, then run `canon migrate` again"
+        ))
     };
     let after: Value = serde_yaml::from_str(&out).map_err(|_parse_error| unsafe_edit())?;
     let mut expected = doc.clone();

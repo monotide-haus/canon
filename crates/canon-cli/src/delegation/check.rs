@@ -4,19 +4,19 @@ use super::policy::Grant;
 use super::reviews::{counted, new_risk, plan_reviews, recorded_last};
 use super::scope::out_of_scope;
 use super::standing::Standing;
-use super::touches::{approved_workflow, kept_for_a_person, ApprovedWorkflow, BriefFacts};
+use super::touches::{ApprovedWorkflow, BriefFacts, approved_workflow, kept_for_a_person};
 use super::unmet::{CorruptAuthors, Met, PlanReview, Unmet};
-use super::{Act, Requires, KEY, QUOTED_LINES};
+use super::{Act, KEY, QUOTED_LINES, Requires};
 use crate::brief_words;
+use canon_gate::GateContext;
 use canon_gate::history::archived_reviews;
 use canon_gate::review_round_cap::{plan_review_ids, stage_of};
-use canon_gate::GateContext;
 use canon_ingest::contract::Standing as BriefStanding;
 use canon_model::files::brief::Waiver;
 use canon_model::files::policy_yaml::ReviewHolds;
 use canon_model::{
-    paths, ChangeId, ChangeState, EditsSinceReview, Finding, FindingDisposition, FindingSeverity,
-    FindingStage, PlanVerdict, RecordKind, Review,
+    ChangeId, ChangeState, EditsSinceReview, Finding, FindingDisposition, FindingSeverity,
+    FindingStage, PlanVerdict, RecordKind, Review, paths,
 };
 use canon_store::git_tier::GitTier;
 use canon_store::tier::TierQuery;
@@ -187,7 +187,14 @@ pub fn check(
         });
         return Err(Unmet {
             unread: read.is_some(),
-            ..Unmet::new("PERSON_APPROVED", None, format!("`{}` approved the brief at {when}{relayed}, and that approval holds: no new approval of the text is needed, and a delegated one does not take its place{retagged}", person.approver))
+            ..Unmet::new(
+                "PERSON_APPROVED",
+                None,
+                format!(
+                    "`{}` approved the brief at {when}{relayed}, and that approval holds: no new approval of the text is needed, and a delegated one does not take its place{retagged}",
+                    person.approver
+                ),
+            )
         });
     }
     // The scope is read from the policy file as it is now, before the policy's approval: a brief outside it stays outside whatever the
@@ -211,7 +218,14 @@ pub fn check(
         .unwrap_or_default();
     if !marked.is_empty() {
         let marked: Vec<&str> = marked.iter().map(|touch| touch.as_str()).collect();
-        return Err(Unmet::new("SCOPE_UNTOUCHED", None, format!("`touches` of `{change}` was marked [{}] after a delegated approval that kept it for a person: a person answers the brief", marked.join(", "))));
+        return Err(Unmet::new(
+            "SCOPE_UNTOUCHED",
+            None,
+            format!(
+                "`touches` of `{change}` was marked [{}] after a delegated approval that kept it for a person: a person answers the brief",
+                marked.join(", ")
+            ),
+        ));
     }
     let states: Vec<&ChangeState> = ctx
         .change_states
@@ -226,10 +240,23 @@ pub fn check(
         }
     };
     if let Some(differs) = differs {
-        return Err(Unmet::new("SCOPE_UNTOUCHED", None, format!("the scope of `{change}` that a person approved {differs}: a person answers the brief, or the approved text is restored")));
+        return Err(Unmet::new(
+            "SCOPE_UNTOUCHED",
+            None,
+            format!(
+                "the scope of `{change}` that a person approved {differs}: a person answers the brief, or the approved text is restored"
+            ),
+        ));
     }
     if !standing.in_force() {
-        return Err(Unmet::new("POLICY_UNAPPROVED", None, format!("{} is not the approved policy (it was never approved, or changed since), so its `{KEY}:` gives no authority", paths::POLICY_FILE)));
+        return Err(Unmet::new(
+            "POLICY_UNAPPROVED",
+            None,
+            format!(
+                "{} is not the approved policy (it was never approved, or changed since), so its `{KEY}:` gives no authority",
+                paths::POLICY_FILE
+            ),
+        ));
     }
     let digest = brief.digest.as_str();
     let authors = crate::authors::read(&ctx.ctx.repo, change);
@@ -269,7 +296,14 @@ pub fn check(
         } else {
             ("/session", format!("session `{}`", who.session))
         };
-        return Err(Unmet::new("SELF_APPROVAL", Some(field), format!("the approving {by} wrote the brief: {}; the author is a third party to the approval", record.describe())));
+        return Err(Unmet::new(
+            "SELF_APPROVAL",
+            Some(field),
+            format!(
+                "the approving {by} wrote the brief: {}; the author is a third party to the approval",
+                record.describe()
+            ),
+        ));
     }
     let recorded = plan_reviews(&ctx.reviews, change);
     if grant.requires == Requires::ApproverReading {
@@ -285,10 +319,10 @@ pub fn check(
                 .is_some_and(|plan| plan.verdict == PlanVerdict::Approve)
         });
         // Where a line is asked about, the approval rests on that review for the answer, so its session counts.
-        if unanswered(brief, change, grant, None).is_some() {
-            if let Some(unmet) = approving.and_then(|review| same_session(review, who)) {
-                return Err(unmet);
-            }
+        if unanswered(brief, change, grant, None).is_some()
+            && let Some(unmet) = approving.and_then(|review| same_session(review, who))
+        {
+            return Err(unmet);
         }
         // The answers to the asked lines still take a review: an approve by another, with no open blocker.
         let clean = approving.filter(|latest| {
@@ -314,7 +348,13 @@ pub fn check(
             recorded.last().copied()
         };
         let since = newest.map_or_default(|newest| brief.moved_on(newest));
-        return Err(Unmet::new("NO_REVIEW", None, format!("no plan review is bound to the brief as it is now ({digest}); a review of an older text does not count{since}")));
+        return Err(Unmet::new(
+            "NO_REVIEW",
+            None,
+            format!(
+                "no plan review is bound to the brief as it is now ({digest}); a review of an older text does not count{since}"
+            ),
+        ));
     };
     let plan = latest
         .plan
@@ -339,13 +379,30 @@ pub fn check(
         .map(|who| who.actor)
         .filter(|actor| *actor == latest.reviewer || *actor == latest.envelope.actor.agent_id)
     {
-        return Err(unmet("SAME_ACTOR", Some("/actor"), format!("the plan review, round {} by `{}`, is by the actor approving (`{actor}`); the reviewer must be another actor", plan.round, latest.reviewer)));
+        return Err(unmet(
+            "SAME_ACTOR",
+            Some("/actor"),
+            format!(
+                "the plan review, round {} by `{}`, is by the actor approving (`{actor}`); the reviewer must be another actor",
+                plan.round, latest.reviewer
+            ),
+        ));
     }
     if let Some(unmet) = same_session(latest, who) {
         return Err(unmet);
     }
     if let Some(record) = crate::authors::of_reviewer(&authors, latest) {
-        return Err(unmet("SELF_REVIEW", None, format!("the plan review {}, round {} by `{}`, is by an author of the brief: {}; an author does not review their own brief", review_id.as_deref().unwrap_or("(unrecorded)"), plan.round, latest.reviewer, record.describe())));
+        return Err(unmet(
+            "SELF_REVIEW",
+            None,
+            format!(
+                "the plan review {}, round {} by `{}`, is by an author of the brief: {}; an author does not review their own brief",
+                review_id.as_deref().unwrap_or("(unrecorded)"),
+                plan.round,
+                latest.reviewer,
+                record.describe()
+            ),
+        ));
     }
     let quoted = |findings: &[(String, String)]| {
         findings
@@ -495,13 +552,13 @@ fn unanswered(
     };
     let mut open = Vec::new();
     let mut unread = true;
-    if brief.no_kind {
-        if let Some(written) = open_answer(&|answer| {
+    if brief.no_kind
+        && let Some(written) = open_answer(&|answer| {
             answer.rule == brief_words::NO_KIND_RULE && answer.section == brief_words::WHOLE_BRIEF
-        }) {
-            unread &= written;
-            open.push("`touches` names paths and no kind".to_string());
-        }
+        })
+    {
+        unread &= written;
+        open.push("`touches` names paths and no kind".to_string());
     }
     if open.is_empty() {
         return None;

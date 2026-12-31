@@ -175,28 +175,109 @@ const ARTIFACT_STORE_CODES: &[&str] = &[
 const CALL_SITES: &[(&str, &[&str], &[&str])] = &[
     // `dispatch::validate_task_binding` admits a `--task` against the plan corpus; `DispatchError::to_cli_error` gives its codes.
     // `check_replacing`: the refusal of a replacement, which `changes link` alone records.
-    ("refused(\"CHANGE_CONFLICT\", why)", &["CHANGE_CONFLICT"], &["changes link"]),
+    (
+        "refused(\"CHANGE_CONFLICT\", why)",
+        &["CHANGE_CONFLICT"],
+        &["changes link"],
+    ),
     // `works/stops.rs`: `works block` and `works wait` check dependency cycles; `works ask` does not.
-    ("refused(\"DEPENDENCY_CYCLE_CONFLICT\",", &["DEPENDENCY_CYCLE_CONFLICT"], &["works wait", "works block"]),
-    ("dispatch::validate_task_binding(", &["TASK_NOT_FOUND", "PLAN_SOURCES_REQUIRED", "PLAN_CORPUS_DENIED", "PLAN_CORPUS_INVALID", "PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"], &["evidence add", "evidence approval-payload"]),
+    (
+        "refused(\"DEPENDENCY_CYCLE_CONFLICT\",",
+        &["DEPENDENCY_CYCLE_CONFLICT"],
+        &["works wait", "works block"],
+    ),
+    (
+        "dispatch::validate_task_binding(",
+        &[
+            "TASK_NOT_FOUND",
+            "PLAN_SOURCES_REQUIRED",
+            "PLAN_CORPUS_DENIED",
+            "PLAN_CORPUS_INVALID",
+            "PLAN_CORPUS_UNAVAILABLE",
+            "CONFIG_DENIED",
+            "CONFIG_INVALID",
+        ],
+        &["evidence add", "evidence approval-payload"],
+    ),
     // `PlansError::cli_error`: the refusal for a canon.yaml the plan corpus could not read, for the commands that read the corpus and do not go
     // through `validate_task_binding`.
-    ("Self::PlanConfig { error, .. } => error.code", &["PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"], &["runs create"]),
-    ("|plans_err| match plans_err.cli_error()", &["PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"], &["tasks done"]),
-    ("err.cli_error().expect(", &["PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"], &["ingest-plans"]),
+    (
+        "Self::PlanConfig { error, .. } => error.code",
+        &["PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"],
+        &["runs create"],
+    ),
+    (
+        "|plans_err| match plans_err.cli_error()",
+        &["PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"],
+        &["tasks done"],
+    ),
+    (
+        "err.cli_error().expect(",
+        &["PLAN_CORPUS_UNAVAILABLE", "CONFIG_DENIED", "CONFIG_INVALID"],
+        &["ingest-plans"],
+    ),
     // `query_failure`: a read of the ledger the system failed, before the query had anything to leave half done.
-    ("read_cause::unavailable_before_work(", &["REPO_UNAVAILABLE"], &["query"]),
+    (
+        "read_cause::unavailable_before_work(",
+        &["REPO_UNAVAILABLE"],
+        &["query"],
+    ),
     // `query_failure`: a store that cannot be read is refused as the repository, the same way every read of the repository is.
-    ("return crate::read_cause::repo_error(message);", &["REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["query"]),
+    (
+        "return crate::read_cause::repo_error(message);",
+        &["REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"],
+        &["query"],
+    ),
     // `query_error`: a directory of the store the system would not list is refused as the repository too.
-    ("StoreError::Scan { .. }) => { crate::read_cause::repo_error(store.to_string())", &["REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["query"]),
+    (
+        "StoreError::Scan { .. }) => { crate::read_cause::repo_error(store.to_string())",
+        &["REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"],
+        &["query"],
+    ),
     // `query_error`: a query whose store could not be opened (a removed placement key, an unreadable canon.yaml) answers the store refusal.
-    ("QueryError::Open(open) => crate::read_cause::store_cli_error(open)", &["CONFIG_DENIED", "CONFIG_INVALID", "CONFIG_UNAVAILABLE", "REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["query"]),
+    (
+        "QueryError::Open(open) => crate::read_cause::store_cli_error(open)",
+        &[
+            "CONFIG_DENIED",
+            "CONFIG_INVALID",
+            "CONFIG_UNAVAILABLE",
+            "REPO_DENIED",
+            "REPO_INVALID",
+            "REPO_UNAVAILABLE",
+        ],
+        &["query"],
+    ),
     // `gate::checked_ctx`: every command that builds the gate context first checks canon.yaml's `storage:` setting.
-    ("crate::stores::read_storage(&canon_yaml).map_err(|e| crate::read_cause::store_cli_error(&e))?", &["CONFIG_DENIED", "CONFIG_INVALID", "CONFIG_UNAVAILABLE", "REPO_DENIED", "REPO_INVALID", "REPO_UNAVAILABLE"], &["gate check", "gate promote", "tasks done", "divergences", "findings", "ledger compact"]),
-    ("scenario_state::closed_refusal(", &["SCENARIO_CONFLICT"], &["scenarios create", "evidence add"]),
+    (
+        "crate::stores::read_storage(&canon_yaml).map_err(|e| crate::read_cause::store_cli_error(&e))?",
+        &[
+            "CONFIG_DENIED",
+            "CONFIG_INVALID",
+            "CONFIG_UNAVAILABLE",
+            "REPO_DENIED",
+            "REPO_INVALID",
+            "REPO_UNAVAILABLE",
+        ],
+        &[
+            "gate check",
+            "gate promote",
+            "tasks done",
+            "divergences",
+            "findings",
+            "ledger compact",
+        ],
+    ),
+    (
+        "scenario_state::closed_refusal(",
+        &["SCENARIO_CONFLICT"],
+        &["scenarios create", "evidence add"],
+    ),
     // `change_state::closed_refusal`: a deferred or dropped change takes no approval and no new flow-tagged scenario (`CHANGE_CONFLICT`, reason `CLOSED`).
-    ("change_state::closed_refusal(", &["CHANGE_CONFLICT"], &["briefs approve", "scenarios create", "dashboard"]),
+    (
+        "change_state::closed_refusal(",
+        &["CHANGE_CONFLICT"],
+        &["briefs approve", "scenarios create", "dashboard"],
+    ),
 ];
 
 /// Whether the logical line `line` calls a helper that can answer `code`.
@@ -1883,8 +1964,8 @@ fn every_registered_code_is_emitted_by_some_command() {
 /// A code said only as a warning is in the warning registry and not in the error registry; one said both ways is in
 /// both, with the same `meaning` (spec 7.5.3); every code of the warning registry is said as a warning somewhere.
 #[test]
-fn atip_contract11_07_warning_only_codes_are_in_the_warning_registry_and_dual_codes_in_both_with_one_meaning(
-) {
+fn atip_contract11_07_warning_only_codes_are_in_the_warning_registry_and_dual_codes_in_both_with_one_meaning()
+ {
     let (table, warned) = derive_with_warnings();
     let emitted: BTreeSet<&str> = table.values().flatten().copied().collect();
     let errors: BTreeSet<&str> = all_codes().iter().map(|info| info.code).collect();
@@ -1902,7 +1983,10 @@ fn atip_contract11_07_warning_only_codes_are_in_the_warning_registry_and_dual_co
                 canon_cli::cli_error::code_info(code).expect("an emitted code is registered"),
                 canon_cli::cli_error::warning_info(code).expect("a warned code is registered"),
             );
-            assert_eq!(error.meaning, warning.meaning, "`{code}` is both an error and a warning: the two registries must say the same thing");
+            assert_eq!(
+                error.meaning, warning.meaning,
+                "`{code}` is both an error and a warning: the two registries must say the same thing"
+            );
         } else {
             assert!(
                 !errors.contains(code),

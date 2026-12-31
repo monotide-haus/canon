@@ -29,8 +29,7 @@ mod support;
 const CANON_YAML: &str = "storage:\n  mode: local\n  attachments: git\n";
 
 /// Evidence, failure cases and an independent review, all required.
-const FULL_POLICY: &str =
-    "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n";
+const FULL_POLICY: &str = "lint:\n  rules:\n    review-missing: error\n    open-blocker: error\n    blocker-unverified: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n";
 
 /// Makes `repo` a git work tree with one commit, which every revision-bound
 /// write needs.
@@ -365,9 +364,16 @@ fn status_json(repo: &Path) -> Value {
         .filter(|s| runnable(s["command"].as_str().unwrap()))
         .collect();
     if omitted == 0 {
-        assert_eq!(entries.len(), visible.len(), "meta.next is the runnable steps of the human form\nmeta.next: {entries:?}\ntext: {steps:?}");
+        assert_eq!(
+            entries.len(),
+            visible.len(),
+            "meta.next is the runnable steps of the human form\nmeta.next: {entries:?}\ntext: {steps:?}"
+        );
     } else {
-        assert!(entries.len() >= visible.len(), "meta.next starts with the runnable steps the human form shows\nmeta.next: {entries:?}\ntext: {steps:?}");
+        assert!(
+            entries.len() >= visible.len(),
+            "meta.next starts with the runnable steps the human form shows\nmeta.next: {entries:?}\ntext: {steps:?}"
+        );
     }
     for (entry, step) in entries.iter().zip(visible) {
         let human = canon_cli::next::step_from(step["command"].as_str().unwrap(), "", None)
@@ -735,7 +741,10 @@ fn status_counts_stale_and_unsigned_reviews() {
 #[test]
 fn status_header_prints_the_effective_settings() {
     let dir = repo();
-    write_policy(dir.path(), "lint:\n  exclude_lanes: [process]\n  rules:\n    evidence-steps: { level: error, options: { scope: [building] } }\n");
+    write_policy(
+        dir.path(),
+        "lint:\n  exclude_lanes: [process]\n  rules:\n    evidence-steps: { level: error, options: { scope: [building] } }\n",
+    );
     let text = stdout(&run(dir.path(), &["status"]));
     let header = format!(
         "canon {}\npolicy: .canon/policy.yaml\n  evidence-steps: error (scope: [\"building\"]), from the beginning\n  level: custom\n",
@@ -951,7 +960,12 @@ fn status_on_a_repo_with_no_subject_points_at_subject_new() {
     write_policy(dir.path(), FULL_POLICY);
     let report = status_json(dir.path());
     assert_eq!(report["subjects"], serde_json::json!([]));
-    assert_eq!(commands(&report), ["canon subjects create --id <id> --domain <domain> --title \"<title>\" --actor <unit> --session <session>"]);
+    assert_eq!(
+        commands(&report),
+        [
+            "canon subjects create --id <id> --domain <domain> --title \"<title>\" --actor <unit> --session <session>"
+        ]
+    );
 }
 
 /// A verifying subject whose scenarios are all evidenced and reviewed.
@@ -1063,8 +1077,8 @@ fn review_round_cap_08_status_withholds_the_ship_step_while_a_round_is_past_the_
 /// `REVIEW_ROUND_CAP` and `canon status` withholds the ship step, even where no other rule blocks on findings
 /// (`block_on_findings: false`).
 #[test]
-fn review_round_cap_08_a_tampered_or_misnamed_committed_finding_refuses_the_ship_and_withholds_the_step(
-) {
+fn review_round_cap_08_a_tampered_or_misnamed_committed_finding_refuses_the_ship_and_withholds_the_step()
+ {
     for damage in ["tampered", "misnamed"] {
         let dir = repo();
         ship_ready(dir.path());
@@ -1148,12 +1162,14 @@ fn context_status_70_a_shipped_subject_whose_gate_is_red_is_flagged_and_its_step
     let dir = repo();
     ship_ready(dir.path());
     write_brief(dir.path(), "c-demo-subject", &format!("{APPROVED}\n"));
-    assert!(run(
-        dir.path(),
-        &["subjects", "move", "demo-subject", "--to", "shipped"]
-    )
-    .status
-    .success());
+    assert!(
+        run(
+            dir.path(),
+            &["subjects", "move", "demo-subject", "--to", "shipped"]
+        )
+        .status
+        .success()
+    );
     assert!(
         subject(&status_json(dir.path()), "demo-subject")
             .get("red")
@@ -1213,7 +1229,10 @@ fn context_status_70_a_shipped_subject_whose_gate_is_red_is_flagged_and_its_step
 fn context_status_70_the_red_flag_follows_the_ship_guard_audits_in_blockers_only_when_they_block() {
     let dir = repo();
     ship_ready(dir.path());
-    write_policy(dir.path(), "lint:\n  rules:\n    review-missing: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n");
+    write_policy(
+        dir.path(),
+        "lint:\n  rules:\n    review-missing: error\n    evidence-missing: { level: error, options: { scope: all } }\n    evidence-divergent: { level: error, options: { scope: all } }\n    case-missing: { level: error, options: { cases: [failure] } }\n",
+    );
     write_brief(dir.path(), "c-demo-subject", &format!("{APPROVED}\n"));
     let out = run(
         dir.path(),
@@ -1260,7 +1279,10 @@ fn context_status_70_the_red_flag_follows_the_ship_guard_audits_in_blockers_only
         serde_json::json!(["1 false-success (first: world.demo.01)"]),
         "{report}"
     );
-    assert_eq!(commands(&report)[0], "canon subjects move demo-subject --to verifying --reason \"<why it reopens>\" --actor <unit> --session <session>");
+    assert_eq!(
+        commands(&report)[0],
+        "canon subjects move demo-subject --to verifying --reason \"<why it reopens>\" --actor <unit> --session <session>"
+    );
     let out = run(
         dir.path(),
         &[
@@ -1324,11 +1346,18 @@ fn context_status_61_an_unapproved_brief_is_the_only_human_step_and_blocks_the_m
         "no move-on without an approved brief: {report}"
     );
     assert!(
-        report["next"].as_array().unwrap().iter().filter(|n| n["why"].as_str().unwrap().starts_with("demo-subject")).all(|n| n["actor"] == "human"),
+        report["next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|n| n["why"].as_str().unwrap().starts_with("demo-subject"))
+            .all(|n| n["actor"] == "human"),
         "the human step is the subject's only step: nothing is built or attested before the answer: {report}"
     );
     assert!(
-        report["next"].as_array().unwrap().iter().any(|n| n["actor"] == "agent" && n["why"].as_str().unwrap().starts_with("bare-subject")),
+        report["next"].as_array().unwrap().iter().any(
+            |n| n["actor"] == "agent" && n["why"].as_str().unwrap().starts_with("bare-subject")
+        ),
         "nothing to answer withholds nothing: the subject with no change gets the agent's next step: {report}"
     );
     let whys: Vec<&str> = report["next"]
@@ -1838,7 +1867,10 @@ fn status_with_no_feature_scenarios_points_at_writing_them() {
     let commands = commands(&report);
     assert_eq!(
         commands,
-        ["canon features create --id <area>.<surface> --title \"<feature>\" --actor <unit> --session <session>", "canon scenarios create --id <area>.<surface>.01 --title \"<behavior>\" --subject demo-subject --case happy --actor <unit> --session <session>"],
+        [
+            "canon features create --id <area>.<surface> --title \"<feature>\" --actor <unit> --session <session>",
+            "canon scenarios create --id <area>.<surface>.01 --title \"<behavior>\" --subject demo-subject --case happy --actor <unit> --session <session>"
+        ],
         "{report}"
     );
     assert!(
@@ -1897,7 +1929,10 @@ fn context_status_66_a_proposed_subject_with_an_unapproved_brief_asks_only_the_h
     assert!(human_steps(&report).is_empty(), "{report}");
     assert_eq!(
         commands(&report),
-        ["canon features create --id <area>.<surface> --title \"<feature>\" --actor <unit> --session <session>", "canon scenarios create --id <area>.<surface>.01 --title \"<behavior>\" --subject demo-subject --case happy --actor <unit> --session <session>"],
+        [
+            "canon features create --id <area>.<surface> --title \"<feature>\" --actor <unit> --session <session>",
+            "canon scenarios create --id <area>.<surface>.01 --title \"<behavior>\" --subject demo-subject --case happy --actor <unit> --session <session>"
+        ],
         "{report}"
     );
 }
@@ -1908,8 +1943,8 @@ fn context_status_66_a_proposed_subject_with_an_unapproved_brief_asks_only_the_h
 /// adds no transition check: its `proposed → specced` move succeeds
 /// with an unapproved brief and prints nothing about it.
 #[test]
-fn context_status_67_a_proposed_subject_with_no_brief_keeps_its_steps_and_its_brief_adds_no_transition_check(
-) {
+fn context_status_67_a_proposed_subject_with_no_brief_keeps_its_steps_and_its_brief_adds_no_transition_check()
+ {
     let dir = repo();
     write_policy(dir.path(), FULL_POLICY);
     seed_subject(dir.path(), "bare-subject", SubjectStatus::Proposed, &[]);
@@ -2091,18 +2126,19 @@ fn context_status_80_status_names_the_policy_level_from_its_line_else_its_sectio
         (light.to_string(), "light"),
         (light.replace("scope: all", "scope: [building]"), "custom"),
         (
-            format!("{FULL_POLICY}    audit-missing: {{ level: error, options: {{ rate: 0.5 }} }}\n"),
+            format!(
+                "{FULL_POLICY}    audit-missing: {{ level: error, options: {{ rate: 0.5 }} }}\n"
+            ),
             "custom",
         ),
         (format!("{FULL_POLICY}    ci-run: error\n"), "custom"),
         (
-            format!("{standard}    review-missing: {{ level: error, options: {{ distinct_actor: false }} }}\n"),
+            format!(
+                "{standard}    review-missing: {{ level: error, options: {{ distinct_actor: false }} }}\n"
+            ),
             "custom",
         ),
-        (
-            "lint: {}\n".to_string(),
-            "custom",
-        ),
+        ("lint: {}\n".to_string(), "custom"),
         (format!("{light}# canon policy level: strict\n"), "light"),
     ] {
         let dir = repo();

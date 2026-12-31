@@ -309,10 +309,10 @@ fn hook_file(repo: &Path, path: &'static str) -> Option<HookFile> {
     commands(&parsed, &mut found);
     let mut edits: Vec<(String, String)> = Vec::new();
     for command in found {
-        if let Some(Rewrite::To(new)) = classify_command(&command) {
-            if !edits.iter().any(|(from, _)| *from == command) {
-                edits.push((command, new));
-            }
+        if let Some(Rewrite::To(new)) = classify_command(&command)
+            && !edits.iter().any(|(from, _)| *from == command)
+        {
+            edits.push((command, new));
         }
     }
     if edits.is_empty() {
@@ -353,11 +353,13 @@ pub fn listed_hook_lines(repo: &Path) -> Vec<String> {
         commands(&parsed, &mut found);
         let mut seen: Vec<String> = Vec::new();
         for command in found {
-            if let Some(Rewrite::Listed(reason)) = classify_command(&command) {
-                if !seen.contains(&command) {
-                    out.push(format!("{path}: hook command `{command}` is left as written: {reason}; edit it by hand"));
-                    seen.push(command);
-                }
+            if let Some(Rewrite::Listed(reason)) = classify_command(&command)
+                && !seen.contains(&command)
+            {
+                out.push(format!(
+                    "{path}: hook command `{command}` is left as written: {reason}; edit it by hand"
+                ));
+                seen.push(command);
             }
         }
     }
@@ -890,7 +892,10 @@ fn migrate_step(found: &Detected) -> NextStep {
     };
     NextStep {
         command: "canon migrate --json".into(),
-        why: format!("this repo holds canon state from before 0.49 ({}); the preview lists what it rewrites and the exact command that applies it{stale}", found.what()),
+        why: format!(
+            "this repo holds canon state from before 0.49 ({}); the preview lists what it rewrites and the exact command that applies it{stale}",
+            found.what()
+        ),
         actor: StepActor::Agent,
         role: Some(crate::role::Role::Orchestrator),
     }
