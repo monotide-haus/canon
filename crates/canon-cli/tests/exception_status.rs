@@ -1172,7 +1172,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
         WorkflowEventId::parse("wfe-skip-blocked-01").unwrap(),
         ChangeId::parse("skip-blocked-ch").unwrap(),
         3,
-        WorkflowEventKind::Skipped,
+        WorkflowEventKind::Skip,
     );
     skipped_ev.workflow = Some("flow@2.0.0".into());
     skipped_ev.step = Some("verify".into());
