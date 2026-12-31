@@ -754,12 +754,12 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
     write_rel(
         root,
         ".canon/workflows/flow/1.0.0.yaml",
-        "schema: workflow/1\nid: flow\nversion: 1.0.0\ntitle: Flow v1\nsteps:\n  - id: plan\n    title: Plan\n",
+        "schema: workflow/1\nid: flow\nversion: 1.0.0\ntitle: Flow v1\nsteps:\n  - id: plan\n    title: Plan\n    evidence:\n      required: false\n      kind: path\n    next: []\n",
     );
     write_rel(
         root,
         ".canon/workflows/flow/2.0.0.yaml",
-        "schema: workflow/1\nid: flow\nversion: 2.0.0\ntitle: Flow v2\nsteps:\n  - id: plan\n    title: Plan\n  - id: verify\n    title: Verify\n",
+        "schema: workflow/1\nid: flow\nversion: 2.0.0\ntitle: Flow v2\nsteps:\n  - id: plan\n    title: Plan\n    evidence:\n      required: false\n      kind: path\n    next: [verify]\n  - id: verify\n    title: Verify\n    evidence:\n      required: false\n      kind: path\n    next: []\n",
     );
     let (code, body) = run_canon_json(root, &["workflows", "lock"]);
     assert_eq!(code, 0, "{body:#}");
