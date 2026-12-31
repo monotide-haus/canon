@@ -735,3 +735,64 @@ fn milestones_commands_03_list_and_get_expose_target_owner_and_transitive_root_b
         "{human_get_m3}"
     );
 }
+
+#[test]
+fn milestones_commands_04_get_matches_list_for_sibling_negative_float_and_done_milestones() {
+    let shop = shop();
+    build(&shop, "design#login");
+    // Sibling branch m_tight has an earlier target than m1, giving m1 negative float (OffTrack),
+    // which propagates `"m1"` into m3's rootBlockers in both `list` and `get`.
+    let document = json!({
+        "schemaVersion": 2,
+        "milestones": [
+            {
+                "id": "m_done",
+                "title": "Already shipped",
+                "order": 1,
+                "target": "2027-01-15",
+                "owner": "   ",
+                "links": {"items": ["design#login"]}
+            },
+            {
+                "id": "m1",
+                "title": "Shared dependency",
+                "order": 2,
+                "target": "2099-06-10",
+                "links": {"items": ["design#payment"]}
+            },
+            {
+                "id": "m_tight",
+                "title": "Earlier sibling deadline",
+                "order": 3,
+                "dependsOn": ["m1"],
+                "target": "2099-06-05",
+                "links": {"items": ["design#lockout"]}
+            },
+            {
+                "id": "m3",
+                "title": "Downstream consumer",
+                "order": 4,
+                "dependsOn": ["m1"],
+                "target": "2099-06-30",
+                "links": {"items": ["design#lockout"]}
+            }
+        ]
+    });
+    write(shop.repo(), ROADMAP, &document.to_string());
+
+    let listed = shop.ok("ada", &["milestones", "list"]);
+    let rows = listed["milestones"].as_array().unwrap();
+    let m_done = rows.iter().find(|r| r["id"] == "m_done").unwrap();
+    assert_eq!(m_done["state"], "done");
+    assert_eq!(m_done["target"], "2027-01-15");
+    assert!(m_done.get("owner").is_none(), "whitespace owner omitted: {m_done:#}");
+    assert!(m_done.get("rootBlockers").is_none(), "done milestone has no rootBlockers: {m_done:#}");
+
+    let list_m3 = rows.iter().find(|r| r["id"] == "m3").unwrap();
+    let got_m3 = get(&shop, "m3");
+    assert_eq!(list_m3["rootBlockers"], json!(["m1"]), "{listed:#}");
+    assert_eq!(
+        got_m3["milestone"]["rootBlockers"], list_m3["rootBlockers"],
+        "milestones get must match milestones list even when sibling branch causes negative float"
+    );
+}

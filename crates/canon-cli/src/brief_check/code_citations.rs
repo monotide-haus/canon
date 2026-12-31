@@ -61,7 +61,7 @@ impl Name {
         if is_canon_name(tail) || is_governance_id(tail) {
             return true;
         }
-        if in_reference && (self.doc_path || self.repo_ref) {
+        if in_reference && (self.doc_path || (!self.source && self.repo_ref)) {
             return true;
         }
         !self.source && (allowed.contains(&self.shown) || allowed.contains(tail))
@@ -443,6 +443,7 @@ fn strip_commit_pin(path: &str) -> &str {
 }
 
 /// Whether `name` is a GitHub-style repository issue/PR reference (`owner/repo#123`).
+/// Rejects file paths whose trailing segment carries a known source or documentation extension (e.g. `src/blocks.ts#42`).
 fn is_repo_issue_ref(name: &str) -> bool {
     let Some((repo, num)) = name.split_once('#') else {
         return false;
@@ -450,14 +451,20 @@ fn is_repo_issue_ref(name: &str) -> bool {
     let Some((owner, slug)) = repo.split_once('/') else {
         return false;
     };
-    !slug.contains('/')
-        && !owner.is_empty()
-        && !slug.is_empty()
-        && !num.is_empty()
-        && num.bytes().all(|b| b.is_ascii_digit())
-        && owner
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    if slug.contains('/')
+        || owner.is_empty()
+        || slug.is_empty()
+        || num.is_empty()
+        || !num.bytes().all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    if is_source_path(repo) || is_doc_path(repo) {
+        return false;
+    }
+    owner
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
         && slug
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
@@ -503,7 +510,8 @@ fn scan_line_number_refs(line: &str, found: &mut Vec<Name>) {
             });
             continue;
         }
-        if !looks_like_file_token(token) {
+        let file_token = strip_trailing_non_ascii(token);
+        if !looks_like_file_token(file_token) {
             continue;
         }
         let Some(&next_raw) = words.get(idx + 1) else {
@@ -512,7 +520,7 @@ fn scan_line_number_refs(line: &str, found: &mut Vec<Name>) {
         let next = trim_ref_punct(next_raw);
         if let Some(num_ref) = korean_line_ref(next).or_else(|| uppercase_l_ref(next)) {
             found.push(Name {
-                shown: format!("{token} {num_ref}"),
+                shown: format!("{file_token} {num_ref}"),
                 tail: 0,
                 numbered: true,
                 source: false,
@@ -526,7 +534,7 @@ fn scan_line_number_refs(line: &str, found: &mut Vec<Name>) {
                 let after = trim_ref_punct(after_raw);
                 if is_digit_range(after) {
                     found.push(Name {
-                        shown: format!("{token} {next} {after}"),
+                        shown: format!("{file_token} {next} {after}"),
                         tail: 0,
                         numbered: true,
                         source: false,
@@ -541,7 +549,16 @@ fn scan_line_number_refs(line: &str, found: &mut Vec<Name>) {
 
 fn trim_ref_punct(s: &str) -> &str {
     let s = s.rsplit_once("](").map_or(s, |(_, target)| target);
-    s.trim_matches(|c: char| matches!(c, '`' | '(' | ')' | '[' | ']' | ',' | ';' | '|' | '"' | '\''))
+    s.trim_matches(|c: char| {
+        matches!(
+            c,
+            '`' | '(' | ')' | '[' | ']' | ',' | ';' | ':' | '|' | '"' | '\''
+        )
+    })
+}
+
+fn strip_trailing_non_ascii(s: &str) -> &str {
+    s.trim_end_matches(|c: char| !c.is_ascii())
 }
 
 fn looks_like_file_token(token: &str) -> bool {
@@ -560,7 +577,7 @@ fn is_digit_range(s: &str) -> bool {
     if s.is_empty() || !s.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
         return false;
     }
-    let mut parts = s.split(['-', '~']);
+    let mut parts = s.split(['-', '~', '\u{2013}']);
     let first = parts.next().unwrap_or("");
     let second = parts.next();
     if parts.next().is_some() {
@@ -584,11 +601,14 @@ fn korean_line_ref(s: &str) -> Option<&str> {
 }
 
 fn uppercase_l_ref(s: &str) -> Option<&str> {
-    let rest = s.strip_prefix("#L").or_else(|| s.strip_prefix('L'))?;
+    let rest = s
+        .strip_prefix("#L")
+        .or_else(|| s.strip_prefix("#l"))
+        .or_else(|| s.strip_prefix('L'))?;
     if rest.is_empty() || !rest.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
         return None;
     }
-    let mut parts = rest.split(['-', '~']);
+    let mut parts = rest.split(['-', '~', '\u{2013}']);
     let first = parts.next()?;
     let second = parts.next();
     if parts.next().is_some() {
@@ -596,20 +616,30 @@ fn uppercase_l_ref(s: &str) -> Option<&str> {
     }
     let ok_first = !first.is_empty() && first.bytes().all(|b| b.is_ascii_digit());
     let ok_second = second.is_none_or(|part| {
-        let part = part.strip_prefix('L').unwrap_or(part);
+        let part = part
+            .strip_prefix('L')
+            .or_else(|| part.strip_prefix('l'))
+            .unwrap_or(part);
         !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())
     });
     (ok_first && ok_second).then_some(s)
 }
 
 fn is_standalone_line_range(s: &str) -> bool {
-    if let Some(rest) = s.strip_prefix("#L") {
+    if let Some(rest) = s.strip_prefix("#L").or_else(|| s.strip_prefix("#l")) {
         return rest.bytes().next().is_some_and(|b| b.is_ascii_digit())
             && uppercase_l_ref(s).is_some();
     }
     if let Some(rest) = s.strip_prefix('L') {
-        if let Some((a, b)) = rest.split_once('-').or_else(|| rest.split_once('~')) {
-            let b = b.strip_prefix('L').unwrap_or(b);
+        if let Some((a, b)) = rest
+            .split_once('-')
+            .or_else(|| rest.split_once('~'))
+            .or_else(|| rest.split_once('\u{2013}'))
+        {
+            let b = b
+                .strip_prefix('L')
+                .or_else(|| b.strip_prefix('l'))
+                .unwrap_or(b);
             return !a.is_empty()
                 && !b.is_empty()
                 && a.bytes().all(|c| c.is_ascii_digit())
@@ -619,16 +649,16 @@ fn is_standalone_line_range(s: &str) -> bool {
     false
 }
 
-/// `name` without the line number it ends in (`:42`, `:3-9`, `:3:7`, `#L10`), and whether it had one.
+/// `name` without the line number it ends in (`:42`, `:3-9`, `:3:7`, `#L10`, `#l10`), and whether it had one.
 fn without_line_number(mut name: &str) -> (&str, bool) {
     let is_number = |tail: &str| {
         tail.starts_with(|c: char| c.is_ascii_digit())
             && tail
                 .chars()
-                .all(|c| c.is_ascii_digit() || c == '-' || c == 'L')
+                .all(|c| c.is_ascii_digit() || matches!(c, '-' | '~' | '\u{2013}' | 'L' | 'l'))
     };
     let mut numbered = false;
-    while let Some((head, _)) = [":", "#L"].iter().find_map(|mark| {
+    while let Some((head, _)) = [":", "#L", "#l"].iter().find_map(|mark| {
         name.rsplit_once(*mark)
             .filter(|(head, tail)| !head.is_empty() && is_number(tail))
     }) {
@@ -831,11 +861,11 @@ mod tests {
     #[test]
     fn reference_zones_allow_doc_chapters_and_governance_ids_but_block_code_and_line_numbers() {
         for ok in [
-            "Source: [도구와 연결의 해지](docs/system/12-ports.md#dock-revoke), [일정 원장](docs/system/21-nesola.md#schedule-ledger).",
-            "Source: docs/design/x.md@a1b2c3d#layer, 지시 `dir_d4e80b34aab5`, GT-1576, DOC-VIV-2612-001#R1, MEM-VIV-2612-0528-1.",
-            "- 결정 규칙: `nas:forca-storage/projects/pelago/2026-12-29-google-several-accounts/rule.md` 1~5절.",
-            "- [Errors](../../../docs/design.md#errors) 및 단두대 1159(a), `rhodeve/pelago#2904`.",
-            "- 대체 결정: `.canon/changes/google-docks-intake/brief.md`의 D1.",
+            "Source: [Revoking a connection](docs/system/12-ports.md#dock-revoke), [Schedule ledger](docs/system/21-ui.md#schedule-ledger).",
+            "Source: docs/design/x.md@a1b2c3d#layer, directive `dir_a1b2c3d4e5f6`, GT-100, DOC-001#R1, MEM-2026-001.",
+            "- 결정 규칙: `nas:storage/projects/example/rule.md` 1~5절.",
+            "- [Errors](../../../docs/design.md#errors) 및 decision 1159(a), `acme/widget#123`.",
+            "- 대체 결정: `.canon/changes/example-intake/brief.md`의 D1.",
             "- 최대 2줄 표시, 표의 1행에 배치.",
         ] {
             assert!(
@@ -849,16 +879,44 @@ mod tests {
             ["docs/system/12-ports.md:1741"]
         );
         assert_eq!(
-            cited_in_reference("- `.canon/changes/google-docks-intake/brief.md:121`"),
-            [".canon/changes/google-docks-intake/brief.md:121"]
+            cited_in_reference("- `.canon/changes/example-intake/brief.md:121`"),
+            [".canon/changes/example-intake/brief.md:121"]
         );
         assert_eq!(
-            cited_in_reference("| 단두대 1159(a), 02-architecture.md 984행 |"),
+            cited_in_reference("| decision 1159(a), 02-architecture.md 984행 |"),
             ["02-architecture.md 984행"]
         );
         assert_eq!(
             cited_in_reference("- `02-architecture.md` 1012행의 설정 표"),
             ["02-architecture.md 1012행"]
+        );
+        assert_eq!(
+            cited_in_reference("- 02-architecture.md: 984행"),
+            ["02-architecture.md 984행"]
+        );
+        assert_eq!(
+            cited_in_reference("- [설계](docs/a.md): 984행"),
+            ["docs/a.md 984행"]
+        );
+        assert_eq!(
+            cited_in_reference("- 02-architecture.md의 984행"),
+            ["02-architecture.md 984행"]
+        );
+        assert_eq!(
+            cited_in_reference("- 02-architecture.md lines 10\u{2013}20"),
+            ["02-architecture.md lines 10\u{2013}20"]
+        );
+        assert_eq!(
+            cited_in_reference("- docs/a.md#l42"),
+            ["docs/a.md#l42"]
+        );
+        assert_eq!(
+            cited_in_reference("Source: src/blocks.ts#42"),
+            ["src/blocks.ts#42"]
+        );
+        assert_eq!(
+            cited_in_reference("- lib/handler.rs#123"),
+            ["lib/handler.rs#123"]
         );
         assert_eq!(
             cited_in_reference("- src/calendar/blocks.ts 및 `user_sessions`와 `docks.get`"),

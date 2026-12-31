@@ -2,7 +2,7 @@
 //! state of an item is what [`States`] says and nothing else; how a milestone follows from it is [`super::count`]'s.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use canon_gate::spec_coverage::{change_subjects, latest_subjects};
@@ -593,7 +593,10 @@ fn analyze_schedule(
     repo: &Path,
     asked: &[&Milestone],
     judgements: &[Judgement],
-) -> (HashMap<String, Option<String>>, HashMap<String, MilestoneCpm>) {
+) -> (
+    HashMap<String, Option<String>>,
+    HashMap<String, MilestoneCpm>,
+) {
     let milestone_events = summarize_by_milestone(repo);
     let today = Utc::now().date_naive();
     let mut targets = HashMap::with_capacity(asked.len());
@@ -603,6 +606,7 @@ fn analyze_schedule(
         let target = effective_target(milestone, ev_summary);
         let target_date = target
             .as_deref()
+            .filter(|s| s.len() == 10)
             .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
         let late =
             judgement.state != MilestoneState::Done && target_date.is_some_and(|d| d < today);
@@ -701,33 +705,18 @@ fn get(args: &MilestoneGetArgs) -> Result<Option<MilestoneReport>, CliError> {
     let repo = resolve_repo_root(&args.repo);
     let milestones = roadmap(&repo)?.unwrap_or_default();
     let id = args.id.as_str();
-    let Some(milestone) = milestones.iter().find(|held| held.id == id) else {
+    let Some(target_idx) = milestones.iter().position(|held| held.id == id) else {
         return Ok(None);
     };
-    // Collect the milestone and its transitive local `dependsOn` closure so `unfinishedDependsOn`
-    // and CPM `rootBlockers` match `milestones list` and `board`.
-    let by_id: HashMap<&str, &Milestone> = milestones
-        .iter()
-        .map(|held| (held.id.as_str(), held))
-        .collect();
-    let mut asked = vec![milestone];
-    let mut seen: HashSet<&str> = HashSet::from([milestone.id.as_str()]);
-    let mut queue: VecDeque<&Milestone> = VecDeque::from([milestone]);
-    while let Some(current) = queue.pop_front() {
-        for dep in &current.depends_on {
-            if let Some(&dep_ms) = by_id.get(dep.as_str()) {
-                if seen.insert(dep_ms.id.as_str()) {
-                    asked.push(dep_ms);
-                    queue.push_back(dep_ms);
-                }
-            }
-        }
-    }
+    let milestone = &milestones[target_idx];
+    // Evaluate the full roadmap graph so `unfinishedDependsOn` and CPM `rootBlockers`
+    // (including sibling-branch negative float) match `milestones list` and `board` exactly.
+    let asked: Vec<&Milestone> = milestones.iter().collect();
     let (judgements, private) = judge_all(&repo, &asked)?;
     let done = done(&asked, &judgements);
     let (mut targets, mut cpm_map) = analyze_schedule(&repo, &asked, &judgements);
-    let Some(judgement) = judgements.into_iter().next() else {
-        unreachable!("one judgement for each milestone asked for, and the first is this one")
+    let Some(judgement) = judgements.into_iter().nth(target_idx) else {
+        unreachable!("one judgement for each milestone asked for, including target_idx")
     };
     // an entry of the wrong form is `roadmap check`'s to say
     let design = milestone

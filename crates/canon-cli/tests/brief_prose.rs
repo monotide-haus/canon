@@ -518,7 +518,7 @@ fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_on
     let sourced_doc = swap(
         &en,
         "## Intent",
-        "Source: [Calendar design](docs/design/calendar.md#busy-preview), GT-1576, dir_33d15654a857\n\n## Intent",
+        "Source: [Calendar design](docs/design/calendar.md#busy-preview), GT-100, dir_a1b2c3d4e5f6\n\n## Intent",
     );
     let sourced_doc = swap(
         &sourced_doc,
@@ -1902,7 +1902,7 @@ fn brief_codecite_10_every_part_including_header_and_materials_is_judged() {
     let text = swap(
         &with_detail("\n| Column | Meaning |\n|---|---|\n| busy_from | when |"),
         "# Shared calendar: busy-time preview\n",
-        "# Shared calendar: busy-time preview\n\nSource: [Design](docs/system/02-calendar.md#preview), `docs/system/02-calendar.md:42`, dir_33d15654a857\n\nTracks the invite_row state.\n",
+        "# Shared calendar: busy-time preview\n\nSource: [Design](docs/system/02-calendar.md#preview), `docs/system/02-calendar.md:42`, dir_a1b2c3d4e5f6\n\nTracks the invite_row state.\n",
     );
     let text = swap(
         &text,
@@ -1912,7 +1912,7 @@ fn brief_codecite_10_every_part_including_header_and_materials_is_judged() {
     let text = swap(
         &text,
         "Recurring meetings.",
-        "Recurring meetings, not the rrule_parser.\n\n## Materials\n\n- [Design chapter](docs/system/12-ports.md#dock-revoke) and GT-1576 and DOC-VIV-2612-001#R1.\n- src/calendar/blocks.ts:42 and `materials_only` and 02-architecture.md 984행",
+        "Recurring meetings, not the rrule_parser.\n\n## Materials\n\n- [Design chapter](docs/system/12-ports.md#dock-revoke) and GT-100 and DOC-001#R1.\n- src/calendar/blocks.ts:42 and `materials_only` and 02-architecture.md 984행",
     );
     let (code, report) = checked(&text);
     assert_eq!(code, 1, "{report}");
