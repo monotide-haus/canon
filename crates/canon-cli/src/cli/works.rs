@@ -995,7 +995,7 @@ pub struct WorkCheckDispatchArgs {
     #[arg(id = "id", value_name = "ID")]
     pub id: String,
     /// Target actor id to check against the work's active (or named) stage role
-    #[arg(long, value_name = "ACTOR", value_parser = crate::cli::trimmed)]
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub to: String,
     /// Specific stage id to check (defaults to the work's active stage)
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
