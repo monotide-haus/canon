@@ -10,14 +10,14 @@ use crate::context::resolve_repo_root;
 
 /// Stateless argument check for `canon works check-dispatch`.
 pub(crate) fn check(args: &WorkCheckDispatchArgs) -> Result<(), CliError> {
-    if args.to.is_empty() {
+    if args.receiver.is_empty() {
         return Err(crate::cli_error::refused(
             "INPUT_INVALID",
-            "`--to` must name a target actor",
+            "`--receiver` must name a target actor",
         )
-        .field("/to"));
+        .field("/receiver"));
     }
-    crate::scaffold::one_line("to", &args.to)?;
+    crate::scaffold::one_line("receiver", &args.receiver)?;
     if let Some(stage) = &args.stage {
         crate::scaffold::one_line("stage", stage)?;
     }
@@ -27,7 +27,7 @@ pub(crate) fn check(args: &WorkCheckDispatchArgs) -> Result<(), CliError> {
 fn check_dispatch(args: &WorkCheckDispatchArgs) -> Result<WorkCheckDispatchReport, CliError> {
     let place = Place::enter(&resolve_repo_root(&args.repo), reader().as_ref())?;
     let found = found::readable(&place, "/id", &args.id)?;
-    stages::evaluate_dispatch(&place, &found, &args.to, args.stage.as_deref())
+    stages::evaluate_dispatch(&place, &found, &args.receiver, args.stage.as_deref())
 }
 
 pub(crate) fn say(report: &WorkCheckDispatchReport) {

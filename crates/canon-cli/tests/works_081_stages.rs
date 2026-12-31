@@ -366,7 +366,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
     // 11. `works check-dispatch` denies product-owner on mockup, allows team/design-alpha.
     let (code, chk_bad) = run_json(
         repo.path(),
-        &["works", "check-dispatch", &work_id, "--to", "product-owner"],
+        &["works", "check-dispatch", &work_id, "--receiver", "product-owner"],
     );
     assert_eq!(code, 0, "{chk_bad}");
     assert_eq!(chk_bad["data"]["allowed"], false, "{chk_bad}");
@@ -379,7 +379,7 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
             "works",
             "check-dispatch",
             &work_id,
-            "--to",
+            "--receiver",
             "team/design-alpha",
         ],
     );

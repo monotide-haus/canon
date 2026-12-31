@@ -58,7 +58,7 @@ pub const SITES: &[Site] = &[
     site("works/settle_released.rs:check:INPUT_INVALID#1", Kind::Validator { command: "works settle-released", arguments: &["release-repo"] }),
     site("works/settle_released.rs:check:INPUT_INVALID#2", Kind::Validator { command: "works settle-released", arguments: &["release-version"] }),
     site("works/verify.rs:check:INPUT_INVALID#1", Kind::Validator { command: "works verify", arguments: &["note"] }),
-    site("works/check_dispatch.rs:check:INPUT_INVALID#1", Kind::Undeclared("`--to` on `works check-dispatch` requires a non-empty actor id")),
+    site("works/check_dispatch.rs:check:INPUT_INVALID#1", Kind::Domain { command: "works check-dispatch", argument: "receiver" }),
     site("works/stages.rs:parse_kv:INPUT_INVALID#1", Kind::Undeclared("`--stage` and `--intake` require `key=value` syntax")),
     site("works/stages.rs:parse_kv:INPUT_INVALID#2", Kind::Undeclared("`--stage` and `--intake` require non-empty key and value")),
     site("works/stages.rs:check_args:INPUT_INVALID#1", Kind::Undeclared("`--surface` rejects blank surface names")),

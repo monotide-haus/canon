@@ -437,7 +437,7 @@ pub const REQUIRED: &[(&str, &[&str])] = &[
     ("works align", &["id", "actor"]),
     ("works ask", &["id", "whom", "actor"]),
     ("works block", &["id", "on", "actor"]),
-    ("works check-dispatch", &["id", "to"]),
+    ("works check-dispatch", &["id", "receiver"]),
     ("works claim", &["id", "actor"]),
     ("works close", &["actor"]),
     ("works describe", &["id", "items", "actor"]),

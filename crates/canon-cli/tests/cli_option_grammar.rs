@@ -122,7 +122,6 @@ const OWN_MEANING: &[(&str, &str)] = &[
     ("verdict", "reviews brief"),
     ("verdict", "reviews surface"),
     ("verdict", "works verify"),
-    ("to", "works check-dispatch"),
 ];
 
 fn all_options() -> Vec<(String, &'static Value)> {
