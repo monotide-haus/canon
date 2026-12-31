@@ -292,6 +292,8 @@ pub(crate) static TABLES: Tables = Tables {
             Scope::Arguments(
                 &[
                     "directives mark",
+                    "works check-directive",
+                    "works check-dispatch",
                     "works describe",
                     "works list",
                     "works open",

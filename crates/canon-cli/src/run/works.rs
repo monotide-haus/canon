@@ -38,6 +38,7 @@ pub fn run(cmd: WorkCommand) -> ExitCode {
         WorkCommand::Report(args) => closing_query::run(&args),
         WorkCommand::Withdraw(args) => withdraw::run(&args),
         WorkCommand::CheckDispatch(args) => check_dispatch::run(&args),
+        WorkCommand::CheckDirective(args) => check_dispatch::run_directive(&args),
         WorkCommand::Calibrate(args) => crate::roadmap::calibration::run(&args),
     })
 }

@@ -233,7 +233,7 @@ fn effective_patterns(rule: &WorkStageRule, wf_patterns: &[String]) -> Vec<Strin
 }
 
 /// Active profiles for `(surface, work_kind)` from `workflows.work_stages`, deduplicated in key order.
-fn active_profiles<'a>(
+pub(crate) fn active_profiles<'a>(
     wf_config: &'a Config,
     surface: Option<&str>,
     kind: WorkKind,
@@ -359,6 +359,8 @@ fn read_prior_art_receipt(repo: &Path, given: &Path) -> Result<WorkReceipt, CliE
     Ok(WorkReceipt {
         path: given.to_string_lossy().to_string(),
         sha256: digest,
+        schema: None,
+        schema_sha256: None,
     })
 }
 
@@ -747,7 +749,7 @@ pub(crate) fn active_stage_id<'a>(found: &'a Found, opening: &'a WorkOpening) ->
     opening.stages.first().map(|s| s.stage.as_str())
 }
 
-fn find_rule<'a>(
+pub(crate) fn find_rule<'a>(
     wf_config: &'a Config,
     opening: &WorkOpening,
     stage_id: &str,
@@ -795,12 +797,21 @@ pub(crate) fn plan_of(place: &Place, found: &Found) -> Result<Option<WorkStagePl
         let allowed_actors = rule
             .map(|r| effective_patterns(r, &wf_patterns))
             .unwrap_or(wf_patterns);
+        let require_receipt_schema = rule.and_then(|r| r.require_receipt_schema.clone());
+        let receipt = super::stage_receipt::sealed_stage_receipt(found, &assigned.stage).cloned();
+        let max_rounds = rule.and_then(|r| r.max_rounds);
+        let round_count = max_rounds
+            .map(|_| super::stage_receipt::stage_round_count(found, opening, &assigned.stage));
         stages.push(WorkStagePlanEntry {
             stage: assigned.stage.clone(),
             owner: assigned.owner.clone(),
             workflow: assigned.workflow.clone(),
             role: assigned.role.clone(),
             allowed_actors,
+            require_receipt_schema,
+            receipt,
+            max_rounds,
+            round_count,
         });
     }
     Ok(Some(WorkStagePlan {
@@ -812,12 +823,23 @@ pub(crate) fn plan_of(place: &Place, found: &Found) -> Result<Option<WorkStagePl
     }))
 }
 
-/// Evaluate whether `actor` may hold or receive `requested_stage` (or the active stage) of `found`.
+/// Evaluate whether `actor` may hold or receive `requested_stage` (or the active stage) of `found`,
+/// including verifying any `require_receipt_schema` seal on the stage.
 pub(crate) fn evaluate_dispatch(
     place: &Place,
     found: &Found,
     actor: &str,
     requested_stage: Option<&str>,
+) -> Result<WorkCheckDispatchReport, CliError> {
+    evaluate_dispatch_inner(place, found, actor, requested_stage, true)
+}
+
+fn evaluate_dispatch_inner(
+    place: &Place,
+    found: &Found,
+    actor: &str,
+    requested_stage: Option<&str>,
+    enforce_receipt: bool,
 ) -> Result<WorkCheckDispatchReport, CliError> {
     let wf_config = crate::workflow::define::config(&place.repo)?;
     let Some((_, opening)) = found.work.opening() else {
@@ -826,11 +848,19 @@ pub(crate) fn evaluate_dispatch(
             actor: actor.to_string(),
             allowed: true,
             surface: None,
+            active_stage: None,
             stage: requested_stage.map(str::to_string),
+            pending_stages: Vec::new(),
             assigned_owner: None,
             required_workflow: None,
             required_role: None,
             allowed_actors: Vec::new(),
+            required_receipt_schema: None,
+            receipt_sealed: None,
+            max_rounds: None,
+            round_count: None,
+            directive_conflicts: Vec::new(),
+            advisory_directive_works: Vec::new(),
             reason: None,
             hint: None,
         });
@@ -842,11 +872,19 @@ pub(crate) fn evaluate_dispatch(
                 actor: actor.to_string(),
                 allowed: false,
                 surface: opening.surface.clone(),
+                active_stage: None,
                 stage: Some(req.to_string()),
+                pending_stages: Vec::new(),
                 assigned_owner: None,
                 required_workflow: None,
                 required_role: None,
                 allowed_actors: Vec::new(),
+                required_receipt_schema: None,
+                receipt_sealed: None,
+                max_rounds: None,
+                round_count: None,
+                directive_conflicts: Vec::new(),
+                advisory_directive_works: Vec::new(),
                 reason: Some(format!(
                     "work {} has no declared stages, so stage `{req}` does not exist",
                     found.id
@@ -859,19 +897,26 @@ pub(crate) fn evaluate_dispatch(
             actor: actor.to_string(),
             allowed: true,
             surface: opening.surface.clone(),
+            active_stage: None,
             stage: None,
+            pending_stages: Vec::new(),
             assigned_owner: None,
             required_workflow: None,
             required_role: None,
             allowed_actors: Vec::new(),
+            required_receipt_schema: None,
+            receipt_sealed: None,
+            max_rounds: None,
+            round_count: None,
+            directive_conflicts: Vec::new(),
+            advisory_directive_works: Vec::new(),
             reason: None,
             hint: None,
         });
     }
 
-    let target_stage_id = requested_stage
-        .or_else(|| active_stage_id(found, opening))
-        .unwrap_or_default();
+    let current_stage_id = active_stage_id(found, opening);
+    let target_stage_id = requested_stage.or(current_stage_id).unwrap_or_default();
     let Some(assigned) = opening.stages.iter().find(|s| s.stage == target_stage_id) else {
         let valid: Vec<&str> = opening.stages.iter().map(|s| s.stage.as_str()).collect();
         return Ok(WorkCheckDispatchReport {
@@ -879,11 +924,19 @@ pub(crate) fn evaluate_dispatch(
             actor: actor.to_string(),
             allowed: false,
             surface: opening.surface.clone(),
+            active_stage: current_stage_id.map(str::to_string),
             stage: Some(target_stage_id.to_string()),
+            pending_stages: Vec::new(),
             assigned_owner: None,
             required_workflow: None,
             required_role: None,
             allowed_actors: Vec::new(),
+            required_receipt_schema: None,
+            receipt_sealed: None,
+            max_rounds: None,
+            round_count: None,
+            directive_conflicts: Vec::new(),
+            advisory_directive_works: Vec::new(),
             reason: Some(format!(
                 "stage `{target_stage_id}` is not in work {}'s stage plan ({})",
                 found.id,
@@ -919,7 +972,57 @@ pub(crate) fn evaluate_dispatch(
         |r| effective_patterns(r, &wf_patterns),
     );
 
-    let allowed = if let Some(rule) = rule {
+    let required_receipt_schema = rule.and_then(|r| r.require_receipt_schema.clone());
+    let receipt_sealed = required_receipt_schema
+        .as_ref()
+        .map(|_| super::stage_receipt::sealed_stage_receipt(found, &assigned.stage).is_some());
+    let max_rounds = rule.and_then(|r| r.max_rounds);
+    let round_count =
+        max_rounds.map(|_| super::stage_receipt::stage_round_count(found, opening, &assigned.stage));
+
+    let (pending_stages, order_reason, order_hint) = if let (Some(req), Some(cur)) =
+        (requested_stage, current_stage_id)
+        && let Some(cur_idx) = opening.stages.iter().position(|s| s.stage == cur)
+        && let Some(tgt_idx) = opening.stages.iter().position(|s| s.stage == req)
+    {
+        if tgt_idx > cur_idx + 1 {
+            let pending: Vec<String> = opening.stages[cur_idx..tgt_idx]
+                .iter()
+                .map(|s| s.stage.clone())
+                .collect();
+            let next_stage = opening
+                .stages
+                .get(cur_idx + 1)
+                .map_or(cur, |s| s.stage.as_str());
+            let reason = format!(
+                "cannot dispatch stage `{req}` of work {} while active stage is `{cur}`; prerequisite stage(s) must run first: {}",
+                found.id,
+                pending.join(", ")
+            );
+            let hint = format!(
+                "finish stage `{cur}` and advance to `{next_stage}` first"
+            );
+            (pending, Some(reason), Some(hint))
+        } else if tgt_idx < cur_idx
+            && !super::stage_receipt::has_human_answer_since_stage_entry(found, cur)
+        {
+            let reason = format!(
+                "cannot dispatch work {} backwards from active stage `{cur}` to earlier stage `{req}` without a recorded human answer",
+                found.id
+            );
+            let hint = format!(
+                "record a human answer via `canon works ask` and `canon works settle` before returning to `{req}`, or stay on `{cur}`"
+            );
+            (Vec::new(), Some(reason), Some(hint))
+        } else {
+            (Vec::new(), None, None)
+        }
+    } else {
+        (Vec::new(), None, None)
+    };
+    let stage_order_blocked = order_reason.is_some();
+
+    let actor_allowed = if let Some(rule) = rule {
         let has_patterns = !rule.allowed_actors.is_empty() || !wf_patterns.is_empty();
         if has_patterns {
             actor_fits_stage_rule(actor, rule, &wf_patterns)
@@ -932,9 +1035,12 @@ pub(crate) fn evaluate_dispatch(
         actor == assigned.owner
     };
 
-    let (reason, hint) = if allowed {
-        (None, None)
-    } else {
+    let receipt_missing = enforce_receipt && receipt_sealed == Some(false);
+    let allowed = !stage_order_blocked && actor_allowed && !receipt_missing;
+
+    let (reason, hint) = if stage_order_blocked {
+        (order_reason, order_hint)
+    } else if !actor_allowed {
         let role_desc = role_ref.map_or_default(|r| format!(" (role `{r}`)"));
         let reason = format!(
             "actor `{actor}` is not allowed for stage `{}`{role_desc} of work {} (assigned to `{}`)",
@@ -954,6 +1060,19 @@ pub(crate) fn evaluate_dispatch(
             )
         };
         (Some(reason), Some(hint))
+    } else if receipt_missing {
+        let schema_name = required_receipt_schema.as_deref().unwrap_or_default();
+        let reason = format!(
+            "stage `{}` of work {} requires a sealed receipt matching `{schema_name}`, and none has been recorded via `canon works hand --stage {} --receipt <path>`",
+            assigned.stage, found.id, assigned.stage
+        );
+        let hint = format!(
+            "hand the work into stage `{}` with `canon works hand {} --receiver {} --stage {} --receipt <path> --file <brief>` before dispatching",
+            assigned.stage, found.id, assigned.owner, assigned.stage
+        );
+        (Some(reason), Some(hint))
+    } else {
+        (None, None)
     };
 
     Ok(WorkCheckDispatchReport {
@@ -961,17 +1080,26 @@ pub(crate) fn evaluate_dispatch(
         actor: actor.to_string(),
         allowed,
         surface: opening.surface.clone(),
+        active_stage: current_stage_id.map(str::to_string),
         stage: Some(assigned.stage.clone()),
+        pending_stages,
         assigned_owner: Some(assigned.owner.clone()),
         required_workflow: wf_ref.map(str::to_string),
         required_role: role_ref.map(str::to_string),
         allowed_actors,
+        required_receipt_schema,
+        receipt_sealed,
+        max_rounds,
+        round_count,
+        directive_conflicts: Vec::new(),
+        advisory_directive_works: Vec::new(),
         reason,
         hint,
     })
 }
 
-/// Enforce stage order on `works hand --stage`: only the active stage or the immediately next stage in the opening plan may be handed to.
+/// Enforce stage order on `works hand --stage`: only the active stage or the immediately next stage in the opening plan may be handed to
+/// (or an earlier stage after a human answer was recorded via `works ask` + `works settle`).
 pub(crate) fn require_hand_stage_order(
     found: &Found,
     requested_stage: Option<&str>,
@@ -995,7 +1123,11 @@ pub(crate) fn require_hand_stage_order(
         // Unknown stage is reported by `require_stage_actor`.
         return Ok(());
     };
-    if target_idx == current_idx || target_idx == current_idx + 1 {
+    if target_idx == current_idx
+        || target_idx == current_idx + 1
+        || (target_idx < current_idx
+            && super::stage_receipt::has_human_answer_since_stage_entry(found, current_id))
+    {
         return Ok(());
     }
     let next_expected = opening
@@ -1031,7 +1163,7 @@ pub(crate) fn require_hand_stage_order(
     .hint(atip::Hint::text(hint)))
 }
 
-/// Enforce stage actor eligibility for `claim`, `hand`, and `take-over`.
+/// Enforce stage actor eligibility for `claim` and `take-over` (checks both actor role and sealed stage receipt).
 pub(crate) fn require_stage_actor(
     place: &Place,
     found: &Found,
@@ -1039,9 +1171,48 @@ pub(crate) fn require_stage_actor(
     requested_stage: Option<&str>,
     field: &str,
 ) -> Result<Option<String>, CliError> {
-    let decision = evaluate_dispatch(place, found, actor, requested_stage)?;
+    require_stage_actor_inner(place, found, actor, requested_stage, field, true)
+}
+
+/// Enforce stage actor eligibility for `hand` (receipt is validated in the same call via `--receipt`).
+pub(crate) fn require_stage_actor_for_hand(
+    place: &Place,
+    found: &Found,
+    actor: &str,
+    requested_stage: Option<&str>,
+    field: &str,
+) -> Result<Option<String>, CliError> {
+    require_stage_actor_inner(place, found, actor, requested_stage, field, false)
+}
+
+fn require_stage_actor_inner(
+    place: &Place,
+    found: &Found,
+    actor: &str,
+    requested_stage: Option<&str>,
+    field: &str,
+    enforce_receipt: bool,
+) -> Result<Option<String>, CliError> {
+    let decision = evaluate_dispatch_inner(place, found, actor, requested_stage, enforce_receipt)?;
     if decision.allowed {
         return Ok(decision.stage);
+    }
+    if enforce_receipt && decision.receipt_sealed == Some(false) {
+        let message = decision.reason.unwrap_or_else(|| {
+            format!(
+                "stage `{}` of work {} requires a sealed receipt",
+                decision.stage.as_deref().unwrap_or("unknown"),
+                found.id
+            )
+        });
+        let mut err = at(
+            refused("WORK_STAGE_INPUT_REQUIRED", message).reason("WORK_STAGE_RECEIPT_MISSING"),
+            "/receipt",
+        );
+        if let Some(hint) = decision.hint {
+            err = err.hint(atip::Hint::text(hint));
+        }
+        return Err(err);
     }
     let message = decision.reason.unwrap_or_else(|| {
         format!(

@@ -546,7 +546,10 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         ],
     ),
     ("works/align.rs", &["works align"]),
-    ("works/check_dispatch.rs", &["works check-dispatch"]),
+    (
+        "works/check_dispatch.rs",
+        &["works check-dispatch", "works check-directive"],
+    ),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
     ("works/closing_report.rs", &["works close", "works verify"]),
@@ -556,12 +559,25 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         "works/described.rs",
         &["works hand", "works close", "works searched"],
     ),
+    (
+        "works/directive_guard.rs",
+        &[
+            "works open",
+            "works describe",
+            "works check-dispatch",
+            "works check-directive",
+        ],
+    ),
     ("works/hand.rs", &["works hand"]),
     ("works/look.rs", &["works look"]),
     ("works/search.rs", &["works search"]),
     ("works/searched.rs", &["works searched"]),
     ("works/settle.rs", &["works settle"]),
     ("works/settle_released.rs", &["works settle-released"]),
+    (
+        "works/stage_receipt.rs",
+        &["works hand", "works close"],
+    ),
     (
         "works/stages.rs",
         &[
@@ -570,6 +586,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "works claim",
             "works hand",
             "works take-over",
+            "works check-dispatch",
         ],
     ),
     (

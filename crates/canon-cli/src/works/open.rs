@@ -1030,6 +1030,13 @@ pub(crate) fn open(
         )?
     };
     let deliverables = assignments(kind, &args.deliver, &caller.actor)?;
+    if !repeat {
+        super::directive_guard::validate_single_assignee(
+            &wf_config,
+            &deliverables,
+            &args.stage_owner,
+        )?;
+    }
     let search = if there.is_some() {
         // the work is under way, so what there was before it is not asked
         Vec::new()
@@ -1075,6 +1082,7 @@ pub(crate) fn open(
         Ok(comparison)
     };
     let comparison = compared(&place)?;
+    let mut directive_advisory = Vec::new();
     if !repeat {
         if there.is_none() && find::here(&place, id.as_str())?.is_some() {
             if let (None, Some(key)) = (&args.work, &args.key.idempotency_key) {
@@ -1084,6 +1092,13 @@ pub(crate) fn open(
                 refused("INPUT_INVALID", format!("there is a work {id} already")).field("/work"),
             );
         }
+        directive_advisory = super::directive_guard::enforce_unique_directive_open(
+            &place,
+            &wf_config,
+            &args.items,
+            &args.directive,
+            id.as_str(),
+        )?;
         require_reason(&place, &comparison, because.as_ref())?;
         require_answers(&place, &comparison, &answers)?;
         check_answers(args, &answers, because.as_ref(), &comparison)?;
@@ -1290,6 +1305,7 @@ pub(crate) fn open(
         return Err(error);
     }
     warn_unsearched(&unsearched, &report.id, report.same_words.as_ref());
+    super::directive_guard::warn_shared_directives(&directive_advisory);
     Ok((report, true))
 }
 

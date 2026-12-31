@@ -174,6 +174,7 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         | WorkCommand::Get(_)
         | WorkCommand::List(_)
         | WorkCommand::CheckDispatch(_)
+        | WorkCommand::CheckDirective(_)
         | WorkCommand::Calibrate(_) => return None,
     })
 }
@@ -552,6 +553,12 @@ pub fn refusal(
         } => (
             "canon works check-dispatch",
             crate::works::check_dispatch::check(args),
+        ),
+        Command::Work {
+            action: WorkCommand::CheckDirective(args),
+        } => (
+            "canon works check-directive",
+            crate::works::check_dispatch::check_directive_args(args),
         ),
         Command::WorksImport(args) => (
             "canon works-import",

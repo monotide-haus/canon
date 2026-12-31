@@ -317,6 +317,10 @@ fn listed(
             draft_at: view::draft_at(&found, saved),
             membership,
             estimate_raw_min: opening.and_then(|opening| opening.estimate_raw_min),
+            surface: opening.and_then(|opening| opening.surface.clone()),
+            active_stage: opening
+                .and_then(|opening| super::stages::active_stage_id(&found, opening))
+                .map(str::to_string),
             already_done,
             work: line,
             given,

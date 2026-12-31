@@ -50,6 +50,7 @@ fn take_over(args: &WorkTakeOverArgs) -> Result<(WorkHoldReport, bool), CliError
         let hand_over = WorkHandOver {
             to: call.caller.actor.clone(),
             stage: None,
+            receipt: None,
             how: HandOver::Taken {
                 taken_from: from,
                 reason: args.reason.clone(),

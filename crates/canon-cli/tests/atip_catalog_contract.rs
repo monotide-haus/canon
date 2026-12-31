@@ -202,14 +202,13 @@ fn atip_claim20_01_the_live_catalog_matches_the_approved_command_table() {
     for id in ["works.settle-released", "works.verify", "works.report"] {
         assert!(operations.insert(id), "duplicate {id}");
     }
-    // 0.81 added `works check-dispatch`.
-    assert!(
-        operations.insert("works.check-dispatch"),
-        "duplicate works.check-dispatch"
-    );
+    // 0.81 added `works check-dispatch`; 0.82 added `works check-directive`.
+    for id in ["works.check-dispatch", "works.check-directive"] {
+        assert!(operations.insert(id), "duplicate {id}");
+    }
     assert_eq!(
         (operations.len(), collections.len(), singletons.len()),
-        (157, 27, 7)
+        (158, 27, 7)
     );
     assert_eq!(
         tree["data"]["operations"]

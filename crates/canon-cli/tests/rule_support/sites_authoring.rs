@@ -328,6 +328,17 @@ pub const SITES: &[Site] = &[
         },
     ),
     site(
+        "works/check_dispatch.rs:check_directive_args:INPUT_INVALID#1",
+        Kind::Domain {
+            command: "works check-directive",
+            argument: "receiver",
+        },
+    ),
+    site(
+        "works/check_dispatch.rs:check_directive_args:INPUT_INVALID#2",
+        Kind::Undeclared("`--directive` is required by `canon works check-directive`"),
+    ),
+    site(
         "works/stages.rs:parse_kv:INPUT_INVALID#1",
         Kind::Undeclared("`--stage-owner` and `--intake` require `key=value` syntax"),
     ),

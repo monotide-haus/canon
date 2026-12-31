@@ -344,7 +344,7 @@ pub struct WorkStagePlan {
     pub prior_art_receipt: Option<WorkReceipt>,
 }
 
-/// One stage entry inside `WorkStagePlan` (0.81).
+/// One stage entry inside `WorkStagePlan` (0.81, 0.82).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkStagePlanEntry {
@@ -356,9 +356,17 @@ pub struct WorkStagePlanEntry {
     pub role: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_actors: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_receipt_schema: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<WorkReceipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_rounds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_count: Option<u32>,
 }
 
-/// The `works check-dispatch` report (0.81).
+/// The `works check-dispatch` report (0.81, 0.82).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkCheckDispatchReport {
@@ -368,7 +376,11 @@ pub struct WorkCheckDispatchReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_stage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pending_stages: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assigned_owner: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -378,12 +390,44 @@ pub struct WorkCheckDispatchReport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_actors: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required_receipt_schema: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt_sealed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_rounds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_count: Option<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub directive_conflicts: Vec<super::directive_guard::DirectiveWorkRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub advisory_directive_works: Vec<super::directive_guard::DirectiveWorkRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
 }
 
 impl Report for WorkCheckDispatchReport {}
+
+/// The `works check-directive` report (0.82): checks directive uniqueness and advisory open works
+/// without requiring a work id.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkCheckDirectiveReport {
+    pub actor: String,
+    pub allowed: bool,
+    pub enforced: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub directive_conflicts: Vec<super::directive_guard::DirectiveWorkRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub advisory_directive_works: Vec<super::directive_guard::DirectiveWorkRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+}
+
+impl Report for WorkCheckDirectiveReport {}
 
 /// The brief of the last hand-over.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -539,6 +583,12 @@ pub struct WorkListed {
     /// Immutable raw duration estimate in minutes recorded at work opening.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estimate_raw_min: Option<u32>,
+    /// The surface declared when the work was opened, when any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
+    /// The current active stage of the work under `workflows.work_stages`, when any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_stage: Option<String>,
 }
 
 /// The `works list` report.
@@ -553,8 +603,8 @@ pub struct WorkListReport {
 
 impl Report for WorkListReport {
     /// 1.1: `milestones`, `milestonesUnknown`, `movedAt` and `waits` of each work. 1.2: `searchNotGiven`. 1.3:
-    /// `alreadyDone`. 1.4: `version` and `draftAt`.
-    const SCHEMA_VERSION: &'static str = "1.4";
+    /// `alreadyDone`. 1.4: `version` and `draftAt`. 1.5: `surface` and `activeStage`.
+    const SCHEMA_VERSION: &'static str = "1.5";
 }
 
 /// An opening or a draft that this machine keeps.

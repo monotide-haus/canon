@@ -265,17 +265,31 @@ impl<'a> Layout<'a> {
 
     fn schemas(&self) -> &BTreeSet<String> {
         self.schemas.get_or_init(|| {
-            if self.workflows.is_none() {
-                return BTreeSet::new();
+            let mut out: BTreeSet<String> = if self.workflows.is_some() {
+                Definitions::load(self.repo).map_or_default(|definitions| {
+                    definitions
+                        .versions
+                        .into_values()
+                        .flat_map(|version| version.schemas)
+                        .map(|named| named.path)
+                        .collect()
+                })
+            } else {
+                BTreeSet::new()
+            };
+            if let Ok(config) = crate::workflow::define::config(self.repo) {
+                for profile in config.work_stages.values() {
+                    if let Some(close_schema) = &profile.require_close_receipt_schema {
+                        out.insert(close_schema.clone());
+                    }
+                    for stage in &profile.stages {
+                        if let Some(stage_schema) = &stage.require_receipt_schema {
+                            out.insert(stage_schema.clone());
+                        }
+                    }
+                }
             }
-            Definitions::load(self.repo).map_or_default(|definitions| {
-                definitions
-                    .versions
-                    .into_values()
-                    .flat_map(|version| version.schemas)
-                    .map(|named| named.path)
-                    .collect()
-            })
+            out
         })
     }
 
@@ -621,6 +635,23 @@ fn problems(
                 .map(|diagnostic| format!("{}: {}", diagnostic.code, diagnostic.message)),
         ),
         TextKind::Workflow | TextKind::Settings | TextKind::Schema => {
+            if kind == TextKind::Schema {
+                match std::fs::read_to_string(repo.join(path)) {
+                    Ok(raw) => match serde_json::from_str::<Value>(&raw) {
+                        Ok(value) => {
+                            if let Err(err) = jsonschema::draft202012::new(&value) {
+                                found.insert(format!("{path}: invalid JSON Schema: {err}"));
+                            }
+                        }
+                        Err(err) => {
+                            found.insert(format!("{path}: invalid JSON: {err}"));
+                        }
+                    },
+                    Err(err) => {
+                        found.insert(format!("{path}: cannot read schema: {err}"));
+                    }
+                }
+            }
             match Definitions::load(repo) {
                 Ok(definitions) => {
                     // A definition is saved before the schemas it names: that one is not there yet does not take it back.

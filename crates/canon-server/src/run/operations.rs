@@ -174,6 +174,7 @@ impl Operations {
             | "works.verify"
             | "works.report"
             | "works.check-dispatch"
+            | "works.check-directive"
             | "board"
             | "graph.audit"
             | "roadmap.check"
