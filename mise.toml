@@ -1,4 +1,4 @@
 # Tools the test suite needs besides Rust. CI installs them through the `mise` input of the shared rust.yml
 # (monotide-haus/ci); the `offline` job installs the same DuckDB through .github/actions/setup-duckdb.
 [tools]
-duckdb = "1.5.6"
+duckdb = "2.0.1"
