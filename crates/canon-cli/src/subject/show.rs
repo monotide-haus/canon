@@ -147,6 +147,11 @@ pub(crate) fn report_review_guard(
         crate::human_err!("canon subjects move:   skipped open-blocker — a reopen moves the subject back to fix its gaps; shipping again runs it");
         return;
     }
+    if to == SubjectStatus::Adopted {
+        crate::human_err!("canon subjects move:   ran surface-review — adopting requires a current passing surface review (`verdict: pass`, `fidelity: shown`)");
+        crate::human_err!("canon subjects move:   ran open-blocker — {changes} adopted change(s) checked for open blocker findings");
+        return;
+    }
     // Why a check does not run: every rule of it is off, or none has the status in its scope.
     let skipped = |rules: &[RuleId]| {
         let names: Vec<String> = rules.iter().map(|rule| format!("`{rule}`")).collect();

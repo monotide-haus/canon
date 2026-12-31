@@ -152,16 +152,11 @@ fn retiring(
         .field("/changes"));
     }
     let asked = ctx.asked_for(change)?;
-    let why = asked.why(old).or_else(|| {
-        asked.unrecoverable.then(|| {
-            "the text its brief's approval read cannot be recovered, so the `workflow` it named is unknown: fetch the history or approve the brief again".to_string()
-        })
-    });
-    if let Some(why) = why {
+    if let Some(why) = asked.why(old) {
         return Err(conflict(
             "WORKFLOW_RETIRE_STILL_REQUIRED",
             format!("change `{id}` is still asked for `{old}`: {why}"),
-            "a retirement releases only what events and tagged records ask for: do the steps (`canon workflows done`); the brief's `workflow` tag changes only with a new brief approval".to_string(),
+            "a retirement releases what events, tagged records and the brief's `workflow` tag ask for: do the steps (`canon workflows done`), or waive the trigger (`canon workflows waive`)".to_string(),
         )
         .field("/workflow"));
     }
@@ -174,7 +169,8 @@ fn retiring(
         || ctx
             .tagged()
             .iter()
-            .any(|tagged| tagged.workflow == old && tagged.id_in(change).is_some());
+            .any(|tagged| tagged.workflow == old && tagged.id_in(change).is_some())
+        || super::commands::brief_workflow_tag(repo, change).as_deref() == Some(old);
     if !followed {
         return Err(conflict(
             "WORKFLOW_RETIRE_NOT_FOLLOWED",

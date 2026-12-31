@@ -733,3 +733,313 @@ fn surface_review_code_scope_uses_canon_code_commit_and_triple_dot_diff() {
         "must flag stale after commit C touched src/app.rs: {gate_c:#}"
     );
 }
+
+#[test]
+fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accurately() {
+    let dir = init_repo();
+    let root = dir.path();
+
+    // Configure policy with review-missing + open-blocker on so report_review_guard prints its stderr lines.
+    write_rel(
+        root,
+        ".canon/policy.yaml",
+        "schema: canon-policy/2\nrules:\n  review-missing:\n    level: error\n    scope: [verifying, shipped]\n  open-blocker:\n    level: error\n    scope: [verifying, shipped]\n",
+    );
+    // Configure two workflow versions: flow@1.0.0 (1 step: plan) and flow@2.0.0 (2 steps: plan, verify).
+    write_rel(
+        root,
+        "canon.yaml",
+        "storage:\n  mode: local\nworkflows:\n  root: .canon/workflows\n",
+    );
+    write_rel(
+        root,
+        ".canon/workflows/flow/1.0.0.yaml",
+        "schema: workflow/1\nid: flow\nversion: 1.0.0\ntitle: Flow v1\nsteps:\n  - id: plan\n    title: Plan\n",
+    );
+    write_rel(
+        root,
+        ".canon/workflows/flow/2.0.0.yaml",
+        "schema: workflow/1\nid: flow\nversion: 2.0.0\ntitle: Flow v2\nsteps:\n  - id: plan\n    title: Plan\n  - id: verify\n    title: Verify\n",
+    );
+    let (code, body) = run_canon_json(root, &["workflows", "lock", "flow@1.0.0"]);
+    assert_eq!(code, 0, "{body:#}");
+    let (code, body) = run_canon_json(root, &["workflows", "lock", "flow@2.0.0"]);
+    assert_eq!(code, 0, "{body:#}");
+
+    // Subject 1: legacy subject with zero attached workflow records -> adoption still succeeds and stderr says `ran surface-review` & `ran open-blocker`.
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects", "create", "--id", "legacy-svc", "--domain", "core", "--title", "Legacy",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "legacy-ch",
+            "--subject",
+            "legacy-svc",
+            "--title",
+            "Legacy change",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "core-surface",
+            "--subjects",
+            "legacy-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s1",
+            "--note",
+            "verified",
+        ],
+    );
+    assert_eq!(code, 0);
+    let out = hermetic::canon()
+        .args([
+            "subjects",
+            "move",
+            "legacy-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "legacy exemption",
+        ])
+        .current_dir(root)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "legacy subject with zero workflows must still adopt: {stderr}"
+    );
+    assert!(
+        stderr.contains("ran surface-review") && stderr.contains("ran open-blocker"),
+        "stderr must report surface-review and open-blocker ran: {stderr}"
+    );
+    assert!(
+        !stderr.contains("skipped unreviewed-promotion") && !stderr.contains("skipped open-blocker"),
+        "stderr must not report skipped guards on adopted: {stderr}"
+    );
+
+    // Subject 2: original/only attached workflow (flow@2.0.0) has unfinished step `verify` -> refused even with `--override-reason`.
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects", "create", "--id", "unfinished-svc", "--domain", "core", "--title", "Unfinished",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "unfinished-ch",
+            "--subject",
+            "unfinished-svc",
+            "--title",
+            "Unfinished change",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "done",
+            "unfinished-ch",
+            "--workflow",
+            "flow@2.0.0",
+            "--step",
+            "plan",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "core-surface-2",
+            "--subjects",
+            "unfinished-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s2",
+            "--note",
+            "verified",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "unfinished-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "trying to bypass",
+            "--override-reason",
+            "cannot waive original workflow",
+        ],
+    );
+    assert_eq!(
+        code, 2,
+        "unfinished original attached workflow must refuse --to adopted even with --override-reason: {body:#}"
+    );
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("verify"),
+        "refusal must name unfinished step `verify`: {body:#}"
+    );
+
+    // Subject 3: completed earlier version (flow@1.0.0) + pending later version (flow@2.0.0)
+    // -> refused without `--override-reason`, succeeds with `--override-reason`, and records `status_override.waived`.
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects", "create", "--id", "upgraded-svc", "--domain", "core", "--title", "Upgraded",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "upgraded-ch",
+            "--subject",
+            "upgraded-svc",
+            "--title",
+            "Upgraded change",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "done",
+            "upgraded-ch",
+            "--workflow",
+            "flow@1.0.0",
+            "--step",
+            "plan",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "done",
+            "upgraded-ch",
+            "--workflow",
+            "flow@2.0.0",
+            "--step",
+            "plan",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "core-surface-3",
+            "--subjects",
+            "upgraded-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s3",
+            "--note",
+            "verified",
+        ],
+    );
+    assert_eq!(code, 0);
+
+    // Without --override-reason -> refused
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "upgraded-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "adopting upgraded",
+        ],
+    );
+    assert_eq!(
+        code, 2,
+        "later-attached pending workflow version must require --override-reason: {body:#}"
+    );
+
+    // With --override-reason -> succeeds and structurally records waived workflow step in status_override
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "upgraded-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "adopting upgraded",
+            "--override-reason",
+            "flow@1.0.0 already completed all steps",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, got) = run_canon_json(root, &["subjects", "get", "upgraded-svc"]);
+    assert_eq!(code, 0, "{got:#}");
+    assert_eq!(got["data"]["status"], "adopted");
+    let waived = got["data"]["status_override"]["waived"]
+        .as_array()
+        .expect("status_override.waived must be recorded");
+    assert!(
+        waived
+            .iter()
+            .any(|w| w["subject"] == "workflow upgraded-ch:flow@2.0.0:verify"),
+        "waived must record unfinished later-version step structurally: {got:#}"
+    );
+}

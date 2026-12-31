@@ -22,7 +22,7 @@ mod violations;
 use super::{artifact, concurrent, define, progress, record, roles, waivers};
 
 pub use check::{check_report, run_check, version_states, VersionState, WorkflowCheckReport};
-pub use completion::{ship_violations, WaivedRequirement};
+pub use completion::{adopted_workflow_violations, ship_violations, WaivedRequirement};
 pub(crate) use demands::{changes_of_diff, unlinked_violations};
 pub use gate::{concurrent_notes, gate_violations, released_of, unjudged_unsettled};
 pub(crate) use gate::{gate_violations_with_scope, names_undefined};
@@ -31,5 +31,5 @@ pub use status::{
     run_status, status_of, summary, JudgementView, RetirementView, TagView, WorkflowStatusReport,
     WorkflowSummary,
 };
-pub(crate) use tags::{approved_workflow_tag, check_tag_over, handover_workflows};
+pub(crate) use tags::{check_tag_over, handover_workflows};
 pub use tags::{brief_touched_paths, brief_workflow_tag, check_brief_tag, check_tag};

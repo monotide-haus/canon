@@ -518,10 +518,12 @@ fn a_record_refused_as_retired_names_touches_and_the_waiver_where_a_trigger_requ
     );
 }
 
-/// workflow.retire.06 (F1): the brief's `workflow` tag keeps the version asked for, and the refusal names it; once the tag
-/// names the newer version and the brief is approved again, the retirement passes and the gate asks for 1.4.0 alone.
+/// workflow.retire.06 (F1, 0.79.1): `canon workflows retire` (which carries its own human/delegated approval)
+/// supersedes the brief's `workflow:` frontmatter tag directly with `--successor` without editing or re-approving
+/// the brief; the old version is released, all uncompleted steps of the successor stay pending, and further records
+/// under the retired version are refused with `WORKFLOW_RETIRED`.
 #[test]
-fn workflow_retire_06_the_briefs_tag_holds_the_version_until_a_new_approval_changes_it() {
+fn workflow_retire_06_retire_supersedes_brief_frontmatter_workflow_tag() {
     let dir = repo();
     let r = dir.path();
     let approve = [
@@ -537,18 +539,24 @@ fn workflow_retire_06_the_briefs_tag_holds_the_version_until_a_new_approval_chan
     ok(r, &approve);
     done(r, "a", OLD, "plan");
     done(r, "a", OLD, "build");
-    assert_eq!(
-        refused(r, &retire_args(&["a"])),
-        conflict("WORKFLOW_RETIRE_STILL_REQUIRED")
-    );
-    let refusal = message(r, &retire_args(&["a"]));
-    assert!(refusal.contains("workflow: delivery@1.3.0"), "{refusal}");
-
-    set_brief(r, "a", "---\nworkflow: delivery@1.4.0\nstep: design\n---\n");
-    ok(r, &approve);
     retire(r, &["a"]);
     assert_eq!(open_steps(r, "a", OLD), Vec::<String>::new());
     assert_eq!(open_steps(r, "a", NEW), ["design", "build", "release"]);
+    assert_eq!(
+        refused(
+            r,
+            &[
+                "workflows",
+                "done",
+                "a",
+                "--workflow",
+                OLD,
+                "--step",
+                "ship",
+            ]
+        ),
+        conflict("WORKFLOW_RETIRED")
+    );
 }
 
 /// A delegate is told that the tag a person's approval did not read waits for that person.
@@ -1132,10 +1140,11 @@ fn workflow_retire_18_a_change_of_a_shipped_subject_retires_the_old_version() {
     assert_eq!(retire_events(r).len(), 1);
 }
 
-/// workflow.retire.19 (F1, failure path): a tag edited after the approval, and not approved again, still holds the old
-/// version, whether the edit names the newer version or drops the tag.
+/// workflow.retire.19 (F1, 0.79.1): a change whose only attachment to the old version is its brief frontmatter
+/// `workflow:` tag (zero workflow events or tagged records yet) can still be retired directly to `--successor`,
+/// leaving all successor steps pending.
 #[test]
-fn workflow_retire_19_an_edited_tag_that_is_not_approved_does_not_release_the_version() {
+fn workflow_retire_19_brief_frontmatter_only_change_can_retire_to_successor() {
     let dir = repo();
     let r = dir.path();
     let approve = [
@@ -1149,18 +1158,9 @@ fn workflow_retire_19_an_edited_tag_that_is_not_approved_does_not_release_the_ve
     ];
     set_brief(r, "a", "---\nworkflow: delivery@1.3.0\nstep: plan\n---\n");
     ok(r, &approve);
-    done(r, "a", OLD, "plan");
-    set_brief(r, "a", "---\nworkflow: delivery@1.4.0\nstep: design\n---\n");
-    assert_eq!(
-        refused(r, &retire_args(&["a"])),
-        conflict("WORKFLOW_RETIRE_STILL_REQUIRED")
-    );
-    assert!(message(r, &retire_args(&["a"])).contains("as approved"));
-    set_brief(r, "a", "");
-    assert_eq!(
-        refused(r, &retire_args(&["a"])),
-        conflict("WORKFLOW_RETIRE_STILL_REQUIRED")
-    );
+    retire(r, &["a"]);
+    assert_eq!(open_steps(r, "a", OLD), Vec::<String>::new());
+    assert_eq!(open_steps(r, "a", NEW), ["design", "build", "release"]);
 }
 
 /// workflow.retire.13 (F3, failure path): evidence tagged with the retired version is refused, one record or a report's
