@@ -513,20 +513,31 @@ fn authoring_brief_check_06_a_code_citation_is_flagged_and_provenance_goes_on_on
         "{matched}"
     );
 
-    // The same file on the `Source:` line above the first section, and UI text in the flow, are not citations.
-    let sourced = swap(
+    // `Source:` above the first section allows design/research docs without line numbers and governance IDs,
+    // while still blocking code files, line numbers, functions and table/code identifiers.
+    let sourced_doc = swap(
         &en,
         "## Intent",
-        "Source: src/calendar/blocks.ts:42\n\n## Intent",
+        "Source: [Calendar design](docs/design/calendar.md#busy-preview), GT-1576, dir_33d15654a857\n\n## Intent",
     );
-    let sourced = swap(
-        &sourced,
+    let sourced_doc = swap(
+        &sourced_doc,
         "sees a \"No calendar shared\" label",
         "sees the `No calendar shared` label and the `Add invitee` button",
     );
     assert!(
-        hits(&judged(None, &sourced), "prose.code-citation").is_empty(),
-        "the Source line above the first section is exempt"
+        hits(&judged(None, &sourced_doc), "prose.code-citation").is_empty(),
+        "line-number-free design doc refs and governance IDs on the Source line pass"
+    );
+    let sourced_code = swap(
+        &en,
+        "## Intent",
+        "Source: src/calendar/blocks.ts:42\n\n## Intent",
+    );
+    assert_eq!(
+        hits(&judged(None, &sourced_code), "prose.code-citation").len(),
+        1,
+        "code files and line numbers on the Source line block"
     );
     // Inside a section the same line is a citation, as any other line is.
     for line in [
@@ -1883,14 +1894,15 @@ fn brief_codecite_09_plain_camel_case_passes_and_a_call_blocks() {
     );
 }
 
-/// brief.codecite.10 (F5): comments, table cells, out of scope and the text above the first section are judged; Materials
-/// is not.
+/// brief.codecite.10 (F5): comments, table cells, out of scope, the header (`#` title and `Source:`) and
+/// `## Materials` are all judged; `Source:` and `## Materials` allow line-number-free design/research docs and
+/// governance IDs while blocking code files, functions, line numbers and table/code identifiers.
 #[test]
-fn brief_codecite_10_every_part_but_materials_is_judged() {
+fn brief_codecite_10_every_part_including_header_and_materials_is_judged() {
     let text = swap(
         &with_detail("\n| Column | Meaning |\n|---|---|\n| busy_from | when |"),
         "# Shared calendar: busy-time preview\n",
-        "# Shared calendar: busy-time preview\n\nTracks the invite_row state.\n",
+        "# Shared calendar: busy-time preview\n\nSource: [Design](docs/system/02-calendar.md#preview), `docs/system/02-calendar.md:42`, dir_33d15654a857\n\nTracks the invite_row state.\n",
     );
     let text = swap(
         &text,
@@ -1900,20 +1912,50 @@ fn brief_codecite_10_every_part_but_materials_is_judged() {
     let text = swap(
         &text,
         "Recurring meetings.",
-        "Recurring meetings, not the rrule_parser.\n\n## Materials\n\n- src/calendar/blocks.ts:42 and `materials_only`",
+        "Recurring meetings, not the rrule_parser.\n\n## Materials\n\n- [Design chapter](docs/system/12-ports.md#dock-revoke) and GT-1576 and DOC-VIV-2612-001#R1.\n- src/calendar/blocks.ts:42 and `materials_only` and 02-architecture.md 984행",
     );
     let (code, report) = checked(&text);
     assert_eq!(code, 1, "{report}");
     assert_eq!(
         cites(&report),
         [
+            ("brief", "docs/system/02-calendar.md:42"),
             ("brief", "invite_row"),
             ("intent", "slot_picker"),
             ("detail", "busy_from"),
-            ("out-of-scope", "rrule_parser")
+            ("out-of-scope", "rrule_parser"),
+            (
+                "materials",
+                "src/calendar/blocks.ts:42, materials_only, 02-architecture.md 984행"
+            ),
         ],
         "{report}"
     );
+}
+
+/// Already-approved briefs that contain code citations or line numbers in `## Materials` or `Source:`
+/// keep passing without re-asking approval.
+#[test]
+fn brief_codecite_17_approved_brief_with_materials_code_citations_stays_clean() {
+    let dir = repo_with_change(None);
+    let repo = dir.path();
+    let text = format!(
+        "{}\n## Materials\n\n- src/calendar/blocks.ts:42 and `user_sessions` and 02-architecture.md 984행\n",
+        swap(
+            &fixture("good-en-cobalt.md"),
+            "## Intent",
+            "Source: docs/system/02-calendar.md:12\n\n## Intent",
+        )
+    );
+    write_brief(repo, &text);
+    support::seed_approved_change_state(repo, "add-login", &text);
+    let (code, report) = check(repo);
+    assert_eq!(
+        (code, report["approved"].as_bool()),
+        (0, Some(true)),
+        "{report}"
+    );
+    assert!(cites(&report).is_empty(), "{report}");
 }
 
 /// brief.codecite.11 (F5, failure path): a `##` heading no contract section holds blocks a draft and takes no waive; one

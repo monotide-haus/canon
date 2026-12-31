@@ -638,3 +638,94 @@ fn milestones_check_03_a_work_id_is_called_none_only_where_every_repository_is_r
         "{checked:#}"
     );
 }
+
+#[test]
+fn milestones_commands_03_list_and_get_expose_target_owner_and_transitive_root_blockers() {
+    let shop = shop();
+    let held = shop.opened("ada", &["design#login"]);
+    shop.ok("ada", &["works", "wait", &held, "--on", "upstream review"]);
+    let document = json!({
+        "schemaVersion": 2,
+        "milestones": [
+            {
+                "id": "m1",
+                "title": "Foundation",
+                "order": 1,
+                "target": "2027-02-01",
+                "owner": "platform-owner",
+                "links": {"works": [held]}
+            },
+            {
+                "id": "m2",
+                "title": "Mid-tier",
+                "order": 2,
+                "dependsOn": ["m1"],
+                "target": "2027-03-01",
+                "owner": "api-owner",
+                "links": {"items": ["design#payment"]}
+            },
+            {
+                "id": "m3",
+                "title": "Launch",
+                "order": 3,
+                "dependsOn": ["m2"],
+                "links": {"items": ["design#lockout"]}
+            }
+        ]
+    });
+    write(shop.repo(), ROADMAP, &document.to_string());
+    // Reschedule m1 via ledger event; list/get must prefer the latest ledger target over roadmap.json.
+    shop.ok(
+        "ada",
+        &[
+            "milestones",
+            "reschedule",
+            "m1",
+            "--target",
+            "2027-02-15",
+            "--reason",
+            "vendor delay",
+        ],
+    );
+
+    let listed = shop.ok("ada", &["milestones", "list"]);
+    let rows = listed["milestones"].as_array().unwrap();
+    assert_eq!(rows.len(), 3, "{listed:#}");
+
+    assert_eq!(rows[0]["id"], "m1");
+    assert_eq!(rows[0]["target"], "2027-02-15");
+    assert_eq!(rows[0]["owner"], "platform-owner");
+    assert_eq!(rows[0]["blocked"], json!([held]));
+    assert_eq!(rows[0]["rootBlockers"], json!([held]));
+
+    assert_eq!(rows[1]["id"], "m2");
+    assert_eq!(rows[1]["target"], "2027-03-01");
+    assert_eq!(rows[1]["owner"], "api-owner");
+    assert_eq!(rows[1]["unfinishedDependsOn"], json!(["m1"]));
+    assert_eq!(rows[1]["rootBlockers"], json!([held]));
+
+    // m3 has no target/owner and depends transitively on m1 via m2.
+    assert_eq!(rows[2]["id"], "m3");
+    assert!(rows[2].get("target").is_none(), "{listed:#}");
+    assert!(rows[2].get("owner").is_none(), "{listed:#}");
+    assert_eq!(rows[2]["unfinishedDependsOn"], json!(["m2"]));
+    assert_eq!(rows[2]["rootBlockers"], json!([held]));
+
+    // `milestones get m3` must resolve transitive rootBlockers identically to `milestones list`.
+    let got_m3 = get(&shop, "m3");
+    assert_eq!(got_m3["milestone"]["unfinishedDependsOn"], json!(["m2"]));
+    assert_eq!(got_m3["milestone"]["rootBlockers"], json!([held]));
+    assert!(got_m3["milestone"].get("target").is_none());
+    assert!(got_m3["milestone"].get("owner").is_none());
+
+    // Human output includes target, owner, and root blockers when present.
+    let human_list = said(&shop.run("ada", &["milestones", "list"]));
+    assert!(
+        human_list.contains("target: 2027-02-15  owner: platform-owner"),
+        "{human_list}"
+    );
+    assert!(
+        human_list.contains(&format!("root blockers: {held}")),
+        "{human_list}"
+    );
+}

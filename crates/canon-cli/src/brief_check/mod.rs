@@ -63,8 +63,9 @@
 //!   in the language its section is written in
 //!   ([`crate::language::for_brief`], [`crate::language::section_language`]):
 //!   `zh` text gets the structure rules and no prose rule but `prose.code-citation`; `ja` text gets the Japanese lists, `prose.ja-ending` (one style per section) and `prose.ja-wording`. The
-//!   sentence rules read no `Source: <path>` or `Approved:` line; `prose.code-citation` reads every contract line, so
-//!   of those it skips only the one `Source:` line above the first section and canon's approval line.
+//!   sentence rules read no `Source: <path>` or `Approved:` line; `prose.code-citation` reads the contract, the
+//!   header (`#` title and `Source:` line), and `## Materials` (skipping only canon's `Approved:` line), allowing
+//!   line-number-free design/research document references and governance IDs in `Source:` and `## Materials`.
 //! - **`brief.set-aside` (advisory)**: a line that sets an option aside names no decision, or nothing but the
 //!   decision (0.73). A decision is a word that matches `workflows.patterns`; without a pattern the rule is not asked.
 //! - **`brief.legacy` (advisory)**: a brief with fewer than two known section

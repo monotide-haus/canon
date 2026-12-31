@@ -22,6 +22,10 @@ pub(crate) struct Milestone {
     pub(crate) title: String,
     pub(crate) order: u64,
     #[serde(default)]
+    pub(crate) target: Option<String>,
+    #[serde(default)]
+    pub(crate) owner: Option<String>,
+    #[serde(default)]
     pub(crate) depends_on: Vec<String>,
     #[serde(default)]
     pub(crate) links: Links,
