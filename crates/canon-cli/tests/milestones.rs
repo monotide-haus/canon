@@ -718,14 +718,20 @@ fn milestones_commands_03_list_and_get_expose_target_owner_and_transitive_root_b
     assert!(got_m3["milestone"].get("target").is_none());
     assert!(got_m3["milestone"].get("owner").is_none());
 
-    // Human output includes target, owner, and root blockers when present.
+    // Human output includes target, owner, and root blockers (with ATIP-0056 shortened ULIDs) when present.
+    let held_short = &canon_cli::short::of_id(&held)[..8];
     let human_list = said(&shop.run("ada", &["milestones", "list"]));
     assert!(
         human_list.contains("target: 2027-02-15  owner: platform-owner"),
         "{human_list}"
     );
     assert!(
-        human_list.contains(&format!("root blockers: {held}")),
+        human_list.contains(&format!("root blockers: {held_short}")),
         "{human_list}"
+    );
+    let human_get_m3 = said(&shop.run("ada", &["milestones", "get", "m3"]));
+    assert!(
+        human_get_m3.contains(&format!("root blockers: {held_short}")),
+        "{human_get_m3}"
     );
 }
