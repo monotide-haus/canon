@@ -792,6 +792,10 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             "Legacy change",
             "--change-kind",
             "chore",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
         ],
     );
     assert_eq!(code, 0, "{body:#}");
@@ -860,7 +864,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
         ],
     );
     assert_eq!(code, 0);
-    let (code, _) = run_canon_json(
+    let (code, body) = run_canon_json(
         root,
         &[
             "changes",
@@ -873,9 +877,13 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             "Unfinished change",
             "--change-kind",
             "chore",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
         ],
     );
-    assert_eq!(code, 0);
+    assert_eq!(code, 0, "{body:#}");
     let (code, body) = run_canon_json(
         root,
         &[
@@ -886,6 +894,10 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             "flow@2.0.0",
             "--step",
             "plan",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
         ],
     );
     assert_eq!(code, 0, "{body:#}");
@@ -952,7 +964,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
         ],
     );
     assert_eq!(code, 0);
-    let (code, _) = run_canon_json(
+    let (code, body) = run_canon_json(
         root,
         &[
             "changes",
@@ -965,9 +977,13 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             "Upgraded change",
             "--change-kind",
             "chore",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
         ],
     );
-    assert_eq!(code, 0);
+    assert_eq!(code, 0, "{body:#}");
     let (code, body) = run_canon_json(
         root,
         &[
@@ -978,6 +994,10 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             "flow@1.0.0",
             "--step",
             "plan",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
         ],
     );
     assert_eq!(code, 0, "{body:#}");
@@ -991,6 +1011,10 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             "flow@2.0.0",
             "--step",
             "plan",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
         ],
     );
     assert_eq!(code, 0, "{body:#}");
