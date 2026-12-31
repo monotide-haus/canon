@@ -1321,6 +1321,12 @@
             "summary": "Calibrate raw duration estimates against actuals from closed works or an external TSV file"
           },
           {
+            "effect": "read",
+            "on": "item",
+            "operation": "works.check-dispatch",
+            "summary": "Check whether an actor is allowed to hold or receive the active (or named) stage of a work"
+          },
+          {
             "effect": "write",
             "on": "item",
             "operation": "works.claim",
@@ -3014,10 +3020,9 @@
           },
           {
             "cli": {
-              "commaList": true,
               "valueName": "REPO"
             },
-            "help": "Aggregate a portfolio board across multiple repositories (comma-separated or repeatable: local paths in local mode, or `<owner>/<name>` names against a canon server)",
+            "help": "Aggregate a portfolio board across multiple repositories (repeatable, or comma-separated: local paths in local mode, or `<owner>/<name>` names against a canon server)",
             "name": "repos",
             "repeatable": true,
             "x-canon": {
@@ -5046,7 +5051,7 @@
                 "type": "string"
               },
               "repos": {
-                "description": "Aggregate a portfolio board across multiple repositories (comma-separated or repeatable: local paths in local mode, or `<owner>/<name>` names against a canon server)",
+                "description": "Aggregate a portfolio board across multiple repositories (repeatable, or comma-separated: local paths in local mode, or `<owner>/<name>` names against a canon server)",
                 "items": {
                   "type": "string"
                 },
@@ -36380,6 +36385,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -37825,6 +37832,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -38793,6 +38802,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -79147,6 +79158,232 @@
     },
     {
       "arguments": {
+        "operation": "works.check-dispatch"
+      },
+      "data": {
+        "arguments": [
+          {
+            "cli": {
+              "position": 0
+            },
+            "domain": {
+              "pattern": "^[A-Za-z0-9._~:@-]+$"
+            },
+            "help": "The work: its id, or 8 or more digits of its short number",
+            "name": "id",
+            "required": true
+          },
+          {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Target actor id to check against the work's active (or named) stage role",
+            "name": "receiver",
+            "required": true,
+            "x-canon": {
+              "option": "--receiver"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "defaultNote": "the work's active stage",
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Specific stage id to check (defaults to the work's active stage)",
+            "name": "stage",
+            "x-canon": {
+              "option": "--stage"
+            }
+          },
+          "repo",
+          "as"
+        ],
+        "effect": "read",
+        "errors": [
+          "ACTOR_DENIED",
+          "CANON_TIMEOUT",
+          "COMMIT_NOT_FOUND",
+          "COMMIT_REQUIRED",
+          "CONFIG_DENIED",
+          "CONFIG_INVALID",
+          "CONFIG_REQUIRED",
+          "CONFIG_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_CONFLICT",
+          "MIGRATION_CONFLICT",
+          "MIGRATION_REQUIRED",
+          "OWNER_DENIED",
+          "REMOTE_CALL_DENIED",
+          "REMOTE_COPY_CONFLICT",
+          "REMOTE_CREDENTIALS_INVALID",
+          "REMOTE_FILE_TOO_LARGE",
+          "REMOTE_OPERATION_UNSUPPORTED",
+          "REMOTE_SERVER_UNSUPPORTED",
+          "REMOTE_SETTINGS_REQUIRED",
+          "REMOTE_UNAVAILABLE",
+          "REPOSITORY_NOT_FOUND",
+          "REPO_DENIED",
+          "REPO_INVALID",
+          "REPO_UNAVAILABLE",
+          "ROLE_INVALID",
+          "UPLOAD_NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE",
+          "WORKS_DB_CORRUPT",
+          "WORKS_DB_UNAVAILABLE",
+          "WORK_NOT_FOUND",
+          "WRITE_CONFIRMATION_TIMEOUT",
+          "WRITE_UNAVAILABLE"
+        ],
+        "examples": [
+          {
+            "id": "5ad569a6",
+            "receiver": "ada"
+          }
+        ],
+        "input": {
+          "maxBytes": 8388608
+        },
+        "kind": "operation",
+        "on": "item",
+        "operation": "works.check-dispatch",
+        "outputs": [
+          {
+            "schemaRef": "#/schemas/WorkCheckDispatchReport"
+          }
+        ],
+        "summary": "Check whether an actor is allowed to hold or receive the active (or named) stage of a work",
+        "x-canon": {
+          "roles": "all"
+        }
+      }
+    },
+    {
+      "arguments": {
+        "operation": "works.check-dispatch",
+        "schemas": true
+      },
+      "data": {
+        "kind": "schemas",
+        "operation": "works.check-dispatch",
+        "schemas": {
+          "Input": {
+            "additionalProperties": false,
+            "properties": {
+              "as": {
+                "description": "The role you act as: planner, implementer, reviewer or orchestrator. Overrides `CANON_ROLE`. `schema` and `context` list only the role's commands, `status` keeps its steps, and `--role` on `evidence add` / `evidence audit` / `reviews scenario` / `reviews change` is this role unless given",
+                "enum": [
+                  "planner",
+                  "implementer",
+                  "reviewer",
+                  "orchestrator"
+                ],
+                "type": "string"
+              },
+              "id": {
+                "description": "The work: its id, or 8 or more digits of its short number",
+                "pattern": "^[A-Za-z0-9._~:@-]+$",
+                "type": "string"
+              },
+              "receiver": {
+                "description": "Target actor id to check against the work's active (or named) stage role",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
+              "repo": {
+                "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
+                "type": "string"
+              },
+              "stage": {
+                "description": "Specific stage id to check (defaults to the work's active stage)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "receiver"
+            ],
+            "type": "object"
+          },
+          "WorkCheckDispatchReport": {
+            "description": "The `works check-dispatch` report (0.81).",
+            "properties": {
+              "actor": {
+                "type": "string"
+              },
+              "allowed": {
+                "type": "boolean"
+              },
+              "allowedActors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "assignedOwner": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hint": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "requiredRole": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "requiredWorkflow": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "surface": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "workId",
+              "actor",
+              "allowed"
+            ],
+            "title": "WorkCheckDispatchReport",
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "arguments": {
         "operation": "works.claim"
       },
       "data": {
@@ -79235,8 +79472,12 @@
           "UPSTREAM_UNAVAILABLE",
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
+          "WORK_FILE_INVALID",
           "WORK_HOLD_CONFLICT",
           "WORK_NOT_FOUND",
+          "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_REQUIRED",
+          "WORK_STAGE_ROLE_DENIED",
           "WORK_STATE_CONFLICT",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_UNAVAILABLE"
@@ -80905,6 +81146,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -81067,6 +81310,55 @@
           },
           {
             "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Declared work surface/profile (`none`, or a key configured under `workflows.work_stages`)",
+            "name": "surface",
+            "x-canon": {
+              "option": "--surface"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile",
+            "name": "stage",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--stage"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile",
+            "name": "intake",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--intake"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "PATH"
+            },
+            "help": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+            "name": "priorArtReceipt",
+            "valueType": "path",
+            "x-canon": {
+              "option": "--prior-art-receipt"
+            }
+          },
+          {
+            "cli": {
               "valueName": "KEY"
             },
             "domain": {
@@ -81172,6 +81464,9 @@
           "WORK_PERFORMER_REQUIRED",
           "WORK_RECORD_CONFLICT",
           "WORK_REOPEN_REASON_REQUIRED",
+          "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_REQUIRED",
+          "WORK_STAGE_ROLE_DENIED",
           "WORK_STATE_CONFLICT",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
@@ -81574,6 +81869,13 @@
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
               },
+              "intake": {
+                "description": "Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "items": {
                 "description": "What the work is about, as `works open` takes it",
                 "items": {
@@ -81594,6 +81896,10 @@
                 "description": "Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`",
                 "type": "string"
               },
+              "priorArtReceipt": {
+                "description": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+                "type": "string"
+              },
               "reason": {
                 "description": "Why the work is done separately",
                 "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
@@ -81612,6 +81918,19 @@
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
                 "type": "string"
               },
+              "stage": {
+                "description": "Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile",
+                "items": {
+                  "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "surface": {
+                "description": "Declared work surface/profile (`none`, or a key configured under `workflows.work_stages`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                "type": "string"
+              },
               "title": {
                 "description": "What the work is called (default: the title it came with)",
                 "type": "string"
@@ -81622,6 +81941,8 @@
                   "build",
                   "documentation",
                   "research",
+                  "experiment",
+                  "proof",
                   "survey",
                   "fix"
                 ],
@@ -81998,6 +82319,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -82296,7 +82619,7 @@
         "outputs": [
           {
             "schemaRef": "#/schemas/WorkGetReport",
-            "schemaVersion": "1.4"
+            "schemaVersion": "1.5"
           }
         ],
         "summary": "Show one work: its state, who holds it, its draft and brief, what it waits for, its results",
@@ -84630,6 +84953,17 @@
                   "$ref": "#/schemas/Wait"
                 },
                 "type": "array"
+              },
+              "workflowPlan": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkStagePlan"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Stage plan, intake metadata, and sealed prior-art receipt when declared on the work (0.81)."
               }
             },
             "required": [
@@ -84679,6 +85013,13 @@
             ],
             "description": "`hand_over`: who holds the work from here on.",
             "properties": {
+              "stage": {
+                "description": "Optional target stage id when handing off a staged work (0.81).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "to": {
                 "type": "string"
               }
@@ -84830,6 +85171,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -84920,6 +85263,13 @@
                   "null"
                 ]
               },
+              "intake": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Validated intake key-value fields required by the matched `workflows.work_stages` profile (0.81).",
+                "type": "object"
+              },
               "list": {
                 "description": "The things a work about many things is about: a set, in the order it was given.",
                 "items": {
@@ -84947,6 +85297,17 @@
                   "null"
                 ]
               },
+              "prior_art_receipt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkReceipt"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sealed prior-art receipt verified at opening when required by the matched profile (0.81)."
+              },
               "reopens": {
                 "anyOf": [
                   {
@@ -84962,6 +85323,20 @@
                   "$ref": "#/schemas/SearchNote"
                 },
                 "type": "array"
+              },
+              "stages": {
+                "description": "Ordered workflow stages and assigned owners validated at opening (0.81).",
+                "items": {
+                  "$ref": "#/schemas/WorkStageAssignment"
+                },
+                "type": "array"
+              },
+              "surface": {
+                "description": "Declared work surface/profile (e.g. `none`, `screen`, or a configured `workflows.work_stages` key) (0.81).",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "targets": {
                 "description": "Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another. A work of no repository has\n`directive:<id>` or an address.",
@@ -85011,6 +85386,24 @@
             },
             "required": [
               "whom"
+            ],
+            "type": "object"
+          },
+          "WorkReceipt": {
+            "description": "A verified JSON receipt attached to a work at opening (0.81).",
+            "properties": {
+              "path": {
+                "description": "Path supplied by the caller.",
+                "type": "string"
+              },
+              "sha256": {
+                "description": "Content digest (`sha256:<hex>`).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "sha256"
             ],
             "type": "object"
           },
@@ -85222,6 +85615,112 @@
             ],
             "type": "object"
           },
+          "WorkStageAssignment": {
+            "description": "One stage-to-owner assignment recorded on `WorkOpening` (0.81).",
+            "properties": {
+              "owner": {
+                "description": "Actor assigned to own this stage.",
+                "type": "string"
+              },
+              "role": {
+                "description": "Optional workflow role required for this stage.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stage": {
+                "description": "Stage identifier (matches `workflows.work_stages.<profile>.stages[].id`).",
+                "type": "string"
+              },
+              "workflow": {
+                "description": "Optional workflow reference governing this stage.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "stage",
+              "owner"
+            ],
+            "type": "object"
+          },
+          "WorkStagePlan": {
+            "description": "Stage plan and intake metadata exposed on `canon works get --json` (0.81).",
+            "properties": {
+              "activeStage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "intake": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "priorArtReceipt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/WorkReceipt"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "stages": {
+                "items": {
+                  "$ref": "#/schemas/WorkStagePlanEntry"
+                },
+                "type": "array"
+              },
+              "surface": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "WorkStagePlanEntry": {
+            "description": "One stage entry inside `WorkStagePlan` (0.81).",
+            "properties": {
+              "allowedActors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stage": {
+                "type": "string"
+              },
+              "workflow": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "stage",
+              "owner"
+            ],
+            "type": "object"
+          },
           "WorkState": {
             "enum": [
               "open",
@@ -85306,6 +85805,20 @@
             "required": true,
             "x-canon": {
               "option": "--receiver"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "defaultNote": "the work's active stage",
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Target stage id of a staged work (defaults to the work's active stage)",
+            "name": "stage",
+            "x-canon": {
+              "option": "--stage"
             }
           },
           {
@@ -85439,6 +85952,9 @@
           "WORK_HOLD_STALE",
           "WORK_NOT_FOUND",
           "WORK_RECORD_CONFLICT",
+          "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_REQUIRED",
+          "WORK_STAGE_ROLE_DENIED",
           "WORK_STATE_CONFLICT",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
@@ -85633,6 +86149,11 @@
               "session": {
                 "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "stage": {
+                "description": "Target stage id of a staged work (defaults to the work's active stage)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               }
             },
@@ -86467,6 +86988,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -87205,6 +87728,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -87449,6 +87974,55 @@
             }
           },
           {
+            "cli": {
+              "valueName": "NAME"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Declared work surface/profile (`none`, or a key configured under `workflows.work_stages`)",
+            "name": "surface",
+            "x-canon": {
+              "option": "--surface"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "domain": {
+              "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$"
+            },
+            "help": "Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile",
+            "name": "stage",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--stage"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "TEXT"
+            },
+            "help": "Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile",
+            "name": "intake",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--intake"
+            }
+          },
+          {
+            "cli": {
+              "valueName": "PATH"
+            },
+            "help": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+            "name": "priorArtReceipt",
+            "valueType": "path",
+            "x-canon": {
+              "option": "--prior-art-receipt"
+            }
+          },
+          {
             "help": "Keep in the records only the id, the state and the times; on a canon server alone",
             "name": "private",
             "valueType": "boolean",
@@ -87586,6 +88160,9 @@
           "WORK_REOPEN_REASON_REQUIRED",
           "WORK_REPOSITORY_REQUIRED",
           "WORK_SEARCH_REQUIRED",
+          "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_REQUIRED",
+          "WORK_STAGE_ROLE_DENIED",
           "WORK_TRIAL_REQUIRED",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
@@ -88119,6 +88696,13 @@
                 "pattern": "^[!-~]{1,255}$",
                 "type": "string"
               },
+              "intake": {
+                "description": "Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "items": {
                 "description": "What the work is about: `<source>#<item>`, or `<owner/name>:<source>#<item>` in another repository; an issue or pull request, `issues#<number>`, also as `<owner/name>#<number>` or its address on github.com; for a work of no repository `directive:<number>` or an address",
                 "items": {
@@ -88151,6 +88735,10 @@
                 "description": "Why the work is opened although no milestone applies, where a repository asks for one (`roadmap.works: require`); kept and shown by `works get`",
                 "type": "string"
               },
+              "priorArtReceipt": {
+                "description": "Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile",
+                "type": "string"
+              },
               "private": {
                 "description": "Keep in the records only the id, the state and the times; on a canon server alone",
                 "type": "boolean"
@@ -88171,6 +88759,19 @@
               "session": {
                 "description": "The author's session (default: the CANON_SESSION environment variable, else the harness's own: PI_SESSION_ID, CLAUDE_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID, the first one set); one of them is required, and a value that differs from the harness's is refused. A delegated approval is refused when its actor or its session wrote the brief",
                 "pattern": "^[^\\p{Cc}\\p{White_Space}]([^\\p{Cc}]*[^\\p{Cc}\\p{White_Space}])?$",
+                "type": "string"
+              },
+              "stage": {
+                "description": "Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile",
+                "items": {
+                  "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "surface": {
+                "description": "Declared work surface/profile (`none`, or a key configured under `workflows.work_stages`)",
+                "pattern": "^\\p{White_Space}*([^\\p{Cc}\\p{Zl}\\p{Zp}]*[^\\p{Cc}\\p{White_Space}])\\p{White_Space}*$",
                 "type": "string"
               },
               "title": {
@@ -88204,6 +88805,8 @@
                   "build",
                   "documentation",
                   "research",
+                  "experiment",
+                  "proof",
                   "survey",
                   "fix"
                 ],
@@ -88448,6 +89051,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -90515,6 +91120,8 @@
               "build",
               "documentation",
               "research",
+              "experiment",
+              "proof",
               "survey",
               "fix"
             ],
@@ -92158,8 +92765,12 @@
           "UPSTREAM_UNAVAILABLE",
           "WORKS_DB_CORRUPT",
           "WORKS_DB_UNAVAILABLE",
+          "WORK_FILE_INVALID",
           "WORK_NOT_FOUND",
           "WORK_RECORD_CONFLICT",
+          "WORK_STAGE_INPUT_REQUIRED",
+          "WORK_STAGE_REQUIRED",
+          "WORK_STAGE_ROLE_DENIED",
           "WORK_STATE_CONFLICT",
           "WRITE_CONFIRMATION_TIMEOUT",
           "WRITE_DENIED",
@@ -95332,6 +95943,12 @@
             "on": "collection",
             "operation": "works.calibrate",
             "summary": "Calibrate raw duration estimates against actuals from closed works or an external TSV file"
+          },
+          {
+            "effect": "read",
+            "on": "item",
+            "operation": "works.check-dispatch",
+            "summary": "Check whether an actor is allowed to hold or receive the active (or named) stage of a work"
           },
           {
             "effect": "write",
@@ -98770,6 +99387,46 @@
             "retryable": false
           },
           {
+            "code": "WORK_STAGE_INPUT_REQUIRED",
+            "fix": "Pass the missing `--intake <key>=<value>` fields or `--prior-art-receipt <path>` and run the command again.",
+            "meaning": "the matched `workflows.work_stages` profile requires `--intake <key>=<value>` fields or `--prior-art-receipt <path>` that were not provided; nothing was recorded",
+            "reasons": [
+              {
+                "fix": "Pass `--intake <key>=<value>` for every field the message names.",
+                "meaning": "a required `--intake <key>=<value>` field declared by the matched `workflows.work_stages` profile (or `requester`/`order` under `require_order`) is absent",
+                "reason": "WORK_STAGE_FIELD_MISSING"
+              },
+              {
+                "fix": "Generate a JSON prior-art receipt and pass its path with `--prior-art-receipt <path>`.",
+                "meaning": "the matched `workflows.work_stages` profile requires `--prior-art-receipt <path>` and none was given",
+                "reason": "WORK_STAGE_RECEIPT_MISSING"
+              }
+            ],
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "WORK_STAGE_REQUIRED",
+            "fix": "Pass `--surface <none|profile>` and `--stage <stage>=<actor>` for every required stage.",
+            "meaning": "`canon.yaml` configures `workflows.work_stages` or `workflows.require_surface: true`, and `--surface` or one or more required `--stage <stage>=<actor>` assignments were omitted; nothing was recorded",
+            "refused": true,
+            "retryable": false
+          },
+          {
+            "code": "WORK_STAGE_ROLE_DENIED",
+            "fix": "Use an actor allowed for that stage, pass `--no-claim` when opening on behalf of another stage owner, or inspect `canon works check-dispatch <id> --receiver <actor>`.",
+            "meaning": "an actor assigned to, claiming, receiving, or ordering a staged work does not match the stage's allowed role or actor rule (reason `WORK_STAGE_ROLE_MISMATCH`); nothing was recorded",
+            "reasons": [
+              {
+                "fix": "Assign, claim, hand over, or order using an actor allowed for that stage (`canon works check-dispatch <id> --receiver <actor>`).",
+                "meaning": "the assigned stage owner, claiming/receiving actor, or order requester does not match the stage's `allowed_actors`, workflow `roles.<role>.actor`, or non-self-order constraint",
+                "reason": "WORK_STAGE_ROLE_MISMATCH"
+              }
+            ],
+            "refused": true,
+            "retryable": false
+          },
+          {
             "code": "WORK_STATE_CONFLICT",
             "fix": "`canon works get <id>` shows its state; open a new work, or claim one that nobody holds.",
             "meaning": "the work is closed or withdrawn, or, for a take-over, nobody holds it; nothing was written",
@@ -99356,7 +100013,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.80.0"
+    "version": "0.81.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

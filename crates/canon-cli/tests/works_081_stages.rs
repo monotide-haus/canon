@@ -124,7 +124,10 @@ steps:
     )
     .expect("write design doc");
     git(repo.path(), &["add", "-A"]);
-    git(repo.path(), &["commit", "-qm", "configure staged workflows"]);
+    git(
+        repo.path(),
+        &["commit", "-qm", "configure staged workflows"],
+    );
     repo
 }
 
@@ -366,7 +369,13 @@ fn screen_stage_gate_blocks_missing_surface_stages_wrong_roles_and_self_order() 
     // 11. `works check-dispatch` denies product-owner on mockup, allows team/design-alpha.
     let (code, chk_bad) = run_json(
         repo.path(),
-        &["works", "check-dispatch", &work_id, "--receiver", "product-owner"],
+        &[
+            "works",
+            "check-dispatch",
+            &work_id,
+            "--receiver",
+            "product-owner",
+        ],
     );
     assert_eq!(code, 0, "{chk_bad}");
     assert_eq!(chk_bad["data"]["allowed"], false, "{chk_bad}");
@@ -687,14 +696,7 @@ steps:
     let (code, _) = run_json(
         repo.path(),
         &[
-            "subjects",
-            "create",
-            "--id",
-            "sub-1",
-            "--domain",
-            "core",
-            "--title",
-            "Sub 1",
+            "subjects", "create", "--id", "sub-1", "--domain", "core", "--title", "Sub 1",
         ],
     );
     assert_eq!(code, 0);
@@ -760,7 +762,10 @@ steps:
         ],
     );
     assert_eq!(code, 2, "{self_v}");
-    assert_eq!(self_v["error"]["reason"], "WORKFLOW_SELF_VERIFY", "{self_v}");
+    assert_eq!(
+        self_v["error"]["reason"], "WORKFLOW_SELF_VERIFY",
+        "{self_v}"
+    );
 
     // Subagent with SAME actor (`owner-agent`) but DISTINCT session (`ses-subagent`) MUST PASS both verify & separate!
     let (code, sub_v) = run_json(

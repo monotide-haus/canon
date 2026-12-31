@@ -666,16 +666,14 @@ pub fn review_gap(
             return None;
         }
         let evidence = scenario_evidence(ctx, scenario);
-        let is_independent_of = |e: &canon_model::EvidenceRecord, r: &Review| {
-            match (
-                e.envelope.actor.session_id.as_ref(),
-                r.envelope.actor.session_id.as_ref(),
-            ) {
-                (Some(ev_sess), Some(rev_sess)) => ev_sess != rev_sess,
-                _ => {
-                    e.envelope.actor.agent_id != r.reviewer
-                        && e.envelope.actor.agent_id != r.envelope.actor.agent_id
-                }
+        let is_independent_of = |e: &canon_model::EvidenceRecord, r: &Review| match (
+            e.envelope.actor.session_id.as_ref(),
+            r.envelope.actor.session_id.as_ref(),
+        ) {
+            (Some(ev_sess), Some(rev_sess)) => ev_sess != rev_sess,
+            _ => {
+                e.envelope.actor.agent_id != r.reviewer
+                    && e.envelope.actor.agent_id != r.envelope.actor.agent_id
             }
         };
         if fresh

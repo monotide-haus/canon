@@ -125,9 +125,7 @@ fn actor_matches_pattern(actor: &str, pattern: &str) -> bool {
 }
 
 fn actor_matches_any(actor: &str, patterns: &[String]) -> bool {
-    patterns
-        .iter()
-        .any(|pat| actor_matches_pattern(actor, pat))
+    patterns.iter().any(|pat| actor_matches_pattern(actor, pat))
 }
 
 /// Look up `roles.<role>.actor` regexes from the repo's `workflows.root` definitions.
@@ -221,11 +219,7 @@ fn workflow_role_actor_patterns(
 }
 
 /// Whether `actor` satisfies `rule`'s `allowed_actors` and (when loaded) workflow `roles.<role>.actor`.
-fn actor_fits_stage_rule(
-    actor: &str,
-    rule: &WorkStageRule,
-    wf_patterns: &[String],
-) -> bool {
+fn actor_fits_stage_rule(actor: &str, rule: &WorkStageRule, wf_patterns: &[String]) -> bool {
     let cfg_ok = rule.allowed_actors.is_empty() || actor_matches_any(actor, &rule.allowed_actors);
     let wf_ok = wf_patterns.is_empty() || actor_matches_any(actor, wf_patterns);
     cfg_ok && wf_ok
@@ -301,7 +295,10 @@ fn read_prior_art_receipt(repo: &Path, given: &Path) -> Result<WorkReceipt, CliE
         return Err(at(
             refused(
                 "WORK_FILE_INVALID",
-                format!("prior-art receipt `{}` is not a regular file", given.display()),
+                format!(
+                    "prior-art receipt `{}` is not a regular file",
+                    given.display()
+                ),
             ),
             "/priorArtReceipt",
         ));
@@ -368,7 +365,10 @@ fn read_prior_art_receipt(repo: &Path, given: &Path) -> Result<WorkReceipt, CliE
     })
 }
 
-fn load_defs_if_configured(repo: &Path, wf_config: &Config) -> Result<Option<Definitions>, CliError> {
+fn load_defs_if_configured(
+    repo: &Path,
+    wf_config: &Config,
+) -> Result<Option<Definitions>, CliError> {
     if wf_config.root.is_none() {
         return Ok(None);
     }
@@ -384,7 +384,8 @@ pub(crate) fn validate_open(
     opener: &str,
     claims_on_open: bool,
 ) -> Result<ValidatedStages, CliError> {
-    let surface_required = wf_config.require_surface.unwrap_or(false) || has_surface_profiles(wf_config);
+    let surface_required =
+        wf_config.require_surface.unwrap_or(false) || has_surface_profiles(wf_config);
     if surface_required && args.surface.is_none() {
         let choices = surface_choices(wf_config);
         return Err(at(
@@ -918,8 +919,13 @@ pub(crate) fn evaluate_dispatch(
         .as_deref()
         .or_else(|| rule.and_then(|r| r.role.as_deref()));
     let has_allowed_actors = rule.is_some_and(|r| !r.allowed_actors.is_empty());
-    let wf_patterns =
-        workflow_role_actor_patterns(defs.as_ref(), &assigned.stage, wf_ref, role_ref, has_allowed_actors)?;
+    let wf_patterns = workflow_role_actor_patterns(
+        defs.as_ref(),
+        &assigned.stage,
+        wf_ref,
+        role_ref,
+        has_allowed_actors,
+    )?;
     let allowed_actors = rule
         .map(|r| effective_patterns(r, &wf_patterns))
         .unwrap_or_else(|| wf_patterns.clone());
@@ -1005,10 +1011,11 @@ pub(crate) fn require_hand_stage_order(
     if target_idx == current_idx || target_idx == current_idx + 1 {
         return Ok(());
     }
-    let next_expected = opening.stages.get(current_idx + 1).map(|s| s.stage.as_str());
-    let expected: Vec<&str> = std::iter::once(current_id)
-        .chain(next_expected)
-        .collect();
+    let next_expected = opening
+        .stages
+        .get(current_idx + 1)
+        .map(|s| s.stage.as_str());
+    let expected: Vec<&str> = std::iter::once(current_id).chain(next_expected).collect();
     let msg = if target_idx > current_idx + 1 {
         let skipped: Vec<&str> = opening.stages[current_idx + 1..target_idx]
             .iter()

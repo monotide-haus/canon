@@ -198,7 +198,10 @@ pub(crate) static TABLES: Tables = Tables {
         // -------------------------------------------------------------------- the people and things a work names: --whom, --on
         name(&["works ask"], "whom"),
         name(&["works search"], "word"),
-        name(&["works hand", "works list", "works check-dispatch"], "receiver"),
+        name(
+            &["works hand", "works list", "works check-dispatch"],
+            "receiver",
+        ),
         name(&["works open", "works describe"], "surface"),
         sentence(
             &[

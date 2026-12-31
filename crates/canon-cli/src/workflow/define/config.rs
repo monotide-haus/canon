@@ -153,8 +153,7 @@ pub fn validate_work_stages(
                 if role.trim().is_empty() || role.trim() != role {
                     return Err((
                         format!("{sbase}/role"),
-                        "stage `role` must be non-empty without surrounding whitespace"
-                            .to_string(),
+                        "stage `role` must be non-empty without surrounding whitespace".to_string(),
                     ));
                 }
             }

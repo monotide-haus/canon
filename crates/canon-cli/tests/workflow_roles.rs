@@ -735,7 +735,10 @@ fn workflow_roles_11_under_mode_all_every_roles_current_pass_counts() {
         "qa",
     ));
     let legal = Who("ver-1", "s-ver-1", None);
-    let (message, _) = denied(&verify(r, legal, PAIR_WF, "build", "legal"), SEPARATION);
+    let (message, _) = denied(
+        &verify(r, legal, PAIR_WF, "build", "legal"),
+        "WORKFLOW_VERIFY_SESSION_COLLISION",
+    );
     assert!(message.contains(&first), "{message}");
 
     assert_ok(&verify(
