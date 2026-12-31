@@ -749,6 +749,13 @@ impl Pages {
                             &format!("`limit` must be a positive integer: {err}"),
                         )
                     })?;
+                    if parsed == 0 {
+                        return Err(refusal(
+                            422,
+                            "INPUT_INVALID",
+                            "`limit` must be a positive integer",
+                        ));
+                    }
                     args.insert("limit".to_string(), Value::Number(parsed.into()));
                 }
                 _ => {}
@@ -760,8 +767,24 @@ impl Pages {
                 Value::Array(ids.into_iter().map(Value::String).collect()),
             );
         }
+        let repository = self.resolve_directives_repo(repo_param.as_deref(), caller)?;
+        let mut document =
+            self.operation(&repository, caller, "directives.list", Value::Object(args))?;
+        directives_text::enrich_directive_envelope(
+            self.directives.as_ref(),
+            "directives.list",
+            &mut document,
+        );
+        Ok(json_response(200, &document))
+    }
+
+    fn resolve_directives_repo(
+        &self,
+        repo_param: Option<&str>,
+        caller: &Caller,
+    ) -> Result<Repository, WebResponse> {
         let repository = match repo_param {
-            Some(name) => Repository::parse(&name).map_err(|_parse| {
+            Some(name) => Repository::parse(name).map_err(|_parse| {
                 refusal(422, "INPUT_INVALID", "`repo` must be `<owner>/<name>`")
             })?,
             None => match self
@@ -782,19 +805,13 @@ impl Pages {
         if !caller.may(&repository) {
             return Err(not_found());
         }
-        let mut document =
-            self.operation(&repository, caller, "directives.list", Value::Object(args))?;
-        directives_text::enrich_directive_envelope(
-            self.directives.as_ref(),
-            "directives.list",
-            &mut document,
-        );
-        Ok(json_response(200, &document))
+        Ok(repository)
     }
 
     /// Live batch text assembly (`GET /web/api/directives/texts?ids=...`), never persisted locally.
-    fn directives_texts(&self, query: &str) -> Result<WebResponse, WebResponse> {
+    fn directives_texts(&self, query: &str, caller: &Caller) -> Result<WebResponse, WebResponse> {
         let mut ids: Vec<String> = Vec::new();
+        let mut repo_param: Option<String> = None;
         for pair in query.split('&').filter(|p| !p.is_empty()) {
             let (raw_k, raw_v) = pair.split_once('=').unwrap_or((pair, ""));
             let Some(k) = decoded(raw_k) else {
@@ -811,12 +828,19 @@ impl Pages {
                     "invalid query parameter encoding",
                 ));
             };
-            if k == "ids" {
-                for part in v.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                    ids.push(part.to_string());
+            match k.as_str() {
+                "ids" => {
+                    for part in v.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                        ids.push(part.to_string());
+                    }
                 }
+                "repo" if !v.trim().is_empty() => {
+                    repo_param = Some(v);
+                }
+                _ => {}
             }
         }
+        let _authorized_repo = self.resolve_directives_repo(repo_param.as_deref(), caller)?;
         if ids.len() > directives_text::DIRECTIVE_TEXT_BATCH_MAX {
             return Err(refusal(
                 422,
@@ -1047,7 +1071,7 @@ impl Pages {
             if !reads {
                 return Err(wrong_method());
             }
-            return self.directives_texts(query);
+            return self.directives_texts(query, caller);
         }
         if let ["me"] = segments.as_slice() {
             if !reads {

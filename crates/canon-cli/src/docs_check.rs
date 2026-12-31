@@ -199,7 +199,7 @@ fn resolve_git_root(first_path: &Path) -> Result<PathBuf, CliError> {
 fn verify_git_rev(git_root: &Path, rev: &str) -> Result<(), CliError> {
     let commit = format!("{rev}^{{commit}}");
     GitCall::new(git_root)
-        .args(["rev-parse", "--verify", &commit])
+        .args(["rev-parse", "--verify", "--end-of-options", &commit])
         .run()
         .map_err(|_git_err| {
             refused(

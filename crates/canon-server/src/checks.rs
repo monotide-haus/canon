@@ -581,8 +581,9 @@ impl Worker<'_> {
                 return;
             }
         };
-        let standing = self.standing_directives(target_repo);
+        let skip_directives = self.non_mergeable_directives(target_repo);
         let repo_lower = repository.to_string().to_ascii_lowercase();
+        let target_repo_lower = target_repo.to_string().to_ascii_lowercase();
         let pr_url_needle = format!("{repo_lower}/pull/{number}");
         let pr_short_needle = format!("{repo_lower}#{number}");
         let mut matched_directives = BTreeSet::new();
@@ -593,7 +594,7 @@ impl Worker<'_> {
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
-                .filter(|id| !standing.contains(*id))
+                .filter(|id| !skip_directives.contains(*id))
                 .collect();
             if linked_directives.is_empty() {
                 continue;
@@ -601,6 +602,7 @@ impl Worker<'_> {
             if work_matches_merged_pr(
                 work,
                 &repo_lower,
+                &target_repo_lower,
                 &pr_url_needle,
                 &pr_short_needle,
                 head_branch,
@@ -620,6 +622,7 @@ impl Worker<'_> {
                 "rev": rev,
                 "releaseRepo": repository.to_string(),
                 "actor": "canon-server",
+                "session": "canon-server-webhook",
             }));
             match self
                 .gate
@@ -656,6 +659,7 @@ impl Worker<'_> {
             }
         };
         let repo_lower = repository.to_string().to_ascii_lowercase();
+        let target_repo_lower = target_repo.to_string().to_ascii_lowercase();
         for row in list_doc["data"]["directives"]
             .as_array()
             .into_iter()
@@ -664,7 +668,7 @@ impl Worker<'_> {
             let Some(directive) = row["directive"].as_str() else {
                 continue;
             };
-            if !directive_matches_release_repo(row, &repo_lower) {
+            if !directive_matches_release_repo(row, &repo_lower, &target_repo_lower) {
                 continue;
             }
             let key = format!("webhook:tag-released:{repo_lower}:{tag}:{rev}:{directive}");
@@ -675,6 +679,7 @@ impl Worker<'_> {
                 "rev": rev,
                 "releaseRepo": repository.to_string(),
                 "actor": "canon-server",
+                "session": "canon-server-webhook",
             }));
             match self
                 .gate
@@ -692,11 +697,11 @@ impl Worker<'_> {
         }
     }
 
-    fn standing_directives(&self, target_repo: &Repository) -> BTreeSet<String> {
+    fn non_mergeable_directives(&self, target_repo: &Repository) -> BTreeSet<String> {
         let Ok(doc) = self.gate.call_system(
             target_repo,
             "directives.list",
-            json_map(json!({"all": true, "directiveKind": "standing"})),
+            json_map(json!({"all": true})),
             None,
         ) else {
             return BTreeSet::new();
@@ -705,6 +710,7 @@ impl Worker<'_> {
             .as_array()
             .into_iter()
             .flatten()
+            .filter(|row| directive_should_skip_merge(row))
             .filter_map(|row| row["directive"].as_str())
             .map(ToString::to_string)
             .collect()
@@ -1298,23 +1304,50 @@ fn json_map(value: Value) -> Map<String, Value> {
     }
 }
 
+fn contains_pr_ref(haystack_lower: &str, needle_lower: &str) -> bool {
+    let mut start = 0;
+    while let Some(offset) = haystack_lower[start..].find(needle_lower) {
+        let end = start + offset + needle_lower.len();
+        let next_is_digit = haystack_lower
+            .as_bytes()
+            .get(end)
+            .is_some_and(u8::is_ascii_digit);
+        if !next_is_digit {
+            return true;
+        }
+        start += offset + needle_lower.len();
+    }
+    false
+}
+
+fn directive_should_skip_merge(row: &Value) -> bool {
+    if row["directiveKind"].as_str() == Some("standing") {
+        return true;
+    }
+    matches!(
+        row["state"].as_str(),
+        Some("released" | "deployed" | "done" | "answered" | "dropped" | "superseded" | "nothing")
+    )
+}
+
 fn work_matches_merged_pr(
     work: &Value,
     repo_lower: &str,
+    target_repo_lower: &str,
     pr_url_needle: &str,
     pr_short_needle: &str,
     head_branch: Option<&str>,
 ) -> bool {
-    let mentions_pr = |arr: Option<&Vec<Value>>| {
-        arr.into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .any(|s| {
-                let lower = s.to_ascii_lowercase();
-                lower.contains(pr_url_needle) || lower.contains(pr_short_needle)
-            })
-    };
-    if mentions_pr(work["refs"].as_array()) || mentions_pr(work["results"].as_array()) {
+    let mentions_pr = work["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .any(|s| {
+            let lower = s.to_ascii_lowercase();
+            contains_pr_ref(&lower, pr_url_needle) || contains_pr_ref(&lower, pr_short_needle)
+        });
+    if mentions_pr {
         return true;
     }
     let Some(branch) = head_branch.filter(|b| !b.is_empty()) else {
@@ -1329,25 +1362,26 @@ fn work_matches_merged_pr(
     if !branch_matches {
         return false;
     }
-    work["for"]
+    let for_repos: Vec<&str> = work["forRepositories"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(Value::as_str)
-        .any(|r| r.eq_ignore_ascii_case(repo_lower))
-        || work["repository"]
-            .as_str()
-            .is_some_and(|r| r.eq_ignore_ascii_case(repo_lower))
+        .collect();
+    if !for_repos.is_empty() {
+        return for_repos.iter().any(|r| r.eq_ignore_ascii_case(repo_lower));
+    }
+    let work_repo = work["repository"].as_str().unwrap_or(target_repo_lower);
+    work_repo.eq_ignore_ascii_case(repo_lower)
 }
 
-fn directive_matches_release_repo(row: &Value, repo_lower: &str) -> bool {
-    if let Some(release_repo) = row["release"]["repository"].as_str() {
-        return release_repo.eq_ignore_ascii_case(repo_lower);
+fn directive_matches_release_repo(row: &Value, repo_lower: &str, target_repo_lower: &str) -> bool {
+    if let Some(merged_repo) = row["merged"]["repository"].as_str() {
+        return merged_repo.eq_ignore_ascii_case(repo_lower);
     }
     row["works"].as_array().into_iter().flatten().any(|work| {
-        work["repository"]
-            .as_str()
-            .is_some_and(|r| r.eq_ignore_ascii_case(repo_lower))
+        let work_repo = work["repository"].as_str().unwrap_or(target_repo_lower);
+        work_repo.eq_ignore_ascii_case(repo_lower)
     })
 }
 
@@ -1506,42 +1540,58 @@ mod tests {
     #[test]
     fn work_matches_merged_pr_by_url_short_ref_or_branch_and_repo() {
         let work_url = json!({
-            "refs": ["https://github.com/acme/widget/pull/42"],
-            "results": [],
+            "results": ["code: https://github.com/acme/widget/pull/42"],
             "branches": [],
-            "for": ["acme/widget"]
+            "forRepositories": ["acme/widget"]
         });
         assert!(work_matches_merged_pr(
             &work_url,
             "acme/widget",
+            "acme/hub",
             "acme/widget/pull/42",
             "acme/widget#42",
+            None
+        ));
+        // Digit boundary: PR #4 must not match #42 or /pull/42.
+        assert!(!work_matches_merged_pr(
+            &work_url,
+            "acme/widget",
+            "acme/hub",
+            "acme/widget/pull/4",
+            "acme/widget#4",
             None
         ));
 
         let work_short = json!({
-            "refs": [],
-            "results": ["code: acme/widget#42"],
-            "branches": [],
-            "for": []
+            "results": ["code: acme/widget#42 (merged)"],
+            "branches": []
         });
         assert!(work_matches_merged_pr(
             &work_short,
             "acme/widget",
+            "acme/hub",
             "acme/widget/pull/42",
             "acme/widget#42",
             None
         ));
+        assert!(!work_matches_merged_pr(
+            &work_short,
+            "acme/widget",
+            "acme/hub",
+            "acme/widget/pull/4",
+            "acme/widget#4",
+            None
+        ));
 
         let work_branch = json!({
-            "refs": [],
             "results": [],
             "branches": ["feat/checkout"],
-            "for": ["acme/widget"]
+            "forRepositories": ["acme/widget"]
         });
         assert!(work_matches_merged_pr(
             &work_branch,
             "acme/widget",
+            "acme/hub",
             "acme/widget/pull/42",
             "acme/widget#42",
             Some("feat/checkout")
@@ -1549,27 +1599,98 @@ mod tests {
         assert!(!work_matches_merged_pr(
             &work_branch,
             "acme/other",
+            "acme/hub",
             "acme/other/pull/42",
             "acme/other#42",
             Some("feat/checkout")
         ));
+
+        // Same-repo work omits `repository` and `forRepositories`: falls back to target_repo.
+        let work_same_repo = json!({
+            "results": [],
+            "branches": ["feat/same-repo"]
+        });
+        assert!(work_matches_merged_pr(
+            &work_same_repo,
+            "acme/widget",
+            "acme/widget",
+            "acme/widget/pull/99",
+            "acme/widget#99",
+            Some("feat/same-repo")
+        ));
     }
 
     #[test]
-    fn directive_matches_release_repo_by_release_or_work_repo() {
-        let with_release = json!({
+    fn directive_matches_release_repo_by_merged_or_work_repo_with_target_fallback() {
+        let with_merged = json!({
             "directive": "d-1",
-            "release": {"repository": "Acme/Widget"}
+            "merged": {"pr": 42, "commit": HEAD, "repository": "Acme/Widget"}
         });
-        assert!(directive_matches_release_repo(&with_release, "acme/widget"));
-        assert!(!directive_matches_release_repo(&with_release, "acme/other"));
+        assert!(directive_matches_release_repo(
+            &with_merged,
+            "acme/widget",
+            "acme/hub"
+        ));
+        assert!(!directive_matches_release_repo(
+            &with_merged,
+            "acme/other",
+            "acme/hub"
+        ));
 
         let with_work = json!({
             "directive": "d-2",
             "works": [{"id": "w1", "repository": "acme/widget"}]
         });
-        assert!(directive_matches_release_repo(&with_work, "acme/widget"));
-        assert!(!directive_matches_release_repo(&with_work, "acme/other"));
+        assert!(directive_matches_release_repo(
+            &with_work,
+            "acme/widget",
+            "acme/hub"
+        ));
+        assert!(!directive_matches_release_repo(
+            &with_work,
+            "acme/other",
+            "acme/hub"
+        ));
+
+        // Same-repo work omits `repository` and falls back to target_repo.
+        let with_same_repo_work = json!({
+            "directive": "d-3",
+            "works": [{"id": "w2"}]
+        });
+        assert!(directive_matches_release_repo(
+            &with_same_repo_work,
+            "acme/widget",
+            "acme/widget"
+        ));
+        assert!(!directive_matches_release_repo(
+            &with_same_repo_work,
+            "acme/other",
+            "acme/widget"
+        ));
+    }
+
+    #[test]
+    fn directive_should_skip_merge_guards_standing_and_released_states() {
+        assert!(directive_should_skip_merge(&json!({
+            "directive": "d-standing",
+            "directiveKind": "standing",
+            "state": "registered"
+        })));
+        assert!(directive_should_skip_merge(&json!({
+            "directive": "d-released",
+            "directiveKind": "actionable",
+            "state": "released"
+        })));
+        assert!(directive_should_skip_merge(&json!({
+            "directive": "d-done",
+            "directiveKind": "actionable",
+            "state": "done"
+        })));
+        assert!(!directive_should_skip_merge(&json!({
+            "directive": "d-open",
+            "directiveKind": "actionable",
+            "state": "open"
+        })));
     }
 
     #[test]

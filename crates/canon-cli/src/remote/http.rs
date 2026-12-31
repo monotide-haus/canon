@@ -106,7 +106,7 @@ impl NoAnswer {
         if answer.status >= 500 || answer.status == 429 {
             NoAnswer::Away {
                 error,
-                sent,
+                sent: sent && answer.status != 429,
                 retry_after: answer.retry_after,
             }
         } else {

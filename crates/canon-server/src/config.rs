@@ -482,11 +482,23 @@ fn directives_config(
             String::new()
         }
     });
-    for name in written.headers.keys() {
+    if token_prefix.bytes().any(|b| b < 0x20 || b == 0x7f) {
+        return Err(wrong(
+            "tokenPrefix",
+            "must not contain control characters or newlines",
+        ));
+    }
+    for (name, value) in &written.headers {
         if !is_header_name(name) {
             return Err(wrong(
                 "headers",
                 &format!("contains invalid header name `{name}`"),
+            ));
+        }
+        if value.bytes().any(|b| b < 0x20 || b == 0x7f) {
+            return Err(wrong(
+                "headers",
+                &format!("header `{name}` must not contain control characters or newlines"),
             ));
         }
     }
