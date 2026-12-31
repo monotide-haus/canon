@@ -5,8 +5,9 @@ use std::process::ExitCode;
 use crate::cli::works::{WorksBackupArgs, WorksImportArgs, WorksIndexArgs};
 use crate::cli::WorkCommand;
 use crate::works::{
-    align, claim, close, closing_query, describe, get, hand, import, list, look, machine, open,
-    release, save, search, searched, settle, settle_released, stops, take_over, verify, withdraw,
+    align, check_dispatch, claim, close, closing_query, describe, get, hand, import, list, look,
+    machine, open, release, save, search, searched, settle, settle_released, stops, take_over,
+    verify, withdraw,
 };
 
 pub fn run(cmd: WorkCommand) -> ExitCode {
@@ -36,6 +37,7 @@ pub fn run(cmd: WorkCommand) -> ExitCode {
         WorkCommand::Verify(args) => verify::run(&args),
         WorkCommand::Report(args) => closing_query::run(&args),
         WorkCommand::Withdraw(args) => withdraw::run(&args),
+        WorkCommand::CheckDispatch(args) => check_dispatch::run(&args),
         WorkCommand::Calibrate(args) => crate::roadmap::calibration::run(&args),
     })
 }

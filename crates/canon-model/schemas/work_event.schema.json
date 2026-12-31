@@ -1522,6 +1522,13 @@
       "description": "`hand_over`: who holds the work from here on.",
       "type": "object",
       "properties": {
+        "stage": {
+          "description": "Optional target stage id when handing off a staged work (0.81).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "to": {
           "type": "string"
         }
@@ -1708,6 +1715,8 @@
         "build",
         "documentation",
         "research",
+        "experiment",
+        "proof",
         "survey",
         "fix"
       ]
@@ -1777,6 +1786,13 @@
             "type": "string"
           }
         },
+        "intake": {
+          "description": "Validated intake key-value fields required by the matched `workflows.work_stages` profile (0.81).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "list": {
           "description": "The things a work about many things is about: a set, in the order it was given.",
           "type": "array",
@@ -1804,6 +1820,17 @@
             "null"
           ]
         },
+        "prior_art_receipt": {
+          "description": "Sealed prior-art receipt verified at opening when required by the matched profile (0.81).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkReceipt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "reopens": {
           "anyOf": [
             {
@@ -1819,6 +1846,20 @@
           "items": {
             "$ref": "#/$defs/SearchNote"
           }
+        },
+        "stages": {
+          "description": "Ordered workflow stages and assigned owners validated at opening (0.81).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkStageAssignment"
+          }
+        },
+        "surface": {
+          "description": "Declared work surface/profile (e.g. `none`, `screen`, or a configured `workflows.work_stages` key) (0.81).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "targets": {
           "description": "Items, as `<source>#<item>` of this repository or `<repository>:<source>#<item>` of another. A work of no repository has\n`directive:<id>` or an address.",
@@ -1868,6 +1909,24 @@
       },
       "required": [
         "whom"
+      ]
+    },
+    "WorkReceipt": {
+      "description": "A verified JSON receipt attached to a work at opening (0.81).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Path supplied by the caller.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Content digest (`sha256:<hex>`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
       ]
     },
     "WorkResult": {
@@ -2076,6 +2135,38 @@
       },
       "required": [
         "of"
+      ]
+    },
+    "WorkStageAssignment": {
+      "description": "One stage-to-owner assignment recorded on `WorkOpening` (0.81).",
+      "type": "object",
+      "properties": {
+        "owner": {
+          "description": "Actor assigned to own this stage.",
+          "type": "string"
+        },
+        "role": {
+          "description": "Optional workflow role required for this stage.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stage": {
+          "description": "Stage identifier (matches `workflows.work_stages.<profile>.stages[].id`).",
+          "type": "string"
+        },
+        "workflow": {
+          "description": "Optional workflow reference governing this stage.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "stage",
+        "owner"
       ]
     },
     "WorkState": {

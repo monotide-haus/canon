@@ -498,6 +498,13 @@ struct Shared<'a> {
 
 impl<'a> Shared<'a> {
     fn between(one: &'a Actor, other: &Actor) -> Option<Self> {
+        let distinct_sessions = matches!(
+            (&one.session_id, &other.session_id),
+            (Some(a), Some(b)) if a != b
+        );
+        if distinct_sessions {
+            return None;
+        }
         let shared = Self {
             actor: (one.agent_id == other.agent_id).then_some(one.agent_id.as_str()),
             session: one

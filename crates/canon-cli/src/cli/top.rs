@@ -117,8 +117,8 @@ pub struct BoardArgs {
     /// Period window start for delta and burn-up reporting: an RFC 3339 date (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)
     #[arg(long, value_name = "TIMESTAMP", value_parser = crate::board::parse_since_shape_only)]
     pub since: Option<String>,
-    /// Aggregate a portfolio board across multiple repositories (comma-separated or repeatable: local paths in local mode, or `<owner>/<name>` names against a canon server)
-    #[arg(long = "repos", value_name = "REPO", value_delimiter = ',', value_parser = crate::cli::trimmed)]
+    /// Aggregate a portfolio board across multiple repositories (repeatable, or comma-separated: local paths in local mode, or `<owner>/<name>` names against a canon server)
+    #[arg(long = "repos", value_name = "REPO", value_parser = crate::cli::trimmed)]
     pub repos: Vec<String>,
 }
 

@@ -666,6 +666,22 @@ pub fn review_gap(
             return None;
         }
         let evidence = scenario_evidence(ctx, scenario);
+        let is_independent_of = |e: &canon_model::EvidenceRecord, r: &Review| match (
+            e.envelope.actor.session_id.as_ref(),
+            r.envelope.actor.session_id.as_ref(),
+        ) {
+            (Some(ev_sess), Some(rev_sess)) => ev_sess != rev_sess,
+            _ => {
+                e.envelope.actor.agent_id != r.reviewer
+                    && e.envelope.actor.agent_id != r.envelope.actor.agent_id
+            }
+        };
+        if fresh
+            .iter()
+            .any(|&r| evidence.iter().all(|e| is_independent_of(e, r)))
+        {
+            return None;
+        }
         let evidence_actors: BTreeSet<&str> = evidence
             .iter()
             .map(|e| e.envelope.actor.agent_id.as_str())
@@ -675,40 +691,20 @@ pub fn review_gap(
             .filter_map(|e| e.envelope.actor.session_id.as_ref())
             .map(canon_model::SessionId::as_str)
             .collect();
-        let distinct_actors = |r: &Review| {
-            !evidence_actors.contains(r.reviewer.as_str())
-                && !evidence_actors.contains(r.envelope.actor.agent_id.as_str())
-        };
-        let distinct_session = |r: &Review| {
-            r.envelope
-                .actor
-                .session_id
-                .as_ref()
-                .is_none_or(|s| !evidence_sessions.contains(s.as_str()))
-        };
-        if fresh
-            .iter()
-            .any(|&r| distinct_actors(r) && distinct_session(r))
-        {
-            return None;
-        }
         let actors = evidence_actors
             .iter()
             .map(|a| format!("`{a}`"))
             .collect::<Vec<_>>()
             .join(", ");
-        // A review by another actor that still failed did so on the session
-        // rule alone; name it, or the operator is told the actors collide
-        // when they do not.
         let shared_sessions: BTreeSet<&str> = fresh
             .iter()
-            .filter(|&&r| distinct_actors(r))
             .filter_map(|r| r.envelope.actor.session_id.as_ref())
             .map(canon_model::SessionId::as_str)
+            .filter(|s| evidence_sessions.contains(s))
             .collect();
         let detail = if shared_sessions.is_empty() {
             format!(
-                "every review of this scenario is by an actor that also attested its evidence ({actors}); `distinct_actor` wants a reviewer other than the evidence actor"
+                "every review of this scenario is by an actor that also attested its evidence ({actors}) without distinct recorded sessions; `distinct_actor` wants an independent session or another actor"
             )
         } else {
             let sessions = shared_sessions
@@ -717,7 +713,7 @@ pub fn review_gap(
                 .collect::<Vec<_>>()
                 .join(", ");
             format!(
-                "every review of this scenario is by an actor that also attested its evidence ({actors}) or from a session that did ({sessions}); `distinct_actor` wants a reviewer other than the evidence actor, in a session other than any evidence session"
+                "every review of this scenario is by an actor that also attested its evidence ({actors}) or from a session that did ({sessions}); `distinct_actor` wants a review from a session other than any evidence session"
             )
         };
         return gap(ReviewGapKind::NotDistinct, detail);
@@ -1009,29 +1005,25 @@ pub fn change_review_gap(
             .into_iter()
             .flat_map(|s| scenario_evidence(ctx, s))
             .collect();
-    let actors: BTreeSet<&str> = evidence
-        .iter()
-        .map(|e| e.envelope.actor.agent_id.as_str())
-        .collect();
-    let sessions: BTreeSet<&str> = evidence
-        .iter()
-        .filter_map(|e| e.envelope.actor.session_id.as_ref())
-        .map(canon_model::SessionId::as_str)
-        .collect();
     let independent = |r: &Review| {
-        !actors.contains(r.reviewer.as_str())
-            && !actors.contains(r.envelope.actor.agent_id.as_str())
-            && r.envelope
-                .actor
-                .session_id
-                .as_ref()
-                .is_none_or(|s| !sessions.contains(s.as_str()))
+        evidence.iter().all(|e| {
+            match (
+                e.envelope.actor.session_id.as_ref(),
+                r.envelope.actor.session_id.as_ref(),
+            ) {
+                (Some(ev_sess), Some(rev_sess)) => ev_sess != rev_sess,
+                _ => {
+                    e.envelope.actor.agent_id != r.reviewer
+                        && e.envelope.actor.agent_id != r.envelope.actor.agent_id
+                }
+            }
+        })
     };
     if standing.iter().any(|r| independent(r)) {
         return None;
     }
     Some(format!(
-        "every review of change `{}` is by an actor, or from a session, that also attested the subject's evidence; `distinct_actor` wants an independent reviewer",
+        "every review of change `{}` is from a session that also attested the subject's evidence (or by the same actor without distinct recorded sessions); `distinct_actor` wants a review from an independent session",
         change.as_str()
     ))
 }

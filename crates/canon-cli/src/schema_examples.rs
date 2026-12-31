@@ -60,6 +60,7 @@ pub(crate) const EXAMPLES: &[(&str, &str)] = &[
     ("works verify", "canon works verify 5ad569a6 --verdict confirmed --note \"Observed live login flow on staging\" --actor bo --session s-2"),
     ("works report", "canon works report --since 7d"),
     ("works withdraw", "canon works withdraw 5ad569a6 --reason \"the screen is gone\" --actor ada --session s-1"),
+    ("works check-dispatch", "canon works check-dispatch 5ad569a6 --receiver ada"),
     ("works calibrate", "canon works calibrate"),
     ("works-index", "canon works-index"),
     ("works-import", "canon works-import --file works.ndjson --actor ada --session s-1"),

@@ -173,6 +173,7 @@ impl Operations {
             | "works.settle-released"
             | "works.verify"
             | "works.report"
+            | "works.check-dispatch"
             | "board"
             | "graph.audit"
             | "roadmap.check"

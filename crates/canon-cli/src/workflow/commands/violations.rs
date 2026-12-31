@@ -361,9 +361,12 @@ impl Standing<'_> {
                 .session_id
                 .as_ref()
                 .map(canon_model::SessionId::as_str);
-            if writer.agent_id == doer.agent_id
-                || (session.is_some() && writer.session_id == doer.session_id)
-            {
+            let distinct_sessions = matches!(
+                (&writer.session_id, &doer.session_id),
+                (Some(a), Some(b)) if a != b
+            );
+            let same_session = session.is_some() && writer.session_id == doer.session_id;
+            if same_session || (!distinct_sessions && writer.agent_id == doer.agent_id) {
                 out.push(self.violation(format!("{prefix}workflow_event {} verifies `{id}` of `{workflow}` from the same actor or session that marked it done (WORKFLOW_SELF_VERIFY)", pass.event_id)));
             }
             if step.verify_mode() != VerifyMode::All {

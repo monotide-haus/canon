@@ -2,6 +2,31 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.81.0 (2026-12-31)
+
+Add generalized `workflows.work_stages` stage-owner and role-enforcement gates on `canon works` (`--surface`, `--stage-owner`, `--intake`, `--prior-art-receipt`, and `canon works check-dispatch`), add `--work-kind experiment` and `--work-kind proof`, allow independent subagent cross-reviews when both records carry distinct non-empty `session_id` values, and fix the `0.80.0` `canon board --repos` ATIP grammar regressions.
+
+### Added
+
+- `canon.yaml` `workflows.work_stages.<profile>` and `workflows.require_surface`: declare stage profiles (matched by `--surface` or `work_kinds`), ordered `stages` (`id`, `workflow`, `role`, `allowed_actors`, `disallow_requester`), `required_fields` (`--intake <key>=<value>`), `require_order` / `allowed_requesters`, and `require_prior_art_receipt` (`--prior-art-receipt <path>`) with no bypass switch.
+- `canon works open` and `canon works describe`: accept `--surface <NAME>`, repeatable `--stage-owner <stage>=<actor>`, repeatable `--intake <key>=<value>`, and `--prior-art-receipt <PATH>`; enforce required work kinds (under `workflows.required: true`), surface declaration (including `--work-kind fix`), required stage owners, and fail-closed stage role checks (`WORK_STAGE_REQUIRED`, `WORK_STAGE_ROLE_DENIED` / `WORK_STAGE_ROLE_MISMATCH`, `WORK_STAGE_INPUT_REQUIRED`).
+- `canon works check-dispatch <ID> --receiver <NAME> [--stage <TEXT>]` and `workflowPlan` on `canon works get --json`: expose the active stage, assigned owner, required role, and dispatch verdict for external dispatch guards (supported in both local CLI and `canon-server` read path).
+- `canon works claim`, `canon works hand --stage <TEXT>`, and `canon works take-over`: enforce active-stage role rules and sequential stage handoff order.
+- `--work-kind experiment` (`WorkKind::Experiment`) and `--work-kind proof` (`WorkKind::Proof`).
+
+### Changed
+
+- Independent review attribution (`canon-gate` and `canon-cli` `authors`): when both records carry distinct non-empty `session_id` values, two sessions sharing the same `actor` are treated as independent for cross-review; empty or missing `session_id` falls back to actor comparison.
+- `canon board --repos`: accept repeatable `--repos <REPO>` (removing comma-splitting `value_delimiter`) to conform to ATIP option grammar.
+
+### Fixed
+
+- Restore ATIP catalog and typed serialization tests on `main` (`REPO` placeholder registration, `PortfolioObject` opaque schema registration, and `board --repos` repeatable option grammar).
+
+### Rollback
+
+- Existing ledger records remain backward-compatible for reads. To roll back `canon-server`, pin the previous Helm chart version and image digest in deployment manifests; to roll back the CLI, install `@monotide/canon@0.79.2` (the last published release; `0.80.0` was not published to npm). Removing `workflows.work_stages` and `workflows.require_surface` from `canon.yaml` disables stage enforcement immediately without altering stored records.
+
 ## 0.80.0 (2026-12-31)
 
 Mark unlinked milestones (`Counted::Nothing`) as `unknown` instead of `planned` (and expose `milestonesUnknown` on `BoardSummary` and portfolio summaries), and add `canon board --repos <REPO,...>` for multi-repository portfolio aggregation in both local and remote modes.

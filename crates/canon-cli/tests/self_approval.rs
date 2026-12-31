@@ -385,14 +385,17 @@ fn gate_self_approval_03_an_unchanged_brief_gets_no_second_record_and_check_writ
     assert_eq!(authors(r, "a").len(), 2);
 }
 
-/// gate.self-approval.04 (F2): the author's actor, in another session, is refused with `SELF_APPROVAL`, the record named, and nothing is written.
+/// gate.self-approval.04 (F2): the author's actor in the author's own session is refused with `SELF_APPROVAL`, the
+/// record named, and nothing is written; a distinct non-empty session under the same actor id (subagent cross-review)
+/// is independent and may approve once reviewed.
 #[test]
-fn gate_self_approval_04_the_authors_actor_is_refused_in_any_session() {
+fn gate_self_approval_04_the_authors_actor_is_refused_in_same_session_and_allowed_in_distinct_session(
+) {
     let dir = repo();
     let r = dir.path();
     review(r, "a", "r3");
     let before = state(r);
-    let out = approve(r, "a1", Some("s9"));
+    let out = approve(r, "a1", Some("s1"));
     refused(&out, "DELEGATION_REQUIRED", "SELF_APPROVAL");
     assert_eq!(error_of(&out, "field"), "/actor");
     let record = &authors(r, "a")[0];
@@ -402,6 +405,10 @@ fn gate_self_approval_04_the_authors_actor_is_refused_in_any_session() {
         text(&out)
     );
     assert_eq!(state(r), before, "a refused call writes nothing");
+
+    // Distinct non-empty session under the same actor id (subagent) is treated as independent.
+    let subagent = approve(r, "a1", Some("s9"));
+    assert!(subagent.status.success(), "{}", text(&subagent));
 }
 
 /// gate.self-approval.05 (F2, failure paths): another actor in the author's session is refused the same way, and no session is `INPUT_INVALID`.

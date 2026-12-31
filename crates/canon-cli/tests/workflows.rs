@@ -2165,7 +2165,8 @@ fn workflow_verify_02_a_workflow_role_outside_the_list_is_refused() {
     assert_eq!(refusal(&out).2, "WORKFLOW_ROLE_MISMATCH", "{}", text(&out));
 }
 
-/// workflow.verify.03 (F9, failure path): a verification from the doer's session, or by the doer's actor, is refused.
+/// workflow.verify.03 (F9, failure path): a verification from the doer's session is refused regardless of actor, while
+/// a distinct non-empty session under the same actor id (subagent cross-review) is allowed.
 #[test]
 fn workflow_verify_03_a_self_verification_is_refused() {
     let dir = verify_repo();
@@ -2174,7 +2175,7 @@ fn workflow_verify_03_a_self_verification_is_refused() {
     let before = state(r);
     for out in [
         verify(r, "rev-1", "s-impl", "reviewer", "pass"),
-        verify(r, "impl-1", "s-other", "lead", "pass"),
+        verify(r, "impl-1", "s-impl", "lead", "pass"),
     ] {
         assert_eq!(
             refusal(&out),
@@ -2188,6 +2189,8 @@ fn workflow_verify_03_a_self_verification_is_refused() {
         );
     }
     assert_eq!(state(r), before);
+    // Distinct non-empty session under the same actor id (subagent) passes verification.
+    assert_ok(&verify(r, "impl-1", "s-other", "lead", "pass"));
 }
 
 /// workflow.verify.04 (F9): a step with `verify` waits for a passing verification; a failing one reopens it.

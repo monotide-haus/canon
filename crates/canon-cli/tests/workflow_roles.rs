@@ -635,7 +635,8 @@ fn workflow_roles_07_a_verifier_outside_the_actor_pattern_is_refused() {
 }
 
 /// workflow.roles.08 (F2, failure path): a coordinator that declares the implementer's canon role passes that rule, and
-/// then cannot record an owner's step under that actor or that session, even before the first step is verified.
+/// then cannot record an owner's step from the same session (even under another actor), before the first step is
+/// verified; a distinct non-empty session (subagent) may hold the separated role.
 #[test]
 fn workflow_roles_08_one_writer_cannot_hold_two_separated_roles() {
     let dir = repo(&[ruled()]);
@@ -648,7 +649,7 @@ fn workflow_roles_08_one_writer_cannot_hold_two_separated_roles() {
     );
     let before = ledger(r);
     for who in [
-        Who("coordinator", "s-other", None),
+        Who("coordinator", "s-coord", None),
         Who("owner-1", "s-coord", None),
     ] {
         let (message, hint) = denied(&done(r, who, RULED_WF, "accept", "owner", &[]), SEPARATION);
@@ -661,6 +662,15 @@ fn workflow_roles_08_one_writer_cannot_hold_two_separated_roles() {
         );
     }
     assert_eq!(ledger(r), before);
+    // Distinct non-empty session under the same actor id (subagent) passes separation.
+    assert_ok(&done(
+        r,
+        Who("coordinator", "s-other", None),
+        RULED_WF,
+        "accept",
+        "owner",
+        &[],
+    ));
     assert_ok(&done(r, OWNER, RULED_WF, "accept", "owner", &[]));
 }
 
@@ -697,8 +707,8 @@ fn workflow_roles_10_replaced_and_reopened_records_hold_no_role() {
     assert_eq!(gate(r, SEPARATION), [""; 0]);
 }
 
-/// workflow.roles.11 (F2, failure path): under `verify.mode: all` each role's latest pass holds its role: one actor
-/// cannot give both, until another actor's pass replaces its first.
+/// workflow.roles.11 (F2, failure path): under `verify.mode: all` each role's latest pass holds its role: one session
+/// cannot give both, until another session's pass replaces its first.
 #[test]
 fn workflow_roles_11_under_mode_all_every_roles_current_pass_counts() {
     let dir = repo(&[(file("pair"), PAIR.to_string())]);
@@ -724,8 +734,11 @@ fn workflow_roles_11_under_mode_all_every_roles_current_pass_counts() {
         "build",
         "qa",
     ));
-    let legal = Who("ver-1", "s-ver-2", None);
-    let (message, _) = denied(&verify(r, legal, PAIR_WF, "build", "legal"), SEPARATION);
+    let legal = Who("ver-1", "s-ver-1", None);
+    let (message, _) = denied(
+        &verify(r, legal, PAIR_WF, "build", "legal"),
+        "WORKFLOW_VERIFY_SESSION_COLLISION",
+    );
     assert!(message.contains(&first), "{message}");
 
     assert_ok(&verify(

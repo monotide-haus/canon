@@ -3,6 +3,7 @@
 pub(crate) mod act;
 pub(crate) mod align;
 pub(crate) mod arguments;
+pub(crate) mod check_dispatch;
 pub(crate) mod claim;
 pub(crate) mod close;
 pub(crate) mod closing_query;
@@ -43,6 +44,7 @@ pub(crate) mod search;
 pub(crate) mod searched;
 pub(crate) mod settle;
 pub(crate) mod settle_released;
+pub(crate) mod stages;
 pub(crate) mod stops;
 pub(crate) mod take_over;
 pub(crate) mod target;

@@ -154,6 +154,7 @@ works.report	works.close.05	works.close.08
 works.searched	works.open.30	works.open.31
 works.align	roadmap.tracking.01	roadmap.tracking.02
 works.withdraw	works.hold.10	works.open.14
+works.check-dispatch	works.close.05	works.close.08
 works.calibrate	roadmap.tracking.07	roadmap.tracking.08
 works-index	works.hold.09	works.search.02
 works-import	works.hold.03	works.hold.02

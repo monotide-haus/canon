@@ -54,6 +54,7 @@ const NEEDS_STATE: &[(&str, &str)] = &[
     ("works.searched", "a work with the id of the example"),
     ("works.align", "a work with the id of the example"),
     ("works.get", "a work with the id of the example"),
+    ("works.check-dispatch", "a work with the id of the example"),
     ("works.claim", "a work with the id of the example"),
     ("works.take-over", "a work with the id of the example"),
     ("works.save", "a work with the id of the example"),

@@ -33,6 +33,7 @@ const OPAQUE: &[(&str, &str)] = &[
     ("LedgerRecord", "a ledger record embedded verbatim keeps its own snake_case schema (crates/canon-model/schemas)"),
     ("QueryRecord", "a ledger record of any kind: each kind keeps its own snake_case schema (crates/canon-model/schemas), and `--fields` selects the members they declare"),
     ("BoardPassthrough", "verbatim passthrough sections from roadmap/status JSON (`stages`, `layers`, `rows`, `questionsWaiting`) whose shape is defined by the repository's document"),
+    ("PortfolioObject", "repo-tagged or forwarded JSON object embedded inside a multi-repository portfolio board report"),
 ];
 
 fn sources(dir: &Path, out: &mut Vec<(String, String)>) {

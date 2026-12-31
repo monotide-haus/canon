@@ -974,7 +974,7 @@ steps:
     .status
     .success());
 
-    // 1. Self-verification refused with WORKFLOW_SELF_VERIFY.
+    // 1. Self-verification from the doer's own session is refused with WORKFLOW_SELF_VERIFY.
     let self_v = run(
         repo,
         &[
@@ -992,7 +992,7 @@ steps:
             "--actor",
             "doer",
             "--session",
-            "sess-other",
+            "sess-doer",
             "--json",
         ],
     );

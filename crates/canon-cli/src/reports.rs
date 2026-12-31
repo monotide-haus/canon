@@ -257,6 +257,10 @@ fn build_rows() -> Vec<ReportRow> {
             "WorkClosingQueryReport",
         ),
         entry::<crate::works::report::WorkWithdrawReport>("works withdraw", "WorkWithdrawReport"),
+        entry::<crate::works::report::WorkCheckDispatchReport>(
+            "works check-dispatch",
+            "WorkCheckDispatchReport",
+        ),
         entry::<crate::roadmap::calibration::WorkCalibrateReport>(
             "works calibrate",
             "WorkCalibrateReport",

@@ -646,7 +646,11 @@ fn needs_workflow(opening: &WorkOpening) -> bool {
             .targets
             .iter()
             .any(|target| is_design_target(target)),
-        WorkKind::Fix | WorkKind::Research | WorkKind::Survey => false,
+        WorkKind::Fix
+        | WorkKind::Research
+        | WorkKind::Experiment
+        | WorkKind::Proof
+        | WorkKind::Survey => false,
     }
 }
 

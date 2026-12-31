@@ -173,6 +173,7 @@ fn author_of(action: &WorkCommand) -> Option<(&'static str, &AuthorArgs)> {
         | WorkCommand::Search(_)
         | WorkCommand::Get(_)
         | WorkCommand::List(_)
+        | WorkCommand::CheckDispatch(_)
         | WorkCommand::Calibrate(_) => return None,
     })
 }
@@ -546,6 +547,12 @@ pub fn refusal(
         Command::Work {
             action: WorkCommand::Align(args),
         } => ("canon works align", crate::works::align::check(args)),
+        Command::Work {
+            action: WorkCommand::CheckDispatch(args),
+        } => (
+            "canon works check-dispatch",
+            crate::works::check_dispatch::check(args),
+        ),
         Command::WorksImport(args) => (
             "canon works-import",
             crate::authors::check_arguments(

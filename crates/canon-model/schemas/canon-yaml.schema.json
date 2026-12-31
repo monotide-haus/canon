@@ -967,6 +967,103 @@
       },
       "additionalProperties": false
     },
+    "WorkKind": {
+      "type": "string",
+      "enum": [
+        "build",
+        "documentation",
+        "research",
+        "experiment",
+        "proof",
+        "survey",
+        "fix"
+      ]
+    },
+    "WorkStageProfile": {
+      "description": "One profile under `workflows.work_stages.<profile>` (0.81).",
+      "type": "object",
+      "properties": {
+        "allowed_requesters": {
+          "description": "Optional regular expressions matching allowed `--intake requester=<actor>` values (anchored full-string match).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "require_order": {
+          "description": "Require `--intake requester=<actor>` and `--intake order=<ref>` when this profile activates.",
+          "type": "boolean"
+        },
+        "require_prior_art_receipt": {
+          "description": "Require `--prior-art-receipt <path>` pointing to a readable JSON object file when this profile activates.",
+          "type": "boolean"
+        },
+        "required_fields": {
+          "description": "Required `--intake <key>=<value>` keys enforced when this profile activates.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stages": {
+          "description": "Ordered stages required when this profile applies.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkStageRule"
+          }
+        },
+        "work_kinds": {
+          "description": "Work kinds that automatically activate this profile (e.g. `[\"research\"]`, `[\"experiment\"]`, `[\"proof\"]`).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkKind"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "WorkStageRule": {
+      "description": "One stage rule inside `workflows.work_stages.<profile>.stages` (0.81).",
+      "type": "object",
+      "properties": {
+        "allowed_actors": {
+          "description": "Optional regular expression patterns matching allowed actor ids for this stage (anchored full-string match).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "disallow_requester": {
+          "description": "When `true`, `--intake requester=<actor>` must not match this stage's assigned owner or actor/role rule (prevents self-ordering).",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Stage identifier (kebab-case, unique within the profile).",
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "role": {
+          "description": "Optional workflow role name required for this stage's owner/handler.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workflow": {
+          "description": "Optional workflow reference (`<id>@<version>` or `<id>`) whose `roles.<role>` rules apply.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
     "WorkflowRef": {
       "description": "`<id>@<version>` in a scale level's `always`.",
       "type": "string",
@@ -1050,6 +1147,13 @@
           },
           "default": {}
         },
+        "require_surface": {
+          "description": "When `true` (or when `work_stages` contains any surface-keyed profile), `canon works open` requires `--surface` on every work including `fix` (0.81).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "required": {
           "description": "`true`: every tagged command (`evidence add`, `reviews brief|scenario|change`, `findings create|close`) needs\n`--workflow` and `--step`. Default false.",
           "type": [
@@ -1077,6 +1181,13 @@
           "default": [],
           "items": {
             "$ref": "#/$defs/WorkflowTrigger"
+          }
+        },
+        "work_stages": {
+          "description": "Optional surface/profile stage gates enforced on `canon works open`, `claim`, `hand`, `take-over`, and `check-dispatch` (0.81).",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/WorkStageProfile"
           }
         },
         "works_since": {

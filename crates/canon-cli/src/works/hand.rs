@@ -26,8 +26,8 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         .map(|file| lines::states(&repo, file).map(|states| (file, states)))
         .transpose()?;
     let asked = serde_json::json!({
-        "call": "works hand", "id": args.id, "receiver": args.receiver, "brief": brief,
-        "rows": states.as_ref().map(|(_, states)| states), "number": args.number,
+        "call": "works hand", "id": args.id, "receiver": args.receiver, "stage": args.stage,
+        "brief": brief, "rows": states.as_ref().map(|(_, states)| states), "number": args.number,
     });
     let mut call = Call::begin(
         &args.repo,
@@ -41,6 +41,14 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         open_state::require_open(found)?;
         let held = own::require(place, found, &call.caller, args.number)?;
         described::require_described(found)?;
+        super::stages::require_hand_stage_order(found, args.stage.as_deref())?;
+        let handed_stage = super::stages::require_stage_actor(
+            place,
+            found,
+            &args.receiver,
+            args.stage.as_deref(),
+            "/receiver",
+        )?;
         let list = view::list(found);
         if let Some((file, states)) = &states {
             lines::of_list(list, states, file)?;
@@ -63,6 +71,7 @@ fn hand(args: &WorkHandArgs) -> Result<(WorkEventReport, bool), CliError> {
         };
         let hand_over = WorkHandOver {
             to: args.receiver.clone(),
+            stage: handed_stage,
             how: HandOver::Given {
                 brief,
                 rows: view::left(list, &states),

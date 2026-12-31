@@ -112,6 +112,8 @@ pub enum WorkKind {
     Build,
     Documentation,
     Research,
+    Experiment,
+    Proof,
     Survey,
     Fix,
 }
@@ -122,6 +124,8 @@ impl WorkKind {
             WorkKind::Build => "build",
             WorkKind::Documentation => "documentation",
             WorkKind::Research => "research",
+            WorkKind::Experiment => "experiment",
+            WorkKind::Proof => "proof",
             WorkKind::Survey => "survey",
             WorkKind::Fix => "fix",
         }
@@ -199,6 +203,42 @@ pub struct WorkOpening {
     /// Immutable raw duration estimate in minutes recorded at work opening (0.76).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estimate_raw_min: Option<u32>,
+    /// Declared work surface/profile (e.g. `none`, `screen`, or a configured `workflows.work_stages` key) (0.81).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
+    /// Ordered workflow stages and assigned owners validated at opening (0.81).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stages: Vec<WorkStageAssignment>,
+    /// Validated intake key-value fields required by the matched `workflows.work_stages` profile (0.81).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub intake: std::collections::BTreeMap<String, String>,
+    /// Sealed prior-art receipt verified at opening when required by the matched profile (0.81).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prior_art_receipt: Option<WorkReceipt>,
+}
+
+/// One stage-to-owner assignment recorded on `WorkOpening` (0.81).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WorkStageAssignment {
+    /// Stage identifier (matches `workflows.work_stages.<profile>.stages[].id`).
+    pub stage: String,
+    /// Actor assigned to own this stage.
+    pub owner: String,
+    /// Optional workflow reference governing this stage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    /// Optional workflow role required for this stage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+}
+
+/// A verified JSON receipt attached to a work at opening (0.81).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WorkReceipt {
+    /// Path supplied by the caller.
+    pub path: String,
+    /// Content digest (`sha256:<hex>`).
+    pub sha256: String,
 }
 
 /// `align`: direct milestone bindings or off-roadmap reason recorded on an open work after opening (0.76.2).
@@ -459,6 +499,9 @@ pub enum LookVerdict {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WorkHandOver {
     pub to: String,
+    /// Optional target stage id when handing off a staged work (0.81).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
     #[serde(flatten)]
     pub how: HandOver,
 }

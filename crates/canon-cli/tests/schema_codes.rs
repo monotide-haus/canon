@@ -463,6 +463,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
         ],
     ),
     ("works/align.rs", &["works align"]),
+    ("works/check_dispatch.rs", &["works check-dispatch"]),
     ("works/claim.rs", &["works claim"]),
     ("works/close.rs", &["works close"]),
     ("works/closing_report.rs", &["works close", "works verify"]),
@@ -479,6 +480,16 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
     ("works/settle.rs", &["works settle"]),
     ("works/settle_released.rs", &["works settle-released"]),
     (
+        "works/stages.rs",
+        &[
+            "works open",
+            "works describe",
+            "works claim",
+            "works hand",
+            "works take-over",
+        ],
+    ),
+    (
         "works/stops.rs",
         &["works ask", "works wait", "works block"],
     ),
@@ -491,6 +502,7 @@ const FILE_DEFAULTS: &[(&str, &[&str])] = &[
             "items mark",
             "works describe",
             "works get",
+            "works check-dispatch",
             "works claim",
             "works take-over",
             "works save",

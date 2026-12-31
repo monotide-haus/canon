@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use canon_model::files::canon_yaml::{WorkflowTrigger, WorkflowsSection};
+use canon_model::files::canon_yaml::{WorkStageProfile, WorkflowTrigger, WorkflowsSection};
 use canon_model::files::workflow::{ID_MAX_LENGTH, ID_PATTERN, REF_PATTERN};
 
 use crate::cli_error::CliError;
@@ -23,6 +23,10 @@ pub struct Config {
     pub works_since: Option<chrono::DateTime<chrono::Utc>>,
     /// `workflows.min_versions` (0.77.1): per-workflow minimum semver floor for newly started workflows.
     pub min_versions: BTreeMap<String, String>,
+    /// `workflows.work_stages` (0.81): surface/work-kind stage, role, intake, and prior-art receipt gates.
+    pub work_stages: BTreeMap<String, WorkStageProfile>,
+    /// `workflows.require_surface` (0.81): require `--surface` on every `canon works open`/`describe` including `fix`.
+    pub require_surface: Option<bool>,
 }
 
 /// Validate one repository-relative path glob for `workflows.triggers` or `briefs.require_refs.conditional`.
@@ -83,6 +87,113 @@ pub fn validate_min_versions(
                 pointer,
                 format!("minimum version `{ver}` for `{id}` is not a valid semver"),
             ));
+        }
+    }
+    Ok(())
+}
+
+/// Semantic validation of `workflows.work_stages`: kebab-case profile/stage ids, unique stage ids per profile,
+/// valid regex patterns in `allowed_actors` / `allowed_requesters`, and non-empty trimmed `required_fields`.
+pub fn validate_work_stages(
+    work_stages: &BTreeMap<String, WorkStageProfile>,
+) -> Result<(), (String, String)> {
+    let id_re = regex::Regex::new(ID_PATTERN).ok();
+    let kebab = |name: &str| {
+        !name.is_empty()
+            && name.len() <= ID_MAX_LENGTH
+            && id_re.as_ref().is_none_or(|re| re.is_match(name))
+    };
+    for (profile_name, profile) in work_stages {
+        let base = format!("/workflows/work_stages/{}", super::escape(profile_name));
+        if profile_name == "none" {
+            return Err((
+                base,
+                "profile name `none` is reserved for `--surface none` (no surface)".to_string(),
+            ));
+        }
+        if !kebab(profile_name) {
+            return Err((
+                base,
+                format!(
+                    "work_stages profile `{profile_name}` must be kebab-case (1..={ID_MAX_LENGTH} chars)"
+                ),
+            ));
+        }
+        let mut seen_stages: BTreeSet<&str> = BTreeSet::new();
+        for (i, stage) in profile.stages.iter().enumerate() {
+            let sbase = format!("{base}/stages/{i}");
+            if !kebab(&stage.id) {
+                return Err((
+                    format!("{sbase}/id"),
+                    format!(
+                        "stage id `{}` must be kebab-case (1..={ID_MAX_LENGTH} chars)",
+                        stage.id
+                    ),
+                ));
+            }
+            if !seen_stages.insert(stage.id.as_str()) {
+                return Err((
+                    format!("{sbase}/id"),
+                    format!(
+                        "duplicate stage id `{}` in profile `{profile_name}`",
+                        stage.id
+                    ),
+                ));
+            }
+            if let Some(wf) = &stage.workflow {
+                if wf.trim().is_empty() || wf.trim() != wf {
+                    return Err((
+                        format!("{sbase}/workflow"),
+                        "stage `workflow` must be non-empty without surrounding whitespace"
+                            .to_string(),
+                    ));
+                }
+            }
+            if let Some(role) = &stage.role {
+                if role.trim().is_empty() || role.trim() != role {
+                    return Err((
+                        format!("{sbase}/role"),
+                        "stage `role` must be non-empty without surrounding whitespace".to_string(),
+                    ));
+                }
+            }
+            for (j, pat) in stage.allowed_actors.iter().enumerate() {
+                if pat.trim().is_empty() {
+                    return Err((
+                        format!("{sbase}/allowed_actors/{j}"),
+                        "stage `allowed_actors` pattern must not be empty".to_string(),
+                    ));
+                }
+                if let Err(err) = regex::Regex::new(&format!("^(?:{pat})$")) {
+                    return Err((
+                        format!("{sbase}/allowed_actors/{j}"),
+                        format!("invalid regex `{pat}` in `allowed_actors`: {err}"),
+                    ));
+                }
+            }
+        }
+        for (j, pat) in profile.allowed_requesters.iter().enumerate() {
+            if pat.trim().is_empty() {
+                return Err((
+                    format!("{base}/allowed_requesters/{j}"),
+                    "`allowed_requesters` pattern must not be empty".to_string(),
+                ));
+            }
+            if let Err(err) = regex::Regex::new(&format!("^(?:{pat})$")) {
+                return Err((
+                    format!("{base}/allowed_requesters/{j}"),
+                    format!("invalid regex `{pat}` in `allowed_requesters`: {err}"),
+                ));
+            }
+        }
+        for (j, field) in profile.required_fields.iter().enumerate() {
+            if field.trim().is_empty() || field.trim() != field {
+                return Err((
+                    format!("{base}/required_fields/{j}"),
+                    "`required_fields` entry must be non-empty without surrounding whitespace"
+                        .to_string(),
+                ));
+            }
         }
     }
     Ok(())
@@ -277,6 +388,11 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
             "canon.yaml `{pointer}`: {msg}"
         )));
     }
+    if let Err((pointer, msg)) = validate_work_stages(&section.work_stages) {
+        return Err(crate::read_cause::config_error(format!(
+            "canon.yaml `{pointer}`: {msg}"
+        )));
+    }
     Ok(Config {
         root: section.root.map(|p| slash(&p)),
         required: section.required.unwrap_or(false),
@@ -285,6 +401,8 @@ pub fn config(repo: &Path) -> Result<Config, CliError> {
         triggers: section.triggers,
         works_since: section.works_since,
         min_versions: section.min_versions,
+        work_stages: section.work_stages,
+        require_surface: section.require_surface,
     })
 }
 

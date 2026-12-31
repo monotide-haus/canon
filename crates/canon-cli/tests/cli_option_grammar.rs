@@ -36,6 +36,7 @@ const PLACEHOLDERS: &[&str] = &[
     "FIELDS", // D1
     "REV",
     "REF",
+    "REPO",
     "DIGEST",
     "PLAN_DIGEST",
     "LIST",
@@ -247,6 +248,9 @@ fn a_closed_set_lists_its_possible_values_and_a_default_is_a_real_one() {
     let mut problems = Vec::new();
     for (leaf, option) in all_options() {
         let n = name(option);
+        if OWN_MEANING.iter().any(|(o, l)| *o == n && *l == leaf) {
+            continue;
+        }
         let values = strings(&option["possibleValues"]);
         if closed.contains(n) && values.is_empty() {
             problems.push(format!(

@@ -110,6 +110,7 @@ fn claim(args: &WorkClaimArgs) -> Result<(WorkHoldReport, bool), CliError> {
     let mut place = Place::enter(&resolve_repo_root(&args.repo), Some(&caller))?;
     let found = found::here(&place, "/id", &args.id)?;
     open_state::require_open(&found)?;
+    super::stages::require_stage_actor(&place, &found, &caller.actor, None, "/actor")?;
     let mut taken = take(&mut place, &found, &caller)?;
     if !taken.is_new {
         place.answered()?;

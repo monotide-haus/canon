@@ -201,14 +201,28 @@ pub fn check_attribution(
         .or_else(|| (!stands(&records.list, judge, text)).then_some(AttributionIssue::Missing))
 }
 
-/// The first record whose actor is one of `actors` or whose session is one of `sessions`.
+/// The first record whose session matches `sessions`, or — when either side lacks a non-empty session — whose actor is one of `actors`.
+///
+/// Distinct non-empty sessions under the same actor id are treated as independent (subagent cross-review), while matching sessions always collide.
 pub fn matching<'a>(
     records: impl IntoIterator<Item = &'a Author>,
     actors: &[&str],
     sessions: &[&str],
 ) -> Option<&'a Author> {
+    let caller_sessions: Vec<&str> = sessions
+        .iter()
+        .copied()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
     records.into_iter().find(|record| {
-        actors.contains(&record.actor.as_str()) || sessions.contains(&record.session.as_str())
+        let record_session = record.session.trim();
+        if !record_session.is_empty() && !caller_sessions.is_empty() {
+            caller_sessions.contains(&record_session)
+        } else {
+            actors.contains(&record.actor.as_str())
+                || (!record_session.is_empty() && caller_sessions.contains(&record_session))
+        }
     })
 }
 
@@ -554,18 +568,27 @@ mod tests {
             author("a1", "s1", "sha256:x"),
             author("p2", "s2", "sha256:y"),
         ];
-        assert_eq!(
-            matching(&records, &["a1"], &["s9"]).map(|r| r.session.as_str()),
-            Some("s1")
-        );
+        // Distinct non-empty sessions under the same actor id are treated as independent (subagent cross-review).
+        assert!(matching(&records, &["a1"], &["s9"]).is_none());
+        assert!(matching(&records, &["r3", "p2"], &["s3"]).is_none());
+        // Matching session always collides, even under a different actor id.
         assert_eq!(
             matching(&records, &["o2"], &["s2"]).map(|r| r.actor.as_str()),
             Some("p2")
         );
+        // When either side lacks a non-empty session, actor match applies.
         assert_eq!(
-            matching(&records, &["r3", "p2"], &["s3"]).map(|r| r.actor.as_str()),
-            Some("p2"),
-            "any of the actors or any of the sessions"
+            matching(&records, &["a1"], &[]).map(|r| r.session.as_str()),
+            Some("s1")
+        );
+        assert_eq!(
+            matching(&records, &["r3", "p2"], &[""]).map(|r| r.actor.as_str()),
+            Some("p2")
+        );
+        let sessionless = [author("a1", "", "sha256:x")];
+        assert_eq!(
+            matching(&sessionless, &["a1"], &["s9"]).map(|r| r.actor.as_str()),
+            Some("a1")
         );
         assert!(matching(&records, &["o2"], &["s3"]).is_none());
     }

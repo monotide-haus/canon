@@ -122,6 +122,7 @@
 {"id": "include-sensitive", "concept": "mode: include sensitive records"}
 {"id": "input", "valueName": "JSON|FILE|-", "concept": "the leaf's arguments as one JSON document"}
 {"id": "instead", "valueName": "ITEM_ID", "concept": "item that takes the place of a dropped one"}
+{"id": "intake", "valueName": "TEXT", "concept": "structured intake field for a staged work, as <key>=<value>"}
 {"id": "interval-secs", "valueName": "N", "concept": "seconds between polls"}
 {"id": "into", "valueName": "ITEM_ID", "concept": "item a directive is settled into, as <source>#<item>"}
 {"id": "introduced-rev", "valueName": "REV", "concept": "commit that introduced a defect"}
@@ -183,6 +184,7 @@
 {"id": "pointer", "valueName": "POINTER", "concept": "JSON Pointer into a committed record that a finding points at"}
 {"id": "policy", "valueName": "LEVEL", "concept": "policy level"}
 {"id": "port", "valueName": "N", "concept": "local port"}
+{"id": "prior-art-receipt", "valueName": "PATH", "concept": "JSON prior-art receipt verified and sealed when opening a staged work"}
 {"id": "private", "concept": "mode: keep in the records only the id, the state and the times"}
 {"id": "project", "valueName": "PROJECT_ID", "concept": "spec root a record belongs to"}
 {"id": "promote", "concept": "mode: promote the record staged in this run"}
@@ -247,6 +249,8 @@
 {"id": "source", "valueName": "SOURCE_ID", "concept": "source of items"}
 {"id": "spec-root", "valueName": "DIR", "concept": "spec root directory"}
 {"id": "split", "valueName": "ITEM_ID", "concept": "one of the items an item is split into"}
+{"id": "stage", "valueName": "TEXT", "concept": "stage id of a staged work"}
+{"id": "stage-owner", "valueName": "TEXT", "concept": "stage owner assignment for a staged work, as <stage>=<actor>"}
 {"id": "state", "valueName": "STATE", "concept": "state of a divergence"}
 {"id": "status", "valueName": "STATUS", "concept": "status field of a record"}
 {"id": "step", "valueName": "STEP_ID", "concept": "workflow step"}
@@ -257,6 +261,7 @@
 {"id": "suite", "valueName": "NAME", "concept": "selftest suite"}
 {"id": "summary", "valueName": "TEXT", "concept": "one-line summary of a record"}
 {"id": "supersedes", "valueName": "FILE", "concept": "superseding design document path consulted when checking superseded grounds"}
+{"id": "surface", "valueName": "NAME", "concept": "declared work surface or profile configured under workflows.work_stages"}
 {"id": "surface-ref", "valueName": "PATH_OR_EFFECT", "concept": "risk surface a scenario binds"}
 {"id": "target", "valueName": "TIMESTAMP", "concept": "target date of a milestone"}
 {"id": "task", "valueName": "TASK_ID", "concept": "task"}

@@ -74,6 +74,8 @@ pub enum WorkCommand {
     Report(WorkReportArgs),
     /// Withdraw an open work; the reason is shown to the next who opens one on the same items
     Withdraw(WorkWithdrawArgs),
+    /// Check whether an actor is allowed to hold or receive the active (or named) stage of a work
+    CheckDispatch(WorkCheckDispatchArgs),
     /// Calibrate raw duration estimates against actuals from closed works or an external TSV file
     Calibrate(WorkCalibrateArgs),
 }
@@ -165,6 +167,18 @@ pub struct WorkOpenArgs {
     /// Raw duration estimate in minutes; immutable once recorded
     #[arg(long, value_name = "N")]
     pub estimate_raw_min: Option<u32>,
+    /// Declared work surface/profile (`none`, or a key configured under `workflows.work_stages`)
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub surface: Option<String>,
+    /// Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub stage_owner: Vec<String>,
+    /// Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile
+    #[arg(long, value_name = "TEXT")]
+    pub intake: Vec<String>,
+    /// Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile
+    #[arg(long, value_name = "PATH")]
+    pub prior_art_receipt: Option<PathBuf>,
     /// Keep in the records only the id, the state and the times; on a canon server alone
     #[arg(long)]
     pub private: bool,
@@ -232,6 +246,18 @@ pub struct WorkDescribeArgs {
     /// Raw duration estimate in minutes; immutable once recorded
     #[arg(long, value_name = "N")]
     pub estimate_raw_min: Option<u32>,
+    /// Declared work surface/profile (`none`, or a key configured under `workflows.work_stages`)
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub surface: Option<String>,
+    /// Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub stage_owner: Vec<String>,
+    /// Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile
+    #[arg(long, value_name = "TEXT")]
+    pub intake: Vec<String>,
+    /// Path to a JSON prior-art receipt verified and sealed when required by a matched `workflows.work_stages` profile
+    #[arg(long, value_name = "PATH")]
+    pub prior_art_receipt: Option<PathBuf>,
     #[command(flatten)]
     pub key: KeyArgs,
     #[command(flatten)]
@@ -266,6 +292,10 @@ impl WorkDescribeArgs {
             off_roadmap: self.off_roadmap.clone(),
             milestone: self.milestone.clone(),
             estimate_raw_min: self.estimate_raw_min,
+            surface: self.surface.clone(),
+            stage_owner: self.stage_owner.clone(),
+            intake: self.intake.clone(),
+            prior_art_receipt: self.prior_art_receipt.clone(),
             private: false,
             no_claim: false,
             work: None,
@@ -328,6 +358,8 @@ pub enum KindArg {
     Build,
     Documentation,
     Research,
+    Experiment,
+    Proof,
     Survey,
     Fix,
 }
@@ -485,6 +517,9 @@ pub struct WorkHandArgs {
     /// Who goes on with it
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub receiver: String,
+    /// Target stage id of a staged work (defaults to the work's active stage)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub stage: Option<String>,
     /// The brief for them: a text file
     #[arg(long, value_name = "PATH")]
     pub file: Option<PathBuf>,
@@ -948,6 +983,23 @@ pub struct WorkReportArgs {
     /// Filter to works answering one of these directives (repeatable)
     #[arg(long, value_name = "N")]
     pub directive: Vec<String>,
+    #[command(flatten)]
+    pub repo: RepoArgs,
+    #[arg(from_global)]
+    pub json: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct WorkCheckDispatchArgs {
+    /// The work: its id, or 8 or more digits of its short number
+    #[arg(id = "id", value_name = "ID")]
+    pub id: String,
+    /// Target actor id to check against the work's active (or named) stage role
+    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    pub receiver: String,
+    /// Specific stage id to check (defaults to the work's active stage)
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
+    pub stage: Option<String>,
     #[command(flatten)]
     pub repo: RepoArgs,
     #[arg(from_global)]

@@ -709,8 +709,12 @@ fn write_event(
             if independent {
                 let doer = &done.envelope.actor;
                 let same_session = doer.session_id.as_ref() == Some(&writer.session);
+                let distinct_sessions = doer
+                    .session_id
+                    .as_ref()
+                    .is_some_and(|s| s != &writer.session);
                 let same_actor = doer.agent_id == writer.actor;
-                if same_session || same_actor {
+                if same_session || (!distinct_sessions && same_actor) {
                     let who = match (same_session, same_actor) {
                         (true, true) => {
                             format!("session `{}` and actor `{}`", writer.session, writer.actor)
@@ -718,7 +722,7 @@ fn write_event(
                         (true, false) => format!("session `{}`", writer.session),
                         _ => format!("actor `{}`", writer.actor),
                     };
-                    return Err(super::define::refusal("WORKFLOW_ROLE_DENIED", "WORKFLOW_SELF_VERIFY", format!("step `{}` was recorded done by {who} (event {}); its verification must come from another session and actor", step.id, done.event_id)).field("/actor").hint(atip::Hint::text("have another session and actor with the verifier role run `canon workflows verify`")));
+                    return Err(super::define::refusal("WORKFLOW_ROLE_DENIED", "WORKFLOW_SELF_VERIFY", format!("step `{}` was recorded done by {who} (event {}); its verification must come from another session", step.id, done.event_id)).field("/actor").hint(atip::Hint::text("have another session with the verifier role run `canon workflows verify`")));
                 }
                 if step.verify_mode() == VerifyMode::All && verify.verdict == VerifyVerdict::Pass {
                     let existing = super::progress::current_verified_roles(

@@ -146,6 +146,7 @@ pub const META: &[CommandMeta] = &[
     row("works verify", Write, EVERYONE),
     row("works report", Read, EVERYONE),
     row("works withdraw", Write, EVERYONE),
+    row("works check-dispatch", Read, EVERYONE),
     row("works calibrate", Read, EVERYONE),
     row("works-index", Write, &[O])
         .note("writes the database of the works, which git ignores"),
