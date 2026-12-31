@@ -785,8 +785,14 @@ fn milestones_commands_04_get_matches_list_for_sibling_negative_float_and_done_m
     let m_done = rows.iter().find(|r| r["id"] == "m_done").unwrap();
     assert_eq!(m_done["state"], "done");
     assert_eq!(m_done["target"], "2027-01-15");
-    assert!(m_done.get("owner").is_none(), "whitespace owner omitted: {m_done:#}");
-    assert!(m_done.get("rootBlockers").is_none(), "done milestone has no rootBlockers: {m_done:#}");
+    assert!(
+        m_done.get("owner").is_none(),
+        "whitespace owner omitted: {m_done:#}"
+    );
+    assert!(
+        m_done.get("rootBlockers").is_none(),
+        "done milestone has no rootBlockers: {m_done:#}"
+    );
 
     let list_m3 = rows.iter().find(|r| r["id"] == "m3").unwrap();
     let got_m3 = get(&shop, "m3");

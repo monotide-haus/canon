@@ -906,10 +906,7 @@ mod tests {
             cited_in_reference("- 02-architecture.md lines 10\u{2013}20"),
             ["02-architecture.md lines 10\u{2013}20"]
         );
-        assert_eq!(
-            cited_in_reference("- docs/a.md#l42"),
-            ["docs/a.md#l42"]
-        );
+        assert_eq!(cited_in_reference("- docs/a.md#l42"), ["docs/a.md#l42"]);
         assert_eq!(
             cited_in_reference("Source: src/blocks.ts#42"),
             ["src/blocks.ts#42"]
