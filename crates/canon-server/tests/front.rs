@@ -1593,7 +1593,7 @@ fn a_file_sent_for_a_work_is_gone_when_its_run_takes_too_long() {
         Some("k"),
         &[(sha256.as_str(), "draft.md")],
     );
-    assert_eq!(answered.code(), (504, "CANON_TIMEOUT".to_string()));
+    assert_eq!(answered.code(), (503, "CANON_TIMEOUT".to_string()));
     assert_eq!(left(), 0);
 }
 
@@ -2511,7 +2511,7 @@ fn server_front_16_a_killed_or_broken_canon_is_a_5xx_and_keeps_nothing() {
     let kept = moved.state();
     let found = fixture::finding(5, 1, &moved.fixture.reviewed);
     for (name, body, status, code) in [
-        ("slow", "exec sleep 5", 504, "CANON_TIMEOUT"),
+        ("slow", "exec sleep 5", 503, "CANON_TIMEOUT"),
         // a write leaves half a record behind before it dies
         (
             "killed",

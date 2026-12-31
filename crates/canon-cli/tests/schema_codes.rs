@@ -30,7 +30,9 @@ const EMIT_WINDOW: usize = 6;
 /// [`needs_config_leaves`]); `input.rs`, whose INPUT_* codes `derive` attributes to every
 /// leaf that takes `--input`.
 const IGNORED: &[&str] = &[
-    "cli_error.rs",
+    "cli_error/mod.rs",
+    "cli_error/codes.rs",
+    "cli_error/reasons.rs",
     "schema_codes.rs",
     "context/config.rs",
     "input.rs",

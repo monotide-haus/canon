@@ -91,7 +91,9 @@ fn atip_l0_23_no_call_site_overrides_an_exit_and_no_literal_exit_is_outside_0_1_
     for path in &sources {
         let in_canon_cli = path.starts_with(&canon_cli_src);
         canon_cli_files += usize::from(in_canon_cli);
-        let registry_file = path.ends_with("cli_error.rs") || path.ends_with("schema_codes.rs");
+        let registry_file = path.ends_with("cli_error.rs")
+            || path.ends_with("schema_codes.rs")
+            || path.components().any(|c| c.as_os_str() == "cli_error");
         let mut in_tests = false;
         for (at, line) in code_lines(path) {
             if line.contains(".with_exit(") {
