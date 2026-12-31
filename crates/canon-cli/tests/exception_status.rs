@@ -1169,7 +1169,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             Utc::now(),
             Actor::new("op", RoleId::parse("implementer").unwrap()),
         ),
-        WorkflowEventId::parse("wfe-skip-blocked-01").unwrap(),
+        WorkflowEventId::parse("01J00000000000000000000001").unwrap(),
         ChangeId::parse("skip-blocked-ch").unwrap(),
         3,
         WorkflowEventKind::Skip,
