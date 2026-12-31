@@ -716,7 +716,7 @@ steps:
     write(
         shop.repo(),
         ".canon/changes/brief-only-ch/brief.md",
-        &clean_chore_brief("---\nworkflow: feature-flow@1.0.0\nstep: design\n---\n"),
+        &clean_chore_brief("---\nkind: chore\nworkflow: feature-flow@1.0.0\nstep: design\n---\n"),
     );
     shop.ok(
         "bo",
