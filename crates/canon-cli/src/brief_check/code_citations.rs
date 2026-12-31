@@ -392,21 +392,11 @@ fn name_of(before: &str, token: &str, code: bool) -> Option<Name> {
     if !cites {
         return None;
     }
-    let pinned_stripped = strip_commit_pin(path);
     let doc_path = !numbered
         && !path.contains("::")
         && !path.contains("->")
-        && pinned_stripped.rsplit_once('.').is_some_and(|(_, ext)| {
-            DOC_EXTENSIONS
-                .iter()
-                .any(|known| ext.eq_ignore_ascii_case(known))
-        });
-    let source = slashes > 0
-        && pinned_stripped.rsplit_once('.').is_some_and(|(_, ext)| {
-            PROGRAM_EXTENSIONS
-                .iter()
-                .any(|known| ext.eq_ignore_ascii_case(known))
-        });
+        && has_extension(path, DOC_EXTENSIONS);
+    let source = slashes > 0 && has_extension(path, PROGRAM_EXTENSIONS);
     // A file name in another script keeps its stem: `결제.csv` is listed whole.
     let stem = if token.starts_with('.') {
         before
@@ -426,6 +416,13 @@ fn name_of(before: &str, token: &str, code: bool) -> Option<Name> {
         doc_path,
         repo_ref,
     })
+}
+
+/// Whether `path` (after stripping any trailing `@<7..=40 hex>` commit pin) ends with one of `exts`.
+fn has_extension(path: &str, exts: &[&str]) -> bool {
+    strip_commit_pin(path)
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| exts.iter().any(|known| ext.eq_ignore_ascii_case(known)))
 }
 
 /// Strips a trailing `@<7..=40 hex>` commit pin from a design path (`docs/design/x.md@a1b2c3d` -> `docs/design/x.md`).
@@ -459,7 +456,7 @@ fn is_repo_issue_ref(name: &str) -> bool {
     {
         return false;
     }
-    if is_source_path(repo) || is_doc_path(repo) {
+    if has_extension(repo, PROGRAM_EXTENSIONS) || has_extension(repo, DOC_EXTENSIONS) {
         return false;
     }
     owner
