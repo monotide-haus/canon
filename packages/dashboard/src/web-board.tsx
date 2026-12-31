@@ -535,13 +535,7 @@ function workAlerts(work: BoardWork): string[] {
   return alerts;
 }
 
-export function RepoBoardPage({
-  repository,
-  initial,
-}: {
-  repository: string;
-  initial: RepoBoard;
-}) {
+export function RepoBoardPage({ repository, initial }: { repository: string; initial: RepoBoard }) {
   const [board, setBoard] = useState(initial);
   const [since, setSince] = useState("");
   const [busy, setBusy] = useState(false);

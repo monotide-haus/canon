@@ -35,12 +35,7 @@ import {
   type SpecList,
 } from "./web-api";
 import { returnToApproval } from "./web-approve";
-import {
-  portfolioBoardHref,
-  PortfolioBoardPage,
-  repoBoardHref,
-  RepoBoardPage,
-} from "./web-board";
+import { portfolioBoardHref, PortfolioBoardPage, repoBoardHref, RepoBoardPage } from "./web-board";
 import { ChangePage } from "./web-change";
 import { Briefs, Repositories, repositoryHref } from "./web-list";
 import { scenariosHref, ScenariosPage } from "./web-scenarios";

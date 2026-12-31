@@ -167,8 +167,7 @@ beforeAll(async () => {
         const q = new URL(request.url).searchParams.get("q")?.toLowerCase() ?? "";
         const items = q
           ? api.vaultResearch.items.filter(
-              (item) =>
-                item.title.toLowerCase().includes(q) || item.id.toLowerCase().includes(q),
+              (item) => item.title.toLowerCase().includes(q) || item.id.toLowerCase().includes(q),
             )
           : api.vaultResearch.items;
         return Response.json({

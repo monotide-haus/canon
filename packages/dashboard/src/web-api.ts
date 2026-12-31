@@ -213,10 +213,22 @@ export interface PortfolioBoard {
     milestonesLate: number;
     waitingOnOperator: number;
   };
-  waitingOnOperator: { repo?: string; workId?: string; title?: string; question?: string; summary?: string }[];
+  waitingOnOperator: {
+    repo?: string;
+    workId?: string;
+    title?: string;
+    question?: string;
+    summary?: string;
+  }[];
   hotSheet: {
     completed: { repo?: string; id?: string; kind?: string; summary?: string }[];
-    atRiskOrBlocked: { repo?: string; id?: string; source?: string; summary?: string; title?: string }[];
+    atRiskOrBlocked: {
+      repo?: string;
+      id?: string;
+      source?: string;
+      summary?: string;
+      title?: string;
+    }[];
     needsDecision: { repo?: string; workId?: string; question?: string; summary?: string }[];
   };
   daily?: DailyWorkCount[];

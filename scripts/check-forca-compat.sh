@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pre-release compatibility check between a candidate `canon` binary and the installed `forca` CLI.
-# Verifies that `canon works open`, checkpoint (`works note`/`works save`), and `canon works close` work cleanly
+# Verifies that `canon works open`, checkpoint (`works save`), and `canon works close` work cleanly
 # alongside `forca`'s installed version (including `--what-changed` and `[from --outcome] ` fallback reporting).
 set -euo pipefail
 
@@ -48,7 +48,8 @@ git -C "$REPO" add fix.txt
 git -C "$REPO" commit -q -m "fix"
 SHA="$(git -C "$REPO" rev-parse HEAD)"
 
-"$CANON_BIN" --repo "$REPO" works note "$WORK_ID" --note "checkpoint ok" --json >/dev/null
+echo "checkpoint ok" > "$WORK_DIR/draft.txt"
+"$CANON_BIN" --repo "$REPO" works save "$WORK_ID" --file "$WORK_DIR/draft.txt" --json >/dev/null
 
 CLOSE_JSON="$("$CANON_BIN" --repo "$REPO" works close "$WORK_ID" \
   --delivered "code=$SHA" \
@@ -60,6 +61,7 @@ printf '%s' "$CLOSE_JSON" | python3 -c 'import json,sys; d=json.load(sys.stdin);
 
 # 2. Open -> close with `[from --outcome] ` fallback format (what `forca 0.160.141+` emits)
 OPEN2_JSON="$("$CANON_BIN" --repo "$REPO" works open standing#branches \
+  --because "after:$WORK_ID" \
   --title "Compat check outcome fallback" \
   --work-kind fix \
   --deliver code=compat-bot \
