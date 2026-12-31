@@ -3012,6 +3012,18 @@
               "option": "--since"
             }
           },
+          {
+            "cli": {
+              "commaList": true,
+              "valueName": "REPO"
+            },
+            "help": "Aggregate a portfolio board across multiple repositories (comma-separated or repeatable: local paths in local mode, or `<owner>/<name>` names against a canon server)",
+            "name": "repos",
+            "repeatable": true,
+            "x-canon": {
+              "option": "--repos"
+            }
+          },
           "as"
         ],
         "effect": "read",
@@ -3090,7 +3102,27 @@
               ],
               "records": ""
             },
-            "schemaRef": "#/schemas/BoardReport"
+            "schemaRef": "#/schemas/BoardReport",
+            "when": "--repos is not given"
+          },
+          {
+            "fields": {
+              "paths": [
+                "asOf",
+                "daily",
+                "errors",
+                "hotSheet",
+                "omittedRepos",
+                "repos",
+                "since",
+                "summary",
+                "waitingOnOperator",
+                "workflowSkips"
+              ],
+              "records": ""
+            },
+            "schemaRef": "#/schemas/PortfolioBoardReport",
+            "when": "--repos is given"
           }
         ],
         "summary": "Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot",
@@ -4143,6 +4175,11 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "milestonesUnknown": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
               "offRoadmapWorks": {
                 "format": "uint",
                 "minimum": 0,
@@ -4210,6 +4247,7 @@
               "milestonesTotal",
               "milestonesDone",
               "milestonesLate",
+              "milestonesUnknown",
               "subjectsTotal",
               "subjectsBlocked",
               "directivesTotal",
@@ -5007,6 +5045,13 @@
                 "description": "The repo to act on (default: the nearest ancestor directory holding a canon.yaml)",
                 "type": "string"
               },
+              "repos": {
+                "description": "Aggregate a portfolio board across multiple repositories (comma-separated or repeatable: local paths in local mode, or `<owner>/<name>` names against a canon server)",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "since": {
                 "description": "Period window start for delta and burn-up reporting: an RFC 3339 date (`2026-12-23`), date-time (`2026-12-23T00:00:00Z`), or relative shorthand (`7d`, `14d`, `24h`)",
                 "pattern": "^([1-9][0-9]*[hdwHDW]|[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[-+][0-9]{2}:[0-9]{2}))?)$",
@@ -5094,6 +5139,271 @@
               "unknown"
             ],
             "type": "string"
+          },
+          "PortfolioArray": {
+            "description": "A JSON array forwarded from one repository's board report",
+            "type": "array"
+          },
+          "PortfolioBoardReport": {
+            "description": "The `canon board --repos` multi-repository portfolio report.",
+            "properties": {
+              "asOf": {
+                "type": "string"
+              },
+              "daily": {
+                "items": {
+                  "$ref": "#/schemas/DailyWorkCount"
+                },
+                "type": "array"
+              },
+              "errors": {
+                "items": {
+                  "$ref": "#/schemas/PortfolioError"
+                },
+                "type": "array"
+              },
+              "hotSheet": {
+                "$ref": "#/schemas/PortfolioHotSheet"
+              },
+              "omittedRepos": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "repos": {
+                "items": {
+                  "$ref": "#/schemas/PortfolioRepo"
+                },
+                "type": "array"
+              },
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "summary": {
+                "$ref": "#/schemas/PortfolioSummary"
+              },
+              "waitingOnOperator": {
+                "items": {
+                  "$ref": "#/schemas/PortfolioObject"
+                },
+                "type": "array"
+              },
+              "workflowSkips": {
+                "items": {
+                  "$ref": "#/schemas/PortfolioObject"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "asOf",
+              "repos",
+              "errors",
+              "omittedRepos",
+              "summary",
+              "waitingOnOperator",
+              "hotSheet"
+            ],
+            "title": "PortfolioBoardReport",
+            "type": "object"
+          },
+          "PortfolioError": {
+            "description": "One requested repository whose board read failed.",
+            "properties": {
+              "error": {
+                "type": "string"
+              },
+              "repo": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "repo",
+              "error"
+            ],
+            "type": "object"
+          },
+          "PortfolioHotSheet": {
+            "description": "Three-bucket executive hot sheet aggregated across repositories.",
+            "properties": {
+              "atRiskOrBlocked": {
+                "items": {
+                  "$ref": "#/schemas/PortfolioObject"
+                },
+                "type": "array"
+              },
+              "completed": {
+                "items": {
+                  "$ref": "#/schemas/PortfolioObject"
+                },
+                "type": "array"
+              },
+              "needsDecision": {
+                "items": {
+                  "$ref": "#/schemas/PortfolioObject"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "completed",
+              "atRiskOrBlocked",
+              "needsDecision"
+            ],
+            "type": "object"
+          },
+          "PortfolioObject": {
+            "description": "A JSON object forwarded or repo-tagged inside a multi-repository portfolio board report",
+            "type": "object"
+          },
+          "PortfolioRepo": {
+            "description": "One repository entry inside [`PortfolioBoardReport::repos`].",
+            "properties": {
+              "blockers": {
+                "$ref": "#/schemas/PortfolioArray"
+              },
+              "burnup": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PortfolioObject"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "daily": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PortfolioArray"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "delta": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PortfolioObject"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "health": {
+                "type": "string"
+              },
+              "hotSheet": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PortfolioObject"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "milestones": {
+                "$ref": "#/schemas/PortfolioArray"
+              },
+              "repo": {
+                "type": "string"
+              },
+              "summary": {
+                "$ref": "#/schemas/PortfolioObject"
+              },
+              "workflowSkips": {
+                "anyOf": [
+                  {
+                    "$ref": "#/schemas/PortfolioArray"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "repo",
+              "health",
+              "summary",
+              "milestones",
+              "blockers"
+            ],
+            "type": "object"
+          },
+          "PortfolioSummary": {
+            "description": "Portfolio-wide rollup counts across aggregated repositories.",
+            "properties": {
+              "milestonesAtRisk": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesDone": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesLate": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "milestonesUnknown": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reposHealthy": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "reposTotal": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "waitingOnOperator": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "worksBlocked": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "worksOpen": {
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "reposTotal",
+              "reposHealthy",
+              "worksOpen",
+              "worksBlocked",
+              "milestonesTotal",
+              "milestonesDone",
+              "milestonesUnknown",
+              "milestonesAtRisk",
+              "milestonesLate",
+              "waitingOnOperator"
+            ],
+            "type": "object"
           },
           "Settled": {
             "properties": {
@@ -99046,7 +99356,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.79.2"
+    "version": "0.80.0"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

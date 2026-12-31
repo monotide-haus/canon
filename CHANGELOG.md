@@ -2,6 +2,19 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.80.0 (2026-12-31)
+
+Mark unlinked milestones (`Counted::Nothing`) as `unknown` instead of `planned` (and expose `milestonesUnknown` on `BoardSummary` and portfolio summaries), and add `canon board --repos <REPO,...>` for multi-repository portfolio aggregation in both local and remote modes.
+
+### Added
+
+- `canon board --repos <REPO,...>`: aggregate a multi-repository `PortfolioBoardReport` across comma-separated or repeatable repositories (local paths in local mode, or `<owner>/<name>` names against a canon server via `--server`, `CANON_SERVER`, or `canon.yaml` `remote.url` without requiring `--repository`), forwarding `--since` and `--directives`, supporting `--fields`, and counting inaccessible/missing remote repositories in `omittedRepos`.
+- `BoardSummary.milestonesUnknown` and `PortfolioSummary.milestonesUnknown` (CLI and `canon-server` `/web/api/board`): report the number of milestones in the `unknown` state.
+
+### Changed
+
+- `canon milestones` and `canon board`: evaluate milestones with no linked items, subjects, changes, works, chains, or release (`Counted::Nothing`) as `unknown` instead of `planned`, so unlinked milestones are never presented as scheduled/ready work.
+
 ## 0.79.2 (2026-12-31)
 
 Expose milestone `target`, `owner`, and CPM `rootBlockers` on `canon milestones list` and `canon milestones get`, and extend `prose.code-citation` on draft briefs to check `## Materials` and the brief header (`#` title and `Source:` line) while keeping line-number-free design/research references and governance IDs valid.

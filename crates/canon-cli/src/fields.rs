@@ -50,6 +50,13 @@ pub const OUTPUTS: &[Output] = &[
         split: &[],
     },
     Output {
+        command: "board",
+        report: "PortfolioBoardReport",
+        records: "",
+        keep: &[],
+        split: &[],
+    },
+    Output {
         command: "context",
         report: "ContextReport",
         records: "",

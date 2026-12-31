@@ -91,6 +91,7 @@ pub(crate) struct PortfolioSummary {
     pub(crate) works_blocked: usize,
     pub(crate) milestones_total: usize,
     pub(crate) milestones_done: usize,
+    pub(crate) milestones_unknown: usize,
     pub(crate) milestones_at_risk: usize,
     pub(crate) milestones_late: usize,
     pub(crate) waiting_on_operator: usize,
@@ -266,6 +267,7 @@ impl PortfolioBuilder {
         self.summary.works_blocked += count_of(&summary_val, "worksBlocked");
         self.summary.milestones_total += count_of(&summary_val, "milestonesTotal");
         self.summary.milestones_done += count_of(&summary_val, "milestonesDone");
+        self.summary.milestones_unknown += milestones_unknown_count(&summary_val, &milestones_val);
         self.summary.milestones_late += count_of(&summary_val, "milestonesLate");
         self.summary.milestones_at_risk += milestones_at_risk_count(&summary_val, &milestones_val);
 
@@ -395,6 +397,18 @@ fn milestones_at_risk_count(summary: &Value, milestones: &Value) -> usize {
     }
     milestones.as_array().map_or(0, |items| {
         items.iter().filter(|m| is_milestone_at_risk(m)).count()
+    })
+}
+
+fn milestones_unknown_count(summary: &Value, milestones: &Value) -> usize {
+    if let Some(explicit) = summary.get("milestonesUnknown").and_then(Value::as_u64) {
+        return usize::try_from(explicit).unwrap_or(usize::MAX);
+    }
+    milestones.as_array().map_or(0, |items| {
+        items
+            .iter()
+            .filter(|m| m.get("state").and_then(Value::as_str) == Some("unknown"))
+            .count()
     })
 }
 
@@ -760,6 +774,7 @@ mod tests {
                 works_blocked: 1,
                 milestones_total: 3,
                 milestones_done: 1,
+                milestones_unknown: 0,
                 milestones_at_risk: 1,
                 milestones_late: 1,
                 waiting_on_operator: 2,

@@ -214,6 +214,9 @@ impl Host for Environment {
 pub fn answer(parsed: &clap::ArgMatches) -> Option<ExitCode> {
     let call = crate::call::get()?;
     let root = root_of(parsed);
+    if call.operation == "board" && has_portfolio_repos(&call) {
+        return answer_portfolio_board(&root, &call);
+    }
     let resolved = if LOCAL.contains(&call.operation.as_str()) {
         // the one of them that writes into the folder
         if call.operation != "init" {
@@ -235,6 +238,232 @@ pub fn answer(parsed: &clap::ArgMatches) -> Option<ExitCode> {
             crate::json_out::set_repo_unused();
             let command = format!("canon {}", crate::spec::path_of(&call.operation));
             ExitCode::from(error.emit(&command, atip::json_mode()))
+        }
+    })
+}
+
+fn has_portfolio_repos(call: &crate::call::Call) -> bool {
+    match call.given.get("repos") {
+        Some(Value::Array(items)) => !items.is_empty(),
+        Some(Value::String(_)) => true,
+        _ => false,
+    }
+}
+
+fn portfolio_repos_list(call: &crate::call::Call) -> Vec<String> {
+    let mut out = Vec::new();
+    match call.given.get("repos") {
+        Some(Value::Array(items)) => {
+            for item in items {
+                if let Some(s) = item.as_str() {
+                    for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+                        out.push(part.to_string());
+                    }
+                }
+            }
+        }
+        Some(Value::String(s)) => {
+            for part in s.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+                out.push(part.to_string());
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+fn fields_raw_from_call(call: &crate::call::Call) -> Option<String> {
+    match call.given.get("fields") {
+        Some(Value::Array(items)) => {
+            let parts: Vec<&str> = items.iter().filter_map(Value::as_str).collect();
+            (!parts.is_empty()).then(|| parts.join(","))
+        }
+        Some(Value::String(s)) if !s.trim().is_empty() => Some(s.clone()),
+        _ => None,
+    }
+}
+
+fn directives_from_call(call: &crate::call::Call) -> Vec<String> {
+    match call.given.get("directives") {
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .map(ToString::to_string)
+            .collect(),
+        Some(Value::String(s)) => vec![s.clone()],
+        _ => Vec::new(),
+    }
+}
+
+fn answer_portfolio_board(root: &Path, call: &crate::call::Call) -> Option<ExitCode> {
+    let server = match address::resolve_server(root) {
+        Ok(None) => return None,
+        Ok(Some(server)) => server,
+        Err(error) => {
+            crate::json_out::set_repo_unused();
+            return Some(ExitCode::from(error.emit("canon board", atip::json_mode())));
+        }
+    };
+    let result = (|| -> Result<ExitCode, CliError> {
+        let fields_raw = fields_raw_from_call(call);
+        if let Some(chosen) = crate::fields::choose_output(
+            "board",
+            Some("PortfolioBoardReport"),
+            fields_raw.as_deref(),
+            None,
+        )? {
+            chosen.activate();
+        }
+        let directives = directives_from_call(call);
+        crate::directives::check_numbers("/directives", &directives)?;
+        let since = call
+            .given
+            .get("since")
+            .and_then(Value::as_str)
+            .map(ToString::to_string);
+        if let Some(raw_since) = since.as_deref() {
+            crate::board::parse_since(raw_since)
+                .map_err(|msg| refused("INPUT_INVALID", msg).field("/since"))?;
+        }
+        let raw_repos = portfolio_repos_list(call);
+        if raw_repos.is_empty() {
+            return Err(refused(
+                "INPUT_INVALID",
+                "at least one repository is required with --repos",
+            )
+            .field("/repos"));
+        }
+        let mut repos = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for (idx, raw) in raw_repos.iter().enumerate() {
+            let Some(valid) = address::repository_name(raw) else {
+                return Err(refused(
+                    "INPUT_INVALID",
+                    format!("`{raw}` is not a repository name, <owner>/<name>"),
+                )
+                .field(format!("/repos/{idx}")));
+            };
+            if seen.insert(valid.to_ascii_lowercase()) {
+                repos.push(valid);
+            }
+        }
+
+        let mut base_doc = call.given.clone();
+        for key in ["repo", "as", "repos", "fields"] {
+            base_doc.remove(key);
+        }
+        let is_hasty = base_doc.remove(patience::NO_WAIT) == Some(Value::Bool(true));
+        let who = Who {
+            actor: actor(&base_doc),
+            session: session(&base_doc),
+            role: crate::role::declared().map(|role| role.as_str().to_string()),
+        };
+        let empty_files = BTreeMap::new();
+        let mut builder = crate::board::PortfolioBuilder::new(since, 0);
+
+        for repo in repos {
+            let address = Address {
+                server: server.clone(),
+                repository: repo.clone(),
+            };
+            let sending = Sending {
+                address: &address,
+                operation: "board",
+                document: base_doc.clone(),
+                files: &empty_files,
+                who: &who,
+                output: "json",
+                is_hasty,
+                wait: http::wait(),
+            };
+            match once(&sending, None) {
+                Ok(run) if run.exit == 0 => match serde_json::from_str::<Value>(&run.stdout) {
+                    Ok(envelope) => {
+                        if let Some(data) = envelope.get("data").filter(|v| v.is_object()) {
+                            builder.push_repo(&repo, data);
+                        } else {
+                            builder.push_error(
+                                &repo,
+                                "board response did not contain an object `data` payload"
+                                    .to_string(),
+                            );
+                        }
+                    }
+                    Err(e) => {
+                        builder.push_error(&repo, format!("cannot parse board JSON: {e}"));
+                    }
+                },
+                Ok(run) => {
+                    let parsed = serde_json::from_str::<Value>(&run.stdout).ok();
+                    let code = parsed
+                        .as_ref()
+                        .and_then(|v| v["error"]["code"].as_str())
+                        .unwrap_or_default();
+                    if matches!(
+                        code,
+                        "REPOSITORY_NOT_FOUND" | "OWNER_DENIED" | "REMOTE_CALL_DENIED"
+                    ) {
+                        builder.push_omitted();
+                    } else {
+                        let msg = parsed
+                            .as_ref()
+                            .and_then(|v| v["error"]["message"].as_str())
+                            .map_or_else(
+                                || {
+                                    let text = run.stderr.trim();
+                                    if text.is_empty() {
+                                        format!("remote board exited with status {}", run.exit)
+                                    } else {
+                                        text.to_string()
+                                    }
+                                },
+                                ToString::to_string,
+                            );
+                        if code == "AUTHENTICATION_REQUIRED" {
+                            return Err(refused("AUTHENTICATION_REQUIRED", msg));
+                        }
+                        builder.push_error(&repo, msg);
+                    }
+                }
+                Err(NoAnswer::Refused(err)) => {
+                    if matches!(
+                        err.code(),
+                        "AUTHENTICATION_REQUIRED"
+                            | "REMOTE_CREDENTIALS_INVALID"
+                            | "REMOTE_SERVER_UNSUPPORTED"
+                    ) {
+                        return Err(err);
+                    }
+                    if matches!(
+                        err.code(),
+                        "REPOSITORY_NOT_FOUND" | "OWNER_DENIED" | "REMOTE_CALL_DENIED"
+                    ) {
+                        builder.push_omitted();
+                    } else {
+                        builder.push_error(&repo, err.message().to_string());
+                    }
+                }
+                Err(NoAnswer::Away { error, .. }) => {
+                    return Err(error);
+                }
+            }
+        }
+
+        let report = builder.finish();
+        crate::json_out::set_repo_unused();
+        if atip::json_mode() {
+            crate::json_out::data("board", &report);
+        } else {
+            crate::board::print_portfolio_human(&report);
+        }
+        Ok(ExitCode::SUCCESS)
+    })();
+
+    Some(match result {
+        Ok(code) => code,
+        Err(error) => {
+            crate::json_out::set_repo_unused();
+            ExitCode::from(error.emit("canon board", atip::json_mode()))
         }
     })
 }

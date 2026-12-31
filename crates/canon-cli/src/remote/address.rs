@@ -121,7 +121,7 @@ pub fn server_url(text: &str) -> Option<String> {
     plain.then(|| url.to_string())
 }
 
-fn repository_name(text: &str) -> Option<String> {
+pub(crate) fn repository_name(text: &str) -> Option<String> {
     let text = text.trim();
     let (owner, name) = text.split_once('/')?;
     let valid = |part: &str| {
@@ -305,6 +305,53 @@ pub fn resolve(root: &Path) -> Result<Option<Address>, CliError> {
             format!("a canon server is named and no repository: set `--repository` or `{REPOSITORY_ENV}` to {REPOSITORY_FORM}, or unset the server to work on the files here"),
         )),
     }
+}
+
+/// The canon server URL when a multi-repository command (`canon board --repos`) targets a server:
+/// `--server`, else `CANON_SERVER`, else the `remote.url` of `canon.yaml` in `root`, without requiring
+/// `--repository` or `CANON_REPOSITORY`. Returns `Ok(None)` in local mode or when running inside a server.
+pub fn resolve_server(root: &Path) -> Result<Option<String>, CliError> {
+    if SERVED_ENV
+        .iter()
+        .any(|name| std::env::var_os(name).is_some())
+    {
+        return Ok(None);
+    }
+    let given = given();
+    let named = given
+        .server
+        .map(|value| (value, "--server".to_string()))
+        .or_else(|| variable(SERVER_ENV).map(|value| (value, SERVER_ENV.to_string())));
+    let config = std::fs::read_to_string(root.join("canon.yaml")).unwrap_or_default();
+    let old_mode = asks_for_old_mode(&config);
+    let points = !old_mode
+        && config.contains("remote")
+        && serde_yaml::from_str::<serde_yaml::Value>(&config)
+            .is_ok_and(|document| document.get("remote").is_some());
+    if named.is_none() && !points && !old_mode {
+        return Ok(None);
+    }
+    refuse_old_copy(root)?;
+    if let Some((value, source)) = named {
+        let url = server_url(&value).ok_or_else(|| {
+            refused(
+                "REMOTE_SETTINGS_REQUIRED",
+                format!("the value of `{source}` is not {SERVER_FORM}"),
+            )
+        })?;
+        return Ok(Some(url));
+    }
+    if old_mode {
+        return Err(refused(
+            "CONFIG_INVALID",
+            "canon.yaml asks for the remote mode before 0.63 (`storage.mode: remote`), which canon no longer has",
+        )
+        .reason("STORAGE")
+        .hint(atip::Hint::text(
+            "take `storage.mode` out, and write `remote:` with `url: https://<host>` and `repository: <owner>/<name>`, and nothing else in it",
+        )));
+    }
+    Ok(pointer(&config)?.map(|found| found.server))
 }
 
 /// The server `login` and `logout` are about: `given`, else the one [`resolve`] would use in the current directory.

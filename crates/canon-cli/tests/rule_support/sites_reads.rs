@@ -47,6 +47,11 @@ pub const SITES: &[Site] = &[
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#4", Kind::Precondition("relayed 0.58b migration validates --relay-ref grammar")),
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#5", Kind::Precondition("relayed 0.58b migration requires --approver")),
     site("migrate_058b/command.rs:validate_relay_args:INPUT_INVALID#6", Kind::Precondition("relayed 0.58b migration requires --actor")),
-    site("board/mod.rs:build:INPUT_INVALID#1", Kind::Domain { command: "board", argument: "since" }),
+    site("board/mod.rs:build_for_repo:INPUT_INVALID#1", Kind::Domain { command: "board", argument: "since" }),
+    site("board/portfolio.rs:build_local:INPUT_INVALID#1", Kind::Domain { command: "board", argument: "since" }),
+    site("board/portfolio.rs:build_local:INPUT_INVALID#2", Kind::Undeclared("`--repos` requires at least one non-empty repository after trimming")),
+    site("remote/client.rs:answer_portfolio_board:INPUT_INVALID#1", Kind::Domain { command: "board", argument: "since" }),
+    site("remote/client.rs:answer_portfolio_board:INPUT_INVALID#2", Kind::Undeclared("`--repos` requires at least one non-empty repository after trimming")),
+    site("remote/client.rs:answer_portfolio_board:INPUT_INVALID#3", Kind::Precondition("reads canon.yaml and the environment: against a canon server, `--repos` takes `<owner>/<name>` repository names")),
     site("roadmap/calibration.rs:build:INPUT_INVALID#1", Kind::Precondition("reads the file passed to `--actuals-tsv` from disk")),
 ];

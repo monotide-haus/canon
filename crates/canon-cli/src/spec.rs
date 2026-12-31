@@ -145,6 +145,7 @@ pub const CUSTOM_PARSERS: &[(&str, ValueType)] = &[
     ("PROJECT_ID", ValueType::String),
     ("PULL_REQUEST", ValueType::String),
     ("REF", ValueType::String),
+    ("REPO", ValueType::String),
     ("REV", ValueType::String),
     ("REVIEW_ID", ValueType::String),
     ("ROLE", ValueType::String),

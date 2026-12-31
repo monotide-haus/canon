@@ -222,7 +222,7 @@ pub enum Command {
     Status(StatusArgs),
     /// Read a repository's product board (works, milestones, subjects, directives, blockers, timeline, health) in one snapshot
     #[command(
-        after_help = "Examples:\n  canon board\n  canon board --json\n  canon board --directives 41 --directives 42/1 --json"
+        after_help = "Examples:\n  canon board\n  canon board --json\n  canon board --directives 41 --directives 42/1 --json\n  canon board --repos ./repo-a,./repo-b --json"
     )]
     Board(BoardArgs),
     /// Show what you can author here: record kinds, fields, enums, policies
