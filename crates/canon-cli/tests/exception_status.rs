@@ -761,9 +761,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
         ".canon/workflows/flow/2.0.0.yaml",
         "schema: workflow/1\nid: flow\nversion: 2.0.0\ntitle: Flow v2\nsteps:\n  - id: plan\n    title: Plan\n  - id: verify\n    title: Verify\n",
     );
-    let (code, body) = run_canon_json(root, &["workflows", "lock", "flow@1.0.0"]);
-    assert_eq!(code, 0, "{body:#}");
-    let (code, body) = run_canon_json(root, &["workflows", "lock", "flow@2.0.0"]);
+    let (code, body) = run_canon_json(root, &["workflows", "lock"]);
     assert_eq!(code, 0, "{body:#}");
 
     // Subject 1: legacy subject with zero attached workflow records -> adoption still succeeds and stderr says `ran surface-review` & `ran open-blocker`.
