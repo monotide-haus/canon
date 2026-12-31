@@ -106,9 +106,11 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
     );
     assert_eq!(verified["selfOnly"], json!(false));
 
-    // Simulate a writer forging `output_excerpt` while re-sealing the record's envelope JCS digest;
-    // the self-excluding `receipt_sha256` seal must still detect the tamper and raise `receipt_tampered`.
-    let ledger_dir = shop.repo().join(paths::LEDGER_DIR).join("kind=work_event");
+    // Simulate a writer forging `output_excerpt` while re-sealing the record's envelope JCS digest
+    // and partition filename; the self-excluding `receipt_sha256` seal must still detect the tamper
+    // and raise `receipt_tampered`.
+    let ledger_root = shop.repo().join(paths::LEDGER_DIR);
+    let ledger_dir = ledger_root.join("kind=work_event");
     let mut tampered = false;
     for folder in fs::read_dir(&ledger_dir).unwrap() {
         for entry in fs::read_dir(folder.unwrap().path()).unwrap() {
@@ -121,7 +123,15 @@ fn gap6_run_verify_seals_receipt_and_detects_tampering() {
                             .unwrap();
                     let new_digest = canon_model::jcs::record_jcs_digest(&val).unwrap();
                     val["digest"] = json!(new_digest);
-                    fs::write(&path, serde_json::to_string_pretty(&val).unwrap()).unwrap();
+                    let rel = canon_store::partition::expected_relative_path(
+                        canon_model::RecordKind::WorkEvent,
+                        &val,
+                    )
+                    .unwrap();
+                    let new_path = ledger_root.join(rel);
+                    fs::remove_file(&path).unwrap();
+                    fs::create_dir_all(new_path.parent().unwrap()).unwrap();
+                    fs::write(&new_path, serde_json::to_vec_pretty(&val).unwrap()).unwrap();
                     tampered = true;
                 }
             }
@@ -624,9 +634,9 @@ steps:
         ],
     );
 
+    shop.ok("ada", &["workflows", "lock"]);
     let check = shop.ok("ada", &["workflows", "check"]);
     assert_eq!(check["problems"], json!([]), "{check:#}");
-    shop.ok("ada", &["workflows", "lock"]);
 }
 
 #[test]
