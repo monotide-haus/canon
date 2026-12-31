@@ -2839,7 +2839,7 @@ fn brief_contract_63_a_name_in_a_section_required_since_the_review_blocks() {
     let dir = repo_with(Some(ENTRY));
     let r = dir.path();
     let text = format!(
-        "{}\n## Materials\n\n- The kickoff notes.\n\n## Rollback\n\nThe server reads LOG_LEVEL.\n",
+        "{}\n## Materials\n\n- The kickoff notes.\n\n## Rollback\n\nSee docs/rollback.md.\n",
         brief()
     );
     put(r, "a", &text);

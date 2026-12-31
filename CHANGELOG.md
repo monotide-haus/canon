@@ -2,6 +2,18 @@
 
 The full release notes before 0.32 are readable with `git show e304d13b:README.md`.
 
+## 0.79.2 (2026-12-31)
+
+Expose milestone `target`, `owner`, and CPM `rootBlockers` on `canon milestones list` and `canon milestones get`, and extend `prose.code-citation` on draft briefs to check `## Materials` and the brief header (`#` title and `Source:` line) while keeping line-number-free design/research references and governance IDs valid.
+
+### Added
+
+- `canon milestones list` and `canon milestones get`: include `target` (preferring the latest `milestone_event` ledger target over `spec/roadmap.json`), `owner`, and transitive CPM `rootBlockers` on `MilestoneLine` (both `--json` and human output), evaluating the full roadmap graph in `get` so `rootBlockers` matches `list` and `board`.
+
+### Changed
+
+- `prose.code-citation`: check `## Materials` and the brief header (`#` title and `Source:` line, skipping only canon's `Approved:` line) on unapproved drafts; block code files, function calls, line numbers (`:42`, `#L10`, `#l10`, `984행`, `10-20줄`, `line 42`, `L42`), and table/code identifiers while allowing line-number-free design/research document references (`.md`/`.mdx`/`.rst`/`.adoc`/`.txt` with `#section` or `@sha#anchor`) and repository issue/PR refs in `Source:` and `## Materials`, as well as governance IDs (`dir_…`, `hof_…`, `chn_…`, `GT-…`, `DOC-…`, `MEM-…`) across draft briefs. Already-approved and `shipped` briefs remain exempt.
+
 ## 0.79.1 (2026-12-31)
 
 Fix workflow enforcement and `min_versions` / retirement edge cases (`#528`) so `subjects move --to adopted` validates attached workflows without leaving in-flight changes stuck behind `WORKFLOW_RETIRE_CONFLICT`.

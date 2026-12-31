@@ -41241,12 +41241,33 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "owner": {
+                "description": "Milestone owner declared in `spec/roadmap.json`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "progress": {
                 "$ref": "#/schemas/MilestoneProgress",
                 "description": "Conservation-of-total progress breakdown (`done + in_progress + open + deferred + dropped + unverified + unknown == total`)."
               },
+              "rootBlockers": {
+                "description": "Transitive root blockers computed via CPM from this milestone and its unfinished upstream dependencies.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "state": {
                 "$ref": "#/schemas/MilestoneState"
+              },
+              "target": {
+                "description": "Target completion date (`YYYY-MM-DD`), preferring the latest `milestone_event` ledger target over `spec/roadmap.json`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "title": {
                 "type": "string"
@@ -42274,12 +42295,33 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "owner": {
+                "description": "Milestone owner declared in `spec/roadmap.json`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "progress": {
                 "$ref": "#/schemas/MilestoneProgress",
                 "description": "Conservation-of-total progress breakdown (`done + in_progress + open + deferred + dropped + unverified + unknown == total`)."
               },
+              "rootBlockers": {
+                "description": "Transitive root blockers computed via CPM from this milestone and its unfinished upstream dependencies.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "state": {
                 "$ref": "#/schemas/MilestoneState"
+              },
+              "target": {
+                "description": "Target completion date (`YYYY-MM-DD`), preferring the latest `milestone_event` ledger target over `spec/roadmap.json`.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "title": {
                 "type": "string"
@@ -99004,7 +99046,7 @@
   "cli": {
     "about": "Specs, evidence gates, and agent memory for your repo",
     "name": "canon",
-    "version": "0.79.1"
+    "version": "0.79.2"
   },
   "contract": "atip/2",
   "contractVersion": "2.1",

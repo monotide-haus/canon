@@ -1,4 +1,5 @@
-//! `prose.code-citation`: the file names and code identifiers a draft's contract lines name.
+//! `prose.code-citation`: the file names, line numbers and code identifiers a draft names across its contract,
+//! header (`#` title, `Source:` line) and `## Materials`.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -9,7 +10,7 @@ use canon_ingest::brief::Brief;
 use canon_ingest::contract;
 use canon_ingest::contract::Layout;
 use canon_ingest::markdown::fence_of;
-use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS};
+use canon_model::files::brief::{CHORE_SECTIONS, FEATURE_SECTIONS, MATERIALS};
 use canon_model::paths;
 
 use crate::brief_check::prose::{is_list_item, listed};
@@ -22,6 +23,10 @@ const PROGRAM_EXTENSIONS: [&str; 21] = [
     "rs", "ts", "tsx", "js", "jsx", "mjs", "py", "go", "java", "kt", "swift", "rb", "php", "c",
     "h", "cc", "cpp", "cs", "sql", "sh", "vue",
 ];
+
+/// Documentation file extensions allowed in reference zones (`Source:` line and `## Materials`) when cited without
+/// a line number (design chapters, research reports, external plans).
+const DOC_EXTENSIONS: [&str; 5] = ["md", "mdx", "rst", "adoc", "txt"];
 
 /// The start of the line that lists the names the user types or reads.
 const USER_NAMES: &str = "User names:";
@@ -38,20 +43,33 @@ struct Name {
     numbered: bool,
     /// It is a path with a directory and a programming-language extension.
     source: bool,
+    /// It is a documentation file path (e.g. `docs/system/12-ports.md#section` or pinned `@sha#anchor`) with no line number.
+    doc_path: bool,
+    /// It is a repository issue/PR reference (`owner/repo#123`), allowed in reference zones.
+    repo_ref: bool,
 }
 
 impl Name {
-    /// Whether the brief may write it: canon's own, or listed in `allowed`. A line number cites code whatever the
-    /// name, and no list takes a source path.
-    fn passes(&self, allowed: &BTreeSet<String>) -> bool {
+    /// Whether the brief may write it: canon's own, governance IDs (`dir_…`), documentation links in reference zones
+    /// (`Source:` / `## Materials`), or names listed in `allowed`. A line number cites code whatever the name, and no
+    /// list takes a source path.
+    fn passes(&self, allowed: &BTreeSet<String>, in_reference: bool) -> bool {
+        if self.numbered {
+            return false;
+        }
         let tail = &self.shown[self.tail..];
-        !self.numbered
-            && (is_canon_name(tail)
-                || !self.source && (allowed.contains(&self.shown) || allowed.contains(tail)))
+        if is_canon_name(tail) || is_governance_id(tail) {
+            return true;
+        }
+        if in_reference && (self.doc_path || (!self.source && self.repo_ref)) {
+            return true;
+        }
+        !self.source && (allowed.contains(&self.shown) || allowed.contains(tail))
     }
 }
 
-/// `prose.code-citation` over every contract part of `layout`: one finding per line, naming what it cites.
+/// `prose.code-citation` over every part of `layout` (contract sections, header `#` title and `Source:` line, and
+/// `## Materials`): one finding per line, naming what it cites. Canon's own `Approved:` line is skipped.
 pub(crate) fn code_citations(out: &mut Out, text: &str, brief: &Brief, layout: &Layout) {
     let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
     let bound = || layout.parts.iter().filter(|part| part.bound);
@@ -71,20 +89,27 @@ pub(crate) fn code_citations(out: &mut Out, text: &str, brief: &Brief, layout: &
         scan_names(lines[index], true, &mut names);
         names.into_iter().map(|name| name.shown).collect()
     });
-    let outside = [layout.title_line, layout.source_line, layout.approval_line];
-    for part in bound() {
+    let outside = [layout.approval_line];
+    for part in &layout.parts {
         let section = section_key(&part.name);
-        for (index, names) in names_by_line(&lines, part.lines.clone(), &outside, listing) {
+        let part_is_reference = !part.bound;
+        for (index, mut names) in names_by_line(&lines, part.lines.clone(), &outside, listing) {
+            scan_line_number_refs(lines[index], &mut names);
+            let in_reference = part_is_reference || layout.source_line == Some(index);
             let mut cited: Vec<String> = Vec::new();
             for name in names {
-                if !name.passes(&allowed) && !cited.contains(&name.shown) {
+                if !name.passes(&allowed, in_reference) && !cited.contains(&name.shown) {
                     cited.push(name.shown);
                 }
             }
             if cited.is_empty() {
                 continue;
             }
-            let hint = format!("matched {}; a brief describes behavior: say what the user sees, and put provenance on the one `Source:` line above the first section. A name the user types or reads passes when the one `User names:` line of a contract section lists it, never a path with a line number or with a directory and a source extension", listed(&cited));
+            let hint = if in_reference {
+                format!("matched {}; omit code files, functions, line numbers and table or code identifiers even in `Source:` and `## Materials`; cite design documents by chapter or section anchor (`path.md#section`), research reports, tickets or directives without line numbers", listed(&cited))
+            } else {
+                format!("matched {}; a brief describes behavior: say what the user sees, and put design chapters or research reports (without code names or line numbers) on the `Source:` line or in `## Materials`. A name the user types or reads passes when the one `User names:` line of a contract section lists it, never a path with a line number or with a directory and a source extension", listed(&cited))
+            };
             out.push_hit(
                 Hit {
                     rule: CODE_CITATION_RULE,
@@ -99,11 +124,14 @@ pub(crate) fn code_citations(out: &mut Out, text: &str, brief: &Brief, layout: &
     }
 }
 
-/// The section key a finding in the contract part `name` carries: canon's own for its headings, the title of a
-/// section the repository requires, none for the text above the first section.
+/// The section key a finding in the part `name` carries: canon's own for its headings (`materials` for `## Materials`),
+/// the title of a section the repository requires, none for the text above the first section.
 fn section_key(name: &str) -> Option<&str> {
     if name == contract::PREAMBLE {
         return None;
+    }
+    if name == MATERIALS.heading {
+        return Some(MATERIALS.key);
     }
     Some(
         FEATURE_SECTIONS
@@ -266,6 +294,8 @@ fn take_calls<'t>(text: Cow<'t, str>, code: bool, found: &mut Vec<Name>) -> Cow<
                 tail: 0,
                 numbered: false,
                 source: false,
+                doc_path: false,
+                repo_ref: false,
             });
             taken.push(open - name.len()..open);
         }
@@ -333,6 +363,7 @@ fn name_of(before: &str, token: &str, code: bool) -> Option<Name> {
         name = &name[1..name.len() - 1];
     }
     let (path, numbered) = without_line_number(name);
+    let repo_ref = !numbered && is_repo_issue_ref(path);
     // `docs/a.md#part` is the file `docs/a.md`.
     let path = path
         .split_once('#')
@@ -361,12 +392,11 @@ fn name_of(before: &str, token: &str, code: bool) -> Option<Name> {
     if !cites {
         return None;
     }
-    let source = slashes > 0
-        && path.rsplit_once('.').is_some_and(|(_, ext)| {
-            PROGRAM_EXTENSIONS
-                .iter()
-                .any(|known| ext.eq_ignore_ascii_case(known))
-        });
+    let doc_path = !numbered
+        && !path.contains("::")
+        && !path.contains("->")
+        && has_extension(path, &DOC_EXTENSIONS);
+    let source = slashes > 0 && has_extension(path, &PROGRAM_EXTENSIONS);
     // A file name in another script keeps its stem: `결제.csv` is listed whole.
     let stem = if token.starts_with('.') {
         before
@@ -383,19 +413,249 @@ fn name_of(before: &str, token: &str, code: bool) -> Option<Name> {
         tail: stem.len(),
         numbered,
         source,
+        doc_path,
+        repo_ref,
     })
 }
 
-/// `name` without the line number it ends in (`:42`, `:3-9`, `:3:7`, `#L10`), and whether it had one.
+/// Whether `path` (after stripping any trailing `@<7..=40 hex>` commit pin) ends with one of `exts`.
+fn has_extension(path: &str, exts: &[&str]) -> bool {
+    strip_commit_pin(path)
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| exts.iter().any(|known| ext.eq_ignore_ascii_case(known)))
+}
+
+/// Strips a trailing `@<7..=40 hex>` commit pin from a design path (`docs/design/x.md@a1b2c3d` -> `docs/design/x.md`).
+fn strip_commit_pin(path: &str) -> &str {
+    match path.rsplit_once('@') {
+        Some((head, rev))
+            if !head.is_empty()
+                && (7..=40).contains(&rev.len())
+                && rev.bytes().all(|b| b.is_ascii_hexdigit()) =>
+        {
+            head
+        }
+        _ => path,
+    }
+}
+
+/// Whether `name` is a GitHub-style repository issue/PR reference (`owner/repo#123`).
+/// Rejects file paths whose trailing segment carries a known source or documentation extension (e.g. `src/blocks.ts#42`).
+fn is_repo_issue_ref(name: &str) -> bool {
+    let Some((repo, num)) = name.split_once('#') else {
+        return false;
+    };
+    let Some((owner, slug)) = repo.split_once('/') else {
+        return false;
+    };
+    if slug.contains('/')
+        || owner.is_empty()
+        || slug.is_empty()
+        || num.is_empty()
+        || !num.bytes().all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    if has_extension(repo, &PROGRAM_EXTENSIONS) || has_extension(repo, &DOC_EXTENSIONS) {
+        return false;
+    }
+    owner
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
+
+/// Governance/directive/handoff/chain IDs (`dir_<hex>`, `hof_<alnum>`, `chn_<alnum>`) that carry underscores
+/// but are not code identifiers or table names.
+fn is_governance_id(name: &str) -> bool {
+    if let Some(rest) = name.strip_prefix("dir_") {
+        return (6..=64).contains(&rest.len())
+            && rest
+                .bytes()
+                .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'));
+    }
+    if let Some(rest) = name
+        .strip_prefix("hof_")
+        .or_else(|| name.strip_prefix("chn_"))
+    {
+        return (6..=32).contains(&rest.len())
+            && rest
+                .bytes()
+                .all(|b| b.is_ascii_digit() || b.is_ascii_lowercase());
+    }
+    false
+}
+
+/// Detects space-separated line-number citations after a file/document name (e.g. `02-architecture.md 984행`,
+/// `02-architecture.md 10-20줄`, `docs/a.md line 42`, `docs/a.md lines 10-20`, `docs/a.md L42`) as well as
+/// standalone `#L10` / `L10-L20` ranges.
+fn scan_line_number_refs(line: &str, found: &mut Vec<Name>) {
+    let cleaned = without_urls(line);
+    let words: Vec<&str> = cleaned.split_whitespace().collect();
+    for (idx, &raw) in words.iter().enumerate() {
+        let token = trim_ref_punct(raw);
+        if is_standalone_line_range(token) {
+            found.push(Name {
+                shown: token.to_string(),
+                tail: 0,
+                numbered: true,
+                source: false,
+                doc_path: false,
+                repo_ref: false,
+            });
+            continue;
+        }
+        let file_token = strip_trailing_non_ascii(token);
+        if !looks_like_file_token(file_token) {
+            continue;
+        }
+        let Some(&next_raw) = words.get(idx + 1) else {
+            continue;
+        };
+        let next = trim_ref_punct(next_raw);
+        if let Some(num_ref) = korean_line_ref(next).or_else(|| uppercase_l_ref(next)) {
+            found.push(Name {
+                shown: format!("{file_token} {num_ref}"),
+                tail: 0,
+                numbered: true,
+                source: false,
+                doc_path: false,
+                repo_ref: false,
+            });
+            continue;
+        }
+        if next.eq_ignore_ascii_case("line") || next.eq_ignore_ascii_case("lines") {
+            if let Some(&after_raw) = words.get(idx + 2) {
+                let after = trim_ref_punct(after_raw);
+                if is_digit_range(after) {
+                    found.push(Name {
+                        shown: format!("{file_token} {next} {after}"),
+                        tail: 0,
+                        numbered: true,
+                        source: false,
+                        doc_path: false,
+                        repo_ref: false,
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn trim_ref_punct(s: &str) -> &str {
+    let s = s.rsplit_once("](").map_or(s, |(_, target)| target);
+    s.trim_matches(|c: char| {
+        matches!(
+            c,
+            '`' | '(' | ')' | '[' | ']' | ',' | ';' | ':' | '|' | '"' | '\''
+        )
+    })
+}
+
+fn strip_trailing_non_ascii(s: &str) -> &str {
+    s.trim_end_matches(|c: char| !c.is_ascii())
+}
+
+fn looks_like_file_token(token: &str) -> bool {
+    let base = token.split_once('#').map_or(token, |(head, _)| head);
+    let base = strip_commit_pin(base);
+    base.rsplit_once('.').is_some_and(|(stem, ext)| {
+        !stem.is_empty()
+            && !ext.is_empty()
+            && ext.len() <= 8
+            && ext.bytes().all(|b| b.is_ascii_alphanumeric())
+            && ext.bytes().any(|b| b.is_ascii_alphabetic())
+    })
+}
+
+fn is_digit_range(s: &str) -> bool {
+    if s.is_empty() || !s.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    let mut parts = s.split(['-', '~', '\u{2013}']);
+    let first = parts.next().unwrap_or("");
+    let second = parts.next();
+    if parts.next().is_some() {
+        return false;
+    }
+    !first.is_empty()
+        && first.bytes().all(|b| b.is_ascii_digit())
+        && second.is_none_or(|b| !b.is_empty() && b.bytes().all(|c| c.is_ascii_digit()))
+}
+
+fn korean_line_ref(s: &str) -> Option<&str> {
+    for suffix in ["행", "줄"] {
+        if let Some(pos) = s.find(suffix) {
+            let head = &s[..pos];
+            if is_digit_range(head) {
+                return Some(&s[..pos + suffix.len()]);
+            }
+        }
+    }
+    None
+}
+
+fn uppercase_l_ref(s: &str) -> Option<&str> {
+    let rest = s
+        .strip_prefix("#L")
+        .or_else(|| s.strip_prefix("#l"))
+        .or_else(|| s.strip_prefix('L'))?;
+    if rest.is_empty() || !rest.bytes().next().is_some_and(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let mut parts = rest.split(['-', '~', '\u{2013}']);
+    let first = parts.next()?;
+    let second = parts.next();
+    if parts.next().is_some() {
+        return None;
+    }
+    let ok_first = !first.is_empty() && first.bytes().all(|b| b.is_ascii_digit());
+    let ok_second = second.is_none_or(|part| {
+        let part = part
+            .strip_prefix('L')
+            .or_else(|| part.strip_prefix('l'))
+            .unwrap_or(part);
+        !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())
+    });
+    (ok_first && ok_second).then_some(s)
+}
+
+fn is_standalone_line_range(s: &str) -> bool {
+    if let Some(rest) = s.strip_prefix("#L").or_else(|| s.strip_prefix("#l")) {
+        return rest.bytes().next().is_some_and(|b| b.is_ascii_digit())
+            && uppercase_l_ref(s).is_some();
+    }
+    if let Some(rest) = s.strip_prefix('L') {
+        if let Some((a, b)) = rest
+            .split_once('-')
+            .or_else(|| rest.split_once('~'))
+            .or_else(|| rest.split_once('\u{2013}'))
+        {
+            let b = b
+                .strip_prefix('L')
+                .or_else(|| b.strip_prefix('l'))
+                .unwrap_or(b);
+            return !a.is_empty()
+                && !b.is_empty()
+                && a.bytes().all(|c| c.is_ascii_digit())
+                && b.bytes().all(|c| c.is_ascii_digit());
+        }
+    }
+    false
+}
+
+/// `name` without the line number it ends in (`:42`, `:3-9`, `:3:7`, `#L10`, `#l10`), and whether it had one.
 fn without_line_number(mut name: &str) -> (&str, bool) {
     let is_number = |tail: &str| {
         tail.starts_with(|c: char| c.is_ascii_digit())
             && tail
                 .chars()
-                .all(|c| c.is_ascii_digit() || c == '-' || c == 'L')
+                .all(|c| c.is_ascii_digit() || matches!(c, '-' | '~' | '\u{2013}' | 'L' | 'l'))
     };
     let mut numbered = false;
-    while let Some((head, _)) = [":", "#L"].iter().find_map(|mark| {
+    while let Some((head, _)) = [":", "#L", "#l"].iter().find_map(|mark| {
         name.rsplit_once(*mark)
             .filter(|(head, tail)| !head.is_empty() && is_number(tail))
     }) {
@@ -570,12 +830,96 @@ mod tests {
 
     /// What a line of plain text cites with no name listed.
     fn cited(s: &str) -> Vec<String> {
-        names_by_line(&[s], 0..1, &[], None)
+        let mut names: Vec<Name> = names_by_line(&[s], 0..1, &[], None)
             .into_values()
             .flatten()
-            .filter(|name| !name.passes(&BTreeSet::new()))
+            .collect();
+        scan_line_number_refs(s, &mut names);
+        names
+            .into_iter()
+            .filter(|name| !name.passes(&BTreeSet::new(), false))
             .map(|name| name.shown)
             .collect()
+    }
+
+    fn cited_in_reference(s: &str) -> Vec<String> {
+        let mut names: Vec<Name> = names_by_line(&[s], 0..1, &[], None)
+            .into_values()
+            .flatten()
+            .collect();
+        scan_line_number_refs(s, &mut names);
+        names
+            .into_iter()
+            .filter(|name| !name.passes(&BTreeSet::new(), true))
+            .map(|name| name.shown)
+            .collect()
+    }
+
+    #[test]
+    fn reference_zones_allow_doc_chapters_and_governance_ids_but_block_code_and_line_numbers() {
+        for ok in [
+            "Source: [Revoking a connection](docs/system/12-ports.md#dock-revoke), [Schedule ledger](docs/system/21-ui.md#schedule-ledger).",
+            "Source: docs/design/x.md@a1b2c3d#layer, directive `dir_a1b2c3d4e5f6`, GT-100, DOC-001#R1, MEM-2026-001.",
+            "- 결정 규칙: `nas:storage/projects/example/rule.md` 1~5절.",
+            "- [Errors](../../../docs/design.md#errors) 및 decision 1159(a), `acme/widget#123`.",
+            "- 대체 결정: `.canon/changes/example-intake/brief.md`의 D1.",
+            "- 최대 2줄 표시, 표의 1행에 배치.",
+        ] {
+            assert!(
+                cited_in_reference(ok).is_empty(),
+                "{ok}: {:?}",
+                cited_in_reference(ok)
+            );
+        }
+        assert_eq!(
+            cited_in_reference("- `docs/system/12-ports.md:1741`"),
+            ["docs/system/12-ports.md:1741"]
+        );
+        assert_eq!(
+            cited_in_reference("- `.canon/changes/example-intake/brief.md:121`"),
+            [".canon/changes/example-intake/brief.md:121"]
+        );
+        assert_eq!(
+            cited_in_reference("| decision 1159(a), 02-architecture.md 984행 |"),
+            ["02-architecture.md 984행"]
+        );
+        assert_eq!(
+            cited_in_reference("- `02-architecture.md` 1012행의 설정 표"),
+            ["02-architecture.md 1012행"]
+        );
+        assert_eq!(
+            cited_in_reference("- 02-architecture.md: 984행"),
+            ["02-architecture.md 984행"]
+        );
+        assert_eq!(
+            cited_in_reference("- [설계](docs/a.md): 984행"),
+            ["docs/a.md 984행"]
+        );
+        assert_eq!(
+            cited_in_reference("- 02-architecture.md의 984행"),
+            ["02-architecture.md 984행"]
+        );
+        assert_eq!(
+            cited_in_reference("- 02-architecture.md lines 10\u{2013}20"),
+            ["02-architecture.md lines 10\u{2013}20"]
+        );
+        assert_eq!(cited_in_reference("- docs/a.md#l42"), ["docs/a.md#l42"]);
+        assert_eq!(
+            cited_in_reference("Source: src/blocks.ts#42"),
+            ["src/blocks.ts#42"]
+        );
+        assert_eq!(
+            cited_in_reference("- lib/handler.rs#123"),
+            ["lib/handler.rs#123"]
+        );
+        assert_eq!(
+            cited_in_reference("- src/calendar/blocks.ts 및 `user_sessions`와 `docks.get`"),
+            ["src/calendar/blocks.ts", "user_sessions", "docks.get"]
+        );
+        assert_eq!(
+            cited_in_reference("- `BlockLayout::draw()` 호출"),
+            ["BlockLayout::draw()"]
+        );
     }
 
     #[test]

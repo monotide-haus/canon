@@ -5,5 +5,5 @@ canon briefs check: .canon/changes/add-login/brief.md — 1 blocker(s), 2 adviso
   warn prose.ko-ending [outcome] line 16: 이용자는 책을 넣고 몇 초 안에 영수증을 받습니다.
     hint: ends in `~니다`; write the plain declarative ending ~다
   error prose.code-citation [detail] line 26: - 반납함은 책 태그를 읽고 `loan_list`에서 해당 책을 지운다 (`src/kiosk/return.rs:31`). ==**남은 대출 권수…
-    hint: matched `loan_list`, `src/kiosk/return.rs:31`; a brief describes behavior: say what the user sees, and put provenance on the one `Source:` line above the first section. A name the user types or reads passes when the one `User names:` line of a contract section lists it, never a path with a line number or with a directory and a source extension
+    hint: matched `loan_list`, `src/kiosk/return.rs:31`; a brief describes behavior: say what the user sees, and put design chapters or research reports (without code names or line numbers) on the `Source:` line or in `## Materials`. A name the user types or reads passes when the one `User names:` line of a contract section lists it, never a path with a line number or with a directory and a source extension
   waiver matches nothing: warn prose.length [detail] line 3 — "여섯 단계의 규칙을 모두 담아야 한다"

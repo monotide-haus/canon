@@ -11,7 +11,7 @@ use canon_model::work_event::WorkState;
 use canon_model::{ChangeId, SubjectStatus};
 use canon_policy::SchemaRegistry;
 use canon_store::git::GitCall;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -19,7 +19,9 @@ use super::count::{
     counted_items, judge, progress_of, ChangeSeen, Counted, Judgement, Known, Left,
     MilestoneProgress, MilestoneState, Tree, Unread, WorkSeen,
 };
+use super::cpm::{self, CpmMilestoneInput, MilestoneCpm};
 use super::document::{self, Milestone};
+use super::events::{summarize_by_milestone, MilestoneEventSummary};
 use super::{
     collect_live_changes, contained_text, is_design_ref, load_effective_roadmap_section,
     normalize_rel_str, RoadmapUnchecked, DESIGN_PATTERN,
@@ -47,6 +49,12 @@ pub struct MilestoneLine {
     pub title: String,
     pub order: u64,
     pub state: MilestoneState,
+    /// Target completion date (`YYYY-MM-DD`), preferring the latest `milestone_event` ledger target over `spec/roadmap.json`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    /// Milestone owner declared in `spec/roadmap.json`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
     /// What the state was counted from.
     pub counted: Counted,
     /// Conservation-of-total progress breakdown (`done + in_progress + open + deferred + dropped + unverified + unknown == total`).
@@ -57,6 +65,9 @@ pub struct MilestoneLine {
     /// The milestones of `dependsOn` that are not done.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unfinished_depends_on: Vec<String>,
+    /// Transitive root blockers computed via CPM from this milestone and its unfinished upstream dependencies.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub root_blockers: Vec<String>,
     /// The works and scenarios of the counted items that nobody has looked at since their meaning changed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub not_looked_at_since: Vec<Ref>,
@@ -561,10 +572,66 @@ pub(crate) fn done_ids(repo: &Path, milestones: &[Milestone]) -> HashSet<String>
         .collect()
 }
 
+fn trimmed_non_empty(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+fn effective_target(
+    milestone: &Milestone,
+    ev_summary: Option<&MilestoneEventSummary>,
+) -> Option<String> {
+    ev_summary
+        .and_then(|summary| summary.latest_target)
+        .map(|date| date.format("%Y-%m-%d").to_string())
+        .or_else(|| trimmed_non_empty(milestone.target.as_deref()))
+}
+
+fn analyze_schedule(
+    repo: &Path,
+    asked: &[&Milestone],
+    judgements: &[Judgement],
+) -> (
+    HashMap<String, Option<String>>,
+    HashMap<String, MilestoneCpm>,
+) {
+    let milestone_events = summarize_by_milestone(repo);
+    let today = Utc::now().date_naive();
+    let mut targets = HashMap::with_capacity(asked.len());
+    let mut cpm_inputs = Vec::with_capacity(asked.len());
+    for (milestone, judgement) in asked.iter().zip(judgements) {
+        let ev_summary = milestone_events.get(&milestone.id);
+        let target = effective_target(milestone, ev_summary);
+        let target_date = target
+            .as_deref()
+            .filter(|s| s.len() == 10)
+            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
+        let late =
+            judgement.state != MilestoneState::Done && target_date.is_some_and(|d| d < today);
+        targets.insert(milestone.id.clone(), target);
+        cpm_inputs.push(CpmMilestoneInput {
+            id: milestone.id.clone(),
+            state: judgement.state,
+            target: target_date,
+            done_at: None,
+            depends_on: milestone.depends_on.clone(),
+            blockers: judgement.blocked.clone(),
+            declared_health: ev_summary.and_then(|s| s.declared_health),
+            late,
+        });
+    }
+    let cpm_map = cpm::analyze(&cpm_inputs, today);
+    (targets, cpm_map)
+}
+
 fn line(
     milestone: &Milestone,
     judgement: Judgement,
     done: &HashSet<&str>,
+    target: Option<String>,
+    root_blockers: Vec<String>,
 ) -> (MilestoneLine, Vec<Left>) {
     let unfinished = milestone.depends_on.iter();
     let progress = progress_of(&judgement);
@@ -573,6 +640,8 @@ fn line(
         title: milestone.title.clone(),
         order: milestone.order,
         state: judgement.state,
+        target,
+        owner: trimmed_non_empty(milestone.owner.as_deref()),
         counted: judgement.counted,
         progress,
         blocked: judgement.blocked,
@@ -580,6 +649,7 @@ fn line(
             .filter(|id| !done.contains(id.as_str()))
             .cloned()
             .collect(),
+        root_blockers,
         not_looked_at_since: judgement.not_looked_at_since,
         not_read: judgement.not_read,
         closed_repositories: judgement.closed_repositories,
@@ -605,10 +675,17 @@ fn list(args: &MilestoneListArgs) -> Result<(MilestoneListReport, PageMeta), Cli
     let asked: Vec<&Milestone> = milestones.iter().collect();
     let (judgements, private) = judge_all(&repo, &asked)?;
     let done = done(&asked, &judgements);
+    let (mut targets, mut cpm_map) = analyze_schedule(&repo, &asked, &judgements);
     let lines = asked
         .iter()
         .zip(judgements)
-        .map(|(milestone, judgement)| line(milestone, judgement, &done).0)
+        .map(|(milestone, judgement)| {
+            let target = targets.remove(&milestone.id).flatten();
+            let root_blockers = cpm_map
+                .remove(&milestone.id)
+                .map_or_default(|entry| entry.root_blockers);
+            line(milestone, judgement, &done, target, root_blockers).0
+        })
         .collect();
     let (milestones, meta) = crate::paging::paginate(
         "milestones list",
@@ -628,19 +705,18 @@ fn get(args: &MilestoneGetArgs) -> Result<Option<MilestoneReport>, CliError> {
     let repo = resolve_repo_root(&args.repo);
     let milestones = roadmap(&repo)?.unwrap_or_default();
     let id = args.id.as_str();
-    let Some(milestone) = milestones.iter().find(|held| held.id == id) else {
+    let Some(target_idx) = milestones.iter().position(|held| held.id == id) else {
         return Ok(None);
     };
-    // the states of those it depends on are said beside its own
-    let mut asked = vec![milestone];
-    let depends_on = milestones
-        .iter()
-        .filter(|held| held.id != milestone.id && milestone.depends_on.contains(&held.id));
-    asked.extend(depends_on);
+    let milestone = &milestones[target_idx];
+    // Evaluate the full roadmap graph so `unfinishedDependsOn` and CPM `rootBlockers`
+    // (including sibling-branch negative float) match `milestones list` and `board` exactly.
+    let asked: Vec<&Milestone> = milestones.iter().collect();
     let (judgements, private) = judge_all(&repo, &asked)?;
     let done = done(&asked, &judgements);
-    let Some(judgement) = judgements.into_iter().next() else {
-        unreachable!("one judgement for each milestone asked for, and the first is this one")
+    let (mut targets, mut cpm_map) = analyze_schedule(&repo, &asked, &judgements);
+    let Some(judgement) = judgements.into_iter().nth(target_idx) else {
+        unreachable!("one judgement for each milestone asked for, including target_idx")
     };
     // an entry of the wrong form is `roadmap check`'s to say
     let design = milestone
@@ -652,7 +728,11 @@ fn get(args: &MilestoneGetArgs) -> Result<Option<MilestoneReport>, CliError> {
         .filter(|entry| is_design_ref(entry))
         .map(str::to_string)
         .collect();
-    let (milestone, left) = line(milestone, judgement, &done);
+    let target = targets.remove(&milestone.id).flatten();
+    let root_blockers = cpm_map
+        .remove(&milestone.id)
+        .map_or_default(|entry| entry.root_blockers);
+    let (milestone, left) = line(milestone, judgement, &done, target, root_blockers);
     Ok(Some(MilestoneReport {
         milestone,
         design,
@@ -682,6 +762,16 @@ fn counted_text(counted: &Counted) -> String {
 
 fn say(line: &MilestoneLine) {
     println!("{}  {}  {}", line.id, line.title, line.state.as_str());
+    let meta: Vec<String> = [
+        line.target.as_deref().map(|t| format!("target: {t}")),
+        line.owner.as_deref().map(|o| format!("owner: {o}")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if !meta.is_empty() {
+        println!("  {}", meta.join("  "));
+    }
     println!("  {}", counted_text(&line.counted));
     if !line.blocked.is_empty() {
         println!("  blocked: {}", line.blocked.join(", "));
@@ -691,6 +781,9 @@ fn say(line: &MilestoneLine) {
             "  depends on unfinished: {}",
             line.unfinished_depends_on.join(", ")
         );
+    }
+    if !line.root_blockers.is_empty() {
+        println!("  root blockers: {}", line.root_blockers.join(", "));
     }
     if !line.not_looked_at_since.is_empty() {
         println!(

@@ -638,3 +638,167 @@ fn milestones_check_03_a_work_id_is_called_none_only_where_every_repository_is_r
         "{checked:#}"
     );
 }
+
+#[test]
+fn milestones_commands_03_list_and_get_expose_target_owner_and_transitive_root_blockers() {
+    let shop = shop();
+    let held = shop.opened("ada", &["design#login"]);
+    shop.ok("ada", &["works", "wait", &held, "--on", "upstream review"]);
+    let document = json!({
+        "schemaVersion": 2,
+        "milestones": [
+            {
+                "id": "m1",
+                "title": "Foundation",
+                "order": 1,
+                "target": "2027-02-01",
+                "owner": "platform-owner",
+                "links": {"works": [held]}
+            },
+            {
+                "id": "m2",
+                "title": "Mid-tier",
+                "order": 2,
+                "dependsOn": ["m1"],
+                "target": "2027-03-01",
+                "owner": "api-owner",
+                "links": {"items": ["design#payment"]}
+            },
+            {
+                "id": "m3",
+                "title": "Launch",
+                "order": 3,
+                "dependsOn": ["m2"],
+                "links": {"items": ["design#lockout"]}
+            }
+        ]
+    });
+    write(shop.repo(), ROADMAP, &document.to_string());
+    // Reschedule m1 via ledger event; list/get must prefer the latest ledger target over roadmap.json.
+    shop.ok(
+        "ada",
+        &[
+            "milestones",
+            "reschedule",
+            "m1",
+            "--target",
+            "2027-02-15",
+            "--reason",
+            "vendor delay",
+        ],
+    );
+
+    let listed = shop.ok("ada", &["milestones", "list"]);
+    let rows = listed["milestones"].as_array().unwrap();
+    assert_eq!(rows.len(), 3, "{listed:#}");
+
+    assert_eq!(rows[0]["id"], "m1");
+    assert_eq!(rows[0]["target"], "2027-02-15");
+    assert_eq!(rows[0]["owner"], "platform-owner");
+    assert_eq!(rows[0]["blocked"], json!([held]));
+    assert_eq!(rows[0]["rootBlockers"], json!([held]));
+
+    assert_eq!(rows[1]["id"], "m2");
+    assert_eq!(rows[1]["target"], "2027-03-01");
+    assert_eq!(rows[1]["owner"], "api-owner");
+    assert_eq!(rows[1]["unfinishedDependsOn"], json!(["m1"]));
+    assert_eq!(rows[1]["rootBlockers"], json!([held]));
+
+    // m3 has no target/owner and depends transitively on m1 via m2.
+    assert_eq!(rows[2]["id"], "m3");
+    assert!(rows[2].get("target").is_none(), "{listed:#}");
+    assert!(rows[2].get("owner").is_none(), "{listed:#}");
+    assert_eq!(rows[2]["unfinishedDependsOn"], json!(["m2"]));
+    assert_eq!(rows[2]["rootBlockers"], json!([held]));
+
+    // `milestones get m3` must resolve transitive rootBlockers identically to `milestones list`.
+    let got_m3 = get(&shop, "m3");
+    assert_eq!(got_m3["milestone"]["unfinishedDependsOn"], json!(["m2"]));
+    assert_eq!(got_m3["milestone"]["rootBlockers"], json!([held]));
+    assert!(got_m3["milestone"].get("target").is_none());
+    assert!(got_m3["milestone"].get("owner").is_none());
+
+    // Human output includes target, owner, and root blockers (with ATIP-0056 shortened ULIDs) when present.
+    let held_short = &canon_cli::short::of_id(&held)[..8];
+    let human_list = said(&shop.run("ada", &["milestones", "list"]));
+    assert!(
+        human_list.contains("target: 2027-02-15  owner: platform-owner"),
+        "{human_list}"
+    );
+    assert!(
+        human_list.contains(&format!("root blockers: {held_short}")),
+        "{human_list}"
+    );
+    let human_get_m3 = said(&shop.run("ada", &["milestones", "get", "m3"]));
+    assert!(
+        human_get_m3.contains(&format!("root blockers: {held_short}")),
+        "{human_get_m3}"
+    );
+}
+
+#[test]
+fn milestones_commands_04_get_matches_list_for_sibling_negative_float_and_done_milestones() {
+    let shop = shop();
+    build(&shop, "design#lockout");
+    // Sibling branch m_tight has an earlier target than m1, giving m1 negative float (OffTrack),
+    // which propagates `"m1"` into m3's rootBlockers in both `list` and `get`.
+    let document = json!({
+        "schemaVersion": 2,
+        "milestones": [
+            {
+                "id": "m_done",
+                "title": "Already shipped",
+                "order": 1,
+                "target": "2027-01-15",
+                "owner": "   ",
+                "links": {"items": ["design#lockout"]}
+            },
+            {
+                "id": "m1",
+                "title": "Shared dependency",
+                "order": 2,
+                "target": "2099-06-10",
+                "links": {"items": ["design#payment"]}
+            },
+            {
+                "id": "m_tight",
+                "title": "Earlier sibling deadline",
+                "order": 3,
+                "dependsOn": ["m1"],
+                "target": "2099-06-05",
+                "links": {"items": ["design#payment"]}
+            },
+            {
+                "id": "m3",
+                "title": "Downstream consumer",
+                "order": 4,
+                "dependsOn": ["m1"],
+                "target": "2099-06-30",
+                "links": {"items": ["design#payment"]}
+            }
+        ]
+    });
+    write(shop.repo(), ROADMAP, &document.to_string());
+
+    let listed = shop.ok("ada", &["milestones", "list"]);
+    let rows = listed["milestones"].as_array().unwrap();
+    let m_done = rows.iter().find(|r| r["id"] == "m_done").unwrap();
+    assert_eq!(m_done["state"], "done");
+    assert_eq!(m_done["target"], "2027-01-15");
+    assert!(
+        m_done.get("owner").is_none(),
+        "whitespace owner omitted: {m_done:#}"
+    );
+    assert!(
+        m_done.get("rootBlockers").is_none(),
+        "done milestone has no rootBlockers: {m_done:#}"
+    );
+
+    let list_m3 = rows.iter().find(|r| r["id"] == "m3").unwrap();
+    let got_m3 = get(&shop, "m3");
+    assert_eq!(list_m3["rootBlockers"], json!(["m1"]), "{listed:#}");
+    assert_eq!(
+        got_m3["milestone"]["rootBlockers"], list_m3["rootBlockers"],
+        "milestones get must match milestones list even when sibling branch causes negative float"
+    );
+}
