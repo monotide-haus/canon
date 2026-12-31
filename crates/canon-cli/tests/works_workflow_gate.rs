@@ -830,6 +830,73 @@ steps:
         done_tagged_old["ok"], true,
         "tagged record under 1.0.0 must count as already_started under min_versions: {done_tagged_old:#}"
     );
+
+    // 8. An unapproved edit changing an already-approved brief's frontmatter `workflow:` to an older
+    //    version MUST NOT bypass `min_versions` (0.79.1, #528).
+    shop.ok(
+        "bo",
+        &[
+            "changes",
+            "create",
+            "--id",
+            "unapproved-edit-ch",
+            "--subject",
+            "shop-min",
+            "--title",
+            "Unapproved workflow edit change",
+            "--change-kind",
+            "chore",
+        ],
+    );
+    write(
+        shop.repo(),
+        ".canon/changes/unapproved-edit-ch/brief.md",
+        &clean_chore_brief("---\nkind: chore\nworkflow: feature-flow@2.0.0\nstep: design\n---\n"),
+    );
+    shop.ok(
+        "bo",
+        &[
+            "workflows",
+            "judge",
+            "unapproved-edit-ch",
+            "--level",
+            "standard",
+            "--answer",
+            "touches-users=yes",
+        ],
+    );
+    shop.ok(
+        "bo",
+        &[
+            "briefs",
+            "approve",
+            "unapproved-edit-ch",
+            "--approver",
+            "Lead",
+            "--note",
+            "approved under v2",
+        ],
+    );
+    // Edit frontmatter without re-approving: still must not grandfather feature-flow@1.0.0.
+    write(
+        shop.repo(),
+        ".canon/changes/unapproved-edit-ch/brief.md",
+        &clean_chore_brief("---\nkind: chore\nworkflow: feature-flow@1.0.0\nstep: design\n---\n"),
+    );
+    let refused_unapproved_edit = shop.refused(
+        "bo",
+        &[
+            "workflows",
+            "done",
+            "unapproved-edit-ch",
+            "--workflow",
+            "feature-flow@1.0.0",
+            "--step",
+            "design",
+        ],
+        "WORKFLOW_RETIRE_CONFLICT",
+    );
+    assert_eq!(refused_unapproved_edit["reason"], "WORKFLOW_RETIRED");
 }
 
 fn clean_chore_brief(frontmatter: &str) -> String {

@@ -27,6 +27,7 @@ use super::progress::{self, WorkflowProgress};
 use crate::advisory::Tolerance;
 use crate::brief_check::FlowChangesIndex;
 use crate::cli_error::CliError;
+use crate::delegation::ApprovedWorkflow;
 
 /// A workflow and step as a tagged command received them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -542,15 +543,10 @@ impl<'a> Context<'a> {
             if let Some(min_ver) = self.defs.config.min_versions.get(id) {
                 let floor = format!("{id}@{min_ver}");
                 if progress::is_newer(workflow, &floor) {
-                    let brief_approved = super::commands::brief_workflow_tag(&self.repo, change)
-                        .as_deref()
-                        == Some(workflow)
-                        && self.held_records().is_ok_and(|(states, _)| {
-                            states.iter().any(|s| {
-                                &s.change_id == change
-                                    && s.state == canon_model::ChangeDecision::Approved
-                            })
-                        });
+                    let brief_approved = matches!(
+                        super::commands::approved_workflow_tag(&self.repo, self, change)?,
+                        ApprovedWorkflow::Read(Some(ref tag)) if tag == workflow
+                    );
                     let already_started = events.iter().any(|e| {
                         e.event != WorkflowEventKind::Retire
                             && e.workflow.as_deref() == Some(workflow)

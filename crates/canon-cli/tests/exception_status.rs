@@ -8,7 +8,8 @@ mod hermetic;
 use std::path::Path;
 
 use canon_model::{
-    Actor, Envelope, HotfixInfo, RecordKind, RoleId, Subject, SubjectId, SubjectStatus,
+    Actor, ChangeId, Envelope, HotfixInfo, RecordKind, RoleId, Subject, SubjectId, SubjectStatus,
+    WorkflowEvent, WorkflowEventId, WorkflowEventKind,
 };
 use canon_store::git::GitCall;
 use canon_store::git_tier::GitTier;
@@ -749,7 +750,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
     write_rel(
         root,
         "canon.yaml",
-        "storage:\n  mode: local\nworkflows:\n  root: .canon/workflows\n",
+        "storage:\n  mode: local\nworkflows:\n  root: .canon/workflows\n  triggers:\n    - id: critical-v2\n      paths: [\"src/critical/**\"]\n      require_workflows: [\"flow@2.0.0\"]\n",
     );
     write_rel(
         root,
@@ -759,7 +760,7 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
     write_rel(
         root,
         ".canon/workflows/flow/2.0.0.yaml",
-        "schema: workflow/1\nid: flow\nversion: 2.0.0\ntitle: Flow v2\nsteps:\n  - id: plan\n    title: Plan\n    evidence:\n      required: false\n      kind: path\n    next: [verify]\n  - id: verify\n    title: Verify\n    evidence:\n      required: false\n      kind: path\n    next: []\n",
+        "schema: workflow/1\nid: flow\nversion: 2.0.0\ntitle: Flow v2\nsteps:\n  - id: plan\n    title: Plan\n    evidence:\n      required: false\n      kind: path\n    next: [verify]\n  - id: verify\n    title: Verify\n    skippable: false\n    evidence:\n      required: false\n      kind: path\n    next: []\n",
     );
     let (code, body) = run_canon_json(root, &["workflows", "lock"]);
     assert_eq!(code, 0, "{body:#}");
@@ -1085,5 +1086,144 @@ fn adopted_checks_attached_workflows_waives_newer_version_and_reports_guard_accu
             .iter()
             .any(|w| w["subject"] == "workflow upgraded-ch:flow@2.0.0:verify"),
         "waived must record unfinished later-version step structurally: {got:#}"
+    );
+
+    // Subject 4: MalformedEvidence (`WORKFLOW_STEP_NOT_SKIPPABLE`) on a triggered newer version
+    // stays blocking even with `--override-reason` when an earlier version completed.
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "create",
+            "--id",
+            "skip-blocked-svc",
+            "--domain",
+            "core",
+            "--title",
+            "Skip blocked",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "changes",
+            "create",
+            "--id",
+            "skip-blocked-ch",
+            "--subject",
+            "skip-blocked-svc",
+            "--title",
+            "Skip blocked change",
+            "--change-kind",
+            "chore",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    write_rel(
+        root,
+        ".canon/changes/skip-blocked-ch/brief.md",
+        "---\nkind: chore\ntouches:\n  - src/critical/guard.rs\n---\n# Skip blocked\n",
+    );
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "done",
+            "skip-blocked-ch",
+            "--workflow",
+            "flow@1.0.0",
+            "--step",
+            "plan",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "workflows",
+            "done",
+            "skip-blocked-ch",
+            "--workflow",
+            "flow@2.0.0",
+            "--step",
+            "plan",
+            "--actor",
+            "op",
+            "--session",
+            "op-s1",
+        ],
+    );
+    assert_eq!(code, 0, "{body:#}");
+    let mut skipped_ev = WorkflowEvent::new(
+        Envelope::current(
+            RecordKind::WorkflowEvent,
+            Utc::now(),
+            Actor::new("op", RoleId::parse("implementer").unwrap()),
+        ),
+        WorkflowEventId::parse("wfe-skip-blocked-01").unwrap(),
+        ChangeId::parse("skip-blocked-ch").unwrap(),
+        3,
+        WorkflowEventKind::Skipped,
+    );
+    skipped_ev.workflow = Some("flow@2.0.0".into());
+    skipped_ev.step = Some("verify".into());
+    skipped_ev.rationale = Some("attempting to skip non-skippable step".into());
+    let tier = GitTier::new(root.join(".canon/ledger"));
+    tier.write(&skipped_ev).unwrap();
+
+    let (code, _) = run_canon_json(
+        root,
+        &[
+            "reviews",
+            "surface",
+            "core-surface-4",
+            "--subjects",
+            "skip-blocked-svc",
+            "--verdict",
+            "pass",
+            "--fidelity",
+            "shown",
+            "--actor",
+            "rev-1",
+            "--session",
+            "rev-s4",
+            "--note",
+            "verified",
+        ],
+    );
+    assert_eq!(code, 0);
+    let (code, body) = run_canon_json(
+        root,
+        &[
+            "subjects",
+            "move",
+            "skip-blocked-svc",
+            "--to",
+            "adopted",
+            "--reason",
+            "trying to adopt over non-skippable skip",
+            "--override-reason",
+            "flow@1.0.0 completed",
+        ],
+    );
+    assert_eq!(
+        code, 2,
+        "WORKFLOW_STEP_NOT_SKIPPABLE on triggered newer version must stay blocking even with --override-reason: {body:#}"
+    );
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("WORKFLOW_STEP_NOT_SKIPPABLE"),
+        "refusal must surface WORKFLOW_STEP_NOT_SKIPPABLE: {body:#}"
     );
 }

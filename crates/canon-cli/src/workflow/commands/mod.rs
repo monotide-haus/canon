@@ -32,4 +32,4 @@ pub use status::{
     WorkflowSummary,
 };
 pub use tags::{brief_touched_paths, brief_workflow_tag, check_brief_tag, check_tag};
-pub(crate) use tags::{check_tag_over, handover_workflows};
+pub(crate) use tags::{approved_workflow_tag, check_tag_over, handover_workflows};

@@ -562,7 +562,7 @@ pub fn run_move(
             }
         }
         if override_reason.is_some() {
-            hints.push("--override-reason waives only the review checks (unreviewed-promotion, open-blocker); the violations above that are not review checks still refuse this transition".to_string());
+            hints.push("--override-reason waives only waivable checks (such as review checks or a later-attached workflow version after an earlier version completed); the blocking violations above still refuse this transition".to_string());
         }
         hints.extend(approve_call.iter().map(|call| {
             format!("the human answers every brief named above with one call: {call}")

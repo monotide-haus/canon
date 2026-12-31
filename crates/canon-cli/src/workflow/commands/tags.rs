@@ -29,6 +29,22 @@ pub fn brief_workflow_tag(repo: &Path, change: &ChangeId) -> Option<String> {
         .and_then(|tag| tag.workflow)
 }
 
+/// The `workflow:` tag of `change`'s brief as its approval read it.
+pub(crate) fn approved_workflow_tag(
+    repo: &Path,
+    ctx: &Context<'_>,
+    change: &ChangeId,
+) -> Result<crate::delegation::ApprovedWorkflow, CliError> {
+    let text = crate::brief::canon_brief(repo, change)
+        .and_then(|path| canon_store::eio::read_to_string(&path).ok())
+        .unwrap_or_default();
+    let judge = crate::brief_bind::Judge::new(repo, change)?;
+    let (states, _) = ctx.held_records()?;
+    Ok(crate::delegation::approved_workflow(
+        states, &judge, change, &text,
+    ))
+}
+
 /// The paths `change`'s brief is held to by the workflow triggers (0.59), and of them the ones it no longer lists: its
 /// frontmatter `touches:` names them, or, so that a later edit releases no trigger, what was read of it did (0.62).
 pub fn brief_touched_paths(

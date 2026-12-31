@@ -3,8 +3,9 @@
 //!
 //! The bare run lists each change with the open steps of the retired version and a digest; `--commit`
 //! records one `retire` event per change, all or none. A person decides ([`crate::decision`]) unless the owner delegated
-//! `workflow-retire`. A retirement releases only what the change's events and tagged records ask for
-//! ([`super::record::AskedFor`] keeps the rest), and deletes nothing.
+//! `workflow-retire`. A retirement releases what the change's events, tagged records, and brief frontmatter
+//! `workflow:` tag ask for ([`super::record::AskedFor`] keeps scale-level and trigger requirements), and deletes
+//! nothing.
 
 use std::path::Path;
 

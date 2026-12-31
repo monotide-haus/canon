@@ -536,6 +536,23 @@ pub fn adopted_workflow_violations(
         }
         let events = wf_ctx.change_events(change);
         let tags = change_tags(wf_ctx, change);
+        let level = wf_ctx.level(change).ok().flatten();
+        let waived = valid_waived_triggers(&wf_ctx.defs, &events);
+        let mut forced_all: BTreeSet<String> = BTreeSet::new();
+        if !wf_ctx.defs.config.triggers.is_empty() {
+            if let Ok((touched, _)) = brief_touched_paths(repo, wf_ctx, change) {
+                for (trigger, _) in
+                    super::define::matching_triggers(&wf_ctx.defs.config.triggers, &touched)
+                {
+                    if waived.contains(&trigger.id) {
+                        continue;
+                    }
+                    for wf in &trigger.require_workflows {
+                        forced_all.insert(wf.0.clone());
+                    }
+                }
+            }
+        }
         let mut seen_versions: BTreeSet<String> = events
             .iter()
             .filter_map(|e| e.workflow.clone())
@@ -545,29 +562,44 @@ pub fn adopted_workflow_violations(
         let completed_versions: Vec<String> = std::mem::take(&mut seen_versions)
             .into_iter()
             .filter(|wf| {
-                wf_ctx
-                    .defs
-                    .effective
-                    .get(wf)
-                    .and_then(|eff| wf_ctx.progress(change, eff).ok())
-                    .is_some_and(|prog| {
-                        !prog.steps.is_empty() && prog.steps.iter().all(|s| s.status.satisfies())
-                    })
+                let Some(eff) = wf_ctx.defs.effective.get(wf) else {
+                    return false;
+                };
+                let prog = if forced_all.contains(wf) {
+                    let all_steps = super::progress::selected(eff, None);
+                    Some(super::progress::covered(
+                        repo,
+                        &wf_ctx.defs,
+                        eff,
+                        &events,
+                        level.as_ref(),
+                        &all_steps,
+                    ))
+                } else {
+                    wf_ctx.progress(change, eff).ok()
+                };
+                prog.is_some_and(|prog| {
+                    prog.steps
+                        .iter()
+                        .any(|s| matches!(s.status, StepStatus::Done | StepStatus::Skipped))
+                        && prog.steps.iter().all(|s| s.status.satisfies())
+                })
             })
             .collect();
         for mut violation in leveled_found {
-            let waivable_newer = violation
-                .subject
-                .strip_prefix("workflow ")
-                .and_then(|rest| rest.split_once(':'))
-                .and_then(|(ch, after_ch)| {
-                    (ch == change.as_str()).then(|| after_ch.split_once(':').map(|(wf, _)| wf))?
-                })
-                .is_some_and(|wf| {
-                    completed_versions
-                        .iter()
-                        .any(|earlier| super::progress::is_newer(earlier, wf))
-                });
+            let waivable_newer = violation.class == canon_gate::FailureClass::UncoveredCell
+                && violation
+                    .subject
+                    .strip_prefix("workflow ")
+                    .and_then(|rest| rest.split_once(':'))
+                    .and_then(|(ch, after_ch)| {
+                        (ch == change.as_str()).then(|| after_ch.split_once(':').map(|(wf, _)| wf))?
+                    })
+                    .is_some_and(|wf| {
+                        completed_versions
+                            .iter()
+                            .any(|earlier| super::progress::is_newer(earlier, wf))
+                    });
             if waivable_newer {
                 waivable.push(violation);
             } else {
