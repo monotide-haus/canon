@@ -199,6 +199,17 @@ pub(crate) static TABLES: Tables = Tables {
         name(&["works ask"], "whom"),
         name(&["works search"], "word"),
         name(&["works hand", "works list"], "receiver"),
+        name(&["works check-dispatch"], "to"),
+        name(&["works open", "works describe"], "surface"),
+        sentence(
+            &[
+                "works open",
+                "works describe",
+                "works hand",
+                "works check-dispatch",
+            ],
+            "stage",
+        ),
         name(&["works block", "works wait"], "on"),
         DomainRow::new(
             Scope::Arguments(&["works settle-released"], "release-repo"),

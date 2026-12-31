@@ -171,7 +171,7 @@ pub struct WorkOpenArgs {
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub surface: Option<String>,
     /// Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile
-    #[arg(long, value_name = "TEXT")]
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub stage: Vec<String>,
     /// Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "TEXT")]
@@ -250,7 +250,7 @@ pub struct WorkDescribeArgs {
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub surface: Option<String>,
     /// Stage owner assignment `<stage>=<actor>`; required for each stage of a matched `workflows.work_stages` profile
-    #[arg(long, value_name = "TEXT")]
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub stage: Vec<String>,
     /// Structured intake field `<key>=<value>` required by a matched `workflows.work_stages` profile
     #[arg(long, value_name = "TEXT")]
@@ -518,7 +518,7 @@ pub struct WorkHandArgs {
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub receiver: String,
     /// Target stage id of a staged work (defaults to the work's active stage)
-    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub stage: Option<String>,
     /// The brief for them: a text file
     #[arg(long, value_name = "PATH")]
@@ -998,7 +998,7 @@ pub struct WorkCheckDispatchArgs {
     #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
     pub to: String,
     /// Specific stage id to check (defaults to the work's active stage)
-    #[arg(long, value_name = "NAME", value_parser = crate::cli::trimmed)]
+    #[arg(long, value_name = "TEXT", value_parser = crate::cli::trimmed)]
     pub stage: Option<String>,
     #[command(flatten)]
     pub repo: RepoArgs,

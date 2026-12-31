@@ -111,7 +111,7 @@ const SHORTS: &[(char, Option<&str>)] =
 /// `finding add --scenario <SCENARIO_ID>...` names every scenario a finding is about, `evidence add` takes one;
 /// `search --kind <KIND>...` keeps hits of several kinds, `query` reads one. `--ref` (0.42): `change defer|drop|reopen` take one `--ref` per
 /// piece of evidence for the decision, `evidence add` and `evidence audit` one reference.
-const REPEATABLE_DIFFERS: &[&str] = &["scenario", "kind", "ref", "digest", "milestone"];
+const REPEATABLE_DIFFERS: &[&str] = &["scenario", "kind", "ref", "digest", "milestone", "stage"];
 
 /// An option name a leaf uses for its own meaning, with a value set the other leaves of the name do not share (0.46): `review brief --verdict` is
 /// the plan review's `approve|revise`, where `evidence add --verdict` is the evidence's `faithful|not-applicable|divergent`. The leaf keeps the
@@ -121,6 +121,7 @@ const OWN_MEANING: &[(&str, &str)] = &[
     ("verdict", "reviews brief"),
     ("verdict", "reviews surface"),
     ("verdict", "works verify"),
+    ("to", "works check-dispatch"),
 ];
 
 fn all_options() -> Vec<(String, &'static Value)> {
