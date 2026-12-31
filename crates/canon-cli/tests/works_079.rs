@@ -1,0 +1,706 @@
+//! Integration tests for canon 0.79.0:
+//! - GAP-6: `--run-verify` local runner + self-excluding RFC 8785 JCS `receipt_sha256` & tamper detection
+//! - GAP-7: `DiffHygiene` pure code-diff metrics + suppression line detection
+//! - GAP-8: `--non-convergence --attempts --escalated-to` escalation closing
+//! - `[from --outcome] ` fallback vs explicit `--what-changed` distinction in `works report`
+//! - Daily opened/closed work split (`daily`) and workflow skip actor/rationale (`workflowSkips`) on `works report` and `board`
+//! - `#527`: External `decision:<ref>` verifier (`file:` and HTTP) failing closed with `WORK_RESULT_INVALID`
+//! - Structural `fix`-vs-new-feature closing guard (`dir_f59f15cdda4f`, zero prose word lists)
+//! - Mutual `handsTo` cycle upload in `canon texts put` for unlocked workflow files
+//! - Strict `semver` parsing in `works settle-released`
+
+#[path = "support/hermetic.rs"]
+mod hermetic;
+#[path = "support/works_shop.rs"]
+mod works_shop;
+
+use std::fs;
+use std::io::{Read as _, Write as _};
+use std::net::TcpListener;
+use std::path::Path;
+use std::thread;
+
+use canon_model::paths;
+use serde_json::{json, Value};
+use works_shop::*;
+
+fn commit_all(repo: &Path, message: &str) -> String {
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-qm", message]);
+    git(repo, &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn gap6_run_verify_seals_receipt_and_detects_tampering() {
+    let shop = shop();
+    let work = shop.opened("ada", &["design#login"]);
+
+    let closed = shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work,
+            "--delivered",
+            "code=HEAD",
+            "--what-changed",
+            "Added retry backoff to sync client",
+            "--run-verify",
+            "echo verify-ok-42",
+            "--observation-surface",
+            "repo-test",
+        ],
+    );
+    assert_eq!(closed["id"], json!(work));
+
+    let report = shop.ok("ada", &["works", "report"]);
+    let item = report["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["id"] == json!(work))
+        .expect("closed work in report");
+    assert_eq!(item["receiptTampered"], json!(false), "{item:#}");
+    let changed = item["changed"].as_array().unwrap();
+    assert_eq!(changed[0]["command"], json!("echo verify-ok-42"));
+    assert_eq!(changed[0]["exit_code"], json!(0));
+    assert!(
+        changed[0]["output_excerpt"]
+            .as_str()
+            .unwrap_or("")
+            .contains("verify-ok-42"),
+        "{changed:#}"
+    );
+    let seal = changed[0]["receipt_sha256"]
+        .as_str()
+        .expect("receipt_sha256 present");
+    assert!(seal.starts_with("sha256:"), "{seal}");
+    assert_eq!(report["summary"]["receiptTampered"], json!(0));
+
+    // Also test `--run-verify` on `works verify` from an independent session
+    let verified = shop.ok(
+        "bo",
+        &[
+            "works",
+            "verify",
+            &work,
+            "--verdict",
+            "confirmed",
+            "--note",
+            "Re-ran verification command independently",
+            "--run-verify",
+            "echo independent-ok",
+            "--observation-surface",
+            "user-live",
+        ],
+    );
+    assert_eq!(verified["selfOnly"], json!(false));
+
+    // Tamper with the stored work_event JSON file's output_excerpt and verify `receipt_tampered` fires
+    let ledger_dir = shop.repo().join(paths::LEDGER_DIR).join("kind=work_event");
+    let mut tampered = false;
+    for folder in fs::read_dir(&ledger_dir).unwrap() {
+        for entry in fs::read_dir(folder.unwrap().path()).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) == Some("json") {
+                let text = fs::read_to_string(&path).unwrap();
+                if text.contains("verify-ok-42") {
+                    fs::write(&path, text.replace("verify-ok-42", "tampered-output")).unwrap();
+                    tampered = true;
+                }
+            }
+        }
+    }
+    assert!(tampered, "expected to tamper with work_event json");
+
+    let after = shop.ok("ada", &["works", "report"]);
+    let item_after = after["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["id"] == json!(work))
+        .expect("tampered work in report");
+    assert_eq!(item_after["receiptTampered"], json!(true), "{item_after:#}");
+    assert!(
+        item_after["flags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f == "receipt_tampered"),
+        "{item_after:#}"
+    );
+    assert_eq!(after["summary"]["receiptTampered"], json!(1));
+}
+
+#[test]
+fn gap7_diff_hygiene_records_suppression_lines_and_code_metrics() {
+    let shop = shop();
+    let work = shop.opened("ada", &["design#login"]);
+
+    write(
+        shop.repo(),
+        "src/retry.rs",
+        "#[allow(dead_code)]\npub fn backoff() -> u64 {\n    42\n}\n",
+    );
+    let commit = commit_all(shop.repo(), "add retry helper");
+
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work,
+            "--delivered",
+            &format!("code={commit}"),
+            "--what-changed",
+            "Added retry helper module",
+            "--verified-at",
+            &commit,
+            "--observation-surface",
+            "repo-test",
+        ],
+    );
+
+    let report = shop.ok("ada", &["works", "report"]);
+    let item = report["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["id"] == json!(work))
+        .expect("closed work in report");
+    let hygiene = &item["diffHygiene"];
+    assert!(
+        hygiene["files_changed"].as_u64().unwrap_or(0) >= 1,
+        "{hygiene:#}"
+    );
+    assert!(
+        hygiene["lines_added"].as_u64().unwrap_or(0) >= 4,
+        "{hygiene:#}"
+    );
+    assert!(
+        hygiene["suppression_lines_added"].as_u64().unwrap_or(0) >= 1,
+        "{hygiene:#}"
+    );
+    assert!(
+        item["flags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f == "hygiene_suppressions"),
+        "{item:#}"
+    );
+}
+
+#[test]
+fn gap8_non_convergence_closes_and_flags_escalation() {
+    let shop = shop();
+    let work = shop.opened("ada", &["design#login"]);
+
+    // Missing --attempts and --escalated-to must be refused
+    shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work,
+            "--delivered",
+            "code=HEAD",
+            "--non-convergence",
+            "ci/e2e-flake",
+        ],
+        "INPUT_INVALID",
+    );
+
+    // Full GAP-8 escalation closes without requiring --what-changed
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            &work,
+            "--delivered",
+            "code=HEAD",
+            "--non-convergence",
+            "ci/e2e-flake",
+            "--attempts",
+            "3",
+            "--escalated-to",
+            "GT-2026",
+        ],
+    );
+
+    let report = shop.ok("ada", &["works", "report"]);
+    let item = report["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["id"] == json!(work))
+        .expect("escalated work in report");
+    assert_eq!(item["nonConvergence"]["gate"], json!("ci/e2e-flake"));
+    assert_eq!(item["nonConvergence"]["attempts"], json!(3));
+    assert_eq!(item["nonConvergence"]["escalated_to"], json!("GT-2026"));
+    assert!(
+        item["flags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f == "non_convergence"),
+        "{item:#}"
+    );
+    assert_eq!(report["summary"]["nonConvergence"], json!(1));
+}
+
+#[test]
+fn outcome_fallback_distinguished_from_explicit_what_changed_and_daily_counts_reported() {
+    let shop = shop();
+    let w_fallback = shop.opened("ada", &["design#login"]);
+    let w_explicit = shop.opened("bo", &["design#payment"]);
+
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w_fallback,
+            "--delivered",
+            "code=HEAD",
+            "--what-changed",
+            "[from --outcome] Carried over legacy handoff outcome",
+            "--verified-at",
+            "HEAD",
+            "--observation-surface",
+            "repo-test",
+        ],
+    );
+    shop.ok(
+        "bo",
+        &[
+            "works",
+            "close",
+            &w_explicit,
+            "--delivered",
+            "code=HEAD",
+            "--what-changed",
+            "Refactored payment webhook signature parser",
+            "--verified-at",
+            "HEAD",
+            "--observation-surface",
+            "repo-test",
+        ],
+    );
+
+    let report = shop.ok("ada", &["works", "report"]);
+    assert_eq!(report["summary"]["outcomeFallback"], json!(1), "{report:#}");
+    assert_eq!(
+        report["summary"]["explicitWhatChanged"],
+        json!(1),
+        "{report:#}"
+    );
+    let fallback_item = report["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["id"] == json!(w_fallback))
+        .unwrap();
+    assert_eq!(fallback_item["fromOutcome"], json!(true));
+    assert!(fallback_item["flags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f == "outcome_fallback"));
+
+    let explicit_item = report["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["id"] == json!(w_explicit))
+        .unwrap();
+    assert_eq!(explicit_item["fromOutcome"], json!(false));
+
+    // Daily counts appear on both `works report` and `board`
+    let report_daily = report["daily"].as_array().expect("daily on works report");
+    assert!(!report_daily.is_empty(), "{report:#}");
+    let total_opened: u64 = report_daily.iter().filter_map(|d| d["opened"].as_u64()).sum();
+    let total_closed: u64 = report_daily.iter().filter_map(|d| d["closed"].as_u64()).sum();
+    assert_eq!(total_opened, 2);
+    assert_eq!(total_closed, 2);
+
+    let board = shop.ok("ada", &["board"]);
+    let board_daily = board["daily"].as_array().expect("daily on board");
+    assert_eq!(board_daily, report_daily);
+}
+
+#[test]
+fn issue_527_decision_ref_verifier_rejects_fake_and_accepts_existing_via_file_and_http() {
+    let shop = shop();
+
+    // 1. File-backed decision verifier
+    let registry = shop.repo().join("decisions.txt");
+    fs::write(&registry, "GT-1234\nADR-007\n").unwrap();
+
+    let w1 = shop.opened("ada", &["design#login"]);
+    let mut cmd_bad = shop.command(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w1,
+            "--delivered",
+            "code=decision:GT-99999999",
+            "--what-changed",
+            "Attempted close with fake decision ref",
+            "--json",
+        ],
+    );
+    cmd_bad.env("CANON_DECISION_VERIFIER", format!("file:{}", registry.display()));
+    let out_bad = cmd_bad.output().unwrap();
+    assert!(!out_bad.status.success());
+    let doc_bad: Value = serde_json::from_slice(&out_bad.stdout).unwrap();
+    assert_eq!(
+        doc_bad["error"]["code"],
+        json!("WORK_RESULT_INVALID"),
+        "{doc_bad:#}"
+    );
+
+    let mut cmd_ok = shop.command(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w1,
+            "--delivered",
+            "code=decision:GT-1234",
+            "--what-changed",
+            "Closed with verified decision ref",
+            "--json",
+        ],
+    );
+    cmd_ok.env("CANON_DECISION_VERIFIER", format!("file:{}", registry.display()));
+    let out_ok = cmd_ok.output().unwrap();
+    assert!(
+        out_ok.status.success(),
+        "stdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&out_ok.stdout),
+        String::from_utf8_lossy(&out_ok.stderr)
+    );
+
+    // 2. HTTP-backed decision verifier (local mock server returning 200 for GT-555, 404 otherwise)
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server_thread = thread::spawn(move || {
+        for _ in 0..2 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 1024];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]);
+            let status = if req.contains("GT-555") {
+                "200 OK"
+            } else {
+                "404 Not Found"
+            };
+            let _ = write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+            );
+        }
+    });
+
+    let w2 = shop.opened("bo", &["design#payment"]);
+    let url = format!("http://{addr}/decisions/{{ref}}");
+    let mut http_bad = shop.command(
+        "bo",
+        &[
+            "works",
+            "close",
+            &w2,
+            "--delivered",
+            "code=decision:GT-404",
+            "--what-changed",
+            "Attempted close with unknown HTTP decision",
+            "--json",
+        ],
+    );
+    http_bad.env("CANON_DECISION_VERIFIER", &url);
+    let out_http_bad = http_bad.output().unwrap();
+    assert!(!out_http_bad.status.success());
+    let doc_http_bad: Value = serde_json::from_slice(&out_http_bad.stdout).unwrap();
+    assert_eq!(
+        doc_http_bad["error"]["code"],
+        json!("WORK_RESULT_INVALID"),
+        "{doc_http_bad:#}"
+    );
+
+    let mut http_ok = shop.command(
+        "bo",
+        &[
+            "works",
+            "close",
+            &w2,
+            "--delivered",
+            "code=decision:GT-555",
+            "--what-changed",
+            "Closed with verified HTTP decision",
+            "--json",
+        ],
+    );
+    http_ok.env("CANON_DECISION_VERIFIER", &url);
+    let out_http_ok = http_ok.output().unwrap();
+    assert!(out_http_ok.status.success());
+    server_thread.join().unwrap();
+}
+
+#[test]
+fn structural_fix_guard_blocks_large_new_feature_fix_without_word_lists() {
+    let shop = shop();
+
+    let wf = "\
+schema: workflow/1
+id: owner-build
+version: 1.0.0
+title: Owner Build
+steps:
+  - id: survey
+    title: Survey
+    requires: []
+    evidence: { required: false, kind: path }
+    skippable: false
+    next: [build]
+  - id: build
+    title: Build
+    requires: []
+    evidence: { required: false, kind: path }
+    next: []
+";
+    write(shop.repo(), ".canon/workflows/owner-build@1.0.0.yaml", wf);
+    let existing = fs::read_to_string(shop.repo().join("canon.yaml")).unwrap();
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &format!("{existing}\nworkflows:\n  required: true\n  default: owner-build@1.0.0\n"),
+    );
+    commit_all(shop.repo(), "enable required workflow");
+    shop.ok("ada", &["workflows", "lock"]);
+    commit_all(shop.repo(), "lock workflow");
+
+    // 1. Small genuine fix closes without a workflow
+    let w_small = shop.opened(
+        "ada",
+        &[
+            "--title",
+            "Fix off-by-one in retry timer",
+            "--work-kind",
+            "fix",
+            "--about",
+            "design#login",
+            "--deliver",
+            "code=ada",
+        ],
+    );
+    write(shop.repo(), "src/small_fix.rs", "pub fn ok() -> bool { true }\n");
+    let small_commit = commit_all(shop.repo(), "small genuine fix");
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w_small,
+            "--delivered",
+            &format!("code={small_commit}"),
+            "--what-changed",
+            "Fixed off-by-one boundary condition",
+        ],
+    );
+
+    // 2. Large new-feature disguised as `--work-kind fix` (3+ new non-test source files AND >=200 lines)
+    // is refused with WORKFLOW_REQUIRED purely on structural git diff metrics (no word blocklist)
+    let w_large = shop.opened(
+        "ada",
+        &[
+            "--title",
+            "Routine patch",
+            "--work-kind",
+            "fix",
+            "--about",
+            "design#payment",
+            "--deliver",
+            "code=ada",
+        ],
+    );
+    for idx in 1..=3 {
+        let mut body = String::new();
+        for line in 0..80 {
+            body.push_str(&format!("pub fn f_{idx}_{line}() -> usize {{ {line} }}\n"));
+        }
+        write(shop.repo(), &format!("src/new_feature_{idx}.rs"), &body);
+    }
+    let large_commit = commit_all(shop.repo(), "large new feature disguised as fix");
+    shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w_large,
+            "--delivered",
+            &format!("code={large_commit}"),
+            "--what-changed",
+            "Added three new modules under fix work kind",
+        ],
+        "WORKFLOW_REQUIRED",
+    );
+}
+
+#[test]
+fn unlocked_mutual_hands_to_workflow_cycle_uploads_via_texts_put_and_locks() {
+    let shop = shop();
+
+    let wf_a = "\
+schema: workflow/1
+id: wf-alpha
+version: 1.0.0
+title: Alpha
+steps:
+  - id: start
+    title: Start
+    requires: []
+    evidence: { required: false, kind: path }
+    handsTo: wf-beta@1.0.0
+    next: []
+";
+    let wf_b = "\
+schema: workflow/1
+id: wf-beta
+version: 1.0.0
+title: Beta
+steps:
+  - id: review
+    title: Review
+    requires: []
+    evidence: { required: false, kind: path }
+    handsTo: wf-alpha@1.0.0
+    next: []
+";
+    let file_a = shop.repo().join("tmp-wf-a.yaml");
+    let file_b = shop.repo().join("tmp-wf-b.yaml");
+    fs::write(&file_a, wf_a).unwrap();
+    fs::write(&file_b, wf_b).unwrap();
+
+    // First upload succeeds even though wf-beta@1.0.0 is not saved yet
+    let put_a = shop.ok(
+        "ada",
+        &[
+            "texts",
+            "put",
+            ".canon~workflows~wf-alpha@1.0.0.yaml",
+            "--from",
+            file_a.to_str().unwrap(),
+        ],
+    );
+    assert!(
+        put_a["unfinished"]
+            .as_array()
+            .unwrap_or(&vec![])
+            .iter()
+            .any(|w| w.as_str().unwrap_or("").contains("wf-beta@1.0.0")),
+        "expected unfinished warning naming missing peer workflow: {put_a:#}"
+    );
+
+    // Second upload completes the mutual pair cleanly
+    shop.ok(
+        "ada",
+        &[
+            "texts",
+            "put",
+            ".canon~workflows~wf-beta@1.0.0.yaml",
+            "--from",
+            file_b.to_str().unwrap(),
+        ],
+    );
+
+    let check = shop.ok("ada", &["workflows", "check"]);
+    assert_eq!(check["problems"], json!([]), "{check:#}");
+}
+
+#[test]
+fn workflow_skip_surfaces_actor_and_rationale_on_board_and_works_report() {
+    let shop = shop();
+    let wf = "\
+schema: workflow/1
+id: skip-demo
+version: 1.0.0
+title: Skip Demo
+steps:
+  - id: design
+    title: Design
+    requires: []
+    evidence: { required: false, kind: path }
+    skippable: true
+    next: [build]
+  - id: build
+    title: Build
+    requires: []
+    evidence: { required: false, kind: path }
+    next: []
+";
+    write(shop.repo(), ".canon/workflows/skip-demo@1.0.0.yaml", wf);
+    commit_all(shop.repo(), "add skip-demo workflow");
+
+    shop.ok(
+        "ada",
+        &[
+            "workflows",
+            "adopt",
+            "ch-skip-demo",
+            "--workflow",
+            "skip-demo@1.0.0",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "workflows",
+            "skip",
+            "ch-skip-demo",
+            "--workflow",
+            "skip-demo@1.0.0",
+            "--step",
+            "design",
+            "--rationale",
+            "Pure CLI flag change with no UI surface",
+        ],
+    );
+
+    let report = shop.ok("ada", &["works", "report"]);
+    let skips = report["workflowSkips"]
+        .as_array()
+        .expect("workflowSkips on works report");
+    assert_eq!(skips.len(), 1, "{report:#}");
+    assert_eq!(skips[0]["change"], json!("ch-skip-demo"));
+    assert_eq!(skips[0]["step"], json!("design"));
+    assert_eq!(skips[0]["actor"], json!("ada"));
+    assert_eq!(
+        skips[0]["rationale"],
+        json!("Pure CLI flag change with no UI surface")
+    );
+
+    let board = shop.ok("ada", &["board"]);
+    assert_eq!(board["workflowSkips"], report["workflowSkips"], "{board:#}");
+}
+
+#[test]
+fn settle_released_enforces_strict_semver() {
+    let shop = shop();
+    for bad in ["01.2.3", "1.0.0+", "not-a-version"] {
+        shop.refused(
+            "ada",
+            &[
+                "works",
+                "settle-released",
+                "--release-repo",
+                "acme/shop",
+                "--release-version",
+                bad,
+            ],
+            "INPUT_INVALID",
+        );
+    }
+}

@@ -277,25 +277,46 @@ fn created_before_works_since(
             canon_model::paths::CHANGES_DIR,
             change.as_str()
         );
-        if let Ok(out) = canon_store::git::GitCall::new(repo)
-            .args(["log"])
-            .args(canon_store::code_commit::records_ref())
-            .args(["--reverse", "--format=%cI", "--", &rel])
-            .run()
-        {
-            if let Some(at) = out
-                .stdout_trimmed()
-                .lines()
-                .map(str::trim)
-                .find(|line| !line.is_empty())
-                .and_then(|line| line.parse::<chrono::DateTime<chrono::Utc>>().ok())
-            {
-                earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
-            }
+        if let Some(at) = earliest_brief_git_commit(repo, &rel) {
+            earliest = Some(earliest.map_or(at, |cur| cur.min(at)));
         }
     }
 
     earliest.is_some_and(|at| at < works_since)
+}
+
+/// Process-local batch cache of earliest git commit timestamp per `(repo_dir, brief_rel_path)`
+/// so evaluating many briefs in one run avoids repeated `git log` forks (0.79 P2).
+fn earliest_brief_git_commit(repo: &Path, rel: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+
+    static CACHE: OnceLock<Mutex<HashMap<(std::path::PathBuf, String), Option<chrono::DateTime<chrono::Utc>>>>> =
+        OnceLock::new();
+    let key = (repo.to_path_buf(), rel.to_string());
+    let map = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = map.lock() {
+        if let Some(hit) = guard.get(&key) {
+            return *hit;
+        }
+    }
+    let computed = canon_store::git::GitCall::new(repo)
+        .args(["log"])
+        .args(canon_store::code_commit::records_ref())
+        .args(["--reverse", "--format=%cI", "--", rel])
+        .run()
+        .ok()
+        .and_then(|out| {
+            out.stdout_trimmed()
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .and_then(|line| line.parse::<chrono::DateTime<chrono::Utc>>().ok())
+        });
+    if let Ok(mut guard) = map.lock() {
+        guard.insert(key, computed);
+    }
+    computed
 }
 
 /// The `workflow:` and `step:` frontmatter keys of `change`'s brief (F3), for `canon briefs check` and every reader

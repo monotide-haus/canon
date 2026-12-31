@@ -630,11 +630,30 @@ fn problems(
                         Vec::new()
                     };
                     let report = crate::workflow::commands::check_report(&definitions);
+                    // An unlocked workflow definition may name a `handsTo` target workflow that is still being
+                    // uploaded (including mutual `handsTo` pairs uploaded one by one); `workflows check` and
+                    // `workflows lock` still require every `handsTo` target to exist and pass check.
+                    let is_unlocked_file = report
+                        .versions
+                        .iter()
+                        .any(|v| v.file == path && v.lock == "unlocked");
+                    let is_awaited_hands_to = |problem: &Problem| -> bool {
+                        kind == TextKind::Workflow
+                            && is_unlocked_file
+                            && problem.file == path
+                            && problem.pointer.ends_with("/workflow")
+                            && problem
+                                .message
+                                .ends_with("names no workflow version that passes check")
+                    };
                     found.extend(
                         report
                             .problems
                             .iter()
-                            .filter(|problem| !awaited.iter().any(|named| named.is(problem)))
+                            .filter(|problem| {
+                                !awaited.iter().any(|named| named.is(problem))
+                                    && !is_awaited_hands_to(problem)
+                            })
                             .map(Problem::line),
                     );
                     unfinished.extend(
@@ -642,6 +661,13 @@ fn problems(
                             .iter()
                             .filter(|named| named.file == path)
                             .map(|named| named.schema.to_string()),
+                    );
+                    unfinished.extend(
+                        report
+                            .problems
+                            .iter()
+                            .filter(|problem| is_awaited_hands_to(problem))
+                            .map(|problem| problem.message.clone()),
                     );
                     // With the bytes a changed file has now, so that no save changes them again.
                     found.extend(

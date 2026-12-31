@@ -68,7 +68,12 @@ export function Repositories({ repositories }: { repositories: string[] }) {
     );
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl/7 font-semibold">Repositories</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl/7 font-semibold">Repositories</h1>
+        <LinkButton href="/web/board" variant="outline" size="sm" className="no-underline">
+          Portfolio board
+        </LinkButton>
+      </div>
       <ul className="flex flex-col gap-2">
         {repositories.map((repository) => (
           <li key={repository}>

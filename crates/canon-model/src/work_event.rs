@@ -750,6 +750,34 @@ impl RevalidationVerdict {
     }
 }
 
+/// Prefix emitted by callers (such as `forca`) when a closing summary was carried over from `--outcome`
+/// rather than written directly for `--what-changed` (0.79).
+pub const OUTCOME_FALLBACK_PREFIX: &str = "[from --outcome] ";
+
+/// Computes the self-excluding SHA-256 seal (`sha256:<64-lower-hex>`) over an execution receipt bundle
+/// (`{command, exit_code, output_excerpt, basis_rev, issuer_session}`) using RFC 8785 JCS (0.79, GAP-6).
+pub fn compute_receipt_sha256(
+    command: &str,
+    exit_code: i32,
+    output_excerpt: Option<&str>,
+    basis_rev: Option<&str>,
+    issuer_session: Option<&str>,
+) -> String {
+    use sha2::{Digest as _, Sha256};
+
+    let payload = serde_json::json!({
+        "command": command,
+        "exit_code": exit_code,
+        "output_excerpt": output_excerpt,
+        "basis_rev": basis_rev,
+        "issuer_session": issuer_session,
+    });
+    let canonical = crate::jcs::canonicalize_value(&payload)
+        .unwrap_or_else(|_| payload.to_string());
+    let hash = Sha256::digest(canonical.as_bytes());
+    format!("sha256:{hash:x}")
+}
+
 /// One narrative change entry recorded on a closed work (0.78).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChangeEntry {
@@ -776,6 +804,58 @@ pub struct ChangeEntry {
     /// Optional short excerpt of the command output.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_excerpt: Option<String>,
+    /// Self-excluding SHA-256 seal (`sha256:<hex>`) over `{command, exit_code, output_excerpt, basis_rev, issuer_session}` (0.79, GAP-6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt_sha256: Option<String>,
+}
+
+impl ChangeEntry {
+    /// Returns `true` when this summary was carried over from `--outcome` rather than authored directly for `--what-changed`.
+    pub fn is_outcome_fallback(&self) -> bool {
+        self.summary.starts_with(OUTCOME_FALLBACK_PREFIX)
+    }
+
+    /// Recomputes and checks `receipt_sha256` when present; returns `Some(true)` if intact, `Some(false)` if tampered, or `None` if unsealed.
+    pub fn verify_receipt_seal(&self, issuer_session: Option<&str>) -> Option<bool> {
+        let seal = self.receipt_sha256.as_deref()?;
+        let (Some(cmd), Some(code)) = (self.command.as_deref(), self.exit_code) else {
+            return Some(false);
+        };
+        let expected = compute_receipt_sha256(
+            cmd,
+            code,
+            self.output_excerpt.as_deref(),
+            self.basis_rev.as_deref(),
+            issuer_session,
+        );
+        Some(expected == seal)
+    }
+}
+
+/// Code-diff hygiene measurements attached to a closing (0.79, GAP-7).
+/// Strictly structural code-diff telemetry — never prose word matching.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DiffHygiene {
+    /// Added lines introducing lint/type suppressions (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `#[allow(`, `// nolint`, `# noqa`).
+    pub added_suppressions: u32,
+    /// Changed files falling outside the linked change brief's declared `touches:` scope (0 when no scope is declared).
+    pub outside_scope_files: u32,
+    /// Remaining references in the working tree to files deleted by the closing diff.
+    pub dangling_deleted_refs: u32,
+    /// Sampled `file:line` or `file` entries for added suppression lines (bounded).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suppression_lines: Vec<String>,
+}
+
+/// Non-convergence escalation recorded when verification repeatedly fails instead of lowering the bar or faking `Done` (0.79, GAP-8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct NonConvergence {
+    /// Name or description of the verification gate that did not converge.
+    pub unmet_gate: String,
+    /// Number of attempts made before escalating (at least 1).
+    pub attempts: u32,
+    /// Target ticket, owner, or channel the non-convergence was escalated to.
+    pub escalated_to: String,
 }
 
 /// Accounting for one requested demand on a closed work (0.78).
@@ -836,11 +916,32 @@ pub struct WorkRevalidation {
     /// Optional short excerpt of the revalidation command output.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_excerpt: Option<String>,
+    /// Self-excluding SHA-256 seal (`sha256:<hex>`) over `{command, exit_code, output_excerpt, basis_rev, issuer_session}` (0.79, GAP-6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt_sha256: Option<String>,
     /// UTC date of revalidation as `YYYY-MM-DD`, rendered as `[revalidated YYYY-MM-DD]`.
     pub revalidated_at: String,
     /// Automatically set to `true` when the verifier session matches the closing author session.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub self_only: bool,
+}
+
+impl WorkRevalidation {
+    /// Recomputes and checks `receipt_sha256` when present; returns `Some(true)` if intact, `Some(false)` if tampered, or `None` if unsealed.
+    pub fn verify_receipt_seal(&self, issuer_session: Option<&str>) -> Option<bool> {
+        let seal = self.receipt_sha256.as_deref()?;
+        let (Some(cmd), Some(code)) = (self.command.as_deref(), self.exit_code) else {
+            return Some(false);
+        };
+        let expected = compute_receipt_sha256(
+            cmd,
+            code,
+            self.output_excerpt.as_deref(),
+            self.basis_rev.as_deref(),
+            issuer_session,
+        );
+        Some(expected == seal)
+    }
 }
 
 /// `close`: the result of each deliverable, and the state of each row of the list.
@@ -869,6 +970,12 @@ pub struct WorkClosing {
     /// Repository HEAD commit at the time of close, used for `basis_rev` freshness checks (0.78).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closing_rev: Option<String>,
+    /// Structural code-diff hygiene measurements computed at close (0.79, GAP-7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diff_hygiene: Option<DiffHygiene>,
+    /// Non-convergence escalation recorded instead of lowering the bar or faking `Done` (0.79, GAP-8).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub non_convergence: Option<NonConvergence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actual_active_min: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

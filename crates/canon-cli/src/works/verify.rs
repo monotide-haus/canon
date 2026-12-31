@@ -1,14 +1,14 @@
 //! `canon works verify`: post-close revalidation with code-enforced session separation.
 
 use canon_model::work_event::{
-    ObservationSurface, RevalidationVerdict, WorkRevalidation, WorkState,
+    compute_receipt_sha256, ObservationSurface, RevalidationVerdict, WorkRevalidation, WorkState,
 };
 use canon_model::WorkContent;
 use chrono::Utc;
 
 use super::act::{self, Call};
 use super::arguments::at;
-use super::closing_report::{normalize_basis_rev, validate_verified_at};
+use super::closing_report::{normalize_basis_rev, run_verify_command, validate_verified_at};
 use super::report::WorkVerifyReport;
 use crate::cli::works::WorkVerifyArgs;
 use crate::cli_error::{failed, refused, CliError};
@@ -42,6 +42,7 @@ fn verify(args: &WorkVerifyArgs) -> Result<(WorkVerifyReport, bool), CliError> {
         "verifyCommand": args.verify_command,
         "verifyExitCode": args.verify_exit_code,
         "verifyOutput": args.verify_output,
+        "runVerify": args.run_verify,
     });
     let mut call = Call::begin(
         &args.repo,
@@ -90,6 +91,33 @@ fn verify(args: &WorkVerifyArgs) -> Result<(WorkVerifyReport, bool), CliError> {
                 None => close_event.envelope.actor.agent_id == call.caller.actor,
             });
 
+        let captured = match args.run_verify.as_deref() {
+            Some(cmd) => Some(run_verify_command(&call.place.repo, cmd)?),
+            None => None,
+        };
+        let command = captured
+            .as_ref()
+            .map(|c| c.command.clone())
+            .or_else(|| args.verify_command.clone());
+        let exit_code = captured
+            .as_ref()
+            .map(|c| c.exit_code)
+            .or(args.verify_exit_code);
+        let output_excerpt = captured
+            .as_ref()
+            .map(|c| c.output_excerpt.clone())
+            .or_else(|| args.verify_output.clone());
+        let receipt_sha256 = match (command.as_deref(), exit_code) {
+            (Some(cmd), Some(code)) => Some(compute_receipt_sha256(
+                cmd,
+                code,
+                output_excerpt.as_deref(),
+                basis_rev.as_deref(),
+                Some(call.caller.session.as_str()),
+            )),
+            _ => None,
+        };
+
         let revalidated_at = Utc::now().format("%Y-%m-%d").to_string();
         let revalidation = WorkRevalidation {
             verdict,
@@ -98,9 +126,10 @@ fn verify(args: &WorkVerifyArgs) -> Result<(WorkVerifyReport, bool), CliError> {
             verified_at,
             surface,
             callers_checked: args.callers_checked,
-            command: args.verify_command.clone(),
-            exit_code: args.verify_exit_code,
-            output_excerpt: args.verify_output.clone(),
+            command,
+            exit_code,
+            output_excerpt,
+            receipt_sha256,
             revalidated_at,
             self_only,
         };

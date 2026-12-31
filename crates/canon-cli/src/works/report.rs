@@ -2,8 +2,8 @@
 //! long in every one; the text beside it shows its short number.
 
 use canon_model::work_event::{
-    ChangeEntry, DemandOutcome, NotCompared, ObservationSurface, RevalidationVerdict, SearchNote,
-    UnmetEntry, WaitKind, WorkKind, WorkState,
+    ChangeEntry, DemandOutcome, DiffHygiene, NonConvergence, NotCompared, ObservationSurface,
+    RevalidationVerdict, SearchNote, UnmetEntry, WaitKind, WorkKind, WorkState,
 };
 use canon_model::WorkEvent;
 use schemars::JsonSchema;
@@ -719,6 +719,28 @@ pub struct RevalidationSummary {
     pub callers_checked: bool,
 }
 
+/// One skipped workflow step surfaced with its actor and rationale (0.79).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowSkipSummary {
+    pub change: String,
+    pub workflow: String,
+    pub step: String,
+    pub actor: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rationale: Option<String>,
+    pub at: String,
+}
+
+/// Daily opened/closed work counts grouped by UTC date (`YYYY-MM-DD`, 0.79).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyWorkCount {
+    pub date: String,
+    pub opened: usize,
+    pub closed: usize,
+}
+
 /// One closed work extracted by `canon works report`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -730,9 +752,15 @@ pub struct ClosingReportItem {
     pub closed_by: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub directives: Vec<String>,
-    /// Attention flags detected for this work (`unverified`, `stale_basis`, `self_only`, `non_live_only`, `open_or_missing_demands`, `evicted_or_downgraded`).
+    /// Attention flags detected for this work (`unverified`, `stale_basis`, `self_only`, `non_live_only`, `open_or_missing_demands`, `evicted_or_downgraded`, `outcome_fallback`, `receipt_tampered`, `non_convergence`, `hygiene_suppressions`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub flags: Vec<String>,
+    /// True when any closing summary was carried over from `--outcome` (`[from --outcome] `) rather than authored directly for `--what-changed`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_outcome: bool,
+    /// True when any execution receipt SHA-256 failed verification (GAP-6).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub receipt_tampered: bool,
     /// Latest `[revalidated YYYY-MM-DD]` marker when a revalidation event exists.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub revalidated_marker: Option<String>,
@@ -746,6 +774,10 @@ pub struct ClosingReportItem {
     pub unmet: Vec<UnmetEntry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub no_change_reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diff_hygiene: Option<DiffHygiene>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub non_convergence: Option<NonConvergence>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub revalidations: Vec<RevalidationSummary>,
 }
@@ -763,6 +795,11 @@ pub struct WorkClosingQuerySummary {
     pub non_live_only: usize,
     pub open_or_missing_demands: usize,
     pub evicted_or_downgraded: usize,
+    pub outcome_fallback: usize,
+    pub explicit_what_changed: usize,
+    pub receipt_tampered: usize,
+    pub non_convergence: usize,
+    pub hygiene_suppressions: usize,
 }
 
 /// The `works report` report: flagged/unverified items hoisted first under `attention`.
@@ -777,7 +814,13 @@ pub struct WorkClosingQueryReport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub directives: Vec<String>,
     pub summary: WorkClosingQuerySummary,
-    /// Works requiring attention (unverified, stale_basis, self_only, non_live_only, open_or_missing_demands, evicted_or_downgraded), hoisted first.
+    /// Daily opened/closed work counts within the queried window (`YYYY-MM-DD` UTC).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub daily: Vec<DailyWorkCount>,
+    /// Workflow skips recorded in this repository with actor and rationale.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workflow_skips: Vec<WorkflowSkipSummary>,
+    /// Works requiring attention, hoisted first.
     pub attention: Vec<ClosingReportItem>,
     /// Verified works with no attention flags.
     pub verified: Vec<ClosingReportItem>,

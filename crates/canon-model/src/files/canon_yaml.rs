@@ -61,12 +61,16 @@ pub struct WorksSection {
     #[serde(default = "default_silent_after_hours")]
     #[schemars(range(min = 1, max = 87600))]
     pub silent_after_hours: u32,
+    /// Optional external decision verifier (HTTP URL template with `{ref}` or local command) used by `canon works close` to verify `decision:<ref>` exists (#527).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_verifier: Option<String>,
 }
 
 impl Default for WorksSection {
     fn default() -> Self {
         Self {
             silent_after_hours: default_silent_after_hours(),
+            decision_verifier: None,
         }
     }
 }
