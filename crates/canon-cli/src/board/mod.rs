@@ -1204,13 +1204,25 @@ fn build(args: &BoardArgs) -> Result<BoardReport, CliError> {
         std::collections::BTreeMap::new();
     for w in &works {
         if let Some(opened) = w.opened_at.as_deref() {
-            if let Some(day) = opened.get(..10) {
-                daily_map.entry(day.to_string()).or_default().0 += 1;
+            let in_window = since_dt.is_none_or(|since| {
+                chrono::DateTime::parse_from_rfc3339(opened)
+                    .map_or(true, |dt| dt.with_timezone(&chrono::Utc) >= since)
+            });
+            if in_window {
+                if let Some(day) = opened.get(..10) {
+                    daily_map.entry(day.to_string()).or_default().0 += 1;
+                }
             }
         }
         if let Some(closed) = w.closed_at.as_deref() {
-            if let Some(day) = closed.get(..10) {
-                daily_map.entry(day.to_string()).or_default().1 += 1;
+            let in_window = since_dt.is_none_or(|since| {
+                chrono::DateTime::parse_from_rfc3339(closed)
+                    .map_or(true, |dt| dt.with_timezone(&chrono::Utc) >= since)
+            });
+            if in_window {
+                if let Some(day) = closed.get(..10) {
+                    daily_map.entry(day.to_string()).or_default().1 += 1;
+                }
             }
         }
     }

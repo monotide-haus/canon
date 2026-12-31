@@ -45,7 +45,7 @@
 //!   jwksUrl: https://id.example.com/jwks.json   # default: found from the issuer's discovery document
 //! approversFile: /etc/canon/approvers           # who may approve: `name=sub`, comma or newline separated
 //! vault:                           # read-only Vault catalog index for `/web/api/vault/research`; absent: disabled
-//!   indexUrl: http://vault-document.nas-gateway.svc:8790/v1/vault/catalog-index
+//!   indexUrl: http://vault.example.internal:8790/v1/vault/catalog-index
 //!   timeoutMs: 3000                # default 3000 (1..=30000)
 //! githubActions: true              # accept GitHub Actions' identity token for the job's own repository
 //! githubActionsIssuer: https://token.actions.githubusercontent.com   # the default; GitHub Enterprise has its own
@@ -521,7 +521,7 @@ fn is_http_url(text: &str) -> bool {
     text.strip_prefix("https://")
         .or_else(|| text.strip_prefix("http://"))
         .is_some_and(|rest| {
-            let authority = rest.split('/').next().unwrap_or_default();
+            let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
             !authority.is_empty() && !authority.contains('@') && !rest.contains(char::is_whitespace)
         })
 }
@@ -1022,7 +1022,7 @@ mod tests {
     fn vault_config_parses_cluster_http_url_and_rejects_invalid_values() {
         let ok = Config::parse(
             &format!(
-                "{GOOD}vault:\n  indexUrl: http://vault-document.nas-gateway.svc:8790/v1/vault/catalog-index\n"
+                "{GOOD}vault:\n  indexUrl: http://vault.example.internal:8790/v1/vault/catalog-index\n"
             ),
             "c.yaml",
         )
@@ -1030,8 +1030,7 @@ mod tests {
         assert_eq!(
             ok.vault,
             Some(VaultConfig {
-                index_url: "http://vault-document.nas-gateway.svc:8790/v1/vault/catalog-index"
-                    .to_string(),
+                index_url: "http://vault.example.internal:8790/v1/vault/catalog-index".to_string(),
                 timeout_ms: 3_000,
             })
         );
@@ -1051,6 +1050,14 @@ mod tests {
             field(&format!(
                 "{GOOD}vault:\n  indexUrl: http://user:pass@vault.local/index\n"
             )),
+            "vault.indexUrl"
+        );
+        assert_eq!(
+            field(&format!("{GOOD}vault:\n  indexUrl: http://?x\n")),
+            "vault.indexUrl"
+        );
+        assert_eq!(
+            field(&format!("{GOOD}vault:\n  indexUrl: http://#frag\n")),
             "vault.indexUrl"
         );
         assert_eq!(

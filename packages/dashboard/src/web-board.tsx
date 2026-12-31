@@ -733,6 +733,11 @@ export function RepoBoardPage({
                   );
                 })}
               </ul>
+              {filteredWorks.length > 50 ? (
+                <p className="border-t pt-2 mt-1 text-xs text-muted-foreground tabular-nums">
+                  {`Showing first 50 of ${filteredWorks.length} works. Refine the search filter to narrow results.`}
+                </p>
+              ) : null}
             </CardContent>
           </Card>
         )}

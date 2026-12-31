@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-release compatibility check between a candidate `canon` binary and the installed `forca` CLI (SEN 5a21afde).
+# Pre-release compatibility check between a candidate `canon` binary and the installed `forca` CLI.
 # Verifies that `canon works open`, checkpoint (`works note`/`works save`), and `canon works close` work cleanly
 # alongside `forca`'s installed version (including `--what-changed` and `[from --outcome] ` fallback reporting).
 set -euo pipefail
@@ -15,6 +15,7 @@ TMP_BASE="${TMPDIR:-/Volumes/External/temp}"
 if [[ ! -d "$TMP_BASE" ]]; then
   TMP_BASE="${RUNNER_TEMP:-$(pwd)/target}"
 fi
+mkdir -p "$TMP_BASE"
 WORK_DIR="$(mktemp -d "${TMP_BASE}/canon-forca-compat.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
@@ -82,7 +83,8 @@ assert d.get("ok"), d
 s = d["data"]["summary"]
 assert s["explicitWhatChanged"] == 1, f"expected explicitWhatChanged=1, got {s}"
 assert s["outcomeFallback"] == 1, f"expected outcomeFallback=1, got {s}"
-assert len(d["data"]["daily"]) >= 1, f"expected daily counts, got {d[\"data\"]}"
+data = d["data"]
+assert len(data["daily"]) >= 1, f"expected daily counts, got {data}"
 print("canon works report separation OK:", s)
 '
 

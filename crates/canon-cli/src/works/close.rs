@@ -213,12 +213,15 @@ pub(crate) trait DecisionVerifier {
 /// Default production decision verifier driven by `works.decision_verifier` / `CANON_DECISION_VERIFIER`.
 ///
 /// Supported specs:
-/// - `http://...` or `https://...`: performs HTTP GET to the URL with `{ref}` substituted (or `?ref=<ref>` appended);
-///   HTTP 2xx => `Exists`, HTTP 404/410 => `NotFound`, other status or transport error => `Unavailable`.
+/// - `http://...` or `https://...`: performs HTTP GET (no redirects) to the URL with `{ref}` substituted
+///   (or `?ref=<ref>` appended before any `#fragment`); HTTP 2xx => `Exists`, HTTP 404/410 => `NotFound`,
+///   other status or transport error => `Unavailable`.
 /// - `file:<path>`: reads a newline-separated allowlist file of known decision IDs (deterministic, no subprocess).
-/// - any other string (local CLI only): runs `sh -c "<cmd> \"$1\"" -- <ref>`; exit 0 => `Exists`, exit 1 => `NotFound`.
+///   When configured in repository `canon.yaml`, the canonical path must stay inside the repository root.
+/// - any other string: runs `sh -c "<cmd> \"$1\"" -- <ref>` ONLY when supplied by the operator-controlled
+///   `CANON_DECISION_VERIFIER` environment variable in local CLI mode (never from `canon.yaml` or `canon-server`).
 struct ConfiguredDecisionVerifier<'a> {
-    spec: &'a str,
+    source: &'a super::place::DecisionVerifierSource,
     repo: &'a Path,
 }
 
@@ -236,42 +239,74 @@ fn percent_encode_ref(input: &str) -> String {
 
 impl DecisionVerifier for ConfiguredDecisionVerifier<'_> {
     fn verify(&self, reference: &str) -> DecisionCheck {
-        let spec = self.spec.trim();
+        let (spec, from_env) = match self.source {
+            super::place::DecisionVerifierSource::Env(s) => (s.trim(), true),
+            super::place::DecisionVerifierSource::RepoConfig(s) => (s.trim(), false),
+        };
         if let Some(list_path) = spec.strip_prefix("file:") {
-            let path = Path::new(list_path.trim());
+            let trimmed = list_path.trim();
+            let path = Path::new(trimmed);
             let full = if path.is_absolute() {
                 path.to_path_buf()
             } else {
                 self.repo.join(path)
             };
-            match std::fs::read_to_string(&full) {
+            let target = if from_env {
+                full
+            } else {
+                let Ok(canon_repo) = std::fs::canonicalize(self.repo) else {
+                    return DecisionCheck::Unavailable(
+                        "could not resolve repository root for `works.decision_verifier`"
+                            .to_string(),
+                    );
+                };
+                let Ok(canon_target) = std::fs::canonicalize(&full) else {
+                    return DecisionCheck::Unavailable(format!(
+                        "decision verifier file `{trimmed}` could not be resolved inside the repository"
+                    ));
+                };
+                if !canon_target.starts_with(&canon_repo) {
+                    return DecisionCheck::Unavailable(format!(
+                        "repository `works.decision_verifier` file `{trimmed}` must stay inside the repository root"
+                    ));
+                }
+                canon_target
+            };
+            match std::fs::read_to_string(&target) {
                 Ok(text) => {
                     if text.lines().map(str::trim).any(|line| line == reference) {
                         DecisionCheck::Exists
                     } else {
                         DecisionCheck::NotFound(format!(
                             "`decision:{reference}` was not found in {}",
-                            full.display()
+                            target.display()
                         ))
                     }
                 }
                 Err(err) => DecisionCheck::Unavailable(format!(
                     "decision verifier file `{}` could not be read: {err}",
-                    full.display()
+                    target.display()
                 )),
             }
         } else if spec.starts_with("http://") || spec.starts_with("https://") {
             let encoded = percent_encode_ref(reference);
             let url = if spec.contains("{ref}") {
                 spec.replace("{ref}", &encoded)
-            } else if spec.contains('?') {
-                format!("{spec}&ref={encoded}")
             } else {
-                format!("{spec}?ref={encoded}")
+                let (base, frag) = match spec.split_once('#') {
+                    Some((b, f)) => (b, Some(f)),
+                    None => (spec, None),
+                };
+                let sep = if base.contains('?') { '&' } else { '?' };
+                match frag {
+                    Some(f) => format!("{base}{sep}ref={encoded}#{f}"),
+                    None => format!("{base}{sep}ref={encoded}"),
+                }
             };
             let agent: ureq::Agent = ureq::Agent::config_builder()
                 .timeout_global(Some(std::time::Duration::from_secs(5)))
                 .http_status_as_error(false)
+                .max_redirects(0)
                 .build()
                 .into();
             match agent.get(&url).call() {
@@ -290,9 +325,9 @@ impl DecisionVerifier for ConfiguredDecisionVerifier<'_> {
                 )),
             }
         } else {
-            if crate::served::served() {
+            if crate::served::served() || !from_env {
                 return DecisionCheck::Unavailable(
-                    "command-based `works.decision_verifier` is disabled on canon-server; use an `http(s)://` or `file:` verifier"
+                    "command-based decision verifier is only allowed via `CANON_DECISION_VERIFIER` in local CLI mode; use an `http(s)://` or in-repo `file:` verifier in `canon.yaml`"
                         .to_string(),
                 );
             }
@@ -373,8 +408,8 @@ fn place_of(place: &Place, row: Deliverable, value: &str) -> Result<ResultPlace,
     }
     if let Some(reference) = value.strip_prefix("decision:").map(str::trim) {
         if is_valid_decision_ref(repo, reference) {
-            if let Some(spec) = place.decision_verifier.as_deref() {
-                let verifier = ConfiguredDecisionVerifier { spec, repo };
+            if let Some(source) = place.decision_verifier.as_ref() {
+                let verifier = ConfiguredDecisionVerifier { source, repo };
                 verify_decision_ref_with(&verifier, row, reference)?;
             }
             return Ok(ResultPlace::Decision(reference.to_string()));
@@ -833,8 +868,8 @@ fn read_workflow_events(repo: &Path) -> Result<Vec<WorkflowEvent>, CliError> {
         .collect()
 }
 
-/// Structural thresholds for detecting new-feature work disguised as `work_kind: fix` (0.79, dir_f59f15cdda4f).
-/// Strictly structural (new non-test source files + added non-test lines, or planned-only linked subject) — never prose word matching.
+/// Structural thresholds for detecting new-feature work disguised as `work_kind: fix`.
+/// Strictly structural (new non-test source files + added non-test lines, or unshipped linked subject) — never prose word matching.
 const FIX_GUARD_MIN_NEW_FILES: usize = 3;
 const FIX_GUARD_MIN_NEW_LINES: usize = 200;
 
@@ -865,19 +900,33 @@ fn structural_fix_feature_signal(
     results: &[WorkResult],
     candidates: &[ChangeId],
 ) -> Option<String> {
-    // Signal 1: linked change belongs to a subject still in `planned` (never shipped/adopted before).
+    // Signal 1: linked change belongs to a subject that has never been `shipped` or `adopted`
+    // (still in `proposed`, `specced`, `building`, or `verifying`).
     let ledger = place.repo.join(paths::LEDGER_DIR);
     if !candidates.is_empty() && ledger.is_dir() {
         let snapshot = canon_store::snapshot::Snapshot::new(&ledger);
-        let mut change_subjects: std::collections::HashMap<String, String> =
-            std::collections::HashMap::new();
-        if let Ok(read) = snapshot.ledger(RecordKind::ChangeState) {
+        let mut change_subjects: std::collections::HashMap<
+            String,
+            std::collections::BTreeSet<String>,
+        > = std::collections::HashMap::new();
+        if let Ok(read) = snapshot.ledger(RecordKind::Change) {
             for raw in &read.records {
-                if let (Some(cid), Some(sid)) = (
-                    raw.0.get("change_id").and_then(|v| v.as_str()),
-                    raw.0.get("subject_id").and_then(|v| v.as_str()),
-                ) {
-                    change_subjects.insert(cid.to_string(), sid.to_string());
+                let Some(cid) = raw.0.get("change_id").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                if let Some(sids) = raw.0.get("subject_ids").and_then(|v| v.as_array()) {
+                    for sid in sids.iter().filter_map(|v| v.as_str()) {
+                        change_subjects
+                            .entry(cid.to_string())
+                            .or_default()
+                            .insert(sid.to_string());
+                    }
+                }
+                if let Some(sid) = raw.0.get("subject_id").and_then(|v| v.as_str()) {
+                    change_subjects
+                        .entry(cid.to_string())
+                        .or_default()
+                        .insert(sid.to_string());
                 }
             }
         }
@@ -885,28 +934,45 @@ fn structural_fix_feature_signal(
             std::collections::HashMap::new();
         if let Ok(read) = snapshot.ledger(RecordKind::Subject) {
             for raw in &read.records {
-                if let (Some(sid), Some(st)) = (
-                    raw.0.get("subject_id").and_then(|v| v.as_str()),
-                    raw.0.get("status").and_then(|v| v.as_str()),
-                ) {
+                let Some(sid) = raw.0.get("subject_id").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                if let Some(st) = raw.0.get("status").and_then(|v| v.as_str()) {
                     subject_states
                         .entry(sid.to_string())
                         .or_default()
                         .push(st.to_string());
                 }
+                if let Some(cids) = raw.0.get("change_ids").and_then(|v| v.as_array()) {
+                    for cid in cids.iter().filter_map(|v| v.as_str()) {
+                        change_subjects
+                            .entry(cid.to_string())
+                            .or_default()
+                            .insert(sid.to_string());
+                    }
+                }
             }
         }
         for cid in candidates {
-            if let Some(sid) = change_subjects.get(cid.as_str()) {
-                if let Some(states) = subject_states.get(sid) {
-                    let ever_shipped = states
-                        .iter()
-                        .any(|s| matches!(s.as_str(), "shipped" | "adopted"));
-                    if !ever_shipped && states.iter().any(|s| s == "planned") {
-                        return Some(format!(
-                            "linked change `{}` targets subject `{sid}` which is still `planned` (never shipped); new-feature work cannot bypass `workflows.required` as `work_kind: fix`",
-                            cid.as_str()
-                        ));
+            if let Some(sids) = change_subjects.get(cid.as_str()) {
+                for sid in sids {
+                    if let Some(states) = subject_states.get(sid) {
+                        let ever_shipped = states
+                            .iter()
+                            .any(|s| matches!(s.as_str(), "shipped" | "adopted"));
+                        let pre_ship = states.iter().any(|s| {
+                            matches!(
+                                s.as_str(),
+                                "proposed" | "specced" | "building" | "verifying"
+                            )
+                        });
+                        if !ever_shipped && pre_ship {
+                            let latest = states.last().map_or("unshipped", String::as_str);
+                            return Some(format!(
+                                "linked change `{}` targets subject `{sid}` which is still `{latest}` (never shipped); new-feature work cannot bypass `workflows.required` as `work_kind: fix`",
+                                cid.as_str()
+                            ));
+                        }
                     }
                 }
             }
@@ -926,6 +992,9 @@ fn structural_fix_feature_signal(
         let Ok(out) = canon_store::git::GitCall::new(&place.repo)
             .args([
                 "diff-tree",
+                "--root",
+                "-m",
+                "--first-parent",
                 "--no-commit-id",
                 "-r",
                 "--numstat",

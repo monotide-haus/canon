@@ -5,7 +5,7 @@
 //! - `[from --outcome] ` fallback vs explicit `--what-changed` distinction in `works report`
 //! - Daily opened/closed work split (`daily`) and workflow skip actor/rationale (`workflowSkips`) on `works report` and `board`
 //! - `#527`: External `decision:<ref>` verifier (`file:` and HTTP) failing closed with `WORK_RESULT_INVALID`
-//! - Structural `fix`-vs-new-feature closing guard (`dir_f59f15cdda4f`, zero prose word lists)
+//! - Structural `fix`-vs-new-feature closing guard (zero prose word lists)
 //! - Mutual `handsTo` cycle upload in `canon texts put` for unlocked workflow files
 //! - Strict `semver` parsing in `works settle-released`
 
@@ -450,6 +450,89 @@ fn issue_527_decision_ref_verifier_rejects_fake_and_accepts_existing_via_file_an
     let out_http_ok = http_ok.output().unwrap();
     assert!(out_http_ok.status.success());
     server_thread.join().unwrap();
+
+    // 3. Untrusted repo `canon.yaml` trust-boundary hardening:
+    //    - shell command verifier in `canon.yaml` is refused even in local CLI mode
+    //    - `file:` path traversal escaping repo root in `canon.yaml` is refused
+    //    - in-repo `file:` verifier works cleanly
+    let base_yaml = fs::read_to_string(shop.repo().join("canon.yaml")).unwrap();
+
+    // 3a. Shell command in canon.yaml is refused
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &format!("{base_yaml}\nworks:\n  decision_verifier: \"true\"\n"),
+    );
+    let w3 = shop.opened("ada", &["design#login"]);
+    shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w3,
+            "--delivered",
+            "code=decision:GT-1234",
+            "--what-changed",
+            "Attempt shell verifier from repo config",
+        ],
+        "WORK_RESULT_INVALID",
+    );
+
+    // 3b. file: path escaping repo root in canon.yaml is refused
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &format!(
+            "{base_yaml}\nworks:\n  decision_verifier: \"file:{}\"\n",
+            registry.display()
+        ),
+    );
+    shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w3,
+            "--delivered",
+            "code=decision:GT-1234",
+            "--what-changed",
+            "Attempt out-of-repo file verifier from repo config",
+        ],
+        "WORK_RESULT_INVALID",
+    );
+
+    // 3c. In-repo file: allowlist in canon.yaml succeeds for known refs and rejects unknown refs
+    write(shop.repo(), "decisions.txt", "GT-777\n");
+    write(
+        shop.repo(),
+        "canon.yaml",
+        &format!("{base_yaml}\nworks:\n  decision_verifier: \"file:decisions.txt\"\n"),
+    );
+    shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w3,
+            "--delivered",
+            "code=decision:GT-999",
+            "--what-changed",
+            "Unknown ref against in-repo allowlist",
+        ],
+        "WORK_RESULT_INVALID",
+    );
+    shop.ok(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w3,
+            "--delivered",
+            "code=decision:GT-777",
+            "--what-changed",
+            "Known ref against in-repo allowlist",
+        ],
+    );
 }
 
 #[test]
@@ -553,6 +636,66 @@ levels:
             &format!("code={large_commit}"),
             "--what-changed",
             "Added three new modules under fix work kind",
+        ],
+        "WORKFLOW_REQUIRED",
+    );
+
+    // 3. Signal 1: even a 1-line commit is refused as `work_kind: fix` when its linked change
+    // targets a subject that has never been `shipped` or `adopted` (e.g. `proposed`).
+    shop.ok(
+        "ada",
+        &[
+            "subjects",
+            "create",
+            "new-billing",
+            "--title",
+            "New Billing",
+            "--summary",
+            "Brand new billing subsystem",
+            "--domain",
+            "dev",
+            "--owner-role",
+            "implementer",
+        ],
+    );
+    shop.ok(
+        "ada",
+        &[
+            "changes",
+            "create",
+            "add-billing",
+            "--title",
+            "Add Billing",
+            "--summary",
+            "Initial billing implementation",
+            "--subject",
+            "new-billing",
+        ],
+    );
+    let w_unshipped = shop.opened(
+        "ada",
+        &[
+            "design#login",
+            "--work-kind",
+            "fix",
+            "--change",
+            "add-billing",
+            "--title",
+            "Tiny change on unshipped subject",
+        ],
+    );
+    write(shop.repo(), "src/tiny.rs", "pub fn tiny() -> u8 { 1 }\n");
+    let tiny_commit = commit_all(shop.repo(), "tiny commit on unshipped subject");
+    shop.refused(
+        "ada",
+        &[
+            "works",
+            "close",
+            &w_unshipped,
+            "--delivered",
+            &format!("code={tiny_commit}"),
+            "--what-changed",
+            "Tiny change on unshipped subject",
         ],
         "WORKFLOW_REQUIRED",
     );

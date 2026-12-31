@@ -589,10 +589,11 @@ impl Pages {
                 &json!({"ok": true, "data": {"configured": false, "total": 0, "items": []}}),
             ));
         };
+        const VAULT_MAX_BODY_BYTES: u64 = 2 * 1024 * 1024;
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_millis(vault.timeout_ms)))
             .http_status_as_error(false)
-            .max_redirects(2)
+            .max_redirects(0)
             .user_agent(concat!("canon-server/", env!("CARGO_PKG_VERSION")))
             .build()
             .into();
@@ -610,43 +611,48 @@ impl Pages {
                         }}),
                     ));
                 }
-                match resp.body_mut().read_to_string() {
+                match resp
+                    .body_mut()
+                    .with_config()
+                    .limit(VAULT_MAX_BODY_BYTES)
+                    .read_to_string()
+                {
                     Ok(text) => text,
-                    Err(err) => {
+                    Err(_) => {
                         return Ok(json_response(
                             200,
                             &json!({"ok": true, "data": {
                                 "configured": true,
                                 "total": 0,
                                 "items": [],
-                                "error": format!("failed to read vault index response: {err}"),
+                                "error": "failed to read vault index response",
                             }}),
                         ));
                     }
                 }
             }
-            Err(err) => {
+            Err(_) => {
                 return Ok(json_response(
                     200,
                     &json!({"ok": true, "data": {
                         "configured": true,
                         "total": 0,
                         "items": [],
-                        "error": format!("vault index unreachable: {err}"),
+                        "error": "vault index unreachable",
                     }}),
                 ));
             }
         };
         let parsed: Value = match serde_json::from_str(&body) {
             Ok(value) => value,
-            Err(err) => {
+            Err(_) => {
                 return Ok(json_response(
                     200,
                     &json!({"ok": true, "data": {
                         "configured": true,
                         "total": 0,
                         "items": [],
-                        "error": format!("vault index returned invalid JSON: {err}"),
+                        "error": "vault index returned invalid JSON",
                     }}),
                 ));
             }
@@ -1189,15 +1195,15 @@ mod tests {
         let root = json!({
             "documents": [
                 {
-                    "callNumber": "DOC-VIV-2612-0001-1",
-                    "title": "Pelago Sync Architecture",
+                    "callNumber": "DOC-2026-0001",
+                    "title": "Alpha Sync Architecture",
                     "kind": "architecture",
                     "status": "in_force",
                     "updated_at": "2026-12-30T08:00:00Z",
-                    "tags": ["pelago", "sync"]
+                    "tags": ["alpha", "sync"]
                 },
                 {
-                    "id": "DOC-VIV-2612-0002-0",
+                    "id": "DOC-2026-0002",
                     "title": "Canon Board Notes",
                     "type": "research",
                     "state": "draft",
@@ -1207,9 +1213,9 @@ mod tests {
         });
         let items = normalize_vault_items(&root);
         assert_eq!(items.len(), 2);
-        assert_eq!(items[0]["id"], "DOC-VIV-2612-0001-1");
+        assert_eq!(items[0]["id"], "DOC-2026-0001");
         assert_eq!(items[0]["updatedAt"], "2026-12-30T08:00:00Z");
-        assert!(vault_item_matches(&items[0], "pelago"));
+        assert!(vault_item_matches(&items[0], "alpha"));
         assert!(!vault_item_matches(&items[0], "canon"));
         assert!(vault_item_matches(&items[1], "canon"));
     }

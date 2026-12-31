@@ -154,6 +154,16 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
             if found.hidden {
                 continue;
             }
+            if !wanted_directives.is_empty() {
+                let matches_dir = found.work.directives().any(|wd| {
+                    wanted_directives.iter().any(|wanted| {
+                        wd == wanted || crate::directives::wholes(wd).any(|w| w == wanted)
+                    })
+                });
+                if !matches_dir {
+                    continue;
+                }
+            }
             if let Some(opened_at) = found.work.opened_at() {
                 if since_dt.is_none_or(|since| opened_at >= since)
                     && until_dt.is_none_or(|until| opened_at <= until)
@@ -332,7 +342,7 @@ fn build_report(args: &WorkReportArgs) -> Result<WorkClosingQueryReport, CliErro
             summary.evicted_or_downgraded += 1;
         }
 
-        // 7. Distinguish `[from --outcome] ` fallback entries from explicit `--what-changed` entries (SEN 5a21afde)
+        // 7. Distinguish `[from --outcome] ` fallback entries from explicit `--what-changed` entries
         let from_outcome = closing.is_some_and(|c| {
             !c.changed.is_empty() && c.changed.iter().any(|e| e.is_outcome_fallback())
         });

@@ -143,7 +143,16 @@ pub(crate) fn compute_diff_hygiene(
     }
     let rev = closing_rev?;
     let diff_out = canon_store::git::GitCall::new(&place.repo)
-        .args(["diff-tree", "--no-commit-id", "-p", "--unified=0", rev])
+        .args([
+            "diff-tree",
+            "--root",
+            "-m",
+            "--first-parent",
+            "--no-commit-id",
+            "-p",
+            "--unified=0",
+            rev,
+        ])
         .run()
         .ok()?;
     let diff_stdout = String::from_utf8_lossy(&diff_out.stdout);
@@ -195,6 +204,9 @@ pub(crate) fn compute_diff_hygiene(
     if let Ok(del_out) = canon_store::git::GitCall::new(&place.repo)
         .args([
             "diff-tree",
+            "--root",
+            "-m",
+            "--first-parent",
             "--no-commit-id",
             "--name-only",
             "-r",

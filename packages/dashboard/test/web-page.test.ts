@@ -1105,7 +1105,7 @@ test("server.web.28 portfolio board and repo board render daily counts, workflow
     total: 1,
     items: [
       {
-        id: "DOC-VIV-2612-0001-1",
+        id: "DOC-2026-0001",
         title: "Canon Closing Report Gap Audit",
         kind: "research",
         status: "in_force",
